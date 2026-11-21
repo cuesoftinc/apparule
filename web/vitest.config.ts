@@ -11,6 +11,8 @@ export default defineConfig({
   plugins: [react(), tsconfigPaths()],
   test: {
     environment: "jsdom",
+    // One jsdom per worker rather than one per test file.
+    pool: "vmThreads",
     // Repo-specific: localStorage needs a non-opaque origin — several
     // suites exercise absolute-URL reads.
     environmentOptions: { jsdom: { url: "http://localhost:3000" } },
