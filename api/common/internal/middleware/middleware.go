@@ -56,20 +56,22 @@ func Logger(next http.Handler) http.Handler {
 		if r.URL.Path == "/health" || r.URL.Path == "/ready" {
 			return
 		}
-		slog.Log(r.Context(), requestLevel(sw.status), "request", "method", r.Method, "path", r.URL.Path, "status", sw.status,
+		slog.Log(r.Context(), requestLevel(r.Method, sw.status), "request", "method", r.Method, "path", r.URL.Path, "status", sw.status,
 			"ms", time.Since(start).Milliseconds(), "request_id", r.Context().Value(requestIDKey))
 	})
 }
 
-// requestLevel keeps a 4xx as a warning and a 5xx as an error; Cloud Run's request log already holds every success.
-func requestLevel(status int) slog.Level {
+// requestLevel: a 5xx is an error, a 4xx a warning, a CORS preflight debug and any other request info.
+func requestLevel(method string, status int) slog.Level {
 	switch {
 	case status >= http.StatusInternalServerError:
 		return slog.LevelError
 	case status >= http.StatusBadRequest:
 		return slog.LevelWarn
-	default:
+	case method == http.MethodOptions:
 		return slog.LevelDebug
+	default:
+		return slog.LevelInfo
 	}
 }
 

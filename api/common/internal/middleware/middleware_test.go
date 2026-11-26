@@ -13,32 +13,35 @@ func TestRequestLineLevelFollowsTheStatus(t *testing.T) {
 	prev := slog.Default()
 	t.Cleanup(func() { slog.SetDefault(prev) })
 	cases := []struct {
+		method string
 		status int
 		want   string
 	}{
-		{http.StatusOK, "DEBUG"},
-		{http.StatusNoContent, "DEBUG"},
-		{http.StatusFound, "DEBUG"},
-		{http.StatusUnauthorized, "WARN"},
-		{http.StatusNotFound, "WARN"},
-		{http.StatusInternalServerError, "ERROR"},
-		{http.StatusBadGateway, "ERROR"},
+		{http.MethodGet, http.StatusOK, "INFO"},
+		{http.MethodPost, http.StatusNoContent, "INFO"},
+		{http.MethodGet, http.StatusFound, "INFO"},
+		{http.MethodOptions, http.StatusNoContent, "DEBUG"},
+		{http.MethodOptions, http.StatusForbidden, "WARN"},
+		{http.MethodGet, http.StatusUnauthorized, "WARN"},
+		{http.MethodGet, http.StatusNotFound, "WARN"},
+		{http.MethodPost, http.StatusInternalServerError, "ERROR"},
+		{http.MethodGet, http.StatusBadGateway, "ERROR"},
 	}
 	for _, c := range cases {
 		var out bytes.Buffer
 		slog.SetDefault(slog.New(slog.NewJSONHandler(&out, &slog.HandlerOptions{Level: slog.LevelDebug})))
 		h := Logger(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(c.status) }))
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/things", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(c.method, "/api/v1/things", nil))
 		var line struct {
 			Level  string `json:"level"`
 			Msg    string `json:"msg"`
 			Status int    `json:"status"`
 		}
 		if err := json.Unmarshal(out.Bytes(), &line); err != nil {
-			t.Fatalf("%d: request line is not one JSON record: %v", c.status, err)
+			t.Fatalf("%s %d: request line is not one JSON record: %v", c.method, c.status, err)
 		}
 		if line.Msg != "request" || line.Status != c.status || line.Level != c.want {
-			t.Fatalf("%d: got level %s msg %q status %d, want level %s", c.status, line.Level, line.Msg, line.Status, c.want)
+			t.Fatalf("%s %d: got level %s msg %q status %d, want level %s", c.method, c.status, line.Level, line.Msg, line.Status, c.want)
 		}
 	}
 }
