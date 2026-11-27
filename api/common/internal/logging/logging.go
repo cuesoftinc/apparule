@@ -8,11 +8,11 @@ import (
 )
 
 // New returns a JSON logger filtered at level (LOG_LEVEL; info when unset) whose
-// lines carry a Cloud Logging severity in place of slog's level.
+// lines carry Cloud Logging's severity and message in place of slog's level and msg.
 func New(w io.Writer, level string) *slog.Logger {
 	return slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{
 		Level:       ParseLevel(level),
-		ReplaceAttr: severity,
+		ReplaceAttr: cloudLogging,
 	}))
 }
 
@@ -30,12 +30,22 @@ func ParseLevel(level string) slog.Level {
 	}
 }
 
-// Cloud Logging reads severity from a JSON line; a line without one is filed as debug.
-func severity(groups []string, a slog.Attr) slog.Attr {
-	if len(groups) > 0 || a.Key != slog.LevelKey {
+// Cloud Logging reads severity and message from a JSON line; a line without a severity is filed as debug.
+func cloudLogging(groups []string, a slog.Attr) slog.Attr {
+	if len(groups) > 0 {
 		return a
 	}
-	level, _ := a.Value.Any().(slog.Level)
+	switch a.Key {
+	case slog.MessageKey:
+		return slog.Attr{Key: "message", Value: a.Value}
+	case slog.LevelKey:
+		return severity(a.Value)
+	}
+	return a
+}
+
+func severity(v slog.Value) slog.Attr {
+	level, _ := v.Any().(slog.Level)
 	switch {
 	case level >= slog.LevelError:
 		return slog.String("severity", "ERROR")

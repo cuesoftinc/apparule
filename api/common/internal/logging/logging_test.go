@@ -28,27 +28,30 @@ func TestEveryLevelCarriesItsCloudLoggingSeverity(t *testing.T) {
 		if rec["severity"] != c.want {
 			t.Fatalf("%v: severity %v, want %s", c.level, rec["severity"], c.want)
 		}
-		if _, ok := rec["level"]; ok {
-			t.Fatalf("%v: line still carries slog's level key: %q", c.level, out.String())
+		for _, key := range []string{"level", "msg"} {
+			if _, ok := rec[key]; ok {
+				t.Fatalf("%v: line still carries slog's %s key: %q", c.level, key, out.String())
+			}
 		}
-		if rec["msg"] != "line" || rec["status"] != float64(500) {
+		if rec["message"] != "line" || rec["status"] != float64(500) {
 			t.Fatalf("%v: message or attributes lost: %q", c.level, out.String())
 		}
 	}
 }
 
-func TestAGroupedAttributeNamedLevelIsLeftAlone(t *testing.T) {
+func TestAGroupedAttributeNamedLevelOrMsgIsLeftAlone(t *testing.T) {
 	var out bytes.Buffer
-	New(&out, "info").WithGroup("job").Info("ran", "level", "high")
+	New(&out, "info").WithGroup("job").Info("ran", "level", "high", "msg", "kept")
 	var rec struct {
 		Severity string            `json:"severity"`
+		Message  string            `json:"message"`
 		Job      map[string]string `json:"job"`
 	}
 	if err := json.Unmarshal(out.Bytes(), &rec); err != nil {
 		t.Fatal(err)
 	}
-	if rec.Severity != "INFO" || rec.Job["level"] != "high" {
-		t.Fatalf("grouped level attribute rewritten: %q", out.String())
+	if rec.Severity != "INFO" || rec.Message != "ran" || rec.Job["level"] != "high" || rec.Job["msg"] != "kept" {
+		t.Fatalf("grouped attribute rewritten: %q", out.String())
 	}
 }
 
