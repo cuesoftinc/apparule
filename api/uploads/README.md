@@ -38,16 +38,8 @@ src/health/            /health and /ready
 
 ## Run
 
-From the repo root (recommended): `make up`. Natively:
-
-```bash
-cp .env.example .env   # set UPLOAD_TICKET_PUBLIC_KEYS (go run ./cmd/ticketkey in api/common)
-npm ci && npm run dev
-```
+From the repo root (recommended): `make up`. Natively, `make run-uploads` copies `.env.example` to `.env` when it is missing, installs the dependencies and starts the service on :8082. Set `UPLOAD_TICKET_PUBLIC_KEYS` in `.env` first (`make ticketkey` generates a pair).
 
 ## Test
 
-```bash
-npm test        # ticket, file type, and the route end to end with fakes
-npm run lint && npm run typecheck
-```
+From the repo root: `make verify-uploads` (ticket, file type, and the route end to end with fakes, then lint and typecheck).

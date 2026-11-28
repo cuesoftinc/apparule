@@ -1,10 +1,16 @@
 # CueLABS™ standard Makefile — compose-driven local development + terraform deploy.
 # Run `make help` to list targets.
 .DEFAULT_GOAL := help
-.PHONY: help up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy
+
+DEPS   ?= postgres kafka kafka-init redis seaweedfs
+KEY_ID ?= $(shell date +%Y-%m)
+JOB    ?= captures
+.PHONY: help up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
+        deps-up ticketkey run-common jobs run-uploads run-segmentation run-commerce run-web run-mobile \
+        test-common-short verify verify-common verify-uploads verify-segmentation verify-commerce verify-web
 
 help: ## List available targets
-	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
 up: ## Build and start the full stack (detached)
 	docker compose up --build -d
@@ -45,3 +51,53 @@ tf-apply: tf-init ## Deploy the helm chart to the kubeconfig cluster
 
 tf-destroy: ## Tear down the deployed release
 	terraform -chdir=deploy/terraform destroy
+
+deps-up: ## Start only the infrastructure (Postgres, Kafka, Redis, S3) from compose
+	docker compose up $(DEPS)
+
+api/%/.env:
+	cp api/$*/.env.example $@
+
+ticketkey: ## Generate an upload-ticket key pair: make ticketkey KEY_ID=2026-10
+	cd api/common && go run ./cmd/ticketkey $(KEY_ID)
+
+run-common: api/common/.env ## Run api/common natively on :8080
+	cd api/common && go run ./cmd/server
+
+jobs: api/common/.env ## Run one api/common sweep: make jobs JOB=captures|orders|payments|retention|reconcile|migrate
+	cd api/common && go run ./cmd/jobs $(JOB)
+
+run-uploads: api/uploads/.env ## Run api/uploads natively on :8082
+	cd api/uploads && npm ci && npm run dev
+
+run-segmentation: api/segmentation/.env ## Run api/segmentation natively on :8081
+	cd api/segmentation && pip install -r requirements-dev.txt && uvicorn app.main:app --port 8081
+
+run-commerce: api/commerce/.env ## Run api/commerce natively on :8083
+	cd api/commerce && pip install -r requirements-dev.txt && uvicorn app.main:app --port 8083
+
+run-web: ## Run the web app natively on :3000
+	cd web && npm install && npm run dev
+
+run-mobile: ## Run the Flutter app
+	cd mobile/flutter && flutter pub get && flutter run
+
+verify: verify-common verify-uploads verify-segmentation verify-commerce verify-web ## Run every service's tests and checks
+
+verify-common: ## Test api/common (includes the RLS suite on an embedded Postgres)
+	cd api/common && go test ./...
+
+test-common-short: ## Run only api/common's unit tests
+	cd api/common && go test -short ./...
+
+verify-uploads: ## Test, lint and typecheck api/uploads
+	cd api/uploads && npm test && npm run lint && npm run typecheck
+
+verify-segmentation: ## Test and lint api/segmentation
+	cd api/segmentation && pytest && ruff check .
+
+verify-commerce: ## Test and lint api/commerce
+	cd api/commerce && pytest && ruff check .
+
+verify-web: ## Test the web app
+	cd web && npm test

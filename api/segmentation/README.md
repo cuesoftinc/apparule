@@ -50,16 +50,8 @@ tests/                pytest suite (synthetic people; no model needed)
 
 ## Run
 
-From the repo root (recommended): `make up`. Natively:
-
-```bash
-cp .env.example .env
-pip install -r requirements-dev.txt
-uvicorn app.main:app --port 8081
-```
+From the repo root (recommended): `make up`. Natively, `make run-segmentation` copies `.env.example` to `.env` when it is missing, installs the requirements and starts the service on :8081.
 
 ## Test
 
-```bash
-pytest && ruff check .
-```
+From the repo root: `make verify-segmentation` (pytest and ruff).
