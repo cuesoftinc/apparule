@@ -59,13 +59,13 @@ api/%/.env:
 	cp api/$*/.env.example $@
 
 ticketkey: ## Generate an upload-ticket key pair: make ticketkey KEY_ID=2026-10
-	cd api/common && go run ./cmd/ticketkey $(KEY_ID)
+	cd api/common && go run ./cmd/ticketkey "$(KEY_ID)"
 
 run-common: api/common/.env ## Run api/common natively on :8080
 	cd api/common && go run ./cmd/server
 
 jobs: api/common/.env ## Run one api/common sweep: make jobs JOB=captures|orders|payments|retention|reconcile|migrate
-	cd api/common && go run ./cmd/jobs $(JOB)
+	cd api/common && go run ./cmd/jobs "$(JOB)"
 
 run-uploads: api/uploads/.env ## Run api/uploads natively on :8082
 	cd api/uploads && npm ci && npm run dev
