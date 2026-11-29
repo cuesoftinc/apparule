@@ -71,17 +71,8 @@ internal/wake          settle calls to scaled-to-zero services
 ## Run
 
 From the repo root (recommended): `make up`. Natively, with Postgres, Kafka,
-Redis and MinIO from compose:
-
-```bash
-cp .env.example .env   # add UPLOAD_TICKET_PRIVATE_KEY from: go run ./cmd/ticketkey
-go run ./cmd/server
-go run ./cmd/jobs captures
-```
+Redis and MinIO from compose (`make deps-up`). `make run-common` copies `.env.example` to `.env` when it is missing, then starts the server; add `UPLOAD_TICKET_PRIVATE_KEY` from `make ticketkey` first. `make jobs JOB=captures` runs one sweep by hand.
 
 ## Test
 
-```bash
-go test ./...          # includes the RLS + flow integration suite on an embedded Postgres
-go test -short ./...   # unit tests only
-```
+From the repo root: `make verify-common` includes the RLS + flow integration suite on an embedded Postgres; `make test-common-short` runs the unit tests only.
