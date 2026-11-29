@@ -64,6 +64,7 @@ func TestAPassThatChangedNothingIsDebug(t *testing.T) {
 }
 
 // fakeStore is a storage.Store whose Delete and List results are scripted by key and prefix.
+// A deletion the store accepts removes the object, so a later pass no longer lists it.
 type fakeStore struct {
 	storage.Store
 	objects    map[string][]storage.Object
@@ -78,20 +79,53 @@ func (f *fakeStore) List(_ context.Context, prefix string) ([]storage.Object, er
 	if err := f.listErr[prefix]; err != nil {
 		return nil, err
 	}
-	return f.objects[prefix], nil
+	return append([]storage.Object(nil), f.objects[prefix]...), nil
 }
 
 func (f *fakeStore) Delete(_ context.Context, key string) error {
 	f.deleteCall = append(f.deleteCall, key)
-	return f.deleteErr[key]
+	if err := f.deleteErr[key]; err != nil {
+		return err
+	}
+	for prefix, list := range f.objects {
+		for i, o := range list {
+			if o.Key == key {
+				f.objects[prefix] = append(list[:i:i], list[i+1:]...)
+				break
+			}
+		}
+	}
+	return nil
 }
 
+func (f *fakeStore) holds(key string) bool {
+	for _, list := range f.objects {
+		for _, o := range list {
+			if o.Key == key {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	return &logs
+}
+
+var sweepNow = time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+
 func TestRejectedDeleteCountsAsFailureNotDeletion(t *testing.T) {
-	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
-	old := now.Add(-48 * time.Hour)
+	old := sweepNow.Add(-48 * time.Hour)
+	older := sweepNow.Add(-72 * time.Hour)
 	store := &fakeStore{
 		objects: map[string][]storage.Object{
-			"p/compute/": {{Key: "p/compute/ok", Created: old}, {Key: "p/compute/denied", Created: old}, {Key: "p/compute/fresh", Created: now}},
+			"p/compute/": {{Key: "p/compute/ok", Created: old}, {Key: "p/compute/denied", Created: older}, {Key: "p/compute/fresh", Created: sweepNow}},
 			"p/tmp/":     {{Key: "p/tmp/gone", Created: old}},
 		},
 		deleteErr: map[string]error{
@@ -102,47 +136,150 @@ func TestRejectedDeleteCountsAsFailureNotDeletion(t *testing.T) {
 	}
 	job := &Sweeper{Store: store}
 	counts := map[string]int64{}
-	failures := job.sweepObjects(context.Background(), []string{"row-key-ok", "row-key-bad"}, now.Add(-24*time.Hour), counts)
+	var total objectTally
+	failures := job.sweepObjects(context.Background(), []string{"row-key-ok", "row-key-bad"}, sweepNow, counts, &total)
 	if failures != 2 {
 		t.Fatalf("failures = %d, want 2", failures)
 	}
-	want := map[string]int64{"row_objects": 1, "objects": 1, "objects_absent": 1, "objects_failed": 2, "listings_failed": 0}
-	for k, v := range want {
-		if counts[k] != v {
-			t.Errorf("counts[%s] = %d, want %d (all: %v)", k, counts[k], v, counts)
-		}
+	want := objectTally{attempted: 5, deleted: 2, absent: 1, failed: 2, oldest: older}
+	if total != want {
+		t.Fatalf("total = %+v, want %+v", total, want)
+	}
+	if counts["row_objects"] != 1 || counts["objects"] != 1 || counts["listings_failed"] != 0 {
+		t.Fatalf("counts = %v", counts)
 	}
 	for _, key := range store.deleteCall {
 		if key == "p/compute/fresh" {
 			t.Fatal("an object newer than the cutoff was deleted")
 		}
 	}
+	total.report(sweepNow, counts)
+	if counts["objects_attempted"] != 5 || counts["objects_absent"] != 1 || counts["objects_failed"] != 2 || counts["oldest_outstanding_age_s"] != 72*3600 {
+		t.Fatalf("report = %v", counts)
+	}
+}
+
+func TestOldestOutstandingIsZeroWhenNothingFailed(t *testing.T) {
+	counts := map[string]int64{}
+	(&objectTally{attempted: 2, deleted: 1, absent: 1}).report(sweepNow, counts)
+	if counts["oldest_outstanding_age_s"] != 0 || counts["objects_failed"] != 0 {
+		t.Fatalf("report = %v", counts)
+	}
 }
 
 func TestListingErrorMarksTheSweepPartial(t *testing.T) {
-	var logs bytes.Buffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
-
-	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	logs := captureLogs(t)
 	store := &fakeStore{
 		objects: map[string][]storage.Object{
-			"p/tmp/": {{Key: "p/tmp/secret-photo.jpg", Created: now.Add(-48 * time.Hour)}},
+			"p/tmp/": {{Key: "p/tmp/secret-photo.jpg", Created: sweepNow.Add(-48 * time.Hour)}},
 		},
 		listErr:   map[string]error{"p/compute/": errors.New("backend unavailable")},
 		deleteErr: map[string]error{"p/tmp/secret-photo.jpg": errors.New("denied")},
 	}
 	job := &Sweeper{Store: store}
 	counts := map[string]int64{}
-	if failures := job.sweepObjects(context.Background(), nil, now.Add(-24*time.Hour), counts); failures != 2 {
+	var total objectTally
+	if failures := job.sweepObjects(context.Background(), nil, sweepNow, counts, &total); failures != 2 {
 		t.Fatalf("failures = %d, want 2 (one listing, one deletion)", failures)
 	}
-	if counts["listings_failed"] != 1 || counts["objects"] != 0 || counts["objects_failed"] != 1 {
+	if counts["listings_failed"] != 1 || counts["objects"] != 0 || total.failed != 1 {
+		t.Fatalf("counts = %v total = %+v", counts, total)
+	}
+	if strings.Contains(logs.String(), "secret-photo") {
+		t.Fatalf("log names an object key: %s", logs.String())
+	}
+}
+
+func TestListingFailureAloneFailsTheSweep(t *testing.T) {
+	logs := captureLogs(t)
+	store := &fakeStore{listErr: map[string]error{"p/compute/": errors.New("backend unavailable")}}
+	job := &Sweeper{Store: store, Now: func() time.Time { return sweepNow },
+		HeldKeys: func(context.Context, []string) (map[string]bool, error) { return nil, nil }}
+	counts := map[string]int64{}
+	err := job.sweepStore(context.Background(), nil, counts)
+	if err == nil {
+		t.Fatal("a listing failure left the sweep reported as complete")
+	}
+	if counts["listings_failed"] != 1 || counts["objects_failed"] != 0 {
+		t.Fatalf("counts = %v", counts)
+	}
+	if !strings.Contains(logs.String(), "retention swept partially") || strings.Contains(logs.String(), `msg="retention swept"`) {
+		t.Fatalf("log = %s", logs.String())
+	}
+}
+
+func TestRejectedDeletionFailsTheSweepAndLogsNoKey(t *testing.T) {
+	logs := captureLogs(t)
+	store := &fakeStore{
+		objects:   map[string][]storage.Object{"p/tmp/": {{Key: "p/tmp/secret-photo.jpg", Created: sweepNow.Add(-48 * time.Hour)}}},
+		deleteErr: map[string]error{"p/tmp/secret-photo.jpg": errors.New("denied for p/tmp/secret-photo.jpg")},
+	}
+	job := &Sweeper{Store: store, Now: func() time.Time { return sweepNow },
+		HeldKeys: func(context.Context, []string) (map[string]bool, error) { return nil, nil }}
+	counts := map[string]int64{}
+	if err := job.sweepStore(context.Background(), nil, counts); err == nil {
+		t.Fatal("a rejected deletion left the sweep reported as complete")
+	}
+	if counts["objects"] != 0 || counts["objects_failed"] != 1 || counts["objects_attempted"] != 1 || counts["oldest_outstanding_age_s"] != 48*3600 {
 		t.Fatalf("counts = %v", counts)
 	}
 	if strings.Contains(logs.String(), "secret-photo") {
 		t.Fatalf("log names an object key: %s", logs.String())
+	}
+}
+
+func TestACleanSweepSucceeds(t *testing.T) {
+	store := &fakeStore{
+		objects: map[string][]storage.Object{"p/tmp/": {{Key: "p/tmp/a", Created: sweepNow.Add(-48 * time.Hour)}}},
+	}
+	job := &Sweeper{Store: store, Now: func() time.Time { return sweepNow },
+		HeldKeys: func(context.Context, []string) (map[string]bool, error) { return nil, nil }}
+	counts := map[string]int64{}
+	if err := job.sweepStore(context.Background(), nil, counts); err != nil {
+		t.Fatalf("err = %v", err)
+	}
+	if counts["objects"] != 1 || counts["objects_failed"] != 0 || counts["oldest_outstanding_age_s"] != 0 || store.holds("p/tmp/a") {
+		t.Fatalf("counts = %v", counts)
+	}
+}
+
+func TestReconciliationRemovesAnObjectWhoseDeletionWasRejected(t *testing.T) {
+	// The row is already gone, so only the object is left behind.
+	old := sweepNow.Add(-48 * time.Hour)
+	store := &fakeStore{
+		objects:   map[string][]storage.Object{"p/captures/": {{Key: "p/captures/img", Created: old}, {Key: "p/captures/kept", Created: old}}},
+		deleteErr: map[string]error{"p/captures/img": errors.New("denied"), "row-key": errors.New("denied")},
+	}
+	held := func(_ context.Context, keys []string) (map[string]bool, error) {
+		out := map[string]bool{}
+		for _, k := range keys {
+			out[k] = k == "p/captures/kept"
+		}
+		return out, nil
+	}
+	job := &Sweeper{Store: store, Now: func() time.Time { return sweepNow }, HeldKeys: held}
+
+	first := map[string]int64{}
+	if err := job.sweepStore(context.Background(), []string{"p/captures/img"}, first); err == nil {
+		t.Fatal("first pass hid the rejected deletion")
+	}
+	if first["objects_failed"] != 2 || first["orphans"] != 0 || !store.holds("p/captures/img") {
+		t.Fatalf("first = %v", first)
+	}
+
+	delete(store.deleteErr, "p/captures/img")
+	second := map[string]int64{}
+	if err := job.sweepStore(context.Background(), nil, second); err != nil {
+		t.Fatalf("second pass err = %v", err)
+	}
+	if second["orphans"] != 1 || second["objects_failed"] != 0 || second["oldest_outstanding_age_s"] != 0 {
+		t.Fatalf("second = %v", second)
+	}
+	if store.holds("p/captures/img") {
+		t.Fatal("the orphan pass did not remove the object")
+	}
+	if !store.holds("p/captures/kept") {
+		t.Fatal("the orphan pass removed an object a row still points at")
 	}
 }
 
@@ -152,8 +289,24 @@ func TestOrphanListingErrorIsCountedAsFailure(t *testing.T) {
 		"p/attachments/": errors.New("backend unavailable"),
 	}}
 	job := &Sweeper{Store: store}
-	deleted, failures := job.sweepOrphans(context.Background(), time.Now())
-	if deleted != 0 || failures != 2 {
-		t.Fatalf("deleted %d failures %d, want 0 and 2", deleted, failures)
+	counts := map[string]int64{}
+	var total objectTally
+	failures := job.sweepOrphans(context.Background(), sweepNow, counts, &total)
+	if counts["orphans"] != 0 || failures != 2 || counts["orphan_checks_failed"] != 2 {
+		t.Fatalf("counts %v failures %d, want 0 orphans and 2 failures", counts, failures)
+	}
+}
+
+func TestOrphanReferenceCheckFailureStopsTheOrphanPassAsFailure(t *testing.T) {
+	store := &fakeStore{objects: map[string][]storage.Object{
+		"p/captures/": {{Key: "p/captures/a", Created: sweepNow.Add(-48 * time.Hour)}},
+	}}
+	job := &Sweeper{Store: store, HeldKeys: func(context.Context, []string) (map[string]bool, error) {
+		return nil, errors.New("database unavailable")
+	}}
+	counts := map[string]int64{}
+	var total objectTally
+	if failures := job.sweepOrphans(context.Background(), sweepNow, counts, &total); failures != 1 || len(store.deleteCall) != 0 {
+		t.Fatalf("failures %d deleteCall %v, want 1 and none", failures, store.deleteCall)
 	}
 }

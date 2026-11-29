@@ -30,6 +30,9 @@ type Sweeper struct {
 	// a running server's publisher and consumers do that.
 	Settle func(context.Context)
 	Limits config.Limits
+	// HeldKeys reports which keys a row still points at; nil reads the
+	// database. Set only by tests.
+	HeldKeys func(ctx context.Context, keys []string) (map[string]bool, error)
 }
 
 const defaultPaymentVerificationBatchSize = 25
@@ -315,13 +318,21 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// Claim-check payloads and leftover tmp/ objects older than a day (the
-	// bucket lifecycle does this in cloud; compose has no lifecycle rule).
-	cutoff := s.Now().Add(-24 * time.Hour)
-	failures := s.sweepObjects(ctx, keys, cutoff, counts)
-	orphans, orphanFailures := s.sweepOrphans(ctx, cutoff)
-	counts["orphans"] = orphans
-	failures += orphanFailures
+	return s.sweepStore(ctx, keys, counts)
+}
+
+// sweepStore removes the objects of the rows the retention pass deleted, then
+// claim-check payloads and leftover tmp/ objects older than a day (the bucket
+// lifecycle does this in cloud; compose has no lifecycle rule) and unreferenced
+// saved objects. A sweep that could not remove or list everything is partial:
+// it logs the counts, never an object key, and returns an error so the job
+// fails and the scheduler sees it.
+func (s *Sweeper) sweepStore(ctx context.Context, keys []string, counts map[string]int64) error {
+	now := s.Now()
+	var total objectTally
+	failures := s.sweepObjects(ctx, keys, now, counts, &total)
+	failures += s.sweepOrphans(ctx, now, counts, &total)
+	total.report(now, counts)
 	if failures > 0 {
 		slog.Warn("retention swept partially", "step", "sweep", "counts", counts, "failures", failures)
 		return fmt.Errorf("retention sweep partial: %d object steps failed", failures)
@@ -330,11 +341,23 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 	return nil
 }
 
-// objectTally counts one pass of object deletions: a deletion counts as
-// deleted only once the store accepted it.
-type objectTally struct{ deleted, absent, failed int64 }
+// objectGrace is how old a claim-check, tmp/ or unreferenced saved object must
+// be before the sweep removes it.
+const objectGrace = 24 * time.Hour
 
-func (t *objectTally) delete(ctx context.Context, store storage.Store, key string) {
+// objectTally counts one pass of object deletions. A deletion counts as
+// deleted only once the store accepted it, as absent when the object was
+// already gone, and as failed otherwise; oldest is the creation time of the
+// oldest failed object whose creation time is known.
+type objectTally struct {
+	attempted, deleted, absent, failed int64
+	oldest                             time.Time
+}
+
+// delete removes key; created is the object's listed creation time, zero when
+// the sweep reached it through a row and never listed it.
+func (t *objectTally) delete(ctx context.Context, store storage.Store, key string, created time.Time) {
+	t.attempted++
 	switch err := store.Delete(ctx, key); {
 	case err == nil:
 		t.deleted++
@@ -342,18 +365,46 @@ func (t *objectTally) delete(ctx context.Context, store storage.Store, key strin
 		t.absent++
 	default:
 		t.failed++
+		if !created.IsZero() && (t.oldest.IsZero() || created.Before(t.oldest)) {
+			t.oldest = created
+		}
 	}
 }
 
+func (t *objectTally) merge(o objectTally) {
+	t.attempted += o.attempted
+	t.deleted += o.deleted
+	t.absent += o.absent
+	t.failed += o.failed
+	if !o.oldest.IsZero() && (t.oldest.IsZero() || o.oldest.Before(t.oldest)) {
+		t.oldest = o.oldest
+	}
+}
+
+// report writes the totals into counts; the outstanding age is 0 while no
+// listed object is waiting on a failed deletion.
+func (t objectTally) report(now time.Time, counts map[string]int64) {
+	counts["objects_attempted"] = t.attempted
+	counts["objects_absent"] = t.absent
+	counts["objects_failed"] = t.failed
+	var age int64
+	if !t.oldest.IsZero() {
+		age = int64(now.Sub(t.oldest).Seconds())
+	}
+	counts["oldest_outstanding_age_s"] = age
+}
+
 // sweepObjects deletes the objects whose rows the retention pass removed, then
-// claim-check and tmp/ objects older than cutoff. It records deleted, absent
-// and failed counts in counts and returns how many deletions and listings
-// failed; a failed deletion is retried by the next run or the orphan pass.
-func (s *Sweeper) sweepObjects(ctx context.Context, keys []string, cutoff time.Time, counts map[string]int64) (failures int64) {
+// claim-check and tmp/ objects older than objectGrace. It records the deleted
+// counts in counts, adds every attempt to total and returns how many deletions
+// and listings failed; a failed deletion is retried by the next run (listed
+// objects) or by the orphan pass (objects whose row is already gone).
+func (s *Sweeper) sweepObjects(ctx context.Context, keys []string, now time.Time, counts map[string]int64, total *objectTally) (failures int64) {
 	var rowObjects, expired objectTally
 	for _, k := range keys {
-		rowObjects.delete(ctx, s.Store, k)
+		rowObjects.delete(ctx, s.Store, k, time.Time{})
 	}
+	cutoff := now.Add(-objectGrace)
 	var listFailed int64
 	for _, prefix := range []string{storage.ComputePrefix(s.Store), storage.TmpPrefix(s.Store)} {
 		objects, err := s.Store.List(ctx, prefix)
@@ -364,59 +415,83 @@ func (s *Sweeper) sweepObjects(ctx context.Context, keys []string, cutoff time.T
 		}
 		for _, o := range objects {
 			if o.Created.Before(cutoff) {
-				expired.delete(ctx, s.Store, o.Key)
+				expired.delete(ctx, s.Store, o.Key, o.Created)
 			}
 		}
 	}
 	counts["row_objects"] = rowObjects.deleted
 	counts["objects"] = expired.deleted
-	counts["objects_absent"] = rowObjects.absent + expired.absent
-	counts["objects_failed"] = rowObjects.failed + expired.failed
 	counts["listings_failed"] = listFailed
+	total.merge(rowObjects)
+	total.merge(expired)
 	return rowObjects.failed + expired.failed + listFailed
 }
 
-// sweepOrphans deletes saved capture images and attachments older than cutoff
-// that no row points at: copies a save or a message left when its second
-// transaction failed or the session was deleted meanwhile. Post images are
-// not swept here: orders and notifications keep their own pointers to them.
-// failures counts failed deletions, listings and reference checks.
-func (s *Sweeper) sweepOrphans(ctx context.Context, cutoff time.Time) (deleted, failures int64) {
+// heldKeys returns those of keys that a row still points at.
+func (s *Sweeper) heldKeys(ctx context.Context, keys []string) (held map[string]bool, err error) {
+	if s.HeldKeys != nil {
+		return s.HeldKeys(ctx, keys)
+	}
+	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		held, err = repository.ReferencedKeys(ctx, tx, keys)
+		return err
+	})
+	return held, err
+}
+
+// sweepOrphans deletes saved capture images and attachments older than
+// objectGrace that no row points at: copies a save or a message left when its
+// second transaction failed or the session was deleted meanwhile, and objects
+// whose first deletion failed after their row went. Post images are not swept
+// here: orders and notifications keep their own pointers to them. It records
+// the deleted count in counts, adds every attempt to total and returns how
+// many deletions, listings and reference checks failed.
+func (s *Sweeper) sweepOrphans(ctx context.Context, now time.Time, counts map[string]int64, total *objectTally) int64 {
+	var orphans objectTally
+	checksFailed := s.deleteOrphans(ctx, now, &orphans)
+	counts["orphans"] = orphans.deleted
+	counts["orphan_checks_failed"] = checksFailed
+	total.merge(orphans)
+	return orphans.failed + checksFailed
+}
+
+// deleteOrphans runs the deletions into orphans and returns how many listings
+// and reference checks failed.
+func (s *Sweeper) deleteOrphans(ctx context.Context, now time.Time, orphans *objectTally) (checksFailed int64) {
+	cutoff := now.Add(-objectGrace)
 	for _, prefix := range []string{storage.CapturesPrefix(s.Store), storage.AttachmentsPrefix(s.Store)} {
 		objects, err := s.Store.List(ctx, prefix)
 		if err != nil {
-			failures++
+			checksFailed++
 			slog.Warn("listing for orphan sweep failed", "prefix", strings.TrimPrefix(prefix, s.Store.Prefix()), "error", err)
 			continue
 		}
-		var old []string
+		var old []storage.Object
 		for _, o := range objects {
 			if o.Created.Before(cutoff) {
-				old = append(old, o.Key)
+				old = append(old, o)
 			}
 		}
 		for len(old) > 0 {
 			chunk := old[:min(len(old), 500)]
 			old = old[len(chunk):]
-			var held map[string]bool
-			if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-				held, err = repository.ReferencedKeys(ctx, tx, chunk)
-				return err
-			}); err != nil {
-				slog.Warn("orphan check failed; next run retries", "error", err)
-				return deleted, failures + 1
+			keys := make([]string, len(chunk))
+			for i, o := range chunk {
+				keys[i] = o.Key
 			}
-			var tally objectTally
-			for _, k := range chunk {
-				if !held[k] {
-					tally.delete(ctx, s.Store, k)
+			held, err := s.heldKeys(ctx, keys)
+			if err != nil {
+				slog.Warn("orphan check failed; next run retries", "error", err)
+				return checksFailed + 1
+			}
+			for _, o := range chunk {
+				if !held[o.Key] {
+					orphans.delete(ctx, s.Store, o.Key, o.Created)
 				}
 			}
-			deleted += tally.deleted
-			failures += tally.failed
 		}
 	}
-	return deleted, failures
+	return checksFailed
 }
 
 // reconcileMargin widens the window on both sides: Paystack dates an item
