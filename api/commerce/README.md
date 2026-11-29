@@ -38,16 +38,8 @@ tests/                pytest suite (Paystack mocked)
 
 ## Run
 
-From the repo root (recommended): `make up`. Natively:
-
-```bash
-cp .env.example .env
-pip install -r requirements-dev.txt
-uvicorn app.main:app --port 8083
-```
+From the repo root (recommended): `make up`. Natively, `make run-commerce` copies `.env.example` to `.env` when it is missing, installs the requirements and starts the service on :8083.
 
 ## Test
 
-```bash
-pytest && ruff check .
-```
+From the repo root: `make verify-commerce` (pytest and ruff).
