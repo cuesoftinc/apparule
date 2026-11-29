@@ -14,6 +14,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: changes · mobile inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      mobile: ${{ steps.filter.outputs.mobile }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The mobile jobs read only mobile/ and this workflow.
+      - name: Detect mobile changes
+        id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            mobile:
+              - 'mobile/**'
+              - '.github/workflows/build-and-test.yml'
+
   common:
     name: api/common · vet + test + build
     runs-on: ubuntu-latest
@@ -227,6 +250,8 @@ jobs:
 
   mobile:
     name: mobile · format + codegen + analyze + test
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -282,6 +307,8 @@ jobs:
 
   mobile-ios:
     name: mobile · iOS simulator build (dev flavor)
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
     runs-on: macos-latest
     defaults:
       run:
