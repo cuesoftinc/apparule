@@ -16,7 +16,7 @@ so only a few values matter locally:
 
 | Variable | Used by | Description |
 |----------|---------|-------------|
-| `UPLOAD_TICKET_PRIVATE_KEY` / `UPLOAD_TICKET_PUBLIC_KEYS` | common / uploads | The upload-ticket key pair (a local-only pair ships in `.env.example`; `go run ./cmd/ticketkey` in `api/common` makes real ones). |
+| `UPLOAD_TICKET_PRIVATE_KEY` / `UPLOAD_TICKET_PUBLIC_KEYS` | common / uploads | The upload-ticket key pair (a local-only pair ships in `.env.example`; `make ticketkey` makes real ones). |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | common | A Google OAuth web client. Register `GOOGLE_REDIRECT_URI` (default `http://localhost:3000/api/v1/auth/sso/google/callback`) as an authorized redirect URI. |
 | `JWT_SECRET` / `SESSION_SECRET` | common | Random secrets that sign the session JWT and seal the session cookie (`openssl rand -base64 48`). |
 | `WEB_URL` | common | The web origin: sign-in redirect target and the cookie origin check. |
@@ -53,28 +53,29 @@ For the web alone on fixtures (no backend), build with
 
 ## Running natively (without Docker)
 
-Run the infrastructure from compose (`docker compose up postgres kafka
-kafka-init redis seaweedfs`), copy each service's
-`.env.example` to `.env`, then:
+Run the infrastructure from compose (`make deps-up`), then start each
+service from the repo root. A service's `.env` is copied from its
+`.env.example` when it is missing.
 
 ```bash
-cd api/common && go run ./cmd/server                       # :8080
-cd api/common && go run ./cmd/jobs captures                # one sweep
-cd api/uploads && npm ci && npm run dev                    # :8082
-cd api/segmentation && pip install -r requirements-dev.txt && uvicorn app.main:app --port 8081
-cd api/commerce && pip install -r requirements-dev.txt && uvicorn app.main:app --port 8083
-cd web && npm install && npm run dev                       # :3000
-cd mobile/flutter && flutter pub get && flutter run
+make run-common         # :8080
+make jobs JOB=captures  # one sweep
+make run-uploads        # :8082
+make run-segmentation   # :8081
+make run-commerce       # :8083
+make run-web            # :3000
+make run-mobile
 ```
 
 ## Tests
 
 ```bash
-cd api/common && go test ./...         # includes the RLS integration suite (embedded Postgres)
-cd api/uploads && npm test
-cd api/segmentation && pytest
-cd api/commerce && pytest
-cd web && npm test
+make verify              # every service
+make verify-common       # includes the RLS integration suite (embedded Postgres)
+make verify-uploads
+make verify-segmentation
+make verify-commerce
+make verify-web
 ```
 
 ## Docs site
