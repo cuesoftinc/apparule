@@ -176,7 +176,7 @@ Names follow [system-design.md §10.3](system-design.md). Secrets are marked
 **Upload-ticket keys.** Generate once and keep the pair together:
 
 ```sh
-cd api/common && go run ./cmd/ticketkey 2026-10
+make ticketkey KEY_ID=2026-10
 # UPLOAD_TICKET_PRIVATE_KEY=2026-10:…   → common only
 # UPLOAD_TICKET_PUBLIC_KEYS=2026-10:…   → uploads only
 ```
@@ -319,7 +319,7 @@ On `cuesoftinc/apparule`:
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Roll back                       | Redeploy the previous image digest (it is in the earlier release run) with `gcloud run services update <name> --image docker.io/cuesoft/apparule-api-<svc>@sha256:…`                                                                                      |
 | Rotate the ticket key           | Generate a new pair with a new kid; **add** its public key to `UPLOAD_TICKET_PUBLIC_KEYS` (comma-separated) and deploy uploads; switch `UPLOAD_TICKET_PRIVATE_KEY` and deploy common; after 5 minutes, drop the old public key                            |
-| Run migrations alone            | `./jobs migrate` by hand (common also runs them on start); the HTTP sweeps exclude it                                                                                                                                                                     |
+| Run migrations alone            | `make jobs JOB=migrate` by hand (common also runs them on start); the HTTP sweeps exclude it                                                                                                                                                              |
 | A capture stuck in "processing" | The `captures` sweep re-sends it after 60 s and fails it with `pipeline_busy` after 180 s; check segmentation's logs and the `settle` lines for `settle failed`                                                                                               |
 | Kafka powered off (idle)        | a sibling product's reaper powers it back on; uploads answer 503 meanwhile and overdue captures are re-sent from Postgres. Nothing is lost from Postgres                                                                                                  |
 | A money outcome needs a human   | `payments.outcome` rows of kind `mismatch`, `charge_rejected`, `payout_failed` or `refund_failed` are logged at error level (`money needs attention`) and kept in `payment_outcome` with `resolved_at` empty; resolve in Paystack, then set `resolved_at` |
