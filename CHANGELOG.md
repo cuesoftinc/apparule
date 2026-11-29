@@ -491,6 +491,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Retention sweep reports attempted, deleted, absent, failed and oldest outstanding deletions.
+- Partial retention sweeps fail with HTTP 500 instead of reporting success.
 - `PrivacySettingsView` shows a retry-able error instead of looking like an
   empty consent history when it fails to load, and `AccountDataView` shows a
   loading skeleton (previously a matching error state) while account data is
