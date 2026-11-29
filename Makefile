@@ -7,7 +7,7 @@ KEY_ID ?= $(shell date +%Y-%m)
 JOB    ?= captures
 .PHONY: help up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         deps-up ticketkey run-common jobs run-uploads run-segmentation run-commerce run-web run-mobile \
-        test-common-short verify verify-common verify-uploads verify-segmentation verify-commerce verify-web
+        test-common-short check-dd-version verify verify-common verify-uploads verify-segmentation verify-commerce verify-web
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -81,6 +81,9 @@ run-web: ## Run the web app natively on :3000
 
 run-mobile: ## Run the Flutter app
 	cd mobile/flutter && flutter pub get && flutter run
+
+check-dd-version: ## Fail when a Cloud Run deploy statement does not set DD_VERSION
+	@scripts/check-dd-version.sh
 
 verify: verify-common verify-uploads verify-segmentation verify-commerce verify-web ## Run every service's tests and checks
 

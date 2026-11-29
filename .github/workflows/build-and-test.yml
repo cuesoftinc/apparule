@@ -37,6 +37,17 @@ jobs:
               - 'mobile/**'
               - '.github/workflows/build-and-test.yml'
 
+  release-identity:
+    name: release · DD_VERSION on every deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check deploy statements
+        run: make check-dd-version
+
   common:
     name: api/common · vet + test + build
     runs-on: ubuntu-latest
