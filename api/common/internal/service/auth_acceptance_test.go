@@ -2,9 +2,12 @@ package service_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -48,7 +51,7 @@ func TestReusedSignInHandoffIsInvalid(t *testing.T) {
 	// Redeeming the cookie code through the cookie channel is rejected: the
 	// handoff is bound to the body channel by the first redemption, so the
 	// channel-binding check (h.Channel != channel) returns handoff_invalid.
-	if _, err := e.s.RedeemSSOHandoff(ctx, cookieCode, auth.HandoffChannelCookie, verifier); !errorsIsHandoffInvalid(err) {
+	if _, err := e.s.RedeemSSOHandoff(ctx, cookieCode, auth.HandoffChannelCookie, verifier); !errors.Is(err, auth.ErrHandoffInvalid) {
 		t.Fatalf("cookie-channel reuse = %v, want handoff_invalid", err)
 	}
 
@@ -70,61 +73,96 @@ func TestReusedSignInHandoffIsInvalid(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("expected 1 account, got %d", count)
 	}
-}
 
-func errorsIsHandoffInvalid(err error) bool {
-	return err == auth.ErrHandoffInvalid
-}
-
-// TestConcurrentFirstSignInsCreateOneAccount verifies that two concurrent
-// first sign-ins for the same Google identity converge on a single account,
-// with no duplicate rows or inconsistent sessions.
-func TestConcurrentFirstSignInsCreateOneAccount(t *testing.T) {
-	e := setup(t)
-	ctx := context.Background()
-
-	const n = 2
-	results := make([]struct {
-		id  string
-		err error
-	}, n)
-	start := make(chan struct{})
-	var wg sync.WaitGroup
-
-	for i := 0; i < n; i++ {
-		i := i
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			<-start // barrier: both requests genuinely overlap
-			id, err := e.s.SignInGoogle(ctx, &auth.Identity{
-				Sub:     "sub-race",
-				Email:   "race@example.com",
-				Name:    "Race",
-				Picture: "",
-			})
-			results[i].id = id
-			results[i].err = err
-		}()
-	}
-	close(start)
-	wg.Wait()
-
-	for i := 0; i < n; i++ {
-		if results[i].err != nil {
-			t.Fatalf("sign-in %d failed: %v", i, results[i].err)
-		}
-	}
-	if results[0].id != results[1].id {
-		t.Fatalf("concurrent sign-ins returned different accounts: %q vs %q", results[0].id, results[1].id)
+	// Replay window expiry: advance the clock beyond ssoHandoffReplayTTL and
+	// confirm the same body code can no longer be redeemed.
+	e.s.Now = func() time.Time { return time.Now().Add(2 * time.Minute) }
+	if _, err := e.s.RedeemSSOHandoff(ctx, bodyCode, auth.HandoffChannelBody, verifier); !errors.Is(err, auth.ErrHandoffInvalid) {
+		t.Fatalf("expired replay = %v, want handoff_invalid", err)
 	}
 
-	// Exactly one account row under the race (google_sub unique constraint).
-	var count int
+	// No duplicate account or session after expiry: still exactly one account row.
+	var count2 int
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT count(*) FROM account WHERE google_sub = $1`, "sub-race").Scan(&count)
+		return tx.QueryRow(ctx, `SELECT count(*) FROM account WHERE google_sub = $1`, "uid-reuse").Scan(&count2)
 	})
-	if count != 1 {
-		t.Fatalf("expected 1 account, got %d", count)
+	if count2 != 1 {
+		t.Fatalf("expected 1 account after expiry, got %d", count2)
+	}
+}
+
+// TestConcurrentFirstSignInsCreateOneAccount verifies that concurrent first
+// sign-ins for the same Google identity converge on a single account, with no
+// duplicate rows or inconsistent sessions. Runs 20 independent rounds with a
+// barrier-synchronized goroutine set per round to genuinely exercise the
+// unique-constraint recovery path in createAccount.
+func TestConcurrentFirstSignInsCreateOneAccount(t *testing.T) {
+	const rounds = 20
+	const goroutines = 8
+
+	for round := 0; round < rounds; round++ {
+		e := setup(t)
+		ctx := context.Background()
+
+		sub := fmt.Sprintf("sub-concurrent-%d-%d", time.Now().UnixNano(), round)
+		email := fmt.Sprintf("concurrent-%d-%d@example.com", time.Now().UnixNano(), round)
+
+		type result struct {
+			id  string
+			err error
+		}
+		results := make([]result, goroutines)
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+
+		for i := 0; i < goroutines; i++ {
+			i := i
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start // barrier: all goroutines genuinely overlap
+				id, err := e.s.SignInGoogle(ctx, &auth.Identity{
+					Sub:     sub,
+					Email:   email,
+					Name:    "Concurrent",
+					Picture: "",
+				})
+				results[i].id = id
+				results[i].err = err
+			}()
+		}
+		close(start)
+		wg.Wait()
+
+		var firstID string
+		for i := 0; i < goroutines; i++ {
+			if results[i].err != nil {
+				t.Fatalf("round %d: sign-in %d failed: %v", round, i, results[i].err)
+			}
+			if firstID == "" {
+				firstID = results[i].id
+			}
+			if results[i].id != firstID {
+				t.Fatalf("round %d: concurrent sign-ins returned different accounts: %q vs %q", round, firstID, results[i].id)
+			}
+		}
+
+		// Exactly one account row under the race (google_sub unique constraint).
+		var count int
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT count(*) FROM account WHERE google_sub = $1`, sub).Scan(&count)
+		})
+		if count != 1 {
+			t.Fatalf("round %d: expected 1 account, got %d", round, count)
+		}
+
+		// Exactly one workspace_member row for that account.
+		var memberCount int
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT count(*) FROM workspace_member WHERE account_id = (SELECT id FROM account WHERE google_sub = $1)`, sub).Scan(&memberCount)
+		})
+		if memberCount != 1 {
+			t.Fatalf("round %d: expected 1 workspace_member, got %d", round, memberCount)
+		}
 	}
 }

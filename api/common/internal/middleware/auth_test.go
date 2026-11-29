@@ -42,6 +42,11 @@ func TestCookieRequestAllowedAcceptsTheWebApp(t *testing.T) {
 		{"sibling origin is rejected", "https://second.example.com", "same-site", false},
 		{"missing headers is rejected", "", "", false},
 		{"no origin, cross-site is rejected", "", "cross-site", false},
+		{"web origin, cross-site is rejected", testWebURL, "cross-site", false},
+		{"web origin, none is rejected", testWebURL, "none", false},
+		{"no origin, same-site is rejected", "", "same-site", false},
+		{"no origin, Same-Origin mixed-case is accepted", "", "Same-Origin", true},
+		{"web origin, trailing slash is accepted", testWebURL + "/", "same-origin", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
