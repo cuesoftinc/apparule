@@ -124,9 +124,9 @@ func TestRouterRouteLogging(t *testing.T) {
 		Run: map[string]func(context.Context) error{
 			"captures": func(context.Context) error { return nil },
 		},
-		Verifier:  allowAll{},
-		Audience:  "https://svc",
-		Invoker:   "scheduler@example.com",
+		Verifier: allowAll{},
+		Audience: "https://svc",
+		Invoker:  "scheduler@example.com",
 	}
 
 	h := New(&handler.Handlers{}, nil, func(next http.Handler) http.Handler { return next }, nil,
