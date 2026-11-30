@@ -6,20 +6,28 @@ import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/earnings/data/earnings_repository_remote.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_fake.dart';
+import 'package:apparule/src/features/feed/data/media_picker_service_live.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/data/post_repository_remote.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
+import 'package:apparule/src/features/measurements/data/camera_service_live.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
+import 'package:apparule/src/features/measurements/data/measurement_repository_remote.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
+import 'package:apparule/src/features/orders/data/order_repository_remote.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
+import 'package:apparule/src/features/profile/data/notification_repository_remote.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
+import 'package:apparule/src/features/profile/data/profile_repository_remote.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'di.g.dart';
@@ -122,6 +130,28 @@ List<Override> fakeRepositoryOverrides({
   ),
 ];
 
+/// The real remote repository set for prod (§1 phase 4 / Issue #367):
+/// overrides auth, measurements, posts, orders, earnings, profile and
+/// notifications with their real API implementations over [apiClientProvider].
+List<Override> prodRepositoryOverrides({
+  CameraService? cameraService,
+  MediaPickerService? mediaPickerService,
+}) => <Override>[
+  cameraServiceProvider.overrideWith(
+    (ref) => cameraService ?? CameraServiceLive(),
+  ),
+  mediaPickerServiceProvider.overrideWith(
+    (ref) => mediaPickerService ?? MediaPickerServiceLive(),
+  ),
+  apiAuthRepositoryOverride(),
+  apiMeasurementRepositoryOverride(),
+  apiPostRepositoryOverride(),
+  apiOrderRepositoryOverride(),
+  apiEarningsRepositoryOverride(),
+  apiProfileRepositoryOverride(),
+  apiNotificationRepositoryOverride(),
+];
+
 /// The real auth override (§9): the API's Google SSO handoff in a
 /// browser tab, the session token at rest via the persistence seam and
 /// sent as a Bearer by the shared [apiClientProvider]. No entrypoint
@@ -133,3 +163,56 @@ Override apiAuthRepositoryOverride() => authRepositoryProvider.overrideWith(
     persistenceService: ref.watch(persistenceServiceProvider),
   ),
 );
+
+/// The real measurements repository override (§1 phase 4): fronts the
+/// Apparule API sessions and uploads endpoints via [apiClientProvider].
+Override apiMeasurementRepositoryOverride() =>
+    measurementRepositoryProvider.overrideWith(
+      (ref) => MeasurementRepositoryRemote(
+        dio: ref.watch(apiClientProvider),
+      ),
+    );
+
+/// The real posts repository override (§1 phase 4): fronts the
+/// Apparule API feed, posts and social endpoints via [apiClientProvider].
+Override apiPostRepositoryOverride() => postRepositoryProvider.overrideWith(
+  (ref) => PostRepositoryRemote(
+    dio: ref.watch(apiClientProvider),
+  ),
+);
+
+/// The real orders repository override (§1 phase 4): fronts the
+/// Apparule API requests and orders endpoints via [apiClientProvider].
+Override apiOrderRepositoryOverride() => orderRepositoryProvider.overrideWith(
+  (ref) => OrderRepositoryRemote(
+    dio: ref.watch(apiClientProvider),
+  ),
+);
+
+/// The real earnings repository override (§1 phase 4): fronts the
+/// Apparule API designer profile, payout account and earnings endpoints
+/// via [apiClientProvider].
+Override apiEarningsRepositoryOverride() =>
+    earningsRepositoryProvider.overrideWith(
+      (ref) => EarningsRepositoryRemote(
+        dio: ref.watch(apiClientProvider),
+      ),
+    );
+
+/// The real profile repository override (§1 phase 4): fronts the
+/// Apparule API me, consent and account endpoints via [apiClientProvider].
+Override apiProfileRepositoryOverride() =>
+    profileRepositoryProvider.overrideWith(
+      (ref) => ProfileRepositoryRemote(
+        dio: ref.watch(apiClientProvider),
+      ),
+    );
+
+/// The real notifications repository override (§1 phase 4): fronts the
+/// Apparule API notifications endpoints via [apiClientProvider].
+Override apiNotificationRepositoryOverride() =>
+    notificationRepositoryProvider.overrideWith(
+      (ref) => NotificationRepositoryRemote(
+        dio: ref.watch(apiClientProvider),
+      ),
+    );

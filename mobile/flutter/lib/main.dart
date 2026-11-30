@@ -4,32 +4,15 @@ import 'package:apparule/src/core/utils/app_flavor.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_live.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_live.dart';
 
-/// prod entrypoint (the default): bare applicationId
-/// `io.cuesoft.apparule`, env from your secrets manager.
+/// prod entrypoint: bare applicationId `io.cuesoft.apparule`.
 ///
-/// Still on the fake override set: the real auth swap is one diff here
-/// once the flavor's `API_URL` is set in its env file:
-///
-/// ```dart
-/// bootstrap(
-///   flavor: AppFlavor.prod,
-///   overrides: <Override>[
-///     ...fakeRepositoryOverrides(),
-///     apiAuthRepositoryOverride(),
-///   ],
-/// )
-/// ```
-///
-/// — no screen or ViewModel changes, by construction
-/// (mobile-implementation.md §6/§9). `*Remote` repositories follow with
-/// the API wave (§1 phase 4) the same way.
+/// Phase 4 (api.md / mobile-implementation.md §1 & §6): overrides every
+/// repository with its real remote API implementation over apiClientProvider,
+/// including Google SSO auth, the live camera viewfinder, and photo picker.
+/// The dev entrypoint (main_dev.dart) stays entirely on fakes.
 Future<void> main() => bootstrap(
   flavor: AppFlavor.prod,
-  // The real C6 viewfinder and the real C15 photo picker (hardware and
-  // the photo library aren't env-gated the way `*Remote` repositories
-  // are); measurements and posts still ride the fake set until the API
-  // wave.
-  overrides: fakeRepositoryOverrides(
+  overrides: prodRepositoryOverrides(
     cameraService: CameraServiceLive(),
     mediaPickerService: MediaPickerServiceLive(),
   ),
