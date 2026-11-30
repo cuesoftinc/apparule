@@ -296,6 +296,20 @@ On `cuesoftinc/apparule`:
 7. Leave the app alone for 20 minutes and check that every service shows
    0 instances. Then capture again: it should work, slower the first time.
 
+8. Mobile sandbox verification (MOB-P4, Issue #368):
+   - With `API_URL` pointing to the sandbox host, run the prod mobile flavor:
+     `fvm flutter run -t lib/main.dart --dart-define=API_URL=https://<sandbox-url>`
+   - Verify on a physical device:
+     a. **Sign-in**: Google SSO via web auth redirect completes and restores session.
+     b. **Consent**: Acceptance of terms & privacy ledger persists.
+     c. **Capture & Retake**: Front & side photo capture uploaded through uploads gateway,
+        single-pose retake tested, pipeline computes real body measurements.
+     d. **Vault**: Session saved to vault, metrics render from real session measurements.
+     e. **Feed & Post**: Media picker creates a new post; like, comment, and save persist.
+     f. **Orders**: Bespoke request submitted, quoted by designer, paid (Paystack checkout
+        or mocked test transition), shipped, and confirmed delivered by customer.
+     g. **Designer**: Payout account submitted/resolved, earnings balance reflects held/released payouts.
+
 ## 10. Day-2
 
 | Task                            | How                                                                                                                                                                                                                                                       |
@@ -310,8 +324,7 @@ On `cuesoftinc/apparule`:
 
 ## 11. Not built yet
 
-The Flutter app's remote repositories (waiting on the API wave and the flavors' `API_URL`),
-the two-view measurement benchmark that calibrates `mediapipe_2d_v2`
+The two-view measurement benchmark that calibrates `mediapipe_2d_v2`
 (capture-qc.md §3), SMPL (Phase 5), workspace customers for tailor shops
 (and their consent, open question 7), the monitoring service events (D2), and OpenTelemetry
-export.
+export. (Note: The Flutter app's remote repositories were completed in MOB-P4 / Issues #361–#367).
