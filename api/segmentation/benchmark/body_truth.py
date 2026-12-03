@@ -225,6 +225,8 @@ class BodyTape:
         lo, hi = self.band(0.705, 0.745)
         hi = min(hi, gh_z - 0.04)
         zs = np.arange(lo, hi + 1e-9, GRID)
+        if not len(zs):
+            raise MeasureError("the bust band is empty: the shoulder joints lie too low")
         fronts = []
         for z in zs:
             pts = self.trunk_points(z)

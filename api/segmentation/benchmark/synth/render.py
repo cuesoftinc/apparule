@@ -30,6 +30,8 @@ class Look:
     ambient: float = 0.38
     noise_sigma: float = 3.0
     shift: tuple[float, float] = (0.0, 0.0)  # frame shift as a fraction of width and height
+    vfov_deg: float = VFOV_DEG
+    camera_height: float = CAMERA_HEIGHT
 
 
 def _vertex_normals(v: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -77,10 +79,10 @@ def camera(vertices: np.ndarray, view: str, look: Look, size: tuple[int, int]) -
         fwd, right = np.array([1.0, 0.0, 0.0]), np.array([0.0, -1.0, 0.0])
     else:
         raise ValueError(view)
-    fpx = (height / 2) / np.tan(np.radians(VFOV_DEG) / 2)
+    fpx = (height / 2) / np.tan(np.radians(look.vfov_deg) / 2)
     dist = fpx * stature / (look.fill * height)
     cam = centre - fwd * dist
-    cam[2] = z0 + CAMERA_HEIGHT * stature
+    cam[2] = z0 + look.camera_height * stature
     cx = width / 2 + look.shift[0] * width
     cy = height / 2 + fpx * (z0 + stature / 2 - cam[2]) / dist + look.shift[1] * height  # frame shifted so the body is centred
     return Camera(cam, fwd, right, float(fpx), float(cx), float(cy))

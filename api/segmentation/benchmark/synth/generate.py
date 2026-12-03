@@ -13,7 +13,7 @@ shorts on a plain wall, never a real person. Generated sets live outside the rep
 import argparse
 import json
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import anny
@@ -47,6 +47,15 @@ class Profile:
     bmi: tuple[float, float]  # Anny's own estimate (mass at a fixed density), a guard against a degenerate draw
     slack: float  # how far outside the vault advisory range a taped value may lie before the body is redrawn
     extras: bool = False  # draw race, cup size and firmness too (needs the model's "all" phenotypes)
+    name: str = ""
+    fill: tuple[float, float] = (0.72, 0.84)  # the body's share of the frame height: how far the camera stands
+    noise: tuple[float, float] = (2.0, 4.0)  # sensor noise sigma
+    shift: tuple[float, float] = (0.03, 0.015)  # frame shift, half-ranges as fractions of width and height
+    varied_camera: tuple[tuple[float, float], tuple[float, float]] | None = (
+        None  # (vertical field of view in degrees, camera height as a fraction of stature); drawn after the rest
+    )
+    random_colours: bool = False  # skin, top and shorts drawn as free colours instead of from the palettes
+    pose_steps: int = 80  # optimiser steps that pose the arms; fewer is faster and lands within half a degree
 
 
 STANDARD = Profile(
@@ -57,6 +66,7 @@ STANDARD = Profile(
     proportions=(0.3, 0.7),
     bmi=(15.0, 35.0),
     slack=SLACK,
+    name="standard",
 )
 HELDOUT = Profile(
     stature={"women": (162.0, 8.5, 143.0, 192.0), "men": (177.0, 9.0, 155.0, 204.0)},
@@ -67,8 +77,28 @@ HELDOUT = Profile(
     bmi=(14.0, 42.0),
     slack=0.4,
     extras=True,
+    name="heldout",
 )
-PROFILES = {"standard": STANDARD, "heldout": HELDOUT}
+# Bodies for training a learned estimator: as wide as the held-out draw, with more varied cameras, light and clothes. Drawn
+# from a different seed range from the benchmark sets; nothing in a benchmark set is ever drawn from this profile's seeds.
+TRAIN = Profile(
+    stature={"women": (163.0, 9.0, 140.0, 195.0), "men": (177.0, 9.5, 152.0, 206.0)},
+    age=(0.3, 0.85),
+    muscle=(0.0, 1.0),
+    weight=(0.0, 3.0),
+    proportions=(0.05, 0.95),
+    bmi=(14.0, 42.0),
+    slack=0.45,
+    extras=True,
+    name="train",
+    fill=(0.66, 0.9),
+    noise=(1.0, 5.0),
+    shift=(0.05, 0.03),
+    varied_camera=((54.0, 68.0), (0.55, 0.88)),
+    random_colours=True,
+    pose_steps=36,
+)
+PROFILES = {"standard": STANDARD, "heldout": HELDOUT, "train": TRAIN}
 
 
 def sample_params(rng: np.random.Generator, sex: str, profile: Profile) -> tuple[dict[str, float], float]:
@@ -108,7 +138,7 @@ def make_subject(
         if not profile.bmi[0] <= bmi <= profile.bmi[1]:
             continue
         front_deg, side_deg = float(rng.uniform(*front_deg_range)), float(rng.uniform(*side_deg_range))
-        front = bodies.build(params, arm_pose(bodies, params, front_deg))
+        front = bodies.build(params, arm_pose(bodies, params, front_deg, profile.pose_steps))
         try:
             tape = bodies.tape(front)  # the truth is taped on the mesh the front photo shows
             truth = tape.measure(sex)
@@ -118,16 +148,23 @@ def make_subject(
         if odd := out_of_range(truth.cm, profile.slack):
             print(f"  resampling: outside the vault advisory range: {odd}", file=sys.stderr)
             continue
-        side = bodies.build(params, arm_pose(bodies, params, side_deg))
+        side = bodies.build(params, arm_pose(bodies, params, side_deg, profile.pose_steps))
+        if profile.random_colours:
+            skin, top, bottom = (tuple(int(c) for c in rng.integers(40, 235, 3)) for _ in range(3))
+        else:
+            skin, top, bottom = SKIN[int(rng.integers(len(SKIN)))], TOPS[int(rng.integers(len(TOPS)))], BOTTOMS[int(rng.integers(len(BOTTOMS)))]
         look = Look(
-            skin_bgr=SKIN[int(rng.integers(len(SKIN)))],
-            top_bgr=TOPS[int(rng.integers(len(TOPS)))],
-            bottom_bgr=BOTTOMS[int(rng.integers(len(BOTTOMS)))],
-            fill=float(rng.uniform(0.72, 0.84)),
+            skin_bgr=skin,
+            top_bgr=top,
+            bottom_bgr=bottom,
+            fill=float(rng.uniform(*profile.fill)),
             light=(float(rng.uniform(0.2, 0.5)), float(rng.uniform(0.4, 0.7))),
-            noise_sigma=float(rng.uniform(2.0, 4.0)),
-            shift=(float(rng.uniform(-0.03, 0.03)), float(rng.uniform(-0.015, 0.015))),
+            noise_sigma=float(rng.uniform(*profile.noise)),
+            shift=(float(rng.uniform(-profile.shift[0], profile.shift[0])), float(rng.uniform(-profile.shift[1], profile.shift[1]))),
         )
+        if profile.varied_camera:
+            (v_lo, v_hi), (c_lo, c_hi) = profile.varied_camera
+            look = replace(look, vfov_deg=float(rng.uniform(v_lo, v_hi)), camera_height=float(rng.uniform(c_lo, c_hi)))
         seed = int(rng.integers(1 << 31))
         img_front = render(front.vertices, bodies.faces, "front", bodies.region, look, size, seed)
         img_side = render(side.vertices, bodies.faces, "side", bodies.region, look, size, seed + 1)
@@ -140,23 +177,58 @@ def make_subject(
             "measures": truth.cm,
             "meta": {
                 "anny_version": anny.__version__,
-                "profile": "heldout" if profile.extras else "standard",
+                "profile": profile.name,
                 "phenotype": {k: round(v, 4) for k, v in params.items()},
                 "bmi_anny": round(bmi, 1),
                 "arm_abduction_deg": {"front": round(front_deg, 1), "side": round(side_deg, 1)},
                 "landmark_heights_cm": {k: round((v - tape.floor) * 100, 1) for k, v in truth.landmarks.items()},
                 "frame_px": list(size),
+                "camera": {"vfov_deg": round(look.vfov_deg, 1), "camera_height": round(look.camera_height, 3), "fill": round(look.fill, 3)},
             },
         }
         return data, img_front, img_side
     raise RuntimeError(f"no valid {sex} body after 40 draws")
 
 
+_WORKER: dict = {}
+
+
+def _init_worker(phenotypes: str, args: dict) -> None:
+    torch.set_num_threads(1)
+    _WORKER["bodies"] = AnnyBodies(phenotypes=phenotypes)
+    _WORKER["args"] = args
+
+
+def write_subject(bodies: AnnyBodies, i: int, args: dict) -> str:
+    """Subject number `i` (0-based) of a set: the same folder whatever process draws it, because its rng is seeded by (seed, i)."""
+    sex = "women" if i % 2 == 0 else "men"
+    folder = Path(args["out"]) / f"subject_{i + 1:0{args['digits']}d}_{sex}"
+    if args.get("skip_existing") and (folder / "truth.json").exists():
+        return folder.name
+    rng = np.random.default_rng([args["seed"], i])
+    profile = PROFILES[args["profile"]]
+    data, front, side = make_subject(bodies, bodies.anthro, rng, sex, tuple(args["size"]), profile, tuple(args["front_deg"]), tuple(args["side_deg"]))
+    folder.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(folder / "front.jpg"), front, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    cv2.imwrite(str(folder / "side.jpg"), side, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    (folder / "truth.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    print(f"{folder.name}: {data['height_cm']} cm, bmi {data['meta']['bmi_anny']}", file=sys.stderr, flush=True)
+    return folder.name
+
+
+def _work(i: int) -> str:
+    return write_subject(_WORKER["bodies"], i, _WORKER["args"])
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("out", type=Path)
     ap.add_argument("--count", type=int, default=48)
+    ap.add_argument("--start", type=int, default=0, help="the number of the first subject (0-based); a set can be drawn in pieces")
+    ap.add_argument("--workers", type=int, default=1, help="processes drawing subjects at once")
     ap.add_argument("--seed", type=int, default=20261203)
+    ap.add_argument("--skip-existing", action="store_true", help="leave subjects whose folder already has a truth.json (resume a set)")
+    ap.add_argument("--digits", type=int, default=3, help="digits in the subject number of a folder name")
     ap.add_argument("--size", default="960x1280", help="WIDTHxHEIGHT, a 3:4 portrait frame")
     ap.add_argument("--profile", choices=sorted(PROFILES), default="standard")
     ap.add_argument("--front-deg", nargs=2, type=float, default=FRONT_DEG, metavar=("LO", "HI"), help="front arm angle range out from the sides, degrees")
@@ -164,20 +236,29 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     profile = PROFILES[args.profile]
     width, height = (int(x) for x in args.size.split("x"))
-
-    bodies = AnnyBodies(phenotypes="all" if profile.extras else "default")
-    anthro = bodies.anthro
+    phenotypes = "all" if profile.extras else "default"
+    job = dict(
+        out=str(args.out),
+        digits=args.digits,
+        skip_existing=args.skip_existing,
+        seed=args.seed,
+        profile=args.profile,
+        size=(width, height),
+        front_deg=tuple(args.front_deg),
+        side_deg=tuple(args.side_deg),
+    )
     args.out.mkdir(parents=True, exist_ok=True)
-    for i in range(args.count):
-        sex = "women" if i % 2 == 0 else "men"
-        rng = np.random.default_rng([args.seed, i])
-        data, front, side = make_subject(bodies, anthro, rng, sex, (width, height), profile, tuple(args.front_deg), tuple(args.side_deg))
-        folder = args.out / f"subject_{i + 1:03d}_{sex}"
-        folder.mkdir(exist_ok=True)
-        cv2.imwrite(str(folder / "front.jpg"), front, [cv2.IMWRITE_JPEG_QUALITY, 92])
-        cv2.imwrite(str(folder / "side.jpg"), side, [cv2.IMWRITE_JPEG_QUALITY, 92])
-        (folder / "truth.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        print(f"{folder.name}: {data['height_cm']} cm, bmi {data['meta']['bmi_anny']}", file=sys.stderr)
+    indices = range(args.start, args.start + args.count)
+    if args.workers > 1:
+        import multiprocessing as mp
+
+        with mp.get_context("spawn").Pool(args.workers, _init_worker, (phenotypes, job)) as pool:
+            for _ in pool.imap_unordered(_work, indices, chunksize=4):
+                pass
+    else:
+        bodies = AnnyBodies(phenotypes=phenotypes)
+        for i in indices:
+            write_subject(bodies, i, job)
     return 0
 
 
