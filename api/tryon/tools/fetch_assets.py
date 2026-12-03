@@ -15,7 +15,6 @@ from pathlib import Path
 AMBIENTCG = {
     "Fabric082A": "fine woven cotton, base for the Ankara print",
     "Fabric036": "smooth woven cloth, base for the kaftan and trousers",
-    "Fabric040": "smooth woven cloth, spare",
 }
 POLYHAVEN_HDRI = ("pav_studio_03", "story_studio_01")
 UA = {"User-Agent": "apparule-tryon-assets/1.0"}
