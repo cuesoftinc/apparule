@@ -87,12 +87,13 @@ def test_policy_version_follows_every_threshold():
 
 
 @pytest.mark.parametrize(
-    "total, fps, expected",
+    "total, seconds, expected",
     [
-        (10, 10, [5]),  # 1 s: one frame, mid-clip
-        (50, 10, [5, 15, 25, 35, 45]),  # 5 s at 1 fps
-        (3000, 30, [int((i + 0.5) * 3000 / 12) for i in range(12)]),  # 100 s capped at 12, spread over all of it
+        (10, 1, [5]),  # 1 s: one frame, mid-clip
+        (50, 5, [5, 15, 25, 35, 45]),  # 5 s at 1 fps
+        (3000, 100, [int((i + 0.5) * 3000 / 12) for i in range(12)]),  # 100 s capped at 12, spread over all of it
+        (1, 30, [0]),  # fewer frames than samples wanted
     ],
 )
-def test_video_sampling_spreads_over_the_whole_clip(total, fps, expected):
-    assert sample_positions(total, fps, P) == expected
+def test_video_sampling_spreads_over_the_whole_clip(total, seconds, expected):
+    assert sample_positions(total, seconds, P) == expected

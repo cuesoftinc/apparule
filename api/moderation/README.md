@@ -24,10 +24,14 @@ bytes anywhere. The verdict's schema is
 | `avatar`, `attachment` | safety only | images |
 
 The two measurement photos never reach this service. A batch is judged by its
-worst file (unsafe, then not fashion, then unsure). A video is sampled across
-its whole length at `VIDEO_SAMPLE_FPS` (at most `VIDEO_MAX_FRAMES` frames);
-any unsafe frame refuses it, and it is refused as not fashion when most frames
-are clearly not fashion.
+worst file (unsafe, then not fashion, then unsure). A video is decoded end to
+end first: its length and frame count come from the frames, never from the
+header. It is then sampled across its whole length at `VIDEO_SAMPLE_FPS` (at
+most `VIDEO_MAX_FRAMES` frames); any unsafe frame refuses it, and it is refused
+as not fashion when most frames are clearly not fashion. The gate never judges
+part of a clip: one longer than `VIDEO_MAX_SECONDS` is `422 video_too_long`, and
+one that stops decoding early or has a sampled frame that will not decode is
+`422 undecodable_image`.
 
 ## The model seam
 

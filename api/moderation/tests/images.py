@@ -1,5 +1,6 @@
 """Flat-coloured test media: the fake classifier reads an average colour."""
 
+import struct
 import tempfile
 from pathlib import Path
 
@@ -43,3 +44,19 @@ def video(scenarios: list[str], fps: int = 10, per_scenario_frames: int = 10) ->
     data = path.read_bytes()
     path.unlink()
     return data
+
+
+def claim(data: bytes, frames: int | None = None, fps: int | None = None) -> bytes:
+    """An AVI whose header says something else: the total frame count in the
+    main header and the stream header, and the main header's frame period."""
+    out = bytearray(data)
+    main = out.index(b"avih") + 8
+    stream = out.index(b"strh") + 8
+    if frames is not None:
+        struct.pack_into("<I", out, main + 16, frames)  # dwTotalFrames
+        struct.pack_into("<I", out, stream + 32, frames)  # dwLength
+    if fps is not None:
+        struct.pack_into("<I", out, main, round(1_000_000 / fps))  # dwMicroSecPerFrame
+        struct.pack_into("<I", out, stream + 20, 1)  # dwScale
+        struct.pack_into("<I", out, stream + 24, fps)  # dwRate
+    return bytes(out)
