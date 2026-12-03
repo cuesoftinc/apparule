@@ -117,7 +117,9 @@ describe("SsoAuthProvider", () => {
         code: "rate_limited",
         message: "Wait",
       });
-      postEmailCode.mockRejectedValue(new ApiError("validation", "Bad", 400));
+      postEmailCode.mockRejectedValue(
+        new ApiError("validation_failed", "Bad", 422),
+      );
       expect(await provider.requestEmailCode("nope")).toMatchObject({
         ok: false,
         code: "invalid_email",
