@@ -18,6 +18,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/sweep"
 )
@@ -102,9 +103,10 @@ func signinSetup(t *testing.T) *signinEnv {
 	in := &inbox{}
 	e.s.Config.Auth = config.Auth{
 		JWTSecret: "test-jwt-secret", JWTAccessTTL: time.Hour, SessionSecret: "test-session-secret",
-		EmailCodeTTL: 10 * time.Minute, EmailCodePerEmailHour: 10, EmailCodePerRequesterHour: 3,
+		EmailCodeTTL: 10 * time.Minute, EmailCodePerEmailHour: 10, EmailCodePerEmailDay: 30, EmailCodePerRequesterHour: 3,
 		EmailCodePerSourceHour: 20, EmailCodeGlobalHour: 1000, EmailCodeResendGap: 30 * time.Second,
 		EmailCodeMaxAttempts: 5, EmailCodeDailyFailures: 20,
+		EmailVerifySourceHour: 60, EmailVerifyGlobalHour: 3000,
 	}
 	e.s.Now = clk.now
 	e.s.Mailer = in
@@ -858,18 +860,61 @@ func TestEmailCodeRateLimits(t *testing.T) {
 			t.Fatalf("a different source was limited: %v", err)
 		}
 	})
-	t.Run("unattributed callers have no source limit of their own", func(t *testing.T) {
+	t.Run("unattributed callers share one source", func(t *testing.T) {
 		e := signinSetup(t)
 		e.s.Config.Auth.EmailCodePerSourceHour = 3
-		e.s.Config.Auth.EmailCodeGlobalHour = 6
-		for i := 0; i < 6; i++ { // past the per-source figure: strangers do not share it
+		for i := 0; i < 3; i++ {
 			if err := e.request(fmt.Sprintf("u%d@example.com", i), owner, ratelimit.UnattributedSource); err != nil {
 				t.Fatalf("request %d: %v", i, err)
 			}
 		}
 		var apiErr *service.Error
 		if err := e.request("u9@example.com", owner, ratelimit.UnattributedSource); !errors.As(err, &apiErr) || apiErr.Status != 429 {
-			t.Fatalf("the overall limit did not apply to unattributed callers: %v", err)
+			t.Fatalf("the unattributed source has no limit of its own: %v", err)
+		}
+		if err := e.request("u9@example.com", owner, "src2"); err != nil {
+			t.Fatalf("a readable source was limited by the unattributed one: %v", err)
+		}
+	})
+	t.Run("unattributed callers share one limit per address", func(t *testing.T) {
+		e := signinSetup(t)
+		for i := 0; i < 3; i++ { // the requester limit, shared by every unreadable caller
+			if err := e.request("a@example.com", bind(fmt.Sprintf("b%d", i)), ratelimit.UnattributedSource); err != nil {
+				t.Fatalf("request %d: %v", i, err)
+			}
+			e.clock.advance(31 * time.Second)
+		}
+		var apiErr *service.Error
+		if err := e.request("a@example.com", bind("b9"), ratelimit.UnattributedSource); !errors.As(err, &apiErr) || apiErr.Status != 429 {
+			t.Fatalf("unreadable callers did not share the per-address requester limit: %v", err)
+		}
+	})
+	t.Run("per address per day", func(t *testing.T) {
+		e := signinSetup(t)
+		e.s.Config.Auth.EmailCodePerEmailDay = 5
+		for i := 0; i < 5; i++ { // five different sources over twenty minutes, under the hourly limit
+			if err := e.request("a@example.com", owner, fmt.Sprintf("s%d", i)); err != nil {
+				t.Fatalf("request %d: %v", i, err)
+			}
+			e.clock.advance(5 * time.Minute)
+		}
+		var apiErr *service.Error
+		if err := e.request("a@example.com", owner, "s99"); !errors.As(err, &apiErr) || apiErr.Status != 429 {
+			t.Fatalf("6th request for one address in a day err = %v", err)
+		}
+		if e.mail.count() != 5 {
+			t.Fatalf("%d emails for 5 allowed requests: a refused request sent mail", e.mail.count())
+		}
+		e.clock.advance(22 * time.Hour) // 22h35m after the first, still inside the day
+		if err := e.request("a@example.com", owner, "s100"); !errors.As(err, &apiErr) || apiErr.Status != 429 {
+			t.Fatalf("a request inside the day err = %v", err)
+		}
+		if err := e.request("other@example.com", owner, "s101"); err != nil {
+			t.Fatalf("another address was limited too: %v", err)
+		}
+		e.clock.advance(2 * time.Hour) // all five are over a day old
+		if err := e.request("a@example.com", owner, "s102"); err != nil {
+			t.Fatalf("a day later the address still refuses: %v", err)
 		}
 	})
 	t.Run("overall per hour", func(t *testing.T) {
@@ -1352,4 +1397,126 @@ func mustClaims(t *testing.T, e *signinEnv, accountID string) *auth.Claims {
 		t.Fatal(err)
 	}
 	return c
+}
+
+// Whoever asks, from however many sources and with however many bindings, an
+// address takes at most EmailCodeDailyFailures plus EmailCodePerEmailDay wrong
+// guesses a day: the daily failure count adds up every binding's guesses, and
+// past it a code gets one try only. Asking for more codes is itself capped.
+func TestEmailCodeAddressGuessesAreBoundedAcrossEveryBinding(t *testing.T) {
+	e := signinSetup(t)
+	const failures, requests = 4, 6
+	e.s.Config.Auth.EmailCodeDailyFailures = failures
+	e.s.Config.Auth.EmailCodePerEmailDay = requests
+	const addr = "v@example.com"
+	var bindings []string
+	for i := 0; i < requests; i++ { // six guessers, each with a source and a binding of their own
+		b := bind(fmt.Sprintf("guesser-%d", i))
+		bindings = append(bindings, b)
+		if err := e.request(addr, b, fmt.Sprintf("src-%d", i)); err != nil {
+			t.Fatalf("request %d: %v", i, err)
+		}
+		code := e.mail.lastCode(t)
+		e.clock.advance(time.Minute)
+		for j := 0; j < 5; j++ { // each hammers its own code up to the per-code cap
+			e.guess(t, addr, code, b)
+		}
+	}
+	total := 0
+	for _, n := range e.attempts(t, addr) {
+		total += n
+	}
+	// The first code takes the daily figure; every later one only its first try.
+	if want := failures + requests - 1; total != want {
+		t.Fatalf("%d wrong guesses taken over %d bindings, want %d: the daily count is per address, across bindings", total, len(bindings), want)
+	}
+	var apiErr *service.Error
+	if err := e.request(addr, bind("guesser-more"), "src-more"); !errors.As(err, &apiErr) || apiErr.Status != 429 {
+		t.Fatalf("a request past the daily request limit err = %v", err)
+	}
+}
+
+// A call that holds the address's advisory lock keeps every other request and
+// verify for that address waiting, so the failure count a verify reads and the
+// guess it records cannot be interleaved with another's.
+func TestEmailCodeCallsWaitForTheAddressLock(t *testing.T) {
+	const addr = "locked@example.com"
+	for name, call := range map[string]func(e *signinEnv) error{
+		"verify": func(e *signinEnv) error {
+			if _, err := e.verify(addr, "123456", owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+				return fmt.Errorf("verify answered %v", err)
+			}
+			return nil
+		},
+		"request": func(e *signinEnv) error { return e.request(addr, owner, "src1") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := signinSetup(t)
+			ctx := context.Background()
+			holder, err := e.db.Pool.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer holder.Rollback(ctx) //nolint:errcheck // a no-op once committed
+			if err := repository.LockEmailCodes(ctx, holder, addr); err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan error, 1)
+			go func() { done <- call(e) }()
+			waitingOnTheLock := func() bool {
+				var n int
+				if err := e.db.Pool.QueryRow(ctx, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`).Scan(&n); err != nil {
+					t.Error(err)
+				}
+				return n > 0
+			}
+			deadline := time.Now().Add(15 * time.Second)
+			for !waitingOnTheLock() {
+				select {
+				case err := <-done:
+					t.Fatalf("%s finished (%v) while another call held the address lock: it does not take the lock", name, err)
+				default:
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("%s neither finished nor waited on the address lock", name)
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+			if err := holder.Commit(ctx); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case err := <-done:
+				if err != nil {
+					t.Fatalf("%s after the lock was released: %v", name, err)
+				}
+			case <-time.After(15 * time.Second):
+				t.Fatalf("%s still waiting after the lock was released", name)
+			}
+		})
+	}
+}
+
+// Wrong guesses made at the same moment are counted one at a time: with one
+// guess left before the daily limit, only one of many parallel guesses gets to
+// be tried on a code that has already taken a wrong guess.
+func TestEmailCodeParallelWrongGuessesStayWithinTheDailyLimit(t *testing.T) {
+	e := signinSetup(t)
+	e.s.Config.Auth.EmailCodeDailyFailures = 1
+	e.requestCode(t, "a@example.com")
+	code := e.mail.lastCode(t)
+	var wg sync.WaitGroup
+	for i := 0; i < 16; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := e.verify("a@example.com", wrongCode(code), owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+				t.Errorf("wrong guess err = %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+	if got := e.attempts(t, "a@example.com"); len(got) != 1 || got[0] != 1 {
+		t.Fatalf("attempts after 16 parallel wrong guesses = %v, want one counted against the limit of 1", got)
+	}
 }
