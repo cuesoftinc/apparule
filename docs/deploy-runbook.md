@@ -204,10 +204,17 @@ make ticketkey KEY_ID=2026-10
 | `STORAGE_DRIVER=gcs`, `STORAGE_BUCKET`, `STORAGE_PREFIX=apparule/stg`                             | ✓                      | ✓       | ✓            | ✓             |
 | `PAYSTACK_SECRET_KEY` 🔒                                                                          | ✓ (webhook signatures) |         |              | ✓ (API calls) |
 | `PAYSTACK_PUBLIC_KEY`                                                                             | ✓ (checkout)           |         |              |               |
-| `BREVO_API_KEY` 🔒, `BREVO_FROM_EMAIL`, `BREVO_FROM_NAME`                                         |                        |         |              | ✓             |
+| `BREVO_API_KEY` 🔒, `BREVO_FROM_EMAIL`, `BREVO_FROM_NAME`                                         | ✓ (sign-in codes)      |         |              | ✓             |
+| `TRUSTED_PROXY_HOPS` (proxies in front of the service)                                            | ✓                      |         |              |               |
 | `CORS_ORIGINS` (the website origin)                                                               | ✓                      | ✓       |              |               |
 | `WAKE_COMMON_URL` (the common URL)                                                                |                        | ✓       |              |               |
 | `WAKE_SEGMENTATION_URL`, `WAKE_COMMERCE_URL`                                                      | ✓                      |         |              |               |
+
+`TRUSTED_PROXY_HOPS` is a release gate for common: on Cloud Run the service
+refuses to start without it, so set it (2 behind an external HTTPS load
+balancer, 1 for direct Cloud Run) in each environment before the release that
+ships email sign-in rolls out. A wrong count merges every caller into one
+per-source limit or lets them fall out of it.
 
 The `WAKE_*` values are the services' own `https://…run.app` URLs, without a
 path: common settles segmentation and commerce, uploads settles common.

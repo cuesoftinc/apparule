@@ -50,7 +50,7 @@ class _AccountDataScreenState extends ConsumerState<AccountDataScreen> {
         await ref.read(settingsViewModelProvider.notifier).requestDeletion();
         message = l10n.accountDataDeletionRequested;
       } on Object {
-        // The API refuses while orders are open or Apple cannot be reached.
+        // The API refuses while orders are open.
         message = l10n.accountDataDeletionFailed;
       }
       if (mounted) {

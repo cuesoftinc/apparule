@@ -90,7 +90,7 @@
   },
   "signInErrorRateLimited": "Too many tries. Wait a little and try again.",
   "@signInErrorRateLimited": {
-    "description": "API 429 on the emailed-code request or verify."
+    "description": "API 429 on the emailed-code request."
   },
   "signInErrorAccountConflict": "This Apple ID is already linked to a different Apparule account. Contact support to merge them.",
   "@signInErrorAccountConflict": {
