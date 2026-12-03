@@ -1,0 +1,72 @@
+"""anny_fit_v1 behind the service's pipeline interface: the same CapturePipeline, with the learned fit answering for the measures.
+
+Pick it by name with `estimators.build_pipeline("anny_fit_v1")`. QC, the message and the result are the production pipeline's; only the
+estimator behind `_estimator` differs. The fitted body of the last capture is kept in `last_fit`, so a caller that wants the Anny
+parameters and the mesh files can take them (`FitResult.write_body`).
+"""
+
+import numpy as np
+
+from anny_fit.features import raw_features
+from anny_fit.fit import METHOD, AnnyFit, FitResult
+from app.config import Calibration, QCThresholds
+from benchmark.fields import TEMPLATES
+from measurement.estimate import Estimate, Estimator, View
+from pipeline import CapturePipeline
+from qc.pose import shoulder_hip_ratio
+
+
+def sex_of(msg: dict) -> str:
+    """The template of a capture.ready message; when a caller left it out, the one whose measures these are."""
+    template = msg.get("template")
+    if template in TEMPLATES:
+        return template
+    names = {m["name"] for m in msg["measures"]}
+    return "men" if names & {"chest", "neck", "biceps", "shin", "top_length", "trouser_inseam"} else "women"
+
+
+class FitEstimate(Estimate):
+    def __init__(self, value_cm: float, reliability: float):
+        super().__init__(value_cm, ())
+        self.reliability = reliability
+
+
+class AnnyFitEstimator:
+    """The Estimator interface (supports, estimate, confidence, height_suspect) over one learned fit of the capture."""
+
+    def __init__(self, front: View, side: View, height_cm: float, sex: str, fit: AnnyFit, cal: Calibration, qc: QCThresholds, mesh: bool = True):
+        self.front, self.side, self.qc = front, side, qc
+        self.result: FitResult = fit.fit(raw_features(front.detection, side.detection), height_cm, sex, mesh)
+        self._legacy = Estimator(front, side, height_cm, cal, qc)  # only for the height check, which is the production one
+
+    def supports(self, name: str) -> bool:
+        return name in self.result.measures
+
+    def estimate(self, name: str) -> FitEstimate | None:
+        value = self.result.measures.get(name)
+        return None if value is None or not np.isfinite(value) else FitEstimate(value, self.result.confidence[name])
+
+    def height_suspect(self) -> bool:
+        return self._legacy.height_suspect()
+
+    def confidence(self, est: FitEstimate) -> float:
+        """The fit's reliability (members and routes agreeing), times the same frontality and sharpness factors as capture-qc.md §4."""
+        ratio = shoulder_hip_ratio(self.front.detection)
+        frontality = 1.0 if self.qc.confident_ratio_min <= ratio <= self.qc.confident_ratio_max else 0.85
+        sharpness = min(1.0 if v.sharpness >= self.qc.sharp_laplacian_var else 0.9 for v in (self.front, self.side))
+        return round(max(0.0, min(1.0, est.reliability * frontality * sharpness)), 2)
+
+
+class AnnyFitPipeline(CapturePipeline):
+    method = METHOD
+
+    def __init__(self, *args, fit: AnnyFit | None = None, mesh: bool = True, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._fit = fit if fit is not None else AnnyFit()
+        self._mesh = mesh
+        self.last_fit: FitResult | None = None
+
+    def _estimator(self, views: dict[str, View], msg: dict) -> AnnyFitEstimator:
+        estimator = AnnyFitEstimator(views["front"], views["side"], float(msg["height_cm"]), sex_of(msg), self._fit, self._cal, self._qc, self._mesh)
+        self.last_fit = estimator.result
+        return estimator

@@ -46,6 +46,8 @@ measurement/          landmark geometry, the two-view estimator
 kafka/ storage/ contract/ health/ telemetry/   shared service plumbing
 demo_pose.py demo_segment.py                     local model demos
 benchmark/            scores the estimator against known measurements (not in the image)
+anny_fit/             the learned estimator anny_fit_v1 and its 3D Anny body fit (not in the image)
+estimators.py         the estimators by name
 tests/                pytest suite (synthetic people; the benchmark tests also run the models on small fixtures)
 ```
 
@@ -58,6 +60,10 @@ From the repo root (recommended): `make up`. Natively, `make run-segmentation` c
 From the repo root: `make verify-segmentation` (pytest and ruff).
 
 The benchmark's Anny ground-truth tests need `requirements-benchmark.txt`: `make benchmark-test`.
+
+## Learned estimator
+
+`anny_fit/` predicts the measures from the two photos by learned regression and fits the person's Anny body (`.obj`, `.glb`, shape parameters). Weights live outside the repository (`ANNY_FIT_MODELS`). `make anny-fit-features` and `make anny-fit-train` build it from synthetic captures; `make benchmark METHOD=anny_fit_v1` scores it. Details: [docs/capture-qc.md §3](../../docs/capture-qc.md).
 
 ## Benchmark
 

@@ -8,7 +8,7 @@ JOB    ?= captures
 .PHONY: help up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         deps-up ticketkey run-common jobs run-uploads run-segmentation run-commerce run-web run-mobile \
         test-common-short verify verify-common verify-uploads verify-segmentation verify-commerce verify-web \
-        benchmark benchmark-synth benchmark-test
+        benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -105,8 +105,14 @@ benchmark-test: ## Run api/segmentation's Anny ground-truth tests in the shared 
 benchmark-synth: ## Generate synthetic Anny subjects: make benchmark-synth OUT=~/work/apparule-ml/synth/v1 COUNT=48 [ARGS="--profile heldout --seed 7"]
 	cd api/segmentation && $(BENCH_PY) -m benchmark.synth.generate $(OUT) --count $(or $(COUNT),48) $(ARGS)
 
-benchmark: ## Score the estimator at exact and typed heights: make benchmark DATA=~/work/apparule-ml/synth/v1 OUT=results
-	cd api/segmentation && $(BENCH_PY) -m benchmark.run $(DATA) $(if $(OUT),--out $(OUT))
+benchmark: ## Score the estimator at exact and typed heights: make benchmark DATA=~/work/apparule-ml/synth/v1 OUT=results [METHOD=anny_fit_v1]
+	cd api/segmentation && $(BENCH_PY) -m benchmark.run $(DATA) $(if $(OUT),--out $(OUT)) $(if $(METHOD),--method $(METHOD))
+
+anny-fit-features: ## Photos to feature arrays for the learned fit: make anny-fit-features DATA=~/work/apparule-ml/synth/train-v1 OUT=~/work/apparule-ml/learned/train.npz
+	cd api/segmentation && $(BENCH_PY) -m anny_fit.dataset $(DATA) $(OUT) --workers $(or $(WORKERS),4)
+
+anny-fit-train: ## Train anny_fit_v1 (weights stay outside the repo): make anny-fit-train TRAIN=~/work/apparule-ml/learned/train.npz OUT=~/work/apparule-ml/models/anny_fit_v1
+	cd api/segmentation && $(BENCH_PY) -m anny_fit.train $(TRAIN) --out $(OUT) --workers $(or $(WORKERS),4) $(ARGS)
 
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .

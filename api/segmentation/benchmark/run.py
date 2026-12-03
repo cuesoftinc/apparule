@@ -13,6 +13,7 @@ Run it from api/segmentation (the package imports as `benchmark`).
 import argparse
 import datetime as dt
 import sys
+import time
 import zlib
 from collections import Counter
 from dataclasses import dataclass, field
@@ -37,6 +38,7 @@ class Run:
     qc_failures: list[tuple[str, str, str]] = field(default_factory=list)  # subject, pose, code
     suspect_height: list[str] = field(default_factory=list)
     heights: dict[str, float] = field(default_factory=dict)  # the height each subject was scored with
+    seconds: list[float] = field(default_factory=list)  # wall-clock time of each subject's estimate, QC included
 
     @property
     def scored_subjects(self) -> int:
@@ -61,14 +63,16 @@ def measure_subject(pipeline, subject: Subject, height_cm: float | None = None) 
     images = {"front": subject.image("front"), "side": subject.image("side")}
     names = [n for n in TEMPLATES[subject.sex] if n in subject.truth_cm]
     height = subject.height_cm if height_cm is None else height_cm
-    return pipeline._measure(images, {"height_cm": height, "measures": [{"name": n} for n in names]})
+    return pipeline._measure(images, {"height_cm": height, "template": subject.sex, "measures": [{"name": n} for n in names]})
 
 
 def run_subjects(pipeline, subjects: list[Subject], mode: str = "exact") -> Run:
     run = Run(subjects, mode)
     for s in subjects:
         run.heights[s.id] = height = height_for(s, mode)
+        started = time.perf_counter()
         result = measure_subject(pipeline, s, height)
+        run.seconds.append(time.perf_counter() - started)
         if result["status"] != "measured":
             qc = result["qc"]
             run.qc_failures.append((s.id, qc["pose"], qc["code"]))
@@ -97,7 +101,7 @@ def report(runs: list[Run], method: str, thresholds: str, data_name: str) -> str
     label = label_of(first.subjects)
     n = len(first.subjects)
     lines = [
-        f"# {label} baseline: mediapipe_2d_v2 against known measurements",
+        f"# {label} baseline: {method} against known measurements",
         "",
         f"**{label}.** " + (NOTE_SYNTHETIC if label == "SYNTHETIC" else "Scores against tape measurements."),
         "",
@@ -110,6 +114,7 @@ def report(runs: list[Run], method: str, thresholds: str, data_name: str) -> str
     for run in runs:
         lines.append(
             f"- {run.mode.capitalize()} height: subjects scored {run.scored_subjects} of {n}; QC failures {len(run.qc_failures)}; height flagged suspect {len(run.suspect_height)}"
+            + (f"; time per capture median {np.median(run.seconds):.2f} s, mean {np.mean(run.seconds):.2f} s" if run.seconds else "")
         )
     lines.append("")
     for run in runs:
@@ -132,13 +137,15 @@ def report(runs: list[Run], method: str, thresholds: str, data_name: str) -> str
     return "\n".join(lines)
 
 
-def build_pipeline():
-    from pipeline import CapturePipeline
+def build_pipeline(method: str | None = None):
+    from estimators import METHODS
+    from estimators import build_pipeline as build
     from pose.detector import PoseAnalyzer
 
     here = Path(__file__).resolve().parent.parent
     analyzer = PoseAnalyzer(str(here / "pose_landmarker.task"), str(here / "selfie_segmenter.tflite"))
-    return CapturePipeline(store=None, analyzer=analyzer), analyzer
+    method = method or METHODS[0]
+    return build(method, store=None, analyzer=analyzer), analyzer
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -146,13 +153,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("data", type=Path, help="folder of subject folders")
     ap.add_argument("--out", type=Path, default=None, help="where to write results.md, results.csv, subjects.csv (default: print only)")
     ap.add_argument("--limit", type=int, default=0, help="score only the first N subjects")
+    ap.add_argument("--method", default=None, help="the estimator, by name (estimators.METHODS); default mediapipe_2d_v2")
     ap.add_argument("--heights", choices=("exact", "typed", "both"), default="both", help="the height given to the estimator")
     args = ap.parse_args(argv)
 
     subjects = load_dataset(args.data)
     if args.limit:
         subjects = subjects[: args.limit]
-    pipeline, analyzer = build_pipeline()
+    pipeline, analyzer = build_pipeline(args.method)
     try:
         modes = ("exact", "typed") if args.heights == "both" else (args.heights,)
         runs = [run_subjects(pipeline, subjects, m) for m in modes]
@@ -160,9 +168,8 @@ def main(argv: list[str] | None = None) -> int:
         analyzer.close()
 
     from app.config import QC
-    from pipeline import METHOD
 
-    md = report(runs, METHOD, QC.version, args.data.name)
+    md = report(runs, pipeline.method, QC.version, args.data.name)
     print(md)
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)

@@ -24,6 +24,8 @@ POSES = ("front", "side")
 
 
 class CapturePipeline:
+    method = METHOD
+
     def __init__(
         self,
         store: ObjectStore,
@@ -69,9 +71,13 @@ class CapturePipeline:
         return {
             "session_id": msg["session_id"],
             "attempt": msg["attempt"],
-            "method": METHOD,
+            "method": self.method,
             "thresholds_version": self._qc.version,
         }
+
+    def _estimator(self, views: dict[str, View], msg: dict):
+        """What answers for the measures once both poses passed QC: supports(name), estimate(name), confidence(est) and height_suspect()."""
+        return Estimator(views["front"], views["side"], float(msg["height_cm"]), self._cal, self._qc)
 
     def _measure(self, images: dict[str, bytes], msg: dict) -> dict:
         views: dict[str, View] = {}
@@ -96,7 +102,7 @@ class CapturePipeline:
             code, pose = first_failure
             return {"status": "failed_qc", "poses": verdicts, "qc": {"code": code, "pose": pose}}
 
-        estimator = Estimator(views["front"], views["side"], float(msg["height_cm"]), self._cal, self._qc)
+        estimator = self._estimator(views, msg)
         measurements = []
         for spec in msg["measures"]:
             name = spec["name"]

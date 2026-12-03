@@ -218,6 +218,34 @@ Each definition is a choice a tailor could make differently (a shoulder tip is n
 is a convention, the model's own waist ring is not a tailor's), so a bias on a measure is first a question of which
 definition the estimator and the tailor share. Joint heights are the skeleton's, not the photo model's.
 
+### The learned estimator `anny_fit_v1` (apparule#410)
+
+`api/segmentation/anny_fit/` is a second estimator beside `mediapipe_2d_v2`, selected by name
+(`estimators.build_pipeline("anny_fit_v1")`, `make benchmark METHOD=anny_fit_v1`); the production pipeline, its QC and its
+result are unchanged and only the object that answers for the measures differs (`CapturePipeline._estimator`). It also
+fits the person's 3D body, for placing clothes. Anny is the body model (ruling C5: code Apache 2.0, assets CC0, default
+topology; SMPL and SMPL-X are never loaded).
+
+- **Features** (`anny_fit/features.py`): from each photo's 33 landmarks and person mask, in units of the person's own mask
+  height: the landmarks, and the first, central and last run of mask pixels on 56 rows spread over the body and on 54 rows anchored between
+  neck, shoulders, hips, knees and ankles. The typed height scales them to centimetres.
+- **Model** (`anny_fit/regress.py`, `anny_fit/train.py`): one small MLP ensemble predicts all 24 measures directly and
+  eight Anny shape parameters (age, muscle, weight, proportions, cup size, firmness, two race shares). Weights are a plain
+  `net.npz` and `meta.json` in a models folder outside the repository (`ANNY_FIT_MODELS`, default
+  `~/work/apparule-ml/models/anny_fit_v1`); `make anny-fit-train` builds it.
+- **Body** (`anny_fit/body.py`): the shape parameters, the sex's gender value and the height parameter solved from the
+  typed stature give the Anny body, posed with the arm angle read from the front photo and taped by `benchmark/body_truth.py`,
+  the same tape that measures the truth. A measure is the direct prediction, the tape, or their mean, whichever scored lowest
+  on training captures held out from fitting. `FitResult.write_body` writes the rest-pose `body.obj`, `body.glb` and the
+  parameters (`fit.json`).
+- **Confidence**: the ensemble's spread and the disagreement between the two routes against the measure's target error, times
+  the frontality and sharpness factors of section 4.
+- **Training data** (`make benchmark-synth ARGS="--profile train --seed <S>"`, then `make anny-fit-features`): synthetic
+  Anny captures with wider bodies, cameras, lights and clothes than the benchmark sets, drawn from a seed range no benchmark set
+  uses. Everything it learns is SYNTHETIC; no real photo has been scored (ruling C20).
+- **Wiring**: the contract's `method` enum does not list `anny_fit_v1` yet, so the service cannot publish its results
+  until `api/common/contract/defs.schema.json` does.
+
 ## 4. Per-measurement confidence (2-D method)
 
 ```

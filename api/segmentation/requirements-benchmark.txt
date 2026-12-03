@@ -7,6 +7,7 @@ warp-lang==1.20.0
 safetensors==0.8.0
 scipy==1.18.1
 trimesh==5.2.2
+matplotlib==3.11.2
 # Anny (NAVER Labs, code Apache 2.0, assets CC0) from a tagged checkout; the default topology only.
 # The smpl and smplx topologies are non-commercial and are never loaded (ruling C5).
 anny @ git+https://github.com/naver/anny.git@v0.6.2
