@@ -1,0 +1,24 @@
+# api/moderation. Build context = the repository root, so the image can copy
+# the JSON Schemas from api/common/contract:
+#   docker build -f api/moderation/Dockerfile .
+FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 CONTRACT_DIR=/app/contract
+WORKDIR /app
+
+# OpenCV's runtime library (image and video decoding).
+RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 && rm -rf /var/lib/apt/lists/*
+
+COPY api/moderation/requirements.txt ./
+RUN pip install -r requirements.txt
+
+COPY api/moderation/ ./
+COPY api/common/contract/*.schema.json ./contract/
+RUN useradd -m -u 10001 appuser && chown -R appuser /app
+USER appuser
+
+ENV PORT=8084
+EXPOSE 8084
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8084')+'/ready').status==200 else 1)"
+# No access log: the route is called once per upload and logged per decision.
+CMD ["python", "serve.py"]

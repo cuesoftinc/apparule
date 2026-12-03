@@ -6,8 +6,8 @@ DEPS   ?= postgres kafka kafka-init redis seaweedfs
 KEY_ID ?= $(shell date +%Y-%m)
 JOB    ?= captures
 .PHONY: help up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        deps-up ticketkey run-common jobs run-uploads run-segmentation run-commerce run-web run-mobile \
-        test-common-short verify verify-common verify-uploads verify-segmentation verify-commerce verify-web
+        deps-up ticketkey run-common jobs run-uploads run-moderation run-segmentation run-commerce run-web run-mobile \
+        test-common-short verify verify-common verify-uploads verify-moderation verify-segmentation verify-commerce verify-web
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -70,6 +70,9 @@ jobs: api/common/.env ## Run one api/common sweep: make jobs JOB=captures|orders
 run-uploads: api/uploads/.env ## Run api/uploads natively on :8082
 	cd api/uploads && npm ci && npm run dev
 
+run-moderation: api/moderation/.env ## Run api/moderation natively on :8084
+	cd api/moderation && pip install -r requirements-dev.txt && uvicorn app.main:app --port 8084
+
 run-segmentation: api/segmentation/.env ## Run api/segmentation natively on :8081
 	cd api/segmentation && pip install -r requirements-dev.txt && uvicorn app.main:app --port 8081
 
@@ -82,7 +85,7 @@ run-web: ## Run the web app natively on :3000
 run-mobile: ## Run the Flutter app
 	cd mobile/flutter && flutter pub get && flutter run
 
-verify: verify-common verify-uploads verify-segmentation verify-commerce verify-web ## Run every service's tests and checks
+verify: verify-common verify-uploads verify-moderation verify-segmentation verify-commerce verify-web ## Run every service's tests and checks
 
 verify-common: ## Test api/common (includes the RLS suite on an embedded Postgres)
 	cd api/common && go test ./...
@@ -92,6 +95,9 @@ test-common-short: ## Run only api/common's unit tests
 
 verify-uploads: ## Test, lint and typecheck api/uploads
 	cd api/uploads && npm test && npm run lint && npm run typecheck
+
+verify-moderation: ## Test and lint api/moderation
+	cd api/moderation && pytest && ruff check .
 
 verify-segmentation: ## Test and lint api/segmentation
 	cd api/segmentation && pytest && ruff check .
