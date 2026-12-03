@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-const scene = { setView: vi.fn(), setRings: vi.fn(), dispose: vi.fn() };
+const scene = {
+  setView: vi.fn(),
+  setRings: vi.fn(),
+  hasRings: vi.fn(),
+  dispose: vi.fn(),
+};
 const createBodyScene = vi.fn();
 const webglAvailable = vi.fn();
 
@@ -19,6 +24,7 @@ describe("BodyViewerCanvas", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     webglAvailable.mockReturnValue(true);
+    scene.hasRings.mockReturnValue(true);
     createBodyScene.mockResolvedValue(scene);
   });
 
@@ -50,9 +56,66 @@ describe("BodyViewerCanvas", () => {
     expect(scene.setView).toHaveBeenCalledWith("side");
     expect(side).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(
-      screen.getByRole("button", { name: "Measurement rings" }),
+      screen.getByRole("button", { name: "Measurement Rings" }),
     );
     expect(scene.setRings).toHaveBeenCalledWith(true);
+  });
+
+  it("hides the rings toggle when the model has no ring nodes", async () => {
+    scene.hasRings.mockReturnValue(false);
+    render(<BodyViewerCanvas {...props} />);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Front" })).toBeEnabled(),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Measurement Rings" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("gives every chip a 44 px touch target", async () => {
+    render(<BodyViewerCanvas {...props} />);
+    const rings = await screen.findByRole("button", {
+      name: "Measurement Rings",
+    });
+    for (const chip of [screen.getByRole("button", { name: "Front" }), rings]) {
+      expect(chip.className).toContain("min-h-[44px]");
+      expect(chip.className).toContain("enabled:active:");
+    }
+  });
+
+  it("offers a retry after a failure", async () => {
+    createBodyScene.mockRejectedValueOnce(new Error("Model failed: /m.glb"));
+    render(<BodyViewerCanvas {...props} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Front" })).toBeEnabled(),
+    );
+    expect(createBodyScene).toHaveBeenCalledTimes(2);
+  });
+
+  it("disables the chips while a new model loads", async () => {
+    const { rerender } = render(<BodyViewerCanvas {...props} />);
+    const front = screen.getByRole("button", { name: "Front" });
+    await waitFor(() => expect(front).toBeEnabled());
+    createBodyScene.mockReturnValue(new Promise(() => {}));
+    rerender(<BodyViewerCanvas {...props} modelUrl="/other.glb" />);
+    expect(front).toBeDisabled();
+    expect(scene.dispose).toHaveBeenCalledOnce();
+  });
+
+  it("releases the scene and shows the fallback when the context is lost", async () => {
+    render(<BodyViewerCanvas {...props} />);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Front" })).toBeEnabled(),
+    );
+    const { onError } = createBodyScene.mock.calls[0][0] as {
+      onError: (e: Error) => void;
+    };
+    act(() => onError(new Error("WebGL context lost")));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "WebGL context lost",
+    );
+    expect(scene.dispose).toHaveBeenCalledOnce();
   });
 
   it("disposes the scene on unmount", async () => {

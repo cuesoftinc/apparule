@@ -29,6 +29,9 @@ const baseConfig: NextConfig = {
 export default function config(phase: string): NextConfig {
   const pageExtensions = ["tsx", "ts", "jsx", "js"];
   return phase === PHASE_DEVELOPMENT_SERVER
-    ? { ...baseConfig, pageExtensions: [...pageExtensions, "dev.tsx", "dev.ts"] }
+    ? {
+        ...baseConfig,
+        pageExtensions: [...pageExtensions, "dev.tsx", "dev.ts"],
+      }
     : { ...baseConfig, pageExtensions };
 }

@@ -10,6 +10,20 @@ import type { BodyViewerProps } from "./BodyViewer";
 import { webglAvailable } from "./webgl";
 
 type Status = "loading" | "ready" | "error";
+interface Outcome {
+  key: string;
+  status: Status;
+  failure: string;
+  hasRings: boolean;
+}
+
+// Touch target 44 px; hover and pressed are colour changes on the chip's own transition.
+const TOUCH_CHIP = "min-h-[44px] min-w-[44px] justify-center px-4";
+const HOVER_CHIP = {
+  default:
+    "enabled:hover:border-text-2/40 enabled:hover:bg-border/30 enabled:active:bg-[rgba(128,128,128,0.18)]",
+  selected: "enabled:hover:bg-text/85 enabled:active:bg-text/70",
+};
 
 const PRESETS: { view: Exclude<BodyView, "free">; label: string }[] = [
   { view: "front", label: "Front" },
@@ -28,61 +42,89 @@ export default function BodyViewerCanvas({
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BodyScene | null>(null);
   const [supported] = useState(webglAvailable);
-  const [status, setStatus] = useState<Status>("loading");
   const [view, setView] = useState<BodyView>(initialView);
   const [rings, setRings] = useState(showRings);
-  const [failure, setFailure] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  // The outcome belongs to one load; a new model, HDRI or retry starts as loading again.
+  const loadKey = `${modelUrl}|${hdriUrl}|${attempt}`;
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const current = outcome?.key === loadKey ? outcome : null;
+  const status: Status = current?.status ?? "loading";
+  const failure = current?.failure ?? "";
+  const hasRings = current?.hasRings ?? false;
   const message = supported
     ? failure
     : "3D preview needs WebGL, which this browser does not offer.";
-  const initial = useRef({ view: initialView, rings: showRings });
+  // What a rebuilt scene starts with: the viewer's view and rings choice, not the props.
+  const latest = useRef({ view: initialView, rings: showRings });
 
   useEffect(() => {
     const container = host.current;
     if (!container) return;
     if (!supported) return;
     let cancelled = false;
+    let failed = false;
     let scene: BodyScene | null = null;
+    const abort = new AbortController();
+    const finish = (next: Omit<Outcome, "key">) =>
+      setOutcome({ key: loadKey, ...next });
     createBodyScene({
       container,
+      signal: abort.signal,
       modelUrl,
       hdriUrl,
-      view: initial.current.view,
-      showRings: initial.current.rings,
-      onViewChange: setView,
+      view: latest.current.view,
+      showRings: latest.current.rings,
+      onViewChange: (next) => {
+        latest.current.view = next;
+        setView(next);
+      },
       onError: (e) => {
         if (cancelled) return;
-        setFailure(e.message);
-        setStatus("error");
+        failed = true;
+        // A lost context releases the scene at once, before the fallback shows.
+        scene?.dispose();
+        scene = null;
+        sceneRef.current = null;
+        finish({ status: "error", failure: e.message, hasRings: false });
       },
     })
       .then((created) => {
-        if (cancelled) {
+        if (cancelled || failed) {
           created.dispose();
           return;
         }
         scene = created;
         sceneRef.current = created;
-        setStatus("ready");
+        finish({ status: "ready", failure: "", hasRings: created.hasRings() });
       })
       .catch((e: unknown) => {
         if (cancelled) return;
-        setFailure(
-          e instanceof Error ? e.message : "The 3D model could not be loaded.",
-        );
-        setStatus("error");
+        finish({
+          status: "error",
+          failure:
+            e instanceof Error
+              ? e.message
+              : "The 3D model could not be loaded.",
+          hasRings: false,
+        });
       });
     return () => {
       cancelled = true;
+      abort.abort();
       sceneRef.current = null;
       scene?.dispose();
     };
-  }, [modelUrl, hdriUrl, supported]);
+  }, [modelUrl, hdriUrl, supported, loadKey]);
 
   if (!supported || status === "error") {
     return (
       <div className={clsx("flex flex-col gap-3", className)}>
-        <Banner tone="warn">
+        <Banner
+          tone="warn"
+          actionLabel={supported ? "Retry" : undefined}
+          onAction={supported ? () => setAttempt((n) => n + 1) : undefined}
+        >
           The 3D body could not be shown{message ? `: ${message}` : "."}
         </Banner>
         {fallbackSrc ? (
@@ -118,23 +160,35 @@ export default function BodyViewerCanvas({
             key={p.view}
             label={p.label}
             kind={view === p.view ? "selected" : "default"}
+            className={clsx(
+              TOUCH_CHIP,
+              view === p.view ? HOVER_CHIP.selected : HOVER_CHIP.default,
+            )}
             disabled={status !== "ready"}
             onClick={() => {
+              latest.current.view = p.view;
               setView(p.view);
               sceneRef.current?.setView(p.view);
             }}
           />
         ))}
-        <Chip
-          label="Measurement rings"
-          kind={rings ? "selected" : "default"}
-          disabled={status !== "ready"}
-          onClick={() => {
-            const next = !rings;
-            setRings(next);
-            sceneRef.current?.setRings(next);
-          }}
-        />
+        {hasRings ? (
+          <Chip
+            label="Measurement Rings"
+            kind={rings ? "selected" : "default"}
+            className={clsx(
+              TOUCH_CHIP,
+              rings ? HOVER_CHIP.selected : HOVER_CHIP.default,
+            )}
+            disabled={status !== "ready"}
+            onClick={() => {
+              const next = !rings;
+              latest.current.rings = next;
+              setRings(next);
+              sceneRef.current?.setRings(next);
+            }}
+          />
+        ) : null}
       </div>
     </div>
   );

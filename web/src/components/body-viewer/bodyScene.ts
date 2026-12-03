@@ -49,12 +49,16 @@ export interface BodySceneOptions {
   onError?: (error: Error) => void;
   /** Called when the user orbits away from a preset. */
   onViewChange?: (view: BodyView) => void;
+  /** Aborting stops loading and releases the renderer. */
+  signal?: AbortSignal;
 }
 
 export interface BodyScene {
   setView(view: Exclude<BodyView, "free">): void;
   setRings(visible: boolean): void;
   ringLabels(): { name: string; label: string; circumferenceCm: number }[];
+  /** True when the loaded glb carries measurement-ring nodes. */
+  hasRings(): boolean;
   dispose(): void;
 }
 
@@ -167,7 +171,6 @@ export async function createBodyScene(
   renderer.domElement.style.display = "block";
   renderer.domElement.style.width = "100%";
   renderer.domElement.style.height = "100%";
-  renderer.domElement.style.touchAction = "none";
   container.appendChild(renderer.domElement);
 
   let disposed = false;
@@ -180,6 +183,8 @@ export async function createBodyScene(
   controls.enablePan = false;
   controls.minPolarAngle = Math.PI * 0.2;
   controls.maxPolarAngle = Math.PI * 0.62;
+  // OrbitControls sets touch-action none on connect; vertical swipes must still scroll the page.
+  renderer.domElement.style.touchAction = "pan-y";
 
   const pmrem = new PMREMGenerator(renderer);
   let envTarget: ReturnType<PMREMGenerator["fromEquirectangular"]> | null =
@@ -245,6 +250,7 @@ export async function createBodyScene(
   size();
 
   const cleanup = () => {
+    if (disposed) return;
     disposed = true;
     cancelAnimationFrame(raf);
     resize.disconnect();
@@ -279,7 +285,12 @@ export async function createBodyScene(
       loadHdri(options.hdriUrl),
       loadGltf(options.modelUrl),
     ]);
-    if (disposed) throw new Error("disposed");
+    if (options.signal?.aborted) {
+      hdri.dispose();
+      throw new Error(
+        "The 3D viewer was closed before the model finished loading.",
+      );
+    }
     hdri.mapping = EquirectangularReflectionMapping;
     hdriTexture = hdri;
     envTarget = pmrem.fromEquirectangular(hdri);
@@ -397,7 +408,10 @@ export async function createBodyScene(
   };
   raf = requestAnimationFrame(frame);
   renderer.domElement.addEventListener("webglcontextlost", (e) => {
+    if (disposed) return;
     e.preventDefault();
+    // The loop and every GPU resource are released here, not when the component unmounts.
+    cleanup();
     options.onError?.(new Error("WebGL context lost"));
   });
   options.onReady?.();
@@ -409,6 +423,9 @@ export async function createBodyScene(
       rings.forEach((r) => {
         r.visible = visible;
       });
+    },
+    hasRings() {
+      return rings.length > 0;
     },
     ringLabels() {
       return rings.map((r) => {
