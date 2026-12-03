@@ -27,6 +27,8 @@ Measurement rings (`rings.py`) are tape girths: the mesh is cut by a plane and t
 | Thigh, knee, calf | 5 cm below the crotch, at the knee joint, the largest below the knee |
 | Upper arm, wrist | halfway down the upper arm, four fifths down the forearm |
 
+A raw cut contour reads more than a tape: at 2 cm above the crotch it follows the gap between the thighs and the gluteal cleft, which adds 4 to 9 cm (amara 112.7 against the tape's 103.5, tom 112.0 against 107.8). The tape girth is what a tailor records, so the hip ring uses it.
+
 Each ring node is `ring_<name>` with `extras {measure, label, circumference_cm}`; the same figures sit in `info["measurements"]`.
 
 ## How the skin is made
