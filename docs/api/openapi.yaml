@@ -306,7 +306,7 @@ components:
       type: object
       properties:
         id: { type: string }
-        method: { enum: [mediapipe_2d, mediapipe_2d_v2, smpl_v1, manual] }
+        method: { enum: [mediapipe_2d, mediapipe_2d_v2, anny_fit_v1, smpl_v1, manual] }
         status: { enum: [awaiting_upload, processing, failed_qc, pending_save, complete, failed] }
         qc: { type: object, description: "failed_qc only", properties: { code: { type: string }, pose: { enum: [front, side] }, message: { type: string }, guidance: { type: string } } }
         poses: { type: object, description: "capture only: front/side -> accepted | failed | uploaded", additionalProperties: { enum: [accepted, failed, uploaded] } }
