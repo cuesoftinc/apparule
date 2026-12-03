@@ -22,6 +22,9 @@
   --color-success: var(--ap-success);
   --color-warn: var(--ap-warn);
   --color-error: var(--ap-error);
+  /* Story logo fills (design.md §2) */
+  --color-brand-mark: var(--ap-brand-mark);
+  --color-brand-ink: var(--ap-brand-ink);
   /* AA text variants — readable text in a hue binds these; fills/borders/
      icons keep the base hue (design.md §2) */
   --color-accent-text: var(--ap-accent-text);

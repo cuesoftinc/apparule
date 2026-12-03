@@ -5,6 +5,7 @@
 // pages.md A10's privacy/terms/clause links live in the Legal column now.
 import clsx from "clsx";
 import { ShieldCheck } from "lucide-react";
+import { BrandWordmark } from "./BrandWordmark";
 
 export interface FooterColumn {
   heading: string;
@@ -75,9 +76,7 @@ export function MarketingFooter({
           max-w-5xl (1024) drifted off the section grid (W2.1 live-QA). */}
       <div className="mx-auto grid max-w-[1080px] grid-cols-2 gap-8 md:grid-cols-5">
         <div className="col-span-2 md:col-span-1">
-          <span className="bg-accent-gradient bg-clip-text text-title font-bold text-transparent">
-            Apparule
-          </span>
+          <BrandWordmark className="block h-7 w-auto" />
           <p className="mt-2 text-caption text-text-2">
             AI body measurement and made-to-measure fashion — open-source, made
             for Lagos.

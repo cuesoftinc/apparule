@@ -23,6 +23,7 @@ import {
   themeToggleLabel,
 } from "@/components/ui/ThemeToggle";
 import { useTheme } from "@/design/ThemeProvider";
+import { BrandMark, BrandWordmark } from "@/components/ui/BrandWordmark";
 
 export interface NavRailItemSpec {
   key: string;
@@ -93,16 +94,18 @@ export function NavRail({
         className,
       )}
     >
-      {/* Figma master (84:1046): gradient brandmark heads the rail */}
+      {/* Figma master (84:1046): the logo heads the rail; collapsed shows the mark */}
       <div
         className={clsx(
           "flex h-12 items-center pb-2",
           expanded ? "px-3" : "justify-center",
         )}
       >
-        <span className="bg-accent-gradient bg-clip-text text-title font-bold text-transparent">
-          {expanded ? "Apparule" : "A"}
-        </span>
+        {expanded ? (
+          <BrandWordmark className="block h-6 w-auto" />
+        ) : (
+          <BrandMark className="block size-8" />
+        )}
       </div>
       <ul className="flex flex-1 flex-col gap-1">
         {items.map((item) => (
