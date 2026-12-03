@@ -90,6 +90,12 @@ class EngagementActions extends _$EngagementActions {
     return post;
   }
 
+  /// Send a photo the upload gate was unsure about to our team
+  /// (docs/flows/upload-gate.md). Nothing derived from the post corpus
+  /// changes, so nothing re-derives.
+  Future<void> askForReview(String appealToken) =>
+      ref.read(postRepositoryProvider).askForReview(appealToken);
+
   void _fanOut(String postId) {
     ref
       ..invalidate(homeFeedViewModelProvider)

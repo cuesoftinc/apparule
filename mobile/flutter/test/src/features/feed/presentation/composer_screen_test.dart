@@ -7,6 +7,7 @@ import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dar
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/presentation/composer_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
@@ -170,6 +171,130 @@ void main() {
     // The seam disarmed — the retry is armed and would succeed.
     expect(postRepository.failNext, isNull);
     expect(buttonEnabled(tester, 'Post'), isTrue);
+  });
+
+  // The fake picker's first three samples are w16, w17 and w18.
+  const refusedUrl = '/demo/outfit-w17.jpg';
+  const unsureSentence =
+      "We couldn't tell if this photo shows fashion. You can ask us to look.";
+
+  testWidgets('a refused photo reads Not accepted, says why in the '
+      "gateway's words and disarms Post; nothing is published "
+      '(upload gate)', (tester) async {
+    final postRepository = PostRepositoryFake(uploadDelay: Duration.zero)
+      ..gateRefusals[refusedUrl] = const MediaRefusal(
+        code: 'refused_not_fashion',
+        message: 'This photo does not show fashion.',
+      );
+    await bootToComposer(tester, postRepository: postRepository);
+    await addPhotosAndCaption(tester);
+
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ComposerScreen), findsOneWidget);
+    expect(find.text('Not accepted'), findsOneWidget);
+    expect(find.text('Photo 2'), findsOneWidget);
+    expect(find.text('This photo does not show fashion.'), findsOneWidget);
+    // A refusal is an answer, not a failure: no toast, the draft stays.
+    expect(find.text('Something went wrong — try again.'), findsNothing);
+    expect(find.text('Photos (3/10)'), findsOneWidget);
+    expect(find.text(caption), findsOneWidget);
+    // Not fashion and unsafe photos cannot be appealed.
+    expect(find.text('Ask for Review'), findsNothing);
+    expect(buttonEnabled(tester, 'Post'), isFalse);
+    final feed = await postRepository.homeFeed();
+    expect(feed.where((post) => post.caption == caption), isEmpty);
+  });
+
+  testWidgets('removing the refused photo re-arms Post and the next '
+      'publish goes out', (tester) async {
+    final postRepository = PostRepositoryFake(uploadDelay: Duration.zero)
+      ..gateRefusals[refusedUrl] = const MediaRefusal(
+        code: 'refused_unsafe',
+        message: 'This photo is not allowed.',
+      );
+    await bootToComposer(tester, postRepository: postRepository);
+    await addPhotosAndCaption(tester);
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+    expect(buttonEnabled(tester, 'Post'), isFalse);
+
+    await tester.tap(find.bySemanticsLabel('Remove photo 2'));
+    await tester.pump();
+
+    expect(find.text('Not accepted'), findsNothing);
+    expect(find.text('This photo is not allowed.'), findsNothing);
+    expect(find.text('Photos (2/10)'), findsOneWidget);
+    expect(buttonEnabled(tester, 'Post'), isTrue);
+
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeFeedScreen), findsOneWidget);
+  });
+
+  testWidgets('an unsure photo offers Ask for Review: it sends the '
+      "refusal's token once and then says it was sent", (tester) async {
+    final postRepository = PostRepositoryFake(uploadDelay: Duration.zero)
+      ..gateRefusals[refusedUrl] = const MediaRefusal(
+        code: 'refused_unsure',
+        message: unsureSentence,
+        appealToken: 'appeal-tok-1',
+      );
+    await bootToComposer(tester, postRepository: postRepository);
+    await addPhotosAndCaption(tester);
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(unsureSentence), findsOneWidget);
+    expect(find.text('Ask for Review'), findsOneWidget);
+    expect(postRepository.reviewRequests, isEmpty);
+
+    await tester.tap(find.text('Ask for Review'));
+    await tester.pumpAndSettle();
+
+    expect(postRepository.reviewRequests, <String>{'appeal-tok-1'});
+    expect(
+      find.text('Sent for review. Remove this photo to carry on.'),
+      findsOneWidget,
+    );
+    expect(find.text('Ask for Review'), findsNothing);
+    // Asking does not clear the refusal: Post stays disarmed.
+    expect(find.text('Not accepted'), findsOneWidget);
+    expect(buttonEnabled(tester, 'Post'), isFalse);
+  });
+
+  testWidgets('a failed Ask for Review says so in place and can be tried '
+      'again (no toast)', (tester) async {
+    final postRepository = PostRepositoryFake(uploadDelay: Duration.zero)
+      ..gateRefusals[refusedUrl] = const MediaRefusal(
+        code: 'refused_unsure',
+        message: unsureSentence,
+        appealToken: 'appeal-tok-2',
+      );
+    await bootToComposer(tester, postRepository: postRepository);
+    await addPhotosAndCaption(tester);
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+
+    postRepository.failNext = Exception('network down');
+    await tester.tap(find.text('Ask for Review'));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Couldn't send it. Try again."), findsOneWidget);
+    expect(find.text('Something went wrong — try again.'), findsNothing);
+    expect(postRepository.reviewRequests, isEmpty);
+    expect(find.text('Ask for Review'), findsOneWidget);
+
+    await tester.tap(find.text('Ask for Review'));
+    await tester.pumpAndSettle();
+
+    expect(postRepository.reviewRequests, <String>{'appeal-tok-2'});
+    expect(
+      find.text('Sent for review. Remove this photo to carry on.'),
+      findsOneWidget,
+    );
+    expect(find.text("Couldn't send it. Try again."), findsNothing);
   });
 
   testWidgets('pick rejections voice the FIRST violation and keep the '

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -6,6 +8,7 @@ import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
+import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/composer_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
@@ -30,6 +33,12 @@ import 'package:material_ui/material_ui.dart';
 /// `EngagementActions.createPost` (CLASS 1) inside `runAction`
 /// (CLASS 4): a failed publish toasts and KEEPS the draft — media,
 /// caption and toggle all survive for the retry.
+///
+/// The upload gate (docs/flows/upload-gate.md) can refuse a photo at
+/// publish: that tile reads "Not accepted", its card below the grid gives
+/// the gateway's own sentence and, for an unsure photo, an Ask for Review
+/// action that sends it to our team. Post stays disarmed until the
+/// refused photo is removed.
 class ComposerScreen extends ConsumerStatefulWidget {
   const ComposerScreen({
     this.initialMedia = const <PickedMedia>[],
@@ -63,9 +72,23 @@ class ComposerScreen extends ConsumerStatefulWidget {
   ConsumerState<ComposerScreen> createState() => _ComposerScreenState();
 }
 
+/// Where an Ask for Review request stands for one refused photo.
+enum _Review { idle, asking, sent, failed }
+
+/// A photo the gate refused, and its Ask for Review request.
+class _Refused {
+  _Refused(this.refusal);
+
+  final MediaRefusal refusal;
+  _Review review = _Review.idle;
+}
+
 class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   final TextEditingController _caption = TextEditingController();
   final List<PickedMedia> _media = <PickedMedia>[];
+
+  /// Refused photos, by the picked item (a removed photo leaves with it).
+  final Map<PickedMedia, _Refused> _refusals = <PickedMedia, _Refused>{};
   bool _attachSnapshot = true;
   bool _posting = false;
 
@@ -125,6 +148,9 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   Future<void> _post() async {
     final l10n = context.l10n;
     setState(() => _posting = true);
+    // The gate's refusal is an answer, not a failure: it is kept out of
+    // the toast and shown on the photo it names.
+    MediaRefusedException? refused;
     // CLASS 4: a failed publish toasts and keeps the draft — the media
     // grid, caption and toggle stay exactly as the designer left them.
     final ok = await runAction(context, () async {
@@ -132,27 +158,57 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       final altText = l10n.composerAltTextDefault(
         composerContext.designerDisplayName,
       );
-      await ref
-          .read(engagementActionsProvider.notifier)
-          .createPost(
-            caption: _caption.text.trim(),
-            media: <PostMedia>[
-              // Alt text is required (design.md §5) and mobile v1 has no
-              // alt-text field — every item carries the default.
-              for (final item in _media)
-                PostMedia(url: item.url, altText: altText),
-            ],
-            snapshotSessionId: _attachSnapshot
-                ? composerContext.latestSnapshotSessionId
-                : null,
-          );
+      try {
+        await ref
+            .read(engagementActionsProvider.notifier)
+            .createPost(
+              caption: _caption.text.trim(),
+              media: <PostMedia>[
+                // Alt text is required (design.md §5) and mobile v1 has no
+                // alt-text field — every item carries the default.
+                for (final item in _media)
+                  PostMedia(url: item.url, altText: altText),
+              ],
+              snapshotSessionId: _attachSnapshot
+                  ? composerContext.latestSnapshotSessionId
+                  : null,
+            );
+      } on MediaRefusedException catch (error) {
+        refused = error;
+      }
     });
     if (!mounted) return;
     setState(() => _posting = false);
+    final refusal = refused;
+    if (refusal != null) {
+      if (refusal.index >= 0 && refusal.index < _media.length) {
+        setState(() {
+          _refusals[_media[refusal.index]] = _Refused(refusal.refusal);
+        });
+      }
+      return;
+    }
     if (ok) {
       // The post leads the feed (web B5: publish → the feed) — land the
       // author on it.
       const HomeRoute().go(context);
+    }
+  }
+
+  /// Send a refused, unsure photo to our team; the card tracks the
+  /// request and never toasts (a failed ask reads "Try again" in place).
+  Future<void> _askForReview(PickedMedia item) async {
+    final refused = _refusals[item];
+    final token = refused?.refusal.appealToken;
+    if (refused == null || token == null) return;
+    setState(() => refused.review = _Review.asking);
+    try {
+      await ref.read(engagementActionsProvider.notifier).askForReview(token);
+      if (!mounted) return;
+      setState(() => refused.review = _Review.sent);
+    } on Object {
+      if (!mounted) return;
+      setState(() => refused.review = _Review.failed);
     }
   }
 
@@ -164,8 +220,12 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
+    // A refused photo has to leave before the post can go out.
     final canPost =
-        _media.isNotEmpty && _caption.text.trim().isNotEmpty && !_posting;
+        _media.isNotEmpty &&
+        _caption.text.trim().isNotEmpty &&
+        !_posting &&
+        _refusals.isEmpty;
 
     OutlineInputBorder inputBorder() => OutlineInputBorder(
       borderRadius: BorderRadius.circular(radii.card),
@@ -221,15 +281,21 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
                       _MediaTile(
                         size: tileSize,
                         image: seedMediaImage(item.url),
-                        uploading: _posting,
-                        uploadingLabel: l10n.composerUploading,
+                        stripLabel: _posting
+                            ? l10n.composerUploading
+                            : (_refusals.containsKey(item)
+                                  ? l10n.composerNotAccepted
+                                  : null),
                         removeLabel: l10n.composerRemovePhoto(index + 1),
                         // Null handler while the publish is in flight —
                         // the dot stays painted (frame parity), taps
                         // are ignored.
                         onRemove: _posting
                             ? null
-                            : () => setState(() => _media.removeAt(index)),
+                            : () => setState(() {
+                                _refusals.remove(item);
+                                _media.removeAt(index);
+                              }),
                       ),
                     if (_media.length < ComposerScreen.maxPhotos)
                       _AddTile(
@@ -241,6 +307,16 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
                 );
               },
             ),
+          for (final (index, item) in _media.indexed)
+            if (_refusals[item] case final refused?)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: _RefusalCard(
+                  position: index + 1,
+                  refused: refused,
+                  onAskForReview: () => unawaited(_askForReview(item)),
+                ),
+              ),
           const SizedBox(height: 24),
           Text(
             l10n.composerCaptionLabel,
@@ -411,16 +487,17 @@ class _MediaTile extends StatelessWidget {
   const _MediaTile({
     required this.size,
     required this.image,
-    required this.uploading,
-    required this.uploadingLabel,
+    required this.stripLabel,
     required this.removeLabel,
     required this.onRemove,
   });
 
   final double size;
   final ImageProvider<Object> image;
-  final bool uploading;
-  final String uploadingLabel;
+
+  /// The strip along the tile's foot — "Uploading…" while the publish is
+  /// in flight, "Not accepted" on a photo the gate refused; null shows none.
+  final String? stripLabel;
   final String removeLabel;
 
   /// Null while the publish is in flight — the dot stays painted (frame
@@ -450,7 +527,7 @@ class _MediaTile extends StatelessWidget {
               ),
               child: Image(image: image, fit: BoxFit.cover),
             ),
-            if (uploading)
+            if (stripLabel != null)
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Container(
@@ -459,7 +536,7 @@ class _MediaTile extends StatelessWidget {
                   color: _onMediaScrim,
                   alignment: Alignment.center,
                   child: Text(
-                    uploadingLabel,
+                    stripLabel!,
                     // Raw white over media — the documented on-media
                     // token exception (design.md; capture chrome
                     // precedent).
@@ -504,6 +581,78 @@ class _MediaTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A photo the gate refused (docs/flows/upload-gate.md): the gateway's own
+/// sentence and, for an unsure photo, Ask for Review. Once sent, the card
+/// says so and the photo has to go before the post can.
+class _RefusalCard extends StatelessWidget {
+  const _RefusalCard({
+    required this.position,
+    required this.refused,
+    required this.onAskForReview,
+  });
+
+  final int position;
+  final _Refused refused;
+  final VoidCallback onAskForReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final typography = theme.extension<AppTypography>()!;
+
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            l10n.composerRefusedPhoto(position),
+            style: typography.body14.copyWith(
+              fontWeight: FontWeight.w600,
+              color: colors.text,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            refused.refusal.message,
+            style: typography.caption13.copyWith(color: colors.error),
+          ),
+          if (refused.refusal.canAskForReview &&
+              refused.review != _Review.sent) ...<Widget>[
+            const SizedBox(height: 8),
+            Button(
+              label: l10n.composerAskForReview,
+              kind: ButtonKind.quiet,
+              size: ButtonSize.sm,
+              loading: refused.review == _Review.asking,
+              onPressed: refused.review == _Review.asking
+                  ? null
+                  : onAskForReview,
+            ),
+          ],
+          if (refused.review == _Review.sent) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              l10n.composerReviewSent,
+              style: typography.caption13.copyWith(color: colors.text2),
+            ),
+          ],
+          if (refused.review == _Review.failed) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              l10n.composerReviewFailed,
+              style: typography.caption13.copyWith(color: colors.error),
+            ),
+          ],
+        ],
       ),
     );
   }
