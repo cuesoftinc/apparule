@@ -98,6 +98,16 @@ try {
   });
   check("a picture at the pixel limit is let in", edge.frames > 0);
 
+  // 2b. The output is capped at the byte limit, inside the sandbox too.
+  const heavy = await refusal(
+    normaliseVideo(mp4, { ...DEFAULT_VIDEO_LIMITS, maxOutputBytes: 2_000 }),
+  );
+  check(
+    "an output that reaches the byte cap is refused as too large",
+    heavy?.status === 413 && heavy.code === "file_too_large",
+    JSON.stringify(heavy),
+  );
+
   // 3. What the sandbox hides and caps, read from inside it.
   const inside = (binary, args) => {
     const command = sandboxed(

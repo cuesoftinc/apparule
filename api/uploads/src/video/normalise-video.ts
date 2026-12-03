@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ApiError } from "../errors/api-error";
@@ -27,7 +27,10 @@ import {
  * size past `maxInputPixels` whatever the header says, a container may not
  * point at data outside itself, and the process runs in a sandbox with no
  * network, a read-only system, write access to its own temporary directory
- * alone, and a cap on memory and CPU time (./sandbox.ts).
+ * alone, and a cap on memory and CPU time (./sandbox.ts). The output is capped
+ * at the gate's own byte limit (`-fs`), so a clip too heavy to re-encode under
+ * it is refused here as too large, not read whole into memory and then refused
+ * by the gate.
  */
 export interface VideoLimits {
   /** Same as api/moderation's VIDEO_MAX_SECONDS. */
@@ -37,6 +40,8 @@ export interface VideoLimits {
   fps: number;
   /** Pixels in one source picture; the decoder stops at a bigger one (8K UHD). */
   maxInputPixels: number;
+  /** The largest output ffmpeg may write; api/moderation's MAX_VIDEO_BYTES. */
+  maxOutputBytes: number;
   /** For the whole job, both passes. */
   timeoutMs: number;
   /** What one ffmpeg run may use. */
@@ -51,6 +56,7 @@ export const DEFAULT_VIDEO_LIMITS: VideoLimits = {
   maxEdge: 1280,
   fps: 30,
   maxInputPixels: 7680 * 4320,
+  maxOutputBytes: 100 * 1024 * 1024,
   timeoutMs: 120_000,
   caps: { memoryBytes: 4 * 1024 ** 3, cpuSeconds: 300 },
   ffmpeg: "ffmpeg",
@@ -143,6 +149,12 @@ export const runFfmpeg: RunFfmpeg = (
 const tooLong = (limits: VideoLimits) =>
   new ApiError(422, "video_too_long", "That video is too long", {
     max_seconds: limits.maxSeconds,
+  });
+
+/** The re-encoded clip is over what the gate takes (its `file_too_large`). */
+const tooLarge = (limits: VideoLimits) =>
+  new ApiError(413, "file_too_large", "That file is too large", {
+    max_bytes: limits.maxOutputBytes,
   });
 
 const unreadable = () =>
@@ -259,6 +271,8 @@ export const normaliseVideo = async (
       "yuv420p",
       "-movflags",
       "+faststart",
+      "-fs",
+      String(limits.maxOutputBytes),
       "-protocol_whitelist",
       "file",
       "-f",
@@ -267,6 +281,9 @@ export const normaliseVideo = async (
     ]);
     if (encoded.stopped === "limit") throw tooLong(limits);
     if (!clean(encoded) || encoded.frames < 1) throw unreadable();
+    // ffmpeg stops writing at the cap, so an output that reaches it was cut short: refused, never read or handed on.
+    if ((await stat(target)).size >= limits.maxOutputBytes)
+      throw tooLarge(limits);
 
     // The length is what a decoder counts on the clip we will hand over.
     const decoded = await execute([

@@ -116,6 +116,26 @@ describe("normaliseVideo", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("caps what ffmpeg may write at the gate's limit and refuses an output that reaches it", async () => {
+    const calls: string[][] = [];
+    const limits = { ...DEFAULT_VIDEO_LIMITS, maxOutputBytes: 10 };
+    // "normalised" is exactly 10 bytes: the size ffmpeg stops at.
+    await expect(
+      refusal(normaliseVideo(CLIP, limits, fake(ok(), ok(), calls))),
+    ).resolves.toEqual({ status: 413, code: "file_too_large" });
+    expect(calls).toHaveLength(1); // the output is never decoded, read or handed on
+    expect(calls[0].join(" ")).toContain("-fs 10");
+    // one byte under the cap is let through
+    await expect(
+      normaliseVideo(CLIP, { ...limits, maxOutputBytes: 11 }, fake(ok(), ok())),
+    ).resolves.toMatchObject({ data: Buffer.from("normalised") });
+  });
+
+  it("matches the gate's own byte limit", () => {
+    // api/moderation: MAX_VIDEO_BYTES.
+    expect(DEFAULT_VIDEO_LIMITS.maxOutputBytes).toBe(100 * 1024 * 1024);
+  });
+
   it("refuses an output that decodes longer than the limit, whatever the header said", async () => {
     await expect(
       refusal(

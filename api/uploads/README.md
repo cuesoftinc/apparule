@@ -26,7 +26,9 @@ nothing without an upload ticket from `api/common`:
    one video stream at 30 fps and at most 1280 px, with audio, subtitles,
    chapters and metadata dropped, its length counted by decoding the output
    (never the header), and anything that does not decode cleanly or runs past
-   120 s refused (`422 undecodable_video` or `video_too_long`). ffmpeg is
+   120 s refused (`422 undecodable_video` or `video_too_long`); the output is
+   capped at the gate's byte limit (`-fs`, 100 MiB) and a clip that reaches it is
+   `413 file_too_large`, never read whole. ffmpeg is
    confined: the container is found from the magic bytes (MP4/MOV or
    Matroska/WebM, else `415 unsupported_type`) and forced with `-f`, so it
    never probes and a playlist inside the file is never read; only
@@ -37,7 +39,14 @@ nothing without an upload ticket from `api/common`:
    environment, write access to its own temporary directory alone, and `prlimit`
    caps of 4 GiB of address space and 300 s of CPU time. The image carries
    `ffmpeg` and `bubblewrap` (user namespaces); where the sandbox cannot start
-   the answer is `503`, never a bare ffmpeg. `make check-video-sandbox` builds
+   the answer is `503`, never a bare ffmpeg. bubblewrap needs an unconfined
+   seccomp profile and an unmasked `/proc`: `docker-compose.yml` sets
+   `seccomp=unconfined` and `systempaths=unconfined` on the service, the Helm
+   chart sets `seccompProfile: Unconfined`, `procMount: Unmasked` and
+   `hostUsers: false` (Kubernetes 1.30 or later), and CI runs
+   `make check-video-sandbox` when `api/uploads` changes. Cloud Run is not
+   proven: run the check there before a video route is added. `make
+   check-video-sandbox` builds
    the image and runs a real normalisation and the confinement checks in it
    (`scripts/video-sandbox-check.mjs`).
 5. Write each to `apparule/<env>/tmp/<kind>/<target>/<ticket>/<pose|n>.jpg`
