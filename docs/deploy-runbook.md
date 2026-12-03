@@ -210,11 +210,20 @@ make ticketkey KEY_ID=2026-10
 | `WAKE_COMMON_URL` (the common URL)                                                                |                        | ✓       |              |               |
 | `WAKE_SEGMENTATION_URL`, `WAKE_COMMERCE_URL`                                                      | ✓                      |         |              |               |
 
-`TRUSTED_PROXY_HOPS` is a release gate for common: on Cloud Run the service
-refuses to start without it, so set it (2 behind an external HTTPS load
-balancer, 1 for direct Cloud Run) in each environment before the release that
-ships email sign-in rolls out. A wrong count merges every caller into one
-per-source limit or lets them fall out of it.
+`TRUSTED_PROXY_HOPS` is a release gate for common, and its IaC change must land
+before the release. On Cloud Run the service refuses to start without it, and
+nothing in this repo sets it: the cuesoft-iac stack that deploys
+`apparule-api-common` must carry `TRUSTED_PROXY_HOPS` (2 behind an external
+HTTPS load balancer, 1 for direct Cloud Run) in every environment, applied
+before the release merges. If the release rolls first, the new revision fails
+to start and the deploy fails (the running revision keeps serving), so the
+release cannot ship email sign-in until the apply lands. A wrong count makes
+every caller share one per-source limit (too low) or lets a caller write the
+address it is counted under (too high). After the apply, check that a sign-in
+from the web and one from an app are counted under different sources. Outside
+Cloud Run the server logs a warning when it is unset, compose sets it to 0, and
+the Helm chart (`services.common.env.TRUSTED_PROXY_HOPS`, default 1) refuses to
+render without it.
 
 The `WAKE_*` values are the services' own `https://…run.app` URLs, without a
 path: common settles segmentation and commerce, uploads settles common.

@@ -99,11 +99,13 @@
   again with the code and reuses on a resend; it is stored only as an HMAC. A
   request for a code never ends one already sent. Limits: one per
   `EMAIL_CODE_RESEND_SECONDS` per address and source, per address and source
-  per hour (`EMAIL_CODE_REQUESTER_HOURLY_LIMIT`), per address per hour, per
-  source per hour and overall per hour (`429 rate_limited` with `Retry-After`);
-  the limits live in Postgres and fail closed. A caller whose address cannot be
-  read has no per-source limit, so strangers do not share one; the per-address
-  and overall limits still apply to it.
+  per hour (`EMAIL_CODE_REQUESTER_HOURLY_LIMIT`), per address per hour
+  (`EMAIL_CODE_EMAIL_HOURLY_LIMIT`) and per day (`EMAIL_CODE_EMAIL_DAILY_LIMIT`),
+  per source per hour and overall per hour (`429 rate_limited` with
+  `Retry-After`); the limits live in Postgres and fail closed. Callers whose
+  address cannot be read share one unattributed source, as sign-in starts do:
+  together they get the per-source figure, and one per-address requester figure
+  for each address.
 - `POST /api/v1/auth/email/verify {email, code, binding}` returns the session
   like the handoff exchange (`{access_token, expires_in}` plus the cookie). A
   code can be tried only with the binding it was requested with: a call with
@@ -113,31 +115,43 @@
   tried on every live code of that binding and counts against each (a code is
   spent after `EMAIL_CODE_MAX_ATTEMPTS`, so a resend does not multiply the
   guesses). Over a day an address also takes at most
-  `EMAIL_CODE_DAILY_FAILURE_LIMIT` wrong guesses; after that only a code that
-  has taken none is tried, so the person who has just asked still gets their
-  first try, but a second try after a typo waits for a new code or the day to
-  pass. There is no lockout per source or overall, and a guesser cannot stop
-  the first try of the right code, so nobody else's guesses, a shared or
-  unreadable source or a flood of wrong codes keep the person out. A guesser's
-  reach is the requests they can make: at most `EMAIL_CODE_EMAIL_HOURLY_LIMIT`
-  codes an hour per address, one free try on each once the daily limit is
-  spent, and a code is never told to the guesser.
+  `EMAIL_CODE_DAILY_FAILURE_LIMIT` wrong guesses, counted across every binding
+  and source; after that only a code that has taken none is tried, so the person
+  who has just asked still gets their first try, but a second try after a typo
+  waits for a new code or the day to pass. A guesser cannot stop the first try
+  of the right code, so nobody else's guesses, a shared or unreadable source or
+  a flood of wrong codes keep the person out. Together the two caps bound an
+  address at `EMAIL_CODE_DAILY_FAILURE_LIMIT` plus `EMAIL_CODE_EMAIL_DAILY_LIMIT`
+  guesses a day (20 + 30 = 50 by default, against a million codes), and at
+  `EMAIL_CODE_EMAIL_DAILY_LIMIT` emails to its owner, however many sources and
+  bindings ask; a code is never told to the guesser. The count and the guess are
+  made under the address lock, so parallel calls cannot slip past the cap.
+- Every verify call counts, whatever its outcome, against its source
+  (`EMAIL_VERIFY_SOURCE_HOURLY_LIMIT`) and the whole service
+  (`EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT`) before it reaches the database, so a flood
+  is `429 rate_limited` with `Retry-After` and cannot queue behind the address
+  lock; the count lives in Redis (in process without it) and fails closed.
 - A restarted app, or a browser tab opened fresh, has no binding for an address
   it asked about earlier; verify then answers `401 code_invalid` and the person
   asks for a new code.
-- Left open: someone who sends enough requests for an address from several
-  sources can use up its hourly request limit, so the real person's request is
-  answered `429` until the hour passes (no account is needed to do this); the
-  fix is a proof the caller is a person (a challenge or app attestation), which
-  is a product decision. Rotating IPv6 sources, or enough sources of any kind,
-  can also reach the overall request limit, which is the cap on mail sent.
+- Left open (a risk in the project canon): someone who sends
+  enough requests for an address from several sources can use up its hourly and
+  daily request limits, so the real person's request is answered `429` until
+  they pass (no account is needed to do this; a code already sent still works,
+  and Google or Apple sign-in is unaffected). The fix is a proof the caller is a
+  person (a challenge or app attestation), which is a product decision. Rotating
+  IPv6 sources, or enough sources of any kind, can also reach the overall request
+  limit, which is the cap on mail sent, and a targeted guesser keeps the 50 a
+  day above.
 - The request answers, stores, limits and sends the same way for every
   address, whether it has no account, an active, suspended or deleting one.
 - Per-source limits need the client address: on Cloud Run `TRUSTED_PROXY_HOPS`
   must name the proxies in front of the service (at least 1) and match the
-  real count, or an address that cannot be read falls out of the per-source
-  limit. Without it every caller would look the same, so the server refuses to
-  start.
+  real count. Too low and every caller shares one source; too high and a caller
+  writes the address it is counted under; one that cannot be read shares the
+  unattributed source. Without it on Cloud Run every caller would look the same,
+  so the server refuses to start; elsewhere it logs a warning when it is unset,
+  and the Helm chart refuses to render without it.
 
 ### Account deletion
 
