@@ -1,8 +1,10 @@
 """Girth measurements by plane slicing, and the ribbons that draw them on the body.
 
-A girth is the length of the closed contour where a plane cuts the body, as a tape measure
-would follow it. Ring planes are horizontal for the torso and legs and perpendicular to the
-bone for the arms.
+A girth is what a tape measure reads: the plane cuts the body, and the taut tape bridges every
+hollow of that cut (the gluteal cleft, the gap between the thighs, the navel), so the girth is
+the perimeter of the cut's convex hull. Ring planes are horizontal for the torso and legs and
+perpendicular to the bone for the arms. The waist is Anny's own waist loop, so `waist_cm`
+equals Anny's `waist_circumference`.
 """
 
 from __future__ import annotations
@@ -91,6 +93,41 @@ def perimeter(loop: np.ndarray) -> float:
     return float(np.linalg.norm(np.roll(loop, -1, axis=0) - loop, axis=1).sum())
 
 
+def _hull_indices(points: np.ndarray) -> list[int]:
+    """Indices of the 2D convex hull, counter-clockwise (monotone chain)."""
+    order = sorted(range(len(points)), key=lambda i: (points[i, 0], points[i, 1]))
+
+    def cross(o: int, a: int, b: int) -> float:
+        return float((points[a, 0] - points[o, 0]) * (points[b, 1] - points[o, 1]) - (points[a, 1] - points[o, 1]) * (points[b, 0] - points[o, 0]))
+
+    lower: list[int] = []
+    for i in order:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], i) <= 0:
+            lower.pop()
+        lower.append(i)
+    upper: list[int] = []
+    for i in reversed(order):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], i) <= 0:
+            upper.pop()
+        upper.append(i)
+    return lower[:-1] + upper[:-1]
+
+
+def tape_loop(loop: np.ndarray, normal: np.ndarray, spacing: float = 0.004) -> np.ndarray:
+    """The path of a taut tape around a planar loop: its convex hull, resampled every `spacing` metres."""
+    n = normal / np.linalg.norm(normal)
+    u = np.cross(n, [1.0, 0.0, 0.0] if abs(n[0]) < 0.9 else [0.0, 0.0, 1.0])
+    u /= np.linalg.norm(u)
+    v = np.cross(n, u)
+    rel = loop - loop.mean(axis=0)
+    hull = loop[_hull_indices(np.stack([rel @ u, rel @ v], axis=1))]
+    points = []
+    for a, b in zip(hull, np.roll(hull, -1, axis=0), strict=True):
+        steps = max(1, int(np.ceil(np.linalg.norm(b - a) / spacing)))
+        points.extend(a + (b - a) * (k / steps) for k in range(steps))
+    return np.array(points)
+
+
 def _pick(loops: list[np.ndarray], centre: np.ndarray, max_width: float | None = None, min_perimeter: float = 0.08, min_width: float = 0.0) -> np.ndarray | None:
     best, best_d = None, 1e9
     for loop in loops:
@@ -110,7 +147,9 @@ def _horizontal(vertices, faces, y: float, centre_x: float, centre_z: float, max
     loop = _pick(loops, np.array([centre_x, y, centre_z]), max_width, min_perimeter, min_width)
     if loop is None:
         return None
-    return Ring("", loop, np.array([0.0, 1.0, 0.0]), perimeter(loop))
+    up = np.array([0.0, 1.0, 0.0])
+    tape = tape_loop(loop, up)
+    return Ring("", tape, up, perimeter(tape))
 
 
 def _crotch_height(vertices: np.ndarray, faces: np.ndarray, height: float) -> float:
@@ -123,8 +162,22 @@ def _crotch_height(vertices: np.ndarray, faces: np.ndarray, height: float) -> fl
     return 0.47 * height
 
 
-def measure_rings(vertices: np.ndarray, faces: np.ndarray, bone_heads: dict[str, np.ndarray]) -> dict[str, Ring]:
-    """Girth rings for the standard tailoring measures, from a body mesh and its skeleton (glTF frame, metres)."""
+def crotch_apex(vertices: np.ndarray) -> float:
+    """Height of the crotch: the lowest point of the body's midline between a third and three fifths of stature."""
+    height = float(vertices[:, 1].max())
+    midline = (np.abs(vertices[:, 0]) < 0.003) & (vertices[:, 1] > 0.3 * height) & (vertices[:, 1] < 0.6 * height)
+    return float(vertices[midline, 1].min())
+
+
+def seat_band(vertices: np.ndarray, waist_loop: np.ndarray) -> tuple[float, float]:
+    """Heights between which the hip tape can sit: 2 cm above the crotch (below that it falls between the legs) up to the waist."""
+    height = float(vertices[:, 1].max())
+    apex = crotch_apex(vertices)
+    return apex + 0.02, min(float(vertices[waist_loop, 1].min()), apex + 0.14 * height)
+
+
+def measure_rings(vertices: np.ndarray, faces: np.ndarray, bone_heads: dict[str, np.ndarray], waist_loop: np.ndarray) -> dict[str, Ring]:
+    """Girth rings for the standard tailoring measures, from a body mesh, its skeleton and Anny's waist loop (glTF frame, metres)."""
     height = float(vertices[:, 1].max())
     torso_z = float(bone_heads["spine03"][2]) if "spine03" in bone_heads else 0.0
     torso_width = 0.24 * height
@@ -136,28 +189,21 @@ def measure_rings(vertices: np.ndarray, faces: np.ndarray, bone_heads: dict[str,
             ring.name = name
         return ring
 
-    def scan(lo: float, hi: float, name: str, pick_max: bool) -> None:
-        best = None
-        for y in np.linspace(lo * height, hi * height, 28):
-            ring = torso(float(y), name)
-            if ring is None:
-                continue
-            if best is None or (ring.circumference_m > best.circumference_m if pick_max else ring.circumference_m < best.circumference_m):
-                best = ring
-        if best:
-            rings[name] = best
-
     crotch_y = _crotch_height(vertices, faces, height)
-    # Hip: the level of greatest rear protrusion of the seat, between the crotch and the waist.
-    seat = (np.abs(vertices[:, 0]) < 0.2) & (vertices[:, 1] > crotch_y + 0.02) & (vertices[:, 1] < crotch_y + 0.14 * height)
-    hip_ring = None
-    if seat.any():
-        idx = np.nonzero(seat)[0]
-        hip_y = float(vertices[idx[np.argmin(vertices[idx, 2])], 1])
-        hip_ring = torso(hip_y, "hip")
-    if hip_ring:
-        rings["hip"] = hip_ring
-    scan(0.57, 0.68, "waist", False)
+    # Hip: the fullest seat girth, the largest tape girth between the crotch and the waist.
+    lo, hi = seat_band(vertices, waist_loop)
+    hip = None
+    for y in np.arange(lo, hi, 0.005):
+        ring = _horizontal(vertices, faces, float(y), 0.0, torso_z)
+        if ring and (hip is None or ring.circumference_m > hip.circumference_m):
+            hip = ring
+    if hip:
+        hip.name = "hip"
+        rings["hip"] = hip
+    # Waist: Anny's waist loop, a fixed edge loop of the base mesh, so the figure matches Anny's own waist_circumference.
+    waist = vertices[waist_loop]
+    normal = np.linalg.svd(waist - waist.mean(axis=0))[2][2]
+    rings["waist"] = Ring("waist", waist, normal if normal[1] > 0 else -normal, perimeter(waist))
     # Chest: widest torso contour below the armpits, where the loop has not yet merged with the arms.
     chest = None
     for y in np.linspace(0.76 * height, 0.68 * height, 25):
@@ -219,7 +265,8 @@ def measure_rings(vertices: np.ndarray, faces: np.ndarray, bone_heads: dict[str,
         loops = slice_loops(vertices, faces, centre, axis)
         loop = _pick(loops, centre)
         if loop is not None:
-            rings[name] = Ring(name, loop, axis, perimeter(loop))
+            tape = tape_loop(loop, axis)
+            rings[name] = Ring(name, tape, axis, perimeter(tape))
 
     limb("upper_arm", "upperarm01", "lowerarm01", 0.5)
     limb("wrist", "lowerarm02", "wrist", 0.8)

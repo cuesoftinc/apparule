@@ -99,7 +99,7 @@ def build_glb(
     geom = geometry or build_geometry(params, height_cm)
     params = geom.params
     body_faces = geom.faces[geom.part != 1]
-    ring_map = measure_rings(geom.vertices, body_faces, geom.bone_heads)
+    ring_map = measure_rings(geom.vertices, body_faces, geom.bone_heads, geom.waist_loop)
     skin = skin or make_skin_maps(geom, texture_size, ring_map)
     gltf = GltfBuilder(f"apparule body3d {__version__}")
 
@@ -253,9 +253,7 @@ def build_glb(
             rn = ring_normals(verts, tris)
             attributes = {"POSITION": verts.astype(np.float32), "NORMAL": rn.astype(np.float32)}
             mesh = gltf.add_mesh(f"ring_{name}", [{"attributes": attributes, "indices": tris.astype(np.uint32), "material": ring_mat}])
-            ring_nodes.append(
-                gltf.add_node(f"ring_{name}", mesh=mesh, extras={"measure": name, "label": RING_LABELS[name], "circumference_cm": round(ring.circumference_cm, 1)})
-            )
+            ring_nodes.append(gltf.add_node(f"ring_{name}", mesh=mesh, extras={"measure": name, "label": RING_LABELS[name], "circumference_cm": round(ring.circumference_cm, 1)}))
         children.append(gltf.add_node("measurement_rings", children=ring_nodes))
 
     info = {

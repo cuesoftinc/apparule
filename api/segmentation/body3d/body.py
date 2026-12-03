@@ -39,6 +39,7 @@ class BodyGeometry:
     height_cm: float
     anthropometry: dict[str, float]
     floor_shift: float
+    waist_loop: np.ndarray  # indices into vertices of Anny's waist loop, in order
 
 
 def _models():
@@ -118,7 +119,8 @@ def build_geometry(params: BodyParams, height_cm: float | None = None) -> BodyGe
         with torch.no_grad():
             out = body(pose_parameters=pose, phenotype_kwargs=kw)
             out_full = full(pose_parameters=pose, phenotype_kwargs=kw)
-            anthro = anny.Anthropometry(body)(out["rest_vertices"])
+            meter = anny.Anthropometry(body)
+            anthro = meter(out["rest_vertices"])
         # rest_vertices and rest_bone_heads share one frame; the identity-pose output only moves the root to the origin.
         verts = out["rest_vertices"][0].numpy().astype(np.float64)
         full_verts = out_full["rest_vertices"][0].numpy().astype(np.float64)
@@ -128,6 +130,7 @@ def build_geometry(params: BodyParams, height_cm: float | None = None) -> BodyGe
         face_uv = body.face_texture_coordinate_indices.numpy().astype(np.int64)
         uv = body.texture_coordinates.numpy().astype(np.float64)
         anthropometry = {k: float(v[0]) for k, v in anthro.items() if hasattr(v, "shape") and v.numel() == 1}
+        waist_loop = np.array(meter.waist_vertex_indices, dtype=np.int64)
     base_index = _base_index_map()
     gl = _to_gltf(verts)
     shift = float(gl[:, 1].min())
@@ -154,6 +157,7 @@ def build_geometry(params: BodyParams, height_cm: float | None = None) -> BodyGe
         height_cm=float(gl[:, 1].max() * 100),
         anthropometry=anthropometry,
         floor_shift=shift,
+        waist_loop=waist_loop,
     )
 
 

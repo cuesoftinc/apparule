@@ -7,6 +7,7 @@ import io
 import numpy as np
 import pytest
 from PIL import Image
+from scipy.spatial import ConvexHull
 
 from body3d.rings import RING_LABELS
 
@@ -101,6 +102,57 @@ def test_rings_carry_the_measurements(exported, name):
             assert extras["circumference_cm"] == pytest.approx(info["measurements"][key], abs=0.2)
     assert 55 < info["measurements"]["waist_cm"] < 120
     assert 70 < info["measurements"]["hip_cm"] < 140
+
+
+def body_mesh_arrays(entry: dict) -> tuple[np.ndarray, np.ndarray]:
+    doc, binary = entry["doc"], entry["bin"]
+    primitive = mesh_named(doc, "body")["primitives"][0]
+    positions = accessor_array(doc, binary, primitive["attributes"]["POSITION"]).astype(np.float64)
+    indices = accessor_array(doc, binary, primitive["indices"]).astype(np.int64).reshape(-1, 3)
+    return positions, indices
+
+
+def tape_girth_cm(positions: np.ndarray, triangles: np.ndarray, y: float, half_width: float = 0.3) -> float:
+    """Independent tape reading: every edge crossing of the plane y, torso only, wrapped by a convex hull."""
+    points = []
+    for a, b in ((0, 1), (1, 2), (2, 0)):
+        pa, pb = positions[triangles[:, a]], positions[triangles[:, b]]
+        crosses = (pa[:, 1] - y) * (pb[:, 1] - y) < 0
+        t = (y - pa[crosses, 1]) / (pb[crosses, 1] - pa[crosses, 1])
+        points.append(pa[crosses] + t[:, None] * (pb[crosses] - pa[crosses]))
+    cut = np.concatenate(points)
+    torso = cut[np.abs(cut[:, 0]) < half_width][:, [0, 2]]
+    return float(ConvexHull(torso).area * 100.0)  # in 2D, `area` is the hull's perimeter
+
+
+def ring_positions(entry: dict, measure: str) -> np.ndarray:
+    doc, binary = entry["doc"], entry["bin"]
+    mesh = mesh_named(doc, f"ring_{measure}")
+    return accessor_array(doc, binary, mesh["primitives"][0]["attributes"]["POSITION"])
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_hip_ring_is_the_fullest_seat_girth(exported, name):
+    entry = exported[name]
+    positions, triangles = body_mesh_arrays(entry)
+    height = positions[:, 1].max()
+    midline = (np.abs(positions[:, 0]) < 0.003) & (positions[:, 1] > 0.3 * height) & (positions[:, 1] < 0.6 * height)
+    crotch = positions[midline, 1].min()
+    waist_bottom = ring_positions(entry, "waist")[:, 1].min()
+    levels = np.arange(crotch + 0.02, waist_bottom, 0.0025)
+    girths = np.array([tape_girth_cm(positions, triangles, float(y)) for y in levels])
+    hip_cm = entry["info"]["measurements"]["hip_cm"]
+    hip_y = float(ring_positions(entry, "hip")[:, 1].mean())
+    assert len(levels) > 40
+    assert hip_cm == pytest.approx(girths.max(), abs=0.3)
+    assert crotch + 0.02 - 0.003 <= hip_y <= waist_bottom
+    assert tape_girth_cm(positions, triangles, hip_y) == pytest.approx(hip_cm, abs=0.3)
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_waist_is_annys_waist_circumference(exported, name):
+    info = exported[name]["info"]
+    assert info["measurements"]["waist_cm"] == pytest.approx(info["anthropometry"]["waist_circumference"] * 100.0, abs=0.2)
 
 
 def test_bodies_differ(exported):
