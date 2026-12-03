@@ -218,13 +218,13 @@ Each definition is a choice a tailor could make differently (a shoulder tip is n
 is a convention, the model's own waist ring is not a tailor's), so a bias on a measure is first a question of which
 definition the estimator and the tailor share. Joint heights are the skeleton's, not the photo model's.
 
-### The learned estimator `anny_fit_v1` (apparule#410)
+### The Anny fit `anny_fit_v1` (apparule#410)
 
 `api/segmentation/anny_fit/` is a second estimator beside `mediapipe_2d_v2`, selected by name
 (`estimators.build_pipeline("anny_fit_v1")`, `make benchmark METHOD=anny_fit_v1`); the production pipeline, its QC and its
 result are unchanged and only the object that answers for the measures differs (`CapturePipeline._estimator`). It also
 fits the person's 3D body, for placing clothes. Anny is the body model (ruling C5: code Apache 2.0, assets CC0, default
-topology; SMPL and SMPL-X are never loaded).
+topology; SMPL and SMPL-X are never loaded). The contract's `method` enum lists `anny_fit_v1`.
 
 - **Features** (`anny_fit/features.py`): from each photo's 33 landmarks and person mask, in units of the person's own mask
   height: the landmarks, and the first, central and last run of mask pixels on 56 rows spread over the body and on 54 rows anchored between
@@ -232,33 +232,49 @@ topology; SMPL and SMPL-X are never loaded).
 - **Model** (`anny_fit/regress.py`, `anny_fit/train.py`): one small MLP ensemble predicts all 24 measures directly and
   eight Anny shape parameters (age, muscle, weight, proportions, cup size, firmness, two race shares). Weights are a plain
   `net.npz` and `meta.json` in a models folder outside the repository (`ANNY_FIT_MODELS`, default
-  `~/work/apparule-ml/models/anny_fit_v1`); `make anny-fit-train` builds it.
-- **Body** (`anny_fit/body.py`): the shape parameters, the sex's gender value and the height parameter solved from the
-  typed stature give the Anny body, posed with the arm angle read from the front photo and taped by `benchmark/body_truth.py`,
-  the same tape that measures the truth. A measure is the direct prediction, the tape, or their mean, whichever scored lowest
-  on training captures held out from fitting. `FitResult.write_body` writes the rest-pose `body.obj`, `body.glb` and the
+  `~/work/apparule-ml/models/anny_fit_v1`); `make anny-fit-train` builds it. Each training capture is shown at its exact
+  stature and at two typed heights (off by up to 2 cm, rounded to a cm or an inch), so the model learns the typed height's noise.
+- **Refinement** (`anny_fit/refine.py`, `camera.py`, `observations.py`): the predicted body is held fixed and torch Adam fits,
+  per photo, the four arm rotations and the camera (yaw, principal point, distance, height, pitch; one shared field of view) to the
+  keypoints, the silhouette distance field and the contour. The arms are free over 15 to 85 degrees; no arm angle is assumed.
+- **Body** (`anny_fit/body.py`, `tape.py`): the shape parameters, the sex's gender value (clipped to the sex's side of the
+  axis) and the height parameter solved from the typed stature give the Anny body, built posed with the refined arms and taped
+  by `benchmark/body_truth.py`, the same tape that measures the truth. A measure is the direct prediction, the tape, or their
+  mean, whichever scored lowest on captures held out from training. `CaptureFit.write_body` writes `body.obj`, `body.glb` and the
   parameters (`fit.json`).
-- **Confidence**: the ensemble's spread and the disagreement between the two routes against the measure's target error, times
-  the frontality and sharpness factors of section 4.
+- **Refusal**: a capture the model has not seen the like of is refused, never answered. Three checks, in order:
+  `LOW_CONFIDENCE` when the ensemble's members disagree (capture agreement below the floor, the 1st percentile of held-out
+  agreement, 0.769), `BODY_UNREADABLE` when the tape cannot read any restart's body, `POOR_FIT` when the refinement residual is
+  above the ceiling (the 99th percentile of held-out residual, 11.39). Both limits are written into `meta.json`; a model
+  without them does not load. The pipeline reports a refusal as a QC failure, code `no_body` on the front pose, until the
+  owner rules on a dedicated code; for `anny_fit_v1` a QC failure on the benchmark is therefore a refusal. The demo photo
+  (`demo/input/image_test2.jpeg`, a real photo) is refused with `low_confidence` (agreement 0.27 against the floor 0.77); it no
+  longer returns a 143 cm bust.
 - **Training data** (`make benchmark-synth ARGS="--profile train --seed <S>"`, then `make anny-fit-features`): synthetic
-  Anny captures with wider bodies, cameras, lights and clothes than the benchmark sets, drawn from a seed range no benchmark set
-  uses. Everything it learns is SYNTHETIC; no real photo has been scored (ruling C20).
-- **Measured (SYNTHETIC)**: trained on 5,344 of the 6,000 generated captures (62 had no person detected and 594 were held out to
-  choose the routes), 141 s on CPU for 5 members of 120 epochs. Scored on `v2-heldout` (64 subjects, seeds no training capture
-  uses), whose bodies the model has never seen but whose renderer it has; these are not scores on real people.
+  Anny captures with wider bodies, cameras, lights and clothes than the benchmark sets, front arms 15 to 85 degrees, drawn
+  from a seed range no benchmark set uses: 7,530 captures used (6,000 and 2,452; 23 had no person detected) and 837 held out
+  to choose the routes and the two limits. Everything it learns is SYNTHETIC; no real photo has been scored (ruling C20).
+  `v2-heldout` is never trained or tuned on.
+- **Measured (SYNTHETIC)**: trained in 396 s on CPU for 5 members of 100 epochs. Scored on `v2-heldout` (64 subjects, seeds no
+  training capture uses), whose bodies the model has never seen but whose renderer it has, and on two arm sets of 16 subjects;
+  these are not scores on real people.
 
   | v2-heldout, SYNTHETIC | Height | Circumferences within target | Lengths within target | Median MAE circumferences | Median MAE lengths |
-  | --- | --- | ---: | ---: | ---: | ---: |
-  | `mediapipe_2d_v2` | exact | 0 of 10 | 2 of 14 | 7.30 cm | 2.48 cm |
-  | `mediapipe_2d_v2` | typed | 0 of 10 | 2 of 14 | 7.38 cm | 2.48 cm |
-  | `anny_fit_v1` | exact | 10 of 10 | 14 of 14 | 0.59 cm | 0.33 cm |
-  | `anny_fit_v1` | typed | 10 of 10 | 14 of 14 | 0.72 cm | 0.63 cm |
+  | --------------------- | ------ | ---------------------------: | --------------------: | ------------------------: | -----------------: |
+  | `mediapipe_2d_v2`     | exact  |                      0 of 10 |               2 of 14 |                   7.30 cm |            2.48 cm |
+  | `mediapipe_2d_v2`     | typed  |                      0 of 10 |               2 of 14 |                   7.38 cm |            2.48 cm |
+  | `anny_fit_v1`         | exact  |                     10 of 10 |              14 of 14 |                   0.66 cm |            0.37 cm |
+  | `anny_fit_v1`         | typed  |                     10 of 10 |              14 of 14 |                   0.70 cm |            0.52 cm |
 
-  The weakest measures are `under_bust` (1.68 cm exact, 1.63 cm typed, target 2.0) and `gown_length` (0.31 cm exact, 1.14 cm
-  typed, target 1.5). A capture takes a median 1.4 s through the whole pipeline (QC and the body tape included; the tape alone
-  is 0.2 s); the direct prediction is a numpy matrix product.
-- **Wiring**: the contract's `method` enum does not list `anny_fit_v1` yet, so the service cannot publish its results
-  until `api/common/contract/defs.schema.json` does.
+  | Arm sets, SYNTHETIC, exact height | Arms                           | Circumferences within target | Lengths within target | Median MAE circumferences | Median MAE lengths |
+  | --------------------------------- | ------------------------------ | ---------------------------: | --------------------: | ------------------------: | -----------------: |
+  | `anny_fit_v1`                     | 15 to 25 degrees (16 subjects) |                      9 of 10 |              12 of 14 |                   0.97 cm |            0.54 cm |
+  | `anny_fit_v1`                     | 65 to 75 degrees (16 subjects) |                     10 of 10 |              14 of 14 |                   0.86 cm |            0.49 cm |
+
+  `anny_fit_v1` scores 63 of the 64 `v2-heldout` subjects: `subject_048_men` (196 cm, heavy) is refused, `body_unreadable`
+  (the tape cannot read the fitted body). The weakest measures are `under_bust` (1.44 cm exact and typed, target 2.0) and, with
+  arms down at 15 to 25 degrees, `under_bust` (2.73 cm), `shoulder_to_under_bust` (2.67 cm, target 1.5) and `top_length`
+  (2.22 cm, target 1.5). A capture takes a median 2.9 s through the whole pipeline on a loaded machine (the refinement is most of it).
 
 ## 4. Per-measurement confidence (2-D method)
 

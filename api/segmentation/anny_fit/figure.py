@@ -61,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--photo-height", type=float, default=168.0)
     ap.add_argument("--photo-sex", default="women", choices=("women", "men"))
     ap.add_argument("--models", type=Path, default=None)
-    ap.add_argument("--title", default="SYNTHETIC")
+    ap.add_argument("--title", default=None)
     args = ap.parse_args(argv)
 
     import matplotlib
@@ -117,7 +117,8 @@ def main(argv: list[str] | None = None) -> int:
                 ax.set_xlabel(captions[v], fontsize=7)
         for ax in axes.ravel()[len(panels) * 2 :]:
             ax.axis("off")
-        fig.suptitle(f"{args.title}: the fitted Anny body (green) over each photo; errors in cm, estimate minus tape", fontsize=10)
+        title = args.title or ("SYNTHETIC (the last two panels are one real photo)" if args.photo else "SYNTHETIC")
+        fig.suptitle(f"{title}: the fitted Anny body (green) over each photo; errors in cm, estimate minus tape", fontsize=10)
         fig.tight_layout(rect=(0, 0, 1, 0.98))
         args.out.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(args.out, dpi=100)
