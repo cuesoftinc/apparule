@@ -14,7 +14,6 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
-	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
@@ -132,10 +131,11 @@ func (s *Services) SignInApple(ctx context.Context, id *auth.AppleIdentity) (str
 	// revocation at purge, even when the sign-in itself is refused below.
 	if id.RefreshToken != "" {
 		sealed, err := auth.SealSessionToken(s.Config.Auth.SessionSecret, id.RefreshToken, appleAAD(accountID))
-		if err != nil {
-			return "", err
+		if err == nil {
+			err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error { return repository.SetAppleRefresh(ctx, tx, accountID, sealed) })
 		}
-		if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error { return repository.SetAppleRefresh(ctx, tx, accountID, sealed) }); err != nil {
+		if err != nil {
+			s.DropAppleToken(ctx, id.RefreshToken) // not kept, so not left live
 			return "", err
 		}
 	}
@@ -234,8 +234,7 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, sourceHash st
 		}
 		verdict, err := repository.CountEmailCodes(ctx, tx, email, sourceHash, now, repository.EmailCodeLimits{
 			PerEmailHour: a.EmailCodePerEmailHour, PerRequesterHour: a.EmailCodePerRequesterHour,
-			PerSourceHour: a.EmailCodePerSourceHour, GlobalHour: a.EmailCodeGlobalHour,
-			ResendGap: a.EmailCodeResendGap, Attributed: attributed(sourceHash),
+			PerSourceHour: a.EmailCodePerSourceHour, GlobalHour: a.EmailCodeGlobalHour, ResendGap: a.EmailCodeResendGap,
 		})
 		if err != nil {
 			return err
@@ -271,16 +270,16 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, sourceHash st
 	return nil
 }
 
-// attributed reports whether the source hash names a caller, not the shared
-// bucket of callers that cannot be told apart.
-func attributed(sourceHash string) bool { return sourceHash != ratelimit.UnattributedSource }
-
 // VerifyEmailCode spends a one-time code and signs the address in, returning
 // the session token. Any of the address's live codes is accepted and a correct
-// one spends them all. A wrong guess counts against the address and the source
-// across every code; past either hourly limit verification is refused with
-// 429 until the oldest counted guess is an hour old, however many codes are
-// asked for. A first sign-in creates the account.
+// one spends them all. A wrong guess counts against every live code it was
+// tried on (a code is spent after EmailCodeMaxAttempts of them, so guessing is
+// bounded per code however many are asked for), against its source and
+// overall: past the source or the overall hourly limit verification is refused
+// with 429 until the oldest counted guess is an hour old. Nothing is locked per
+// address, so someone else's wrong guesses never block the person who holds the
+// code, and the source limit stays below the attempt cap, so one caller cannot
+// spend a code alone. A first sign-in creates the account.
 func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, sourceHash string) (string, error) {
 	email := auth.NormalizeEmail(rawEmail)
 	if !auth.ValidEmail(email) {
@@ -294,8 +293,8 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, sourceHa
 			return err
 		}
 		now := s.Now()
-		locked, wait, err := repository.EmailCodeLockout(ctx, tx, email, sourceHash, now, repository.EmailFailureLimits{
-			PerEmailHour: a.EmailCodeFailedPerEmailHour, PerSourceHour: a.EmailCodeFailedPerSourceHour, Attributed: attributed(sourceHash),
+		locked, wait, err := repository.EmailCodeLockout(ctx, tx, sourceHash, now, repository.EmailFailureLimits{
+			PerSourceHour: a.EmailCodeFailedPerSourceHour, GlobalHour: a.EmailCodeFailedGlobalHour,
 		})
 		if err != nil {
 			return err
@@ -304,7 +303,7 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, sourceHa
 			refused = rateLimited(wait, "Too many wrong codes. Please try again later")
 			return nil
 		}
-		live, err := repository.LockLiveEmailCodes(ctx, tx, email, now)
+		live, err := repository.LockLiveEmailCodes(ctx, tx, email, now, a.EmailCodeMaxAttempts)
 		if err != nil {
 			return err
 		}
@@ -316,7 +315,7 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, sourceHa
 				}
 			}
 		}
-		return repository.RecordEmailCodeFailure(ctx, tx, email, sourceHash, now) // commits the guess
+		return repository.RecordEmailCodeFailure(ctx, tx, sourceHash, live, now) // commits the guess
 	})
 	switch {
 	case err != nil:

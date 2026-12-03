@@ -101,18 +101,15 @@ type Auth struct {
 	EmailCodePerSourceHour    int
 	EmailCodeGlobalHour       int
 	EmailCodeResendGap        time.Duration
-	// Wrong-guess lockout per hour, across every code: per address and per
-	// source. A source alone stays below the address limit, so one caller
-	// cannot lock someone else's address.
-	EmailCodeFailedPerEmailHour  int
+	// Wrong guesses: a code is spent after EmailCodeMaxAttempts of them, and
+	// per hour one source (across addresses) and everyone together are refused
+	// past EmailCodeFailedPerSourceHour and EmailCodeFailedGlobalHour. The
+	// source limit stays below the attempt cap, so one caller cannot spend
+	// someone else's code.
+	EmailCodeMaxAttempts         int
 	EmailCodeFailedPerSourceHour int
+	EmailCodeFailedGlobalHour    int
 }
-
-// SourceAttributed reports whether a caller's source address can be told apart.
-// Behind Cloud Run's front end every request arrives from the same peer, so
-// without TRUSTED_PROXY_HOPS the per-source sign-in limits are skipped instead
-// of becoming one limit shared by every user.
-func (c *Config) SourceAttributed() bool { return !c.OnCloudRun || c.Auth.TrustedProxyHops > 0 }
 
 // Mail is the transactional email sender: Brevo's REST API, or a logging stub
 // a local run opts into with MAIL_LOG_ONLY and that never runs on Cloud Run.
@@ -305,8 +302,9 @@ func Load() (*Config, error) {
 		EmailCodePerSourceHour:       atoi(os.Getenv("EMAIL_CODE_SOURCE_HOURLY_LIMIT"), 20),
 		EmailCodeGlobalHour:          atoi(os.Getenv("EMAIL_CODE_GLOBAL_HOURLY_LIMIT"), 1000),
 		EmailCodeResendGap:           time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,
-		EmailCodeFailedPerEmailHour:  atoi(os.Getenv("EMAIL_CODE_FAILED_EMAIL_HOURLY_LIMIT"), 10),
+		EmailCodeMaxAttempts:         atoi(os.Getenv("EMAIL_CODE_MAX_ATTEMPTS"), 10),
 		EmailCodeFailedPerSourceHour: atoi(os.Getenv("EMAIL_CODE_FAILED_SOURCE_HOURLY_LIMIT"), 5),
+		EmailCodeFailedGlobalHour:    atoi(os.Getenv("EMAIL_CODE_FAILED_GLOBAL_HOURLY_LIMIT"), 1000),
 	}
 	cfg.Mail = Mail{
 		BrevoAPIKey:    strings.TrimSpace(os.Getenv("BREVO_API_KEY")),
@@ -376,8 +374,17 @@ func (c *Config) RequireAuth() error {
 	}
 	if a := c.Auth; a.EmailCodePerEmailHour < 1 || a.EmailCodePerRequesterHour < 1 || a.EmailCodePerSourceHour < 1 ||
 		a.EmailCodeGlobalHour < 1 || a.EmailCodeResendGap < 0 || a.EmailCodeTTL <= 0 ||
-		a.EmailCodeFailedPerEmailHour < 1 || a.EmailCodeFailedPerSourceHour < 1 {
+		a.EmailCodeMaxAttempts < 1 || a.EmailCodeFailedPerSourceHour < 1 || a.EmailCodeFailedGlobalHour < 1 {
 		missing = append(missing, "EMAIL_CODE_* limits (positive)")
+	}
+	if a := c.Auth; a.EmailCodeFailedPerSourceHour >= a.EmailCodeMaxAttempts || a.EmailCodeFailedPerSourceHour > a.EmailCodeFailedGlobalHour {
+		missing = append(missing, "EMAIL_CODE_FAILED_SOURCE_HOURLY_LIMIT (below EMAIL_CODE_MAX_ATTEMPTS, so one source cannot spend a code, and at most the global limit)")
+	}
+	if a := c.Auth; a.EmailCodePerRequesterHour >= a.EmailCodePerEmailHour {
+		missing = append(missing, "EMAIL_CODE_REQUESTER_HOURLY_LIMIT (below EMAIL_CODE_EMAIL_HOURLY_LIMIT, so one requester cannot use up an address)")
+	}
+	if c.OnCloudRun && c.Auth.TrustedProxyHops < 1 {
+		missing = append(missing, "TRUSTED_PROXY_HOPS (at least 1 on Cloud Run: without it every caller shares one source and the per-source sign-in limits cannot tell callers apart)")
 	}
 	if a := c.Auth; a.AppleClientID != "" || a.AppleTeamID != "" || a.AppleKeyID != "" || a.ApplePrivateKey != "" || a.AppleRedirectURI != "" {
 		for name, v := range map[string]string{

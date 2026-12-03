@@ -68,8 +68,8 @@ func (h *AuthHandler) EmailCodeRequest(w http.ResponseWriter, r *http.Request) {
 
 // EmailCodeVerify signs in with a code: POST /api/v1/auth/email/verify with
 // {email, code}. It answers as the handoff exchange does: the session token in
-// the body and in the session cookie. Too many wrong codes for the address or
-// from the source answer 429 with Retry-After.
+// the body and in the session cookie. Too many wrong codes from the source, or
+// overall, in the last hour answer 429 with Retry-After.
 func (h *AuthHandler) EmailCodeVerify(w http.ResponseWriter, r *http.Request) {
 	var req emailVerifyRequest
 	if !h.readJSONBody(w, r, &req) {

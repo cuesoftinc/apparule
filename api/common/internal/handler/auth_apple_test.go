@@ -350,16 +350,17 @@ func TestEmailCodeVerifyRefusals(t *testing.T) {
 	}
 }
 
-func TestSourceIsUnattributedOnCloudRunWithoutTrustedHops(t *testing.T) {
+func TestEmailSourceIsThePeerOrTheTrustedForwardedAddress(t *testing.T) {
 	svc := &fakeAuthService{}
 	h := testAuthHandler(svc)
 	emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com"}`, testWeb)
-	if svc.codeSource == "" || svc.codeSource == ratelimit.UnattributedSource {
-		t.Fatalf("off Cloud Run the peer is the source, got %q", svc.codeSource)
+	peer := svc.codeSource
+	if peer == "" || peer == ratelimit.UnattributedSource {
+		t.Fatalf("the peer is the source with no trusted proxy, got %q", peer)
 	}
-	h.cfg.OnCloudRun = true
-	emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com"}`, testWeb)
+	h.cfg.Auth.TrustedProxyHops = 1
+	emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com"}`, testWeb) // no X-Forwarded-For to read
 	if svc.codeSource != ratelimit.UnattributedSource {
-		t.Fatalf("on Cloud Run without TRUSTED_PROXY_HOPS the shared peer must not be a source, got %q", svc.codeSource)
+		t.Fatalf("an unreadable forwarded address must share one bucket, got %q", svc.codeSource)
 	}
 }

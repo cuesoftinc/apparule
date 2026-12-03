@@ -179,8 +179,9 @@ gateway answers `503` with `Retry-After` while the bus is away.
   or a six-digit code emailed to the address. The API drives the Google and
   Apple OAuth code flows (PKCE, state, nonce), upserts the account by provider
   subject (`google_sub`, `apple_sub`), links a returning person by verified
-  email (never by Apple's private-relay address), hands the browser a one-time
-  code, and signs its own session JWT (HS256, `JWT_SECRET`, lifetime
+  email (never by Apple's private-relay address; only a verified, non-relay
+  Apple email is stored, and one address names at most one account), hands
+  the browser a one-time code, and signs its own session JWT (HS256, `JWT_SECRET`, lifetime
   `JWT_ACCESS_TTL`) plus a sealed session cookie (`SESSION_SECRET`,
   `SESSION_COOKIE_NAME`). An emailed code proves the address the same way and
   returns the same session. No third-party identity platform sits between the
@@ -189,10 +190,13 @@ gateway answers `503` with `Retry-After` while the bus is away.
   central facade can front the same sign-in later without contract changes, and
   the in-app screens then become optional, not obsolete. **Product-wide: no
   username/password signup or login.** The API has no password endpoint and
-  rejects a provider account without a verified email; both deployments
+  rejects a Google account without a verified email (an Apple ID that shares
+  none is keyed on `apple_sub` alone); both deployments
   (`apparule.cuesoft.io` and `apparule.com`) ship the same build and the same
-  sign-in options. Deleting the account in app revokes the Apple authorization
-  first. Full contract: [flows/auth.md](flows/auth.md). Environment and
+  sign-in options. Deleting the account in app starts a 30-day grace that any
+  sign-in cancels; the final retention sweep revokes the Apple authorization
+  before it deletes [Decided 2026-12-03, matches the "30 days to change your
+  mind" copy]. Full contract: [flows/auth.md](flows/auth.md). Environment and
   secrets live in your secrets manager. ☑
 - **X-2 Docs platform**: GitBook org with **one space per product**,
   Git-synced from each repo's `docs/`; API refs rendered by **Scalar** from

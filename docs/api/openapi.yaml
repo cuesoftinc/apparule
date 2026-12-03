@@ -69,11 +69,11 @@ paths:
                 user: { type: string, description: "JSON with the name; Apple sends it only on the first authorization" }
                 error: { type: string }
       responses:
-        "302": { description: "Redirect to /auth/callback?handoff= or /signin?error= (access_denied, invalid_state, sso_failed, account_deleting, account_disabled, account_conflict, apple_no_email)" }
+        "302": { description: "Redirect to /auth/callback?handoff= or /signin?error= (access_denied, invalid_state, sso_failed, account_disabled, account_conflict)" }
   /api/v1/auth/email/code:
     post:
       tags: [auth]
-      summary: Email a six-digit sign-in code (10 minutes, single use); answers the same for any address
+      summary: Email a six-digit sign-in code (10 minutes, single use; the newest five stay valid); answers the same for any address and account state
       security: []
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } } }
       responses:
@@ -81,7 +81,7 @@ paths:
         "400": { description: invalid_body (not a small JSON object), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "403": { description: csrf_rejected (origin not allowed), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: validation_failed (malformed address), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "429": { description: "rate_limited: per address, per source or overall; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: per address and source, per address, per source or overall; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "503": { description: "email_unavailable (the mailer is down or not configured)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/email/verify:
     post:
@@ -91,10 +91,10 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, code], properties: { email: { type: string, format: email }, code: { type: string, pattern: "^[0-9]{6}$" } } } } } }
       responses:
         "200": { description: Session, content: { application/json: { schema: { type: object, properties: { access_token: { type: string }, expires_in: { type: integer } } } } } }
-        "401": { description: "code_invalid (wrong, expired, used or spent after too many tries)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { description: "code_invalid (wrong, expired or used; a wrong guess counts against the code, its source and the overall limit)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "400": { description: invalid_body, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "403": { description: "account_deleting | account_disabled | csrf_rejected", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "429": { description: rate_limited, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "account_disabled | csrf_rejected", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: too many wrong codes from the source, or overall, in the last hour; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/sso/exchange:
     post:
       tags: [auth]
@@ -113,12 +113,11 @@ paths:
   /api/v1/me/deletion:
     post:
       tags: [auth]
-      summary: Delete the account in app (retention rules apply); ends the Apple authorization first when the account signed in with Apple
+      summary: Request account deletion in app; signing in within 30 days cancels it, after which the retention sweep revokes any Apple authorization and deletes
       responses:
-        "200": { description: Account with deletion_state deletion_pending; sign-in is refused from now on, content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
+        "200": { description: "Account with deletion_state deletion_pending; signing in within 30 days cancels the deletion", content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "409": { description: account_has_active_orders (money is in flight), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "503": { description: "apple_revoke_failed (Apple could not be reached; the account is untouched, retry) | apple_unavailable (Apple is not configured here)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/me:
     get:
       tags: [auth]
