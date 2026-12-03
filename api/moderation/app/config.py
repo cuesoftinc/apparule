@@ -40,6 +40,15 @@ class Settings(BaseSettings):
     video_max_frames: int = 12
     video_sample_fps: float = 1.0
     video_max_seconds: int = 120
+    # A clip is refused before decoding when a frame is over video_max_pixels
+    # (width x height), and while decoding when the frames so far hold more
+    # than video_max_decoded_pixels or decoding runs past video_decode_seconds.
+    video_max_pixels: int = 1920 * 1080
+    video_max_decoded_pixels: int = 4_000_000_000
+    video_decode_seconds: float = 30.0
+    # How far a frame's spacing may stray from the clip's median spacing
+    # (0.2 is 20 %); a variable frame rate beyond it is refused.
+    video_fps_jitter: float = 0.2
     # Classifier calls running at once; more wait, then are refused as busy.
     classify_concurrency: int = 1
     classify_queue_seconds: float = 8.0
@@ -66,6 +75,10 @@ class Settings(BaseSettings):
             raise ValueError("MAX_ITEMS is 1 to 10")
         if self.video_max_frames < 1 or self.video_sample_fps <= 0 or self.classify_concurrency < 1:
             raise ValueError("VIDEO_MAX_FRAMES, VIDEO_SAMPLE_FPS and CLASSIFY_CONCURRENCY must be positive")
+        if self.video_max_pixels < 1 or self.video_max_decoded_pixels < 1 or self.video_decode_seconds <= 0:
+            raise ValueError("VIDEO_MAX_PIXELS, VIDEO_MAX_DECODED_PIXELS and VIDEO_DECODE_SECONDS must be positive")
+        if not 0 <= self.video_fps_jitter < 1:
+            raise ValueError("VIDEO_FPS_JITTER must be within 0 to 1")
         return self
 
     @property
@@ -85,6 +98,10 @@ class Policy:
     video_max_frames: int
     video_sample_fps: float
     video_max_seconds: int
+    video_max_pixels: int
+    video_max_decoded_pixels: int
+    video_decode_seconds: float
+    video_fps_jitter: float
 
     @property
     def version(self) -> str:
@@ -100,6 +117,10 @@ def policy_of(settings: Settings) -> Policy:
         video_max_frames=settings.video_max_frames,
         video_sample_fps=settings.video_sample_fps,
         video_max_seconds=settings.video_max_seconds,
+        video_max_pixels=settings.video_max_pixels,
+        video_max_decoded_pixels=settings.video_max_decoded_pixels,
+        video_decode_seconds=settings.video_decode_seconds,
+        video_fps_jitter=settings.video_fps_jitter,
     )
 
 

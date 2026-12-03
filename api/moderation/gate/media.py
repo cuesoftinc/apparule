@@ -1,29 +1,37 @@
 """Decoding what was uploaded into frames the classifier can score.
 
-An image is one frame. A video is decoded end to end first, so its length and
-frame count come from the frames and never from the header; it is then sampled
-across its whole length (not just its start, so nothing can hide after the
-first seconds): one frame per 1/VIDEO_SAMPLE_FPS seconds, or VIDEO_MAX_FRAMES
-evenly spaced frames when the clip is longer than that. A clip over
-VIDEO_MAX_SECONDS, one that stops decoding early and one with a sampled frame
-that will not decode are refused outright: the gate never judges part of a clip.
+An image is one frame. A video is decoded end to end in a child process
+(gate/decode_worker.py) under a pixel budget and a wall-clock deadline, so its
+length and frame count come from the frames and never from the header: the
+clip must say how many frames it holds and exactly that many must decode, its
+container must end where its data ends, its frame spacing must be constant,
+and its length is the span of the presentation timestamps. It is sampled by
+time across its whole length (not just its start, so nothing can hide after
+the first seconds), in the same single pass that decodes it: one frame per
+1/VIDEO_SAMPLE_FPS seconds, or VIDEO_MAX_FRAMES frames when the clip is longer
+than that. A clip that breaks any of these is refused outright: the gate never
+judges part of a clip.
 """
 
-import math
+import json
 import os
+import shutil
+import struct
+import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 
 import cv2
 import numpy as np
 
 from app.config import Policy
 
-# Ceiling on the frame rate the length check believes: a clip claiming more is
-# measured as if it ran at this rate, so a lying header cannot shrink its length.
-MAX_FPS = 120.0
-# A clip must decode at least this share of the frames its header counts.
-COMPLETE_MIN = 0.9
+WORKER = Path(__file__).with_name("decode_worker.py")
+# PyAV's demuxer names for what the gate takes.
+MP4 = "mov,mp4,m4a,3gp,3g2,mj2"
+AVI = "avi"
 
 
 class UnreadableMedia(ValueError):
@@ -32,6 +40,14 @@ class UnreadableMedia(ValueError):
 
 class VideoTooLong(ValueError):
     """The clip is longer than VIDEO_MAX_SECONDS; it is refused, not partly checked."""
+
+
+class VideoTooLarge(ValueError):
+    """The clip is over the pixel limit, the decode budget or the decode deadline."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -45,13 +61,19 @@ HEIF_BRANDS = (b"heic", b"heix", b"mif1", b"msf1", b"heif", b"avif", b"avis")
 
 
 def sniff(data: bytes) -> str | None:
-    """image | video, from magic bytes; None for anything else."""
+    """image | video, from magic bytes; None for anything else. Video is what
+    the upload gateway hands over after re-encoding it (MP4) or AVI."""
     if data[:3] == b"\xff\xd8\xff" or data[:8] == b"\x89PNG\r\n\x1a\n" or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
         return "image"
-    if data[4:8] == b"ftyp":
-        return None if data[8:12] in HEIF_BRANDS else "video"
-    if data[:4] == b"\x1a\x45\xdf\xa3" or (data[:4] == b"RIFF" and data[8:12] == b"AVI "):
-        return "video"
+    return "video" if video_container(data) else None
+
+
+def video_container(data: bytes) -> str | None:
+    """The one demuxer a clip may be read with, chosen from its magic bytes."""
+    if data[4:8] == b"ftyp" and data[8:12] not in HEIF_BRANDS:
+        return MP4
+    if data[:4] == b"RIFF" and data[8:12] == b"AVI ":
+        return AVI
     return None
 
 
@@ -76,85 +98,85 @@ def decode_image(data: bytes) -> Frames:
     return Frames("image", [_fit(_rgb(bgr))])
 
 
-def sample_positions(total_frames: int, seconds: float, policy: Policy) -> list[int]:
-    """Frame numbers to read: one per 1/sample-fps seconds, capped at
-    video_max_frames, each the middle of an equal slice of the whole clip.
-    `total_frames` and `seconds` are what decoding found, never the header."""
-    wanted = max(1, int(seconds * policy.video_sample_fps))
-    count = min(wanted, policy.video_max_frames, total_frames)
-    return sorted({min(total_frames - 1, int((i + 0.5) * total_frames / count)) for i in range(count)})
-
-
-@dataclass(frozen=True)
-class Scan:
-    frames: int
-    seconds: float
-
-
-def _scan(path: str, policy: Policy) -> Scan:
-    """Decode the whole clip once and measure it from what decodes.
-
-    The header's frame count and rate are only hints: a clip can claim a few
-    seconds and hold hours. The length is the larger of the last decoded
-    frame's timestamp and the decoded count over the header rate, and decoding
-    stops, refusing the clip, as soon as either passes the limit. A clip that
-    ends before its header says it should, or whose frames stop decoding
-    partway, is unreadable: nothing is judged on a part of it."""
-    capture = cv2.VideoCapture(path)
-    try:
-        if not capture.isOpened():
-            raise UnreadableMedia("video does not open")
-        claimed = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
-        fps = float(capture.get(cv2.CAP_PROP_FPS))
-        if not math.isfinite(fps) or fps <= 0:
-            raise UnreadableMedia("video has no frame rate")
-        fps = min(fps, MAX_FPS)
-        decoded, last = 0, 0.0
-        while capture.grab():
-            decoded += 1
-            stamp = capture.get(cv2.CAP_PROP_POS_MSEC)
-            if math.isfinite(stamp) and stamp > 0:
-                last = max(last, stamp / 1000.0)
-            if max(last, decoded / fps) > policy.video_max_seconds:
-                raise VideoTooLong(f"video is longer than {policy.video_max_seconds} s")
-        if decoded < 1:
-            raise UnreadableMedia("video has no readable frames")
-        if claimed > 0 and decoded < claimed * COMPLETE_MIN:
-            raise UnreadableMedia("video stops decoding before its end")
-        return Scan(decoded, max(last, decoded / fps))
-    finally:
-        capture.release()
-
-
-def _read(path: str, positions: list[int]) -> list[np.ndarray]:
-    """The frames at `positions`, read in order without seeking. Any one that
-    will not decode refuses the clip."""
-    wanted = set(positions)
-    capture = cv2.VideoCapture(path)
-    frames: list[np.ndarray] = []
-    try:
-        for index in range(positions[-1] + 1):
-            if not capture.grab():
-                raise UnreadableMedia("video stops decoding before a sampled frame")
-            if index in wanted:
-                ok, bgr = capture.retrieve()
-                if not ok or bgr is None or bgr.size == 0:
-                    raise UnreadableMedia("a sampled video frame does not decode")
-                frames.append(_fit(_rgb(bgr)))
-    finally:
-        capture.release()
-    if len(frames) != len(positions):
-        raise UnreadableMedia("video has unreadable sampled frames")
-    return frames
+def _data_end(data: bytes, container: str) -> int | None:
+    """Where the container says its data ends, after checking that its own
+    structure accounts for every byte of the file. MP4: the top-level boxes
+    tile the file and the result is the end of the last `mdat`. AVI: the RIFF
+    length is the file length and the result is None (there is no data box)."""
+    size = len(data)
+    if container == AVI:
+        if struct.unpack_from("<I", data, 4)[0] + 8 != size:
+            raise UnreadableMedia("video ends before its header says it does")
+        return None
+    offset, mdat_end = 0, None
+    while offset < size:
+        if offset + 8 > size:
+            raise UnreadableMedia("video ends inside a box header")
+        length, kind = struct.unpack_from(">I4s", data, offset)
+        header = 8
+        if length == 1:
+            if offset + 16 > size:
+                raise UnreadableMedia("video ends inside a box header")
+            length, header = struct.unpack_from(">Q", data, offset + 8)[0], 16
+        elif length == 0:
+            length = size - offset
+        if length < header or offset + length > size:
+            raise UnreadableMedia("video ends before its header says it does")
+        if kind == b"mdat":
+            mdat_end = offset + length
+        offset += length
+    if mdat_end is None:
+        raise UnreadableMedia("video holds no media data")
+    return mdat_end
 
 
 def decode_video(data: bytes, policy: Policy) -> Frames:
-    # OpenCV reads video from a path only.
-    fd, path = tempfile.mkstemp(suffix=".bin", prefix="gate-")
+    """Decode a clip in a child process; refuse it unless all of it decodes."""
+    container = video_container(data)
+    if container is None:
+        raise UnreadableMedia("video container is not accepted")
+    expected_end = _data_end(data, container)
+    work = tempfile.mkdtemp(prefix="gate-")
     try:
-        with os.fdopen(fd, "wb") as handle:
+        clip, out = os.path.join(work, "clip.bin"), os.path.join(work, "frames.npz")
+        with open(clip, "wb") as handle:
             handle.write(data)
-        scan = _scan(path, policy)
-        return Frames("video", _read(path, sample_positions(scan.frames, scan.seconds, policy)))
+        limits = {
+            "max_seconds": policy.video_max_seconds,
+            "max_frames": policy.video_max_frames,
+            "sample_fps": policy.video_sample_fps,
+            "max_pixels": policy.video_max_pixels,
+            "max_decoded_pixels": policy.video_max_decoded_pixels,
+            "fps_jitter": policy.video_fps_jitter,
+        }
+        try:
+            done = subprocess.run(
+                [sys.executable, "-I", str(WORKER), clip, container, out, json.dumps(limits)],
+                capture_output=True,
+                timeout=policy.video_decode_seconds,
+                env={},
+                cwd=work,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise VideoTooLarge("deadline") from exc
+        try:
+            answer = json.loads(done.stdout.decode("utf-8").strip().splitlines()[-1])
+        except (IndexError, ValueError, UnicodeDecodeError) as exc:
+            raise UnreadableMedia("video decoding did not finish") from exc
+        if not answer.get("ok"):
+            error = answer.get("error")
+            if error == "too_long":
+                raise VideoTooLong(answer.get("message", ""))
+            if error in ("too_many_pixels", "decode_budget"):
+                raise VideoTooLarge("pixels" if error == "too_many_pixels" else "decoded_pixels")
+            raise UnreadableMedia(answer.get("message", "video does not decode"))
+        if expected_end is not None and answer["end_of_data"] != expected_end:
+            raise UnreadableMedia("video data does not run to the end of its container")
+        with np.load(out, allow_pickle=False) as result:
+            frames = [np.ascontiguousarray(frame) for frame in result["frames"]]
+        if not frames:
+            raise UnreadableMedia("video has no readable frames")
+        return Frames("video", frames)
     finally:
-        os.unlink(path)
+        shutil.rmtree(work, ignore_errors=True)

@@ -25,13 +25,28 @@ bytes anywhere. The verdict's schema is
 
 The two measurement photos never reach this service. A batch is judged by its
 worst file (unsafe, then not fashion, then unsure). A video is decoded end to
-end first: its length and frame count come from the frames, never from the
-header. It is then sampled across its whole length at `VIDEO_SAMPLE_FPS` (at
-most `VIDEO_MAX_FRAMES` frames); any unsafe frame refuses it, and it is refused
-as not fashion when most frames are clearly not fashion. The gate never judges
-part of a clip: one longer than `VIDEO_MAX_SECONDS` is `422 video_too_long`, and
-one that stops decoding early or has a sampled frame that will not decode is
-`422 undecodable_image`.
+end in a child process (`gate/decode_worker.py`) before anything is judged, and
+nothing the header says is believed:
+
+- it must say how many frames it holds (zero or unknown is refused) and exactly
+  that many must decode, with no corrupt frame and no more than one stream;
+- its container must account for every byte of the file and its data must run
+  to where the container says it ends (a truncated or padded clip is refused);
+- its length is the span of the frames' presentation timestamps, which must
+  increase, and its frame spacing must stay within `VIDEO_FPS_JITTER` of the
+  median (a variable frame rate is refused);
+- it is sampled by time, in the same single pass, at `VIDEO_SAMPLE_FPS` (at
+  most `VIDEO_MAX_FRAMES` frames spread over the whole length);
+- a frame over `VIDEO_MAX_PIXELS` (width x height) is refused before any
+  decoding, the frames decoded so far are capped at `VIDEO_MAX_DECODED_PIXELS`,
+  and decoding is killed at `VIDEO_DECODE_SECONDS` (`422 video_too_large`);
+- the demuxer is chosen from the magic bytes (MP4 or AVI; MKV and WebM are
+  re-encoded to MP4 by `api/uploads` first) and may open only the file.
+
+Any unsafe frame refuses a video, and it is refused as not fashion when most
+frames are clearly not fashion. The gate never judges part of a clip: one
+longer than `VIDEO_MAX_SECONDS` is `422 video_too_long`, and one that breaks a
+rule above is `422 undecodable_image`.
 
 ## The model seam
 

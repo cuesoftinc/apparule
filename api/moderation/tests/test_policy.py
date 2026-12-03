@@ -3,7 +3,6 @@ import pytest
 from app.config import Settings, policy_of
 from classifier import FrameScores
 from gate import policy as rules
-from gate.media import sample_positions
 
 CLEAN = {"nudity_sexual": 0.0, "gore_violence": 0.0, "hate_symbols": 0.0}
 P = policy_of(Settings())  # allow >= 0.70, refuse <= 0.30, unsafe >= 0.35
@@ -82,18 +81,15 @@ def test_every_kind_routes_to_the_checks_of_ruling_c25():
 def test_policy_version_follows_every_threshold():
     base = policy_of(Settings())
     assert policy_of(Settings()).version == base.version
-    for change in ({"fashion_allow_min": 0.8}, {"fashion_refuse_max": 0.2}, {"unsafe_refuse_min": 0.2}, {"video_max_frames": 6}):
+    changes = (
+        {"fashion_allow_min": 0.8},
+        {"fashion_refuse_max": 0.2},
+        {"unsafe_refuse_min": 0.2},
+        {"video_max_frames": 6},
+        {"video_max_pixels": 100},
+        {"video_max_decoded_pixels": 100},
+        {"video_decode_seconds": 5.0},
+        {"video_fps_jitter": 0.1},
+    )
+    for change in changes:
         assert policy_of(Settings(**change)).version != base.version
-
-
-@pytest.mark.parametrize(
-    "total, seconds, expected",
-    [
-        (10, 1, [5]),  # 1 s: one frame, mid-clip
-        (50, 5, [5, 15, 25, 35, 45]),  # 5 s at 1 fps
-        (3000, 100, [int((i + 0.5) * 3000 / 12) for i in range(12)]),  # 100 s capped at 12, spread over all of it
-        (1, 30, [0]),  # fewer frames than samples wanted
-    ],
-)
-def test_video_sampling_spreads_over_the_whole_clip(total, seconds, expected):
-    assert sample_positions(total, seconds, P) == expected

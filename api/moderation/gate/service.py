@@ -106,6 +106,8 @@ class Gate:
             return media_mod.decode_video(data, self.policy) if found == "video" else media_mod.decode_image(data)
         except media_mod.VideoTooLong as exc:
             raise GateError(422, "video_too_long", "That video is too long", {**where, "max_seconds": self.policy.video_max_seconds}) from exc
+        except media_mod.VideoTooLarge as exc:
+            raise GateError(422, "video_too_large", "That video is too large to check", {**where, "reason": exc.reason}) from exc
         except media_mod.UnreadableMedia as exc:
             raise GateError(422, "undecodable_image", "That file couldn't be read", where) from exc
 
