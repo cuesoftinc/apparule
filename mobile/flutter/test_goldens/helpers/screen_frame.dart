@@ -17,7 +17,8 @@ import 'in_memory_persistence.dart';
 
 /// Frames a SCREEN for a golden scenario: phone-sized box (or [size], for a
 /// part that is not a whole screen), the fake provider set, and the l10n
-/// delegates (alchemist's harness supplies the MaterialApp + theme around this).
+/// delegates (alchemist's harness supplies the MaterialApp + theme around
+/// this).
 Widget screenFrame(
   Widget screen, {
   Size size = const Size(390, 844),
