@@ -12,9 +12,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// The unique-email migration runs over data made before it: duplicates keep
-// their address on the oldest account and park it for review on the rest, and
-// a relay address an Apple account kept is dropped.
+// The unique-email migration runs over data made before it, losing no address:
+// the account that proved the mailbox keeps it (a Google subject, then an
+// email-code account, then the oldest), an Apple-only account never keeps one
+// it may not have proved, and every address taken from an account is parked for
+// review.
 func TestEmailUniqueMigrationResolvesExistingDuplicates(t *testing.T) {
 	setup(t) // starts the shared server
 	ctx := context.Background()
@@ -54,50 +56,121 @@ func TestEmailUniqueMigrationResolvesExistingDuplicates(t *testing.T) {
 		t.Fatal("no migration from 0009 on")
 	}
 
-	var oldest, newer, relay string
+	ids := map[string]string{}
 	for _, row := range []struct {
-		dst                         *string
-		google, apple, email, uname string
-		age                         string
+		name, google, apple, email, age string
 	}{
-		{&oldest, "g-1", "", "Ada@Example.com", "ada_one", "2 hours"},
-		{&newer, "g-2", "", "ada@example.com", "ada_two", "1 hour"},
-		{&relay, "", "a-1", "x1@privaterelay.appleid.com", "relay_one", "1 hour"},
+		// ada@example.com: an email-code account (oldest), an Apple-only
+		// account, a Google account (newest) and a second Google account.
+		{"ada_code", "", "", "ada@example.com", "5 hours"},
+		{"ada_apple", "", "a-1", "ADA@example.com", "4 hours"},
+		{"ada_google", "g-1", "", "Ada@Example.com", "2 hours"},
+		{"ada_google_twin", "g-2", "", "ada@example.com", "1 hour"},
+		// An Apple-only account with a relay address, and one with a real one
+		// that nobody else holds: neither is known to be proved.
+		{"relay", "", "a-2", "x1@privaterelay.appleid.com", "1 hour"},
+		{"apple_lone", "", "a-3", "lone@example.com", "1 hour"},
+		// A Google account Apple later linked to keeps its address; so does a
+		// plain email-code account.
+		{"google_apple", "g-3", "a-4", "both@example.com", "1 hour"},
+		{"code_only", "", "", "code@example.com", "1 hour"},
+		// Two email-code accounts that raced for one address.
+		{"race_old", "", "", "race@example.com", "3 hours"},
+		{"race_new", "", "", "RACE@example.com", "2 hours"},
 	} {
+		var id string
 		if err := conn.QueryRow(ctx, `INSERT INTO account (google_sub, apple_sub, email, username, created_at)
 			VALUES (nullif($1, ''), nullif($2, ''), $3, $4, now() - $5::interval) RETURNING id`,
-			row.google, row.apple, row.email, row.uname, row.age).Scan(row.dst); err != nil {
+			row.google, row.apple, row.email, row.name, row.age).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
+		ids[row.name] = id
 	}
 	for _, f := range rest {
 		run(f)
 	}
 
-	email := func(id string) *string {
+	email := func(name string) string {
 		var e *string
-		if err := conn.QueryRow(ctx, `SELECT email FROM account WHERE id = $1`, id).Scan(&e); err != nil {
+		if err := conn.QueryRow(ctx, `SELECT email FROM account WHERE id = $1`, ids[name]).Scan(&e); err != nil {
 			t.Fatal(err)
 		}
-		return e
+		if e == nil {
+			return ""
+		}
+		return *e
 	}
-	if e := email(oldest); e == nil || *e != "Ada@Example.com" {
-		t.Fatalf("oldest kept %v", e)
+	for name, want := range map[string]string{
+		"ada_google":      "Ada@Example.com", // the Google subject proved the mailbox
+		"ada_google_twin": "",                // a second Google account: the newer one loses it
+		"ada_apple":       "",                // Apple-only: never kept
+		"relay":           "",
+		"apple_lone":      "",
+		"google_apple":    "both@example.com",
+		"code_only":       "code@example.com",
+		"race_old":        "race@example.com",
+	} {
+		if got := email(name); got != want {
+			t.Errorf("%s keeps %q, want %q", name, got, want)
+		}
 	}
-	if e := email(newer); e != nil {
-		t.Fatalf("newer duplicate kept %q", *e)
+	// The email-code account that lost to the Google account has nothing else to
+	// sign in with, so it takes the purged-account placeholder, as does the
+	// loser of the race.
+	for _, name := range []string{"ada_code", "race_new"} {
+		if got, want := email(name), "deleted+"+ids[name]+"@invalid"; got != want {
+			t.Errorf("%s = %q, want the placeholder %q", name, got, want)
+		}
 	}
-	if e := email(relay); e != nil {
-		t.Fatalf("relay address kept %q", *e)
-	}
-	var parked, keptBy string
+
 	if _, err := conn.Exec(ctx, `SELECT set_config('app.bypass_rls', 'on', false)`); err != nil {
 		t.Fatal(err)
 	}
-	if err := conn.QueryRow(ctx, `SELECT email, kept_by FROM account_email_conflict WHERE account_id = $1`, newer).Scan(&parked, &keptBy); err != nil {
-		t.Fatalf("the newer duplicate's address was not parked: %v", err)
+	type parked struct{ email, reason, keptBy string }
+	got := map[string]parked{}
+	rows, err := conn.Query(ctx, `SELECT account_id, email, reason, coalesce(kept_by::text, '') FROM account_email_conflict`)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if parked != "ada@example.com" || keptBy != oldest {
-		t.Fatalf("parked %q kept by %q", parked, keptBy)
+	byID := map[string]string{}
+	for n, id := range ids {
+		byID[id] = n
+	}
+	for rows.Next() {
+		var id string
+		var p parked
+		if err := rows.Scan(&id, &p.email, &p.reason, &p.keptBy); err != nil {
+			t.Fatal(err)
+		}
+		got[byID[id]] = p
+	}
+	rows.Close()
+	want := map[string]parked{
+		"ada_code":        {"ada@example.com", "duplicate", ids["ada_google"]},
+		"ada_google_twin": {"ada@example.com", "duplicate", ids["ada_google"]},
+		"ada_apple":       {"ADA@example.com", "unproven_apple", ""},
+		"relay":           {"x1@privaterelay.appleid.com", "unproven_apple", ""},
+		"apple_lone":      {"lone@example.com", "unproven_apple", ""},
+		"race_new":        {"RACE@example.com", "duplicate", ids["race_old"]},
+	}
+	if len(got) != len(want) {
+		t.Errorf("parked %d addresses %v, want %d", len(got), got, len(want))
+	}
+	for name, w := range want {
+		if got[name] != w {
+			t.Errorf("%s parked as %+v, want %+v", name, got[name], w)
+		}
+	}
+
+	// The constraints the migration adds hold: one address names one account,
+	// whatever its case, and an account needs some way in.
+	if _, err := conn.Exec(ctx, `INSERT INTO account (email, username) VALUES ('CODE@example.com', 'dup_after')`); err == nil {
+		t.Error("a second account took an address in another case")
+	}
+	if _, err := conn.Exec(ctx, `INSERT INTO account (username) VALUES ('nobody_home')`); err == nil {
+		t.Error("an account with no subject and no email was accepted")
+	}
+	if _, err := conn.Exec(ctx, `INSERT INTO account (apple_sub, username) VALUES ('a-new', 'apple_no_email')`); err != nil {
+		t.Errorf("an Apple account with no email was refused: %v", err)
 	}
 }
