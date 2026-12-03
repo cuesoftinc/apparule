@@ -117,17 +117,8 @@ func run() error {
 	}
 
 	sso := handler.NewAuthHandler(cfg, s, ratelimit.NewSSOStore(a.Limiter), auth.NewGoogleSSO(cfg.Auth.GoogleClientID, cfg.Auth.GoogleClientSecret))
-	if cfg.Auth.AppleEnabled() {
-		apple, err := auth.NewApple(auth.AppleConfig{
-			ClientID: cfg.Auth.AppleClientID, TeamID: cfg.Auth.AppleTeamID, KeyID: cfg.Auth.AppleKeyID,
-			PrivateKey: cfg.Auth.ApplePrivateKey, RedirectURI: cfg.Auth.AppleRedirectURI,
-			BaseURL: cfg.Auth.AppleAuthBaseURL, Audiences: cfg.Auth.AppleAudiences,
-		})
-		if err != nil {
-			return err
-		}
-		sso.WithApple(apple)
-		s.Apple = apple
+	if a.Apple != nil {
+		sso.WithApple(a.Apple)
 	}
 	ready := func(ctx context.Context) error {
 		if err := a.DB.Ping(ctx); err != nil {

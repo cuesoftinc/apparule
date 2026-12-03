@@ -91,25 +91,39 @@ type Auth struct {
 	AppleAudiences   []string
 
 	// Email one-time codes: a code lives EmailCodeTTL and is spent by one
-	// correct submission or EmailCodeMaxAttempts wrong ones.
-	EmailCodeTTL         time.Duration
-	EmailCodeMaxAttempts int
-	// Request limits: per address and per source address per hour, overall per
-	// hour, and the wait before the same address may ask again.
-	EmailCodePerEmailHour  int
-	EmailCodePerSourceHour int
-	EmailCodeGlobalHour    int
-	EmailCodeResendGap     time.Duration
+	// correct submission; a new request leaves the newest earlier codes valid.
+	EmailCodeTTL time.Duration
+	// Request limits per hour: per address, per requester (one source asking
+	// for one address), per source, overall; and the wait before the same
+	// requester may ask again.
+	EmailCodePerEmailHour     int
+	EmailCodePerRequesterHour int
+	EmailCodePerSourceHour    int
+	EmailCodeGlobalHour       int
+	EmailCodeResendGap        time.Duration
+	// Wrong-guess lockout per hour, across every code: per address and per
+	// source. A source alone stays below the address limit, so one caller
+	// cannot lock someone else's address.
+	EmailCodeFailedPerEmailHour  int
+	EmailCodeFailedPerSourceHour int
 }
 
+// SourceAttributed reports whether a caller's source address can be told apart.
+// Behind Cloud Run's front end every request arrives from the same peer, so
+// without TRUSTED_PROXY_HOPS the per-source sign-in limits are skipped instead
+// of becoming one limit shared by every user.
+func (c *Config) SourceAttributed() bool { return !c.OnCloudRun || c.Auth.TrustedProxyHops > 0 }
+
 // Mail is the transactional email sender: Brevo's REST API, or a logging stub
-// that only runs off Cloud Run.
+// a local run opts into with MAIL_LOG_ONLY and that never runs on Cloud Run.
 type Mail struct {
 	BrevoAPIKey    string
 	BrevoFromEmail string
 	BrevoFromName  string
 	// BrevoURL overrides Brevo's endpoint (tests).
 	BrevoURL string
+	// LogOnly logs messages, sign-in codes included, instead of sending them.
+	LogOnly bool
 }
 
 // AppleEnabled reports whether Sign in with Apple is configured.
@@ -285,18 +299,21 @@ func Load() (*Config, error) {
 		AppleAuthBaseURL: strings.TrimRight(strings.TrimSpace(os.Getenv("APPLE_AUTH_BASE_URL")), "/"),
 		AppleAudiences:   split(os.Getenv("APPLE_BUNDLE_IDS")),
 
-		EmailCodeTTL:           10 * time.Minute,
-		EmailCodeMaxAttempts:   atoi(os.Getenv("EMAIL_CODE_MAX_ATTEMPTS"), 5),
-		EmailCodePerEmailHour:  atoi(os.Getenv("EMAIL_CODE_EMAIL_HOURLY_LIMIT"), 5),
-		EmailCodePerSourceHour: atoi(os.Getenv("EMAIL_CODE_SOURCE_HOURLY_LIMIT"), 20),
-		EmailCodeGlobalHour:    atoi(os.Getenv("EMAIL_CODE_GLOBAL_HOURLY_LIMIT"), 1000),
-		EmailCodeResendGap:     time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,
+		EmailCodeTTL:                 10 * time.Minute,
+		EmailCodePerEmailHour:        atoi(os.Getenv("EMAIL_CODE_EMAIL_HOURLY_LIMIT"), 10),
+		EmailCodePerRequesterHour:    atoi(os.Getenv("EMAIL_CODE_REQUESTER_HOURLY_LIMIT"), 3),
+		EmailCodePerSourceHour:       atoi(os.Getenv("EMAIL_CODE_SOURCE_HOURLY_LIMIT"), 20),
+		EmailCodeGlobalHour:          atoi(os.Getenv("EMAIL_CODE_GLOBAL_HOURLY_LIMIT"), 1000),
+		EmailCodeResendGap:           time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,
+		EmailCodeFailedPerEmailHour:  atoi(os.Getenv("EMAIL_CODE_FAILED_EMAIL_HOURLY_LIMIT"), 10),
+		EmailCodeFailedPerSourceHour: atoi(os.Getenv("EMAIL_CODE_FAILED_SOURCE_HOURLY_LIMIT"), 5),
 	}
 	cfg.Mail = Mail{
 		BrevoAPIKey:    strings.TrimSpace(os.Getenv("BREVO_API_KEY")),
 		BrevoFromEmail: strings.TrimSpace(os.Getenv("BREVO_FROM_EMAIL")),
 		BrevoFromName:  or(os.Getenv("BREVO_FROM_NAME"), "Apparule"),
 		BrevoURL:       strings.TrimSpace(os.Getenv("BREVO_API_URL")),
+		LogOnly:        os.Getenv("MAIL_LOG_ONLY") == "true",
 	}
 
 	if cfg.Storage.Driver != "gcs" && cfg.Storage.Driver != "s3" {
@@ -357,8 +374,9 @@ func (c *Config) RequireAuth() error {
 	if a := c.Auth; a.JWTAccessTTL <= 0 {
 		missing = append(missing, "JWT_ACCESS_TTL (positive duration)")
 	}
-	if a := c.Auth; a.EmailCodeMaxAttempts < 1 || a.EmailCodePerEmailHour < 1 || a.EmailCodePerSourceHour < 1 ||
-		a.EmailCodeGlobalHour < 1 || a.EmailCodeResendGap < 0 || a.EmailCodeTTL <= 0 {
+	if a := c.Auth; a.EmailCodePerEmailHour < 1 || a.EmailCodePerRequesterHour < 1 || a.EmailCodePerSourceHour < 1 ||
+		a.EmailCodeGlobalHour < 1 || a.EmailCodeResendGap < 0 || a.EmailCodeTTL <= 0 ||
+		a.EmailCodeFailedPerEmailHour < 1 || a.EmailCodeFailedPerSourceHour < 1 {
 		missing = append(missing, "EMAIL_CODE_* limits (positive)")
 	}
 	if a := c.Auth; a.AppleClientID != "" || a.AppleTeamID != "" || a.AppleKeyID != "" || a.ApplePrivateKey != "" || a.AppleRedirectURI != "" {

@@ -202,22 +202,32 @@ func TestAppleSignInEndToEndOverHTTP(t *testing.T) {
 		t.Fatalf("second sign-in: %v", again)
 	}
 
-	// The in-app deletion revokes Apple.
+	// The in-app deletion only flags the account: Apple is told at the purge.
 	req, _ := http.NewRequest(http.MethodPost, h.srv.URL+"/api/v1/me/deletion", nil)
 	req.Header.Set("Authorization", "Bearer "+s2.AccessToken)
 	del, delBody := h.do(t, req)
 	if del.StatusCode != http.StatusOK || !strings.Contains(delBody, "deletion_pending") {
 		t.Fatalf("deletion = %d: %s", del.StatusCode, delBody)
 	}
-	if n := len(h.issuer.Revoked()); n != 1 {
-		t.Fatalf("apple revocations = %d, want 1", n)
+	if n := len(h.issuer.Revoked()); n != 0 {
+		t.Fatalf("apple revocations = %d at request time, want 0", n)
 	}
 
-	// And the account can no longer sign in.
-	_, c3 := newVerifier(t)
+	// Signing in again inside the 30 days changes the user's mind: the same
+	// account comes back, active.
+	v3, c3 := newVerifier(t)
 	cb3, _ := h.appleRound(t, c3, nil)
-	if l := cb3.Header.Get("Location"); !strings.Contains(l, "/signin?error=account_deleting") {
-		t.Fatalf("sign-in after deletion went to %q", l)
+	handoff3 := strings.TrimPrefix(cb3.Header.Get("Location"), h.srv.URL+"/auth/callback?handoff=")
+	if handoff3 == cb3.Header.Get("Location") {
+		t.Fatalf("sign-in after deletion went to %q", cb3.Header.Get("Location"))
+	}
+	_, body3 := h.exchange(t, handoff3, v3)
+	var s3 struct {
+		AccessToken string `json:"access_token"`
+	}
+	_ = json.Unmarshal([]byte(body3), &s3)
+	if back := h.me(t, s3.AccessToken); back["id"] != me["id"] || back["deletion_state"] != "active" {
+		t.Fatalf("after cancelling: %v", back)
 	}
 }
 

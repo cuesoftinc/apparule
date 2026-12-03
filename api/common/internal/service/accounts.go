@@ -44,7 +44,7 @@ func (s *Services) SignInGoogle(ctx context.Context, id *auth.Identity) (string,
 	if err != nil {
 		return "", err
 	}
-	return accountID, s.requireSignInAllowed(ctx, accountID)
+	return accountID, s.admitSignIn(ctx, accountID)
 }
 
 // newAccount is the identity a first sign-in brings. Exactly the subject of the
@@ -71,7 +71,7 @@ func (s *Services) createAccount(ctx context.Context, n newAccount, racing func(
 	for attempt := 0; attempt < 5; attempt++ {
 		var accountID string
 		err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-			username, err := s.freeUsername(ctx, tx, n.Email, attempt)
+			username, err := s.freeUsername(ctx, tx, usernameHint(n), attempt)
 			if err != nil {
 				return err
 			}
@@ -97,10 +97,19 @@ func (s *Services) createAccount(ctx context.Context, n newAccount, racing func(
 	return "", errors.New("could not allocate a username")
 }
 
-// freeUsername derives a default username from the email (claimable later,
-// data-model.md §2).
-func (s *Services) freeUsername(ctx context.Context, tx pgx.Tx, email string, attempt int) (string, error) {
-	local, _, _ := strings.Cut(strings.ToLower(email), "@")
+// usernameHint is what a default username is made from: the email, or the
+// name for an Apple account that keeps no address.
+func usernameHint(n newAccount) string {
+	if n.Email != "" {
+		return n.Email
+	}
+	return n.Name
+}
+
+// freeUsername derives a default username from the email or name hint
+// (claimable later, data-model.md §2).
+func (s *Services) freeUsername(ctx context.Context, tx pgx.Tx, hint string, attempt int) (string, error) {
+	local, _, _ := strings.Cut(strings.ToLower(hint), "@")
 	base := regexp.MustCompile(`[^a-z0-9._]`).ReplaceAllString(local, "")
 	if len(base) > 24 {
 		base = base[:24]

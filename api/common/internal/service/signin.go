@@ -14,6 +14,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
+	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
@@ -22,22 +23,52 @@ type AppleRevoker interface {
 	Revoke(ctx context.Context, refreshToken string) error
 }
 
-// requireSignInAllowed refuses an account that is suspended or on its way out,
-// so no method can start a session on it (flows/auth.md §4).
-func (s *Services) requireSignInAllowed(ctx context.Context, accountID string) error {
-	var state repository.SessionState
+// DeletionGrace is how long a deletion request waits before the retention
+// sweep purges the account; signing in during it cancels the deletion
+// (flows/auth.md §4).
+const DeletionGrace = 30 * 24 * time.Hour
+
+const deletionCancelledText = "You signed in, so your account deletion was cancelled and your account stays open. " +
+	"To delete it, request deletion again in Settings."
+
+// admitSignIn lets an account that just proved itself start a session. A
+// suspended account is refused; an account waiting out its deletion grace has
+// the deletion cancelled, with an in-app notice and an email to its address
+// (flows/auth.md §4).
+func (s *Services) admitSignIn(ctx context.Context, accountID string) error {
+	var cancelled bool
+	var email string
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		var err error
-		state, err = repository.GetSessionState(ctx, tx, accountID)
-		return err
+		state, err := repository.GetSessionState(ctx, tx, accountID)
+		if err != nil {
+			return err
+		}
+		if state.Suspended {
+			return auth.ErrAccountDisabled
+		}
+		if !state.DeletionPending {
+			return nil
+		}
+		if cancelled, err = repository.CancelDeletion(ctx, tx, accountID); err != nil || !cancelled {
+			return err
+		}
+		to, err := repository.LoadAccountNotify(ctx, tx, accountID)
+		if err != nil {
+			return err
+		}
+		email = to.Email
+		return notify(ctx, tx, note{To: accountID, Kind: "deletion_cancelled", PayloadRef: to.Username, RefKind: "account",
+			Text: deletionCancelledText})
 	})
-	switch {
-	case err != nil:
+	if err != nil || !cancelled {
 		return err
-	case state.Suspended:
-		return auth.ErrAccountDisabled
-	case state.DeletionPending:
-		return auth.ErrAccountDeleting
+	}
+	slog.InfoContext(ctx, "account deletion cancelled by sign-in", "account", accountID)
+	if email != "" && s.Mailer != nil {
+		if err := s.Mailer.Send(ctx, mail.Message{To: email, Subject: "Your Apparule account deletion was cancelled",
+			Text: deletionCancelledText + " If this was not you, secure the account you sign in with."}); err != nil {
+			slog.WarnContext(ctx, "deletion cancelled notice not emailed", "error", err)
+		}
 	}
 	return nil
 }
@@ -45,55 +76,60 @@ func (s *Services) requireSignInAllowed(ctx context.Context, accountID string) e
 func appleAAD(accountID string) []byte { return []byte("apple:" + accountID) }
 
 // SignInApple resolves a verified Apple identity to its account id: by Apple
-// subject, else by Apple's verified real email (binding the subject), else a
-// new account. A private relay address is not a mailbox the user proved, so it
-// never links to an existing account; it only names a new one. Apple sends the
-// name once, on the first authorization, so it is read only for a new account.
+// subject, else by an address Apple vouches for as the user's own mailbox
+// (binding the subject), else a new account. A private relay or unverified
+// address is never stored as the account email and never links: the account
+// is keyed on the Apple subject alone, so nobody can park someone else's
+// address on an account they control (flows/auth.md §3). Apple sends the name
+// once, on the first authorization, so it is read only for a new account.
+//
+// A refresh token the service will not keep is revoked. Revoking ends the
+// whole Apple authorization, so a repeat sign-in replaces the stored token
+// without revoking the old one: both belong to the same authorization.
 func (s *Services) SignInApple(ctx context.Context, id *auth.AppleIdentity) (string, error) {
 	if id.Sub == "" {
+		s.DropAppleToken(ctx, id.RefreshToken)
 		return "", errors.New("apple identity has no subject")
 	}
+	email := ""
+	if id.EmailVerified && !id.PrivateRelay {
+		email = auth.NormalizeEmail(id.Email)
+	}
 	var accountID string
-	created := false
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		var err error
 		accountID, err = repository.FindAccountByAppleSub(ctx, tx, id.Sub)
-		if !errors.Is(err, repository.ErrNotFound) {
+		if !errors.Is(err, repository.ErrNotFound) || email == "" {
 			return err
 		}
-		if id.Email == "" || !id.EmailVerified || id.PrivateRelay {
-			return repository.ErrNotFound
-		}
-		accountID, err = repository.FindAccountByEmail(ctx, tx, id.Email)
+		accountID, err = repository.FindAccountByEmail(ctx, tx, email)
 		if err != nil {
 			return err
 		}
+		// An account already linked to another Apple ID is ErrConflict: two Apple
+		// IDs never share one account by email.
 		return repository.BindAppleSub(ctx, tx, accountID, id.Sub)
 	})
+	created := false
 	switch {
 	case errors.Is(err, repository.ErrConflict):
+		s.DropAppleToken(ctx, id.RefreshToken)
 		return "", auth.ErrAppleAccountConflict
 	case errors.Is(err, repository.ErrNotFound):
-		if id.Email == "" {
-			return "", auth.ErrAppleNoEmail
-		}
 		name := strings.TrimSpace(id.Name)
-		if name == "" && id.PrivateRelay {
-			name = "Apple user" // a relay address says nothing about the person
+		if name == "" && email == "" {
+			name = "Apple user" // a relay or withheld address says nothing about the person
 		}
-		accountID, err = s.createAccount(ctx, newAccount{AppleSub: id.Sub, Email: id.Email, Name: name},
+		accountID, err = s.createAccount(ctx, newAccount{AppleSub: id.Sub, Email: email, Name: name},
 			func(tx pgx.Tx) (string, error) { return repository.FindAccountByAppleSub(ctx, tx, id.Sub) })
 		created = true
 	}
 	if err != nil {
+		s.DropAppleToken(ctx, id.RefreshToken)
 		return "", err
 	}
-	if !created {
-		if err := s.requireSignInAllowed(ctx, accountID); err != nil {
-			s.dropAppleToken(ctx, id.RefreshToken) // never kept for an account on its way out
-			return "", err
-		}
-	}
+	// The account now carries this Apple ID, so its token is kept for the
+	// revocation at purge, even when the sign-in itself is refused below.
 	if id.RefreshToken != "" {
 		sealed, err := auth.SealSessionToken(s.Config.Auth.SessionSecret, id.RefreshToken, appleAAD(accountID))
 		if err != nil {
@@ -103,32 +139,61 @@ func (s *Services) SignInApple(ctx context.Context, id *auth.AppleIdentity) (str
 			return "", err
 		}
 	}
+	if !created {
+		if err := s.admitSignIn(ctx, accountID); err != nil {
+			return "", err
+		}
+	}
 	return accountID, nil
 }
 
-// dropAppleToken revokes a token the service will not keep, best effort.
-func (s *Services) dropAppleToken(ctx context.Context, token string) {
+// DropAppleToken revokes a refresh token the service will not keep (a refused
+// or failed sign-in), best effort, so no Apple authorization outlives the
+// service's record of it.
+func (s *Services) DropAppleToken(ctx context.Context, token string) {
 	if token == "" || s.Apple == nil {
 		return
 	}
-	if err := s.Apple.Revoke(ctx, token); err != nil {
+	if err := s.Apple.Revoke(context.WithoutCancel(ctx), token); err != nil {
 		slog.WarnContext(ctx, "apple token not revoked", "error", err)
 	}
 }
 
-// IssueSession signs the session token for an account that just proved itself.
+// RevokeAppleOnPurge ends the Apple authorization of an account the retention
+// sweep is about to purge, then forgets the token. A token sealed under a
+// retired secret cannot be read and is forgotten unrevoked, since keeping it
+// would hold the deletion forever; any other failure leaves the token so the
+// account waits for the next sweep.
+func (s *Services) RevokeAppleOnPurge(ctx context.Context, accountID string, sealed []byte) error {
+	token, err := auth.OpenSessionToken(s.Config.Auth.SessionSecret, sealed, appleAAD(accountID))
+	switch {
+	case err != nil:
+		slog.ErrorContext(ctx, "apple token unreadable; purging without revoking", "account", accountID, "error", err)
+	case s.Apple == nil:
+		return errors.New("apple sign-in is not configured, so the apple authorization cannot be revoked")
+	default:
+		if err := s.Apple.Revoke(ctx, token); err != nil {
+			return err
+		}
+	}
+	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error { return repository.ClearAppleRefresh(ctx, tx, accountID, sealed) })
+}
+
+// IssueSession signs the session token for an account that just proved itself,
+// admitting it first (a suspended account is refused, a pending deletion is
+// cancelled).
 func (s *Services) IssueSession(ctx context.Context, accountID string) (string, error) {
+	if err := s.admitSignIn(ctx, accountID); err != nil {
+		return "", err
+	}
 	var token string
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		state, err := repository.GetSessionState(ctx, tx, accountID)
 		if err != nil {
 			return err
 		}
-		switch {
-		case state.Suspended:
+		if state.Suspended {
 			return auth.ErrAccountDisabled
-		case state.DeletionPending:
-			return auth.ErrAccountDeleting
 		}
 		p, err := repository.LoadPrincipal(ctx, tx, accountID)
 		if err != nil {
@@ -140,10 +205,13 @@ func (s *Services) IssueSession(ctx context.Context, accountID string) (string, 
 	return token, err
 }
 
-// RequestEmailCode sends a one-time sign-in code to an address. It answers the
-// same whether or not the address has an account, and says nothing about an
-// account that cannot sign in. Requests are limited per address and per source,
-// and overall; a refused request stores and sends nothing.
+// RequestEmailCode sends a one-time sign-in code to an address. It behaves the
+// same for every address: one with no account, an active, suspended or
+// deleting account alike get a stored code, the same limits and an email, so
+// neither the answer nor its timing says anything about the account. Requests
+// are limited per address, per requester, per source and overall; a refused
+// request stores and sends nothing. A new code leaves the newest earlier ones
+// valid, so a request by someone else cannot kill a code already sent.
 func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, sourceHash string) error {
 	email := auth.NormalizeEmail(rawEmail)
 	if !auth.ValidEmail(email) {
@@ -160,14 +228,14 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, sourceHash st
 	hash := auth.HashEmailCode(a.SessionSecret, email, code)
 	now := s.Now()
 	var refused error
-	stored := false
 	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		if err := repository.LockEmailCodes(ctx, tx, email); err != nil {
 			return err
 		}
 		verdict, err := repository.CountEmailCodes(ctx, tx, email, sourceHash, now, repository.EmailCodeLimits{
-			PerEmailHour: a.EmailCodePerEmailHour, PerSourceHour: a.EmailCodePerSourceHour,
-			GlobalHour: a.EmailCodeGlobalHour, ResendGap: a.EmailCodeResendGap,
+			PerEmailHour: a.EmailCodePerEmailHour, PerRequesterHour: a.EmailCodePerRequesterHour,
+			PerSourceHour: a.EmailCodePerSourceHour, GlobalHour: a.EmailCodeGlobalHour,
+			ResendGap: a.EmailCodeResendGap, Attributed: attributed(sourceHash),
 		})
 		if err != nil {
 			return err
@@ -176,32 +244,17 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, sourceHash st
 		case repository.EmailCodeTooSoon:
 			refused = rateLimited(a.EmailCodeResendGap, "Wait a moment before asking for another code")
 			return nil
-		case repository.EmailCodeEmailLimit, repository.EmailCodeSourceLimit, repository.EmailCodeGlobalLimit:
-			refused = rateLimited(time.Hour, "Too many code requests. Please try again later")
-			return nil
+		case repository.EmailCodeAllowed:
+			return repository.StoreEmailCode(ctx, tx, email, hash, sourceHash, now, now.Add(a.EmailCodeTTL))
 		}
-		if id, err := repository.FindAccountByEmail(ctx, tx, email); err == nil {
-			state, err := repository.GetSessionState(ctx, tx, id)
-			if err != nil {
-				return err
-			}
-			if state.Suspended || state.DeletionPending {
-				return nil // the caller sees the same answer; no code exists to use
-			}
-		} else if !errors.Is(err, repository.ErrNotFound) {
-			return err
-		}
-		stored = true
-		return repository.StoreEmailCode(ctx, tx, email, hash, sourceHash, now, now.Add(a.EmailCodeTTL))
+		refused = rateLimited(time.Hour, "Too many code requests. Please try again later")
+		return nil
 	})
 	if err != nil {
 		return err
 	}
 	if refused != nil {
 		return refused
-	}
-	if !stored {
-		return nil
 	}
 	minutes := int(a.EmailCodeTTL / time.Minute)
 	sendErr := s.Mailer.Send(ctx, mail.Message{
@@ -218,36 +271,59 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, sourceHash st
 	return nil
 }
 
+// attributed reports whether the source hash names a caller, not the shared
+// bucket of callers that cannot be told apart.
+func attributed(sourceHash string) bool { return sourceHash != ratelimit.UnattributedSource }
+
 // VerifyEmailCode spends a one-time code and signs the address in, returning
-// the session token. A wrong guess counts against the code; the code is spent
-// by one correct submission or after the allowed number of wrong ones. A
-// first sign-in creates the account.
-func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code string) (string, error) {
+// the session token. Any of the address's live codes is accepted and a correct
+// one spends them all. A wrong guess counts against the address and the source
+// across every code; past either hourly limit verification is refused with
+// 429 until the oldest counted guess is an hour old, however many codes are
+// asked for. A first sign-in creates the account.
+func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, sourceHash string) (string, error) {
 	email := auth.NormalizeEmail(rawEmail)
-	if !auth.ValidEmail(email) || !auth.IsCodeShape(code) {
+	if !auth.ValidEmail(email) {
 		return "", auth.ErrEmailCodeInvalid
 	}
 	a := s.Config.Auth
 	good := false
+	var refused error
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		now := s.Now()
-		live, err := repository.LockLiveEmailCode(ctx, tx, email, now)
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil
+		if err := repository.LockEmailCodes(ctx, tx, email); err != nil {
+			return err
 		}
+		now := s.Now()
+		locked, wait, err := repository.EmailCodeLockout(ctx, tx, email, sourceHash, now, repository.EmailFailureLimits{
+			PerEmailHour: a.EmailCodeFailedPerEmailHour, PerSourceHour: a.EmailCodeFailedPerSourceHour, Attributed: attributed(sourceHash),
+		})
 		if err != nil {
 			return err
 		}
-		if !auth.EmailCodeMatches(a.SessionSecret, email, code, live.CodeHash) {
-			return repository.FailEmailCode(ctx, tx, live.ID, a.EmailCodeMaxAttempts, now) // commits the guess
+		if locked {
+			refused = rateLimited(wait, "Too many wrong codes. Please try again later")
+			return nil
 		}
-		good, err = repository.ConsumeEmailCode(ctx, tx, live.ID, now)
-		return err
+		live, err := repository.LockLiveEmailCodes(ctx, tx, email, now)
+		if err != nil {
+			return err
+		}
+		if auth.IsCodeShape(code) {
+			for _, c := range live {
+				if auth.EmailCodeMatches(a.SessionSecret, email, code, c.CodeHash) {
+					good = true
+					return repository.ConsumeEmailCodes(ctx, tx, email, now)
+				}
+			}
+		}
+		return repository.RecordEmailCodeFailure(ctx, tx, email, sourceHash, now) // commits the guess
 	})
-	if err != nil {
+	switch {
+	case err != nil:
 		return "", err
-	}
-	if !good {
+	case refused != nil:
+		return "", refused
+	case !good:
 		return "", auth.ErrEmailCodeInvalid
 	}
 	var accountID string
@@ -266,13 +342,12 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code string) (
 	return s.IssueSession(ctx, accountID)
 }
 
-// DeleteAccount is the in-app deletion: it refuses while money is in flight,
-// revokes the user's Apple authorization when they signed in with Apple, then
-// flags the account so the retention sweep purges or anonymises it
-// (flows/auth.md §4). When Apple cannot be reached nothing changes and the
-// request can be repeated.
+// DeleteAccount is the in-app deletion request: it refuses while money is in
+// flight, then flags the account. Nothing leaves yet: for DeletionGrace the
+// user can change their mind by signing in, and only then does the retention
+// sweep revoke Apple and purge or anonymise the account (flows/auth.md §4).
 func (s *Services) DeleteAccount(ctx context.Context, p *Principal) (*model.Account, error) {
-	var sealed []byte
+	var out *model.Account
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		busy, err := repository.ActiveMoney(ctx, tx, p.AccountID)
 		if err != nil {
@@ -281,40 +356,7 @@ func (s *Services) DeleteAccount(ctx context.Context, p *Principal) (*model.Acco
 		if busy {
 			return conflict("account_has_active_orders", "Finish or cancel your open orders before deleting your account")
 		}
-		sealed, err = repository.AppleRefresh(ctx, tx, p.AccountID)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	if len(sealed) > 0 {
-		token, err := auth.OpenSessionToken(s.Config.Auth.SessionSecret, sealed, appleAAD(p.AccountID))
-		switch {
-		case err != nil:
-			// A token sealed under a retired secret cannot be read, and refusing would lock the user in.
-			slog.ErrorContext(ctx, "apple token unreadable; deleting without revoking", "account", p.AccountID, "error", err)
-		case s.Apple == nil:
-			return nil, newErr(http.StatusServiceUnavailable, "apple_unavailable", "Apple sign-in is not configured here; try again later")
-		default:
-			if err := s.Apple.Revoke(ctx, token); err != nil {
-				slog.ErrorContext(ctx, "apple revoke failed", "account", p.AccountID, "error", err)
-				return nil, newErr(http.StatusServiceUnavailable, "apple_revoke_failed", "We couldn't reach Apple to disconnect your Apple ID. Please try again")
-			}
-		}
-	}
-	var out *model.Account
-	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		busy, err := repository.ActiveMoney(ctx, tx, p.AccountID)
-		if err != nil {
-			return err
-		}
-		if busy {
-			return conflict("account_has_active_orders", "Finish or cancel your open orders before deleting your account")
-		}
 		if err := repository.RequestDeletion(ctx, tx, p.AccountID); err != nil {
-			return err
-		}
-		if err := repository.SetAppleRefresh(ctx, tx, p.AccountID, nil); err != nil {
 			return err
 		}
 		out, err = repository.GetAccount(ctx, tx, p.AccountID)

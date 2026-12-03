@@ -68,19 +68,17 @@ func (h *AuthHandler) EmailCodeRequest(w http.ResponseWriter, r *http.Request) {
 
 // EmailCodeVerify signs in with a code: POST /api/v1/auth/email/verify with
 // {email, code}. It answers as the handoff exchange does: the session token in
-// the body and in the session cookie.
+// the body and in the session cookie. Too many wrong codes for the address or
+// from the source answer 429 with Retry-After.
 func (h *AuthHandler) EmailCodeVerify(w http.ResponseWriter, r *http.Request) {
 	var req emailVerifyRequest
 	if !h.readJSONBody(w, r, &req) {
 		return
 	}
-	token, err := h.svc.VerifyEmailCode(r.Context(), req.Email, req.Code)
+	token, err := h.svc.VerifyEmailCode(r.Context(), req.Email, req.Code, h.sourceHash(r))
 	switch {
 	case errors.Is(err, auth.ErrEmailCodeInvalid):
 		writeError(w, http.StatusUnauthorized, "code_invalid", "That code is wrong or has expired. Ask for a new one.", nil)
-		return
-	case errors.Is(err, auth.ErrAccountDeleting):
-		writeError(w, http.StatusForbidden, "account_deleting", "This account is being deleted.", nil)
 		return
 	case errors.Is(err, auth.ErrAccountDisabled):
 		writeError(w, http.StatusForbidden, "account_disabled", "This account has been disabled. Contact support if this is unexpected.", nil)
