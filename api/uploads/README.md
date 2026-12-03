@@ -30,11 +30,16 @@ nothing without an upload ticket from `api/common`:
    confined: the container is found from the magic bytes (MP4/MOV or
    Matroska/WebM, else `415 unsupported_type`) and forced with `-f`, so it
    never probes and a playlist inside the file is never read; only
-   `-protocol_whitelist file` is allowed; and it runs in bubblewrap with no
-   network, a read-only `/usr` and its libraries, none of the service's
-   environment, and write access to its own temporary directory alone. The
-   image needs `ffmpeg` and `bubblewrap` (user namespaces) then; where the
-   sandbox cannot start the answer is `503`, never a bare ffmpeg.
+   `-protocol_whitelist file` is allowed; an MP4 or MOV may not point at data
+   outside itself (`-enable_drefs 0`); the decoder stops at a picture over 8K
+   UHD (`-max_pixels`) whatever the header says; and it runs in bubblewrap with
+   no network, a read-only `/usr` and its libraries, none of the service's
+   environment, write access to its own temporary directory alone, and `prlimit`
+   caps of 4 GiB of address space and 300 s of CPU time. The image carries
+   `ffmpeg` and `bubblewrap` (user namespaces); where the sandbox cannot start
+   the answer is `503`, never a bare ffmpeg. `make check-video-sandbox` builds
+   the image and runs a real normalisation and the confinement checks in it
+   (`scripts/video-sandbox-check.mjs`).
 5. Write each to `apparule/<env>/tmp/<kind>/<target>/<ticket>/<pose|n>.jpg`
    and publish `apparule.capture.uploaded` or `apparule.media.uploaded` on the
    shared bus's `cuelabs.uploads` lane, by pointer.

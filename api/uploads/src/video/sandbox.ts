@@ -1,11 +1,13 @@
 /**
  * ffmpeg runs inside bubblewrap: no network, a read-only view of only the
- * system libraries and binaries it needs (no /etc, /home, /var, the service's
- * code or its credentials), and write access to nothing but its own temporary
+ * system libraries and binaries it needs (no /etc beyond the loader cache and
+ * library alternatives, no /home, /var, the service's code or its credentials), and write access to nothing but its own temporary
  * directory. A crafted clip that gets past the demuxer checks still has no
  * network to reach and no secret to read. Needs user namespaces (Cloud Run
  * second generation, or a container with them enabled); where bubblewrap
  * cannot start, the run fails and the clip is refused: it never runs bare.
+ * Inside it ffmpeg runs under prlimit: no more address space or CPU time than
+ * the job is given, so a clip that asks for more is killed, not the service.
  */
 export type SandboxMode = "bwrap" | "unsandboxed-for-tests";
 
@@ -15,6 +17,15 @@ export interface Command {
 }
 
 export const BWRAP = "/usr/bin/bwrap";
+export const PRLIMIT = "/usr/bin/prlimit";
+
+/** What one ffmpeg run may use. */
+export interface ResourceCaps {
+  /** Address space, in bytes. */
+  memoryBytes: number;
+  /** CPU time, in seconds (all threads together). */
+  cpuSeconds: number;
+}
 
 /** The environment ffmpeg and bubblewrap get: nothing from the service's. */
 export const CHILD_ENV = {
@@ -27,6 +38,7 @@ export const sandboxed = (
   dir: string,
   ffmpeg: string,
   args: string[],
+  caps?: ResourceCaps,
 ): Command => {
   if (mode === "unsandboxed-for-tests") return { binary: ffmpeg, args };
   const outside = ffmpeg.startsWith("/") && !ffmpeg.startsWith("/usr/");
@@ -54,6 +66,10 @@ export const sandboxed = (
       "--ro-bind-try",
       "/etc/ld.so.cache",
       "/etc/ld.so.cache",
+      // Debian links libblas and its kin through here; without it ffmpeg does not load.
+      "--ro-bind-try",
+      "/etc/alternatives",
+      "/etc/alternatives",
       ...(outside ? ["--ro-bind", binDir, binDir] : []),
       "--proc",
       "/proc",
@@ -65,6 +81,14 @@ export const sandboxed = (
       "--chdir",
       dir,
       "--",
+      ...(caps
+        ? [
+            PRLIMIT,
+            `--as=${caps.memoryBytes}`,
+            `--cpu=${caps.cpuSeconds}`,
+            "--",
+          ]
+        : []),
       ffmpeg,
       ...args,
     ],

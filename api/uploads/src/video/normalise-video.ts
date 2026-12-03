@@ -4,7 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ApiError } from "../errors/api-error";
 import { DEMUXER, detectVideoContainer } from "./container";
-import { CHILD_ENV, sandboxed, type SandboxMode } from "./sandbox";
+import {
+  CHILD_ENV,
+  sandboxed,
+  type ResourceCaps,
+  type SandboxMode,
+} from "./sandbox";
 
 /**
  * Video before the upload gate (ruling C25): the gate only ever sees a clip
@@ -18,9 +23,11 @@ import { CHILD_ENV, sandboxed, type SandboxMode } from "./sandbox";
  * What ffmpeg may touch is as small as it can be made: the demuxer is forced
  * from the magic bytes (MP4/MOV or Matroska/WebM only, so it never probes and
  * a playlist inside the file is not read), only the `file` protocol is
- * allowed (no http, tcp, hls, concat, crypto), and the process runs in a
- * sandbox with no network, a read-only system and write access to its own
- * temporary directory alone (./sandbox.ts).
+ * allowed (no http, tcp, hls, concat, crypto), the decoder refuses a picture
+ * size past `maxInputPixels` whatever the header says, a container may not
+ * point at data outside itself, and the process runs in a sandbox with no
+ * network, a read-only system, write access to its own temporary directory
+ * alone, and a cap on memory and CPU time (./sandbox.ts).
  */
 export interface VideoLimits {
   /** Same as api/moderation's VIDEO_MAX_SECONDS. */
@@ -28,8 +35,12 @@ export interface VideoLimits {
   /** Long edge in pixels; smaller clips are never enlarged. */
   maxEdge: number;
   fps: number;
+  /** Pixels in one source picture; the decoder stops at a bigger one (8K UHD). */
+  maxInputPixels: number;
   /** For the whole job, both passes. */
   timeoutMs: number;
+  /** What one ffmpeg run may use. */
+  caps: ResourceCaps;
   ffmpeg: string;
   /** Anything but "bwrap" is for unit tests that never start a real ffmpeg. */
   sandbox: SandboxMode;
@@ -39,7 +50,9 @@ export const DEFAULT_VIDEO_LIMITS: VideoLimits = {
   maxSeconds: 120,
   maxEdge: 1280,
   fps: 30,
+  maxInputPixels: 7680 * 4320,
   timeoutMs: 120_000,
+  caps: { memoryBytes: 4 * 1024 ** 3, cpuSeconds: 300 },
   ffmpeg: "ffmpeg",
   sandbox: "bwrap",
 };
@@ -177,8 +190,17 @@ export const normaliseVideo = async (
     "-progress",
     "pipe:1",
   ];
-  /** Local files only, and the demuxer named, never probed. */
-  const reading = (format: string) => [
+  /**
+   * Local files only, no data references out of the container, no picture
+   * past the pixel limit, and the demuxer named, never probed. Only the mov
+   * demuxer has data references (and refuses an option it does not have).
+   * The decoder counts the padded buffer it allocates, so the second pass, on
+   * our own bounded output, gets twice the longest edge squared.
+   */
+  const reading = (format: string, pixels: number) => [
+    "-max_pixels",
+    String(pixels),
+    ...(format === "mov" ? ["-enable_drefs", "0"] : []),
     "-protocol_whitelist",
     "file",
     "-f",
@@ -187,7 +209,13 @@ export const normaliseVideo = async (
   const started = Date.now();
   const left = () => Math.max(1, limits.timeoutMs - (Date.now() - started));
   const execute = async (args: string[]): Promise<FfmpegResult> => {
-    const command = sandboxed(limits.sandbox, dir, limits.ffmpeg, args);
+    const command = sandboxed(
+      limits.sandbox,
+      dir,
+      limits.ffmpeg,
+      args,
+      limits.caps,
+    );
     let result: FfmpegResult;
     try {
       result = await run(command.binary, command.args, {
@@ -209,7 +237,7 @@ export const normaliseVideo = async (
     const edge = limits.maxEdge;
     const encoded = await execute([
       ...common,
-      ...reading(demuxer),
+      ...reading(demuxer, limits.maxInputPixels),
       "-i",
       source,
       "-map",
@@ -243,7 +271,7 @@ export const normaliseVideo = async (
     // The length is what a decoder counts on the clip we will hand over.
     const decoded = await execute([
       ...common,
-      ...reading("mov"),
+      ...reading("mov", 2 * limits.maxEdge * limits.maxEdge),
       "-i",
       target,
       "-map",

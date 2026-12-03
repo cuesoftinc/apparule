@@ -67,6 +67,15 @@ const refusal = async (promise: Promise<unknown>) => {
 };
 
 describe("normaliseVideo", () => {
+  it("never makes a clip the gate's decode budget would refuse", () => {
+    // api/moderation: VIDEO_MAX_DECODED_PIXELS (6 Gpx) and VIDEO_MAX_PIXELS (1920 x 1080).
+    const { maxSeconds, fps, maxEdge } = DEFAULT_VIDEO_LIMITS;
+    expect(maxSeconds * fps * maxEdge * maxEdge).toBeLessThanOrEqual(
+      6_000_000_000,
+    );
+    expect(maxEdge * maxEdge).toBeLessThanOrEqual(1920 * 1080);
+  });
+
   it("re-encodes to one bounded video stream and counts the length on the output", async () => {
     const calls: string[][] = [];
     const out = await normaliseVideo(
@@ -266,15 +275,22 @@ describe("normaliseVideo", () => {
         );
         expect(mounts.filter((m) => m !== cwd).sort()).toEqual([
           "/bin",
+          "/etc/alternatives",
           "/etc/ld.so.cache",
           "/lib",
           "/lib64",
           "/usr",
         ]);
-        // ffmpeg itself comes after "--", with its own arguments untouched.
+        // ffmpeg itself comes after "--", under prlimit, with its own arguments untouched.
         const at = args.indexOf("--");
-        expect(args[at + 1]).toBe("ffmpeg");
-        expect(args.slice(at + 2)).toContain("-protocol_whitelist");
+        expect(args.slice(at + 1, at + 5)).toEqual([
+          "/usr/bin/prlimit",
+          `--as=${4 * 1024 ** 3}`,
+          "--cpu=300",
+          "--",
+        ]);
+        expect(args[at + 5]).toBe("ffmpeg");
+        expect(args.slice(at + 6)).toContain("-protocol_whitelist");
       }
     });
 
@@ -295,6 +311,55 @@ describe("normaliseVideo", () => {
         "--ro-bind /opt/ffmpeg/bin /opt/ffmpeg/bin",
       );
       expect(seen[0]).toContain("/opt/ffmpeg/bin/ffmpeg");
+    });
+
+    it("tells the decoder its pixel limit on every input, so a picture size the header never named is refused", async () => {
+      for (const input of [CLIP, WEBM]) {
+        const [first, second] = await argsOf(input);
+        for (const [args, pixels] of [
+          [first, 7680 * 4320],
+          [second, 2 * 1280 * 1280],
+        ] as const) {
+          const at = args.indexOf("-max_pixels");
+          expect(at).toBeGreaterThan(-1);
+          expect(args[at + 1]).toBe(String(pixels));
+          expect(at).toBeLessThan(args.indexOf("-i"));
+        }
+      }
+      const [encode] = await argsOf(CLIP, { ...BARE, maxInputPixels: 1234 });
+      expect(encode[encode.indexOf("-max_pixels") + 1]).toBe("1234");
+    });
+
+    it("forbids data references out of an MP4 or MOV, and passes that option to no other demuxer", async () => {
+      for (const args of await argsOf(CLIP)) {
+        const at = args.indexOf("-enable_drefs");
+        expect(args.slice(at, at + 2)).toEqual(["-enable_drefs", "0"]);
+        expect(at).toBeLessThan(args.indexOf("-i"));
+      }
+      // The Matroska source is read first; the second pass reads our own MP4.
+      const [matroska, ours] = await argsOf(WEBM);
+      expect(matroska).not.toContain("-enable_drefs");
+      expect(ours).toContain("-enable_drefs");
+    });
+
+    it("caps ffmpeg's memory and CPU inside the sandbox, and only there", async () => {
+      const seen: Array<{ binary: string; args: string[] }> = [];
+      const spy: RunFfmpeg = async (binary, args) => {
+        seen.push({ binary, args });
+        const out = args[args.length - 1];
+        if (out.endsWith("out.mp4")) await writeFile(out, Buffer.from("x"));
+        return ok();
+      };
+      const caps = { memoryBytes: 1_000_000_000, cpuSeconds: 7 };
+      await normaliseVideo(CLIP, { ...DEFAULT_VIDEO_LIMITS, caps }, spy);
+      for (const { args } of seen)
+        expect(args.join(" ")).toContain(
+          "/usr/bin/prlimit --as=1000000000 --cpu=7 -- ffmpeg",
+        );
+      seen.length = 0;
+      await normaliseVideo(CLIP, { ...BARE, caps }, spy);
+      expect(seen.map((s) => s.binary)).toEqual(["ffmpeg", "ffmpeg"]);
+      expect(seen[0].args.join(" ")).not.toContain("prlimit");
     });
 
     it("runs ffmpeg bare only when told it is a test", async () => {

@@ -7,7 +7,7 @@ KEY_ID ?= $(shell date +%Y-%m)
 JOB    ?= captures
 .PHONY: help up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model run-segmentation run-commerce run-web run-mobile \
-        test-common-short verify verify-common verify-uploads verify-moderation verify-segmentation verify-commerce verify-web
+        test-common-short verify verify-common verify-uploads check-video-sandbox verify-moderation verify-segmentation verify-commerce verify-web
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -95,6 +95,11 @@ test-common-short: ## Run only api/common's unit tests
 
 verify-uploads: ## Test, lint and typecheck api/uploads
 	cd api/uploads && npm test && npm run lint && npm run typecheck
+
+# bubblewrap needs the kernel's user namespaces: Docker's default seccomp profile and masked /proc stop it, so the check relaxes both (the same is needed wherever the image runs).
+check-video-sandbox: ## Build the api/uploads image and run a real sandboxed video re-encode and the confinement checks in it
+	docker build --target runner -f api/uploads/Dockerfile -t apparule-uploads-sandbox-check .
+	docker run --rm --security-opt seccomp=unconfined --security-opt systempaths=unconfined -v "$(CURDIR)/api/uploads/scripts:/check:ro" apparule-uploads-sandbox-check node /check/video-sandbox-check.mjs
 
 run-moderation-model: api/moderation/.env ## Run api/moderation natively with the real fashion classifier (downloads about 2 GB of weights on first start)
 	cd api/moderation && pip install -r requirements-dev.txt -r requirements-model.txt && CLASSIFIER=classifier.siglip:create TEST_MODE=false uvicorn app.main:app --port 8084

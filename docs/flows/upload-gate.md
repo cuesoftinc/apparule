@@ -134,9 +134,11 @@ says is believed:
 
 Before that, `api/uploads` re-encodes MKV and WebM to MP4 with ffmpeg run
 confined: the container is chosen from the magic bytes (MP4/MOV, Matroska/WebM
-only) and forced with `-f`, `-protocol_whitelist file`, no network, a
-read-only filesystem except the job's temp directory, and a stripped
-environment (see `api/uploads/README.md`).
+only) and forced with `-f`, `-protocol_whitelist file`, no data references out
+of an MP4, a decoder pixel limit (8K UHD), no network, a read-only filesystem
+except the job's temp directory, a stripped environment, and caps on memory and
+CPU time (see `api/uploads/README.md`; `make check-video-sandbox` runs it for
+real in the built image).
 
 ## 7. The model
 
