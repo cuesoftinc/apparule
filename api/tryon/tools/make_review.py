@@ -36,6 +36,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--no-stock", action="store_true")
+    ap.add_argument("--no-glb", action="store_true", help="write only the pattern sheets and read-outs")
     a = ap.parse_args()
     tones = {n: i for i, n in enumerate(WOMEN + MEN)}
     for name in WOMEN + MEN:
@@ -44,7 +45,7 @@ def main() -> None:
         t = time.time()
         body = Body.load(a.bodies / f"{name}.npz")
         o = make_outfit(body, a.assets)
-        info = write_outfit(o, a.out, a.assets, skin_index=tones[name], colour=tones[name])
+        info = write_outfit(o, a.out, a.assets, skin_index=tones[name], colour=tones[name], glb=not a.no_glb)
         print(name, info, f"{time.time() - t:.0f}s", flush=True)
     if a.no_stock:
         return

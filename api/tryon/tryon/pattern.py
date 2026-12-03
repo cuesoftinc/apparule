@@ -111,10 +111,10 @@ def sheet_svg(
 ) -> str:
     margin, gap, head = 6.0, 6.0, 26.0
     cols = 3
-    cell_w = max(p.width for p in pieces) + gap
+    cell_w = max(max(p.width for p in pieces) + gap, 58.0)
     rows_h: list[float] = []
     for i in range(0, len(pieces), cols):
-        rows_h.append(max(p.height for p in pieces[i : i + cols]) + 14.0 + gap)
+        rows_h.append(max(p.height for p in pieces[i : i + cols]) + 17.0 + gap)
     total_w = max(margin * 2 + cell_w * min(cols, len(pieces)), 130.0)
     total_h = margin * 2 + head + sum(rows_h) + 22.0
     fl = fabric_length(pieces)
@@ -138,7 +138,7 @@ def sheet_svg(
     for ri, i in enumerate(range(0, len(pieces), cols)):
         for ci, pc in enumerate(pieces[i : i + cols]):
             x = margin + ci * cell_w
-            out.append(f'<g transform="translate({x:.2f},{y + 8:.2f})">')
+            out.append(f'<g transform="translate({x:.2f},{y + 11:.2f})">')
             out.append(f'<polygon points="{_poly(pc.cut)}" fill="#fffdf7" stroke="#1f2430" stroke-width="0.35"/>')
             out.append(f'<polygon points="{_poly(pc.seam + (pc.cut.min(0) * 0))}" fill="none" stroke="#6d5be8" stroke-width="0.25" stroke-dasharray="1.2,0.8"/>')
             gx = pc.width / 2
@@ -150,10 +150,11 @@ def sheet_svg(
                 dx = -1.6 if side == "L" else 1.6
                 out.append(f'<polyline points="{nx:.2f},{ny - 0.9:.2f} {nx + dx:.2f},{ny:.2f} {nx:.2f},{ny + 0.9:.2f}" fill="none" stroke="#d0422a" stroke-width="0.3"/>')
             ws = ", ".join(f"{k} {v:.1f}" for k, v in pc.widths_at.items())
+            cut = f"Cut {pc.copies}" + (", mirror pairs" if pc.copies > 1 else "")
             out.append(
-                f'<text x="0" y="-4.6" font-size="2.9" font-weight="700" fill="#1f2430">{escape(pc.name)}</text>'
-                f'<text x="0" y="-1.4" font-size="2.2" fill="#4a5163">{escape(f"Cut {pc.copies}" + (", mirror pairs" if pc.copies > 1 else ", on the fold line" if False else ""))}'
-                f"{escape(' | ' + ws) if ws else ''}</text>"
+                f'<text x="0" y="-7.8" font-size="2.9" font-weight="700" fill="#1f2430">{escape(pc.name)}</text>'
+                f'<text x="0" y="-4.6" font-size="2.2" fill="#4a5163">{escape(cut)}</text>'
+                f'<text x="0" y="-1.6" font-size="2.2" fill="#4a5163">{escape("Width at " + ws if ws else "")}</text>'
             )
             out.append("</g>")
         y += rows_h[ri]

@@ -92,12 +92,14 @@ def make_outfit(body: Body, assets: Path, drafted_from: dict[str, float] | None 
     return Outfit(body, own, garments, fits, sheets, readout)
 
 
-def write_outfit(o: Outfit, out: Path, assets: Path, skin_index: int = 0, tag: str = "", colour: int = 0) -> dict:
+def write_outfit(o: Outfit, out: Path, assets: Path, skin_index: int = 0, tag: str = "", colour: int = 0, glb: bool = True) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     stem = f"{o.body.name}{tag}"
     for kind, svg in o.sheets.items():
         (out / f"{stem}_{kind}_pattern.svg").write_text(svg)
     (out / f"{stem}_readout.json").write_text(json.dumps(o.readout, indent=1))
+    if not glb:
+        return {}
     parts = []
     for g in o.garments:
         fab = fabrics_for(g.draft.kind, assets, colour)
