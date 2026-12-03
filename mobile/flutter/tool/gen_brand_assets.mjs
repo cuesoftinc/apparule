@@ -1,52 +1,40 @@
 /**
  * gen_brand_assets.mjs — mobile brand asset generator (the mobile
- * sibling of web/scripts/generate-brand-assets.mjs; same engine idea,
- * same composition rules, so the launcher icon, splash and web favicon
- * are one brand construction with reproducible provenance).
+ * sibling of web/scripts/generate-brand-assets.mjs).
  *
- * Generates the SOURCE PNGs flutter_launcher_icons and
+ * Draws the Story mark (an "a" stepping out of a stitched story ring;
+ * design.md §2, rulings C28 to C30) from the committed SVG sources in
+ * assets/brand/src/ and writes the PNGs flutter_launcher_icons and
  * flutter_native_splash consume (assets/brand/ — tool inputs, never
  * bundled at runtime):
  *
- *   icon_ios.png              1024×1024 full-bleed tile (iOS masks itself)
- *   icon_android_legacy.png   1024×1024 rounded tile, radius 20% (pre-26
- *                             launchers render the PNG as-is — the web
- *                             favicon construction)
- *   icon_adaptive_bg.png      1024×1024 gradient (adaptive background)
- *   icon_adaptive_fg.png      1024×1024 white A inside the 72/108 safe
- *                             zone (adaptive foreground)
- *   icon_adaptive_mono.png    same geometry, for Android 13+ themed icons
- *   splash_bg.png             1024×1024 accent gradient — the full-bleed
- *                             splash background (ratified C0 frame
- *                             534:9096; aspect-filled per screen)
- *   splash_tile.png           512×512 white A alone on transparent —
- *                             the splash center mark (Inter Bold 96dp at
- *                             the 4x/xxxhdpi source scale)
- *   splash_android12.png      1152×1152, gradient disc in the API's
- *                             768px icon circle (Android 12+ splash API
- *                             — the platform can't render a full-bleed
- *                             background image, so 12+ keeps bg + disc)
+ *   icon_ios.png               1024 opaque full-bleed Violet tile, white mark
+ *   icon_android_legacy.png    1024 Violet tile, corner radius 20%, white mark
+ *   icon_adaptive_bg.png       1024 solid Violet (adaptive background)
+ *   icon_adaptive_fg.png       1024 white mark inside the 66 of 108 dp safe circle
+ *   icon_adaptive_mono.png     same geometry (Android 13+ themed icons)
+ *   splash_tile.png            512 mark, Violet, transparent (Light splash)
+ *   splash_tile_dark.png       512 mark, Violet Dark
+ *   splash_android12.png       1152 mark inside the 768 px Android 12 circle
+ *   splash_android12_dark.png  Dark variant
  *
- * Run manually from mobile/flutter/ (assets are committed, not built):
+ * Run from mobile/flutter/ (assets are committed, not built):
  *   node tool/gen_brand_assets.mjs
  * then re-run the consumers:
  *   dart run flutter_launcher_icons
  *   dart run flutter_native_splash:create
  *
- * The tile IS the brand construction (design.md §2 tokens; the web
- * favicon adjudication): white Inter-Bold "A" on the accent gradient.
- * Raw hex is intentional — assets render outside the app, so tokens are
- * quoted by VALUE with their names in comments (the web script's
- * documented-exception rule). Type renders in the BUNDLED Inter
- * (assets/fonts/Inter-Bold.ttf — no network fetch, unlike web's rsms.me
- * fallback). Chromium comes from web/node_modules (@playwright/test) —
- * run `npm ci` in web/ first if missing.
+ * Raw hex is intentional: assets render outside the app, so tokens are
+ * quoted by VALUE with their names in comments. The script ends with
+ * measured checks on the written PNGs and exits 3 when one fails.
+ * Chromium and sharp come from web/node_modules (run `npm ci` in web/
+ * first if missing); a worktree without node_modules points NODE_PATH at
+ * the integration worktree's web/node_modules.
  */
 
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -54,120 +42,205 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const flutterRoot = path.resolve(__dirname, "..");
 const repoRoot = path.resolve(flutterRoot, "..", "..");
 const brandDir = path.join(flutterRoot, "assets", "brand");
+const srcDir = path.join(brandDir, "src");
 
-const require = createRequire(
-  path.join(repoRoot, "web", "package.json"),
-);
+const require = createRequire(path.join(repoRoot, "web", "package.json"));
 const { chromium } = require("@playwright/test");
+const sharp = require("sharp");
 
-// design.md §2 tokens, quoted by value (names in comments).
-const ACCENT_GRADIENT = "linear-gradient(135deg,#e1306c,#f77737)"; // accent (accent-start→accent-end)
-const ON_ACCENT = "#ffffff"; // on-accent
+const ACCENT = "#6D5BE8"; // accent (Light)
+const ON_ACCENT = "#FFFFFF"; // on-accent
+const INK = "#1E2433"; // text (Light), the themed-icon layer colour
 
-// The web tile construction: Inter Bold "A" at 62% of the container's
-// min side (62cqmin), centered on the accent gradient.
-const markHtml = (fontSizePx) =>
-  `<span style="color:${ON_ACCENT};font-weight:700;font-size:${fontSizePx}px;line-height:1;">A</span>`;
+// Mark geometry in source units: ring outer radius, farthest ink radius
+// (the foot of the a), both measured on assets/brand/src/mark.svg.
+const RING_OUTER = 248;
+const MAX_INK = 251;
 
-const pageShell = (fontUrl, body) => `<!doctype html>
-<html><head><meta charset="utf-8"><style>
-@font-face {
-  font-family: "Inter";
-  src: url("${fontUrl}") format("truetype");
-  font-weight: 700;
-  font-style: normal;
+const IOS_RING = 0.78; // ring diameter as a share of the tile
+const SAFE_DP = 66; // Android adaptive safe circle diameter
+const ADAPTIVE_DP = 108; // Android adaptive canvas
+
+/** The ring and the a, as two path strings, from a source mark SVG. */
+function markPaths(file) {
+  const svg = readFileSync(path.join(srcDir, file), "utf8");
+  const ds = [...svg.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]);
+  if (ds.length !== 2) {
+    throw new Error(`${file}: expected 2 paths (ring, a), found ${ds.length}`);
+  }
+  const fill = svg.match(/fill="(#[0-9A-Fa-f]{6})"/)?.[1];
+  return { ring: ds[0], a: ds[1], fill };
 }
-* { margin: 0; box-sizing: border-box; }
-html, body { background: transparent; }
-body { font-family: "Inter", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-.tile {
-  position: fixed; top: 0; left: 0;
-  display: flex; align-items: center; justify-content: center;
-}
-</style></head><body>${body}</body></html>`;
 
-/** A gradient tile of [size] px with [radius] px corners and the A mark. */
-const tileBody = (size, radius, fontSize = Math.round(size * 0.62)) =>
-  `<div class="tile" style="width:${size}px;height:${size}px;border-radius:${radius}px;background:${ACCENT_GRADIENT};">${markHtml(fontSize)}</div>`;
+const markInner = ({ ring, a }, fill) =>
+  `<path d="${ring}" fill="${fill}"/><path d="${a}" fill="${fill}"/>`;
 
-/** The A mark alone on a transparent [size] canvas (adaptive layers). */
-const markOnlyBody = (size, fontSize) =>
-  `<div class="tile" style="width:${size}px;height:${size}px;">${markHtml(fontSize)}</div>`;
+/** An SVG document of [size] px square; [body] draws in a 0..size box. */
+const doc = (size, body) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${body}</svg>`;
 
-/** The gradient alone (adaptive background layer). */
-const bgBody = (size) =>
-  `<div class="tile" style="width:${size}px;height:${size}px;background:${ACCENT_GRADIENT};"></div>`;
-
-/** Gradient disc of [disc] px centered on a transparent [size] canvas. */
-const discBody = (size, disc) =>
-  `<div class="tile" style="width:${size}px;height:${size}px;"><div class="tile" style="position:static;width:${disc}px;height:${disc}px;border-radius:50%;background:${ACCENT_GRADIENT};">${markHtml(Math.round(disc * 0.62))}</div></div>`;
+/** The mark centred on a [size] canvas at [scale] source units to px. */
+const centred = (size, scale, paths, fill) =>
+  `<g transform="translate(${size / 2} ${size / 2}) scale(${scale})">${markInner(paths, fill)}</g>`;
 
 async function main() {
   mkdirSync(brandDir, { recursive: true });
-  const workDir = mkdtempSync(path.join(tmpdir(), "apparule-brand-"));
-  const fontUrl = `file://${path.join(flutterRoot, "assets", "fonts", "Inter-Bold.ttf")}`;
+  const light = markPaths("mark.svg");
+  const dark = markPaths("mark-dark.svg");
+  if (light.fill?.toUpperCase() !== ACCENT) {
+    throw new Error(`mark.svg fill ${light.fill} is not ${ACCENT}`);
+  }
 
   const browser = await chromium.launch();
-  const page = await browser.newPage({
-    viewport: { width: 1280, height: 1280 },
-    deviceScaleFactor: 1,
-  });
+  const page = await browser.newPage({ deviceScaleFactor: 1 });
+  const files = new Map();
 
-  const shoot = async (name, body, size) => {
-    const file = path.join(workDir, `${name}.html`);
-    writeFileSync(file, pageShell(fontUrl, body));
-    await page.goto(`file://${file}`);
-    await page.evaluate(() => document.fonts.ready);
+  const shoot = async (name, size, svg) => {
+    await page.setViewportSize({ width: size, height: size });
+    await page.setContent(
+      `<!doctype html><style>*{margin:0}html,body{background:transparent}svg{display:block}</style>${svg}`,
+    );
     const buf = await page.screenshot({
       clip: { x: 0, y: 0, width: size, height: size },
       omitBackground: true,
     });
     writeFileSync(path.join(brandDir, `${name}.png`), buf);
+    files.set(name, { size, buf });
   };
 
-  // iOS: full-bleed square — the OS applies its own mask.
-  await shoot("icon_ios", tileBody(1024, 0), 1024);
+  // iOS: opaque full-bleed square — the OS applies its own mask.
+  const iosScale = (1024 * IOS_RING) / (RING_OUTER * 2);
+  const tile = (radius) =>
+    `<rect width="1024" height="1024" rx="${radius}" fill="${ACCENT}"/>${centred(1024, iosScale, light, ON_ACCENT)}`;
+  await shoot("icon_ios", 1024, doc(1024, tile(0)));
+  // Pre-26 launchers render the PNG as-is: a rounded tile.
+  await shoot(
+    "icon_android_legacy",
+    1024,
+    doc(1024, tile(Math.round(1024 * 0.2))),
+  );
 
-  // Android pre-26 legacy launchers render the PNG as-is: the web
-  // favicon tile (rounded square, radius 20%, transparent corners).
-  await shoot("icon_android_legacy", tileBody(1024, Math.round(1024 * 0.2)), 1024);
+  // Adaptive (26+): solid background, mark inside the 66 of 108 dp circle
+  // with 2 px of margin at the 1024 source scale.
+  const k = 1024 / ADAPTIVE_DP; // px per dp
+  const safeR = (SAFE_DP / 2) * k;
+  const adaptiveScale = (safeR - 2) / MAX_INK;
+  await shoot(
+    "icon_adaptive_bg",
+    1024,
+    doc(1024, `<rect width="1024" height="1024" fill="${ACCENT}"/>`),
+  );
+  await shoot(
+    "icon_adaptive_fg",
+    1024,
+    doc(1024, centred(1024, adaptiveScale, light, ON_ACCENT)),
+  );
+  await shoot(
+    "icon_adaptive_mono",
+    1024,
+    doc(1024, centred(1024, adaptiveScale, light, INK)),
+  );
 
-  // Adaptive icon (26+): gradient background layer + white-A foreground
-  // sized to the 72/108 safe zone (the A at 62% of the visible area,
-  // matching the tile's optical weight).
-  const adaptiveFont = Math.round(1024 * (72 / 108) * 0.62);
-  await shoot("icon_adaptive_bg", bgBody(1024), 1024);
-  await shoot("icon_adaptive_fg", markOnlyBody(1024, adaptiveFont), 1024);
-  // Android 13+ themed icons recolor a single-alpha glyph — same layer.
-  await shoot("icon_adaptive_mono", markOnlyBody(1024, adaptiveFont), 1024);
-
-  // Splash (pre-12 Android drawables + the iOS storyboard) — the
-  // ratified C0 frame (534:9096): full-bleed accent gradient with the
-  // white A centered. Background: a gradient square the platforms
-  // aspect-fill; mark: the A alone at Inter Bold 96dp (the source is
-  // 4x, so 384px on a 512 canvas).
-  await shoot("splash_bg", bgBody(1024), 1024);
-  await shoot("splash_tile", markOnlyBody(512, 384), 512);
-
-  // Android 12+ splash API: 1152×1152 with the icon inside the 768px
-  // circle — a gradient disc so the OS circle crop never clips a corner.
-  await shoot("splash_android12", discBody(1152, 768), 1152);
+  // Splash: the mark inside the middle 2/3 of the canvas, so the Android 12
+  // circle crop (2/3 of the 1152 canvas) never clips ink.
+  const half = Math.ceil(MAX_INK * 1.5) + 2;
+  const splash = (size, p) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${-half} ${-half} ${2 * half} ${2 * half}">${markInner(p, p.fill)}</svg>`;
+  await shoot("splash_tile", 512, splash(512, light));
+  await shoot("splash_tile_dark", 512, splash(512, dark));
+  await shoot("splash_android12", 1152, splash(1152, light));
+  await shoot("splash_android12_dark", 1152, splash(1152, dark));
 
   await browser.close();
 
-  for (const name of [
-    "icon_ios",
-    "icon_android_legacy",
-    "icon_adaptive_bg",
-    "icon_adaptive_fg",
-    "icon_adaptive_mono",
-    "splash_bg",
-    "splash_tile",
-    "splash_android12",
-  ]) {
-    const buf = readFileSync(path.join(brandDir, `${name}.png`));
+  // Measured checks on the written PNGs.
+  const failures = [];
+  let checks = 0;
+  const check = (ok, what) => {
+    checks += 1;
+    if (!ok) failures.push(what);
+  };
+  const raw = async (name) => {
+    const { buf, size } = files.get(name);
+    const img = await sharp(buf)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    check(
+      img.info.width === size && img.info.height === size,
+      `${name} is ${size}x${size}`,
+    );
+    return { data: img.data, size };
+  };
+  const inkRadius = ({ data, size }) => {
+    let max = 0;
+    let count = 0;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (data[(y * size + x) * 4 + 3] > 8) {
+          count += 1;
+          max = Math.max(
+            max,
+            Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2),
+          );
+        }
+      }
+    }
+    return { max, count };
+  };
+
+  const ios = await raw("icon_ios");
+  let minAlpha = 255;
+  for (let i = 3; i < ios.data.length; i += 4)
+    minAlpha = Math.min(minAlpha, ios.data[i]);
+  check(minAlpha === 255, "icon_ios is fully opaque");
+
+  const legacy = await raw("icon_android_legacy");
+  check(legacy.data[3] === 0, "icon_android_legacy has transparent corners");
+
+  for (const name of ["icon_adaptive_fg", "icon_adaptive_mono"]) {
+    const { max, count } = inkRadius(await raw(name));
+    check(count > 0, `${name} has ink`);
+    check(
+      max <= safeR,
+      `${name} ink radius ${max.toFixed(1)} within safe ${safeR.toFixed(1)}`,
+    );
+    check(
+      max >= safeR - 6,
+      `${name} ink radius ${max.toFixed(1)} fills the safe circle`,
+    );
+  }
+  for (const name of ["splash_android12", "splash_android12_dark"]) {
+    const { max, count } = inkRadius(await raw(name));
+    check(count > 0, `${name} has ink`);
+    check(
+      max <= 384,
+      `${name} ink radius ${max.toFixed(1)} within the 384 px circle`,
+    );
+  }
+  for (const name of ["splash_tile", "splash_tile_dark"]) {
+    const { max, count } = inkRadius(await raw(name));
+    check(count > 0, `${name} has ink`);
+    check(
+      max <= 512 / 3 + 1,
+      `${name} ink radius ${max.toFixed(1)} within 2/3 of the canvas`,
+    );
+  }
+  const bg = await raw("icon_adaptive_bg");
+  check(
+    bg.data[0] === 0x6d && bg.data[1] === 0x5b && bg.data[2] === 0xe8,
+    "icon_adaptive_bg is Violet",
+  );
+
+  for (const [name, { buf }] of files) {
     const sha = createHash("sha256").update(buf).digest("hex");
     console.log(`${name}.png  ${buf.length}B  sha256 ${sha}`);
+  }
+  console.log(`checks ${checks}, failures ${failures.length}`);
+  if (checks === 0) process.exit(1);
+  if (failures.length > 0) {
+    for (const f of failures) console.error(`FAIL ${f}`);
+    process.exit(3);
   }
 }
 
