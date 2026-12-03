@@ -49,7 +49,7 @@ def draft_for(body: Body, measures: dict[str, float], ease: dict[str, dict[str, 
     ]
 
 
-KAFTAN_COLOURS = [(36, 72, 92), (104, 40, 54), (38, 84, 60), (92, 70, 36)]  # teal blue, wine, green, ochre
+KAFTAN_COLOURS = [(34, 82, 104), (118, 42, 60), (40, 96, 66), (150, 118, 62)]  # teal blue, wine, green, gold
 
 
 def fabrics_for(garment_kind: str, assets: Path, colour: int = 0):

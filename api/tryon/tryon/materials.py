@@ -94,20 +94,25 @@ def ankara_print(seed: int = 7, size: int = SIZE) -> Image.Image:
 
 
 def damask_tonal(rgb: tuple[int, int, int], seed: int = 3, size: int = SIZE) -> Image.Image:
-    """Tone-on-tone diamond jacquard for the kaftan and trousers."""
+    """Tone-on-tone jacquard (diamonds, inner diamonds, dots) for the kaftan and trousers."""
     ss = 2
     n = size * ss
     base = np.array(rgb, float)
     img = Image.new("RGB", (n, n), tuple(int(c) for c in base))
     d = ImageDraw.Draw(img)
-    hi = tuple(int(min(255, c * 1.10 + 6)) for c in base)
-    cells = 8
+    hi = tuple(int(min(255, c * 1.38 + 14)) for c in base)
+    lo = tuple(int(c * 0.72) for c in base)
+    cells = 6
     s = n / cells
     for i in range(-1, cells + 1):
         for j in range(-1, cells + 1):
             cx, cy = (i + 0.5) * s, (j + 0.5) * s
-            d.polygon([(cx, cy - s * 0.42), (cx + s * 0.28, cy), (cx, cy + s * 0.42), (cx - s * 0.28, cy)], outline=hi, width=4)
-            d.ellipse([cx - 9, cy - 9, cx + 9, cy + 9], fill=hi)
+            for k, col in ((0.42, hi), (0.30, lo), (0.18, hi)):
+                d.polygon([(cx, cy - s * k), (cx + s * k * 0.68, cy), (cx, cy + s * k), (cx - s * k * 0.68, cy)], outline=col, width=7)
+            d.ellipse([cx - 14, cy - 14, cx + 14, cy + 14], fill=hi)
+            for ox, oy in ((0.5, 0.0), (0.0, 0.5), (-0.5, 0.0), (0.0, -0.5)):
+                x, y = cx + ox * s, cy + oy * s
+                d.ellipse([x - 9, y - 9, x + 9, y + 9], fill=lo)
     return img.resize((size, size), Image.LANCZOS)
 
 

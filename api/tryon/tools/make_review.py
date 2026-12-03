@@ -45,7 +45,7 @@ def main() -> None:
         t = time.time()
         body = Body.load(a.bodies / f"{name}.npz")
         o = make_outfit(body, a.assets)
-        info = write_outfit(o, a.out, a.assets, skin_index=tones[name], colour=tones[name], glb=not a.no_glb)
+        info = write_outfit(o, a.out, a.assets, skin_index=tones[name], colour=MEN.index(name) if name in MEN else 0, glb=not a.no_glb)
         print(name, info, f"{time.time() - t:.0f}s", flush=True)
     if a.no_stock:
         return

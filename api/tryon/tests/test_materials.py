@@ -34,7 +34,8 @@ def test_ankara_print_tiles_without_a_seam():
 
 def test_damask_is_tonal():
     d = np.asarray(damask_tonal((36, 72, 92), size=128), float)
-    assert d.std() < 25.0 and abs(d.mean(axis=(0, 1))[2] - 92) < 20
+    assert 3.0 < d.std() < 45.0  # visible weave motif, same colour family
+    assert np.abs(d.mean(axis=(0, 1)) - np.array([36, 72, 92])).max() < 25
 
 
 def test_fabric_has_pbr_maps_sheen_and_licences(weave):
