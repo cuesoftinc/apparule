@@ -8,14 +8,27 @@ WORKDIR /app
 # OpenCV's runtime library (image and video decoding).
 RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 && rm -rf /var/lib/apt/lists/*
 
-COPY api/moderation/requirements.txt ./
+# WITH_MODEL=true (the default) adds the real classifier: torch from the CPU
+# wheel index, then the pinned weights fetched once into /models at build time
+# (MODEL_OFFLINE=true: the service never reaches out for them at start).
+# WITH_MODEL=false builds the light image that runs the fake in TEST_MODE.
+ARG WITH_MODEL=true
+COPY api/moderation/requirements.txt api/moderation/requirements-model.txt ./
 RUN pip install -r requirements.txt
+RUN if [ "$WITH_MODEL" = "true" ]; then \
+      pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements-model.txt; \
+    fi
+
+# Only weights.py is copied first, so the weights layer is rebuilt only when a pinned revision changes.
+COPY api/moderation/classifier/weights.py ./fetch_weights.py
+RUN if [ "$WITH_MODEL" = "true" ]; then python fetch_weights.py /models; fi && rm fetch_weights.py
 
 COPY api/moderation/ ./
 COPY api/common/contract/*.schema.json ./contract/
 RUN useradd -m -u 10001 appuser && chown -R appuser /app
 USER appuser
 
+ENV MODEL_CACHE_DIR=/models MODEL_OFFLINE=true
 ENV PORT=8084
 EXPOSE 8084
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \

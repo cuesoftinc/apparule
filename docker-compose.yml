@@ -163,12 +163,15 @@ services:
     restart: unless-stopped
 
   # The upload gate's classifier (ruling C25). Locally it runs the
-  # deterministic fake (TEST_MODE); set CLASSIFIER=package.module:factory and
-  # TEST_MODE=false in .env to run a real model.
+  # deterministic fake (TEST_MODE) in a light image; `make up-moderation-model`
+  # builds the image with the real model (CLASSIFIER=classifier.siglip:create,
+  # MODERATION_TEST_MODE=false, MODERATION_WITH_MODEL=true).
   moderation:
     build:
       context: .
       dockerfile: api/moderation/Dockerfile
+      args:
+        WITH_MODEL: ${MODERATION_WITH_MODEL:-false}
     image: cuesoft/apparule-api-moderation:latest
     ports:
       - "8084:8084"

@@ -6,7 +6,7 @@ DEPS   ?= postgres kafka kafka-init redis seaweedfs
 KEY_ID ?= $(shell date +%Y-%m)
 JOB    ?= captures
 .PHONY: help up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        deps-up ticketkey run-common jobs run-uploads run-moderation run-segmentation run-commerce run-web run-mobile \
+        deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model run-segmentation run-commerce run-web run-mobile \
         test-common-short verify verify-common verify-uploads verify-moderation verify-segmentation verify-commerce verify-web
 
 help: ## List available targets
@@ -95,6 +95,12 @@ test-common-short: ## Run only api/common's unit tests
 
 verify-uploads: ## Test, lint and typecheck api/uploads
 	cd api/uploads && npm test && npm run lint && npm run typecheck
+
+run-moderation-model: api/moderation/.env ## Run api/moderation natively with the real fashion classifier (downloads about 2 GB of weights on first start)
+	cd api/moderation && pip install -r requirements-dev.txt -r requirements-model.txt && CLASSIFIER=classifier.siglip:create TEST_MODE=false uvicorn app.main:app --port 8084
+
+up-moderation-model: ## Start the full stack with the real fashion classifier in the moderation image
+	CLASSIFIER=classifier.siglip:create MODERATION_TEST_MODE=false MODERATION_WITH_MODEL=true docker compose up --build -d
 
 verify-moderation: ## Test and lint api/moderation
 	cd api/moderation && pytest && ruff check .

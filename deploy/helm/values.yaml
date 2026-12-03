@@ -42,10 +42,10 @@ services:
       - secretRef: apparule-common
 
   # The upload gate's classifier (ruling C25): reachable only inside the
-  # cluster, called by uploads before it stores anything. Set CLASSIFIER to
-  # the real model's factory (package.module:factory) and TEST_MODE to
-  # "false"; with no classifier the service refuses to start, so the gate
-  # never opens by accident.
+  # cluster, called by uploads before it stores anything. CLASSIFIER is the
+  # real model; with no classifier or no weights the service refuses to
+  # start, so the gate never opens by accident. The image carries the weights
+  # (MODEL_OFFLINE); MODEL_THREADS matches the CPU limit.
   moderation:
     image: cuesoft/apparule-api-moderation:latest
     port: 8084
@@ -53,12 +53,13 @@ services:
     readyPath: /ready
     env:
       PORT: "8084"
-      CLASSIFIER: ""
+      CLASSIFIER: "classifier.siglip:create"
       TEST_MODE: "false"
-    # Holds the model in memory and scores one upload at a time.
+      MODEL_THREADS: "2"
+    # Holds the model in memory (about 0.9 GB) and scores one upload at a time.
     resources:
       requests:
-        cpu: 500m
+        cpu: "1"
         memory: 1Gi
       limits:
         cpu: "2"
