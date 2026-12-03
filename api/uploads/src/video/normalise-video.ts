@@ -1,0 +1,202 @@
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ApiError } from "../errors/api-error";
+
+/**
+ * Video before the upload gate (ruling C25): the gate only ever sees a clip
+ * this gateway re-encoded itself. The container header is never believed:
+ * the clip is decoded and re-encoded to one video stream at a constant frame
+ * rate and bounded size, with audio, subtitles, data streams, chapters and
+ * every metadata block dropped, and the length is what the decoder counted,
+ * measured again on the output. Anything that will not decode cleanly, or
+ * runs past the limit, is refused: nothing is judged on a part of a clip.
+ */
+export interface VideoLimits {
+  /** Same as api/moderation's VIDEO_MAX_SECONDS. */
+  maxSeconds: number;
+  /** Long edge in pixels; smaller clips are never enlarged. */
+  maxEdge: number;
+  fps: number;
+  /** For the whole job, both passes. */
+  timeoutMs: number;
+  ffmpeg: string;
+}
+
+export const DEFAULT_VIDEO_LIMITS: VideoLimits = {
+  maxSeconds: 120,
+  maxEdge: 1280,
+  fps: 30,
+  timeoutMs: 120_000,
+  ffmpeg: "ffmpeg",
+};
+
+export interface NormalisedVideo {
+  /** MP4, one MPEG-4 video stream, no audio, no metadata. */
+  data: Buffer;
+  /** Counted by decoding the output. */
+  seconds: number;
+  frames: number;
+}
+
+/** What one ffmpeg run reported: `-progress` lines and anything on stderr. */
+export interface FfmpegResult {
+  exitCode: number | null;
+  stderr: string;
+  /** The last `out_time_us` (microseconds written so far); 0 when none. */
+  outTimeUs: number;
+  /** The last `frame` count; 0 when none. */
+  frames: number;
+  /** Stopped by `stopAtUs` or the timeout. */
+  stopped: "limit" | "timeout" | null;
+}
+
+export type RunFfmpeg = (
+  binary: string,
+  args: string[],
+  opts: { stopAtUs: number; timeoutMs: number },
+) => Promise<FfmpegResult>;
+
+/** ffmpeg as a child process: no shell, the arguments are an array. */
+export const runFfmpeg: RunFfmpeg = (binary, args, { stopAtUs, timeoutMs }) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(binary, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const result: FfmpegResult = {
+      exitCode: null,
+      stderr: "",
+      outTimeUs: 0,
+      frames: 0,
+      stopped: null,
+    };
+    const stop = (why: "limit" | "timeout") => {
+      result.stopped ??= why;
+      child.kill("SIGKILL");
+    };
+    const timer = setTimeout(() => stop("timeout"), timeoutMs);
+    let pending = "";
+    child.stdout.on("data", (chunk: Buffer) => {
+      const lines = (pending + chunk.toString("utf8")).split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        const [key, value] = line.trim().split("=");
+        if (key === "out_time_us" || key === "out_time_ms") {
+          const us = Number(value);
+          if (Number.isFinite(us) && us > result.outTimeUs)
+            result.outTimeUs = us;
+          if (result.outTimeUs > stopAtUs) stop("limit");
+        } else if (key === "frame") {
+          result.frames = Number(value) || result.frames;
+        }
+      }
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      if (result.stderr.length < 4096) result.stderr += chunk.toString("utf8");
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      result.exitCode = code;
+      resolve(result);
+    });
+  });
+
+const tooLong = (limits: VideoLimits) =>
+  new ApiError(422, "video_too_long", "That video is too long", {
+    max_seconds: limits.maxSeconds,
+  });
+
+const unreadable = () =>
+  new ApiError(
+    422,
+    "undecodable_video",
+    "That video couldn't be read — try another one",
+  );
+
+/** Anything not a clean, complete run is unreadable; the gate never gets a part. */
+const clean = (run: FfmpegResult): boolean =>
+  run.stopped === null && run.exitCode === 0 && run.stderr.trim() === "";
+
+export const normaliseVideo = async (
+  input: Buffer,
+  limits: VideoLimits = DEFAULT_VIDEO_LIMITS,
+  run: RunFfmpeg = runFfmpeg,
+): Promise<NormalisedVideo> => {
+  const dir = await mkdtemp(join(tmpdir(), "apparule-video-"));
+  const source = join(dir, "in.bin");
+  const target = join(dir, "out.mp4");
+  const stopAtUs = limits.maxSeconds * 1_000_000;
+  const common = [
+    "-hide_banner",
+    "-nostdin",
+    "-v",
+    "error",
+    "-progress",
+    "pipe:1",
+  ];
+  const started = Date.now();
+  const left = () => Math.max(1, limits.timeoutMs - (Date.now() - started));
+  const execute = async (args: string[]): Promise<FfmpegResult> => {
+    try {
+      return await run(limits.ffmpeg, args, { stopAtUs, timeoutMs: left() });
+    } catch {
+      throw unreadable();
+    }
+  };
+  try {
+    await writeFile(source, input);
+    const edge = limits.maxEdge;
+    const encoded = await execute([
+      ...common,
+      "-i",
+      source,
+      "-map",
+      "0:v:0",
+      "-an",
+      "-sn",
+      "-dn",
+      "-map_metadata",
+      "-1",
+      "-map_chapters",
+      "-1",
+      "-vf",
+      `scale='min(${edge},iw)':'min(${edge},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=${limits.fps}`,
+      "-c:v",
+      "mpeg4",
+      "-q:v",
+      "5",
+      "-pix_fmt",
+      "yuv420p",
+      "-movflags",
+      "+faststart",
+      "-f",
+      "mp4",
+      target,
+    ]);
+    if (encoded.stopped === "limit") throw tooLong(limits);
+    if (!clean(encoded) || encoded.frames < 1) throw unreadable();
+
+    // The length is what a decoder counts on the clip we will hand over.
+    const decoded = await execute([
+      ...common,
+      "-i",
+      target,
+      "-map",
+      "0:v:0",
+      "-f",
+      "null",
+      "-",
+    ]);
+    if (decoded.stopped === "limit") throw tooLong(limits);
+    if (!clean(decoded) || decoded.frames < 1) throw unreadable();
+    const seconds = decoded.outTimeUs / 1_000_000;
+    if (seconds > limits.maxSeconds) throw tooLong(limits);
+
+    return { data: await readFile(target), seconds, frames: decoded.frames };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+};

@@ -547,6 +547,21 @@ describe("POST /api/v1/uploads", () => {
         .expect(415);
       expect(asked).toEqual([]);
     });
+
+    it("turns a video away before the gate: only a clip run through normaliseVideo may be sent there", async () => {
+      const mp4 = Buffer.concat([
+        Buffer.from("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00", "latin1"),
+        Buffer.alloc(64),
+      ]);
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", postTicket())
+        .attach("images", mp4, "clip.mp4")
+        .expect(415);
+      expect(res.body.error.code).toBe("unsupported_type");
+      expect(asked).toEqual([]);
+      expect(stored).toEqual([]);
+    });
   });
 
   it("answers health and readiness", async () => {

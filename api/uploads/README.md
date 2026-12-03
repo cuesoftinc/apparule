@@ -20,6 +20,14 @@ nothing without an upload ticket from `api/common`:
    copies wait in `review/` for staff) or `refused_unsafe`, and nothing reaches
    `tmp/`. If the gate is slow or away the answer is `503`: it never fails open.
    Every decision is published as `apparule.moderation.decided`.
+   Video is not accepted here yet (`415`: no video upload path or storage
+   exists). When it lands, a clip goes through `src/video/normalise-video.ts`
+   first and only its output may be sent to the gate: re-encoded by ffmpeg to
+   one video stream at 30 fps and at most 1280 px, with audio, subtitles,
+   chapters and metadata dropped, its length counted by decoding the output
+   (never the header), and anything that does not decode cleanly or runs past
+   120 s refused (`422 undecodable_video` or `video_too_long`). The image
+   needs `ffmpeg` then.
 5. Write each to `apparule/<env>/tmp/<kind>/<target>/<ticket>/<pose|n>.jpg`
    and publish `apparule.capture.uploaded` or `apparule.media.uploaded` on the
    shared bus's `cuelabs.uploads` lane, by pointer.
@@ -38,6 +46,7 @@ src/config/            typed env config (fails fast)
 src/ticket/            ticket verification
 src/upload/            the route, multipart parsing, checks and cleaning
 src/moderation/        the upload gate: the call to api/moderation, routing by kind, refusals, appeals
+src/video/             normaliseVideo: the re-encode and decode check a clip needs before the gate
 src/filetype/          magic-byte detection
 src/storage/           Cloud Storage (ADC) or MinIO
 src/kafka/             producer (claim-check), event names, settle call to common
