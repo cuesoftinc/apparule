@@ -106,8 +106,8 @@ def image_size(data: bytes) -> tuple[int, int]:
     the first start-of-frame marker; PNG: IHDR; WebP: the VP8, VP8L or VP8X header."""
     try:
         if data[:3] == b"\xff\xd8\xff":
-            at = 2
-            while at + 9 <= len(data):
+            at, end = 2, min(len(data), 1 << 20)  # the frame header comes long before a megabyte of metadata
+            while at + 9 <= end:
                 if data[at] != 0xFF:
                     at += 1
                     continue
