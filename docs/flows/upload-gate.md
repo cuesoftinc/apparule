@@ -134,17 +134,46 @@ only) and forced with `-f`, `-protocol_whitelist file`, no network, a
 read-only filesystem except the job's temp directory, and a stripped
 environment (see `api/uploads/README.md`).
 
-## 7. The model seam
+## 7. The model
 
-Everything but the model is built: routing, thresholds, frame sampling, copy,
-versions, the appeal. `FashionClassifier` (`api/moderation/classifier`) is the
-seam: `version`, `warm_up()` and `classify(frames) -> list[FrameScores]`. Set
-`CLASSIFIER=package.module:create`; `CLASSIFIER=fake` is for tests and
-`TEST_MODE` only, and the service refuses to start with it otherwise or with no
-classifier at all, so the gate never opens by accident. The thresholds
-(`FASHION_ALLOW_MIN`, `FASHION_REFUSE_MAX`, `UNSAFE_REFUSE_MIN`) are starting
-values to calibrate with the model; the policy version stored with every
-decision changes with any of them.
+Everything but the model is the gate's: routing, thresholds, frame sampling,
+copy, versions, the appeal. The model is one seam, `FashionClassifier`
+(`api/moderation/classifier`): `version`, `warm_up()` and `classify(frames) ->
+list[FrameScores]`. `CLASSIFIER=classifier.siglip:create` runs the real one;
+`CLASSIFIER=fake` is for tests and `TEST_MODE` only, and the service refuses to
+start with it otherwise, with no classifier, or when the weights cannot be
+loaded, so the gate never opens by accident.
+
+| Part | What | Licence |
+| --- | --- | --- |
+| Fashion | `google/siglip2-base-patch16-256` zero-shot: 14 fashion against 14 non-fashion prompts (Nigerian and African attire, sketches, fabrics, hair and makeup, tailoring, runway, street, accessories included), log-sum-exp score | Apache-2.0 |
+| Safety | `Falconsai/nsfw_image_detection` plus zero-shot SigLIP2 nudity, gore and hate prompts on the same image embedding | Apache-2.0 |
+
+Both are pinned by revision (`classifier/siglip.py`), run on CPU (about 120 ms
+a photo, 0.9 GB resident, one frame at a time so a score never depends on its
+batch), and are fetched once at image build into `MODEL_CACHE_DIR` with
+`MODEL_OFFLINE=true`, so nothing is downloaded at start. Weights are never
+committed (`api/moderation/THIRD_PARTY.md`). `MODEL_THREADS` (default 4) sets
+the CPU threads of one forward pass; give it the instance's CPU count.
+
+The model's raw scores are bent monotonically into the 0 to 1 scores the gate
+expects so the calibrated thresholds land exactly on its `FASHION_ALLOW_MIN`
+0.70, `FASHION_REFUSE_MAX` 0.30 and `UNSAFE_REFUSE_MIN` 0.35. The service
+refuses to start on any other values: they are the calibration, so changing
+them means re-calibrating. A frame with any safety signal over its threshold
+(each at 0.3 % false positives on the tuning images) is `refused_unsafe`.
+
+Calibration was measured on a held-out test split of licence-recorded images
+(218 fashion, 172 not fashion, 31 lawful unsafe proxies): AUC 0.990; 92.7 % of
+fashion allowed and none cleared; 1.7 % of non-fashion allowed; the rest go to
+**Ask for Review** (unsure). The evidence, the open gaps (a test set too small
+to prove "under 1 % of fashion refused", thin Nigerian coverage, no lawful
+photographic nudity set) and the per-category table are in the model review.
+Re-tune the thresholds on the first labelled Apparule uploads.
+
+The first request after a cold start waits for the model (about 5 s), and
+uploads' `MODERATION_TIMEOUT_MS` is 10 s, so the service keeps one instance
+warm (`min instances 1`) and its startup probe allows 60 s.
 
 ## 8. Audit
 

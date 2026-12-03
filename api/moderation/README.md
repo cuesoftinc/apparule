@@ -48,20 +48,31 @@ frames are clearly not fashion. The gate never judges part of a clip: one
 longer than `VIDEO_MAX_SECONDS` is `422 video_too_long`, and one that breaks a
 rule above is `422 undecodable_image`.
 
-## The model seam
+## The model
 
 `classifier/__init__.py` defines `FashionClassifier`: `version`, `warm_up()`
 and `classify(frames) -> list[FrameScores]` (a `fashion` probability and an
 `unsafe` probability per category). Everything else (thresholds, frames,
 routing, copy, versions) is the gate's. To plug a model in, add a module with
-`create(settings)` and set `CLASSIFIER=package.module:create`. `CLASSIFIER=fake`
-is a deterministic stand-in for tests and local `TEST_MODE`; the service
-refuses to start with it unless `TEST_MODE=true`, and refuses to start with no
-classifier at all.
+`create(settings)` and set `CLASSIFIER=package.module:create`.
+`CLASSIFIER=classifier.siglip:create` is the real one (SigLIP2 zero-shot
+fashion score, Falconsai and SigLIP2 safety checks; pinned revisions, CPU,
+Apache-2.0; see [THIRD_PARTY.md](THIRD_PARTY.md)). `CLASSIFIER=fake` is a
+deterministic stand-in for tests and local `TEST_MODE`; the service refuses to
+start with it unless `TEST_MODE=true`, and refuses to start with no classifier
+at all or with weights it cannot load.
+
+The real model needs `requirements-model.txt` (torch, transformers) and its
+weights: `MODEL_CACHE_DIR` (default: the Hugging Face cache) holds them,
+`python -m classifier.weights DIR` downloads the pinned revisions,
+`MODEL_OFFLINE=true` forbids fetching at start (the image sets it), and
+`MODEL_THREADS` sets the CPU threads. The image build (`WITH_MODEL=true`, the
+default) installs both; `make up-moderation-model` runs it in compose.
 
 The thresholds (`FASHION_ALLOW_MIN`, `FASHION_REFUSE_MAX`, `UNSAFE_REFUSE_MIN`)
-are starting values to calibrate with the model; the policy version stored with
-every decision changes with any of them.
+are the model's calibration (0.70, 0.30 and 0.35); `classifier.siglip` refuses
+to start on other values. The policy version stored with every decision
+changes with any of them.
 
 ## Layout
 
@@ -69,17 +80,18 @@ every decision changes with any of them.
 app/main.py        FastAPI: POST /v1/moderate, concurrency slots, error envelope
 app/config.py      env config, the thresholds (Policy) and their version
 app/auth.py        Cloud Run ID-token check (api/uploads only)
-classifier/        FashionClassifier, the loader, the deterministic fake
+classifier/        FashionClassifier, the loader, the real model (siglip.py), the deterministic fake
 gate/              routing (policy.py), frames (media.py), verdicts (service.py), copy (copy.py)
 contract/ health/ telemetry/   shared service plumbing
-tests/             pytest suite (flat-coloured images and clips; no model needed)
+tests/             pytest suite (flat-coloured images and clips; no model weights needed)
 ```
 
 ## Run
 
-From the repo root (recommended): `make up`. Natively, `make run-moderation`
+From the repo root (recommended): `make up` (the fake classifier) or
+`make up-moderation-model` (the real model). Natively, `make run-moderation`
 copies `.env.example` to `.env` when it is missing, installs the requirements
-and starts the service on :8084.
+and starts the service on :8084; `make run-moderation-model` runs the real one.
 
 ## Test
 

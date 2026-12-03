@@ -199,7 +199,7 @@ make ticketkey KEY_ID=2026-10
 | `SCHEDULER_INVOKER_EMAIL` (`scheduler-invoker@<project-id>.iam.gserviceaccount.com`)              | ✓                      |         |              |               |
 | `SETTLE_INVOKERS` (`apparule-uploads@<project-id>.iam.gserviceaccount.com`)                 | ✓                      |         |              |               |
 | `INTERNAL_AUDIENCE` (the service's own `run.app` URL)                                             |                        |         | ✓            | ✓             |
-| Moderation (its own table): `INTERNAL_AUDIENCE`, `INTERNAL_INVOKERS` (`apparule-uploads@<project-id>.iam.gserviceaccount.com`), `CLASSIFIER` (`package.module:create`), `TEST_MODE=false` |                        |         |              |               |
+| Moderation (its own table): `INTERNAL_AUDIENCE`, `INTERNAL_INVOKERS` (`apparule-uploads@<project-id>.iam.gserviceaccount.com`), `CLASSIFIER=classifier.siglip:create`, `TEST_MODE=false`, `MODEL_THREADS=2` |                        |         |              |               |
 | `MODERATION_URL` (the moderation `run.app` URL), `MODERATION_TIMEOUT_MS`, `REVIEW_RETENTION_HOURS` |                        | ✓       |              |               |
 | `INTERNAL_INVOKERS` (`apparule-common@<project-id>.iam.gserviceaccount.com`)                      |                        |         | ✓            | ✓             |
 | `KAFKA_BROKERS`, `KAFKA_SSL_CA`                                                                   | ✓                      | ✓       | ✓            | ✓             |
@@ -245,7 +245,7 @@ Docker Hub, because every release replaces it by digest.
 | `apparule-api-uploads`      | service | `apparule-uploads`      | 8082 | 0–5       | 1 / 1 GiB, concurrency 20, timeout 60 s        | request-based  | all · no IAM check (auth is the upload ticket)                                                                      |
 | `apparule-api-segmentation` | service | `apparule-segmentation` | 8081 | **0**–2   | 2 / 2 GiB, concurrency 2, startup probe ≥ 60 s | request-based  | all · **authenticated only** (invoker: `apparule-common`)                                                           |
 | `apparule-api-commerce`     | service | `apparule-commerce`     | 8083 | **0**–2   | 1 / 512 MiB                                    | request-based  | all · **authenticated only** (invoker: `apparule-common`)                                                           |
-| `apparule-api-moderation`   | service | `apparule-moderation`   | 8084 | **0**–2   | 2 / 2 GiB                                      | request-based  | all · **authenticated only** (invoker: `apparule-uploads`)                                                          |
+| `apparule-api-moderation`   | service | `apparule-moderation`   | 8084 | **1**–2   | 2 / 2 GiB, startup probe ≥ 60 s                | request-based  | all · **authenticated only** (invoker: `apparule-uploads`)                                                          |
 
 Every service has the URL `https://<service>-<project-number>.us-central1.run.app`.
 Cloud Scheduler POSTs `/internal/jobs/<name>` on `apparule-api-common` for
