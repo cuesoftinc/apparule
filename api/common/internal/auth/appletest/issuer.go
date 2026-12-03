@@ -47,6 +47,8 @@ type Code struct {
 	ExpiresIn time.Duration
 	// OtherKey signs with a key that is not in the published key set.
 	OtherKey bool
+	// RS384 signs with the published key under a different algorithm.
+	RS384 bool
 	// OmitRefresh answers the exchange without a refresh token.
 	OmitRefresh bool
 }
@@ -186,7 +188,11 @@ func (i *Issuer) signLocked(c Code) (string, error) {
 		claims["email_verified"] = fmt.Sprint(!c.User.Unverified)
 		claims["is_private_email"] = fmt.Sprint(c.User.Relay)
 	}
-	tok := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
+	method := jwt.SigningMethod(jwt.SigningMethodRS256)
+	if c.RS384 {
+		method = jwt.SigningMethodRS384
+	}
+	tok := jwt.NewWithClaims(method, claims)
 	key, kid := i.rsaKey, i.rsaKID
 	if c.OtherKey {
 		key = i.otherKey

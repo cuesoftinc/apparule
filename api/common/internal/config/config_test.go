@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -62,5 +63,68 @@ func TestPaymentVerificationBatchSizeBounds(t *testing.T) {
 		if got != tt.want || (err != nil) != tt.wantErr {
 			t.Errorf("parsePaymentVerificationBatchSize(%q) = (%d, %v), want (%d, error=%v)", tt.input, got, err, tt.want, tt.wantErr)
 		}
+	}
+}
+
+// validAuth is the smallest Auth block RequireAuth accepts.
+func validAuth() *Config {
+	return &Config{
+		Auth: Auth{
+			GoogleClientID: "g", GoogleClientSecret: "s", JWTSecret: "j", SessionSecret: "x", JWTAccessTTL: time.Hour,
+			StartSourceRate: 1, StartGlobalRate: 2, StartSourcePending: 1, StartGlobalPending: 2,
+			EmailCodeTTL: 10 * time.Minute, EmailCodeMaxAttempts: 5, EmailCodePerEmailHour: 5,
+			EmailCodePerSourceHour: 20, EmailCodeGlobalHour: 1000, EmailCodeResendGap: 30 * time.Second,
+		},
+	}
+}
+
+func TestRequireAuthAppleAndEmailSettings(t *testing.T) {
+	apple := func(c *Config) {
+		c.Auth.AppleClientID, c.Auth.AppleTeamID, c.Auth.AppleKeyID = "id", "team", "key"
+		c.Auth.ApplePrivateKey, c.Auth.AppleRedirectURI = "pem", "https://x.example.com/cb"
+	}
+	tests := []struct {
+		name    string
+		mutate  func(*Config)
+		wantErr string
+	}{
+		{"neither Apple nor Brevo", func(*Config) {}, ""},
+		{"all five Apple settings", apple, ""},
+		{"one Apple setting alone", func(c *Config) { c.Auth.AppleTeamID = "team" }, "APPLE_CLIENT_ID"},
+		{"Apple without its key", func(c *Config) { apple(c); c.Auth.ApplePrivateKey = "" }, "APPLE_PRIVATE_KEY"},
+		{"Apple without a redirect", func(c *Config) { apple(c); c.Auth.AppleRedirectURI = "" }, "APPLE_REDIRECT_URI"},
+		{"Brevo key without a sender", func(c *Config) { c.Mail.BrevoAPIKey = "k" }, "BREVO_FROM_EMAIL"},
+		{"Brevo key with a sender", func(c *Config) { c.Mail.BrevoAPIKey, c.Mail.BrevoFromEmail = "k", "a@b.co" }, ""},
+		{"no attempts allowed", func(c *Config) { c.Auth.EmailCodeMaxAttempts = 0 }, "EMAIL_CODE_"},
+		{"no hourly address limit", func(c *Config) { c.Auth.EmailCodePerEmailHour = 0 }, "EMAIL_CODE_"},
+		{"negative resend gap", func(c *Config) { c.Auth.EmailCodeResendGap = -time.Second }, "EMAIL_CODE_"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := validAuth()
+			tt.mutate(c)
+			err := c.RequireAuth()
+			switch {
+			case tt.wantErr == "" && err != nil:
+				t.Fatalf("RequireAuth = %v, want nil", err)
+			case tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)):
+				t.Fatalf("RequireAuth = %v, want it to name %s", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestAppleEnabledFollowsTheClientID(t *testing.T) {
+	c := validAuth()
+	if c.Auth.AppleEnabled() {
+		t.Fatal("Apple is enabled with no settings")
+	}
+	c.Auth.AppleClientID = "id"
+	if !c.Auth.AppleEnabled() {
+		t.Fatal("Apple is not enabled with a client id")
+	}
+	// The other four settings are RequireAuth's to insist on.
+	if err := c.RequireAuth(); err == nil || !strings.Contains(err.Error(), "APPLE_TEAM_ID") {
+		t.Fatalf("RequireAuth = %v, want it to name APPLE_TEAM_ID", err)
 	}
 }

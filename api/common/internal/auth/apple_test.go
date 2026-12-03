@@ -127,6 +127,7 @@ func TestVerifyIDTokenRejects(t *testing.T) {
 		{"expired", e.token(t, appletest.Code{ExpiresIn: -time.Hour}), testNonce},
 		{"wrong nonce", e.token(t, appletest.Code{}), "another-nonce"},
 		{"token without nonce", e.token(t, appletest.Code{Nonce: "x"}), ""},
+		{"rs384 under the right key", e.token(t, appletest.Code{RS384: true}), testNonce},
 		{"hs256 confusion", hmacToken(), testNonce},
 		{"alg none", noneToken(), testNonce},
 		{"garbage", "not.a.jwt", testNonce},
