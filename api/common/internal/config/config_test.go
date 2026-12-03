@@ -72,8 +72,9 @@ func validAuth() *Config {
 		Auth: Auth{
 			GoogleClientID: "g", GoogleClientSecret: "s", JWTSecret: "j", SessionSecret: "x", JWTAccessTTL: time.Hour,
 			StartSourceRate: 1, StartGlobalRate: 2, StartSourcePending: 1, StartGlobalPending: 2,
-			EmailCodeTTL: 10 * time.Minute, EmailCodeMaxAttempts: 5, EmailCodePerEmailHour: 5,
+			EmailCodeTTL: 10 * time.Minute, EmailCodePerEmailHour: 10, EmailCodePerRequesterHour: 3,
 			EmailCodePerSourceHour: 20, EmailCodeGlobalHour: 1000, EmailCodeResendGap: 30 * time.Second,
+			EmailCodeFailedPerEmailHour: 10, EmailCodeFailedPerSourceHour: 5,
 		},
 	}
 }
@@ -95,7 +96,9 @@ func TestRequireAuthAppleAndEmailSettings(t *testing.T) {
 		{"Apple without a redirect", func(c *Config) { apple(c); c.Auth.AppleRedirectURI = "" }, "APPLE_REDIRECT_URI"},
 		{"Brevo key without a sender", func(c *Config) { c.Mail.BrevoAPIKey = "k" }, "BREVO_FROM_EMAIL"},
 		{"Brevo key with a sender", func(c *Config) { c.Mail.BrevoAPIKey, c.Mail.BrevoFromEmail = "k", "a@b.co" }, ""},
-		{"no attempts allowed", func(c *Config) { c.Auth.EmailCodeMaxAttempts = 0 }, "EMAIL_CODE_"},
+		{"no wrong guesses allowed per address", func(c *Config) { c.Auth.EmailCodeFailedPerEmailHour = 0 }, "EMAIL_CODE_"},
+		{"no wrong guesses allowed per source", func(c *Config) { c.Auth.EmailCodeFailedPerSourceHour = 0 }, "EMAIL_CODE_"},
+		{"no hourly requester limit", func(c *Config) { c.Auth.EmailCodePerRequesterHour = 0 }, "EMAIL_CODE_"},
 		{"no hourly address limit", func(c *Config) { c.Auth.EmailCodePerEmailHour = 0 }, "EMAIL_CODE_"},
 		{"negative resend gap", func(c *Config) { c.Auth.EmailCodeResendGap = -time.Second }, "EMAIL_CODE_"},
 	}
@@ -126,5 +129,41 @@ func TestAppleEnabledFollowsTheClientID(t *testing.T) {
 	// The other four settings are RequireAuth's to insist on.
 	if err := c.RequireAuth(); err == nil || !strings.Contains(err.Error(), "APPLE_TEAM_ID") {
 		t.Fatalf("RequireAuth = %v, want it to name APPLE_TEAM_ID", err)
+	}
+}
+
+func TestSourceAttributedNeedsTrustedHopsOnCloudRun(t *testing.T) {
+	for _, tt := range []struct {
+		cloudRun bool
+		hops     int
+		want     bool
+	}{{false, 0, true}, {false, 1, true}, {true, 0, false}, {true, 1, true}} {
+		c := &Config{OnCloudRun: tt.cloudRun, Auth: Auth{TrustedProxyHops: tt.hops}}
+		if got := c.SourceAttributed(); got != tt.want {
+			t.Errorf("cloud run %v, hops %d: attributed = %v, want %v", tt.cloudRun, tt.hops, got, tt.want)
+		}
+	}
+}
+
+func TestEmailCodeDefaultsKeepOneSourceBelowTheAddressLockout(t *testing.T) {
+	for k, v := range map[string]string{
+		"DATABASE_URL": "postgres://x", "KAFKA_BROKERS": "k:9092", "STORAGE_BUCKET": "b", "STORAGE_PREFIX": "p",
+		"UPLOAD_TICKET_PRIVATE_KEY": "k1:" + strings.Repeat("A", 43), "MAIL_LOG_ONLY": "",
+	} {
+		t.Setenv(k, v)
+	}
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := c.Auth
+	if a.EmailCodeFailedPerSourceHour >= a.EmailCodeFailedPerEmailHour {
+		t.Errorf("one source can lock an address: source %d >= address %d", a.EmailCodeFailedPerSourceHour, a.EmailCodeFailedPerEmailHour)
+	}
+	if a.EmailCodePerRequesterHour >= 5 {
+		t.Errorf("one requester can push a live code out: %d requests per hour", a.EmailCodePerRequesterHour)
+	}
+	if c.Mail.LogOnly {
+		t.Error("the logging mail stub is on without MAIL_LOG_ONLY")
 	}
 }

@@ -29,6 +29,8 @@ type fakeAuthService struct {
 	codeSource    string
 	codeErr       error
 	verifyErr     error
+	verifySource  string
+	dropped       []string
 }
 
 func (f *fakeAuthService) SignInApple(_ context.Context, id *auth.AppleIdentity) (string, error) {
@@ -45,11 +47,16 @@ func (f *fakeAuthService) RequestEmailCode(_ context.Context, email, source stri
 	return f.codeErr
 }
 
-func (f *fakeAuthService) VerifyEmailCode(context.Context, string, string) (string, error) {
+func (f *fakeAuthService) VerifyEmailCode(_ context.Context, _, _, source string) (string, error) {
+	f.verifySource = source
 	if f.verifyErr != nil {
 		return "", f.verifyErr
 	}
 	return "session-token", nil
+}
+
+func (f *fakeAuthService) DropAppleToken(_ context.Context, token string) {
+	f.dropped = append(f.dropped, token)
 }
 
 func (f *fakeAuthService) SignInGoogle(context.Context, *auth.Identity) (string, error) {

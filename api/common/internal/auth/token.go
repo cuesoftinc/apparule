@@ -59,7 +59,5 @@ var ErrSessionInvalid = errors.New("session invalid")
 // Sign-in refusals that name the account's state.
 var (
 	ErrAccountDisabled      = errors.New("account disabled")
-	ErrAccountDeleting      = errors.New("account is being deleted")
 	ErrAppleAccountConflict = errors.New("account is linked to another apple id")
-	ErrAppleNoEmail         = errors.New("apple identity has no email")
 )

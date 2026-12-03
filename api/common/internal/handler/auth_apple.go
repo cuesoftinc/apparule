@@ -133,6 +133,7 @@ func (h *AuthHandler) AppleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	identity, err := h.apple.VerifyIDToken(r.Context(), tokens.IDToken, rec.Nonce)
 	if err != nil {
+		h.svc.DropAppleToken(r.Context(), tokens.RefreshToken) // never kept for an identity that failed
 		slog.ErrorContext(r.Context(), "apple callback: verify identity token", "error", err)
 		h.redirectError(w, r, rec.ReturnTo, "sso_failed", descAppleFailed)
 		return
@@ -196,14 +197,10 @@ func appleUserName(raw string) string {
 // signInFailure names a refused sign-in for the redirect back to the app.
 func signInFailure(err error, fallback string) (code, message string) {
 	switch {
-	case errors.Is(err, auth.ErrAccountDeleting):
-		return "account_deleting", "This account is being deleted."
 	case errors.Is(err, auth.ErrAccountDisabled):
 		return "account_disabled", "This account has been disabled. Contact support if this is unexpected."
 	case errors.Is(err, auth.ErrAppleAccountConflict):
 		return "account_conflict", "This email already belongs to an account linked to a different Apple ID."
-	case errors.Is(err, auth.ErrAppleNoEmail):
-		return "apple_no_email", "Apple did not share an email address. Try another sign-in method."
 	}
 	return "sso_failed", fallback
 }

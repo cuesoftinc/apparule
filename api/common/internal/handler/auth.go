@@ -61,7 +61,8 @@ type AuthService interface {
 	SignInGoogle(ctx context.Context, id *auth.Identity) (string, error)
 	SignInApple(ctx context.Context, id *auth.AppleIdentity) (string, error)
 	RequestEmailCode(ctx context.Context, email, sourceHash string) error
-	VerifyEmailCode(ctx context.Context, email, code string) (string, error)
+	VerifyEmailCode(ctx context.Context, email, code, sourceHash string) (string, error)
+	DropAppleToken(ctx context.Context, token string)
 	CreateSSOHandoff(ctx context.Context, accountID, challenge string) (bodyCode, cookieCode string, err error)
 	RedeemSSOHandoff(ctx context.Context, code, channel, verifier string) (string, error)
 	RevokeSession(ctx context.Context, accountID string) error
@@ -472,6 +473,9 @@ func (h *AuthHandler) startError(w http.ResponseWriter, r *http.Request, status 
 // sourceHash buckets sign-in starts by caller address; an unreadable address
 // shares one bucket.
 func (h *AuthHandler) sourceHash(r *http.Request) string {
+	if !h.cfg.SourceAttributed() {
+		return ratelimit.UnattributedSource
+	}
 	ip, ok := sourceIP(r, h.cfg.Auth.TrustedProxyHops)
 	if !ok {
 		return ratelimit.UnattributedSource

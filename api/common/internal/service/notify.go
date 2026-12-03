@@ -71,7 +71,7 @@ func notify(ctx context.Context, tx pgx.Tx, n note) error {
 			tokens = []string{}
 		}
 		recipient := map[string]any{"push_tokens": tokens, "display_name": to.DisplayName}
-		if n.Email {
+		if n.Email && to.Email != "" {
 			recipient["email"] = to.Email
 		}
 		msg := map[string]any{

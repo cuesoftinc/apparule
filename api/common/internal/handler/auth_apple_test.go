@@ -8,8 +8,10 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
@@ -161,7 +163,6 @@ func TestAppleCallbackRefusals(t *testing.T) {
 		{"no code", nil, func(s string) url.Values { return url.Values{"state": {s}} }, true, "missing_code"},
 		{"code exchange fails", func(_ *fakeAuthService, a *fakeApple) { a.exchangeErr = auth.ErrAppleExchange }, func(s string) url.Values { return url.Values{"state": {s}, "code": {"c"}} }, true, "sso_failed"},
 		{"bad identity token", func(_ *fakeAuthService, a *fakeApple) { a.verifyErr = auth.ErrAppleToken }, func(s string) url.Values { return url.Values{"state": {s}, "code": {"c"}} }, true, "sso_failed"},
-		{"account being deleted", func(f *fakeAuthService, _ *fakeApple) { f.appleErr = auth.ErrAccountDeleting }, func(s string) url.Values { return url.Values{"state": {s}, "code": {"c"}} }, true, "account_deleting"},
 		{"account disabled", func(f *fakeAuthService, _ *fakeApple) { f.appleErr = auth.ErrAccountDisabled }, func(s string) url.Values { return url.Values{"state": {s}, "code": {"c"}} }, true, "account_disabled"},
 		{"linked to another apple id", func(f *fakeAuthService, _ *fakeApple) { f.appleErr = auth.ErrAppleAccountConflict }, func(s string) url.Values { return url.Values{"state": {s}, "code": {"c"}} }, true, "account_conflict"},
 	}
@@ -184,6 +185,19 @@ func TestAppleCallbackRefusals(t *testing.T) {
 				t.Fatal("a refused sign-in must not set a handoff cookie")
 			}
 		})
+	}
+}
+
+func TestAppleCallbackRevokesTheTokenOfAnIdentityThatFailed(t *testing.T) {
+	svc := &fakeAuthService{}
+	h := appleHandler(svc, &fakeApple{verifyErr: auth.ErrAppleToken})
+	state, _, c := startApple(t, h, "cv="+strings.Repeat("a", 43))
+	applePost(h, url.Values{"state": {state}, "code": {"c"}}, c)
+	if len(svc.dropped) != 1 || svc.dropped[0] != "refresh-1" {
+		t.Fatalf("dropped = %v, want the refresh token Apple issued", svc.dropped)
+	}
+	if svc.appleIdentity != nil {
+		t.Fatal("a failed identity reached sign-in")
 	}
 }
 
@@ -303,15 +317,27 @@ func TestEmailCodeVerify(t *testing.T) {
 	}
 }
 
+func TestEmailCodeVerifyPassesTheSourceAndAnswersLockoutWithRetryAfter(t *testing.T) {
+	svc := &fakeAuthService{verifyErr: service.NewRateLimitError(17 * time.Minute)}
+	h := testAuthHandler(svc)
+	rec := emailPost(h, h.EmailCodeVerify, `{"email":"a@example.com","code":"123456"}`, testWeb)
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") != "1020" {
+		t.Fatalf("status = %d retry-after = %q: %s", rec.Code, rec.Header().Get("Retry-After"), rec.Body)
+	}
+	if svc.verifySource == "" {
+		t.Fatal("verify got no source")
+	}
+}
+
 func TestEmailCodeVerifyRefusals(t *testing.T) {
 	for name, tt := range map[string]struct {
 		err  error
 		want int
 		code string
 	}{
-		"wrong or spent code": {auth.ErrEmailCodeInvalid, http.StatusUnauthorized, "code_invalid"},
-		"being deleted":       {auth.ErrAccountDeleting, http.StatusForbidden, "account_deleting"},
-		"disabled":            {auth.ErrAccountDisabled, http.StatusForbidden, "account_disabled"},
+		"wrong or spent code":  {auth.ErrEmailCodeInvalid, http.StatusUnauthorized, "code_invalid"},
+		"too many wrong codes": {service.NewRateLimitError(time.Minute), http.StatusTooManyRequests, "rate_limited"},
+		"disabled":             {auth.ErrAccountDisabled, http.StatusForbidden, "account_disabled"},
 	} {
 		h := testAuthHandler(&fakeAuthService{verifyErr: tt.err})
 		rec := emailPost(h, h.EmailCodeVerify, `{"email":"a@example.com","code":"123456"}`, testWeb)
@@ -321,5 +347,19 @@ func TestEmailCodeVerifyRefusals(t *testing.T) {
 		if cookieNamed(rec, "sess") != nil {
 			t.Errorf("%s: a refused sign-in set the session cookie", name)
 		}
+	}
+}
+
+func TestSourceIsUnattributedOnCloudRunWithoutTrustedHops(t *testing.T) {
+	svc := &fakeAuthService{}
+	h := testAuthHandler(svc)
+	emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com"}`, testWeb)
+	if svc.codeSource == "" || svc.codeSource == ratelimit.UnattributedSource {
+		t.Fatalf("off Cloud Run the peer is the source, got %q", svc.codeSource)
+	}
+	h.cfg.OnCloudRun = true
+	emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com"}`, testWeb)
+	if svc.codeSource != ratelimit.UnattributedSource {
+		t.Fatalf("on Cloud Run without TRUSTED_PROXY_HOPS the shared peer must not be a source, got %q", svc.codeSource)
 	}
 }

@@ -32,10 +32,11 @@ func FindAccountBySub(ctx context.Context, tx pgx.Tx, sub string) (string, error
 	return id, translate(err)
 }
 
-// FindAccountByEmail returns the account id for an email (case-insensitive).
+// FindAccountByEmail returns the account id for an email (case-insensitive);
+// the unique index on lower(email) makes the match exact.
 func FindAccountByEmail(ctx context.Context, tx pgx.Tx, email string) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `SELECT id FROM account WHERE lower(email) = lower($1) ORDER BY created_at LIMIT 1`, email).Scan(&id)
+	err := tx.QueryRow(ctx, `SELECT id FROM account WHERE lower(email) = lower($1)`, email).Scan(&id)
 	return id, translate(err)
 }
 
@@ -71,11 +72,11 @@ func SetAppleRefresh(ctx context.Context, tx pgx.Tx, accountID string, sealed []
 	return translate(err)
 }
 
-// AppleRefresh reads the sealed Apple refresh token, nil when the account has none.
-func AppleRefresh(ctx context.Context, tx pgx.Tx, accountID string) ([]byte, error) {
-	var sealed []byte
-	err := tx.QueryRow(ctx, `SELECT apple_refresh_ciphertext FROM account WHERE id = $1`, accountID).Scan(&sealed)
-	return sealed, translate(err)
+// ClearAppleRefresh drops the sealed token once Apple revoked it, unless a
+// newer sign-in stored a different one meanwhile.
+func ClearAppleRefresh(ctx context.Context, tx pgx.Tx, accountID string, sealed []byte) error {
+	_, err := tx.Exec(ctx, `UPDATE account SET apple_refresh_ciphertext = NULL WHERE id = $1 AND apple_refresh_ciphertext = $2`, accountID, sealed)
+	return translate(err)
 }
 
 // SessionState is what a session token is checked against on every request.
@@ -102,8 +103,10 @@ func BumpSessionEpoch(ctx context.Context, tx pgx.Tx, accountID string) error {
 	return translate(err)
 }
 
-// NewAccount is a first sign-in. A blank GoogleSub or AppleSub is stored as NULL:
-// an account made by an email code or by Apple has no Google subject.
+// NewAccount is a first sign-in. A blank GoogleSub, AppleSub or Email is
+// stored as NULL: an account made by an email code or by Apple has no Google
+// subject, and an Apple account whose address Apple did not vouch for as a
+// real mailbox has no email.
 type NewAccount struct {
 	GoogleSub   string
 	AppleSub    string
@@ -115,11 +118,11 @@ type NewAccount struct {
 
 // CreateAccount inserts the account with its personal workspace and self
 // customer (data-model.md §6.1). A racing first sign-in loses on the
-// google_sub or apple_sub constraint and returns ErrConflict (flows/auth.md §6).
+// google_sub, apple_sub or email constraint and returns ErrConflict (flows/auth.md §6).
 func CreateAccount(ctx context.Context, tx pgx.Tx, a NewAccount) (string, error) {
 	var id string
 	err := tx.QueryRow(ctx, `INSERT INTO account (google_sub, apple_sub, email, username, display_name, avatar_url)
-		VALUES (nullif($1, ''), nullif($2, ''), $3, $4, $5, $6) RETURNING id`,
+		VALUES (nullif($1, ''), nullif($2, ''), nullif($3, ''), $4, $5, $6) RETURNING id`,
 		a.GoogleSub, a.AppleSub, a.Email, a.Username, a.DisplayName, a.AvatarURL).Scan(&id)
 	if err != nil {
 		return "", translate(err)
@@ -150,7 +153,7 @@ func LoadPrincipal(ctx context.Context, tx pgx.Tx, accountID string) (*Principal
 	p := &Principal{AccountID: accountID}
 	var suspended *time.Time
 	var deletion string
-	err := tx.QueryRow(ctx, `SELECT a.email, a.username, a.is_staff, a.suspended_at, a.deletion_state,
+	err := tx.QueryRow(ctx, `SELECT coalesce(a.email, ''), a.username, a.is_staff, a.suspended_at, a.deletion_state,
 			c.workspace_id, c.id, d.id, coalesce(d.kyc_state = 'verified', false)
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
@@ -171,7 +174,7 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	var location, prefs []byte
 	var designerID *string
 	var kyc *string
-	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), a.email, a.username, a.display_name, a.avatar_url,
+	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, a.display_name, a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
 			d.id, d.kyc_state
 		FROM account a
@@ -281,6 +284,14 @@ func RequestDeletion(ctx context.Context, tx pgx.Tx, accountID string) error {
 	return err
 }
 
+// CancelDeletion returns an account flagged for deletion to active; it reports
+// false when the account was not flagged.
+func CancelDeletion(ctx context.Context, tx pgx.Tx, accountID string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE account SET deletion_state = 'active', deletion_requested_at = NULL
+		WHERE id = $1 AND deletion_state = 'deletion_pending'`, accountID)
+	return tag.RowsAffected() == 1, err
+}
+
 // AccountNotify is what writing a notification for an account needs.
 type AccountNotify struct {
 	ID          string
@@ -294,7 +305,7 @@ type AccountNotify struct {
 func LoadAccountNotify(ctx context.Context, tx pgx.Tx, accountID string) (*AccountNotify, error) {
 	var a AccountNotify
 	var prefs []byte
-	err := tx.QueryRow(ctx, `SELECT id, username, display_name, email, avatar_url, notification_prefs FROM account WHERE id = $1`, accountID).
+	err := tx.QueryRow(ctx, `SELECT id, username, display_name, coalesce(email, ''), avatar_url, notification_prefs FROM account WHERE id = $1`, accountID).
 		Scan(&a.ID, &a.Username, &a.DisplayName, &a.Email, &a.AvatarURL, &prefs)
 	if err != nil {
 		return nil, translate(err)
