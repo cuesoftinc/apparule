@@ -12,11 +12,12 @@ from PIL import Image
 from . import __version__
 from .assets import makehuman_dir
 from .body import BodyGeometry, build_geometry, compute_tangents, split_uv_vertices, vertex_normals
+from .garments import build_garments, knit_tile
 from .gltf import GltfBuilder
 from .params import HAIR_COLOURS, SKIN_TONES, BodyParams
 from .proxies import Proxy, fit_proxy, load_proxy
 from .rings import RING_LABELS, measure_rings, ribbon_mesh
-from .textures import SkinMaps, linear_to_srgb, make_skin_maps, srgb_to_linear
+from .textures import SkinMaps, make_skin_maps, srgb_to_linear
 
 RING_COLOUR = (0.427, 0.357, 0.910, 1.0)  # Apparule violet #6D5BE8
 LICENCES = {
@@ -43,22 +44,6 @@ def _resize(array: np.ndarray, size: int) -> np.ndarray:
     if array.shape[0] == size:
         return array
     return np.asarray(Image.fromarray(array).resize((size, size), Image.LANCZOS))
-
-
-def recolour_cards(image: Image.Image, colour: tuple[int, int, int], size: int) -> Image.Image:
-    """Tint a hair-card texture to a hair colour while keeping its strand detail and alpha."""
-    image = image.convert("RGBA").resize((size, size), Image.LANCZOS)
-    arr = np.asarray(image).astype(np.float32) / 255.0
-    alpha = arr[..., 3]
-    rgb = srgb_to_linear(arr[..., :3])
-    lum = rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
-    opaque = alpha > 0.5
-    mean = float(lum[opaque].mean()) if opaque.any() else 1.0
-    rel = np.clip((lum / max(mean, 1e-4)) ** 0.85, 0.25, 2.4)
-    tint = srgb_to_linear(np.array(colour, dtype=np.float32) / 255.0)
-    out = np.clip(tint[None, None, :] * rel[..., None], 0.0, 1.0)
-    result = np.concatenate([linear_to_srgb(out), alpha[..., None]], axis=-1)
-    return Image.fromarray((result * 255.0 + 0.5).astype(np.uint8), "RGBA")
 
 
 def _orient_outward(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:
@@ -91,6 +76,8 @@ def build_glb(
     texture_size: int = 2048,
     rings: bool = False,
     hair: bool = True,
+    garments: bool = True,
+    hair_npz: str | Path | None = None,
     jpeg_quality: int = 92,
     geometry: BodyGeometry | None = None,
     skin: SkinMaps | None = None,
@@ -100,7 +87,7 @@ def build_glb(
     params = geom.params
     body_faces = geom.faces[geom.part != 1]
     ring_map = measure_rings(geom.vertices, body_faces, geom.bone_heads, geom.waist_loop)
-    skin = skin or make_skin_maps(geom, texture_size, ring_map)
+    skin = skin or make_skin_maps(geom, texture_size)
     gltf = GltfBuilder(f"apparule body3d {__version__}")
 
     # --- skin ---
@@ -154,6 +141,38 @@ def build_glb(
     )
     children = [gltf.add_node("body", mesh=body_mesh)]
 
+    # --- underwear: real garment meshes with a knit fabric ---
+    if garments:
+        fab_albedo, fab_normal, fab_orm = knit_tile()
+        fab_a = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_albedo)), "image/png", "fabric_albedo"))
+        fab_n = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_normal)), "image/png", "fabric_normal"))
+        fab_o = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_orm)), "image/png", "fabric_occlusion_roughness"))
+        cloth = gltf.add_material(
+            {
+                "name": "cloth",
+                "pbrMetallicRoughness": {"baseColorTexture": {"index": fab_a}, "metallicFactor": 0.0, "roughnessFactor": 1.0, "metallicRoughnessTexture": {"index": fab_o}},
+                "normalTexture": {"index": fab_n, "scale": 1.0},
+                "occlusionTexture": {"index": fab_o, "strength": 1.0},
+                "extensions": {"KHR_materials_sheen": {"sheenColorFactor": [0.9, 0.88, 0.85], "sheenRoughnessFactor": 0.4}},
+                "doubleSided": True,
+            }
+        )
+        for piece in build_garments(geom, ring_map, params):
+            uv_g = piece.uv.copy()
+            tangents_g = compute_tangents(piece.positions, piece.normals, uv_g, piece.faces)
+            uv_g[:, 1] = 1.0 - uv_g[:, 1]
+            prim = {
+                "attributes": {
+                    "POSITION": piece.positions.astype(np.float32),
+                    "NORMAL": piece.normals.astype(np.float32),
+                    "TANGENT": tangents_g.astype(np.float32),
+                    "TEXCOORD_0": uv_g.astype(np.float32),
+                },
+                "indices": piece.faces.astype(np.uint32),
+                "material": cloth,
+            }
+            children.append(gltf.add_node(piece.name, mesh=gltf.add_mesh(piece.name, [prim])))
+
     # --- eyes ---
     eye_proxy = load_proxy(makehuman_dir("eyes", "high-poly"), "high-poly")
     eye_rgba = Image.open(makehuman_dir("eyes", "materials") / f"{params.eye_colour}_eye.png").convert("RGBA")
@@ -183,7 +202,6 @@ def build_glb(
     children.append(gltf.add_node("eyes", mesh=gltf.add_mesh("eyes", [eye_prim])))
 
     # --- eyebrows, eyelashes, hair ---
-    hair_size = min(texture_size, 2048)
     hair_colour = HAIR_COLOURS[params.hair_colour]
     if params.eyebrows:
         brow = load_proxy(makehuman_dir("eyebrows", params.eyebrows), params.eyebrows)
@@ -219,22 +237,28 @@ def build_glb(
         pos = fit_proxy(lash, geom.full_vertices_native)
         children.append(gltf.add_node("eyelashes", mesh=gltf.add_mesh("eyelashes", [_proxy_primitive(lash, pos, mat)])))
     if hair and params.hair:
-        hp = load_proxy(makehuman_dir("hair", params.hair), params.hair)
-        texture_file = next(p for p in sorted(hp.directory.glob("*.png")) if "normal" not in p.name and "thumb" not in p.name)
-        tinted = recolour_cards(Image.open(texture_file), hair_colour, hair_size)
-        tex = gltf.add_texture(gltf.add_image(_png(tinted), "image/png", f"hair_{params.hair}"))
+        from . import hair as hair_mod
+        from .hair_cards import build_cards, fibre_atlas
+
+        style = hair_mod.STYLES[params.hair]
+        strands = hair_mod.generate(geom, style)
+        if hair_npz:
+            np.savez_compressed(hair_npz, points=strands.points, radius=strands.radius, clump=strands.clump)
+        cards = build_cards(strands, style, hair_mod.head_frame(geom).centre)
+        atlas = fibre_atlas(style.kind, HAIR_COLOURS[params.hair_colour])
+        tex = gltf.add_texture(gltf.add_image(_png(Image.fromarray(atlas, "RGBA")), "image/png", f"hair_{params.hair}"))
         mat = gltf.add_material(
             {
                 "name": "hair",
-                "pbrMetallicRoughness": {"baseColorTexture": {"index": tex}, "metallicFactor": 0.0, "roughnessFactor": 0.58},
-                "extensions": {"KHR_materials_sheen": {"sheenColorFactor": [0.12, 0.1, 0.09], "sheenRoughnessFactor": 0.5}},
+                "pbrMetallicRoughness": {"baseColorTexture": {"index": tex}, "metallicFactor": 0.0, "roughnessFactor": 0.5},
+                "extensions": {"KHR_materials_sheen": {"sheenColorFactor": [0.16, 0.13, 0.11], "sheenRoughnessFactor": 0.45}},
                 "alphaMode": "MASK",
-                "alphaCutoff": 0.4,
+                "alphaCutoff": 0.45,
                 "doubleSided": True,
             }
         )
-        pos = fit_proxy(hp, geom.full_vertices_native)
-        children.append(gltf.add_node("hair", mesh=gltf.add_mesh("hair", [_proxy_primitive(hp, pos, mat)])))
+        prim = {"attributes": {"POSITION": cards["positions"], "NORMAL": cards["normals"], "TEXCOORD_0": cards["uv"]}, "indices": cards["indices"], "material": mat}
+        children.append(gltf.add_node("hair", mesh=gltf.add_mesh("hair", [prim])))
 
     # --- measurements and rings ---
     measurements = {"height_cm": round(geom.height_cm, 1), **{f"{k}_cm": round(r.circumference_cm, 1) for k, r in ring_map.items()}}

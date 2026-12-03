@@ -5,20 +5,12 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-# Skin tones as 8-bit sRGB base colours for the albedo, light to deep (the exporter converts
-# them to linear light). Each entry is the colour of well-lit, unblemished skin on the forearm. The deep tones are the range
-# seen across Nigerian and wider West African skin; the light tones cover the same scale
-# up to very fair skin.
-SKIN_TONES: dict[str, tuple[int, int, int]] = {
-    "very_light": (236, 196, 176),
-    "light": (222, 172, 143),
-    "light_medium": (205, 150, 114),
-    "medium": (178, 122, 86),
-    "medium_deep": (146, 96, 64),
-    "deep": (108, 68, 46),
-    "very_deep": (78, 49, 34),
-    "ebony": (58, 36, 27),
-}
+from .skin_model import MELANIN, tone_srgb
+
+# Skin tones as 8-bit sRGB base colours for the albedo, light to deep, computed from melanin density (skin_model.py). Each
+# entry is the colour of well-lit, unblemished skin on the forearm. The deep tones are the range seen across Nigerian and
+# wider West African skin; the light tones cover the same scale up to very fair skin.
+SKIN_TONES: dict[str, tuple[int, int, int]] = {name: tone_srgb(name) for name in MELANIN}
 
 HAIR_COLOURS: dict[str, tuple[int, int, int]] = {
     "black": (20, 16, 14),
@@ -60,7 +52,6 @@ class BodyParams:
     eyelashes: str | None = "eyelashes01"
     eye_colour: str = "brown"
     freckles: float = 0.0
-    base_layer: bool = True
     extras: dict[str, Any] = field(default_factory=dict)
 
     def phenotype(self) -> dict[str, float]:

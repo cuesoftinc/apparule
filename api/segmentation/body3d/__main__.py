@@ -38,6 +38,8 @@ def main(argv: list[str] | None = None) -> None:
     export.add_argument("--rings", action="store_true", help="include the measurement-ring overlay")
     export.add_argument("--texture-size", type=int, default=2048)
     export.add_argument("--no-hair", action="store_true")
+    export.add_argument("--no-garments", action="store_true", help="leave the body bare (no underwear meshes)")
+    export.add_argument("--hair-npz", default=None, help="also write the hair strands (for the Cycles renderer) to this .npz")
     args = parser.parse_args(argv)
     try:
         params = resolve_params(args.preset, args.params)
@@ -46,7 +48,9 @@ def main(argv: list[str] | None = None) -> None:
 
     from .export import build_glb
 
-    info = build_glb(params, args.out, height_cm=args.height_cm, texture_size=args.texture_size, rings=args.rings, hair=not args.no_hair)
+    info = build_glb(
+        params, args.out, height_cm=args.height_cm, texture_size=args.texture_size, rings=args.rings, hair=not args.no_hair, garments=not args.no_garments, hair_npz=args.hair_npz
+    )
     print(json.dumps({k: info[k] for k in ("path", "bytes", "measurements", "arm_angle_deg")}, indent=2))
 
 

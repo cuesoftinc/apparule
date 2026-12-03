@@ -16,10 +16,12 @@ import yaml
 from PIL import Image
 from scipy import ndimage
 
+from . import hair as hair_mod
 from .assets import anny_data_dir
 from .body import BodyGeometry, split_uv_vertices, vertex_normals
-from .noise import Noise3D, smoothstep
-from .params import SKIN_TONES, BodyParams
+from .noise import Noise3D, smoothstep, worley
+from .params import HAIR_COLOURS, BodyParams
+from .skin_model import MELANIN, albedo_linear
 from .uvbake import bake_attributes, dilate, triangle_id_map
 
 
@@ -70,7 +72,7 @@ def _landmarks(geom: BodyGeometry) -> dict[str, np.ndarray]:
     return {"eye_centre": eye_centre, "nose": nose}
 
 
-def make_skin_maps(geom: BodyGeometry, size: int = 2048, rings: dict | None = None) -> SkinMaps:
+def make_skin_maps(geom: BodyGeometry, size: int = 2048, ao: np.ndarray | None = None) -> SkinMaps:
     params: BodyParams = geom.params
     body_faces = geom.part == 0
     normals_full = vertex_normals(geom.vertices, geom.faces[body_faces])
@@ -106,19 +108,21 @@ def make_skin_maps(geom: BodyGeometry, size: int = 2048, rings: dict | None = No
     eye_c, nose = marks["eye_centre"], marks["nose"]
     face_scale = max(0.8, (geom.vertices[:, 1].max() - eye_c[1]) / 0.12)
 
-    base_srgb = np.array(SKIN_TONES[params.skin_tone], dtype=np.float32) / 255.0
-    base = srgb_to_linear(base_srgb)
-    luminance = float(base @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32))
-    deep = float(np.clip(1.0 - luminance / 0.45, 0.0, 1.0))
+    m0 = MELANIN[params.skin_tone]
+    deep = float(np.clip(m0 / 2.4, 0.0, 1.0))
+    hair_linear = srgb_to_linear(np.array(HAIR_COLOURS[params.hair_colour], dtype=np.float32) / 255.0)
 
-    # Weights for warm and dark regions.
+    # Where things sit: weights in [0, 1] from landmarks, bones and the Anny segmentation.
     cheek_l = _gauss(pos, np.array([0.036 * face_scale, eye_c[1] - 0.034 * face_scale, nose[2] - 0.03]), 0.026 * face_scale)
     cheek_r = _gauss(pos, np.array([-0.036 * face_scale, eye_c[1] - 0.034 * face_scale, nose[2] - 0.03]), 0.026 * face_scale)
     nose_w = _gauss(pos, nose + np.array([0.0, 0.0, -0.006]), 0.016 * face_scale)
     forehead = _gauss(pos, np.array([0.0, eye_c[1] + 0.055 * face_scale, nose[2] - 0.008]), 0.035 * face_scale)
     chin = _gauss(pos, np.array([0.0, eye_c[1] - 0.105 * face_scale, nose[2] - 0.01]), 0.03 * face_scale)
+    under_eye = sum(_gauss(pos, np.array([s * 0.032 * face_scale, eye_c[1] - 0.020 * face_scale, nose[2] - 0.045]), 0.013 * face_scale) for s in (1.0, -1.0))
     elbows = sum(_gauss(pos, heads[f"lowerarm01.{s}"], 0.045) for s in ("L", "R"))
     knees = sum(_gauss(pos, heads[f"lowerleg01.{s}"], 0.05) for s in ("L", "R"))
+    knuckles = sum(_gauss(pos, heads[f"finger{f}-2.{s}"], 0.0085) for f in range(1, 6) for s in ("L", "R"))
+    knuckles += sum(_gauss(pos, heads[f"toe{f}-2.{s}"], 0.0075) for f in range(2, 6) for s in ("L", "R"))
     hands = (seg["hand.L"] | seg["hand.R"]).astype(np.float32)
     feet = (seg["foot.L"] | seg["foot.R"]).astype(np.float32)
     hands = ndimage.gaussian_filter(hands, 3.0)
@@ -129,55 +133,58 @@ def make_skin_maps(geom: BodyGeometry, size: int = 2048, rings: dict | None = No
     mott = noise.fbm(pos, 5.0, 4)
     mott2 = noise.fbm(pos + 3.3, 18.0, 3)
     hue = noise.fbm(pos + 9.1, 3.0, 2)
-
-    warm = np.array([1.16, 0.80, 0.78], dtype=np.float32) if deep < 0.5 else np.array([1.08, 0.86, 0.84], dtype=np.float32)
-    color = np.broadcast_to(base, pos.shape).copy()
-    color *= (1.0 + 0.17 * (mott - 0.5))[..., None]
-    color *= (1.0 + 0.05 * (mott2 - 0.5))[..., None]
-    color *= 1.0 + (hue - 0.5)[..., None] * np.array([0.05, 0.0, -0.05], dtype=np.float32)
-    redness = np.clip(0.55 * (cheek_l + cheek_r) + 0.55 * nose_w + 0.25 * forehead + 0.3 * chin + 0.7 * ears + 0.3 * (hands + feet), 0.0, 1.0)
-    color = color * (1.0 + redness[..., None] * (warm - 1.0) * (0.55 + 0.25 * (1.0 - deep)))
-    darken = np.clip(elbows + knees, 0, 1) * (0.18 + 0.10 * deep)
-    color *= (1.0 - darken)[..., None]
-    # Lighter palms and soles: the underside of hands and feet faces inward and down.
-    underside = np.clip(-nrm[..., 1] * 1.4 - 0.2, 0.0, 1.0) * feet
-    palm_tone = srgb_to_linear(np.array([0.78, 0.55, 0.45], dtype=np.float32) if deep > 0.3 else np.array([0.93, 0.72, 0.62], dtype=np.float32))
-    color = color * (1 - 0.55 * underside[..., None]) + palm_tone * (0.55 * underside[..., None])
-    # Lips, eyelids, nails, mouth interior.
-    lip_tone = base * np.array([0.95, 0.52, 0.55], dtype=np.float32) if deep > 0.3 else base * np.array([0.95, 0.60, 0.62], dtype=np.float32)
-    lip_tone = lip_tone + 0.012
     lipw = np.clip(lips * 1.25, 0, 1)
-    color = color * (1 - lipw[..., None]) + lip_tone * lipw[..., None]
     lidw = np.clip(eyelids * 0.9, 0, 1)
-    color *= (1.0 - 0.14 * lidw)[..., None] * np.array([1.0, 0.97, 0.98], dtype=np.float32)
-    nail_tone = srgb_to_linear(np.array([0.86, 0.62, 0.58], dtype=np.float32)) * (0.75 + 0.25 * (1 - deep))
-    color = color * (1 - 0.6 * nails[..., None]) + nail_tone * (0.6 * nails[..., None])
-    mouth = np.clip(inside_mouth, 0, 1) + seg["mouth_cavity"].astype(np.float32)
-    mouth = np.clip(ndimage.gaussian_filter(mouth, 1.5), 0, 1)
-    color = color * (1 - mouth[..., None]) + srgb_to_linear(np.array([0.50, 0.17, 0.17], dtype=np.float32))[None, None, :] * mouth[..., None]
-    cavity_eye = ndimage.gaussian_filter((seg["eye_cavity.L"] | seg["eye_cavity.R"]).astype(np.float32), 1.5)
-    color = color * (1 - cavity_eye[..., None]) + srgb_to_linear(np.array([0.45, 0.2, 0.18], dtype=np.float32)) * cavity_eye[..., None]
+    crease = np.clip(cavity * 220.0, 0.0, 1.0)
+    underside = np.clip(-nrm[..., 1] * 1.4 - 0.2, 0.0, 1.0) * (feet + 0.8 * hands)
 
-    # Freckles on fair skin (and a few on medium tones).
+    # Melanin: the chosen tone with blotchy tonal variation, darker joints, creases and under-eyes, lighter palms, soles, lips and nails.
+    melanin = np.full(pos.shape[:2], m0, dtype=np.float32)
+    melanin *= 1.0 + (0.26 - 0.10 * deep) * (mott - 0.5) + 0.06 * (mott2 - 0.5)
+    melanin *= 1.0 + 0.30 * np.clip(elbows + knees, 0, 1) + 0.28 * np.clip(knuckles, 0, 1) + 0.10 * np.clip(under_eye, 0, 1)
+    melanin *= 1.0 + 0.40 * crease
+    melanin *= 1.0 + 0.10 * (hands + feet) * (1.0 - underside)
+    melanin *= 1.0 - 0.62 * underside
+    melanin *= 1.0 - (0.45 - 0.57 * deep) * lipw
+    melanin *= 1.0 + 0.10 * lidw
+    melanin *= 1.0 - 0.65 * nails
     if params.freckles > 0:
         fr = noise.sample(pos + 5.5, 320.0)
         spots = smoothstep(0.72, 0.8, fr) * np.clip(noise.fbm(pos + 1.0, 14.0, 2) * 1.6 - 0.4, 0, 1)
         zone = np.clip(0.9 * (cheek_l + cheek_r) + 0.9 * nose_w + 0.3 * forehead, 0, 1)
         shoulders = np.clip(noise.fbm(pos + 2.0, 6.0, 2) * 1.5 - 0.35, 0, 1) * smoothstep(0.78, 0.9, pos[..., 1] / max(1e-6, geom.vertices[:, 1].max()))
         spot_w = spots * np.clip(zone + 0.5 * shoulders, 0, 1) * params.freckles
-        color *= (1.0 - 0.38 * spot_w)[..., None] * np.array([1.0, 0.96, 0.9], dtype=np.float32)
+        melanin += 0.55 * spot_w
+    # Blood near the surface: cheeks, nose, ears, chin, hands, knuckles, knees and elbows, lips and nail beds.
+    blood = 0.34 * (cheek_l + cheek_r) + 0.38 * nose_w + 0.10 * forehead + 0.14 * chin + 0.55 * ears
+    blood += 0.16 * (hands + feet) + 0.28 * np.clip(knuckles, 0, 1) + 0.14 * np.clip(elbows + knees, 0, 1)
+    blood += 0.95 * lipw + 0.25 * lidw + 0.55 * nails + 0.45 * underside
+    blood *= 1.0 + 0.45 * (hue - 0.5)
+    color = albedo_linear(melanin, blood).astype(np.float32)
+    mouth = np.clip(inside_mouth, 0, 1) + seg["mouth_cavity"].astype(np.float32)
+    mouth = np.clip(ndimage.gaussian_filter(mouth, 1.5), 0, 1)
+    color = color * (1 - mouth[..., None]) + srgb_to_linear(np.array([0.50, 0.17, 0.17], dtype=np.float32))[None, None, :] * mouth[..., None]
+    cavity_eye = ndimage.gaussian_filter((seg["eye_cavity.L"] | seg["eye_cavity.R"]).astype(np.float32), 1.5)
+    color = color * (1 - cavity_eye[..., None]) + srgb_to_linear(np.array([0.45, 0.2, 0.18], dtype=np.float32)) * cavity_eye[..., None]
+    # Short hair shows through as a darker scalp.
+    scalp = hair_mod.scalp_weight(hair_mod.head_frame(geom), pos, soft=0.018) * hair_mod.scalp_show(params.hair)
+    color = color * (1 - scalp[..., None]) + (0.55 * hair_linear + 0.01) * scalp[..., None]
 
     # Cavity (ambient occlusion) in the ORM map; a hint also darkens the albedo in deep creases.
     occl = np.clip(1.0 - 0.9 * np.clip(cavity * 220.0, 0.0, 1.0), 0.35, 1.0)
-    color *= (0.94 + 0.06 * occl)[..., None]
+    if ao is not None:
+        occl = np.clip(occl * 0.35 + ao * 0.65, 0.2, 1.0)
+    color *= (0.96 + 0.04 * occl)[..., None]
 
     # Pores and fine relief as a height field (metres), sampled at world positions.
-    pores_n = noise.fbm(pos, 520.0, 2, 0.5)
-    pores = smoothstep(0.58, 0.72, pores_n)
+    f1, cell_rnd = worley(pos, 0.0013, seed=rng_seed)
+    density = np.clip(0.30 + 0.55 * np.clip(head_region, 0, 1) + 0.5 * (cheek_l + cheek_r + nose_w + 0.6 * forehead + 0.5 * chin) - 0.15 * (hands + feet), 0.15, 1.0)
+    pit = (1.0 - smoothstep(0.10, 0.34, f1)) * (cell_rnd < density) * (0.55 + 0.45 * cell_rnd)
+    pores = pit.astype(np.float32)
     fine = noise.fbm(pos + 4.4, 1300.0, 2, 0.5) - 0.5
     lines = noise.fbm(pos * np.array([1.0, 3.0, 1.0], dtype=np.float32) + 8.8, 110.0, 2) - 0.5
     face_boost = np.clip(head_region, 0, 1)
-    height = (-0.00005 * pores - 0.000012 * fine + 0.00003 * lines) * (0.7 + 0.5 * face_boost)
+    height = (-0.00007 * pores - 0.000012 * fine + 0.00003 * lines) * (0.7 + 0.5 * face_boost)
     height = ndimage.gaussian_filter(height, 0.6)
     gy, gx = np.gradient(height)
     step_x = np.linalg.norm(np.roll(pos, -1, axis=1) - pos, axis=-1)
@@ -201,60 +208,9 @@ def make_skin_maps(geom: BodyGeometry, size: int = 2048, rings: dict | None = No
     rough = np.clip(rough, 0.28, 0.88)
     orm = np.stack([occl, rough, np.zeros_like(rough)], axis=-1)
 
-    fabric = np.zeros(pos.shape[:2], dtype=np.float32)
-    if params.base_layer and rings and "hip" in rings and "chest" in rings:
-        fabric = _base_layer_mask(pos, geom, rings, params)
-        fabric = ndimage.gaussian_filter(fabric, 1.2)
-        weave = noise.sample(pos, 900.0) - 0.5
-        cloth = srgb_to_linear(np.array([0.60, 0.58, 0.57], dtype=np.float32)) * (1.0 + 0.10 * weave)[..., None] * (0.97 + 0.03 * occl)[..., None]
-        color = color * (1 - fabric[..., None]) + cloth * fabric[..., None]
-        rough = rough * (1 - fabric) + 0.86 * fabric
-        occl = occl * (1 - fabric) + (1.0 - 0.25 * (1.0 - occl)) * fabric
-        orm = np.stack([occl, rough, np.zeros_like(rough)], axis=-1)
-        normal_img = _flatten_normal_in_fabric(normal_img, fabric)
-
     albedo = (linear_to_srgb(color) * 255.0 + 0.5).astype(np.uint8)
     orm_img = (np.clip(orm, 0, 1) * 255.0 + 0.5).astype(np.uint8)
     return SkinMaps(albedo=albedo, orm=orm_img, normal=normal_img, coverage=covered)
-
-
-def _flatten_normal_in_fabric(normal_img: np.ndarray, fabric: np.ndarray) -> np.ndarray:
-    flat = np.array([128, 128, 255], dtype=np.float32)
-    out = normal_img.astype(np.float32) * (1 - fabric[..., None]) + flat * fabric[..., None]
-    return out.astype(np.uint8)
-
-
-def _base_layer_mask(pos: np.ndarray, geom: BodyGeometry, rings: dict, params: BodyParams) -> np.ndarray:
-    """Briefs for everyone and a bandeau top for female bodies, painted by world position so the line follows the real surface."""
-    height = float(geom.vertices[:, 1].max())
-    hip, chest = rings["hip"], rings["chest"]
-    from .rings import _crotch_height
-
-    crotch_y = _crotch_height(geom.vertices, geom.faces[geom.part != 1], height)
-    y, x = pos[..., 1], pos[..., 0]
-    torso_half = max(abs(chest.loop[:, 0].max()), abs(chest.loop[:, 0].min())) + 0.012
-    hip_half = max(abs(hip.loop[:, 0].max()), abs(hip.loop[:, 0].min()))
-    edge = 0.0035
-    female = params.gender >= 0.5
-    leg_drop = 0.045 if female else 0.095
-    top = crotch_y + (0.075 if female else 0.09) * height
-    z = pos[..., 2]
-    centre_z = float(geom.bone_heads["pelvis.L"][2])
-    front = smoothstep(-0.01, 0.03, z - centre_z)
-    top = top - 0.03 * front * np.exp(-((x / 0.09) ** 2))
-    bottom = crotch_y - leg_drop + 0.055 * np.exp(-((x / 0.05) ** 2)) + 0.012 * (1 - np.exp(-((x / 0.05) ** 2))) * 0
-    briefs = smoothstep(bottom - edge, bottom + edge, y) * (1 - smoothstep(top - edge, top + edge, y))
-    briefs *= 1 - smoothstep(hip_half + 0.06 - 0.02, hip_half + 0.06, np.abs(x)) * (y > crotch_y + 0.0)
-    mask = briefs
-    if female:
-        c_y = float(chest.loop[:, 1].mean())
-        lo, hi = c_y - 0.058 * height, c_y + 0.040 * height
-        band = smoothstep(lo - edge, lo + edge, y) * (1 - smoothstep(hi - edge, hi + edge, y))
-        lo_curve = lo + 0.014 * front * np.exp(-((x / 0.07) ** 2))
-        band = smoothstep(lo_curve - edge, lo_curve + edge, y) * (1 - smoothstep(hi - edge, hi + edge, y))
-        band *= 1 - smoothstep(torso_half - 0.01, torso_half + 0.004, np.abs(x))
-        mask = np.maximum(mask, band)
-    return np.clip(mask, 0.0, 1.0).astype(np.float32)
 
 
 def _cavity(vertices: np.ndarray, faces: np.ndarray, normals: np.ndarray) -> np.ndarray:
