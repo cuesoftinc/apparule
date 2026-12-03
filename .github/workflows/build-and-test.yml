@@ -23,18 +23,25 @@ jobs:
       pull-requests: read
     outputs:
       mobile: ${{ steps.filter.outputs.mobile }}
+      body3d: ${{ steps.filter.outputs.body3d }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # The mobile jobs read only mobile/ and this workflow.
-      - name: Detect mobile changes
+      # The mobile jobs read only mobile/ and this workflow; the body3d job only the exporter.
+      - name: Detect mobile and body3d changes
         id: filter
         uses: dorny/paths-filter@v4
         with:
           filters: |
             mobile:
               - 'mobile/**'
+              - '.github/workflows/build-and-test.yml'
+            body3d:
+              - 'api/segmentation/body3d/**'
+              - 'api/segmentation/tests_body3d/**'
+              - 'api/segmentation/requirements-body3d.txt'
+              - 'Makefile'
               - '.github/workflows/build-and-test.yml'
 
   common:
@@ -144,6 +151,44 @@ jobs:
 
       - name: Tests (validate against api/common/contract)
         run: pytest
+
+  body3d:
+    name: api/segmentation/body3d · real-Anny export tests
+    needs: changes
+    if: needs.changes.outputs.body3d == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APPARULE_BODY3D_ASSETS: ${{ github.workspace }}/.body3d-assets
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/segmentation/requirements-body3d.txt
+
+      - name: Cache CC0 assets (MakeHuman pack, HDRI)
+        id: assets
+        uses: actions/cache@v6
+        with:
+          path: .body3d-assets
+          key: body3d-assets-${{ hashFiles('api/segmentation/body3d/fetch_assets.py') }}
+
+      # CPU torch wheels; the default index would pull the CUDA build.
+      - name: Install dependencies
+        run: pip install --extra-index-url https://download.pytorch.org/whl/cpu -r api/segmentation/requirements-body3d.txt ruff
+
+      - name: Fetch assets
+        if: steps.assets.outputs.cache-hit != 'true'
+        working-directory: api/segmentation
+        run: python -m body3d.fetch_assets
+
+      - name: Tests, lint and format (no skips)
+        run: make verify-body3d BODY3D_PY=python
 
   commerce:
     name: api/commerce · lint + test

@@ -6,6 +6,9 @@
 !api/common/contract/*.schema.json
 
 api/segmentation/tests
+api/segmentation/tests_body3d
+api/segmentation/body3d
+api/segmentation/requirements-body3d.txt
 api/segmentation/**/__pycache__
 api/segmentation/.pytest_cache
 api/segmentation/.ruff_cache
