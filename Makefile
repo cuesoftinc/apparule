@@ -8,7 +8,7 @@ JOB    ?= captures
 .PHONY: help up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         deps-up ticketkey run-common jobs run-uploads run-segmentation run-commerce run-web run-mobile \
         test-common-short verify verify-common verify-uploads verify-segmentation verify-commerce verify-web \
-        benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train
+        benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -108,11 +108,14 @@ benchmark-synth: ## Generate synthetic Anny subjects: make benchmark-synth OUT=~
 benchmark: ## Score the estimator at exact and typed heights: make benchmark DATA=~/work/apparule-ml/synth/v1 OUT=results [METHOD=anny_fit_v1]
 	cd api/segmentation && $(BENCH_PY) -m benchmark.run $(DATA) $(if $(OUT),--out $(OUT)) $(if $(METHOD),--method $(METHOD))
 
-anny-fit-features: ## Photos to feature arrays for the learned fit: make anny-fit-features DATA=~/work/apparule-ml/synth/train-v1 OUT=~/work/apparule-ml/learned/train.npz
+anny-fit-features: ## Photos to feature arrays for the learned fit: make anny-fit-features DATA=~/work/apparule-ml/synth/train-v2 OUT=~/work/apparule-ml/learned/train-v2.npz
 	cd api/segmentation && $(BENCH_PY) -m anny_fit.dataset $(DATA) $(OUT) --workers $(or $(WORKERS),4)
 
-anny-fit-train: ## Train anny_fit_v1 (weights stay outside the repo): make anny-fit-train TRAIN=~/work/apparule-ml/learned/train.npz OUT=~/work/apparule-ml/models/anny_fit_v1
-	cd api/segmentation && $(BENCH_PY) -m anny_fit.train $(TRAIN) --out $(OUT) --workers $(or $(WORKERS),4) $(ARGS)
+anny-fit-train: ## Train anny_fit_v1 (weights stay outside the repo): make anny-fit-train SETS="--set NAME TRAIN.npz PHOTOS_DIR [--set ...]" OUT=~/work/apparule-ml/models/anny_fit_v1
+	cd api/segmentation && $(BENCH_PY) -m anny_fit.train $(SETS) --out $(OUT) --workers $(or $(WORKERS),4) $(ARGS)
+
+anny-fit-figure: ## Fitted-body outlines over photos: make anny-fit-figure DATA=~/work/apparule-ml/synth/v2-heldout OUT=overlays.png ARGS="--pick 0 11 22 33"
+	cd api/segmentation && $(BENCH_PY) -m anny_fit.figure $(DATA) $(OUT) $(ARGS)
 
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .

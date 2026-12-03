@@ -143,13 +143,3 @@ def to_cm(raw: np.ndarray, height_cm: float) -> np.ndarray:
 N_SCALARS = 6
 VIEW_DIM = 2 * N_LANDMARKS + N_ROWS * EDGES_PER_ROW + 2 * N_ROWS + N_SCALARS
 FEATURE_DIM = 2 * VIEW_DIM + 1
-
-
-def front_arm_abduction_deg(raw: np.ndarray) -> float:
-    """How far the arms stand out from the body's sides on the front photo, in degrees: the shoulder-to-wrist line against the vertical, both arms."""
-    xs, ys = raw[:N_LANDMARKS], raw[N_LANDMARKS : 2 * N_LANDMARKS]
-    angles = []
-    for shoulder, wrist in ((LEFT_SHOULDER, 15), (RIGHT_SHOULDER, 16)):
-        dx, dy = abs(xs[wrist] - xs[shoulder]), ys[wrist] - ys[shoulder]
-        angles.append(np.degrees(np.arctan2(dx, max(dy, 1e-6))))
-    return float(np.clip(np.mean(angles), 0.0, 75.0))

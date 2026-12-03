@@ -19,6 +19,8 @@ from anny_fit.features import raw_features
 from benchmark.fields import ALL_NAMES
 
 PARAMS = ("gender", "age", "muscle", "weight", "height", "proportions", "cupsize", "firmness", "african", "asian", "caucasian")
+# What the learned fit predicts besides the measures: the height is solved from the stature, the third race share is what is left.
+FITTED = ("gender", "age", "muscle", "weight", "proportions", "cupsize", "firmness", "african", "asian")
 PARAM_DEFAULTS = {"cupsize": 0.5, "firmness": 0.5, "african": 1 / 3, "asian": 1 / 3, "caucasian": 1 / 3}
 SEXES = ("women", "men")
 
@@ -40,6 +42,17 @@ class Arrays:
     def load(cls, path: Path) -> "Arrays":
         z = np.load(path, allow_pickle=False)
         return cls([str(i) for i in z["ids"]], z["sex"], z["height_cm"], z["raw"], z["measures"], z["params"], z["arm_deg"])
+
+    def tagged(self, tag: str) -> "Arrays":
+        """The same arrays with every id prefixed `tag/`, so sets drawn with the same folder names can be joined."""
+        return Arrays([f"{tag}/{i}" for i in self.ids], self.sex, self.height_cm, self.raw, self.measures, self.params, self.arm_deg)
+
+    @classmethod
+    def join(cls, parts: list["Arrays"]) -> "Arrays":
+        return cls(
+            [i for p in parts for i in p.ids],
+            *(np.concatenate([getattr(p, f) for p in parts]) for f in ("sex", "height_cm", "raw", "measures", "params", "arm_deg")),
+        )
 
     def __len__(self) -> int:
         return len(self.ids)

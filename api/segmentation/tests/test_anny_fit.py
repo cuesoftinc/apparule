@@ -1,7 +1,7 @@
-"""anny_fit_v1 without torch or anny: the features, the MLP, the model loader, the estimator behind the pipeline and the name registry.
+"""anny_fit_v1 without torch or anny: the features, the MLP, the model loader, its refusals, the estimator behind the pipeline and the name registry.
 
 The trained weights are not in the repository, so the pipeline tests run a stub network that returns fixed values; the real model is
-scored by `make benchmark` (docs/capture-qc.md) and the body by tests_anny/.
+scored by `make benchmark` (docs/capture-qc.md) and the body and the refinement by tests_anny/.
 """
 
 import json
@@ -9,8 +9,10 @@ import json
 import numpy as np
 import pytest
 
+from anny_fit import METHOD
 from anny_fit import features as F
-from anny_fit.fit import FITTED, METHOD, AnnyFit, ModelMissing, reliability
+from anny_fit.dataset import FITTED
+from anny_fit.estimate import LOW_CONFIDENCE, AnnyFit, ModelMissing, capture_agreement, reliability
 from anny_fit.pipeline import AnnyFitPipeline, sex_of
 from anny_fit.regress import MLPEnsemble
 from benchmark.fields import ALL_NAMES, MEN, TEMPLATES, WOMEN
@@ -24,13 +26,16 @@ OUTPUTS = [*ALL_NAMES, *FITTED]
 STUB_VALUE = {n: 40.0 + i for i, n in enumerate(ALL_NAMES)}
 
 
-def stub_model(folder, source=None) -> AnnyFit:
-    """A trained-model folder whose network ignores its input and returns STUB_VALUE (and mid-range shape parameters)."""
+def stub_model(folder, source=None, spread=0.0, limits=True) -> AnnyFit:
+    """A trained-model folder whose network ignores its input and returns STUB_VALUE (and mid-range shape parameters); its two members
+    differ by `spread` cm on every measure."""
     inputs = F.FEATURE_DIM + 1
-    y_mean = np.array([*(STUB_VALUE[n] for n in ALL_NAMES), 0.5, 0.5, 1.0, 0.5, 0.5, 0.5, 0.33, 0.33])
-    net = MLPEnsemble(np.zeros(inputs), np.ones(inputs), y_mean, np.ones(len(OUTPUTS)), [[(np.zeros((inputs, len(OUTPUTS))), np.zeros(len(OUTPUTS)))] for _ in range(2)])
+    y_mean = np.array([*(STUB_VALUE[n] for n in ALL_NAMES), 0.95, 0.5, 0.5, 1.0, 0.5, 0.5, 0.5, 0.33, 0.33])
+    members = [[(np.zeros((inputs, len(OUTPUTS))), np.full(len(OUTPUTS), sign * spread))] for sign in (-1, 1)]
+    net = MLPEnsemble(np.zeros(inputs), np.ones(inputs), y_mean, np.ones(len(OUTPUTS)), members)
     net.save(folder / "net.npz")
-    (folder / "meta.json").write_text(json.dumps({"outputs": OUTPUTS, "source": source or {}}), encoding="utf-8")
+    meta = {"outputs": OUTPUTS, "source": source or {}, **({"confidence_floor": 0.5, "residual_ceiling": 3.0} if limits else {})}
+    (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     return AnnyFit(folder)
 
 
@@ -89,14 +94,6 @@ def test_an_empty_mask_is_refused():
         F.view_features(d.landmarks, np.zeros_like(d.mask), d.width, d.height)
 
 
-def test_the_arm_angle_is_read_from_the_shoulder_to_wrist_line():
-    raw = np.zeros(2 * F.VIEW_DIM)
-    for shoulder, wrist, sign in ((11, 15, 1), (12, 16, -1)):
-        raw[shoulder], raw[F.N_LANDMARKS + shoulder] = sign * 0.1, 0.2
-        raw[wrist], raw[F.N_LANDMARKS + wrist] = sign * 0.1 + sign * 0.1, 0.2 + 0.1  # 0.1 out, 0.1 down: 45 degrees
-    assert F.front_arm_abduction_deg(raw) == pytest.approx(45.0, abs=0.01)
-
-
 # -- the network ----------------------------------------------------------------
 
 
@@ -129,17 +126,37 @@ def test_the_model_folder_comes_from_the_environment(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("sex, template", [("women", WOMEN), ("men", MEN)])
 def test_the_fit_answers_the_sexs_template_with_confidences(fit, sex, template):
-    r = fit.fit(raw_of(), 170.0, sex, mesh=False)
-    assert tuple(r.measures) == template
+    r = fit.fit(raw_of(), 170.0, sex)
+    assert tuple(r.measures) == template and r.refused is None
     assert r.measures == {n: STUB_VALUE[n] for n in template}
     assert set(r.source.values()) == {"direct"} and r.mesh is None
     assert all(c == 1.0 for c in r.confidence.values())  # the stub members agree exactly
 
 
-def test_a_route_that_has_no_tape_falls_back_to_the_direct_value(tmp_path):
+def test_a_route_that_has_no_body_falls_back_to_the_direct_value(tmp_path):
     fit = stub_model(tmp_path, source={n: "mesh" for n in ALL_NAMES})
-    r = fit.fit(raw_of(), 170.0, "women", mesh=False)
+    r = fit.fit(raw_of(), 170.0, "women")
     assert set(r.source.values()) == {"direct"}
+
+
+def test_a_capture_the_members_disagree_on_is_refused_with_no_measures(tmp_path):
+    fit = stub_model(tmp_path, spread=20.0)
+    r = fit.fit(raw_of(), 170.0, "women")
+    assert r.refused == LOW_CONFIDENCE and r.measures == {} and r.agreement < 0.5
+    assert stub_model(tmp_path, spread=0.2).fit(raw_of(), 170.0, "women").refused is None
+
+
+def test_a_model_without_its_refusal_limits_is_not_loaded(tmp_path):
+    with pytest.raises(ModelMissing, match="confidence_floor"):
+        stub_model(tmp_path, limits=False)
+
+
+def test_agreement_is_the_median_reliability_over_the_templates_measures():
+    names = ("waist", "hip", "thigh")
+    assert capture_agreement({n: 0.0 for n in names}, names) == 1.0
+    one_bad = {"waist": 0.0, "hip": 0.0, "thigh": 50.0}
+    assert capture_agreement(one_bad, names) == 1.0  # one measure the members disagree on does not refuse the capture
+    assert capture_agreement({n: 6.0 for n in names}, names) < 0.5
 
 
 def test_reliability_falls_as_the_members_or_the_routes_disagree():
@@ -151,7 +168,7 @@ def test_reliability_falls_as_the_members_or_the_routes_disagree():
 
 
 def test_the_registry_names_both_estimators_and_refuses_others(fit):
-    assert METHODS == ("mediapipe_2d_v2", METHOD)
+    assert METHODS == ("mediapipe_2d_v2", METHOD) == ("mediapipe_2d_v2", "anny_fit_v1")
     assert type(build_pipeline("mediapipe_2d_v2", None, None)) is CapturePipeline
     assert isinstance(build_pipeline(METHOD, None, None, fit=fit, mesh=False), AnnyFitPipeline)
     with pytest.raises(ValueError, match="unknown estimator"):
@@ -172,6 +189,13 @@ async def test_the_learned_pipeline_measures_the_template_through_the_same_qc(st
     assert {m["name"]: m["value_cm"] for m in result["measurements"]} == {n: round(STUB_VALUE[n], 1) for n in WOMEN}
     assert all(0.0 <= m["confidence"] <= 1.0 for m in result["measurements"])
     assert pipe.last_fit is not None and pipe.last_fit.sex == "women"
+
+
+async def test_the_pipeline_fails_a_refused_capture_closed_with_the_retake_code(store, tmp_path):
+    pipe = AnnyFitPipeline(store, FakeAnalyzer(person("front"), person("side")), fit=stub_model(tmp_path, spread=20.0), mesh=False)
+    result = await pipe.run(_ready(store))
+    assert result["status"] == "failed_qc" and result["qc"] == {"code": "no_body", "pose": "front"}
+    assert "measurements" not in result and pipe.last_fit.refused == LOW_CONFIDENCE
 
 
 async def test_the_learned_pipeline_keeps_the_front_pose_when_the_side_fails_qc(store, fit):

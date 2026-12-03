@@ -1,18 +1,21 @@
-"""anny_fit_v1 behind the service's pipeline interface: the same CapturePipeline, with the learned fit answering for the measures.
+"""anny_fit_v1 behind the service's pipeline interface: the same CapturePipeline, with the fit answering for the measures.
 
 Pick it by name with `estimators.build_pipeline("anny_fit_v1")`. QC, the message and the result are the production pipeline's; only the
-estimator behind `_estimator` differs. The fitted body of the last capture is kept in `last_fit`, so a caller that wants the Anny
-parameters and the mesh files can take them (`FitResult.write_body`).
+estimator behind `_estimator` differs. A capture the fit refuses (a photo unlike the training photos, a body that cannot be taped, a poor
+fit) fails QC with `no_body` on the front pose, and the reason is logged and kept in `last_fit.refused`: until the owner rules on a
+dedicated code, the retake guidance is the same. The fitted body of the last capture is kept in `last_fit`, so a caller that wants the
+Anny parameters and the mesh files can take them (`CaptureFit.write_body`).
 """
 
 import numpy as np
 
+from anny_fit import METHOD
+from anny_fit.estimate import AnnyFit, CaptureFit
 from anny_fit.features import raw_features
-from anny_fit.fit import METHOD, AnnyFit, FitResult
 from app.config import Calibration, QCThresholds
 from benchmark.fields import TEMPLATES
 from measurement.estimate import Estimate, Estimator, View
-from pipeline import CapturePipeline
+from pipeline import CapturePipeline, Refusal
 from qc.pose import shoulder_hip_ratio
 
 
@@ -36,7 +39,13 @@ class AnnyFitEstimator:
 
     def __init__(self, front: View, side: View, height_cm: float, sex: str, fit: AnnyFit, cal: Calibration, qc: QCThresholds, mesh: bool = True):
         self.front, self.side, self.qc = front, side, qc
-        self.result: FitResult = fit.fit(raw_features(front.detection, side.detection), height_cm, sex, mesh)
+        obs = None
+        if mesh:
+            from anny_fit.observations import from_detection
+
+            dilate = fit.refine_config.mask_dilate
+            obs = {"front": from_detection(front.detection, dilate), "side": from_detection(side.detection, dilate)}
+        self.result: CaptureFit = fit.fit(raw_features(front.detection, side.detection), height_cm, sex, obs)
         self._legacy = Estimator(front, side, height_cm, cal, qc)  # only for the height check, which is the production one
 
     def supports(self, name: str) -> bool:
@@ -64,9 +73,11 @@ class AnnyFitPipeline(CapturePipeline):
         super().__init__(*args, **kwargs)
         self._fit = fit if fit is not None else AnnyFit()
         self._mesh = mesh
-        self.last_fit: FitResult | None = None
+        self.last_fit: CaptureFit | None = None
 
     def _estimator(self, views: dict[str, View], msg: dict) -> AnnyFitEstimator:
         estimator = AnnyFitEstimator(views["front"], views["side"], float(msg["height_cm"]), sex_of(msg), self._fit, self._cal, self._qc, self._mesh)
-        self.last_fit = estimator.result
+        self.last_fit = result = estimator.result
+        if result.refused:
+            raise Refusal("no_body", "front", f"{METHOD} refused the capture: {result.refused} (agreement {result.agreement:.2f}, residual {result.residual})")
         return estimator

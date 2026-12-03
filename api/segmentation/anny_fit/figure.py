@@ -1,10 +1,12 @@
-"""A contact sheet of the fitted bodies' outlines over the photos, front and side, for a few subjects of a set.
+"""A contact sheet of the fitted bodies' outlines over the photos, front and side, for a few subjects of a set and optionally a photo of a real person.
 
-    python -m anny_fit.figure DATA_DIR OUT.png --pick 0 11 22 33 44 55 [--typed]
+    python -m anny_fit.figure DATA_DIR OUT.png --pick 0 11 22 33 44 55 [--typed] [--photo PATH --photo-height 168]
 
 Each subject is fitted from its two photos and its height only (the truth is read for the caption's errors, never to fit). The outline is the
-fitted body, posed with the arm angle read from the front photo (8 degrees on the side photo), placed on the person's mask by height and
-centre line (anny_fit/overlay.py). The sheet is at most 1400 px wide.
+fitted body, posed with the refined arms and projected through the refined camera of that photo (anny_fit/overlay.py). A capture the fit
+refuses is shown without an outline and says why. `--photo` fits one photo of a real person as both views, as the judge's check did (it has
+no side view, so it is not a valid capture); it is shown only to see what the fit does with a photo unlike the training photos. The sheet is at
+most 1400 px wide.
 """
 
 import argparse
@@ -16,34 +18,48 @@ import numpy as np
 
 from anny_fit import overlay
 from anny_fit.dataset import detect_subject
+from anny_fit.estimate import AnnyFit
 from anny_fit.features import raw_features
-from anny_fit.fit import AnnyFit
+from anny_fit.observations import from_detection
 from benchmark.dataset import load_dataset
 from benchmark.run import height_for
 
 LABEL = ("bust", "chest", "waist", "hip", "thigh", "skirt_length", "trouser_length")
 
 
-def panel(fit: AnnyFit, folder: Path, sex: str, height_cm: float, truth_cm: dict[str, float], analyzer):
-    dets = detect_subject(analyzer, folder)
-    result = fit.fit(raw_features(*dets), height_cm, sex)
-    builder = fit.builder
-    photos = [cv2.imdecode(np.frombuffer((folder / f"{v}.jpg").read_bytes(), np.uint8), cv2.IMREAD_COLOR) for v in ("front", "side")]
+def fit_photos(fit: AnnyFit, dets, sex: str, height_cm: float):
+    dilate = fit.refine_config.mask_dilate
+    obs = {"front": from_detection(dets[0], dilate), "side": from_detection(dets[1], dilate)}
+    return fit.fit(raw_features(*dets), height_cm, sex, obs)
+
+
+def outlines(fit: AnnyFit, result, photos: list[np.ndarray], dets) -> tuple[list[np.ndarray], list[float | None]]:
+    """The photos with the fitted outline drawn on (the photo as it is when the capture was refused), and each view's overlap with the mask."""
+    if result.refinement is None:
+        return photos, [None, None]
     out, ious = [], []
-    for view, photo, det, deg in zip(("front", "side"), photos, dets, (result.arm_deg, overlay.SIDE_ARM_DEG), strict=True):
-        sil = overlay.silhouette(builder.posed(result.params, deg), builder.bodies.faces, view, det.mask)
+    for view, photo, det in zip(("front", "side"), photos, dets, strict=True):
+        size = (photo.shape[1], photo.shape[0])
+        uv, faces = overlay.project_view(fit.model, result.refinement, view, size)
+        sil = overlay.silhouette(uv, faces, size)
         out.append(overlay.draw_outline(photo, sil))
         ious.append(overlay.overlap(sil, det.mask))
-    errors = {n: result.measures[n] - truth_cm[n] for n in LABEL if n in truth_cm and n in result.measures}
-    return out, ious, errors, result
+    return out, ious
+
+
+def read(path: Path) -> np.ndarray:
+    return cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("data", type=Path)
     ap.add_argument("out", type=Path)
-    ap.add_argument("--pick", type=int, nargs="+", required=True, help="positions in the set, 0-based")
+    ap.add_argument("--pick", type=int, nargs="*", default=[], help="positions in the set, 0-based")
     ap.add_argument("--typed", action="store_true", help="fit with the typed height instead of the exact stature")
+    ap.add_argument("--photo", type=Path, default=None, help="a photo of a real person, fitted as both views")
+    ap.add_argument("--photo-height", type=float, default=168.0)
+    ap.add_argument("--photo-sex", default="women", choices=("women", "men"))
     ap.add_argument("--models", type=Path, default=None)
     ap.add_argument("--title", default="SYNTHETIC")
     args = ap.parse_args(argv)
@@ -59,26 +75,47 @@ def main(argv: list[str] | None = None) -> int:
     fit = AnnyFit(args.models)
     _, analyzer = build_pipeline()
     try:
-        picks = [subjects[i] for i in args.pick]
+        panels = []  # (photos, title per view, caption per view)
+        for i in args.pick:
+            s = subjects[i]
+            h = height_for(s, "typed" if args.typed else "exact")
+            dets = detect_subject(analyzer, s.path)
+            result = fit_photos(fit, dets, s.sex, h)
+            photos = [read(s.path / f"{v}.jpg") for v in ("front", "side")]
+            images, ious = outlines(fit, result, photos, dets)
+            errors = {n: result.measures[n] - s.truth_cm[n] for n in LABEL if n in s.truth_cm and n in result.measures}
+            titles = [
+                f"{s.id.replace('subject_', '')}  {s.height_cm:.0f} cm  {v}" + ("" if iou is None else f"  overlap {iou:.2f}")
+                for v, iou in zip(("front", "side"), ious, strict=True)
+            ]
+            shown = list(errors.items())
+            captions = (
+                [f"REFUSED: {result.refused} (agreement {result.agreement:.2f})"] * 2
+                if result.refused
+                else ["  ".join(f"{n} {e:+.1f}" for n, e in shown[:4]), "  ".join(f"{n} {e:+.1f}" for n, e in shown[4:])]
+            )
+            panels.append((images, titles, captions))
+        if args.photo:
+            photo = read(args.photo)
+            det = detect_subject_image(analyzer, photo)
+            result = fit_photos(fit, (det, det), args.photo_sex, args.photo_height)
+            images, ious = outlines(fit, result, [photo, photo], (det, det))
+            caption = f"REFUSED: {result.refused} (agreement {result.agreement:.2f}, floor {fit.meta['confidence_floor']:.2f})" if result.refused else "measured (not refused)"
+            panels.append((images, [f"REAL PHOTO (demo) as front, {args.photo_height:.0f} cm typed", "the same photo as side"], [caption, "no side view exists"]))
+
         cols = 4
-        rows = int(np.ceil(len(picks) * 2 / cols))
+        rows = int(np.ceil(len(panels) * 2 / cols))
         fig, axes = plt.subplots(rows, cols, figsize=(13.6, rows * 5.05), dpi=100)
         axes = np.atleast_2d(axes)
-        for k, s in enumerate(picks):
-            h = height_for(s, "typed" if args.typed else "exact")
-            images, ious, errors, _ = panel(fit, s.path, s.sex, h, s.truth_cm, analyzer)
-            for v, (img, iou) in enumerate(zip(images, ious, strict=True)):
+        for k, (images, titles, captions) in enumerate(panels):
+            for v in range(2):
                 ax = axes[(2 * k + v) // cols, (2 * k + v) % cols]
-                ax.imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+                ax.imshow(cv2.cvtColor(images[v], cv2.COLOR_BGR2RGB))
                 ax.set_xticks([])
                 ax.set_yticks([])
-                title = f"{s.id.replace('subject_', '')}  {s.height_cm:.0f} cm  {('front', 'side')[v]}  overlap {iou:.2f}"
-                ax.set_title(title, fontsize=8)
-                if v == 0:
-                    ax.set_xlabel("  ".join(f"{n} {e:+.1f}" for n, e in list(errors.items())[:4]), fontsize=7)
-                else:
-                    ax.set_xlabel("  ".join(f"{n} {e:+.1f}" for n, e in list(errors.items())[4:]), fontsize=7)
-        for ax in axes.ravel()[len(picks) * 2 :]:
+                ax.set_title(titles[v], fontsize=8)
+                ax.set_xlabel(captions[v], fontsize=7)
+        for ax in axes.ravel()[len(panels) * 2 :]:
             ax.axis("off")
         fig.suptitle(f"{args.title}: the fitted Anny body (green) over each photo; errors in cm, estimate minus tape", fontsize=10)
         fig.tight_layout(rect=(0, 0, 1, 0.98))
@@ -88,6 +125,13 @@ def main(argv: list[str] | None = None) -> int:
         analyzer.close()
     print(f"wrote {args.out}", file=sys.stderr)
     return 0
+
+
+def detect_subject_image(analyzer, image: np.ndarray):
+    det = analyzer.analyze(image)
+    if det.people == 0 or det.mask is None or not det.mask.any():
+        raise SystemExit("no person in the photo")
+    return det
 
 
 if __name__ == "__main__":

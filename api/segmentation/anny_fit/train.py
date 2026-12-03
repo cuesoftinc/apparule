@@ -1,10 +1,13 @@
-"""Trains anny_fit_v1 on synthetic Anny captures and writes the models folder (net.npz, meta.json) that anny_fit.fit loads.
+"""Trains anny_fit_v1 on synthetic Anny captures and writes the models folder (net.npz, meta.json) that anny_fit.estimate loads.
 
-    python -m anny_fit.train TRAIN.npz --out ~/work/apparule-ml/models/anny_fit_v1 [--members 5] [--epochs 120] [--workers 4]
+    python -m anny_fit.train --set NAME TRAIN.npz PHOTOS_DIR [--set ...] --out ~/work/apparule-ml/models/anny_fit_v1 [--members 5] [--epochs 100]
 
-TRAIN.npz is `python -m anny_fit.dataset` on a training set (benchmark.synth.generate --profile train, a seed range that no benchmark set
-uses). A tenth of it is held out: it picks, per measure, whether the direct prediction, the tape on the fitted body or their mean is
-used, and it is where the model is scored while it is built. The benchmark sets (v1 and the held-out set) are never read here.
+Each TRAIN.npz is `python -m anny_fit.dataset` on a training set (benchmark.synth.generate --profile train, a seed range that no benchmark set
+uses), PHOTOS_DIR the folder it came from. Every training capture is shown at its exact stature and at two typed heights (the stature off by up
+to 2 cm, rounded to a cm or an inch), so the lengths do not lean on an exact stature. A tenth of the captures is held out: scored with typed
+heights, it picks per measure whether the direct prediction, the tape on the refined body or their mean is used, and it sets the two refusal
+limits (the ensemble agreement a capture must reach, and the residual the posed body may leave). The benchmark sets (v1, the held-out set and the
+arm sets) are never read here.
 """
 
 import argparse
@@ -16,17 +19,31 @@ from pathlib import Path
 
 import numpy as np
 
+from anny_fit import METHOD
 from anny_fit import evaluate as ev
-from anny_fit.dataset import Arrays
-from anny_fit.fit import FITTED, METHOD
+from anny_fit.dataset import FITTED, SEXES, Arrays
+from anny_fit.estimate import capture_agreement
 from anny_fit.regress import train_mlp
-from benchmark.fields import ALL_NAMES, target_cm
+from benchmark.fields import ALL_NAMES, TEMPLATES, target_cm
+
+AGREEMENT_PERCENTILE = 1.0  # the confidence floor is the held-out captures' 1st percentile of ensemble agreement
+RESIDUAL_PERCENTILE = 99.0
 
 
 def split(arrays: Arrays, val_fraction: float, seed: int) -> tuple[Arrays, Arrays]:
     order = np.random.default_rng(seed).permutation(len(arrays))
     n_val = max(1, int(round(val_fraction * len(arrays))))
     return arrays.take(np.sort(order[n_val:])), arrays.take(np.sort(order[:n_val]))
+
+
+def augmented(arrays: Arrays, typed_draws: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
+    """Network inputs and targets: every capture at its exact stature, then at `typed_draws` typed heights."""
+    rng = np.random.default_rng(seed)
+    xs, ys = [ev.model_input(arrays)], [ev.targets(arrays)]
+    for _ in range(typed_draws):
+        xs.append(ev.model_input(arrays, ev.typed_heights(arrays.height_cm, rng)))
+        ys.append(ev.targets(arrays))
+    return np.concatenate(xs), np.concatenate(ys)
 
 
 def choose_sources(direct: np.ndarray, mesh: np.ndarray, truth: np.ndarray) -> tuple[dict[str, str], dict[str, dict[str, float]]]:
@@ -48,46 +65,63 @@ def choose_sources(direct: np.ndarray, mesh: np.ndarray, truth: np.ndarray) -> t
     return sources, scores
 
 
+def agreements(spread: np.ndarray, sexes: np.ndarray) -> np.ndarray:
+    """Each capture's ensemble agreement over its sex's template (estimate.capture_agreement)."""
+    return np.array([capture_agreement(dict(zip(ALL_NAMES, row, strict=True)), TEMPLATES[SEXES[int(s)]]) for row, s in zip(spread, sexes, strict=True)])
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("train", type=Path)
+    ap.add_argument("--set", nargs=3, action="append", metavar=("NAME", "TRAIN_NPZ", "PHOTOS_DIR"), required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--members", type=int, default=5)
-    ap.add_argument("--epochs", type=int, default=120)
+    ap.add_argument("--epochs", type=int, default=100)
+    ap.add_argument("--typed-draws", type=int, default=2, help="typed-height copies of every training capture, besides the exact one")
     ap.add_argument("--hidden", type=int, nargs="+", default=[384, 384])
     ap.add_argument("--val-fraction", type=float, default=0.1)
-    ap.add_argument("--mesh-val", type=int, default=150, help="held-out captures whose fitted body is taped, to choose the routes")
+    ap.add_argument("--mesh-val", type=int, default=200, help="held-out captures whose fitted body is refined and taped, to choose the routes")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args(argv)
 
-    arrays = Arrays.load(args.train)
+    photos = {name: Path(folder) for name, _, folder in args.set}
+    arrays = Arrays.join([Arrays.load(Path(npz)).tagged(name) for name, npz, _ in args.set])
     train, val = split(arrays, args.val_fraction, args.seed)
-    print(f"{len(train)} training and {len(val)} held-out captures, {arrays.raw.shape[1]} raw features", file=sys.stderr)
+    x, y = augmented(train, args.typed_draws, args.seed)
+    print(f"{len(train)} training captures ({len(x)} rows with typed heights) and {len(val)} held-out captures, {arrays.raw.shape[1]} raw features", file=sys.stderr)
 
+    val_heights = ev.typed_heights(val.height_cm, np.random.default_rng(args.seed + 1))
     started = time.perf_counter()
     net = train_mlp(
-        ev.model_input(train),
-        ev.targets(train),
+        x,
+        y,
         hidden=tuple(args.hidden),
         members=args.members,
         epochs=args.epochs,
         seed=args.seed,
         log=lambda m: print(m, file=sys.stderr, flush=True),
-        val=(ev.model_input(val), ev.targets(val)),
+        val=(ev.model_input(val, val_heights), ev.targets(val)),
     )
     train_seconds = time.perf_counter() - started
     print(f"trained in {train_seconds:.0f} s", file=sys.stderr)
 
-    pred = ev.predict(net, val)
-    direct_table = ev.mae_table(pred.direct, val.measures)
+    pred_exact, pred = ev.predict(net, val), ev.predict(net, val, val_heights)
+    direct_exact = ev.mae_table(pred_exact.direct, val.measures)
+    direct_typed = ev.mae_table(pred.direct, val.measures)
 
-    sub = val.take(np.arange(min(args.mesh_val, len(val))))
+    n_mesh = min(args.mesh_val, len(val))
     mesh_started = time.perf_counter()
-    mesh = ev.mesh_measures(sub, pred.params[: len(sub)], workers=args.workers)
-    mesh_seconds = (time.perf_counter() - mesh_started) / len(sub)
-    sources, scores = choose_sources(pred.direct[: len(sub)], mesh, sub.measures)
-    print(f"tape route {mesh_seconds:.1f} s per capture (pool of {args.workers}); {int(np.isnan(mesh).all(axis=1).sum())} bodies could not be taped", file=sys.stderr)
+    folders = [photos[i.split("/", 1)[0]] / i.split("/", 1)[1] for i in val.ids[:n_mesh]]
+    mesh, residual = ev.mesh_measures(folders, val.sex[:n_mesh], pred.params[:n_mesh], val_heights[:n_mesh], workers=args.workers)
+    mesh_seconds = (time.perf_counter() - mesh_started) / n_mesh
+    sources, scores = choose_sources(pred.direct[:n_mesh], mesh, val.measures[:n_mesh])
+    unreadable = int(np.isnan(mesh).all(axis=1).sum())
+    print(f"refine and tape {mesh_seconds:.1f} s per capture (pool of {args.workers}); {unreadable} bodies could not be taped", file=sys.stderr)
+
+    agree = agreements(pred.spread, val.sex)
+    floor = float(np.percentile(agree, AGREEMENT_PERCENTILE))
+    ceiling = float(np.nanpercentile(residual, RESIDUAL_PERCENTILE))
+    print(f"ensemble agreement on held-out captures: min {agree.min():.3f}, floor (1st percentile) {floor:.3f}; residual ceiling {ceiling:.4f}", file=sys.stderr)
 
     args.out.mkdir(parents=True, exist_ok=True)
     net.save(args.out / "net.npz")
@@ -96,25 +130,43 @@ def main(argv: list[str] | None = None) -> int:
         "label": "SYNTHETIC: trained on Anny captures only",
         "outputs": [*ALL_NAMES, *FITTED],
         "source": sources,
-        "heldout_mae_cm": {n: {"direct": round(direct_table[n][0], 3), **{k: round(v, 3) for k, v in scores.get(n, {}).items() if k != "direct"}} for n in direct_table},
+        "confidence_floor": round(floor, 4),
+        "residual_ceiling": round(ceiling, 5),
+        "refusal_limits": {
+            "agreement_percentile": AGREEMENT_PERCENTILE,
+            "residual_percentile": RESIDUAL_PERCENTILE,
+            "heldout_agreement_min": round(float(agree.min()), 4),
+            "heldout_agreement_median": round(float(np.median(agree)), 4),
+        },
+        "heldout_mae_cm": {
+            n: {
+                "direct_exact": round(direct_exact[n][0], 3),
+                "direct_typed": round(direct_typed[n][0], 3),
+                **{k: round(v, 3) for k, v in scores.get(n, {}).items() if k != "direct"},
+            }
+            for n in direct_typed
+        },
         "train": {
-            "file": args.train.name,
+            "sets": {name: {"file": Path(npz).name, "photos": str(photos[name])} for name, npz, _ in args.set},
             "captures": len(train),
+            "rows": len(x),
+            "typed_draws": args.typed_draws,
             "heldout": len(val),
-            "tape_route_scored": len(sub),
+            "tape_route_scored": n_mesh,
             "members": args.members,
             "epochs": args.epochs,
             "hidden": args.hidden,
             "seconds": round(train_seconds, 1),
-            "tape_seconds_per_capture": round(mesh_seconds, 2),
+            "refine_tape_seconds_per_capture": round(mesh_seconds, 2),
             "python": platform.python_version(),
         },
     }
     (args.out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     for n in ALL_NAMES:
-        if n in direct_table:
+        if n in direct_typed:
             print(
-                f"  {n:24s} direct {direct_table[n][0]:5.2f}  chosen {sources[n]:6s} {scores.get(n, {}).get(sources[n], float('nan')):5.2f}  target {target_cm(n)}", file=sys.stderr
+                f"  {n:24s} direct typed {direct_typed[n][0]:5.2f}  chosen {sources[n]:6s} {scores.get(n, {}).get(sources[n], float('nan')):5.2f}  target {target_cm(n)}",
+                file=sys.stderr,
             )
     return 0
 

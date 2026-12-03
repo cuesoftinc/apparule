@@ -23,6 +23,14 @@ METHOD = "mediapipe_2d_v2"
 POSES = ("front", "side")
 
 
+class Refusal(Exception):
+    """An estimator that will not answer for a capture it cannot read: the capture fails QC on `code` and `pose`, and `reason` is for the log."""
+
+    def __init__(self, code: str, pose: str, reason: str):
+        super().__init__(reason)
+        self.code, self.pose, self.reason = code, pose, reason
+
+
 class CapturePipeline:
     method = METHOD
 
@@ -102,7 +110,11 @@ class CapturePipeline:
             code, pose = first_failure
             return {"status": "failed_qc", "poses": verdicts, "qc": {"code": code, "pose": pose}}
 
-        estimator = self._estimator(views, msg)
+        try:
+            estimator = self._estimator(views, msg)
+        except Refusal as e:
+            log.warning("capture refused", extra={"step": "estimate", "reason": e.reason, "method": self.method})
+            return {"status": "failed_qc", "poses": verdicts, "qc": {"code": e.code, "pose": e.pose}}
         measurements = []
         for spec in msg["measures"]:
             name = spec["name"]

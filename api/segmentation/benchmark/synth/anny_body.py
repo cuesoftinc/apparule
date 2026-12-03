@@ -48,8 +48,8 @@ class Body:
 
 
 class AnnyBodies:
-    def __init__(self, phenotypes: str = "default") -> None:
-        self.model = anny.Anny(topology="anny", phenotypes=phenotypes, local_changes="none", extrapolate_phenotypes=True).to(dtype=torch.float32)
+    def __init__(self, phenotypes: str = "default", local_changes: str = "none") -> None:
+        self.model = anny.Anny(topology="anny", phenotypes=phenotypes, local_changes=local_changes, extrapolate_phenotypes=True).to(dtype=torch.float32)
         self.faces = self.model.faces.numpy().astype(np.int64)
         self.labels = list(self.model.bone_labels)
         self.region = self._regions()
