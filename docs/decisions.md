@@ -149,10 +149,11 @@ photos are skipped. A refusal is a plain reason, never a silent drop; an
 Review**, once, within 7 days, and staff approve or dismiss it in the existing
 moderation queue. The gate fails closed (a slow or absent gate is a 503, never
 an allow). It is a separate Python service (`api/moderation`) with the model
-behind one seam, so the model is chosen and calibrated separately.
+behind one seam; the model is SigLIP2 with Falconsai and SigLIP2 safety
+checks, calibrated on a held-out set ([flows/upload-gate.md §7](flows/upload-gate.md#7-the-model)).
 [flows/upload-gate.md](flows/upload-gate.md)
 
-☑ Ratified as ruling C25
+☑ Ratified as ruling C25 (3 Dec 2026)
 
 ## System design (S-1 … S-15)
 

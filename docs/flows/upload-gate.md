@@ -19,6 +19,9 @@
 | The two measurement photos of a capture | none | skipped, never sent to the gate |
 
 A batch is judged by its worst file (unsafe, then not fashion, then unsure).
+An image's size is read from its header and one over `IMAGE_MAX_PIXELS` (50 Mpx,
+what the gateway re-encodes under) is refused before any pixel is decoded:
+`413 file_too_large` with `details.max_pixels`.
 
 ## 2. Outcomes
 
@@ -125,8 +128,9 @@ says is believed:
 | The container accounts for every byte (MP4 boxes tile the file, the data ends where the container says; AVI RIFF size equals the file) | `422 undecodable_image` |
 | Length is the span of presentation timestamps; timestamps increase and spacing stays within `VIDEO_FPS_JITTER` of the median (no variable frame rate) | `422 undecodable_image` |
 | Longer than `VIDEO_MAX_SECONDS` | `422 video_too_long` |
-| A frame over `VIDEO_MAX_PIXELS`, more than `VIDEO_MAX_DECODED_PIXELS` decoded in total, or decoding past `VIDEO_DECODE_SECONDS` | `422 video_too_large` (`details.reason`) |
-| Sampled by time in the same single pass at `VIDEO_SAMPLE_FPS`, at most `VIDEO_MAX_FRAMES` frames | n/a |
+| A frame over `VIDEO_MAX_PIXELS` in the header, more than `VIDEO_MAX_DECODED_PIXELS` (6 Gpx: the longest clip the gateway makes, 120 s at 30 fps and 1280 x 1280) decoded in total, or decoding past `VIDEO_DECODE_SECONDS` | `422 video_too_large` (`details.reason`) |
+| A picture size in the stream's own parameter sets past twice `VIDEO_MAX_PIXELS` (the header can say less): the decoder refuses it before it allocates the frame; the child may use no more than `VIDEO_DECODE_MEMORY_BYTES` of address space (Linux) | `422 undecodable_image` |
+| Sampled by time in the same single pass at `VIDEO_SAMPLE_FPS`, at most `VIDEO_MAX_FRAMES` frames, the grid starting at a random point for every clip; plus up to a third as many frames again at the biggest cuts in the picture, scored for safety only (a frame that flashes among others is found, and which frames are scored cannot be known in advance) | n/a |
 
 Before that, `api/uploads` re-encodes MKV and WebM to MP4 with ffmpeg run
 confined: the container is chosen from the magic bytes (MP4/MOV, Matroska/WebM
@@ -164,9 +168,14 @@ them means re-calibrating. A frame with any safety signal over its threshold
 (each at 0.3 % false positives on the tuning images) is `refused_unsafe`.
 
 Calibration was measured on a held-out test split of licence-recorded images
-(218 fashion, 172 not fashion, 31 lawful unsafe proxies): AUC 0.990; 92.7 % of
-fashion allowed and none cleared; 1.7 % of non-fashion allowed; the rest go to
-**Ask for Review** (unsure). The evidence, the open gaps (a test set too small
+(218 fashion, 172 not fashion, 31 lawful unsafe proxies): AUC 0.990. On the
+fashion score alone 202 of 218 fashion photos (92.7 %) pass and 3 of 172
+non-fashion (1.7 %). Through the whole gate, safety checks included, 198 of 218
+fashion photos (90.8 %) are allowed: 4 (1.8 %) carry a safety flag and are
+`refused_unsafe`, with no appeal (section 2); the other 16 are refused as unsure
+(**Ask for Review**) or as not fashion. Holding a flagged fashion photo for
+staff instead is not built: it needs its own outcome, an appeal path and queue
+handling, and is the owner's decision. The evidence, the open gaps (a test set too small
 to prove "under 1 % of fashion refused", thin Nigerian coverage, no lawful
 photographic nudity set) and the per-category table are in the model review.
 Re-tune the thresholds on the first labelled Apparule uploads.

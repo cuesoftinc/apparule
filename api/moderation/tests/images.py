@@ -90,6 +90,23 @@ def mp4_at(times_ms: list[int], audio: bool = False) -> bytes:
     return data
 
 
+def h264_lie(header: str, inband: str) -> bytes:
+    """A two-frame H.264 MP4 whose header says `header` (WxH) and whose second
+    frame carries parameter sets for `inband`, written by tests/make_h264_lie.py."""
+    here = Path(__file__).with_name("make_h264_lie.py")
+    with tempfile.TemporaryDirectory() as work:
+        path = Path(work) / "clip.mp4"
+        subprocess.run([sys.executable, str(here), str(path), header, inband], check=True, capture_output=True)
+        return path.read_bytes()
+
+
+def png_claiming(width: int, height: int) -> bytes:
+    """A real small PNG whose header says it is `width` x `height`."""
+    out = bytearray(image("fashion", ".png"))
+    struct.pack_into(">II", out, 16, width, height)
+    return bytes(out)
+
+
 def pad_mdat(data: bytes, extra: int) -> bytes:
     """An MP4 whose media data box holds `extra` bytes after its last frame."""
     at = data.index(b"mdat") - 4

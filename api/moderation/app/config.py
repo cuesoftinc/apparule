@@ -42,16 +42,24 @@ class Settings(BaseSettings):
 
     max_items: int = 10
     max_image_bytes: int = 12 * 1024 * 1024
+    # An image is refused before decoding when its header says it is wider x
+    # taller than this (the same bound api/uploads re-encodes under).
+    image_max_pixels: int = 50_000_000
     max_video_bytes: int = 100 * 1024 * 1024
     video_max_frames: int = 12
     video_sample_fps: float = 1.0
     video_max_seconds: int = 120
     # A clip is refused before decoding when a frame is over video_max_pixels
-    # (width x height), and while decoding when the frames so far hold more
-    # than video_max_decoded_pixels or decoding runs past video_decode_seconds.
+    # (width x height), by the decoder when a picture size in the stream is far
+    # over it, and while decoding when the frames so far hold more than
+    # video_max_decoded_pixels or decoding runs past video_decode_seconds. The
+    # decoding child may use no more than video_decode_memory_bytes of address
+    # space (0: no cap). The decoded budget is the worst clip api/uploads
+    # produces: 120 s x 30 fps x 1280 x 1280.
     video_max_pixels: int = 1920 * 1080
-    video_max_decoded_pixels: int = 4_000_000_000
+    video_max_decoded_pixels: int = 6_000_000_000
     video_decode_seconds: float = 30.0
+    video_decode_memory_bytes: int = 1536 * 1024 * 1024
     # How far a frame's spacing may stray from the clip's median spacing
     # (0.2 is 20 %); a variable frame rate beyond it is refused.
     video_fps_jitter: float = 0.2
@@ -83,8 +91,10 @@ class Settings(BaseSettings):
             raise ValueError("MODEL_THREADS must be positive")
         if self.video_max_frames < 1 or self.video_sample_fps <= 0 or self.classify_concurrency < 1:
             raise ValueError("VIDEO_MAX_FRAMES, VIDEO_SAMPLE_FPS and CLASSIFY_CONCURRENCY must be positive")
-        if self.video_max_pixels < 1 or self.video_max_decoded_pixels < 1 or self.video_decode_seconds <= 0:
-            raise ValueError("VIDEO_MAX_PIXELS, VIDEO_MAX_DECODED_PIXELS and VIDEO_DECODE_SECONDS must be positive")
+        if self.video_max_pixels < 1 or self.video_max_decoded_pixels < 1 or self.video_decode_seconds <= 0 or self.image_max_pixels < 1:
+            raise ValueError("IMAGE_MAX_PIXELS, VIDEO_MAX_PIXELS, VIDEO_MAX_DECODED_PIXELS and VIDEO_DECODE_SECONDS must be positive")
+        if self.video_decode_memory_bytes < 0:
+            raise ValueError("VIDEO_DECODE_MEMORY_BYTES must not be negative (0 is no cap)")
         if not 0 <= self.video_fps_jitter < 1:
             raise ValueError("VIDEO_FPS_JITTER must be within 0 to 1")
         return self
@@ -103,12 +113,14 @@ class Policy:
     fashion_allow_min: float
     fashion_refuse_max: float
     unsafe_refuse_min: float
+    image_max_pixels: int
     video_max_frames: int
     video_sample_fps: float
     video_max_seconds: int
     video_max_pixels: int
     video_max_decoded_pixels: int
     video_decode_seconds: float
+    video_decode_memory_bytes: int
     video_fps_jitter: float
 
     @property
@@ -122,12 +134,14 @@ def policy_of(settings: Settings) -> Policy:
         fashion_allow_min=settings.fashion_allow_min,
         fashion_refuse_max=settings.fashion_refuse_max,
         unsafe_refuse_min=settings.unsafe_refuse_min,
+        image_max_pixels=settings.image_max_pixels,
         video_max_frames=settings.video_max_frames,
         video_sample_fps=settings.video_sample_fps,
         video_max_seconds=settings.video_max_seconds,
         video_max_pixels=settings.video_max_pixels,
         video_max_decoded_pixels=settings.video_max_decoded_pixels,
         video_decode_seconds=settings.video_decode_seconds,
+        video_decode_memory_bytes=settings.video_decode_memory_bytes,
         video_fps_jitter=settings.video_fps_jitter,
     )
 

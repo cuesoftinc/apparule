@@ -54,13 +54,15 @@ def frame_fashion(frame: FrameScores, policy: Policy) -> str:
     return "unsure"
 
 
-def judge_item(index: int, media: str, frames: Sequence[FrameScores], checks: tuple[str, ...], policy: Policy) -> ItemResult:
+def judge_item(index: int, media: str, frames: Sequence[FrameScores], checks: tuple[str, ...], policy: Policy, cuts: int = 0) -> ItemResult:
     """Any unsafe frame refuses the item. For fashion, a strict majority of
     clearly-not-fashion frames refuses it, a strict majority of fashion frames
-    allows it, and anything between is unsure."""
-    n = len(frames)
+    allows it, and anything between is unsure. The last `cuts` frames are
+    safety-only: they are not counted, voted or averaged for fashion."""
     unsafe_scores = {name: max(f.unsafe[name] for f in frames) for name in UNSAFE_CATEGORIES}
-    fashion_score = round(sum(f.fashion for f in frames) / n, 4) if "fashion" in checks else None
+    sampled = frames[: len(frames) - cuts]
+    n = len(sampled)
+    fashion_score = round(sum(f.fashion for f in sampled) / n, 4) if "fashion" in checks else None
 
     def result(outcome: str, category: str | None = None) -> ItemResult:
         return ItemResult(index, media, n, outcome, fashion_score, unsafe_scores, category)
@@ -70,7 +72,7 @@ def judge_item(index: int, media: str, frames: Sequence[FrameScores], checks: tu
         return result(UNSAFE, max(set(hits), key=lambda c: unsafe_scores[c]))
     if "fashion" not in checks:
         return result(ALLOWED)
-    votes = [frame_fashion(f, policy) for f in frames]
+    votes = [frame_fashion(f, policy) for f in sampled]
     if votes.count("not_fashion") * 2 > n:
         return result(NOT_FASHION)
     if votes.count("fashion") * 2 > n:

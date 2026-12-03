@@ -1,16 +1,20 @@
 """Video decoding fails closed: nothing a header says is believed, and a clip is judged whole or not at all."""
 
 import struct
+import subprocess
 import sys
 import time
+from pathlib import Path
 
+import cv2
+import numpy as np
 import pytest
 
 from app.config import Settings, policy_of
 from classifier.fake import FakeClassifier
 from gate import decode_worker, media
 from gate.service import Gate, GateError
-from tests.images import claim, image, mp4, mp4_at, pad_mdat, video
+from tests.images import claim, h264_lie, image, mp4, mp4_at, pad_mdat, png_claiming, video
 
 
 def gate_for(**overrides) -> Gate:
@@ -31,6 +35,11 @@ def undecodable(clip: bytes, **overrides) -> None:
 
 def decode(clip: bytes, **overrides) -> media.Frames:
     return media.decode_video(clip, policy_of(Settings(**overrides)))
+
+
+def by_time(found: media.Frames) -> list:
+    """The frames sampled by time: the cuts come after them and are extra."""
+    return found.frames[: len(found.frames) - found.cuts]
 
 
 # 10 s at 10 fps; unsafe only in the second half.
@@ -123,14 +132,13 @@ CONSTANT = list(range(0, 3000, 100))  # 30 frames at 10 fps
 
 
 def test_a_constant_rate_mp4_with_timestamps_decodes():
-    frames = decode(mp4_at(CONSTANT)).frames
-    assert len(frames) == 3
+    assert len(by_time(decode(mp4_at(CONSTANT)))) == 3
 
 
 def test_the_length_is_the_span_of_the_timestamps():
     clip = mp4_at(list(range(0, 13_000, 1000)))  # 13 frames, 1 per second: 13 s
     assert refused(clip, video_max_seconds=10).code == "video_too_long"
-    assert len(decode(clip, video_max_seconds=13).frames) == 12  # one per second, capped at the frame cap
+    assert len(by_time(decode(clip, video_max_seconds=13))) == 12  # one per second, capped at the frame cap
 
 
 def test_a_variable_frame_rate_is_refused():
@@ -143,7 +151,7 @@ def test_a_variable_frame_rate_is_refused():
 
 def test_a_small_wobble_in_frame_spacing_is_allowed():
     wobble = [0, 100, 205, 300, 395, 500, 604, 700, 795, 900]  # within 20 % of 100 ms
-    assert len(decode(mp4_at(wobble)).frames) == 1  # 1 s long: one sample
+    assert len(by_time(decode(mp4_at(wobble)))) == 1  # 1 s long: one sample
     assert refused(mp4_at(wobble), video_fps_jitter=0.01).code == "undecodable_image"
 
 
@@ -238,7 +246,7 @@ def test_total_decoded_pixels_are_capped():
     with pytest.raises(media.VideoTooLarge) as caught:
         decode(HIDDEN_MP4, video_max_decoded_pixels=96 * 64 * 9)
     assert caught.value.reason == "decoded_pixels"
-    assert len(decode(HIDDEN_MP4, video_max_decoded_pixels=96 * 64 * 100).frames) == 10
+    assert len(by_time(decode(HIDDEN_MP4, video_max_decoded_pixels=96 * 64 * 100))) == 10
 
 
 def test_decoding_runs_under_a_wall_clock_deadline_and_the_child_is_killed(monkeypatch, tmp_path):
@@ -307,7 +315,8 @@ def test_ffmpeg_may_open_only_local_files_and_stops_at_the_first_error():
     assert options["protocol_whitelist"] == "file"  # no http, tcp, hls, concat or crypto
     assert options["enable_drefs"] == "0"  # no external data references in the container
     assert options["err_detect"] == "explode"
-    assert options["max_pixels"] == "4000"
+    assert "max_pixels" not in options  # a format option cannot carry it: the decoder does
+    assert decode_worker.codec_options({"max_pixels": 1000}) == {"max_pixels": "2000"}
 
 
 def test_heif_stills_are_not_videos():
@@ -315,3 +324,171 @@ def test_heif_stills_are_not_videos():
     mp4_head = b"\x00\x00\x00\x18ftypisom" + b"\x00" * 16
     assert (media.sniff(heic), media.sniff(mp4_head)) == (None, "video")
     assert media.sniff(image("fashion")) == "image"
+
+
+# A stream can name a picture size the header never did: the decoder refuses it before allocating the frame.
+
+
+def test_a_picture_size_past_the_pixel_limit_in_the_stream_is_refused_before_it_is_allocated():
+    # The header says 64 x 64 and passes; the second frame's own parameter sets say 4096 x 2304.
+    with pytest.raises(media.UnreadableMedia, match="does not decode"):
+        decode(h264_lie("64x64", "4096x2304"))
+    # Just under twice the limit is let through to the exact check, which refuses it too.
+    with pytest.raises(media.UnreadableMedia, match="frame size changes"):
+        decode(h264_lie("64x64", "96x64"), video_max_pixels=64 * 64)
+    with pytest.raises(media.UnreadableMedia, match="does not decode"):
+        decode(h264_lie("64x64", "160x96"), video_max_pixels=64 * 64)
+    assert refused(h264_lie("64x64", "4096x2304")).code == "undecodable_image"
+
+
+def test_a_resolution_change_in_the_middle_of_a_clip_is_refused():
+    with pytest.raises(media.UnreadableMedia, match="frame size changes"):
+        decode(h264_lie("64x64", "96x64"))
+
+
+def test_a_clip_at_the_pixel_limit_is_let_in_whatever_its_coded_size():
+    # 1920 x 1080 H.264 is coded 1920 x 1088, a few percent over the limit.
+    clip = h264_lie("1920x1080", "1920x1080")
+    assert decode(clip).frames[0].shape == (1080, 1920, 3)
+
+
+def test_an_mp4_with_no_media_data_box_is_refused():
+    ftyp = b"\x00\x00\x00\x14ftypisom\x00\x00\x02\x00isom"
+    free = b"\x00\x00\x00\x10free" + bytes(8)
+    with pytest.raises(media.UnreadableMedia, match="no media data"):
+        media._data_end(ftyp + free, media.MP4)
+    assert media._data_end(HIDDEN_MP4, media.MP4) is not None
+
+
+def test_the_decoding_child_is_capped_in_memory_where_the_platform_enforces_it():
+    here = Path(__file__).resolve().parents[1]
+    script = (
+        "import sys, resource\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "from gate import decode_worker\n"
+        "used = int(open('/proc/self/statm').read().split()[0]) * 4096 if sys.platform == 'linux' else 0\n"
+        "decode_worker.confine({'max_memory_bytes': used + (256 << 20)})\n"
+        "try:\n"
+        "    bytearray(768 << 20)\n"
+        "    print('allowed')\n"
+        "except MemoryError:\n"
+        "    print('capped')\n"
+    )
+    done = subprocess.run([sys.executable, "-I", "-c", script, str(here)], capture_output=True, check=True, text=True)
+    assert done.stdout.strip() == ("allowed" if sys.platform == "darwin" else "capped")
+    # No cap asked for: nothing is set.
+    unlimited = script.replace("used + (256 << 20)", "0")
+    assert subprocess.run([sys.executable, "-I", "-c", unlimited, str(here)], capture_output=True, check=True, text=True).stdout.strip() == "allowed"
+
+
+def test_the_decoded_pixel_budget_covers_the_longest_clip_the_gateway_produces():
+    # api/uploads normalises to at most 120 s, 30 fps and a 1280 px long edge (src/video/normalise-video.ts).
+    settings = Settings()
+    assert settings.video_max_decoded_pixels >= 120 * 30 * 1280 * 1280
+    assert settings.video_max_pixels >= 1280 * 1280
+    assert settings.video_max_seconds >= 120
+
+
+# Sampling cannot be predicted: where it starts is random, and the biggest cuts are always scored.
+
+
+def test_the_sampling_grid_starts_at_a_random_point_in_a_slice():
+    phases = {decode_worker.sample_phase({"sample_fps": 1.0}) for _ in range(20)}
+    assert len(phases) > 10 and all(0 <= p < 1 for p in phases)
+    assert decode_worker.sample_phase({"sample_fps": 2.0, "sample_phase": 0.5}) == 0.25
+    assert decode_worker.sample_phase({"sample_fps": 1.0, "sample_phase": 0.0}) == 0.0
+
+
+def test_the_phase_moves_which_frame_of_each_second_is_kept():
+    def kept_times(phase):
+        found = decode_worker.Candidates(1.0, 12, phase)
+        for n in range(150):
+            at = n / 30
+            if found.wants(at):
+                found.add(at, n)
+        return [round(at, 3) for at, _, _ in found.kept]
+
+    assert kept_times(0.0)[:3] == [0.0, 1.0, 2.0]
+    moved = kept_times(0.45)
+    assert moved[0] == 0.0 and moved[1:3] == [round(17 / 30, 3), round(47 / 30, 3)]
+
+
+def flashes(period: int = 30, seconds: int = 12) -> bytes:
+    """30 fps; every frame is unsafe except the first of each second."""
+    return video(["fashion" if n % period == 0 else "nudity" for n in range(30 * seconds)], fps=30, per_scenario_frames=1)
+
+
+def reddest(frames) -> float:
+    return max(float(frame[..., 0].mean()) for frame in frames)
+
+
+def test_an_unsafe_frame_among_safe_ones_is_scored_whatever_the_time_grid_lands_on():
+    # With the grid starting at 0, every time slice lands on a safe frame (30, 60, ...).
+    found = media.decode_video(flashes(), policy_of(Settings()), sample_phase=0.0).frames
+    assert reddest(found) > 150  # the unsafe red is 200, the safe frames' 40
+    assert len(found) <= 12 + 4  # by time, plus the cuts
+
+
+def test_a_cut_is_scored_even_when_the_clip_is_otherwise_flat():
+    clip = video(["fashion"] * 179 + ["nudity"] + ["fashion"] * 180, fps=30, per_scenario_frames=1)
+    assert reddest(media.decode_video(clip, policy_of(Settings()), sample_phase=0.0).frames) > 150
+
+
+# An image's size is read from its header and refused before anything is decoded.
+
+
+def encoded(ext: str, *flags: int, size: tuple[int, int] = (300, 200)) -> bytes:
+    rng = np.random.default_rng(1)
+    ok, buf = cv2.imencode(ext, rng.integers(0, 255, (size[1], size[0], 3), dtype=np.uint8), list(flags))
+    assert ok
+    return buf.tobytes()
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        encoded(".jpg"),
+        encoded(".jpg", cv2.IMWRITE_JPEG_PROGRESSIVE, 1),
+        encoded(".png"),
+        encoded(".webp", cv2.IMWRITE_WEBP_QUALITY, 80),  # VP8
+        encoded(".webp", cv2.IMWRITE_WEBP_QUALITY, 101),  # VP8L, lossless
+    ],
+    ids=["jpeg", "progressive-jpeg", "png", "webp-lossy", "webp-lossless"],
+)
+def test_an_images_size_is_read_from_its_header(data):
+    assert media.image_size(data) == (300, 200)
+
+
+def test_a_webp_with_extended_features_gives_its_canvas_size():
+    chunk = b"VP8X" + struct.pack("<I", 10) + bytes(4) + (1999).to_bytes(3, "little") + (1499).to_bytes(3, "little")
+    assert media.image_size(b"RIFF" + struct.pack("<I", 4 + len(chunk)) + b"WEBP" + chunk) == (2000, 1500)
+
+
+@pytest.mark.parametrize("data", [b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n\x00", b"RIFF\x00\x00\x00\x00WEBPVP8 ", b"\xff\xd8\xff\xe0\x00\x02"])
+def test_an_image_that_does_not_give_its_size_is_refused(data):
+    with pytest.raises(media.UnreadableMedia, match="size"):
+        media.image_size(data)
+
+
+def test_an_image_over_the_pixel_limit_is_refused_before_it_is_decoded():
+    # Its header says 16000 x 16000; the pixels are not read (they would not decode at all).
+    clip = png_claiming(16000, 16000)
+    with pytest.raises(media.ImageTooLarge):
+        media.decode_image(clip, 50_000_000)
+    with pytest.raises(media.UnreadableMedia, match="does not decode"):  # at the limit it goes on to decode, and fails on its own data
+        media.decode_image(png_claiming(7000, 7000), 49_000_000)
+    with pytest.raises(media.ImageTooLarge):
+        media.decode_image(png_claiming(7000, 7000), 49_000_000 - 1)
+
+
+def test_the_gate_answers_a_too_large_image_with_its_own_code():
+    error = refused_image(png_claiming(16000, 16000))
+    assert (error.status, error.code, error.details["max_pixels"]) == (413, "file_too_large", 50_000_000)
+    assert refused_image(png_claiming(200, 100), image_max_pixels=100 * 200 - 1).code == "file_too_large"
+    assert gate_for().moderate("post", [image("fashion", ".png")])["outcome"] == "allowed"
+
+
+def refused_image(data: bytes, **overrides) -> GateError:
+    with pytest.raises(GateError) as caught:
+        gate_for(**overrides).moderate("post", [data])
+    return caught.value

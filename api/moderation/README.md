@@ -24,7 +24,9 @@ bytes anywhere. The verdict's schema is
 | `avatar`, `attachment` | safety only | images |
 
 The two measurement photos never reach this service. A batch is judged by its
-worst file (unsafe, then not fashion, then unsure). A video is decoded end to
+worst file (unsafe, then not fashion, then unsure). An image is read for its
+size from its header, and one over `IMAGE_MAX_PIXELS` (50 Mpx, as `api/uploads`
+re-encodes under) is `413 file_too_large` before any pixel is decoded. A video is decoded end to
 end in a child process (`gate/decode_worker.py`) before anything is judged, and
 nothing the header says is believed:
 
@@ -36,10 +38,17 @@ nothing the header says is believed:
   increase, and its frame spacing must stay within `VIDEO_FPS_JITTER` of the
   median (a variable frame rate is refused);
 - it is sampled by time, in the same single pass, at `VIDEO_SAMPLE_FPS` (at
-  most `VIDEO_MAX_FRAMES` frames spread over the whole length);
+  most `VIDEO_MAX_FRAMES` frames spread over the whole length, the grid
+  starting at a random point for every clip), plus up to a third as many more
+  at the biggest cuts in the picture, which are scored for safety only;
 - a frame over `VIDEO_MAX_PIXELS` (width x height) is refused before any
-  decoding, the frames decoded so far are capped at `VIDEO_MAX_DECODED_PIXELS`,
-  and decoding is killed at `VIDEO_DECODE_SECONDS` (`422 video_too_large`);
+  decoding; the decoder itself refuses a picture size in the stream past twice
+  that before it allocates the frame; the frames decoded so far are capped at
+  `VIDEO_MAX_DECODED_PIXELS` (6 Gpx, the longest clip `api/uploads` makes:
+  120 s at 30 fps and 1280 x 1280); the decoding child may use no more than
+  `VIDEO_DECODE_MEMORY_BYTES` of address space (`RLIMIT_AS`, enforced on Linux,
+  not on macOS); and decoding is killed at `VIDEO_DECODE_SECONDS`
+  (`422 video_too_large`);
 - the demuxer is chosen from the magic bytes (MP4 or AVI; MKV and WebM are
   re-encoded to MP4 by `api/uploads` first) and may open only the file.
 

@@ -9,8 +9,11 @@ and its length is the span of the presentation timestamps. It is sampled by
 time across its whole length (not just its start, so nothing can hide after
 the first seconds), in the same single pass that decodes it: one frame per
 1/VIDEO_SAMPLE_FPS seconds, or VIDEO_MAX_FRAMES frames when the clip is longer
-than that. A clip that breaks any of these is refused outright: the gate never
-judges part of a clip.
+than that. The sampling grid starts at a random point for every clip, and a
+third of the frames are the biggest cuts in the picture, so the frames that are
+scored cannot be known in advance and a frame that flashes among others is
+still found. A clip that breaks any of these is refused outright: the gate
+never judges part of a clip.
 """
 
 import json
@@ -29,6 +32,9 @@ import numpy as np
 from app.config import Policy
 
 WORKER = Path(__file__).with_name("decode_worker.py")
+# All the child gets: no service secret, and few threads and malloc arenas, each
+# of which reserves address space the child's memory cap counts.
+CHILD_ENV = {"MALLOC_ARENA_MAX": "2", "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
 # PyAV's demuxer names for what the gate takes.
 MP4 = "mov,mp4,m4a,3gp,3g2,mj2"
 AVI = "avi"
@@ -40,6 +46,10 @@ class UnreadableMedia(ValueError):
 
 class VideoTooLong(ValueError):
     """The clip is longer than VIDEO_MAX_SECONDS; it is refused, not partly checked."""
+
+
+class ImageTooLarge(ValueError):
+    """The image's header says it is over IMAGE_MAX_PIXELS; it is refused before it is decoded."""
 
 
 class VideoTooLarge(ValueError):
@@ -54,6 +64,8 @@ class VideoTooLarge(ValueError):
 class Frames:
     media: str  # image | video
     frames: list[np.ndarray]
+    # How many of the last `frames` are cuts, scored for safety only.
+    cuts: int = 0
 
 
 # ISO base media files that hold stills, not clips.
@@ -89,7 +101,51 @@ def _fit(rgb: np.ndarray, edge: int = 2048) -> np.ndarray:
     return cv2.resize(rgb, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA)
 
 
-def decode_image(data: bytes) -> Frames:
+def image_size(data: bytes) -> tuple[int, int]:
+    """Width and height from the file's own header, without decoding it. JPEG:
+    the first start-of-frame marker; PNG: IHDR; WebP: the VP8, VP8L or VP8X header."""
+    try:
+        if data[:3] == b"\xff\xd8\xff":
+            at = 2
+            while at + 9 <= len(data):
+                if data[at] != 0xFF:
+                    at += 1
+                    continue
+                marker = data[at + 1]
+                if marker == 0xFF:
+                    at += 1
+                    continue
+                if marker in (0x01, 0xD8) or 0xD0 <= marker <= 0xD7:
+                    at += 2
+                    continue
+                if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                    height, width = struct.unpack_from(">HH", data, at + 5)
+                    return width, height
+                at += 2 + struct.unpack_from(">H", data, at + 2)[0]
+        elif data[:8] == b"\x89PNG\r\n\x1a\n":
+            width, height = struct.unpack_from(">II", data, 16)
+            return width, height
+        elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+            kind = data[12:16]
+            if kind == b"VP8 " and data[23:26] == b"\x9d\x01\x2a":
+                width, height = struct.unpack_from("<HH", data, 26)
+                return width & 0x3FFF, height & 0x3FFF
+            if kind == b"VP8L" and data[20] == 0x2F:
+                bits = struct.unpack_from("<I", data, 21)[0]
+                return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+            if kind == b"VP8X":
+                return int.from_bytes(data[24:27], "little") + 1, int.from_bytes(data[27:30], "little") + 1
+    except (struct.error, IndexError):
+        pass
+    raise UnreadableMedia("image size is not in its header")
+
+
+def decode_image(data: bytes, max_pixels: int) -> Frames:
+    width, height = image_size(data)
+    if width < 1 or height < 1:
+        raise UnreadableMedia("image has no size")
+    if width * height > max_pixels:
+        raise ImageTooLarge(f"image is {width}x{height}")
     # IMREAD_COLOR applies the EXIF orientation; the gateway has already
     # rotated and stripped it, so this is belt and braces.
     bgr = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
@@ -130,8 +186,9 @@ def _data_end(data: bytes, container: str) -> int | None:
     return mdat_end
 
 
-def decode_video(data: bytes, policy: Policy) -> Frames:
-    """Decode a clip in a child process; refuse it unless all of it decodes."""
+def decode_video(data: bytes, policy: Policy, sample_phase: float | None = None) -> Frames:
+    """Decode a clip in a child process; refuse it unless all of it decodes.
+    `sample_phase` (0 to 1 of a slice) fixes where sampling starts; left out, it is random."""
     container = video_container(data)
     if container is None:
         raise UnreadableMedia("video container is not accepted")
@@ -147,14 +204,16 @@ def decode_video(data: bytes, policy: Policy) -> Frames:
             "sample_fps": policy.video_sample_fps,
             "max_pixels": policy.video_max_pixels,
             "max_decoded_pixels": policy.video_max_decoded_pixels,
+            "max_memory_bytes": policy.video_decode_memory_bytes,
             "fps_jitter": policy.video_fps_jitter,
+            "sample_phase": sample_phase,
         }
         try:
             done = subprocess.run(
                 [sys.executable, "-I", str(WORKER), clip, container, out, json.dumps(limits)],
                 capture_output=True,
                 timeout=policy.video_decode_seconds,
-                env={},
+                env=CHILD_ENV,
                 cwd=work,
                 check=False,
             )
@@ -177,6 +236,6 @@ def decode_video(data: bytes, policy: Policy) -> Frames:
             frames = [np.ascontiguousarray(frame) for frame in result["frames"]]
         if not frames:
             raise UnreadableMedia("video has no readable frames")
-        return Frames("video", frames)
+        return Frames("video", frames, cuts=int(answer.get("cut_frames", 0)))
     finally:
         shutil.rmtree(work, ignore_errors=True)

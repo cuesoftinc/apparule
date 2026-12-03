@@ -43,7 +43,7 @@ class Gate:
         for index, item in enumerate(decoded):
             chunk = scores[offset : offset + len(item.frames)]
             offset += len(item.frames)
-            results.append(rules.judge_item(index, item.media, chunk, checks, self.policy))
+            results.append(rules.judge_item(index, item.media, chunk, checks, self.policy, item.cuts))
 
         decider = rules.overall(results)
         outcome = decider.outcome
@@ -103,7 +103,9 @@ class Gate:
         if len(data) > limit:
             raise GateError(413, "file_too_large", "That file is too large", {**where, "max_bytes": limit})
         try:
-            return media_mod.decode_video(data, self.policy) if found == "video" else media_mod.decode_image(data)
+            return media_mod.decode_video(data, self.policy) if found == "video" else media_mod.decode_image(data, self.policy.image_max_pixels)
+        except media_mod.ImageTooLarge as exc:
+            raise GateError(413, "file_too_large", "That file is too large", {**where, "max_pixels": self.policy.image_max_pixels}) from exc
         except media_mod.VideoTooLong as exc:
             raise GateError(422, "video_too_long", "That video is too long", {**where, "max_seconds": self.policy.video_max_seconds}) from exc
         except media_mod.VideoTooLarge as exc:

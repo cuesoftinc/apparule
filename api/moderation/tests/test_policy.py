@@ -42,6 +42,15 @@ def test_any_unsafe_video_frame_refuses_however_fashionable_the_rest():
     assert rules.judge_item(0, "video", frames, BOTH, P).outcome == "refused_unsafe"
 
 
+def test_cut_frames_are_scored_for_safety_and_never_for_fashion():
+    sampled, cuts = [frame(0.95)] * 3, [frame(0.0)] * 3
+    item = rules.judge_item(0, "video", sampled + cuts, BOTH, P, cuts=3)
+    assert (item.outcome, item.frames, item.fashion_score) == ("allowed", 3, 0.95)
+    unsafe = rules.judge_item(0, "video", sampled + [frame(0.0, hate_symbols=0.9)], BOTH, P, cuts=1)
+    assert (unsafe.outcome, unsafe.unsafe_category, unsafe.frames) == ("refused_unsafe", "hate_symbols", 3)
+    assert rules.judge_item(0, "video", sampled + cuts, ("safety",), P, cuts=3).fashion_score is None
+
+
 @pytest.mark.parametrize(
     "fashion_frames, not_frames, unsure_frames, outcome",
     [
@@ -88,6 +97,8 @@ def test_policy_version_follows_every_threshold():
         {"video_max_frames": 6},
         {"video_max_pixels": 100},
         {"video_max_decoded_pixels": 100},
+        {"image_max_pixels": 100},
+        {"video_decode_memory_bytes": 100},
         {"video_decode_seconds": 5.0},
         {"video_fps_jitter": 0.1},
     )

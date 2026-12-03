@@ -6,10 +6,14 @@ It prints one JSON line on stdout: {"ok": true, ...} or {"ok": false, "error": <
 "message": ...}. Nothing the header says is believed: the frame count must be
 known and equal to the frames that decode, the length and the frame spacing
 come from the presentation timestamps of the decoded frames, and the clip is
-read once, keeping a bounded set of candidate frames for sampling by time.
+read once, keeping a bounded set of candidate frames for sampling by time and
+the frames where the picture cuts. The child holds no secret and may use no
+more than `max_memory_bytes` of address space, so a frame size the header
+never named cannot take the service down.
 """
 
 import json
+import random
 import statistics
 import sys
 
@@ -19,6 +23,14 @@ import numpy as np
 # is refused, so a lying clock cannot shrink the length.
 MAX_FPS = 120.0
 EDGE = 2048
+# A frame whose 16 x 16 grey thumbnail differs from the last frame's by more
+# than this (mean of 0 to 255) is a cut; the biggest cuts are always scored.
+THUMB, CUT = 16, 16.0
+# Decoder threads: few and fixed, so the address space the child needs does not
+# grow with the machine's cores (each thread reserves a stack and an arena).
+DECODE_THREADS = 2
+# At most a third of VIDEO_MAX_FRAMES more frames are scored, at the cuts.
+CUT_SHARE = 3
 
 
 class Refused(Exception):
@@ -29,6 +41,35 @@ class Refused(Exception):
 
 def unreadable(message: str) -> Refused:
     return Refused("unreadable", message)
+
+
+def confine(limits: dict) -> None:
+    """Cap the child's address space. Where the platform cannot enforce one
+    (macOS, development only) the pixel limits alone apply; anywhere else a
+    limit that cannot be set stops the child, and the clip is refused."""
+    cap = limits.get("max_memory_bytes", 0)
+    if not cap:
+        return
+    import resource
+
+    try:
+        resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
+    except (ValueError, OSError):
+        if sys.platform != "darwin":
+            raise
+
+
+def sample_phase(limits: dict) -> float:
+    """Where the sampling grid starts, in seconds: random for every clip, so
+    which frames are scored cannot be known in advance (`sample_phase`, 0 to
+    1 of a slice, fixes it for tests)."""
+    spacing = 1.0 / limits["sample_fps"]
+    fraction = limits.get("sample_phase")
+    return spacing * (random.random() if fraction is None else fraction)
+
+
+def _thumb(frame) -> np.ndarray:
+    return frame.reformat(width=THUMB, height=THUMB, format="gray", interpolation="AREA").to_ndarray().astype(np.int16)
 
 
 def _fit(frame) -> np.ndarray:
@@ -42,28 +83,29 @@ def _fit(frame) -> np.ndarray:
 class Candidates:
     """The frames kept for sampling, bounded to 2 x `limit`.
 
-    One frame per `spacing` seconds, the first to land in each slice; when more
+    One frame per `spacing` seconds, the first to land in each slice (the grid
+    starts `phase` seconds before the clip does); when more
     than 2 x `limit` are held the spacing doubles and every other slice is
     dropped, so memory stays flat however long the clip and the whole length
     stays covered."""
 
-    def __init__(self, first_spacing: float, limit: int):
-        self.spacing, self.limit = first_spacing, limit
+    def __init__(self, first_spacing: float, limit: int, phase: float = 0.0):
+        self.spacing, self.limit, self.phase = first_spacing, limit, phase
         self.kept: list[tuple[float, int, np.ndarray]] = []  # (seconds from start, slice, rgb)
         self.last_slice = -1
 
     def wants(self, at: float) -> bool:
-        return int(at / self.spacing) > self.last_slice
+        return int((at + self.phase) / self.spacing) > self.last_slice
 
     def add(self, at: float, rgb: np.ndarray) -> None:
-        index = int(at / self.spacing)
+        index = int((at + self.phase) / self.spacing)
         self.kept.append((at, index, rgb))
         self.last_slice = index
         while len(self.kept) > 2 * self.limit:
             self.spacing *= 2
             thinned, seen = [], set()
             for item in self.kept:
-                slot = int(item[0] / self.spacing)
+                slot = int((item[0] + self.phase) / self.spacing)
                 if slot not in seen:
                     seen.add(slot)
                     thinned.append((item[0], slot, item[2]))
@@ -80,17 +122,46 @@ class Candidates:
         return [self.kept[k][2] for k in sorted(chosen)]
 
 
+class Cuts:
+    """The frames where the picture jumps most, whatever the clock says: the
+    `keep` biggest differences from the frame before, at or over CUT. A frame
+    that appears for an instant among others is found here even when no time
+    slice lands on it. They are scored for safety on top of the frames sampled
+    by time, never in place of them and never for fashion."""
+
+    def __init__(self, keep: int):
+        self.keep = keep
+        self.found: list[tuple[float, float, np.ndarray]] = []  # (difference, seconds from start, rgb), smallest first
+
+    def wants(self, difference: float) -> bool:
+        return self.keep > 0 and difference >= CUT and (len(self.found) < self.keep or difference > self.found[0][0])
+
+    def add(self, difference: float, at: float, rgb: np.ndarray) -> None:
+        self.found.append((difference, at, rgb))
+        self.found.sort(key=lambda item: item[0])
+        del self.found[: -self.keep]
+
+    def frames(self, already: list[np.ndarray]) -> list[np.ndarray]:
+        """The cut frames in clip order, less any that are already among `already`."""
+        taken = {id(frame) for frame in already}
+        return [rgb for _, _, rgb in sorted(self.found, key=lambda item: item[1]) if id(rgb) not in taken]
+
+
 def open_options(limits: dict) -> dict:
     """What FFmpeg may do with the file: open only local files (no network, no
-    other protocol), follow no external data references, stop at the first
-    decode error, and refuse a frame far past the pixel limit whatever the
-    header says (the exact limit is checked on the header, then on each frame)."""
-    return {
-        "protocol_whitelist": "file",
-        "enable_drefs": "0",
-        "err_detect": "explode",
-        "max_pixels": str(4 * limits["max_pixels"]),
-    }
+    other protocol), follow no external data references, and stop at the first
+    decode error."""
+    return {"protocol_whitelist": "file", "enable_drefs": "0", "err_detect": "explode"}
+
+
+def codec_options(limits: dict) -> dict:
+    """What the decoder may do: refuse a picture size past twice the pixel
+    limit whatever the header says, before it allocates the frame. It reads the
+    size from the stream's own parameter sets, which can differ from the
+    header's; the limit is twice because it is checked on the coded size, which
+    pads each side to a multiple of 16 (1920 x 1080 is coded 1920 x 1088). The
+    exact limit is checked on the header and then on every decoded frame."""
+    return {"max_pixels": str(2 * limits["max_pixels"])}
 
 
 def scan(path: str, container: str, limits: dict) -> tuple[list[np.ndarray], dict]:
@@ -112,6 +183,8 @@ def _decode(clip, path: str, limits: dict) -> tuple[list[np.ndarray], dict]:
     if len(clip.streams) != 1 or len(clip.streams.video) != 1:
         raise unreadable("video must hold exactly one video stream and nothing else")
     stream = clip.streams.video[0]
+    stream.codec_context.options = codec_options(limits)
+    stream.thread_type, stream.thread_count = "FRAME", DECODE_THREADS
     claimed = stream.frames
     if claimed <= 0:
         raise unreadable("video does not say how many frames it holds")
@@ -124,8 +197,10 @@ def _decode(clip, path: str, limits: dict) -> tuple[list[np.ndarray], dict]:
         raise Refused("too_long", "video claims more frames than the length limit allows")
     file_size = _file_size(path)
 
-    candidates = Candidates(1.0 / limits["sample_fps"], limits["max_frames"])
+    candidates = Candidates(1.0 / limits["sample_fps"], limits["max_frames"], sample_phase(limits))
+    cuts = Cuts(limits["max_frames"] // CUT_SHARE)
     times: list[float] = []
+    previous = None
     decoded_pixels, end_of_data, first = 0, 0, 0.0
     for packet in clip.demux(stream):
         if packet.size and packet.pos is not None and packet.pos >= 0:
@@ -148,8 +223,15 @@ def _decode(clip, path: str, limits: dict) -> tuple[list[np.ndarray], dict]:
                 raise Refused("too_long", f"video is longer than {limits['max_seconds']} s")
             if len(times) > claimed:
                 raise unreadable("video holds more frames than it says")
-            if candidates.wants(at):
-                candidates.add(at, _fit(frame))
+            thumb = _thumb(frame)
+            difference = 0.0 if previous is None else float(np.abs(thumb - previous).mean())
+            previous = thumb
+            on_time, on_cut = candidates.wants(at), cuts.wants(difference)
+            fitted = _fit(frame) if on_time or on_cut else None
+            if on_time:
+                candidates.add(at, fitted)
+            if on_cut:
+                cuts.add(difference, at, fitted)
 
     if len(times) != claimed:
         raise unreadable(f"video says {claimed} frames and {len(times)} decode")
@@ -157,8 +239,9 @@ def _decode(clip, path: str, limits: dict) -> tuple[list[np.ndarray], dict]:
         raise unreadable("video packets have no position")
 
     seconds = measure(times, limits)
-    frames = candidates.pick(seconds, len(times), limits["sample_fps"])
-    return frames, {"frames": len(times), "seconds": seconds, "end_of_data": end_of_data}
+    by_time = candidates.pick(seconds, len(times), limits["sample_fps"])
+    at_cuts = cuts.frames(by_time)
+    return by_time + at_cuts, {"frames": len(times), "seconds": seconds, "end_of_data": end_of_data, "cut_frames": len(at_cuts)}
 
 
 def measure(times: list[float], limits: dict) -> float:
@@ -187,8 +270,10 @@ def _file_size(path: str) -> int:
 
 def main(argv: list[str]) -> int:
     path, container, out, raw = argv
+    limits = json.loads(raw)
     try:
-        frames, facts = scan(path, container, json.loads(raw))
+        confine(limits)
+        frames, facts = scan(path, container, limits)
         np.savez(out, frames=np.stack(frames))
         print(json.dumps({"ok": True, **facts, "sampled": len(frames)}))
     except Refused as exc:
