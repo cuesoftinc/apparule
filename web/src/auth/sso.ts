@@ -1,5 +1,5 @@
-// Browser side of Google SSO: commit a PKCE-style verifier for this tab, hand
-// the browser to the API's Google flow, then redeem the one-time handoff code
+// Browser side of Google and Apple SSO: commit a PKCE-style verifier for this
+// tab, hand the browser to the API's provider flow, then redeem the one-time handoff code
 // together with the verifier. Everything stays on the web origin through the
 // /api proxy so the API's cookies are first-party.
 import { ApiError, apiFetch } from "@/lib/api";
@@ -40,8 +40,19 @@ export function navigateBrowser(url: string): void {
   window.location.assign(url);
 }
 
+export type SsoProvider = "google" | "apple";
+
 /** Commit a verifier for this tab, then send the browser to the API's Google flow. */
-export async function startGoogleSso(): Promise<void> {
+export function startGoogleSso(): Promise<void> {
+  return startSso("google");
+}
+
+/** Commit a verifier for this tab, then send the browser to the API's Apple flow. */
+export function startAppleSso(): Promise<void> {
+  return startSso("apple");
+}
+
+async function startSso(provider: SsoProvider): Promise<void> {
   if (startInFlight) return;
   if (!clearSsoClientState()) {
     throw new Error("SSO browser state is unavailable.");
@@ -50,7 +61,7 @@ export async function startGoogleSso(): Promise<void> {
   try {
     const challenge = await commitVerifierChallenge();
     const params = new URLSearchParams({ cv: challenge });
-    navigateBrowser(`/api/v1/auth/sso/google?${params.toString()}`);
+    navigateBrowser(`/api/v1/auth/sso/${provider}?${params.toString()}`);
   } catch (error) {
     clearSsoClientState();
     throw error;
@@ -110,7 +121,7 @@ export async function exchangeSsoSelectedChannel(
   }
   throw lastError instanceof Error
     ? lastError
-    : new Error("Google sign-in could not complete. Please try again.");
+    : new Error("Sign-in could not complete. Please try again.");
 }
 
 async function requestExchange(

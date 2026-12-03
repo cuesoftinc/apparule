@@ -1,7 +1,7 @@
 "use client";
 
 // /auth/callback: the API redirects here with a one-time handoff code after
-// Google sign-in. The code is redeemed once with this tab's verifier, the
+// Google or Apple sign-in. The code is redeemed once with this tab's verifier, the
 // query string is stripped before anything else runs, and the account is
 // loaded through the auth context before routing into the app.
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -14,7 +14,6 @@ import {
   clearSsoClientState,
   exchangeSsoSelectedChannel,
   selectSsoExchangeChannel,
-  startGoogleSso,
   type SsoExchangeChannel,
 } from "@/auth/sso";
 import { ApiError } from "@/lib/api";
@@ -25,7 +24,6 @@ const CONTRACT_ERROR =
 const CLEANUP_ERROR =
   "This browser could not secure the sign-in callback. Close this tab and try again.";
 const ACCOUNT_ERROR = "Sign-in completed, but Apparule could not be reached.";
-const RESTART_ERROR = "Google sign-in could not restart. Please try again.";
 
 type Recovery =
   { kind: "exchange"; selected: SsoExchangeChannel } | { kind: "restart" };
@@ -117,9 +115,7 @@ export default function AuthCallbackPage() {
       void exchangeAndEnter(recovery.selected);
       return;
     }
-    startGoogleSso().catch(() => {
-      showError(RESTART_ERROR, "Start sign-in again", { kind: "restart" });
-    });
+    router.replace("/signin");
   };
 
   if (error) {

@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ApiError } from "@/lib/api";
 
 const requestDeletion = vi.fn();
 const reload = vi.fn();
@@ -126,5 +127,19 @@ describe("AccountDataView danger ladder", () => {
     await userEvent.click(screen.getByTestId("delete-all"));
     expect(screen.getByTestId("delete-confirm-input")).toHaveValue("");
     expect(screen.getByTestId("confirm-delete-all")).toBeDisabled();
+  });
+});
+
+describe("AccountDataView deletion refusals", () => {
+  it.each([
+    ["apple_revoke_failed", 503, /disconnect your Apple ID/],
+    ["account_has_active_orders", 409, /open orders/],
+  ])("says what to do when the API answers %s", async (code, status, text) => {
+    requestDeletion.mockRejectedValue(new ApiError(code, "x", status));
+    renderView();
+    await userEvent.click(screen.getByTestId("delete-all"));
+    await userEvent.type(screen.getByTestId("delete-confirm-input"), "DELETE");
+    await userEvent.click(screen.getByTestId("confirm-delete-all"));
+    expect(await screen.findByText(text)).toBeInTheDocument();
   });
 });
