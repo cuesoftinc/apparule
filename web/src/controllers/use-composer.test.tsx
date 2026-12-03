@@ -5,17 +5,21 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 
 const uploadMedia = vi.fn();
 const create = vi.fn();
+const askForReview = vi.fn();
 const push = vi.fn();
 vi.mock("@/models/repositories/posts-repo", () => ({
   postsRepo: {
     uploadMedia: (...a: unknown[]) => uploadMedia(...a),
     create: (...a: unknown[]) => create(...a),
+    askForReview: (...a: unknown[]) => askForReview(...a),
   },
+  GATE_REFUSALS: ["refused_not_fashion", "refused_unsure", "refused_unsafe"],
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
 }));
 
+import { ApiError } from "@/lib/api";
 import { useComposer } from "./use-composer";
 
 function imageFile(name: string, type = "image/jpeg", size = 1024): File {
@@ -26,6 +30,7 @@ function imageFile(name: string, type = "image/jpeg", size = 1024): File {
 beforeEach(() => {
   uploadMedia.mockReset();
   create.mockReset();
+  askForReview.mockReset();
   push.mockReset();
   URL.createObjectURL ??= () => "blob:mock";
   vi.stubGlobal(
@@ -101,5 +106,65 @@ describe("useComposer", () => {
       await Promise.resolve();
     });
     await waitFor(() => expect(result.current.canPublish).toBe(true));
+  });
+
+  describe("upload gate refusals", () => {
+    const refuse = (code: string, details?: Record<string, unknown>) =>
+      uploadMedia.mockRejectedValue(
+        new ApiError(code, `Plain words for ${code}`, 422, details),
+      );
+
+    it("shows the reason and offers no review for a clear refusal", async () => {
+      refuse("refused_not_fashion", { outcome: "refused_not_fashion" });
+      const { result } = renderHook(() => useComposer());
+      act(() => result.current.addFiles([imageFile("cat.jpg")]));
+      await waitFor(() => expect(result.current.media[0].error).toBeTruthy());
+      const [tile] = result.current.media;
+      expect(tile.refusal).toEqual({
+        message: "Plain words for refused_not_fashion",
+        appealToken: null,
+        review: "idle",
+      });
+      await act(() => result.current.askForReview(tile.localId));
+      expect(askForReview).not.toHaveBeenCalled();
+      expect(result.current.canPublish).toBe(false);
+    });
+
+    it("asks for a review of an unsure photo with its token", async () => {
+      refuse("refused_unsure", { appeal_token: "tok-1" });
+      askForReview.mockResolvedValue({ status: "in_review" });
+      const { result } = renderHook(() => useComposer());
+      act(() => result.current.addFiles([imageFile("blur.jpg")]));
+      await waitFor(() =>
+        expect(result.current.media[0].refusal?.appealToken).toBe("tok-1"),
+      );
+      await act(() =>
+        result.current.askForReview(result.current.media[0].localId),
+      );
+      expect(askForReview).toHaveBeenCalledWith("tok-1");
+      expect(result.current.media[0].refusal?.review).toBe("sent");
+    });
+
+    it("lets the person try again when the request fails", async () => {
+      refuse("refused_unsure", { appeal_token: "tok-2" });
+      askForReview.mockRejectedValue(new Error("offline"));
+      const { result } = renderHook(() => useComposer());
+      act(() => result.current.addFiles([imageFile("blur.jpg")]));
+      await waitFor(() => expect(result.current.media[0].refusal).toBeTruthy());
+      await act(() =>
+        result.current.askForReview(result.current.media[0].localId),
+      );
+      expect(result.current.media[0].refusal?.review).toBe("failed");
+    });
+
+    it("keeps the generic message for any other failure", async () => {
+      uploadMedia.mockRejectedValue(new ApiError("upload_failed", "x", 503));
+      const { result } = renderHook(() => useComposer());
+      act(() => result.current.addFiles([imageFile("look.jpg")]));
+      await waitFor(() =>
+        expect(result.current.media[0].error).toBe("Upload failed"),
+      );
+      expect(result.current.media[0].refusal).toBeNull();
+    });
   });
 });

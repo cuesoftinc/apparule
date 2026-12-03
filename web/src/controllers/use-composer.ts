@@ -6,7 +6,18 @@
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
-import { postsRepo } from "@/models/repositories/posts-repo";
+import { GATE_REFUSALS, postsRepo } from "@/models/repositories/posts-repo";
+
+/**
+ * Why the upload gate refused a photo (docs/flows/upload-gate.md). `message`
+ * is the gateway's plain sentence. Only an unsure photo can be sent for
+ * review; `asking` and `sent` track that request.
+ */
+export interface ComposerRefusal {
+  message: string;
+  appealToken: string | null;
+  review: "idle" | "asking" | "sent" | "failed";
+}
 
 export interface ComposerMediaItem {
   /** Local identity for reorder/remove. */
@@ -19,6 +30,7 @@ export interface ComposerMediaItem {
   mediaId: string | null;
   altText: string;
   error: string | null;
+  refusal: ComposerRefusal | null;
 }
 
 export interface ComposerDetails {
@@ -67,6 +79,7 @@ export function useComposer() {
           mediaId: null,
           altText: "",
           error: null,
+          refusal: null,
         };
         accepted.push(item);
         // Upload in the background; tile shows progress state until done.
@@ -80,11 +93,26 @@ export function useComposer() {
               ),
             );
           },
-          () => {
+          (e: unknown) => {
+            const refused =
+              e instanceof ApiError &&
+              (GATE_REFUSALS as readonly string[]).includes(e.code);
+            const token = refused ? e.details?.appeal_token : null;
             setMedia((current) =>
               current.map((m) =>
                 m.localId === item.localId
-                  ? { ...m, error: "Upload failed" }
+                  ? {
+                      ...m,
+                      error: refused ? "Not accepted" : "Upload failed",
+                      refusal: refused
+                        ? {
+                            message: e.message,
+                            appealToken:
+                              typeof token === "string" ? token : null,
+                            review: "idle",
+                          }
+                        : null,
+                    }
                   : m,
               ),
             );
@@ -118,6 +146,30 @@ export function useComposer() {
       prev.map((m) => (m.localId === localId ? { ...m, altText } : m)),
     );
   }, []);
+
+  const askForReview = useCallback(
+    async (localId: string) => {
+      const token = media.find((m) => m.localId === localId)?.refusal
+        ?.appealToken;
+      if (!token) return;
+      const setReview = (review: ComposerRefusal["review"]) =>
+        setMedia((prev) =>
+          prev.map((m) =>
+            m.localId === localId && m.refusal
+              ? { ...m, refusal: { ...m.refusal, review } }
+              : m,
+          ),
+        );
+      setReview("asking");
+      try {
+        await postsRepo.askForReview(token);
+        setReview("sent");
+      } catch {
+        setReview("failed");
+      }
+    },
+    [media],
+  );
 
   const uploading = media.some((m) => m.url === null && m.error === null);
   const canPublish =
@@ -167,6 +219,7 @@ export function useComposer() {
     removeItem,
     moveItem,
     setAltText,
+    askForReview,
     dropError,
     uploading,
     canPublish,

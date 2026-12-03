@@ -134,6 +134,37 @@ export function ComposerView() {
                     </span>
                   ) : null}
                 </div>
+                {item.refusal ? (
+                  <div
+                    className="flex flex-col items-start gap-1"
+                    data-testid="composer-refusal"
+                  >
+                    <p role="alert" className="text-micro text-error">
+                      {item.refusal.message}
+                    </p>
+                    {item.refusal.appealToken &&
+                    item.refusal.review !== "sent" ? (
+                      <Button
+                        kind="quiet"
+                        size="sm"
+                        loading={item.refusal.review === "asking"}
+                        onClick={() => composer.askForReview(item.localId)}
+                      >
+                        Ask for Review
+                      </Button>
+                    ) : null}
+                    {item.refusal.review === "sent" ? (
+                      <p className="text-micro text-text-2">
+                        Sent for review. Remove this photo to carry on.
+                      </p>
+                    ) : null}
+                    {item.refusal.review === "failed" ? (
+                      <p role="alert" className="text-micro text-error">
+                        Couldn&apos;t send it. Try again.
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
                 <div className="flex items-center justify-between">
                   <Button
                     kind="quiet"
