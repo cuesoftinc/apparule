@@ -22,6 +22,34 @@ type fakeAuthService struct {
 	handoffErr error
 	revoked    []string
 	challenge  string
+
+	appleIdentity *auth.AppleIdentity
+	appleErr      error
+	codeRequests  []string
+	codeSource    string
+	codeErr       error
+	verifyErr     error
+}
+
+func (f *fakeAuthService) SignInApple(_ context.Context, id *auth.AppleIdentity) (string, error) {
+	f.appleIdentity = id
+	if f.appleErr != nil {
+		return "", f.appleErr
+	}
+	return uuid.NewString(), nil
+}
+
+func (f *fakeAuthService) RequestEmailCode(_ context.Context, email, source string) error {
+	f.codeRequests = append(f.codeRequests, email)
+	f.codeSource = source
+	return f.codeErr
+}
+
+func (f *fakeAuthService) VerifyEmailCode(context.Context, string, string) (string, error) {
+	if f.verifyErr != nil {
+		return "", f.verifyErr
+	}
+	return "session-token", nil
 }
 
 func (f *fakeAuthService) SignInGoogle(context.Context, *auth.Identity) (string, error) {
@@ -59,7 +87,7 @@ func testAuthHandler(svc *fakeAuthService) *AuthHandler {
 	cfg := &config.Config{WebURL: testWeb, CORSOrigins: []string{testWeb, "https://second.example.com"}, AppReturnURLs: []string{"apparule://app"}}
 	cfg.Auth = config.Auth{
 		GoogleRedirectURI: "https://api.example.com/api/v1/auth/sso/google/callback",
-		JWTSecret:         "secret", JWTAccessTTL: time.Hour,
+		JWTSecret:         "secret", JWTAccessTTL: time.Hour, EmailCodeTTL: 10 * time.Minute, EmailCodeResendGap: 30 * time.Second,
 		SessionCookieName: "sess", OAuthStateCookie: "state",
 		StartSourceRate: 2, StartGlobalRate: 100, StartSourcePending: 10, StartGlobalPending: 100,
 	}

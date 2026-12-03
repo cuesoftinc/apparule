@@ -46,6 +46,10 @@ const (
 // PKCE secret for Google; Challenge is the client's commitment made before the
 // redirect; ReturnTo was allowlisted at start and cannot change mid-flow.
 type ssoState struct {
+	// Provider keeps a state made for one provider from finishing another's
+	// callback; states stored before it existed are Google's.
+	Provider     string `json:"provider,omitempty"`
+	Nonce        string `json:"nonce,omitempty"`
 	CodeVerifier string `json:"code_verifier"`
 	Challenge    string `json:"challenge,omitempty"`
 	SourceHash   string `json:"source_hash,omitempty"`
@@ -55,6 +59,9 @@ type ssoState struct {
 // AuthService is the slice of the account service the sign-in endpoints need.
 type AuthService interface {
 	SignInGoogle(ctx context.Context, id *auth.Identity) (string, error)
+	SignInApple(ctx context.Context, id *auth.AppleIdentity) (string, error)
+	RequestEmailCode(ctx context.Context, email, sourceHash string) error
+	VerifyEmailCode(ctx context.Context, email, code string) (string, error)
 	CreateSSOHandoff(ctx context.Context, accountID, challenge string) (bodyCode, cookieCode string, err error)
 	RedeemSSOHandoff(ctx context.Context, code, channel, verifier string) (string, error)
 	RevokeSession(ctx context.Context, accountID string) error
@@ -66,20 +73,58 @@ type GoogleClient interface {
 	ExchangeCode(ctx context.Context, code, redirectURI, codeVerifier string) (*auth.Identity, error)
 }
 
-// AuthHandler serves Google sign-in, the handoff exchange and logout.
+// AuthHandler serves Google and Apple sign-in, email codes, the handoff
+// exchange and logout.
 type AuthHandler struct {
 	cfg    *config.Config
 	svc    AuthService
 	store  ratelimit.SSOStore
 	google GoogleClient
+	apple  AppleClient
 }
 
 func NewAuthHandler(cfg *config.Config, svc AuthService, store ratelimit.SSOStore, google GoogleClient) *AuthHandler {
 	return &AuthHandler{cfg: cfg, svc: svc, store: store, google: google}
 }
 
+// WithApple turns Sign in with Apple on; without it the Apple routes answer
+// that Apple sign-in is unavailable.
+func (h *AuthHandler) WithApple(a AppleClient) *AuthHandler {
+	h.apple = a
+	return h
+}
+
 // GoogleLogin starts Google sign-in: GET /api/v1/auth/sso/google?cv=<challenge>.
 func (h *AuthHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
+	h.beginSSO(w, r, ssoStart{
+		provider:   providerGoogle,
+		startError: descStartFailed,
+		redirect: func(state, _, challenge string) string {
+			return h.google.AuthorizeURL(h.cfg.Auth.GoogleRedirectURI, state, challenge)
+		},
+	})
+}
+
+const (
+	providerGoogle = "google"
+	providerApple  = "apple"
+)
+
+// ssoStart is what differs between providers when a sign-in begins.
+type ssoStart struct {
+	provider   string
+	startError string
+	// needNonce asks for a nonce to be committed in the state and sent along.
+	needNonce bool
+	// cookieSameSite overrides the state cookie's SameSite: a cross-site POST
+	// callback carries it only as SameSite=None.
+	cookieSameSite http.SameSite
+	redirect       func(state, nonce, pkceChallenge string) string
+}
+
+// beginSSO is the start of every provider's flow: allowlist the return, meter
+// the start, keep a single-use state and send the browser to the provider.
+func (h *AuthHandler) beginSSO(w http.ResponseWriter, r *http.Request, p ssoStart) {
 	w.Header().Set("Cache-Control", "no-store")
 
 	returnTo := strings.TrimSpace(r.URL.Query().Get("return_to"))
@@ -97,8 +142,8 @@ func (h *AuthHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 
 	state, err := randomURLToken()
 	if err != nil {
-		slog.ErrorContext(r.Context(), "google login: generate state", "error", err)
-		h.startError(w, r, http.StatusInternalServerError, "sso_start_failed", descStartFailed)
+		slog.ErrorContext(r.Context(), p.provider+" login: generate state", "error", err)
+		h.startError(w, r, http.StatusInternalServerError, "sso_start_failed", p.startError)
 		return
 	}
 
@@ -113,8 +158,8 @@ func (h *AuthHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 		GlobalPending: a.StartGlobalPending,
 	})
 	if err != nil {
-		slog.ErrorContext(r.Context(), "google login: reserve start", "error", err)
-		h.startError(w, r, http.StatusServiceUnavailable, "sso_unavailable", descStartFailed)
+		slog.ErrorContext(r.Context(), p.provider+" login: reserve start", "error", err)
+		h.startError(w, r, http.StatusServiceUnavailable, "sso_unavailable", p.startError)
 		return
 	}
 	if !allowed {
@@ -124,10 +169,14 @@ func (h *AuthHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	verifier, err := randomURLToken()
+	var nonce string
+	if err == nil && p.needNonce {
+		nonce, err = randomURLToken()
+	}
 	if err != nil {
 		h.release(r.Context(), sourceHash, state)
-		slog.ErrorContext(r.Context(), "google login: generate verifier", "error", err)
-		h.startError(w, r, http.StatusInternalServerError, "sso_start_failed", descStartFailed)
+		slog.ErrorContext(r.Context(), p.provider+" login: generate secrets", "error", err)
+		h.startError(w, r, http.StatusInternalServerError, "sso_start_failed", p.startError)
 		return
 	}
 
@@ -136,16 +185,20 @@ func (h *AuthHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	if !isURLToken(challenge) {
 		challenge = ""
 	}
-	rec := ssoState{CodeVerifier: verifier, Challenge: challenge, SourceHash: sourceHash, ReturnTo: returnTo}
+	rec := ssoState{Provider: p.provider, Nonce: nonce, CodeVerifier: verifier, Challenge: challenge, SourceHash: sourceHash, ReturnTo: returnTo}
 	if err := h.store.Set(r.Context(), state, rec, ssoStateTTL); err != nil {
 		h.release(r.Context(), sourceHash, state)
-		slog.ErrorContext(r.Context(), "google login: store state", "error", err)
-		h.startError(w, r, http.StatusServiceUnavailable, "sso_unavailable", descStartFailed)
+		slog.ErrorContext(r.Context(), p.provider+" login: store state", "error", err)
+		h.startError(w, r, http.StatusServiceUnavailable, "sso_unavailable", p.startError)
 		return
 	}
 
-	http.SetCookie(w, h.stateCookie(state, int(ssoStateTTL/time.Second)))
-	http.Redirect(w, r, h.google.AuthorizeURL(h.cfg.Auth.GoogleRedirectURI, state, auth.PKCEChallengeS256(verifier)), http.StatusTemporaryRedirect)
+	c := h.stateCookie(state, int(ssoStateTTL/time.Second))
+	if p.cookieSameSite != 0 {
+		c.SameSite = p.cookieSameSite
+	}
+	http.SetCookie(w, c)
+	http.Redirect(w, r, p.redirect(state, nonce, auth.PKCEChallengeS256(verifier)), http.StatusTemporaryRedirect)
 }
 
 // GoogleCallback finishes the Google leg: GET /api/v1/auth/sso/google/callback.
@@ -191,6 +244,10 @@ func (h *AuthHandler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.release(r.Context(), rec.SourceHash, queryState)
+	if rec.Provider != "" && rec.Provider != providerGoogle {
+		h.redirectError(w, r, "", "invalid_state", descInvalidState)
+		return
+	}
 
 	identity, err := h.google.ExchangeCode(r.Context(), code, h.cfg.Auth.GoogleRedirectURI, rec.CodeVerifier)
 	if err != nil {
@@ -201,7 +258,8 @@ func (h *AuthHandler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 	accountID, err := h.svc.SignInGoogle(r.Context(), identity)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "google callback: sign in", "error", err)
-		h.redirectError(w, r, rec.ReturnTo, "sso_failed", descExchangeFailed)
+		code, message := signInFailure(err, descExchangeFailed)
+		h.redirectError(w, r, rec.ReturnTo, code, message)
 		return
 	}
 	bodyCode, cookieCode, err := h.svc.CreateSSOHandoff(r.Context(), accountID, rec.Challenge)

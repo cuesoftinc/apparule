@@ -1,0 +1,325 @@
+package handler
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
+)
+
+type fakeApple struct {
+	exchangeErr error
+	verifyErr   error
+	identity    auth.AppleIdentity
+	gotNonce    string
+	gotCode     string
+}
+
+func (f *fakeApple) AuthorizeURL(state, nonce string) string {
+	return "https://appleid.example.test/auth/authorize?" + url.Values{"state": {state}, "nonce": {nonce}}.Encode()
+}
+
+func (f *fakeApple) ExchangeCode(_ context.Context, code string) (*auth.AppleTokens, error) {
+	f.gotCode = code
+	if f.exchangeErr != nil {
+		return nil, f.exchangeErr
+	}
+	return &auth.AppleTokens{IDToken: "id-token", RefreshToken: "refresh-1"}, nil
+}
+
+func (f *fakeApple) VerifyIDToken(_ context.Context, _, nonce string) (*auth.AppleIdentity, error) {
+	f.gotNonce = nonce
+	if f.verifyErr != nil {
+		return nil, f.verifyErr
+	}
+	id := f.identity
+	return &id, nil
+}
+
+func appleHandler(svc *fakeAuthService, apple *fakeApple) *AuthHandler {
+	return testAuthHandler(svc).WithApple(apple)
+}
+
+// startApple runs the start leg and returns the state, nonce and state cookie.
+func startApple(t *testing.T, h *AuthHandler, query string) (state, nonce string, cookie *http.Cookie) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	h.AppleLogin(rec, httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/apple?"+query, nil))
+	if rec.Code != http.StatusTemporaryRedirect {
+		t.Fatalf("start status = %d: %s", rec.Code, rec.Body)
+	}
+	loc, _ := url.Parse(rec.Header().Get("Location"))
+	return loc.Query().Get("state"), loc.Query().Get("nonce"), cookieNamed(rec, "state")
+}
+
+func applePost(h *AuthHandler, form url.Values, cookie *http.Cookie) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/sso/apple/callback", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "https://appleid.apple.com")
+	if cookie != nil {
+		req.AddCookie(&http.Cookie{Name: cookie.Name, Value: cookie.Value})
+	}
+	rec := httptest.NewRecorder()
+	h.AppleCallback(rec, req)
+	return rec
+}
+
+func TestAppleLoginRedirectsWithCrossSiteStateCookie(t *testing.T) {
+	h := appleHandler(&fakeAuthService{}, &fakeApple{})
+	state, nonce, c := startApple(t, h, "cv="+strings.Repeat("a", 43))
+	if state == "" || nonce == "" || nonce == state {
+		t.Fatalf("state = %q nonce = %q", state, nonce)
+	}
+	if c == nil || c.Value != state || !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteNoneMode {
+		t.Fatalf("state cookie = %+v: Apple posts back cross-site, so it must be SameSite=None and Secure", c)
+	}
+}
+
+func TestAppleLoginRequiresChallengeAndAllowedReturn(t *testing.T) {
+	h := appleHandler(&fakeAuthService{}, &fakeApple{})
+	for name, q := range map[string]string{
+		"no challenge":      "",
+		"short challenge":   "cv=abc",
+		"foreign return":    "cv=" + strings.Repeat("a", 43) + "&return_to=https://evil.example.com/x",
+		"app return, no cv": "return_to=apparule://app",
+	} {
+		rec := httptest.NewRecorder()
+		h.AppleLogin(rec, httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/apple?"+q, nil))
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d", name, rec.Code)
+		}
+	}
+}
+
+func TestAppleLoginUnavailableWithoutApple(t *testing.T) {
+	h := testAuthHandler(&fakeAuthService{})
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/apple?cv="+strings.Repeat("a", 43), nil)
+	req.Header.Set("Sec-Fetch-Dest", "document")
+	h.AppleLogin(rec, req)
+	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "/signin?error=apple_unavailable") {
+		t.Fatalf("location = %q", loc)
+	}
+	cb := applePost(h, url.Values{"state": {"s"}, "code": {"c"}}, nil)
+	if loc := cb.Header().Get("Location"); !strings.Contains(loc, "error=apple_unavailable") {
+		t.Fatalf("callback location = %q", loc)
+	}
+}
+
+func TestAppleCallbackHappyPath(t *testing.T) {
+	svc := &fakeAuthService{}
+	apple := &fakeApple{identity: auth.AppleIdentity{Sub: "s1", Email: "a@example.com", EmailVerified: true}}
+	h := appleHandler(svc, apple)
+	state, nonce, c := startApple(t, h, "cv="+strings.Repeat("a", 43))
+
+	user := `{"name":{"firstName":"Ada","lastName":"Lovelace"},"email":"a@example.com"}`
+	rec := applePost(h, url.Values{"state": {state}, "code": {"auth-code"}, "user": {user}}, c)
+	if rec.Code != http.StatusFound {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	if want := testWeb + "/auth/callback?handoff=" + strings.Repeat("b", 43); rec.Header().Get("Location") != want {
+		t.Fatalf("location = %q, want %q", rec.Header().Get("Location"), want)
+	}
+	if hc := cookieNamed(rec, oauthHandoffCookie); hc == nil || !hc.HttpOnly {
+		t.Fatalf("handoff cookie = %+v", hc)
+	}
+	if apple.gotNonce != nonce || apple.gotCode != "auth-code" {
+		t.Fatalf("verifier saw nonce %q code %q; the sign-in committed to nonce %q", apple.gotNonce, apple.gotCode, nonce)
+	}
+	id := svc.appleIdentity
+	if id == nil || id.Name != "Ada Lovelace" || id.RefreshToken != "refresh-1" {
+		t.Fatalf("identity passed to the service = %+v", id)
+	}
+	if svc.challenge != strings.Repeat("a", 43) {
+		t.Fatalf("handoff challenge = %q", svc.challenge)
+	}
+
+	// The state is single use.
+	replay := applePost(h, url.Values{"state": {state}, "code": {"auth-code"}}, c)
+	if loc := replay.Header().Get("Location"); !strings.Contains(loc, "error=expired_state") {
+		t.Fatalf("replay location = %q", loc)
+	}
+}
+
+func TestAppleCallbackRefusals(t *testing.T) {
+	tests := []struct {
+		name   string
+		setup  func(*fakeAuthService, *fakeApple)
+		form   func(state string) url.Values
+		cookie bool
+		want   string
+	}{
+		{"no state cookie", nil, func(s string) url.Values { return url.Values{"state": {s}, "code": {"c"}} }, false, "missing_state"},
+		{"state mismatch", nil, func(string) url.Values { return url.Values{"state": {"other"}, "code": {"c"}} }, true, "invalid_state"},
+		{"user cancelled", nil, func(s string) url.Values { return url.Values{"state": {s}, "error": {"user_cancelled_authorize"}} }, true, "access_denied"},
+		{"no code", nil, func(s string) url.Values { return url.Values{"state": {s}} }, true, "missing_code"},
+		{"code exchange fails", func(_ *fakeAuthService, a *fakeApple) { a.exchangeErr = auth.ErrAppleExchange }, func(s string) url.Values { return url.Values{"state": {s}, "code": {"c"}} }, true, "sso_failed"},
+		{"bad identity token", func(_ *fakeAuthService, a *fakeApple) { a.verifyErr = auth.ErrAppleToken }, func(s string) url.Values { return url.Values{"state": {s}, "code": {"c"}} }, true, "sso_failed"},
+		{"account being deleted", func(f *fakeAuthService, _ *fakeApple) { f.appleErr = auth.ErrAccountDeleting }, func(s string) url.Values { return url.Values{"state": {s}, "code": {"c"}} }, true, "account_deleting"},
+		{"account disabled", func(f *fakeAuthService, _ *fakeApple) { f.appleErr = auth.ErrAccountDisabled }, func(s string) url.Values { return url.Values{"state": {s}, "code": {"c"}} }, true, "account_disabled"},
+		{"linked to another apple id", func(f *fakeAuthService, _ *fakeApple) { f.appleErr = auth.ErrAppleAccountConflict }, func(s string) url.Values { return url.Values{"state": {s}, "code": {"c"}} }, true, "account_conflict"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, apple := &fakeAuthService{}, &fakeApple{identity: auth.AppleIdentity{Sub: "s", Email: "a@example.com"}}
+			if tt.setup != nil {
+				tt.setup(svc, apple)
+			}
+			h := appleHandler(svc, apple)
+			state, _, c := startApple(t, h, "cv="+strings.Repeat("a", 43))
+			if !tt.cookie {
+				c = nil
+			}
+			rec := applePost(h, tt.form(state), c)
+			if loc := rec.Header().Get("Location"); !strings.Contains(loc, testWeb+"/signin?error="+tt.want) {
+				t.Fatalf("location = %q, want error %s", loc, tt.want)
+			}
+			if cookieNamed(rec, oauthHandoffCookie) != nil {
+				t.Fatal("a refused sign-in must not set a handoff cookie")
+			}
+		})
+	}
+}
+
+func TestAppleCallbackRejectsAGoogleState(t *testing.T) {
+	svc := &fakeAuthService{}
+	h := appleHandler(svc, &fakeApple{identity: auth.AppleIdentity{Sub: "s"}})
+	start := httptest.NewRecorder()
+	h.GoogleLogin(start, httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/google?cv="+strings.Repeat("a", 43), nil))
+	c := cookieNamed(start, "state")
+	rec := applePost(h, url.Values{"state": {c.Value}, "code": {"c"}}, c)
+	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "error=invalid_state") {
+		t.Fatalf("location = %q", loc)
+	}
+	if svc.appleIdentity != nil {
+		t.Fatal("a Google state finished an Apple sign-in")
+	}
+}
+
+func TestAppleCallbackRejectsNonFormBodies(t *testing.T) {
+	h := appleHandler(&fakeAuthService{}, &fakeApple{})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/sso/apple/callback", strings.NewReader(`{"state":"s"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.AppleCallback(rec, req)
+	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "error=invalid_state") {
+		t.Fatalf("location = %q", loc)
+	}
+}
+
+func TestAppleUserName(t *testing.T) {
+	for raw, want := range map[string]string{
+		``:         "",
+		`not json`: "",
+		`{"name":{"firstName":"Ada","lastName":"Lovelace"}}`:             "Ada Lovelace",
+		`{"name":{"firstName":"Ada"}}`:                                   "Ada",
+		`{"name":{"firstName":"  Ada ","lastName":"\u0007Love\nlace "}}`: "Ada Love lace",
+		`{"email":"a@example.com"}`:                                      "",
+		`{"name":{"firstName":"` + strings.Repeat("é", 100) + `"}}`:      strings.Repeat("é", 60),
+	} {
+		if got := appleUserName(raw); got != want {
+			t.Errorf("appleUserName(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}
+
+func emailPost(h *AuthHandler, fn http.HandlerFunc, body, origin string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/email/x", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	if origin != "" {
+		req.Header.Set("Origin", origin)
+	}
+	req.RemoteAddr = "203.0.113.9:4000"
+	rec := httptest.NewRecorder()
+	fn(rec, req)
+	return rec
+}
+
+func TestEmailCodeRequest(t *testing.T) {
+	svc := &fakeAuthService{}
+	h := testAuthHandler(svc)
+	rec := emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com"}`, testWeb)
+	if rec.Code != http.StatusAccepted || !strings.Contains(rec.Body.String(), `"expires_in":600`) || !strings.Contains(rec.Body.String(), `"resend_after":30`) {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	if len(svc.codeRequests) != 1 || svc.codeRequests[0] != "a@example.com" || svc.codeSource == "" {
+		t.Fatalf("service saw %v from %q", svc.codeRequests, svc.codeSource)
+	}
+}
+
+func TestEmailCodeRequestRefusals(t *testing.T) {
+	h := testAuthHandler(&fakeAuthService{})
+	for name, tt := range map[string]struct {
+		body, origin string
+		want         int
+	}{
+		"unknown field":  {`{"email":"a@example.com","x":1}`, testWeb, http.StatusBadRequest},
+		"not json":       {`email=a@example.com`, testWeb, http.StatusBadRequest},
+		"foreign origin": {`{"email":"a@example.com"}`, "https://evil.example.com", http.StatusForbidden},
+		"oversized":      {`{"email":"` + strings.Repeat("a", 5000) + `"}`, testWeb, http.StatusBadRequest},
+	} {
+		if rec := emailPost(h, h.EmailCodeRequest, tt.body, tt.origin); rec.Code != tt.want {
+			t.Errorf("%s: status = %d, want %d", name, rec.Code, tt.want)
+		}
+	}
+}
+
+func TestEmailCodeRequestErrorsMapToStatuses(t *testing.T) {
+	for name, tt := range map[string]struct {
+		err  error
+		want int
+		hdr  string
+	}{
+		"invalid email": {service.NewValidationError("A valid email address is required"), http.StatusUnprocessableEntity, ""},
+		"rate limited":  {service.NewRateLimitError(45 * 1e9), http.StatusTooManyRequests, "45"},
+		"mail down":     {service.NewUnavailableError(), http.StatusServiceUnavailable, ""},
+	} {
+		h := testAuthHandler(&fakeAuthService{codeErr: tt.err})
+		rec := emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com"}`, testWeb)
+		if rec.Code != tt.want || rec.Header().Get("Retry-After") != tt.hdr {
+			t.Errorf("%s: status = %d retry-after = %q", name, rec.Code, rec.Header().Get("Retry-After"))
+		}
+	}
+	h := testAuthHandler(&fakeAuthService{codeErr: errors.New("boom")})
+	if rec := emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com"}`, testWeb); rec.Code != http.StatusInternalServerError {
+		t.Fatalf("unexpected error status = %d", rec.Code)
+	}
+}
+
+func TestEmailCodeVerify(t *testing.T) {
+	h := testAuthHandler(&fakeAuthService{})
+	rec := emailPost(h, h.EmailCodeVerify, `{"email":"a@example.com","code":"123456"}`, testWeb)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"access_token":"session-token"`) {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	if c := cookieNamed(rec, "sess"); c == nil || c.Value != "session-token" || !c.HttpOnly || c.MaxAge != 3600 {
+		t.Fatalf("session cookie = %+v", c)
+	}
+}
+
+func TestEmailCodeVerifyRefusals(t *testing.T) {
+	for name, tt := range map[string]struct {
+		err  error
+		want int
+		code string
+	}{
+		"wrong or spent code": {auth.ErrEmailCodeInvalid, http.StatusUnauthorized, "code_invalid"},
+		"being deleted":       {auth.ErrAccountDeleting, http.StatusForbidden, "account_deleting"},
+		"disabled":            {auth.ErrAccountDisabled, http.StatusForbidden, "account_disabled"},
+	} {
+		h := testAuthHandler(&fakeAuthService{verifyErr: tt.err})
+		rec := emailPost(h, h.EmailCodeVerify, `{"email":"a@example.com","code":"123456"}`, testWeb)
+		if rec.Code != tt.want || !strings.Contains(rec.Body.String(), tt.code) {
+			t.Errorf("%s: status = %d body = %s", name, rec.Code, rec.Body)
+		}
+		if cookieNamed(rec, "sess") != nil {
+			t.Errorf("%s: a refused sign-in set the session cookie", name)
+		}
+	}
+}

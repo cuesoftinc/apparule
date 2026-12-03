@@ -45,18 +45,54 @@ func BindGoogleSub(ctx context.Context, tx pgx.Tx, accountID, sub string) error 
 	return translate(err)
 }
 
+// FindAccountByAppleSub returns the account id for an Apple subject.
+func FindAccountByAppleSub(ctx context.Context, tx pgx.Tx, sub string) (string, error) {
+	var id string
+	err := tx.QueryRow(ctx, `SELECT id FROM account WHERE apple_sub = $1`, sub).Scan(&id)
+	return id, translate(err)
+}
+
+// BindAppleSub links an existing account to the Apple subject that proved its
+// email. An account already linked to another Apple subject is ErrConflict.
+func BindAppleSub(ctx context.Context, tx pgx.Tx, accountID, sub string) error {
+	tag, err := tx.Exec(ctx, `UPDATE account SET apple_sub = $2 WHERE id = $1 AND (apple_sub IS NULL OR apple_sub = $2)`, accountID, sub)
+	if err != nil {
+		return translate(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrConflict
+	}
+	return nil
+}
+
+// SetAppleRefresh stores the sealed Apple refresh token kept for revocation.
+func SetAppleRefresh(ctx context.Context, tx pgx.Tx, accountID string, sealed []byte) error {
+	_, err := tx.Exec(ctx, `UPDATE account SET apple_refresh_ciphertext = $2 WHERE id = $1`, accountID, sealed)
+	return translate(err)
+}
+
+// AppleRefresh reads the sealed Apple refresh token, nil when the account has none.
+func AppleRefresh(ctx context.Context, tx pgx.Tx, accountID string) ([]byte, error) {
+	var sealed []byte
+	err := tx.QueryRow(ctx, `SELECT apple_refresh_ciphertext FROM account WHERE id = $1`, accountID).Scan(&sealed)
+	return sealed, translate(err)
+}
+
 // SessionState is what a session token is checked against on every request.
 type SessionState struct {
-	Epoch     int64
-	Suspended bool
+	Epoch           int64
+	Suspended       bool
+	DeletionPending bool
 }
 
 // GetSessionState reads the account's session epoch and suspension.
 func GetSessionState(ctx context.Context, tx pgx.Tx, accountID string) (SessionState, error) {
 	var s SessionState
 	var suspended *time.Time
-	err := tx.QueryRow(ctx, `SELECT session_epoch, suspended_at FROM account WHERE id = $1`, accountID).Scan(&s.Epoch, &suspended)
+	var deletion string
+	err := tx.QueryRow(ctx, `SELECT session_epoch, suspended_at, deletion_state FROM account WHERE id = $1`, accountID).Scan(&s.Epoch, &suspended, &deletion)
 	s.Suspended = suspended != nil
+	s.DeletionPending = deletion == "deletion_pending"
 	return s, translate(err)
 }
 
@@ -66,8 +102,11 @@ func BumpSessionEpoch(ctx context.Context, tx pgx.Tx, accountID string) error {
 	return translate(err)
 }
 
+// NewAccount is a first sign-in. A blank GoogleSub or AppleSub is stored as NULL:
+// an account made by an email code or by Apple has no Google subject.
 type NewAccount struct {
 	GoogleSub   string
+	AppleSub    string
 	Email       string
 	Username    string
 	DisplayName string
@@ -76,11 +115,12 @@ type NewAccount struct {
 
 // CreateAccount inserts the account with its personal workspace and self
 // customer (data-model.md §6.1). A racing first sign-in loses on the
-// google_sub constraint and returns ErrConflict (flows/auth.md §6).
+// google_sub or apple_sub constraint and returns ErrConflict (flows/auth.md §6).
 func CreateAccount(ctx context.Context, tx pgx.Tx, a NewAccount) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO account (google_sub, email, username, display_name, avatar_url)
-		VALUES ($1, $2, $3, $4, $5) RETURNING id`, a.GoogleSub, a.Email, a.Username, a.DisplayName, a.AvatarURL).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO account (google_sub, apple_sub, email, username, display_name, avatar_url)
+		VALUES (nullif($1, ''), nullif($2, ''), $3, $4, $5, $6) RETURNING id`,
+		a.GoogleSub, a.AppleSub, a.Email, a.Username, a.DisplayName, a.AvatarURL).Scan(&id)
 	if err != nil {
 		return "", translate(err)
 	}
@@ -131,7 +171,7 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	var location, prefs []byte
 	var designerID *string
 	var kyc *string
-	err := tx.QueryRow(ctx, `SELECT a.id, a.google_sub, a.email, a.username, a.display_name, a.avatar_url,
+	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), a.email, a.username, a.display_name, a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
 			d.id, d.kyc_state
 		FROM account a

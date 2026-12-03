@@ -80,7 +80,7 @@ func (h *Handlers) ExportData(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) RequestDeletion(w http.ResponseWriter, r *http.Request) {
-	a, err := h.S.RequestDeletion(r.Context(), principal(r))
+	a, err := h.S.DeleteAccount(r.Context(), principal(r))
 	respond(w, r, http.StatusOK, a, err)
 }
 

@@ -1,0 +1,96 @@
+package handler
+
+import (
+	"errors"
+	"io"
+	"log/slog"
+	"mime"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+)
+
+type emailCodeRequest struct {
+	Email string `json:"email"`
+}
+
+type emailVerifyRequest struct {
+	Email string `json:"email"`
+	Code  string `json:"code"`
+}
+
+type emailCodeSent struct {
+	ExpiresIn   int `json:"expires_in"`
+	ResendAfter int `json:"resend_after"`
+}
+
+// readJSONBody reads a small JSON body for a sign-in call from an allowed origin.
+func (h *AuthHandler) readJSONBody(w http.ResponseWriter, r *http.Request, dst any) bool {
+	w.Header().Set("Cache-Control", "no-store")
+	if !h.exchangeAllowed(r, true) {
+		writeError(w, http.StatusForbidden, "csrf_rejected", "The sign-in request is not allowed.", nil)
+		return false
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_body", descInvalidRequest, nil)
+		return false
+	}
+	mediaType, params, mtErr := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	charset, hasCharset := params["charset"]
+	if mtErr != nil || mediaType != "application/json" || (hasCharset && !strings.EqualFold(charset, "utf-8")) {
+		writeError(w, http.StatusBadRequest, "invalid_body", descInvalidRequest, nil)
+		return false
+	}
+	if err := decodeSingleJSON(body, dst); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_body", descInvalidRequest, nil)
+		return false
+	}
+	return true
+}
+
+// EmailCodeRequest sends a one-time sign-in code: POST /api/v1/auth/email/code
+// with {email}. It answers 202 whether or not the address has an account.
+func (h *AuthHandler) EmailCodeRequest(w http.ResponseWriter, r *http.Request) {
+	var req emailCodeRequest
+	if !h.readJSONBody(w, r, &req) {
+		return
+	}
+	if err := h.svc.RequestEmailCode(r.Context(), req.Email, h.sourceHash(r)); err != nil {
+		fail(w, r, err)
+		return
+	}
+	a := h.cfg.Auth
+	writeJSON(w, http.StatusAccepted, emailCodeSent{ExpiresIn: int(a.EmailCodeTTL / time.Second), ResendAfter: int(a.EmailCodeResendGap / time.Second)})
+}
+
+// EmailCodeVerify signs in with a code: POST /api/v1/auth/email/verify with
+// {email, code}. It answers as the handoff exchange does: the session token in
+// the body and in the session cookie.
+func (h *AuthHandler) EmailCodeVerify(w http.ResponseWriter, r *http.Request) {
+	var req emailVerifyRequest
+	if !h.readJSONBody(w, r, &req) {
+		return
+	}
+	token, err := h.svc.VerifyEmailCode(r.Context(), req.Email, req.Code)
+	switch {
+	case errors.Is(err, auth.ErrEmailCodeInvalid):
+		writeError(w, http.StatusUnauthorized, "code_invalid", "That code is wrong or has expired. Ask for a new one.", nil)
+		return
+	case errors.Is(err, auth.ErrAccountDeleting):
+		writeError(w, http.StatusForbidden, "account_deleting", "This account is being deleted.", nil)
+		return
+	case errors.Is(err, auth.ErrAccountDisabled):
+		writeError(w, http.StatusForbidden, "account_disabled", "This account has been disabled. Contact support if this is unexpected.", nil)
+		return
+	case err != nil:
+		slog.ErrorContext(r.Context(), "email code verify", "error", err)
+		fail(w, r, err)
+		return
+	}
+	ttl := h.cfg.Auth.JWTAccessTTL
+	http.SetCookie(w, h.cookie(h.cfg.Auth.SessionCookieName, token, int(ttl/time.Second)))
+	writeJSON(w, http.StatusOK, loginResponse{AccessToken: token, ExpiresIn: int(ttl / time.Second)})
+}
