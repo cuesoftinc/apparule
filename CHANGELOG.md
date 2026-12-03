@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Upload gate refuses non-fashion and unsafe photos and videos before storing them.
+- Ask for Review sends an unsure photo to the staff moderation queue.
+- Composer shows refused photos as Not accepted on web and mobile.
 - Server-side Paystack reference verification on checkout return and scheduled
   recovery, with idempotent settlement and shared-account reconciliation.
 - Google sign-in through the API with a PKCE handoff on web and mobile.

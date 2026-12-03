@@ -59,7 +59,8 @@ account-scoped with row-level security behind it; cross-account access is
 | --- | --- |
 | `GET /feed` | followed designers' posts, ranked; cursor = frozen rank snapshot (24 h) |
 | `GET /explore?q&tags&price_band&max_turnaround_days&near_me` | filtered posts; bands `budget` < 25k, `mid` 25–100k, `premium` > 100k NGN; `near_me=1` ranks by proximity tier (city > state > country), never a gate |
-| `POST /media/tickets` · `GET /media/batches/{id}` | reserve a composer upload `{count}` (designers) and poll it; items carry a preview URL |
+| `POST /media/tickets` · `GET /media/batches/{id}` | reserve a composer upload `{count}` (designers) and poll it; items carry a preview URL; a refused batch carries `moderation {outcome, message, appeal, can_appeal}` |
+| `POST /media/appeals` | Ask for Review `{appeal_token}`: send a photo the upload gate was unsure about to staff, once, by the account that was refused (`404 appeal_not_found` · `409 appeal_closed` · `410 appeal_expired`) |
 | `POST /posts` · `GET /posts/{id}` · `DELETE /posts/{id}` | create (`media: [{media_id \| url, alt_text}]`, 1–10 images; a designer profile is needed, KYC is not); read; delete (author) |
 | `POST/DELETE /posts/{id}/like` · `POST/DELETE /posts/{id}/save` | idempotent toggles |
 | `GET/POST /posts/{id}/comments` | comments (≤ 500 chars) |
@@ -67,7 +68,9 @@ account-scoped with row-level security behind it; cross-account access is
 | `GET /profiles/{username}` · `/posts` · `/followers` · `/following` | public profiles with derived counts |
 | `GET /designers?q=` · `GET /designers/suggested` | designer search and suggestions |
 | `POST /reports` · `POST/DELETE /blocks/{account}` | reports (`post \| comment \| account`); silent blocks |
-| `GET /moderation/queue` · `POST /moderation/reports/{id}/action` | staff: queue; `hide_post \| suspend_account \| dismiss` |
+| `GET /moderation/queue` · `POST /moderation/reports/{id}/action` | staff: queue; `hide_post \| suspend_account \| dismiss`, and `approve_upload` on an appeal (a report with subject `upload`) |
+
+The upload gate (ruling C25, [flows/upload-gate.md](flows/upload-gate.md)) sits in front of post media and thread attachments: `POST /uploads` answers a refused photo with `422 refused_not_fashion \| refused_unsure \| refused_unsafe` (`details {outcome, index, decision_id}`, plus `appeal_token` when unsure) and stores nothing; a slow or absent gate is `503 service_unavailable` with `details.reason: moderation_unavailable`, never an allow.
 
 ### 2.4 Orders and money
 

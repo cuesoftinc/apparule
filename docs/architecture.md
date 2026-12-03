@@ -20,6 +20,7 @@ flowchart LR
     COMMON[api/common, Go<br/>CRUD · auth · tickets · outbox · sweeps]
     UP[api/uploads, Node<br/>ticketed upload gateway]
     SEG[api/segmentation, Python<br/>pose QC · measurements]
+    MOD[api/moderation, Python<br/>upload gate classifier]
     COM[api/commerce, Python<br/>money decisions · push · email]
 
     PG[(managed Postgres<br/>RLS)]
@@ -33,8 +34,9 @@ flowchart LR
     PS -->|webhooks| COMMON
     APP -->|uploads + ticket| UP
 
+    UP -->|cleaned images, before storing| MOD
     UP -->|cleaned images| GCS
-    UP -->|capture.uploaded · media.uploaded| K
+    UP -->|capture.uploaded · media.uploaded · moderation.decided| K
     COMMON --> PG
     COMMON -.- R
     COMMON <-->|requests out · results in| K
@@ -52,6 +54,7 @@ Four services, named by function and split by role (CueLABS language rule):
 | --- | --- | --- | --- | --- |
 | `api/common` | Go | **CRUD** — the whole product API; authorizes every upload; stores every decision | Postgres (sole client); confirmed objects | 8080 |
 | `api/segmentation` | Python | **Processing** — per-pose QC and template measurements | nothing | 8081 |
+| `api/moderation` | Python | **Processing** — the upload gate: fashion and safety verdicts on images and video frames | nothing | 8084 |
 | `api/uploads` | Node (NestJS) | **Thin gateway** — verifies tickets, checks and cleans images, hands off by pointer | nothing | 8082 |
 | `api/commerce` | Python | **Processing** — every money decision; push and email delivery | nothing | 8083 |
 | `web` | Next.js | Landing, docs hub, dashboard; proxies `/api/v1` | —   | 3000 |
@@ -59,7 +62,9 @@ Four services, named by function and split by role (CueLABS language rule):
 
 Services talk only through the shared bus (S-2); HTTP between them exists
 solely as the data-free `POST /internal/settle` that makes a scaled-to-zero
-consumer handle what is waiting (S-14).
+consumer handle what is waiting (S-14), and the one synchronous call a person
+waits on: `api/uploads` asks `api/moderation` for a verdict before it stores
+anything (§2.7).
 
 ## 2. Responsibilities
 
@@ -79,7 +84,9 @@ consumer handle what is waiting (S-14).
 - **Webhooks** (S-12): Paystack signatures verified, raw events stored, handed
   to `commerce`.
 - **Outbox** (§6.6) and **consumers** for `capture.uploaded`,
-  `media.uploaded`, `capture.measured`, `payments.outcome`.
+  `media.uploaded`, `moderation.decided`, `capture.measured`, `payments.outcome`.
+- **Upload gate records** (§2.7): every decision, and the appeal an unsure
+  refusal opens (`POST /media/appeals`, answered in the moderation queue).
 - **Sweeps** (§6.7, `cmd/jobs`): `captures` (every minute), `orders` and
   `reconcile` (hourly), `retention` (daily).
 
@@ -88,7 +95,8 @@ consumer handle what is waiting (S-14).
 One route, `POST /api/v1/uploads`, nothing accepted without a ticket. Reads
 exactly the parts the ticket allows, checks type (magic bytes), size and
 decodability, re-encodes through sharp (EXIF and GPS gone, ≤ 2048 px), writes
-`tmp/`, publishes the pointer. Stateless.
+`tmp/`, publishes the pointer. Stateless. Post media and attachments first go
+through the upload gate (§2.7): a refusal is a `422` and nothing is stored.
 
 ### 2.3 api/segmentation (Python) **[Built]**
 
@@ -120,6 +128,17 @@ Feature-first Flutter app (mobile-implementation.md) running on `*Fake`
 repositories; the `*Remote` set and the real sign-in (the API's Google
 SSO handoff, as the web does) land with the API wave, and push waits on
 `flutterfire configure`.
+
+### 2.7 api/moderation (Python) **[Built; model not chosen]**
+
+The upload gate (ruling C25, flows/upload-gate.md). `POST /v1/moderate` takes
+the cleaned files and a kind and answers `allowed`, `refused_not_fashion`,
+`refused_unsure` or `refused_unsafe`. It is stateless, keeps nothing and is
+reachable only from `api/uploads` (Cloud Run ID token). Video is decoded in a
+child process it can kill (exact frame count, timestamp-based sampling, pixel
+and time budgets). The classifier is one seam (`CLASSIFIER=package.module:create`);
+the service refuses to start without one, and `fake` only under `TEST_MODE`.
+The gate fails closed: when it is slow or away, uploads answer `503`.
 
 ## 3. Core sequences
 

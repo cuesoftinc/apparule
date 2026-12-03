@@ -16,6 +16,7 @@ so only a few values matter locally:
 
 | Variable | Used by | Description |
 |----------|---------|-------------|
+| `CLASSIFIER` / `TEST_MODE` | moderation | The upload gate's model seam (`package.module:create`); `fake` only with `TEST_MODE=true`. With no classifier the service refuses to start. `MODERATION_URL`, `MODERATION_TIMEOUT_MS` and `REVIEW_RETENTION_HOURS` are uploads' side (docs/flows/upload-gate.md). |
 | `UPLOAD_TICKET_PRIVATE_KEY` / `UPLOAD_TICKET_PUBLIC_KEYS` | common / uploads | The upload-ticket key pair (a local-only pair ships in `.env.example`; `make ticketkey` makes real ones). |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | common | A Google OAuth web client. Register `GOOGLE_REDIRECT_URI` (default `http://localhost:3000/api/v1/auth/sso/google/callback`) as an authorized redirect URI. |
 | `JWT_SECRET` / `SESSION_SECRET` | common | Random secrets that sign the session JWT and seal the session cookie (`openssl rand -base64 48`). |
@@ -40,7 +41,7 @@ make down      # stop and remove
 
 - Web: http://localhost:3000, sign in with Google (redirect flow)
 - API (common): http://localhost:8080 — `/health`, `/ready`
-- Uploads: http://localhost:8082 · Segmentation: :8081 · Commerce: :8083
+- Uploads: http://localhost:8082 · Segmentation: :8081 · Commerce: :8083 · Moderation: :8084
 - S3 (SeaweedFS): :8333 ·
   Kafka: localhost:9094 · Postgres: :5432
 
@@ -63,6 +64,7 @@ make jobs JOB=captures  # one sweep
 make run-uploads        # :8082
 make run-segmentation   # :8081
 make run-commerce       # :8083
+make run-moderation     # :8084 (the upload gate; the deterministic fake under TEST_MODE)
 make run-web            # :3000
 make run-mobile
 ```
@@ -75,6 +77,7 @@ make verify-common       # includes the RLS integration suite (embedded Postgres
 make verify-uploads
 make verify-segmentation
 make verify-commerce
+make verify-moderation
 make verify-web
 ```
 

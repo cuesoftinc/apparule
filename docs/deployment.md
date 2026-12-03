@@ -14,6 +14,7 @@
 | `api/uploads` (Node) | Cloud Run service `apparule-api-uploads` | infrastructure-as-code stack |
 | `api/segmentation` (Python) | Cloud Run service `apparule-api-segmentation` | infrastructure-as-code stack |
 | `api/commerce` (Python) | Cloud Run service `apparule-api-commerce` | infrastructure-as-code stack |
+| `api/moderation` (Python) | Cloud Run service `apparule-api-moderation`, authenticated only, no ingress; called only by `api/uploads` | infrastructure-as-code stack |
 | `web` (Next.js) | **Firebase App Hosting** | App Hosting backend |
 | Postgres, Valkey | a managed Postgres instance and a managed Valkey instance (database `apparule`; keys `apparule:*`) | infrastructure-as-code |
 | Kafka | a shared managed Kafka service (X-11); three lanes; SASL user `apparule` with topic ACLs | infrastructure-as-code; a sibling product keeps it awake |

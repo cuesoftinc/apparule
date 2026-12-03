@@ -119,6 +119,7 @@ flowchart LR
 
     subgraph Python, processing
         SEG[api/segmentation, Python<br/>pose QC · measurements]
+        MOD[api/moderation, Python<br/>upload gate classifier]
         COM[api/commerce, Python<br/>payouts · refunds · reconciliation · notify]
     end
 
@@ -136,6 +137,7 @@ flowchart LR
     PS -->|webhooks| COMMON
     APP -->|upload + ticket| UP
 
+    UP -->|cleaned images, before storing| MOD
     UP -->|temp images| GCS
     UP -->|pointers| K
     COMMON --> PG
@@ -147,7 +149,7 @@ flowchart LR
     K -->|transitions · provider events · notifications| COM -->|outcomes| K
     COM --> EXT
     COMMON -.- R
-    COMMON & UP & SEG & COM -.->|OTLP/HTTP · events| UPS
+    COMMON & UP & SEG & MOD & COM -.->|OTLP/HTTP · events| UPS
 ```
 
 ---
@@ -165,6 +167,7 @@ added. `segmentation` is today's `measure` renamed, so it keeps 8081.
 | `api/common`       | **Go**            | **CRUD**     | The whole product API: Google sign-in and session JWTs, accounts, workspaces, customers, consent, instance requests, vault and sessions, posts, follows, likes, saves, comments, feed and explore queries, requests and the order state machine's user-driven transitions, threads, reports and blocks, notification rows, exports. **Authorizes every upload** and issues a signed upload ticket for it, counting the bytes it authorizes against the daily upload quota (§6.1). **Receives Paystack webhooks** (verify signature, store raw event). **Outbox publisher.** **Scheduled sweeps** (lookup-then-write: quote expiry, auto-confirm, escrow timeout, retention purge). Persists every decision Python makes. | **Postgres** (sole client), Cloud Storage confirmed prefixes | 8080 |
 | `api/segmentation` | **Python**        | Processing   | Per-pose image pre-checks and pose QC (capture-qc.md), measurement extraction against the customer's A-10 template, per-measurement confidence. MediaPipe 2-D today; SMPL at Phase E.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | nothing; reads temp images, emits via Kafka                  | 8081 |
 | `api/uploads`      | **Node** (NestJS) | Thin gateway | Capture photos (front + side), post media, thread attachments: verifies the upload ticket `common` issued (public key, no call), type/size/decode checks against the ticket's limits, EXIF and GPS stripping, write to temporary Cloud Storage, pointer → Kafka. Stateless.                                                                                                                                                                                                                                                                                                                                                                                                                                              | nothing: no database, no Redis, only `common`'s public keys  | 8082 |
+| `api/moderation`   | **Python**        | Processing   | The upload gate (ruling C25, flows/upload-gate.md): fashion and safety verdicts on the cleaned images and sampled video frames `uploads` sends before it stores anything. Stateless; classifier behind one seam; fails closed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | nothing; reads nothing, writes nothing                       | 8084 |
 | `api/commerce`     | **Python**        | Processing   | **Money:** interprets Paystack events (does this charge settle order X for amount Y?), computes payout = quote − 10 % fee, executes transfers and refunds through the Paystack API, reconciles the ledger against Paystack hourly. **Notify:** delivers push (FCM) and money emails (Brevo) for every notification row `common` writes.                                                                                                                                                                                                                                                                                                                                                                                  | nothing; its view of the ledger comes from Kafka             | 8083 |
 
 **Retired:** the synchronous `common → measure` HTTP call and its Cloud Run
@@ -237,6 +240,7 @@ payload travels by pointer.
 | -------------------------------------- | ------------------ | ----------------- | --------------------------------------------------------------------------- |
 | `apparule.capture.uploaded`            | `cuelabs.uploads`  | session id        | uploads → common                                                            |
 | `apparule.media.uploaded`              | `cuelabs.uploads`  | owner id          | uploads → common                                                            |
+| `apparule.moderation.decided`          | `cuelabs.uploads`  | target id         | uploads → common; every gate decision, and the appeal an unsure one opens   |
 | `apparule.capture.ready`               | `cuelabs.requests` | session id        | common (outbox) → segmentation; carries the customer's measurement template |
 | `apparule.orders.transition`           | `cuelabs.requests` | request id        | common (outbox) → commerce                                                  |
 | `apparule.payments.provider_event`     | `cuelabs.requests` | provider event id | common (outbox) → commerce                                                  |
@@ -496,6 +500,7 @@ engineering.md unchanged.
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `segmentation` down or slow       | Uploads still succeed; sessions wait in `processing`. After 60 s the sweep re-sends `capture.ready` once from Postgres; after 180 s it marks the session `failed` with `pipeline_busy` (§16 I-6).   |
 | `commerce` down                   | Orders still move; money hand-offs wait on the bus (the service's retention) and apply when it returns. Webhooks are stored in Postgres first, and reconciliation catches anything the bus dropped. |
+| `moderation` down or slow         | Uploads of post media and attachments answer `503` (`details.reason: moderation_unavailable`, `Retry-After`); the gate never opens by default. Captures are unaffected, and so is everything that is not an upload. |
 | `common` down                     | Product API down, and no new uploads start (no tickets). Uploads with a ticket already issued still land in `tmp/` and queue; webhooks fail and Paystack retries.                                   |
 | Kafka down (or powered off, X-11) | `uploads` returns `503` with `Retry-After`; `common` keeps serving and the outbox holds everything until the bus returns; overdue captures are re-sent from Postgres.                               |
 | Redis down                        | Rate limits and the upload quota in `common` fail open for at most the outage; the gateway doesn't notice. Idempotency and single-use tickets are enforced in Postgres, so nothing duplicates.      |
@@ -531,6 +536,7 @@ volume is negligible (pointers and small JSON).
 | api/uploads (Node)        | Service, request-based CPU, 1 GiB                                                                         | 0–5     |
 | api/segmentation (Python) | Service, request-based CPU, 2 vCPU / 2 GiB, authenticated only                                            | 0–2     |
 | api/commerce (Python)     | Service, request-based CPU, authenticated only                                                            | 0–2     |
+| api/moderation (Python)   | Service, request-based CPU, 2 vCPU / 2 GiB, authenticated only, no ingress                                | 0–2     |
 | Sweeps (§6.7)             | Cloud Scheduler POSTs to common                                                                           | per job |
 | Postgres, Valkey          | a managed Postgres instance and a managed Valkey instance; keys `apparule:*`                              | n/a     |
 | Kafka                     | a shared managed Kafka service (X-11), SASL user with topic ACLs                                          | n/a     |
@@ -621,7 +627,7 @@ docs/
 | **S-11** | Tenancy defence in depth: Postgres RLS; per-prefix Storage IAM; per-service Kafka ACLs                                                                                                                                                                                                                                   | engineering.md §6 Firestore rules                                          | ☑ 2026-10-20          |
 | **S-12** | Paystack webhooks land on `common` (verify + store raw + outbox); interpretation in `commerce`                                                                                                                                                                                                                           | —                                                                          | ☑ 2026-10-20          |
 | **S-13** | Event types `apparule.<domain>.<event>` on the shared lanes `cuelabs.uploads/requests/results` (X-11)                                                                                                                                                                                                                    | pipeline draft's `apparule.uploaded/ready/processed`                       | ☑ 2026-10-20, amended |
-| **S-14** | Ports: common 8080, segmentation 8081 (keeps `measure`'s), uploads 8082, commerce 8083                                                                                                                                                                                                                                   | pipeline draft (uploads 8081, segmentation 8082)                           | ☑ 2026-10-20          |
+| **S-14** | Ports: common 8080, segmentation 8081 (keeps `measure`'s), uploads 8082, commerce 8083, moderation 8084                                                                                                                                                                                                                                   | pipeline draft (uploads 8081, segmentation 8082)                           | ☑ 2026-10-20          |
 | **S-15** | **Upload tickets**: `common` authorizes every upload first and issues a single-use, 5-minute ticket signed with its private key (Ed25519); the gateway verifies it with the public key and accepts nothing without one. The gateway is stateless (no database, no Redis); all limits and quotas are enforced in `common` | the pipeline draft's gateway, which stored images before any authorization | ☑ 2026-10-20          |
 
 Done on ratification (2026-10-20): S-1…S-15 recorded in decisions.md,
