@@ -158,7 +158,7 @@ def make_skin_maps(geom: BodyGeometry, size: int = 2048, ao: np.ndarray | None =
     # Blood near the surface: cheeks, nose, ears, chin, hands, knuckles, knees and elbows, lips and nail beds.
     blood = 0.34 * (cheek_l + cheek_r) + 0.38 * nose_w + 0.10 * forehead + 0.14 * chin + 0.55 * ears
     blood += 0.16 * (hands + feet) + 0.28 * np.clip(knuckles, 0, 1) + 0.14 * np.clip(elbows + knees, 0, 1)
-    blood += 0.95 * lipw + 0.25 * lidw + 0.55 * nails + 0.45 * underside
+    blood += 0.95 * lipw + 0.25 * lidw + 0.75 * nails + 0.45 * underside
     blood *= 1.0 + 0.45 * (hue - 0.5)
     color = albedo_linear(melanin, blood).astype(np.float32)
     mouth = np.clip(inside_mouth, 0, 1) + seg["mouth_cavity"].astype(np.float32)
@@ -202,7 +202,7 @@ def make_skin_maps(geom: BodyGeometry, size: int = 2048, ao: np.ndarray | None =
     rough = np.full(pos.shape[:2], 0.64 - 0.05 * deep, dtype=np.float32)
     rough -= 0.08 * (nose_w + 0.7 * forehead + 0.5 * chin)
     rough -= 0.10 * lipw
-    rough -= 0.24 * nails
+    rough -= 0.12 * nails
     rough += 0.08 * pores + 0.05 * (mott2 - 0.5)
     rough += 0.04 * (hands + feet)
     rough = np.clip(rough, 0.28, 0.88)

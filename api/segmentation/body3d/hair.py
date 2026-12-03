@@ -116,7 +116,7 @@ def head_frame(geom: BodyGeometry) -> HeadFrame:
 
 
 _HL_PHI = np.array([0.0, 0.30, 0.80, 1.25, 1.55, 1.85, 2.30, 3.1416])
-_HL_H = np.array([0.073, 0.071, 0.060, 0.040, 0.020, -0.015, -0.062, -0.082])
+_HL_H = np.array([0.073, 0.071, 0.060, 0.040, 0.020, -0.025, -0.075, -0.095])
 
 
 def hairline(frame: HeadFrame, phi: np.ndarray) -> np.ndarray:
@@ -132,7 +132,8 @@ def azimuth(frame: HeadFrame, p: np.ndarray) -> np.ndarray:
 def scalp_weight(frame: HeadFrame, p: np.ndarray, soft: float = 0.012) -> np.ndarray:
     """1 on the scalp, falling to 0 over `soft` metres below the hairline."""
     line = hairline(frame, azimuth(frame, p))
-    return smoothstep(line - soft, line + soft, p[..., 1]) * (p[..., 1] > frame.eye_y + 0.01)
+    ok = (p[..., 1] > frame.eye_y + 0.01) | (np.abs(azimuth(frame, p)) > 1.55)  # below the eyes only behind the ears
+    return smoothstep(line - soft, line + soft, p[..., 1]) * ok
 
 
 @dataclass
@@ -176,8 +177,7 @@ def sample_roots(geom: BodyGeometry, frame: HeadFrame, count: int, rng: np.rando
     tri = geom.vertices[faces]
     area = 0.5 * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
     cen = tri.mean(axis=1)
-    weight = scalp_weight(frame, cen) * area
-    weight[cen[:, 1] < frame.eye_y + 0.01] = 0.0
+    weight = scalp_weight(frame, cen, soft=0.02) * area
     prob = weight / weight.sum()
     pick = rng.choice(len(faces), size=count, p=prob)
     r1, r2 = rng.random(count), rng.random(count)

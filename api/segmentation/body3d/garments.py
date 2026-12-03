@@ -115,6 +115,21 @@ def _corner_mesh(p: np.ndarray, n: np.ndarray, faces: np.ndarray, centre_z: floa
     return Garment("", pos, nrm, uv, idx)
 
 
+def subdivide(vertices: np.ndarray, faces: np.ndarray, normals: np.ndarray, rounds: int = 1) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Split every triangle in four at its edge midpoints (the surface does not move), so a clip line follows its function closely."""
+    for _ in range(rounds):
+        edges = np.sort(np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), axis=1)
+        uniq, inv = np.unique(edges, axis=0, return_inverse=True)
+        mid = len(vertices)
+        vertices = np.concatenate([vertices, 0.5 * (vertices[uniq[:, 0]] + vertices[uniq[:, 1]])])
+        normals = np.concatenate([normals, 0.5 * (normals[uniq[:, 0]] + normals[uniq[:, 1]])])
+        count = len(faces)
+        m01, m12, m20 = (mid + inv[i * count : (i + 1) * count] for i in range(3))
+        a, b, c = faces[:, 0], faces[:, 1], faces[:, 2]
+        faces = np.concatenate([np.stack([a, m01, m20], 1), np.stack([m01, b, m12], 1), np.stack([m20, m12, c], 1), np.stack([m01, m12, m20], 1)])
+    return vertices, faces, normals
+
+
 def build_garments(geom: BodyGeometry, rings: dict, params: BodyParams) -> list[Garment]:
     from .rings import _crotch_height
 
@@ -125,33 +140,43 @@ def build_garments(geom: BodyGeometry, rings: dict, params: BodyParams) -> list[
     crotch_y = _crotch_height(verts, faces, height)
     female = params.gender >= 0.5
     centre_z = float(geom.bone_heads["pelvis.L"][2])
-    x, y, z = verts[:, 0], verts[:, 1], verts[:, 2]
-    front = smoothstep(-0.01, 0.04, z - centre_z)
-    ax = np.abs(x)
+    reach = float(np.abs(rings["hip"].loop[:, 0]).max()) + 0.05  # the hands hang at hip height in the A-pose and stay bare
+    chest = rings["chest"]
+    c_y = float(chest.loop[:, 1].mean())
+    torso_half = float(np.abs(chest.loop[:, 0]).max()) + 0.004
 
-    if female:
-        top = crotch_y + 0.078 * height - 0.026 * front * np.exp(-((x / 0.10) ** 2))
-        leg_line = crotch_y - 0.012 + 0.95 * np.clip(ax - 0.018, 0.0, None) - 0.032 * (1.0 - front)
-        f_leg = y - leg_line
-    else:
-        top = crotch_y + 0.088 * height - 0.022 * front * np.exp(-((x / 0.10) ** 2))
-        hem = crotch_y - 0.088 + 0.010 * np.exp(-((ax / 0.06) ** 2)) - 0.012 * (1.0 - front)
-        f_leg = y - hem
-    f_top = top - y
-    f_briefs = np.minimum(f_leg, f_top)
+    def briefs_field(v: np.ndarray) -> np.ndarray:
+        x, y, z = v[:, 0], v[:, 1], v[:, 2]
+        front = smoothstep(-0.01, 0.04, z - centre_z)
+        ax = np.abs(x)
+        if female:
+            top = crotch_y + 0.078 * height - 0.026 * front * np.exp(-((x / 0.10) ** 2))
+            leg_line = crotch_y - 0.012 + 1.22 * np.clip(ax - 0.018, 0.0, None) - 0.032 * (1.0 - front)
+            f_leg = y - leg_line
+        else:
+            top = crotch_y + 0.088 * height - 0.022 * front * np.exp(-((x / 0.10) ** 2))
+            hem = crotch_y - 0.088 + 0.010 * np.exp(-((ax / 0.06) ** 2)) - 0.012 * (1.0 - front)
+            f_leg = y - hem
+        return np.minimum.reduce([f_leg, top - y, reach - ax])
 
-    garments: list[Garment] = []
-    pieces = [("briefs", f_briefs)]
-    if female:
-        chest = rings["chest"]
-        c_y = float(chest.loop[:, 1].mean())
-        torso_half = float(np.abs(chest.loop[:, 0]).max()) + 0.004
+    def band_field(v: np.ndarray) -> np.ndarray:
+        x, y, z = v[:, 0], v[:, 1], v[:, 2]
+        front = smoothstep(-0.01, 0.04, z - centre_z)
         lo = c_y - 0.056 * height + 0.012 * front * np.exp(-((x / 0.07) ** 2))
-        hi = c_y + 0.038 * height
-        f_band = np.minimum.reduce([y - lo, hi - y, torso_half - ax])
-        pieces.append(("bandeau", f_band))
-    for name, f in pieces:
-        cv, cf, attrs, ff = clip_mesh(verts, faces, f, {"normal": normals})
+        return np.minimum.reduce([y - lo, c_y + 0.038 * height - y, torso_half - np.abs(x)])
+
+    band = 0.012
+    pieces = [("briefs", briefs_field)]
+    if female:
+        pieces.append(("bandeau", band_field))
+    garments: list[Garment] = []
+    for name, field in pieces:
+        # only the faces near the clip line are refined; edge midpoints lie on the old edges, so no cracks open
+        f0 = field(verts)[faces]
+        near = (f0.min(axis=1) < band) & (f0.max(axis=1) > -band)
+        sv, sf_near, sn = subdivide(verts, faces[near], normals, rounds=2)
+        sf = np.concatenate([faces[~near], sf_near])
+        cv, cf, attrs, ff = clip_mesh(sv, sf, field(sv), {"normal": sn})
         cv, cf, n, ff = _compact(cv, cf, attrs["normal"], ff)
         n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
         tri = cv[cf]
