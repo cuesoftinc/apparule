@@ -37,6 +37,13 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       PAYMENT_VERIFICATION_BATCH_SIZE: "25"
+      # Proxies between a caller and common, so the sign-in limits can tell
+      # callers apart: 1 for one ingress straight in front (apiHost), 0 when
+      # common is reached with no proxy, more where a caller crosses more (the
+      # web app's /api proxy counts as one). The chart refuses to render without
+      # it. Too low makes every caller share one limit; too high lets a caller
+      # write the address it is counted under.
+      TRUSTED_PROXY_HOPS: "1"
     envFrom:
       - secretRef: apparule-common
 

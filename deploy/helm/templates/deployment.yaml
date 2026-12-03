@@ -1,4 +1,7 @@
 {{- range $name, $svc := .Values.services }}
+{{- if eq $name "common" }}
+{{- $_ := required "services.common.env.TRUSTED_PROXY_HOPS must be set: the number of proxies in front of common (0 for none), so the per-source sign-in limits read the real caller" (index ($svc.env | default dict) "TRUSTED_PROXY_HOPS") }}
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
