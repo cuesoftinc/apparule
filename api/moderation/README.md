@@ -37,10 +37,18 @@ nothing the header says is believed:
 - its length is the span of the frames' presentation timestamps, which must
   increase, and its frame spacing must stay within `VIDEO_FPS_JITTER` of the
   median (a variable frame rate is refused);
-- it is sampled by time, in the same single pass, at `VIDEO_SAMPLE_FPS` (at
-  most `VIDEO_MAX_FRAMES` frames spread over the whole length, the grid
-  starting at a random point for every clip), plus up to a third as many more
-  at the biggest cuts in the picture, which are scored for safety only;
+- it is read twice: first without decoding, for the timestamp of every packet,
+  so its final length is known before any frame is picked; then decoded end to
+  end, and the timestamps the decoder produces must be the packets' own;
+- it is sampled by time over that final length: cut into equal slices (one per
+  `1 / VIDEO_SAMPLE_FPS` seconds, at most `VIDEO_MAX_FRAMES`), each slice scores
+  the frame at a random time inside it, drawn afresh for every slice and every
+  clip, so every part of the clip is covered and which frames are scored cannot
+  be known in advance. Only one frame of each slice is scored, so a stretch
+  shorter than a slice (10 s in a 120 s clip) can fall between them; a stretch
+  of two slices or more cannot. Up to a third as many more frames are the
+  biggest cuts in the picture, one per equal share of the clip (so decoys in
+  one place cannot crowd out a cut in another), scored for safety only;
 - a frame over `VIDEO_MAX_PIXELS` (width x height) is refused before any
   decoding; the decoder itself refuses a picture size in the stream past twice
   that before it allocates the frame; the frames decoded so far are capped at
@@ -49,8 +57,14 @@ nothing the header says is believed:
   `VIDEO_DECODE_MEMORY_BYTES` of address space (`RLIMIT_AS`, enforced on Linux,
   not on macOS); and decoding is killed at `VIDEO_DECODE_SECONDS`
   (`422 video_too_large`);
-- the demuxer is chosen from the magic bytes (MP4 or AVI; MKV and WebM are
-  re-encoded to MP4 by `api/uploads` first) and may open only the file.
+- the demuxer is chosen from the magic bytes (MP4 only; `api/uploads`
+  re-encodes every clip, whatever its container, to MP4 first) and may open
+  only the file;
+- a whole request is refused (`413 file_too_large`) when its body is over
+  `MAX_REQUEST_BYTES`, before it is read, and the decodes of all its videos
+  together are killed at `REQUEST_DEADLINE_SECONDS` (`422 video_too_large`,
+  `details.reason` `deadline`), so one request cannot hold the classifier slot
+  or the instance's memory for long.
 
 Any unsafe frame refuses a video, and it is refused as not fashion when most
 frames are clearly not fashion. The gate never judges part of a clip: one

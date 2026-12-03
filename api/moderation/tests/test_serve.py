@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import get_settings
+from app.limits import BodyLimit
 from app.main import app
 from tests.conftest import example
 from tests.images import image, video
@@ -76,6 +77,53 @@ def test_busy_when_the_classifier_is_taken(client, monkeypatch):
     finally:
         slots.release()
     assert res.status_code == 503 and res.json()["error"]["code"] == "busy" and res.headers["retry-after"] == "5"
+
+
+def test_a_body_that_declares_more_than_the_request_cap_is_refused_before_it_is_read(client, monkeypatch):
+    monkeypatch.setenv("MAX_REQUEST_BYTES", "2000")
+    get_settings.cache_clear()
+    monkeypatch.setattr(client.app.state.gate, "moderate", lambda *a: pytest.fail("the gate must not run"))
+    res = post(client, "post", image("fashion"), image("fashion"), image("fashion"))
+    assert (res.status_code, res.json()["error"]["code"], res.json()["error"]["details"]) == (413, "file_too_large", {"max_bytes": 2000})
+    assert int(res.request.headers["content-length"]) > 2000
+
+
+def test_a_declared_length_over_the_cap_is_answered_without_reading_a_byte(monkeypatch):
+    monkeypatch.setenv("MAX_REQUEST_BYTES", "2000")
+    get_settings.cache_clear()
+    sent = []
+
+    async def nothing(*_):
+        pytest.fail("nothing may be read or run")
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {"type": "http", "path": "/v1/moderate", "method": "POST", "headers": [(b"content-length", b"5000")]}
+    asyncio.run(BodyLimit(nothing)(scope, nothing, send))
+    assert sent[0]["status"] == 413 and b"file_too_large" in sent[1]["body"]
+
+
+def test_a_body_that_sends_more_than_the_request_cap_without_a_length_is_stopped(client, monkeypatch):
+    monkeypatch.setenv("MAX_REQUEST_BYTES", "2000")
+    get_settings.cache_clear()
+    monkeypatch.setattr(client.app.state.gate, "moderate", lambda *a: pytest.fail("the gate must not run"))
+    sent = []
+
+    def chunks():
+        for _ in range(100):  # 100 x 100 bytes, no Content-Length: chunked
+            sent.append(1)
+            yield b"x" * 100
+
+    res = client.post("/v1/moderate", content=chunks(), headers={"Content-Type": "multipart/form-data; boundary=x"})
+    assert res.request.headers.get("content-length") is None
+    assert (res.status_code, res.json()["error"]["code"]) == (413, "file_too_large")
+
+
+def test_a_body_under_the_request_cap_is_judged(client, monkeypatch):
+    monkeypatch.setenv("MAX_REQUEST_BYTES", str(1 << 20))
+    get_settings.cache_clear()
+    assert post(client, "post", image("fashion")).status_code == 200
 
 
 class TestCloudRunAuth:

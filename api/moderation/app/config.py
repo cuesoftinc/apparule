@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     unsafe_refuse_min: float = 0.35
 
     max_items: int = 10
+    # A whole request's body is refused (413) past this before it is read, and
+    # the decodes of all its videos together may take no more than
+    # request_deadline_seconds; each file is also held to its own limit below.
+    max_request_bytes: int = 128 * 1024 * 1024
+    request_deadline_seconds: float = 90.0
     max_image_bytes: int = 12 * 1024 * 1024
     # An image is refused before decoding when its header says it is wider x
     # taller than this (the same bound api/uploads re-encodes under).
@@ -93,6 +98,8 @@ class Settings(BaseSettings):
             raise ValueError("VIDEO_MAX_FRAMES, VIDEO_SAMPLE_FPS and CLASSIFY_CONCURRENCY must be positive")
         if self.video_max_pixels < 1 or self.video_max_decoded_pixels < 1 or self.video_decode_seconds <= 0 or self.image_max_pixels < 1:
             raise ValueError("IMAGE_MAX_PIXELS, VIDEO_MAX_PIXELS, VIDEO_MAX_DECODED_PIXELS and VIDEO_DECODE_SECONDS must be positive")
+        if self.max_request_bytes < 1 or self.request_deadline_seconds <= 0:
+            raise ValueError("MAX_REQUEST_BYTES and REQUEST_DEADLINE_SECONDS must be positive")
         if self.video_decode_memory_bytes < 0:
             raise ValueError("VIDEO_DECODE_MEMORY_BYTES must not be negative (0 is no cap)")
         if not 0 <= self.video_fps_jitter < 1:

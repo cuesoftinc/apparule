@@ -125,15 +125,19 @@ says is believed:
 | Rule | Refusal |
 | --- | --- |
 | The frame count must be known and equal to the frames that decode; one video stream and nothing else | `422 undecodable_image` |
-| The container accounts for every byte (MP4 boxes tile the file, the data ends where the container says; AVI RIFF size equals the file) | `422 undecodable_image` |
+| The container accounts for every byte (the MP4's boxes tile the file and its data ends where the container says; an AVI or any other container is not a video here) | `422 undecodable_image` |
 | Length is the span of presentation timestamps; timestamps increase and spacing stays within `VIDEO_FPS_JITTER` of the median (no variable frame rate) | `422 undecodable_image` |
 | Longer than `VIDEO_MAX_SECONDS` | `422 video_too_long` |
 | A frame over `VIDEO_MAX_PIXELS` in the header, more than `VIDEO_MAX_DECODED_PIXELS` (6 Gpx: the longest clip the gateway makes, 120 s at 30 fps and 1280 x 1280) decoded in total, or decoding past `VIDEO_DECODE_SECONDS` | `422 video_too_large` (`details.reason`) |
 | A picture size in the stream's own parameter sets past twice `VIDEO_MAX_PIXELS` (the header can say less): the decoder refuses it before it allocates the frame; the child may use no more than `VIDEO_DECODE_MEMORY_BYTES` of address space (Linux) | `422 undecodable_image` |
-| Sampled by time in the same single pass at `VIDEO_SAMPLE_FPS`, at most `VIDEO_MAX_FRAMES` frames, the grid starting at a random point for every clip; plus up to a third as many frames again at the biggest cuts in the picture, scored for safety only (a frame that flashes among others is found, and which frames are scored cannot be known in advance) | n/a |
+| Read first without decoding, for every packet's timestamp and position, so the final length is known before a frame is picked; then decoded end to end, and the decoder's timestamps must be the packets' | `422 undecodable_image` |
+| Sampled by time over that final length: equal slices (one per `1 / VIDEO_SAMPLE_FPS` seconds, at most `VIDEO_MAX_FRAMES`), each scoring the frame at a random time inside it, drawn afresh for every slice and clip, so which frames are scored cannot be known in advance. One frame a slice: a stretch shorter than a slice (10 s in a 120 s clip) can fall between them, a stretch of two slices or more cannot. Plus up to a third as many frames again at the biggest cut in each equal share of the clip (decoy flashes in one place cannot crowd out a cut in another), scored for safety only | n/a |
+| A body over `MAX_REQUEST_BYTES` (refused before it is read), or the videos of one request decoding past `REQUEST_DEADLINE_SECONDS` together | `413 file_too_large`; `422 video_too_large` (`details.reason` `deadline`) |
 
-Before that, `api/uploads` re-encodes MKV and WebM to MP4 with ffmpeg run
-confined: the container is chosen from the magic bytes (MP4/MOV, Matroska/WebM
+Before that, `api/uploads` re-encodes every clip (MP4, MOV, Matroska or WebM) to
+MP4 with ffmpeg run confined, its output capped at the gate's byte limit
+(`MAX_VIDEO_BYTES`; a clip that cannot be re-encoded under it is
+`413 file_too_large`): the container is chosen from the magic bytes (MP4/MOV, Matroska/WebM
 only) and forced with `-f`, `-protocol_whitelist file`, no data references out
 of an MP4, a decoder pixel limit (8K UHD), no network, a read-only filesystem
 except the job's temp directory, a stripped environment, and caps on memory and

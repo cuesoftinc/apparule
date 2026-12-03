@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 import classifier as classifier_mod
 from app.auth import internal_caller
 from app.config import get_settings, policy_of
+from app.limits import BodyLimit
 from contract import Contract
 from gate.service import Gate, GateError
 from health import router as health_router
@@ -48,6 +49,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="apparule-api-moderation", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(BodyLimit)
 app.include_router(health_router)
 
 

@@ -1,19 +1,23 @@
 """Decoding what was uploaded into frames the classifier can score.
 
-An image is one frame. A video is decoded end to end in a child process
+An image is one frame. A video (always an MP4: the upload gateway re-encodes
+every clip itself) is decoded end to end in a child process
 (gate/decode_worker.py) under a pixel budget and a wall-clock deadline, so its
 length and frame count come from the frames and never from the header: the
 clip must say how many frames it holds and exactly that many must decode, its
 container must end where its data ends, its frame spacing must be constant,
-and its length is the span of the presentation timestamps. It is sampled by
-time across its whole length (not just its start, so nothing can hide after
-the first seconds), in the same single pass that decodes it: one frame per
-1/VIDEO_SAMPLE_FPS seconds, or VIDEO_MAX_FRAMES frames when the clip is longer
-than that. The sampling grid starts at a random point for every clip, and a
-third of the frames are the biggest cuts in the picture, so the frames that are
-scored cannot be known in advance and a frame that flashes among others is
-still found. A clip that breaks any of these is refused outright: the gate
-never judges part of a clip.
+and its length is the span of the presentation timestamps. The child first
+reads every packet's timestamp without decoding, so the final length is known
+before a frame is picked; it then cuts that length into equal slices (one per
+1/VIDEO_SAMPLE_FPS seconds, or VIDEO_MAX_FRAMES slices when the clip is longer
+than that) and scores the frame at a random time inside each, drawn afresh for
+every slice and every clip. A third as many frames again are the biggest cuts
+in the picture, one per equal share of the clip, so decoy flashes in one place
+cannot crowd out a cut elsewhere. Every slice of the clip is therefore scored,
+but only one frame of it: a stretch shorter than a slice can fall between the
+scored frames, and where they fall cannot be known in advance. A clip that
+breaks any of these checks is refused outright: the gate never judges part of
+a clip.
 """
 
 import json
@@ -37,7 +41,6 @@ WORKER = Path(__file__).with_name("decode_worker.py")
 CHILD_ENV = {"MALLOC_ARENA_MAX": "2", "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
 # PyAV's demuxer names for what the gate takes.
 MP4 = "mov,mp4,m4a,3gp,3g2,mj2"
-AVI = "avi"
 
 
 class UnreadableMedia(ValueError):
@@ -74,7 +77,7 @@ HEIF_BRANDS = (b"heic", b"heix", b"mif1", b"msf1", b"heif", b"avif", b"avis")
 
 def sniff(data: bytes) -> str | None:
     """image | video, from magic bytes; None for anything else. Video is what
-    the upload gateway hands over after re-encoding it (MP4) or AVI."""
+    the upload gateway hands over after re-encoding it: always an MP4."""
     if data[:3] == b"\xff\xd8\xff" or data[:8] == b"\x89PNG\r\n\x1a\n" or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
         return "image"
     return "video" if video_container(data) else None
@@ -84,8 +87,6 @@ def video_container(data: bytes) -> str | None:
     """The one demuxer a clip may be read with, chosen from its magic bytes."""
     if data[4:8] == b"ftyp" and data[8:12] not in HEIF_BRANDS:
         return MP4
-    if data[:4] == b"RIFF" and data[8:12] == b"AVI ":
-        return AVI
     return None
 
 
@@ -154,16 +155,11 @@ def decode_image(data: bytes, max_pixels: int) -> Frames:
     return Frames("image", [_fit(_rgb(bgr))])
 
 
-def _data_end(data: bytes, container: str) -> int | None:
-    """Where the container says its data ends, after checking that its own
-    structure accounts for every byte of the file. MP4: the top-level boxes
-    tile the file and the result is the end of the last `mdat`. AVI: the RIFF
-    length is the file length and the result is None (there is no data box)."""
+def _data_end(data: bytes) -> int:
+    """Where the MP4 says its data ends, after checking that its own structure
+    accounts for every byte of the file: the top-level boxes tile the file and
+    the result is the end of the last `mdat`."""
     size = len(data)
-    if container == AVI:
-        if struct.unpack_from("<I", data, 4)[0] + 8 != size:
-            raise UnreadableMedia("video ends before its header says it does")
-        return None
     offset, mdat_end = 0, None
     while offset < size:
         if offset + 8 > size:
@@ -186,13 +182,19 @@ def _data_end(data: bytes, container: str) -> int | None:
     return mdat_end
 
 
-def decode_video(data: bytes, policy: Policy, sample_phase: float | None = None) -> Frames:
+def decode_video(data: bytes, policy: Policy, sample_phase: float | None = None, seconds_left: float | None = None) -> Frames:
     """Decode a clip in a child process; refuse it unless all of it decodes.
-    `sample_phase` (0 to 1 of a slice) fixes where sampling starts; left out, it is random."""
+    `sample_phase` (0 to under 1 of a slice) fixes where in each slice the frame
+    is taken; left out, it is random. `seconds_left` is what remains of the
+    request's deadline: the child is killed at the sooner of that and
+    VIDEO_DECODE_SECONDS, and none is started when nothing remains."""
+    deadline = policy.video_decode_seconds if seconds_left is None else min(policy.video_decode_seconds, seconds_left)
+    if deadline <= 0:
+        raise VideoTooLarge("deadline")
     container = video_container(data)
     if container is None:
         raise UnreadableMedia("video container is not accepted")
-    expected_end = _data_end(data, container)
+    expected_end = _data_end(data)
     work = tempfile.mkdtemp(prefix="gate-")
     try:
         clip, out = os.path.join(work, "clip.bin"), os.path.join(work, "frames.npz")
@@ -212,7 +214,7 @@ def decode_video(data: bytes, policy: Policy, sample_phase: float | None = None)
             done = subprocess.run(
                 [sys.executable, "-I", str(WORKER), clip, container, out, json.dumps(limits)],
                 capture_output=True,
-                timeout=policy.video_decode_seconds,
+                timeout=deadline,
                 env=CHILD_ENV,
                 cwd=work,
                 check=False,
@@ -230,7 +232,7 @@ def decode_video(data: bytes, policy: Policy, sample_phase: float | None = None)
             if error in ("too_many_pixels", "decode_budget"):
                 raise VideoTooLarge("pixels" if error == "too_many_pixels" else "decoded_pixels")
             raise UnreadableMedia(answer.get("message", "video does not decode"))
-        if expected_end is not None and answer["end_of_data"] != expected_end:
+        if answer["end_of_data"] != expected_end:
             raise UnreadableMedia("video data does not run to the end of its container")
         with np.load(out, allow_pickle=False) as result:
             frames = [np.ascontiguousarray(frame) for frame in result["frames"]]

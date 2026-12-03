@@ -1,6 +1,7 @@
 """One upload in, one verdict out (schema: api/common/contract/moderation.verdict.schema.json)."""
 
 import logging
+import time
 import uuid
 from collections.abc import Sequence
 
@@ -35,7 +36,10 @@ class Gate:
         if not 1 <= len(files) <= self.settings.max_items:
             raise GateError(422, "validation_failed", f"Send 1 to {self.settings.max_items} files", {"field": "items"})
 
-        decoded = [self._decode(kind, index, data) for index, data in enumerate(files)]
+        if sum(len(data) for data in files) > self.settings.max_request_bytes:
+            raise GateError(413, "file_too_large", "That upload is too large", {"max_bytes": self.settings.max_request_bytes})
+        deadline = time.monotonic() + self.settings.request_deadline_seconds
+        decoded = [self._decode(kind, index, data, deadline) for index, data in enumerate(files)]
         flat = [frame for item in decoded for frame in item.frames]
         scores = self._classify(flat)
 
@@ -92,7 +96,7 @@ class Gate:
         )
         return verdict
 
-    def _decode(self, kind: str, index: int, data: bytes) -> media_mod.Frames:
+    def _decode(self, kind: str, index: int, data: bytes, deadline: float) -> media_mod.Frames:
         where = {"index": index}
         found = media_mod.sniff(data)
         if found is None:
@@ -103,7 +107,9 @@ class Gate:
         if len(data) > limit:
             raise GateError(413, "file_too_large", "That file is too large", {**where, "max_bytes": limit})
         try:
-            return media_mod.decode_video(data, self.policy) if found == "video" else media_mod.decode_image(data, self.policy.image_max_pixels)
+            if found == "video":
+                return media_mod.decode_video(data, self.policy, seconds_left=deadline - time.monotonic())
+            return media_mod.decode_image(data, self.policy.image_max_pixels)
         except media_mod.ImageTooLarge as exc:
             raise GateError(413, "file_too_large", "That file is too large", {**where, "max_pixels": self.policy.image_max_pixels}) from exc
         except media_mod.VideoTooLong as exc:

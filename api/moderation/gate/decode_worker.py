@@ -4,18 +4,24 @@ Run as `python -I decode_worker.py <clip> <container> <result.npz> <limits json>
 it imports nothing from the service (isolated mode), only PyAV and numpy.
 It prints one JSON line on stdout: {"ok": true, ...} or {"ok": false, "error": <code>,
 "message": ...}. Nothing the header says is believed: the frame count must be
-known and equal to the frames that decode, the length and the frame spacing
-come from the presentation timestamps of the decoded frames, and the clip is
-read once, keeping a bounded set of candidate frames for sampling by time and
-the frames where the picture cuts. The child holds no secret and may use no
-more than `max_memory_bytes` of address space, so a frame size the header
-never named cannot take the service down.
+known and equal to the frames that decode, and the length and the frame spacing
+come from the presentation timestamps.
+
+Two passes over the file. The first only demuxes: it reads every packet's
+timestamp and position (nothing is decoded), so the clip's final length is
+known before any frame is picked. The second decodes every frame, keeps the
+frame at one random time inside each of the equal slices of that length, and
+keeps the frame of biggest cut in each equal share of it; the timestamps the
+decoder produces must be the ones the packets carried. The child holds no
+secret and may use no more than `max_memory_bytes` of address space, so a frame
+size the header never named cannot take the service down.
 """
 
 import json
 import random
 import statistics
 import sys
+from bisect import bisect_right
 
 import numpy as np
 
@@ -24,13 +30,17 @@ import numpy as np
 MAX_FPS = 120.0
 EDGE = 2048
 # A frame whose 16 x 16 grey thumbnail differs from the last frame's by more
-# than this (mean of 0 to 255) is a cut; the biggest cuts are always scored.
+# than this (mean of 0 to 255) is a cut; the biggest cut of each share of the
+# clip is always scored.
 THUMB, CUT = 16, 16.0
 # Decoder threads: few and fixed, so the address space the child needs does not
 # grow with the machine's cores (each thread reserves a stack and an arena).
 DECODE_THREADS = 2
-# At most a third of VIDEO_MAX_FRAMES more frames are scored, at the cuts.
+# At most a third of VIDEO_MAX_FRAMES more frames are scored, one cut for each
+# equal share of the clip, so a few decoy flashes cannot crowd out a cut elsewhere.
 CUT_SHARE = 3
+# How far a decoded timestamp may stray from the one its packet carried (seconds).
+TIME_TOLERANCE = 1e-4
 
 
 class Refused(Exception):
@@ -59,15 +69,6 @@ def confine(limits: dict) -> None:
             raise
 
 
-def sample_phase(limits: dict) -> float:
-    """Where the sampling grid starts, in seconds: random for every clip, so
-    which frames are scored cannot be known in advance (`sample_phase`, 0 to
-    1 of a slice, fixes it for tests)."""
-    spacing = 1.0 / limits["sample_fps"]
-    fraction = limits.get("sample_phase")
-    return spacing * (random.random() if fraction is None else fraction)
-
-
 def _thumb(frame) -> np.ndarray:
     return frame.reformat(width=THUMB, height=THUMB, format="gray", interpolation="AREA").to_ndarray().astype(np.int16)
 
@@ -80,71 +81,45 @@ def _fit(frame) -> np.ndarray:
     return frame.reformat(format="rgb24", interpolation="AREA", **size).to_ndarray()
 
 
-class Candidates:
-    """The frames kept for sampling, bounded to 2 x `limit`.
-
-    One frame per `spacing` seconds, the first to land in each slice (the grid
-    starts `phase` seconds before the clip does); when more
-    than 2 x `limit` are held the spacing doubles and every other slice is
-    dropped, so memory stays flat however long the clip and the whole length
-    stays covered."""
-
-    def __init__(self, first_spacing: float, limit: int, phase: float = 0.0):
-        self.spacing, self.limit, self.phase = first_spacing, limit, phase
-        self.kept: list[tuple[float, int, np.ndarray]] = []  # (seconds from start, slice, rgb)
-        self.last_slice = -1
-
-    def wants(self, at: float) -> bool:
-        return int((at + self.phase) / self.spacing) > self.last_slice
-
-    def add(self, at: float, rgb: np.ndarray) -> None:
-        index = int((at + self.phase) / self.spacing)
-        self.kept.append((at, index, rgb))
-        self.last_slice = index
-        while len(self.kept) > 2 * self.limit:
-            self.spacing *= 2
-            thinned, seen = [], set()
-            for item in self.kept:
-                slot = int((item[0] + self.phase) / self.spacing)
-                if slot not in seen:
-                    seen.add(slot)
-                    thinned.append((item[0], slot, item[2]))
-            self.kept = thinned
-            self.last_slice = self.kept[-1][1]
-
-    def pick(self, seconds: float, frames: int, sample_fps: float) -> list[np.ndarray]:
-        """The kept frames nearest the middle of each of `count` equal slices of the clip."""
-        count = min(max(1, int(seconds * sample_fps)), self.limit, frames, len(self.kept))
-        chosen = set()
-        for i in range(count):
-            target = (i + 0.5) * seconds / count
-            chosen.add(min(range(len(self.kept)), key=lambda k: abs(self.kept[k][0] - target)))
-        return [self.kept[k][2] for k in sorted(chosen)]
+def sample_times(seconds: float, frames: int, limits: dict) -> list[float]:
+    """When the frames scored by time are taken, in seconds from the clip's
+    start: the clip is cut into equal slices, at most `max_frames` and one per
+    1/`sample_fps` seconds, and each gets one time at a random point inside it,
+    drawn separately, so no frame that is scored can be known in advance and
+    every slice of the clip is covered. (`sample_phase`, 0 to under 1 of a
+    slice, fixes the point for tests.)"""
+    count = min(max(1, int(seconds * limits["sample_fps"])), limits["max_frames"], frames)
+    fixed = limits.get("sample_phase")
+    return [(i + (random.random() if fixed is None else fixed)) * seconds / count for i in range(count)]
 
 
 class Cuts:
-    """The frames where the picture jumps most, whatever the clock says: the
-    `keep` biggest differences from the frame before, at or over CUT. A frame
-    that appears for an instant among others is found here even when no time
-    slice lands on it. They are scored for safety on top of the frames sampled
-    by time, never in place of them and never for fashion."""
+    """The frame where the picture jumps most in each of `keep` equal shares of
+    the clip, at or over CUT: a frame that appears for an instant among others
+    is found here even when no time lands on it, and decoy flashes in one share
+    cannot evict the cut of another. They are scored for safety on top of the
+    frames sampled by time, never in place of them and never for fashion."""
 
-    def __init__(self, keep: int):
-        self.keep = keep
-        self.found: list[tuple[float, float, np.ndarray]] = []  # (difference, seconds from start, rgb), smallest first
+    def __init__(self, keep: int, seconds: float):
+        self.keep, self.seconds = keep, seconds
+        self.best: dict[int, tuple[float, float, np.ndarray]] = {}  # share -> (difference, seconds from start, rgb)
 
-    def wants(self, difference: float) -> bool:
-        return self.keep > 0 and difference >= CUT and (len(self.found) < self.keep or difference > self.found[0][0])
+    def _share(self, at: float) -> int:
+        return min(max(int(at / self.seconds * self.keep), 0), self.keep - 1)
+
+    def wants(self, difference: float, at: float) -> bool:
+        if self.keep <= 0 or difference < CUT:
+            return False
+        held = self.best.get(self._share(at))
+        return held is None or difference > held[0]
 
     def add(self, difference: float, at: float, rgb: np.ndarray) -> None:
-        self.found.append((difference, at, rgb))
-        self.found.sort(key=lambda item: item[0])
-        del self.found[: -self.keep]
+        self.best[self._share(at)] = (difference, at, rgb)
 
     def frames(self, already: list[np.ndarray]) -> list[np.ndarray]:
         """The cut frames in clip order, less any that are already among `already`."""
         taken = {id(frame) for frame in already}
-        return [rgb for _, _, rgb in sorted(self.found, key=lambda item: item[1]) if id(rgb) not in taken]
+        return [rgb for _, _, rgb in sorted(self.best.values(), key=lambda item: item[1]) if id(rgb) not in taken]
 
 
 def open_options(limits: dict) -> dict:
@@ -168,80 +143,149 @@ def scan(path: str, container: str, limits: dict) -> tuple[list[np.ndarray], dic
     import av  # here, not at import, so the sampling logic loads without PyAV
 
     try:
+        timeline, end_of_data = _read_packets(path, container, limits)
+        return _decode(path, container, limits, timeline, end_of_data)
+    except av.error.FFmpegError as exc:
+        raise unreadable(f"video does not decode: {exc}") from exc
+
+
+def same_times(decoded: list[float], packets: list[float]) -> bool:
+    """Whether the decoder's frame times are the packets' (within TIME_TOLERANCE), one for one."""
+    return len(decoded) == len(packets) and all(abs(a - b) <= TIME_TOLERANCE for a, b in zip(decoded, packets, strict=True))
+
+
+def frames_at(timeline: list[float], times: list[float]) -> set[int]:
+    """Which frames (by index) are on screen at `times`, seconds from the first
+    frame: the last one at or before each. Two times on one frame take the next
+    free frame instead, so the number of frames scored is the number of times
+    (never more than there are frames)."""
+    shown = [t - timeline[0] for t in timeline]
+    chosen: set[int] = set()
+    for at in times:
+        index = max(0, bisect_right(shown, at) - 1)
+        while index in chosen:
+            index = index + 1 if index + 1 < len(shown) else 0
+        chosen.add(index)
+    return chosen
+
+
+def _open(path: str, container: str, limits: dict):
+    """The clip, opened under the gate's options, after the checks on what its
+    header says: one video stream and nothing else, a frame count, a frame size.
+    Returns the clip, its stream and the number of frames the header claims."""
+    import av
+
+    try:
         clip = av.open(path, format=container, options=open_options(limits))
     except av.error.FFmpegError as exc:
         raise unreadable(f"video does not open: {exc}") from exc
     try:
-        return _decode(clip, path, limits)
-    except av.error.FFmpegError as exc:
-        raise unreadable(f"video does not decode: {exc}") from exc
+        if len(clip.streams) != 1 or len(clip.streams.video) != 1:
+            raise unreadable("video must hold exactly one video stream and nothing else")
+        stream = clip.streams.video[0]
+        stream.codec_context.options = codec_options(limits)
+        stream.thread_type, stream.thread_count = "FRAME", DECODE_THREADS
+        claimed = stream.frames
+        if claimed <= 0:
+            raise unreadable("video does not say how many frames it holds")
+        width, height = stream.codec_context.width, stream.codec_context.height
+        if width <= 0 or height <= 0:
+            raise unreadable("video has no frame size")
+        if width * height > limits["max_pixels"]:
+            raise Refused("too_many_pixels", f"frames are {width}x{height}")
+        if claimed > limits["max_seconds"] * MAX_FPS:
+            raise Refused("too_long", "video claims more frames than the length limit allows")
+    except BaseException:
+        clip.close()
+        raise
+    return clip, stream, claimed
+
+
+def _read_packets(path: str, container: str, limits: dict) -> tuple[list[float], int]:
+    """First pass: demux without decoding. Returns the presentation time of
+    every packet in order of time, and where the last packet's data ends."""
+    clip, stream, claimed = _open(path, container, limits)
+    try:
+        times, end_of_data = packet_times(clip.demux(stream), stream.time_base, claimed, _file_size(path))
     finally:
         clip.close()
+    timeline = sorted(times)
+    measure(timeline, limits)  # a clip too long, or on a bad clock, is refused before anything decodes
+    return timeline, end_of_data
 
 
-def _decode(clip, path: str, limits: dict) -> tuple[list[np.ndarray], dict]:
-    if len(clip.streams) != 1 or len(clip.streams.video) != 1:
-        raise unreadable("video must hold exactly one video stream and nothing else")
-    stream = clip.streams.video[0]
-    stream.codec_context.options = codec_options(limits)
-    stream.thread_type, stream.thread_count = "FRAME", DECODE_THREADS
-    claimed = stream.frames
-    if claimed <= 0:
-        raise unreadable("video does not say how many frames it holds")
-    width, height = stream.codec_context.width, stream.codec_context.height
-    if width <= 0 or height <= 0:
-        raise unreadable("video has no frame size")
-    if width * height > limits["max_pixels"]:
-        raise Refused("too_many_pixels", f"frames are {width}x{height}")
-    if claimed > limits["max_seconds"] * MAX_FPS:
-        raise Refused("too_long", "video claims more frames than the length limit allows")
-    file_size = _file_size(path)
-
-    candidates = Candidates(1.0 / limits["sample_fps"], limits["max_frames"], sample_phase(limits))
-    cuts = Cuts(limits["max_frames"] // CUT_SHARE)
+def packet_times(packets, time_base, claimed: int, file_size: int) -> tuple[list[float], int]:
+    """The presentation time (seconds) of each packet and the end of the last
+    packet's data. A packet must lie inside the file, say where, and carry a
+    timestamp; no more of them may exist than the header says frames."""
     times: list[float] = []
-    previous = None
-    decoded_pixels, end_of_data, first = 0, 0, 0.0
-    for packet in clip.demux(stream):
-        if packet.size and packet.pos is not None and packet.pos >= 0:
+    end_of_data = 0
+    for packet in packets:
+        if not packet.size:  # the demuxer's end-of-stream flush
+            continue
+        if packet.pos is not None and packet.pos >= 0:
             if packet.pos + packet.size > file_size:
                 raise unreadable("a packet runs past the end of the file")
             end_of_data = max(end_of_data, packet.pos + packet.size)
-        for frame in packet.decode():
-            if (frame.width, frame.height) != (width, height):
-                raise unreadable("video frame size changes")
-            if frame.time is None:
-                raise unreadable("a video frame has no timestamp")
-            decoded_pixels += frame.width * frame.height
-            if decoded_pixels > limits["max_decoded_pixels"]:
-                raise Refused("decode_budget", "video holds more pixels than the decode budget")
-            if not times:
-                first = frame.time
-            times.append(frame.time)
-            at = frame.time - first
-            if at > limits["max_seconds"]:
-                raise Refused("too_long", f"video is longer than {limits['max_seconds']} s")
-            if len(times) > claimed:
-                raise unreadable("video holds more frames than it says")
-            thumb = _thumb(frame)
-            difference = 0.0 if previous is None else float(np.abs(thumb - previous).mean())
-            previous = thumb
-            on_time, on_cut = candidates.wants(at), cuts.wants(difference)
-            fitted = _fit(frame) if on_time or on_cut else None
-            if on_time:
-                candidates.add(at, fitted)
-            if on_cut:
-                cuts.add(difference, at, fitted)
+        if packet.pts is None:
+            raise unreadable("a video frame has no timestamp")
+        times.append(float(packet.pts * (packet.time_base or time_base)))
+        if len(times) > claimed:
+            raise unreadable("video holds more frames than it says")
+    if end_of_data == 0 and claimed > 0:
+        raise unreadable("video packets have no position")
+    return times, end_of_data
+
+
+def _decode(path: str, container: str, limits: dict, timeline: list[float], end_of_data: int) -> tuple[list[np.ndarray], dict]:
+    """Second pass: decode every frame, keeping the ones the first pass's final
+    length says to keep."""
+    clip, stream, claimed = _open(path, container, limits)
+    try:
+        width, height = stream.codec_context.width, stream.codec_context.height
+        seconds = measure(timeline, limits)
+        chosen = frames_at(timeline, sample_times(seconds, len(timeline), limits))
+        cuts = Cuts(limits["max_frames"] // CUT_SHARE, seconds)
+        picked: list[np.ndarray] = []
+        times: list[float] = []
+        previous = None
+        decoded_pixels, first = 0, 0.0
+        for packet in clip.demux(stream):
+            for frame in packet.decode():
+                if (frame.width, frame.height) != (width, height):
+                    raise unreadable("video frame size changes")
+                if frame.time is None:
+                    raise unreadable("a video frame has no timestamp")
+                decoded_pixels += frame.width * frame.height
+                if decoded_pixels > limits["max_decoded_pixels"]:
+                    raise Refused("decode_budget", "video holds more pixels than the decode budget")
+                if not times:
+                    first = frame.time
+                times.append(frame.time)
+                at = frame.time - first
+                if at > limits["max_seconds"]:
+                    raise Refused("too_long", f"video is longer than {limits['max_seconds']} s")
+                if len(times) > claimed:
+                    raise unreadable("video holds more frames than it says")
+                thumb = _thumb(frame)
+                difference = 0.0 if previous is None else float(np.abs(thumb - previous).mean())
+                previous = thumb
+                on_time, on_cut = len(times) - 1 in chosen, cuts.wants(difference, at)
+                fitted = _fit(frame) if on_time or on_cut else None
+                if on_time:
+                    picked.append(fitted)
+                if on_cut:
+                    cuts.add(difference, at, fitted)
+    finally:
+        clip.close()
 
     if len(times) != claimed:
         raise unreadable(f"video says {claimed} frames and {len(times)} decode")
-    if end_of_data == 0 and claimed > 0:
-        raise unreadable("video packets have no position")
+    if not same_times(times, timeline):
+        raise unreadable("video frames do not carry the timestamps of their packets")
 
-    seconds = measure(times, limits)
-    by_time = candidates.pick(seconds, len(times), limits["sample_fps"])
-    at_cuts = cuts.frames(by_time)
-    return by_time + at_cuts, {"frames": len(times), "seconds": seconds, "end_of_data": end_of_data, "cut_frames": len(at_cuts)}
+    at_cuts = cuts.frames(picked)
+    return picked + at_cuts, {"frames": len(times), "seconds": seconds, "end_of_data": end_of_data, "cut_frames": len(at_cuts)}
 
 
 def measure(times: list[float], limits: dict) -> float:

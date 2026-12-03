@@ -35,38 +35,7 @@ def image(scenario: str, ext: str = ".jpg") -> bytes:
 
 
 def video(scenarios: list[str], fps: int = 10, per_scenario_frames: int = 10) -> bytes:
-    """A clip whose every `per_scenario_frames` frames are one scenario (MJPG in AVI)."""
-    path = Path(tempfile.mkdtemp()) / "clip.avi"
-    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), fps, (96, 64))
-    assert writer.isOpened()
-    for scenario in scenarios:
-        bgr = cv2.cvtColor(frame(scenario), cv2.COLOR_RGB2BGR)
-        for _ in range(per_scenario_frames):
-            writer.write(bgr)
-    writer.release()
-    data = path.read_bytes()
-    path.unlink()
-    return data
-
-
-def claim(data: bytes, frames: int | None = None, fps: int | None = None) -> bytes:
-    """An AVI whose header says something else: the total frame count in the
-    main header and the stream header, and the main header's frame period."""
-    out = bytearray(data)
-    main = out.index(b"avih") + 8
-    stream = out.index(b"strh") + 8
-    if frames is not None:
-        struct.pack_into("<I", out, main + 16, frames)  # dwTotalFrames
-        struct.pack_into("<I", out, stream + 32, frames)  # dwLength
-    if fps is not None:
-        struct.pack_into("<I", out, main, round(1_000_000 / fps))  # dwMicroSecPerFrame
-        struct.pack_into("<I", out, stream + 20, 1)  # dwScale
-        struct.pack_into("<I", out, stream + 24, fps)  # dwRate
-    return bytes(out)
-
-
-def mp4(scenarios: list[str], fps: int = 10, per_scenario_frames: int = 10) -> bytes:
-    """The same clip as `video`, in an MP4 (MPEG-4 part 2) with its index last."""
+    """A clip whose every `per_scenario_frames` frames are one scenario (MPEG-4 part 2 in an MP4, its index last)."""
     path = Path(tempfile.mkdtemp()) / "clip.mp4"
     writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (96, 64))
     assert writer.isOpened()
@@ -78,6 +47,26 @@ def mp4(scenarios: list[str], fps: int = 10, per_scenario_frames: int = 10) -> b
     data = path.read_bytes()
     path.unlink()
     return data
+
+
+def claim(data: bytes, frames: int) -> bytes:
+    """An MP4 whose header says it holds `frames` frames: the sample count of its time-to-sample table."""
+    out = bytearray(data)
+    struct.pack_into(">I", out, out.index(b"stts") + 12, frames)
+    return bytes(out)
+
+
+def frame_chunks(data: bytes) -> list[tuple[int, int]]:
+    """(offset, size) of every frame of a clip written by `video`: one chunk holds them all, back to back."""
+    sizes_at = data.index(b"stsz")
+    count = struct.unpack_from(">I", data, sizes_at + 12)[0]
+    sizes = struct.unpack_from(">" + "I" * count, data, sizes_at + 16)
+    offset = struct.unpack_from(">I", data, data.index(b"stco") + 12)[0]
+    out = []
+    for size in sizes:
+        out.append((offset, size))
+        offset += size
+    return out
 
 
 def mp4_at(times_ms: list[int], audio: bool = False) -> bytes:
