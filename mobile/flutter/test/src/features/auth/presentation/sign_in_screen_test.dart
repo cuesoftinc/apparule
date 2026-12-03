@@ -146,23 +146,6 @@ void main() {
       );
     });
 
-    testWidgets('an Apple account being deleted gets its notice', (
-      tester,
-    ) async {
-      await tester.pumpApp(
-        const SignInScreen(showApple: true),
-        authRepository: ThrowingAuthRepository(
-          const AuthException(AuthErrorCode.accountDeleting),
-        ),
-      );
-      await tester.tap(find.text('Continue with Apple'));
-      await tester.pump();
-      expect(
-        find.textContaining('This account is being deleted'),
-        findsOneWidget,
-      );
-    });
-
     testWidgets('a malformed address is refused before any request', (
       tester,
     ) async {

@@ -12,12 +12,6 @@ enum AuthErrorCode {
   /// Disabled account: "This account has been disabled".
   userDisabled,
 
-  /// The account is being deleted and cannot sign in.
-  accountDeleting,
-
-  /// Apple shared no verified email address and no account was linked.
-  appleNoEmail,
-
   /// The Apple ID is already linked to a different account.
   accountConflict,
 

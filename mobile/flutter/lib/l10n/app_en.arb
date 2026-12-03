@@ -92,14 +92,6 @@
   "@signInErrorRateLimited": {
     "description": "API 429 on the emailed-code request or verify."
   },
-  "signInErrorAccountDeleting": "This account is being deleted, so it cannot sign in. Contact support if this is unexpected.",
-  "@signInErrorAccountDeleting": {
-    "description": "API account_deleting on sign-in."
-  },
-  "signInErrorAppleNoEmail": "Apple did not share a verified email address. Use the email code instead.",
-  "@signInErrorAppleNoEmail": {
-    "description": "API apple_no_email on Apple sign-in."
-  },
   "signInErrorAccountConflict": "This Apple ID is already linked to a different Apparule account. Contact support to merge them.",
   "@signInErrorAccountConflict": {
     "description": "API account_conflict on Apple sign-in."
