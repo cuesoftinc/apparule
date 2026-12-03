@@ -1,7 +1,7 @@
-// Brand glyph `icon/brand-apple` — the Apple mark from Simple Icons (CC0).
-// Brand glyphs are NOT Lucide; they enter as local SVGs per the shared
-// foundations iconography rule (design.md §2, §8.1 icon note). It takes the
-// text colour so it follows the theme.
+// Brand glyph `icon/brand-apple` — the Apple logo path from Simple Icons (CC0;
+// see ATTRIBUTIONS.md). Brand glyphs are NOT Lucide; they enter as local SVGs
+// per the shared foundations iconography rule (design.md §2, §8.1 icon note).
+// It takes the text colour, black on the Apple button.
 export function AppleMark({ size = 18 }: { size?: number }) {
   return (
     <svg

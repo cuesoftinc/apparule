@@ -10,7 +10,9 @@ import 'package:material_ui/material_ui.dart';
 /// token-true through the theme extensions. 48px tall, card radius,
 /// hairline border, elevated surface; loading keeps the mark and swaps the
 /// label for a spinner; pressed tints the surface (the web sibling's 18%
-/// gray active recipe); disabled dims to 40%.
+/// gray active recipe); disabled dims to 40%. A provider whose brand rules fix
+/// the colours (Apple) passes [backgroundColor], [foregroundColor] and
+/// [borderColor]; the rest follow the theme.
 class ProviderAuthButton extends StatelessWidget {
   const ProviderAuthButton({
     required this.label,
@@ -18,10 +20,18 @@ class ProviderAuthButton extends StatelessWidget {
     required this.onPressed,
     this.tintMark = false,
     this.loading = false,
+    this.backgroundColor,
+    this.foregroundColor,
+    this.borderColor,
     super.key,
   });
 
   final String label;
+
+  /// Fixed brand colours; the theme's when null.
+  final Color? backgroundColor;
+  final Color? foregroundColor;
+  final Color? borderColor;
 
   /// The brand mark's SVG asset.
   final String markAsset;
@@ -39,16 +49,17 @@ class ProviderAuthButton extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
     final spacing = theme.extension<AppSpacing>()!;
     final typography = theme.extension<AppTypography>()!;
+    final foreground = foregroundColor ?? colors.text;
     return OutlinedButton(
       onPressed: loading ? null : onPressed,
       style:
           OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
             padding: EdgeInsets.symmetric(horizontal: spacing.s6),
-            backgroundColor: colors.bgElev,
-            foregroundColor: colors.text,
-            disabledForegroundColor: colors.text.withValues(alpha: 0.4),
-            side: BorderSide(color: colors.border),
+            backgroundColor: backgroundColor ?? colors.bgElev,
+            foregroundColor: foreground,
+            disabledForegroundColor: foreground.withValues(alpha: 0.4),
+            side: BorderSide(color: borderColor ?? colors.border),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(radii.card),
             ),
@@ -70,7 +81,7 @@ class ProviderAuthButton extends StatelessWidget {
             width: 18,
             height: 18,
             colorFilter: tintMark
-                ? ColorFilter.mode(colors.text, BlendMode.srcIn)
+                ? ColorFilter.mode(foreground, BlendMode.srcIn)
                 : null,
           ),
           SizedBox(width: spacing.s3),
@@ -80,7 +91,7 @@ class ProviderAuthButton extends StatelessWidget {
               height: 20,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: colors.text2,
+                color: foregroundColor ?? colors.text2,
               ),
             )
           else
@@ -101,7 +112,10 @@ class ProviderAuthButton extends StatelessWidget {
   }
 }
 
-/// "Continue with Apple" — shown on iOS and web.
+/// "Continue with Apple" — shown on iOS and web. Apple's Human Interface
+/// Guidelines for a custom Sign in with Apple button: an approved title, the
+/// Apple logo before it, a white fill with black logo and title in both themes
+/// (the white style, outlined in black), side margins far over the minimum.
 class AppleAuthButton extends StatelessWidget {
   const AppleAuthButton({
     required this.label,
@@ -119,6 +133,9 @@ class AppleAuthButton extends StatelessWidget {
     label: label,
     markAsset: 'assets/images/apple_mark.svg',
     tintMark: true,
+    backgroundColor: const Color(0xFFFFFFFF),
+    foregroundColor: const Color(0xFF000000),
+    borderColor: const Color(0xFF000000),
     loading: loading,
     onPressed: onPressed,
   );
