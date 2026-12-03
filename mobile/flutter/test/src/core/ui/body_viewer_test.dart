@@ -1,4 +1,6 @@
 import 'package:apparule/src/core/ui/body_viewer.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -62,11 +64,11 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Measurement rings'));
+      await tester.tap(find.text('Measurement Rings'));
       await tester.pump();
       expect(surface.specs.last.modelSource, 'rings.glb');
 
-      await tester.tap(find.text('Measurement rings'));
+      await tester.tap(find.text('Measurement Rings'));
       await tester.pump();
       expect(surface.specs.last.modelSource, 'plain.glb');
     });
@@ -78,7 +80,7 @@ void main() {
           surfaceBuilder: _RecordingSurface().build,
         ),
       );
-      expect(find.text('Measurement rings'), findsNothing);
+      expect(find.text('Measurement Rings'), findsNothing);
     });
 
     testWidgets('hides the spinner once loaded', (tester) async {
@@ -107,6 +109,122 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const Key('surface')), findsNothing);
+    });
+
+    testWidgets('an angle change keeps the same surface and spinner state', (
+      tester,
+    ) async {
+      final surface = _RecordingSurface();
+      await tester.pumpApp(
+        BodyViewer3D(modelSource: 'a.glb', surfaceBuilder: surface.build),
+      );
+      surface.specs.last.onLoaded();
+      await tester.pump();
+      final before = tester.element(find.byKey(const Key('surface')));
+
+      await tester.tap(find.text('Side'));
+      await tester.pump();
+
+      expect(tester.element(find.byKey(const Key('surface'))), before);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+
+    testWidgets('every pill is a 44 px target', (tester) async {
+      await tester.pumpApp(
+        BodyViewer3D(
+          modelSource: 'a.glb',
+          ringsModelSource: 'r.glb',
+          surfaceBuilder: _RecordingSurface().build,
+        ),
+      );
+      for (final label in <String>[
+        'Front',
+        'Side',
+        'Back',
+        'Measurement Rings',
+      ]) {
+        final size = tester.getSize(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byType(AnimatedContainer),
+          ),
+        );
+        expect(size.height, greaterThanOrEqualTo(44), reason: label);
+        expect(size.width, greaterThanOrEqualTo(44), reason: label);
+      }
+    });
+
+    testWidgets('a pill shows hover and a focus ring and activates by key', (
+      tester,
+    ) async {
+      final surface = _RecordingSurface();
+      await tester.pumpApp(
+        BodyViewer3D(modelSource: 'a.glb', surfaceBuilder: surface.build),
+      );
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(find.text('Side')));
+      await tester.pump();
+      final hovered = tester.widget<AnimatedContainer>(
+        find.ancestor(
+          of: find.text('Side'),
+          matching: find.byType(AnimatedContainer),
+        ),
+      );
+      expect((hovered.decoration! as BoxDecoration).border, isNotNull);
+      expect(
+        tester
+            .widget<MouseRegion>(
+              find
+                  .descendant(
+                    of: find.ancestor(
+                      of: find.text('Side'),
+                      matching: find.byType(FocusableActionDetector),
+                    ),
+                    matching: find.byType(MouseRegion),
+                  )
+                  .first,
+            )
+            .cursor,
+        SystemMouseCursors.click,
+      );
+      await mouse.removePointer();
+
+      // Tab reaches the first pill (Front), the next Tab the Side pill.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).border is Border &&
+              ((w.decoration as BoxDecoration).border! as Border).top.width ==
+                  2,
+        ),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(surface.specs.last.angle, BodyViewAngle.side);
+    });
+
+    testWidgets('a failure offers Retry, which builds a fresh surface', (
+      tester,
+    ) async {
+      final surface = _RecordingSurface();
+      await tester.pumpApp(
+        BodyViewer3D(modelSource: 'a.glb', surfaceBuilder: surface.build),
+      );
+      surface.specs.last.onFailed();
+      await tester.pump();
+
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+
+      expect(find.byKey(const Key('surface')), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
     });
   });
 }
