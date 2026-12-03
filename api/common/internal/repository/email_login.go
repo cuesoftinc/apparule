@@ -86,14 +86,25 @@ type EmailCode struct {
 	CodeHash string
 }
 
+// CountEmailFailures is how many wrong guesses the address's codes took since
+// the cutoff: a guess counts once for every live code it was tried on.
+func CountEmailFailures(ctx context.Context, tx pgx.Tx, email string, since time.Time) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT COALESCE(sum(attempts), 0)::int FROM email_login_code
+		WHERE email = $1 AND created_at > $2`, email, since).Scan(&n)
+	return n, err
+}
+
 // LockLiveEmailCodes reads and holds the codes of an address that a guess with
 // this binding may be tried on: unused, unexpired and under the attempt cap,
-// newest first. A binding that matches none (not the one the code was asked
-// with, or none live) is an empty list, and nothing is locked.
-func LockLiveEmailCodes(ctx context.Context, tx pgx.Tx, email, bindingHash string, now time.Time, maxAttempts int) ([]EmailCode, error) {
+// newest first; with freshOnly, only those that have taken no wrong guess yet.
+// A binding that matches none (not the one the code was asked with, or none
+// live) is an empty list, and nothing is locked.
+func LockLiveEmailCodes(ctx context.Context, tx pgx.Tx, email, bindingHash string, now time.Time, maxAttempts int, freshOnly bool) ([]EmailCode, error) {
 	rows, err := tx.Query(ctx, `SELECT id, code_hash FROM email_login_code
 		WHERE email = $1 AND binding_hash = $2 AND consumed_at IS NULL AND expires_at > $3 AND attempts < $4
-		ORDER BY created_at DESC, id FOR UPDATE`, email, bindingHash, now, maxAttempts)
+		AND (NOT $5 OR attempts = 0)
+		ORDER BY created_at DESC, id FOR UPDATE`, email, bindingHash, now, maxAttempts, freshOnly)
 	if err != nil {
 		return nil, err
 	}

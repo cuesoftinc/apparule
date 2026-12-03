@@ -101,10 +101,13 @@ type Auth struct {
 	EmailCodePerSourceHour    int
 	EmailCodeGlobalHour       int
 	EmailCodeResendGap        time.Duration
-	// Wrong guesses: a code is spent after EmailCodeMaxAttempts of them. Only
-	// the client that asked for a code can guess it, so there is no per-source
-	// or overall guess limit to lock anyone out.
-	EmailCodeMaxAttempts int
+	// Wrong guesses: a code is spent after EmailCodeMaxAttempts of them, and an
+	// address that has taken EmailCodeDailyFailures wrong guesses in a day
+	// stops trying any code that already took one (a code with no wrong guess
+	// yet still gets its first). Only the client that asked for a code can
+	// guess it, so there is no per-source or overall guess limit.
+	EmailCodeMaxAttempts   int
+	EmailCodeDailyFailures int
 }
 
 // Mail is the transactional email sender: Brevo's REST API, or a logging stub
@@ -298,7 +301,8 @@ func Load() (*Config, error) {
 		EmailCodePerSourceHour:    atoi(os.Getenv("EMAIL_CODE_SOURCE_HOURLY_LIMIT"), 20),
 		EmailCodeGlobalHour:       atoi(os.Getenv("EMAIL_CODE_GLOBAL_HOURLY_LIMIT"), 1000),
 		EmailCodeResendGap:        time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,
-		EmailCodeMaxAttempts:      atoi(os.Getenv("EMAIL_CODE_MAX_ATTEMPTS"), 10),
+		EmailCodeMaxAttempts:      atoi(os.Getenv("EMAIL_CODE_MAX_ATTEMPTS"), 5),
+		EmailCodeDailyFailures:    atoi(os.Getenv("EMAIL_CODE_DAILY_FAILURE_LIMIT"), 20),
 	}
 	cfg.Mail = Mail{
 		BrevoAPIKey:    strings.TrimSpace(os.Getenv("BREVO_API_KEY")),
@@ -368,7 +372,7 @@ func (c *Config) RequireAuth() error {
 	}
 	if a := c.Auth; a.EmailCodePerEmailHour < 1 || a.EmailCodePerRequesterHour < 1 || a.EmailCodePerSourceHour < 1 ||
 		a.EmailCodeGlobalHour < 1 || a.EmailCodeResendGap < 0 || a.EmailCodeTTL <= 0 ||
-		a.EmailCodeMaxAttempts < 1 {
+		a.EmailCodeMaxAttempts < 1 || a.EmailCodeDailyFailures < 1 {
 		missing = append(missing, "EMAIL_CODE_* limits (positive)")
 	}
 	if a := c.Auth; a.EmailCodePerRequesterHour >= a.EmailCodePerEmailHour {

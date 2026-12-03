@@ -74,7 +74,7 @@ func validAuth() *Config {
 			StartSourceRate: 1, StartGlobalRate: 2, StartSourcePending: 1, StartGlobalPending: 2,
 			EmailCodeTTL: 10 * time.Minute, EmailCodePerEmailHour: 10, EmailCodePerRequesterHour: 3,
 			EmailCodePerSourceHour: 20, EmailCodeGlobalHour: 1000, EmailCodeResendGap: 30 * time.Second,
-			EmailCodeMaxAttempts: 10,
+			EmailCodeMaxAttempts: 5, EmailCodeDailyFailures: 20,
 		},
 	}
 }
@@ -97,6 +97,7 @@ func TestRequireAuthAppleAndEmailSettings(t *testing.T) {
 		{"Brevo key without a sender", func(c *Config) { c.Mail.BrevoAPIKey = "k" }, "BREVO_FROM_EMAIL"},
 		{"Brevo key with a sender", func(c *Config) { c.Mail.BrevoAPIKey, c.Mail.BrevoFromEmail = "k", "a@b.co" }, ""},
 		{"no wrong guesses allowed per code", func(c *Config) { c.Auth.EmailCodeMaxAttempts = 0 }, "EMAIL_CODE_"},
+		{"no wrong guesses allowed per address a day", func(c *Config) { c.Auth.EmailCodeDailyFailures = 0 }, "EMAIL_CODE_"},
 		{"one requester could use up an address", func(c *Config) { c.Auth.EmailCodePerRequesterHour = 10 }, "EMAIL_CODE_REQUESTER_HOURLY_LIMIT"},
 		{"Cloud Run without trusted proxies refuses to start", func(c *Config) { c.OnCloudRun = true }, "TRUSTED_PROXY_HOPS"},
 		{"Cloud Run with one trusted proxy", func(c *Config) { c.OnCloudRun, c.Auth.TrustedProxyHops = true, 1 }, ""},

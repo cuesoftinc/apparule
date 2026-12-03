@@ -112,12 +112,16 @@
   expired or used: `401 code_invalid`. A wrong guess with the right binding is
   tried on every live code of that binding and counts against each (a code is
   spent after `EMAIL_CODE_MAX_ATTEMPTS`, so a resend does not multiply the
-  guesses). There is no lockout per address, source or overall, so nobody
-  else's guesses, a shared or unreadable source, a flood of wrong codes or the
-  person's own typos below the cap ever stop the right code from working. A
-  guesser's reach is the requests they can make: at most
-  `EMAIL_CODE_EMAIL_HOURLY_LIMIT` codes an hour per address, each tried at most
-  `EMAIL_CODE_MAX_ATTEMPTS` times, and a code is never told to the guesser.
+  guesses). Over a day an address also takes at most
+  `EMAIL_CODE_DAILY_FAILURE_LIMIT` wrong guesses; after that only a code that
+  has taken none is tried, so the person who has just asked still gets their
+  first try, but a second try after a typo waits for a new code or the day to
+  pass. There is no lockout per source or overall, and a guesser cannot stop
+  the first try of the right code, so nobody else's guesses, a shared or
+  unreadable source or a flood of wrong codes keep the person out. A guesser's
+  reach is the requests they can make: at most `EMAIL_CODE_EMAIL_HOURLY_LIMIT`
+  codes an hour per address, one free try on each once the daily limit is
+  spent, and a code is never told to the guesser.
 - A restarted app, or a browser tab opened fresh, has no binding for an address
   it asked about earlier; verify then answers `401 code_invalid` and the person
   asks for a new code.
