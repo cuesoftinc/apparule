@@ -8,6 +8,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
@@ -43,8 +44,20 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	signer := ticket.NewSigner(cfg.Ticket.KeyID, cfg.Ticket.PrivateKey, cfg.Ticket.TTL)
 	return &App{
 		Config: cfg, DB: db, Store: store, Limiter: limiter, Contract: contract,
-		Services: &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now},
+		Services: &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now, Mailer: mailer(cfg)},
 	}, nil
+}
+
+// mailer is Brevo when its key is set, the logging stub off Cloud Run, and
+// nothing on Cloud Run without a key: a deployment never logs a sign-in code.
+func mailer(cfg *config.Config) mail.Sender {
+	switch {
+	case cfg.Mail.BrevoAPIKey != "":
+		return mail.NewBrevo(cfg.Mail.BrevoAPIKey, cfg.Mail.BrevoFromEmail, cfg.Mail.BrevoFromName, cfg.Mail.BrevoURL)
+	case !cfg.OnCloudRun:
+		return mail.Log{}
+	}
+	return nil
 }
 
 // Jobs is the job map for cmd/jobs (withMigrate) and POST /internal/jobs/{name}.

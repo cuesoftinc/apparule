@@ -32,6 +32,7 @@ type Config struct {
 	// AppReturnURLs are the exact mobile return URLs sign-in may hand back to.
 	AppReturnURLs []string
 	Auth          Auth
+	Mail          Mail
 
 	Ticket Ticket
 	// UploadsURL is the public URL of POST /api/v1/uploads, returned with
@@ -75,7 +76,44 @@ type Auth struct {
 	StartSourcePending int
 	StartGlobalPending int
 	TrustedProxyHops   int
+
+	// Sign in with Apple. The web flow authorizes as the Services ID
+	// (AppleClientID); AppleAudiences adds native bundle ids. All of
+	// ClientID, TeamID, KeyID, PrivateKey and RedirectURI are set together
+	// or Apple sign-in is off. AppleAuthBaseURL points at the local test
+	// issuer; it defaults to Apple.
+	AppleClientID    string
+	AppleTeamID      string
+	AppleKeyID       string
+	ApplePrivateKey  string
+	AppleRedirectURI string
+	AppleAuthBaseURL string
+	AppleAudiences   []string
+
+	// Email one-time codes: a code lives EmailCodeTTL and is spent by one
+	// correct submission or EmailCodeMaxAttempts wrong ones.
+	EmailCodeTTL         time.Duration
+	EmailCodeMaxAttempts int
+	// Request limits: per address and per source address per hour, overall per
+	// hour, and the wait before the same address may ask again.
+	EmailCodePerEmailHour  int
+	EmailCodePerSourceHour int
+	EmailCodeGlobalHour    int
+	EmailCodeResendGap     time.Duration
 }
+
+// Mail is the transactional email sender: Brevo's REST API, or a logging stub
+// that only runs off Cloud Run.
+type Mail struct {
+	BrevoAPIKey    string
+	BrevoFromEmail string
+	BrevoFromName  string
+	// BrevoURL overrides Brevo's endpoint (tests).
+	BrevoURL string
+}
+
+// AppleEnabled reports whether Sign in with Apple is configured.
+func (a Auth) AppleEnabled() bool { return a.AppleClientID != "" }
 
 type Kafka struct {
 	Brokers  []string
@@ -238,6 +276,27 @@ func Load() (*Config, error) {
 		StartSourcePending: atoi(os.Getenv("SSO_STATE_SOURCE_LIMIT"), 20),
 		StartGlobalPending: atoi(os.Getenv("SSO_STATE_GLOBAL_LIMIT"), 2000),
 		TrustedProxyHops:   atoi(os.Getenv("TRUSTED_PROXY_HOPS"), 0),
+
+		AppleClientID:    strings.TrimSpace(os.Getenv("APPLE_CLIENT_ID")),
+		AppleTeamID:      strings.TrimSpace(os.Getenv("APPLE_TEAM_ID")),
+		AppleKeyID:       strings.TrimSpace(os.Getenv("APPLE_KEY_ID")),
+		ApplePrivateKey:  os.Getenv("APPLE_PRIVATE_KEY"),
+		AppleRedirectURI: strings.TrimSpace(os.Getenv("APPLE_REDIRECT_URI")),
+		AppleAuthBaseURL: strings.TrimRight(strings.TrimSpace(os.Getenv("APPLE_AUTH_BASE_URL")), "/"),
+		AppleAudiences:   split(os.Getenv("APPLE_BUNDLE_IDS")),
+
+		EmailCodeTTL:           10 * time.Minute,
+		EmailCodeMaxAttempts:   atoi(os.Getenv("EMAIL_CODE_MAX_ATTEMPTS"), 5),
+		EmailCodePerEmailHour:  atoi(os.Getenv("EMAIL_CODE_EMAIL_HOURLY_LIMIT"), 5),
+		EmailCodePerSourceHour: atoi(os.Getenv("EMAIL_CODE_SOURCE_HOURLY_LIMIT"), 20),
+		EmailCodeGlobalHour:    atoi(os.Getenv("EMAIL_CODE_GLOBAL_HOURLY_LIMIT"), 1000),
+		EmailCodeResendGap:     time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,
+	}
+	cfg.Mail = Mail{
+		BrevoAPIKey:    strings.TrimSpace(os.Getenv("BREVO_API_KEY")),
+		BrevoFromEmail: strings.TrimSpace(os.Getenv("BREVO_FROM_EMAIL")),
+		BrevoFromName:  or(os.Getenv("BREVO_FROM_NAME"), "Apparule"),
+		BrevoURL:       strings.TrimSpace(os.Getenv("BREVO_API_URL")),
 	}
 
 	if cfg.Storage.Driver != "gcs" && cfg.Storage.Driver != "s3" {
@@ -297,6 +356,23 @@ func (c *Config) RequireAuth() error {
 	}
 	if a := c.Auth; a.JWTAccessTTL <= 0 {
 		missing = append(missing, "JWT_ACCESS_TTL (positive duration)")
+	}
+	if a := c.Auth; a.EmailCodeMaxAttempts < 1 || a.EmailCodePerEmailHour < 1 || a.EmailCodePerSourceHour < 1 ||
+		a.EmailCodeGlobalHour < 1 || a.EmailCodeResendGap < 0 || a.EmailCodeTTL <= 0 {
+		missing = append(missing, "EMAIL_CODE_* limits (positive)")
+	}
+	if a := c.Auth; a.AppleClientID != "" || a.AppleTeamID != "" || a.AppleKeyID != "" || a.ApplePrivateKey != "" || a.AppleRedirectURI != "" {
+		for name, v := range map[string]string{
+			"APPLE_CLIENT_ID": a.AppleClientID, "APPLE_TEAM_ID": a.AppleTeamID, "APPLE_KEY_ID": a.AppleKeyID,
+			"APPLE_PRIVATE_KEY": a.ApplePrivateKey, "APPLE_REDIRECT_URI": a.AppleRedirectURI,
+		} {
+			if v == "" {
+				missing = append(missing, name+" (Apple sign-in needs all five Apple settings)")
+			}
+		}
+	}
+	if c.Mail.BrevoAPIKey != "" && c.Mail.BrevoFromEmail == "" {
+		missing = append(missing, "BREVO_FROM_EMAIL (needed with BREVO_API_KEY)")
 	}
 	if len(missing) > 0 {
 		return fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))

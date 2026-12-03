@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -64,7 +65,12 @@ type Services struct {
 	Tickets *ticket.Signer
 	Limiter *ratelimit.Limiter
 	Config  *config.Config
-	Now     func() time.Time
+	// Mailer sends the sign-in code; nil where no sender is configured.
+	Mailer mail.Sender
+	// Apple revokes Apple authorizations on account deletion; nil where Apple
+	// sign-in is off.
+	Apple AppleRevoker
+	Now   func() time.Time
 	// PaystackHTTPClient and PaystackBaseURL allow deterministic provider
 	// tests; production uses the bounded default client and official API URL.
 	PaystackHTTPClient *http.Client
@@ -227,4 +233,14 @@ func page[T any](items []T, p Paging) (out struct {
 	}
 	out.Items = items
 	return out
+}
+
+// Constructors for the handler tests, which cannot reach the unexported ones.
+
+func NewValidationError(message string) *Error { return invalid(message) }
+
+func NewRateLimitError(wait time.Duration) *Error { return rateLimited(wait, "Too many requests") }
+
+func NewUnavailableError() *Error {
+	return newErr(http.StatusServiceUnavailable, "email_unavailable", "Email sign-in is not available right now")
 }
