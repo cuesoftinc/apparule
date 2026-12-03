@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     # where factory(settings) returns a classifier.FashionClassifier.
     classifier: str = ""
     test_mode: bool = False
+    # Where the real model's weights are cached (empty: the Hugging Face
+    # default), whether it may only read that cache (never fetch at start), and
+    # how many CPU threads one forward pass uses.
+    model_cache_dir: str = ""
+    model_offline: bool = False
+    model_threads: int = 4
 
     # Thresholds on the classifier's 0..1 scores. Starting values until the
     # model is calibrated on Nigerian fashion and known-bad images.
@@ -73,6 +79,8 @@ class Settings(BaseSettings):
             raise ValueError("UNSAFE_REFUSE_MIN must be within 0 (exclusive) to 1")
         if not 1 <= self.max_items <= 10:
             raise ValueError("MAX_ITEMS is 1 to 10")
+        if self.model_threads < 1:
+            raise ValueError("MODEL_THREADS must be positive")
         if self.video_max_frames < 1 or self.video_sample_fps <= 0 or self.classify_concurrency < 1:
             raise ValueError("VIDEO_MAX_FRAMES, VIDEO_SAMPLE_FPS and CLASSIFY_CONCURRENCY must be positive")
         if self.video_max_pixels < 1 or self.video_max_decoded_pixels < 1 or self.video_decode_seconds <= 0:
