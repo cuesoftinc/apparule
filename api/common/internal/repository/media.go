@@ -93,7 +93,7 @@ func ConfirmMedia(ctx context.Context, tx pgx.Tx, id, key string) error {
 // StaleMedia lists unused uploads older than age, for cleanup.
 func StaleMedia(ctx context.Context, tx pgx.Tx, age time.Duration) ([]string, error) {
 	return ids(ctx, tx, `SELECT id::text FROM media_batch WHERE created_at < now() - make_interval(secs => $1)
-		AND NOT EXISTS (SELECT 1 FROM media m WHERE m.batch_id = media_batch.id AND m.stage = 'confirmed')`, age.Seconds())
+		AND status <> 'in_review' AND NOT EXISTS (SELECT 1 FROM media m WHERE m.batch_id = media_batch.id AND m.stage = 'confirmed')`, age.Seconds())
 }
 
 func DeleteMediaBatches(ctx context.Context, tx pgx.Tx, batchIDs []string) error {

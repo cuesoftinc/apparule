@@ -110,11 +110,30 @@ type Export struct {
 // ── Media ───────────────────────────────────────────────────────────────
 
 type MediaBatch struct {
-	ID     string        `json:"id"`
-	Kind   string        `json:"kind"`
-	Status string        `json:"status"`
-	Items  []MediaItem   `json:"items"`
-	Upload *UploadTicket `json:"upload,omitempty"`
+	ID         string           `json:"id"`
+	Kind       string           `json:"kind"`
+	Status     string           `json:"status"`
+	Items      []MediaItem      `json:"items"`
+	Upload     *UploadTicket    `json:"upload,omitempty"`
+	Moderation *BatchModeration `json:"moderation,omitempty"`
+}
+
+// BatchModeration is the upload gate's last word on a batch that was refused:
+// the message the person saw and where an appeal stands.
+type BatchModeration struct {
+	Outcome string  `json:"outcome"`
+	Message *string `json:"message"`
+	// Appeal is available, in_review, approved, dismissed or expired; null when
+	// the refusal can't be appealed.
+	Appeal    *string `json:"appeal"`
+	CanAppeal bool    `json:"can_appeal"`
+}
+
+// Appeal answers POST /media/appeals.
+type Appeal struct {
+	BatchID string `json:"batch_id"`
+	Status  string `json:"status"`
+	Message string `json:"message"`
 }
 
 type MediaItem struct {

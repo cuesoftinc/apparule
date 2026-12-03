@@ -30,6 +30,7 @@ import (
 const (
 	EventCaptureUploaded       = "apparule.capture.uploaded"
 	EventMediaUploaded         = "apparule.media.uploaded"
+	EventModerationDecided     = "apparule.moderation.decided"
 	EventCaptureReady          = "apparule.capture.ready"
 	EventOrdersTransition      = "apparule.orders.transition"
 	EventPaymentsProviderEvent = "apparule.payments.provider_event"
@@ -56,6 +57,7 @@ const Product = "apparule."
 var TopicFor = map[string]string{
 	EventCaptureUploaded:       TopicUploads,
 	EventMediaUploaded:         TopicUploads,
+	EventModerationDecided:     TopicUploads,
 	EventCaptureReady:          TopicRequests,
 	EventOrdersTransition:      TopicRequests,
 	EventPaymentsProviderEvent: TopicRequests,

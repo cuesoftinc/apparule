@@ -440,6 +440,7 @@ describe("POST /api/v1/uploads", () => {
       expect(sent[0].data).toMatchObject({
         outcome: "refused_not_fashion",
         reason: "not_fashion",
+        message: MESSAGES.refused_not_fashion,
       });
     });
 

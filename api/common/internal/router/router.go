@@ -65,6 +65,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"GET /api/v1/designers/suggested":           h.SuggestedDesigners,
 		"POST /api/v1/media/tickets":                h.StartPostMedia,
 		"GET /api/v1/media/batches/{id}":            h.MediaBatch,
+		"POST /api/v1/media/appeals":                h.AskForReview,
 
 		// Orders (order-lifecycle.md).
 		"GET /api/v1/requests":                           h.Orders,

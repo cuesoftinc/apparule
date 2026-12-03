@@ -12,6 +12,7 @@
     "gate_kind": "post",
     "outcome": "refused_unsure",
     "reason": "unsure",
+    "message": "We couldn't tell if this is a fashion photo. You can ask our team to take a look.",
     "checks": ["fashion", "safety"],
     "model_version": "fake-1",
     "policy_version": "gate-2026-12-03",

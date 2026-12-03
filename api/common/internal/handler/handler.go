@@ -327,6 +327,17 @@ func (h *Handlers) MediaBatch(w http.ResponseWriter, r *http.Request) {
 	respond(w, r, http.StatusOK, out, err)
 }
 
+func (h *Handlers) AskForReview(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		AppealToken string `json:"appeal_token"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.AskForReview(r.Context(), principal(r), in.AppealToken)
+	respond(w, r, http.StatusOK, out, err)
+}
+
 func (h *Handlers) StartAttachment(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.StartAttachment(r.Context(), principal(r), r.PathValue("id"))
 	respond(w, r, http.StatusCreated, out, err)

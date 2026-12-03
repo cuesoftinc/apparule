@@ -5,6 +5,7 @@ import { CONFIG, type Config } from "../config/config";
 import { ApiError } from "../errors/api-error";
 import { KafkaProducerService } from "../kafka/kafka-producer.service";
 import { MODERATION_DECIDED } from "../kafka/topics";
+import { WakeService } from "../kafka/wake.service";
 import { StorageService, type StoredObject } from "../storage/storage.service";
 import type { TicketClaims } from "../ticket/ticket.service";
 import { gateKindFor } from "./gate-kind";
@@ -27,6 +28,7 @@ export interface DecidedEvent {
   gate_kind: Verdict["gate_kind"];
   outcome: Verdict["outcome"];
   reason: Verdict["reason"];
+  message: Verdict["message"];
   checks: Verdict["checks"];
   model_version: string;
   policy_version: string;
@@ -58,6 +60,7 @@ export class GateService {
     private readonly client: ModerationClient,
     private readonly storage: StorageService,
     private readonly kafka: KafkaProducerService,
+    private readonly wake: WakeService,
   ) {
     this.retentionMs = config.moderation.reviewRetentionHours * 3_600_000;
   }
@@ -88,6 +91,8 @@ export class GateService {
       event.appeal = await this.hold(ticket, verdict, images, appealToken);
     }
     await this.record(event);
+    // The person may tap Ask for Review at once: common must have the appeal.
+    if (appealToken) await this.wake.common(MODERATION_DECIDED);
 
     this.logger.log({
       message: "upload refused by the gate; nothing stored",
@@ -181,6 +186,7 @@ export class GateService {
       gate_kind: verdict.gate_kind,
       outcome: verdict.outcome,
       reason: verdict.reason,
+      message: verdict.message,
       checks: verdict.checks,
       model_version: verdict.model_version,
       policy_version: verdict.policy_version,

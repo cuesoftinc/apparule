@@ -135,6 +135,7 @@ type Limits struct {
 	CapturesPerDay               int
 	SocialPerMin                 int
 	CommentsPerMin               int
+	AppealsPerHour               int
 	RequestsPerDay               int
 	OpenRequests                 int
 	PostsPerDay                  int
@@ -208,6 +209,7 @@ func Load() (*Config, error) {
 			CapturesPerDay:               100,
 			SocialPerMin:                 60,
 			CommentsPerMin:               10,
+			AppealsPerHour:               10,
 			RequestsPerDay:               20,
 			OpenRequests:                 10,
 			PostsPerDay:                  20,

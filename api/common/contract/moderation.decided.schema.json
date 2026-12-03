@@ -4,7 +4,7 @@
   "title": "apparule.moderation.decided",
   "description": "uploads -> common, on cuelabs.uploads. The upload gate's decision for one upload, allowed or refused, for the audit record (scores and versions only, never pixels). A refused_unsure decision also carries the appeal: the hash of the token the person was given, and the held copies in review/ that staff look at. Key: target id.",
   "type": "object",
-  "required": ["decision_id", "ticket_id", "account_id", "target", "gate_kind", "outcome", "reason", "checks", "model_version", "policy_version", "index", "items", "decided_at"],
+  "required": ["decision_id", "ticket_id", "account_id", "target", "gate_kind", "outcome", "reason", "message", "checks", "model_version", "policy_version", "index", "items", "decided_at"],
   "additionalProperties": false,
   "properties": {
     "decision_id": { "$ref": "defs.schema.json#/$defs/id" },
@@ -22,6 +22,7 @@
     "gate_kind": { "$ref": "defs.schema.json#/$defs/gate_kind" },
     "outcome": { "$ref": "defs.schema.json#/$defs/gate_outcome" },
     "reason": { "anyOf": [{ "$ref": "defs.schema.json#/$defs/gate_reason" }, { "type": "null" }] },
+    "message": { "type": ["string", "null"], "maxLength": 300, "description": "The plain sentence the person was shown; null when allowed." },
     "checks": { "type": "array", "items": { "enum": ["fashion", "safety"] }, "minItems": 1, "uniqueItems": true },
     "model_version": { "type": "string", "minLength": 1 },
     "policy_version": { "type": "string", "minLength": 1 },

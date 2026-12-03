@@ -85,6 +85,9 @@ func ReportSubject(ctx context.Context, tx pgx.Tx, kind, id string) (preview mod
 	case "comment":
 		err = tx.QueryRow(ctx, `SELECT c.body, a.username, a.id FROM comment c JOIN account a ON a.id = c.author_id WHERE c.id::text = $1`, id).
 			Scan(&preview.Text, &preview.AuthorUsername, &authorID)
+	case "upload":
+		err = tx.QueryRow(ctx, `SELECT a.username, a.username, a.id FROM upload_moderation m JOIN account a ON a.id = m.account_id
+			WHERE m.decision_id::text = $1`, id).Scan(&preview.Text, &preview.AuthorUsername, &authorID)
 	default:
 		err = tx.QueryRow(ctx, `SELECT username, username, id FROM account WHERE id::text = $1 OR lower(username) = lower($1)`, id).
 			Scan(&preview.Text, &preview.AuthorUsername, &authorID)
