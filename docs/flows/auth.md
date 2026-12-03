@@ -88,39 +88,52 @@
 
 ### Emailed code
 
-- `POST /api/v1/auth/email/code {email}` answers `202 {expires_in,
+- `POST /api/v1/auth/email/code {email, binding}` answers `202 {expires_in,
   resend_after}` for any address. A code is six digits, valid 10 minutes,
   single use, stored only as an HMAC (keyed with `SESSION_SECRET`, bound to the
   address) and sent through Brevo (`BREVO_API_KEY`). Without a key the request
   answers `503 email_unavailable`, unless a local run off Cloud Run sets
-  `MAIL_LOG_ONLY=true` to log the code instead. A new request leaves earlier
-  codes valid: the newest five live codes for an address are accepted, so
-  someone else asking for codes cannot void the one in your inbox. Limits:
-  one per `EMAIL_CODE_RESEND_SECONDS` per address and source, per address and
-  source per hour (`EMAIL_CODE_REQUESTER_HOURLY_LIMIT`), per address per hour,
-  per source per hour and overall per hour (`429 rate_limited` with
-  `Retry-After`); the limits live in Postgres and fail closed.
-- `POST /api/v1/auth/email/verify {email, code}` returns the session like the
-  handoff exchange (`{access_token, expires_in}` plus the cookie). A right code
-  ends every live code for the address. Wrong, expired or used:
-  `401 code_invalid`. A wrong guess is tried on every live code of the address
-  and counts against each (a code is spent after `EMAIL_CODE_MAX_ATTEMPTS`, so
-  asking for more codes does not multiply the guesses), and against its source
-  and everyone together. Past `EMAIL_CODE_FAILED_SOURCE_HOURLY_LIMIT` for a
-  source or `EMAIL_CODE_FAILED_GLOBAL_HOURLY_LIMIT` overall in an hour, verify
-  answers `429 rate_limited` with `Retry-After` until the oldest counted guess
-  is an hour old, whatever code is sent. Nothing is locked per address, so
-  someone else's wrong guesses never block the person holding the code; the
-  source limit stays below the attempt cap, so one caller cannot spend a code.
-  Left open: several sources together can still spend a code, and an address's
-  hourly request limit can be used up by others; the full fix is binding verify
-  to the client that asked for the code.
+  `MAIL_LOG_ONLY=true` to log the code instead. The `binding` is a secret the
+  client makes (32 random bytes, 43 base64url characters), keeps for the
+  address (web: in memory and the tab's session storage; app: in memory), sends
+  again with the code and reuses on a resend; it is stored only as an HMAC. A
+  request for a code never ends one already sent. Limits: one per
+  `EMAIL_CODE_RESEND_SECONDS` per address and source, per address and source
+  per hour (`EMAIL_CODE_REQUESTER_HOURLY_LIMIT`), per address per hour, per
+  source per hour and overall per hour (`429 rate_limited` with `Retry-After`);
+  the limits live in Postgres and fail closed. A caller whose address cannot be
+  read has no per-source limit, so strangers do not share one; the per-address
+  and overall limits still apply to it.
+- `POST /api/v1/auth/email/verify {email, code, binding}` returns the session
+  like the handoff exchange (`{access_token, expires_in}` plus the cookie). A
+  code can be tried only with the binding it was requested with: a call with
+  any other binding, or none, is `401 code_invalid`, writes nothing and spends
+  nobody's attempts. A right code ends every live code for the address. Wrong,
+  expired or used: `401 code_invalid`. A wrong guess with the right binding is
+  tried on every live code of that binding and counts against each (a code is
+  spent after `EMAIL_CODE_MAX_ATTEMPTS`, so a resend does not multiply the
+  guesses). There is no lockout per address, source or overall, so nobody
+  else's guesses, a shared or unreadable source, a flood of wrong codes or the
+  person's own typos below the cap ever stop the right code from working. A
+  guesser's reach is the requests they can make: at most
+  `EMAIL_CODE_EMAIL_HOURLY_LIMIT` codes an hour per address, each tried at most
+  `EMAIL_CODE_MAX_ATTEMPTS` times, and a code is never told to the guesser.
+- A restarted app, or a browser tab opened fresh, has no binding for an address
+  it asked about earlier; verify then answers `401 code_invalid` and the person
+  asks for a new code.
+- Left open: someone who sends enough requests for an address from several
+  sources can use up its hourly request limit, so the real person's request is
+  answered `429` until the hour passes (no account is needed to do this); the
+  fix is a proof the caller is a person (a challenge or app attestation), which
+  is a product decision. Rotating IPv6 sources, or enough sources of any kind,
+  can also reach the overall request limit, which is the cap on mail sent.
 - The request answers, stores, limits and sends the same way for every
   address, whether it has no account, an active, suspended or deleting one.
 - Per-source limits need the client address: on Cloud Run `TRUSTED_PROXY_HOPS`
-  must name the proxies in front of the service (at least 1). Without it every
-  caller looks the same and would share one source limit, so the server
-  refuses to start. A caller whose address cannot be read shares one bucket.
+  must name the proxies in front of the service (at least 1) and match the
+  real count, or an address that cannot be read falls out of the per-source
+  limit. Without it every caller would look the same, so the server refuses to
+  start.
 
 ### Account deletion
 
@@ -195,11 +208,11 @@ sequenceDiagram
     participant M as Brevo
 
     U->>W: Continue with Email (address)
-    W->>C: POST /api/v1/auth/email/code {email}
+    W->>C: POST /api/v1/auth/email/code {email, binding}
     C->>M: send six-digit code
     C-->>W: 202 {expires_in, resend_after}
     U->>W: code from the email
-    W->>C: POST /api/v1/auth/email/verify {email, code}
+    W->>C: POST /api/v1/auth/email/verify {email, code, binding}
     C-->>W: {access_token} + session cookie
 ```
 
@@ -218,8 +231,8 @@ sequenceDiagram
 | Apple private-relay address | never stored and never used to link an existing account |
 | Account is `deletion_pending` | sign-in succeeds and cancels the deletion, with a notice |
 | Account is suspended | `/signin?error=account_disabled` (code verify: `403`) |
-| Emailed code wrong, expired or replayed | `401 code_invalid`; a new code can be requested |
-| Too many code requests, or too many wrong codes | `429 rate_limited` with `Retry-After` |
+| Emailed code wrong, expired, replayed, or sent with another binding | `401 code_invalid`; a new code can be requested |
+| Too many code requests | `429 rate_limited` with `Retry-After` |
 | Apple cannot be reached at the final sweep | the account waits for the next sweep; the sweep reports it |
 | In-app browsers blocking popups (IG/Twitter webviews) | no popup is used: the flow is full-page redirects |
 | Account deletion | blocked while money is in flight: any non-terminal order (either role) or unsettled payout → `409 account_has_active_orders`; otherwise account enters `deletion_pending` (no new social/commerce actions); signing in within 30 days cancels it; after 30 days the sweep hard-deletes ACCOUNT + vault per retention rules, once the last order is terminal and payouts settle |

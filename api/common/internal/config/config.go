@@ -101,14 +101,10 @@ type Auth struct {
 	EmailCodePerSourceHour    int
 	EmailCodeGlobalHour       int
 	EmailCodeResendGap        time.Duration
-	// Wrong guesses: a code is spent after EmailCodeMaxAttempts of them, and
-	// per hour one source (across addresses) and everyone together are refused
-	// past EmailCodeFailedPerSourceHour and EmailCodeFailedGlobalHour. The
-	// source limit stays below the attempt cap, so one caller cannot spend
-	// someone else's code.
-	EmailCodeMaxAttempts         int
-	EmailCodeFailedPerSourceHour int
-	EmailCodeFailedGlobalHour    int
+	// Wrong guesses: a code is spent after EmailCodeMaxAttempts of them. Only
+	// the client that asked for a code can guess it, so there is no per-source
+	// or overall guess limit to lock anyone out.
+	EmailCodeMaxAttempts int
 }
 
 // Mail is the transactional email sender: Brevo's REST API, or a logging stub
@@ -296,15 +292,13 @@ func Load() (*Config, error) {
 		AppleAuthBaseURL: strings.TrimRight(strings.TrimSpace(os.Getenv("APPLE_AUTH_BASE_URL")), "/"),
 		AppleAudiences:   split(os.Getenv("APPLE_BUNDLE_IDS")),
 
-		EmailCodeTTL:                 10 * time.Minute,
-		EmailCodePerEmailHour:        atoi(os.Getenv("EMAIL_CODE_EMAIL_HOURLY_LIMIT"), 10),
-		EmailCodePerRequesterHour:    atoi(os.Getenv("EMAIL_CODE_REQUESTER_HOURLY_LIMIT"), 3),
-		EmailCodePerSourceHour:       atoi(os.Getenv("EMAIL_CODE_SOURCE_HOURLY_LIMIT"), 20),
-		EmailCodeGlobalHour:          atoi(os.Getenv("EMAIL_CODE_GLOBAL_HOURLY_LIMIT"), 1000),
-		EmailCodeResendGap:           time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,
-		EmailCodeMaxAttempts:         atoi(os.Getenv("EMAIL_CODE_MAX_ATTEMPTS"), 10),
-		EmailCodeFailedPerSourceHour: atoi(os.Getenv("EMAIL_CODE_FAILED_SOURCE_HOURLY_LIMIT"), 5),
-		EmailCodeFailedGlobalHour:    atoi(os.Getenv("EMAIL_CODE_FAILED_GLOBAL_HOURLY_LIMIT"), 1000),
+		EmailCodeTTL:              10 * time.Minute,
+		EmailCodePerEmailHour:     atoi(os.Getenv("EMAIL_CODE_EMAIL_HOURLY_LIMIT"), 10),
+		EmailCodePerRequesterHour: atoi(os.Getenv("EMAIL_CODE_REQUESTER_HOURLY_LIMIT"), 3),
+		EmailCodePerSourceHour:    atoi(os.Getenv("EMAIL_CODE_SOURCE_HOURLY_LIMIT"), 20),
+		EmailCodeGlobalHour:       atoi(os.Getenv("EMAIL_CODE_GLOBAL_HOURLY_LIMIT"), 1000),
+		EmailCodeResendGap:        time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,
+		EmailCodeMaxAttempts:      atoi(os.Getenv("EMAIL_CODE_MAX_ATTEMPTS"), 10),
 	}
 	cfg.Mail = Mail{
 		BrevoAPIKey:    strings.TrimSpace(os.Getenv("BREVO_API_KEY")),
@@ -374,11 +368,8 @@ func (c *Config) RequireAuth() error {
 	}
 	if a := c.Auth; a.EmailCodePerEmailHour < 1 || a.EmailCodePerRequesterHour < 1 || a.EmailCodePerSourceHour < 1 ||
 		a.EmailCodeGlobalHour < 1 || a.EmailCodeResendGap < 0 || a.EmailCodeTTL <= 0 ||
-		a.EmailCodeMaxAttempts < 1 || a.EmailCodeFailedPerSourceHour < 1 || a.EmailCodeFailedGlobalHour < 1 {
+		a.EmailCodeMaxAttempts < 1 {
 		missing = append(missing, "EMAIL_CODE_* limits (positive)")
-	}
-	if a := c.Auth; a.EmailCodeFailedPerSourceHour >= a.EmailCodeMaxAttempts || a.EmailCodeFailedPerSourceHour > a.EmailCodeFailedGlobalHour {
-		missing = append(missing, "EMAIL_CODE_FAILED_SOURCE_HOURLY_LIMIT (below EMAIL_CODE_MAX_ATTEMPTS, so one source cannot spend a code, and at most the global limit)")
 	}
 	if a := c.Auth; a.EmailCodePerRequesterHour >= a.EmailCodePerEmailHour {
 		missing = append(missing, "EMAIL_CODE_REQUESTER_HOURLY_LIMIT (below EMAIL_CODE_EMAIL_HOURLY_LIMIT, so one requester cannot use up an address)")

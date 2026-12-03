@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
@@ -255,15 +254,17 @@ func emailPost(h *AuthHandler, fn http.HandlerFunc, body, origin string) *httpte
 	return rec
 }
 
+const testBinding = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
 func TestEmailCodeRequest(t *testing.T) {
 	svc := &fakeAuthService{}
 	h := testAuthHandler(svc)
-	rec := emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com"}`, testWeb)
+	rec := emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com","binding":"`+testBinding+`"}`, testWeb)
 	if rec.Code != http.StatusAccepted || !strings.Contains(rec.Body.String(), `"expires_in":600`) || !strings.Contains(rec.Body.String(), `"resend_after":30`) {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}
-	if len(svc.codeRequests) != 1 || svc.codeRequests[0] != "a@example.com" || svc.codeSource == "" {
-		t.Fatalf("service saw %v from %q", svc.codeRequests, svc.codeSource)
+	if len(svc.codeRequests) != 1 || svc.codeRequests[0] != "a@example.com" || svc.codeSource == "" || svc.codeBinding != testBinding {
+		t.Fatalf("service saw %v from %q with binding %q", svc.codeRequests, svc.codeSource, svc.codeBinding)
 	}
 }
 
@@ -275,7 +276,7 @@ func TestEmailCodeRequestRefusals(t *testing.T) {
 	}{
 		"unknown field":  {`{"email":"a@example.com","x":1}`, testWeb, http.StatusBadRequest},
 		"not json":       {`email=a@example.com`, testWeb, http.StatusBadRequest},
-		"foreign origin": {`{"email":"a@example.com"}`, "https://evil.example.com", http.StatusForbidden},
+		"foreign origin": {`{"email":"a@example.com","binding":"` + testBinding + `"}`, "https://evil.example.com", http.StatusForbidden},
 		"oversized":      {`{"email":"` + strings.Repeat("a", 5000) + `"}`, testWeb, http.StatusBadRequest},
 	} {
 		if rec := emailPost(h, h.EmailCodeRequest, tt.body, tt.origin); rec.Code != tt.want {
@@ -295,20 +296,20 @@ func TestEmailCodeRequestErrorsMapToStatuses(t *testing.T) {
 		"mail down":     {service.NewUnavailableError(), http.StatusServiceUnavailable, ""},
 	} {
 		h := testAuthHandler(&fakeAuthService{codeErr: tt.err})
-		rec := emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com"}`, testWeb)
+		rec := emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com","binding":"`+testBinding+`"}`, testWeb)
 		if rec.Code != tt.want || rec.Header().Get("Retry-After") != tt.hdr {
 			t.Errorf("%s: status = %d retry-after = %q", name, rec.Code, rec.Header().Get("Retry-After"))
 		}
 	}
 	h := testAuthHandler(&fakeAuthService{codeErr: errors.New("boom")})
-	if rec := emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com"}`, testWeb); rec.Code != http.StatusInternalServerError {
+	if rec := emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com","binding":"`+testBinding+`"}`, testWeb); rec.Code != http.StatusInternalServerError {
 		t.Fatalf("unexpected error status = %d", rec.Code)
 	}
 }
 
 func TestEmailCodeVerify(t *testing.T) {
 	h := testAuthHandler(&fakeAuthService{})
-	rec := emailPost(h, h.EmailCodeVerify, `{"email":"a@example.com","code":"123456"}`, testWeb)
+	rec := emailPost(h, h.EmailCodeVerify, `{"email":"a@example.com","code":"123456","binding":"`+testBinding+`"}`, testWeb)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"access_token":"session-token"`) {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}
@@ -317,15 +318,14 @@ func TestEmailCodeVerify(t *testing.T) {
 	}
 }
 
-func TestEmailCodeVerifyPassesTheSourceAndAnswersLockoutWithRetryAfter(t *testing.T) {
-	svc := &fakeAuthService{verifyErr: service.NewRateLimitError(17 * time.Minute)}
+func TestEmailCodeVerifyPassesTheBindingAndNeedsNoSource(t *testing.T) {
+	svc := &fakeAuthService{}
 	h := testAuthHandler(svc)
-	rec := emailPost(h, h.EmailCodeVerify, `{"email":"a@example.com","code":"123456"}`, testWeb)
-	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") != "1020" {
-		t.Fatalf("status = %d retry-after = %q: %s", rec.Code, rec.Header().Get("Retry-After"), rec.Body)
+	if rec := emailPost(h, h.EmailCodeVerify, `{"email":"a@example.com","code":"123456","binding":"`+testBinding+`"}`, testWeb); rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}
-	if svc.verifySource == "" {
-		t.Fatal("verify got no source")
+	if svc.verifyBinding != testBinding {
+		t.Fatalf("verify got binding %q", svc.verifyBinding)
 	}
 }
 
@@ -335,12 +335,11 @@ func TestEmailCodeVerifyRefusals(t *testing.T) {
 		want int
 		code string
 	}{
-		"wrong or spent code":  {auth.ErrEmailCodeInvalid, http.StatusUnauthorized, "code_invalid"},
-		"too many wrong codes": {service.NewRateLimitError(time.Minute), http.StatusTooManyRequests, "rate_limited"},
-		"disabled":             {auth.ErrAccountDisabled, http.StatusForbidden, "account_disabled"},
+		"wrong or spent code": {auth.ErrEmailCodeInvalid, http.StatusUnauthorized, "code_invalid"},
+		"disabled":            {auth.ErrAccountDisabled, http.StatusForbidden, "account_disabled"},
 	} {
 		h := testAuthHandler(&fakeAuthService{verifyErr: tt.err})
-		rec := emailPost(h, h.EmailCodeVerify, `{"email":"a@example.com","code":"123456"}`, testWeb)
+		rec := emailPost(h, h.EmailCodeVerify, `{"email":"a@example.com","code":"123456","binding":"`+testBinding+`"}`, testWeb)
 		if rec.Code != tt.want || !strings.Contains(rec.Body.String(), tt.code) {
 			t.Errorf("%s: status = %d body = %s", name, rec.Code, rec.Body)
 		}
@@ -353,13 +352,13 @@ func TestEmailCodeVerifyRefusals(t *testing.T) {
 func TestEmailSourceIsThePeerOrTheTrustedForwardedAddress(t *testing.T) {
 	svc := &fakeAuthService{}
 	h := testAuthHandler(svc)
-	emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com"}`, testWeb)
+	emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com","binding":"`+testBinding+`"}`, testWeb)
 	peer := svc.codeSource
 	if peer == "" || peer == ratelimit.UnattributedSource {
 		t.Fatalf("the peer is the source with no trusted proxy, got %q", peer)
 	}
 	h.cfg.Auth.TrustedProxyHops = 1
-	emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com"}`, testWeb) // no X-Forwarded-For to read
+	emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com","binding":"`+testBinding+`"}`, testWeb) // no X-Forwarded-For to read
 	if svc.codeSource != ratelimit.UnattributedSource {
 		t.Fatalf("an unreadable forwarded address must share one bucket, got %q", svc.codeSource)
 	}

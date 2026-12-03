@@ -60,8 +60,8 @@ type ssoState struct {
 type AuthService interface {
 	SignInGoogle(ctx context.Context, id *auth.Identity) (string, error)
 	SignInApple(ctx context.Context, id *auth.AppleIdentity) (string, error)
-	RequestEmailCode(ctx context.Context, email, sourceHash string) error
-	VerifyEmailCode(ctx context.Context, email, code, sourceHash string) (string, error)
+	RequestEmailCode(ctx context.Context, email, binding, sourceHash string) error
+	VerifyEmailCode(ctx context.Context, email, code, binding string) (string, error)
 	DropAppleToken(ctx context.Context, token string)
 	CreateSSOHandoff(ctx context.Context, accountID, challenge string) (bodyCode, cookieCode string, err error)
 	RedeemSSOHandoff(ctx context.Context, code, channel, verifier string) (string, error)
