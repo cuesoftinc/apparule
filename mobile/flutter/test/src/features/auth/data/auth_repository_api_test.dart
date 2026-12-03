@@ -327,13 +327,38 @@ void main() {
 
       expect(sent.expiresIn, const Duration(minutes: 10));
       expect(sent.resendAfter, const Duration(seconds: 45));
-      expect(posted('/api/v1/auth/email/code'), {'email': 'grace@example.com'});
+      expect(posted('/api/v1/auth/email/code'), {
+        'email': 'grace@example.com',
+        'binding': matches(RegExp(r'^[A-Za-z0-9_-]{43}$')),
+      });
       verifyNever(() => persistence.writeSessionToken(any()));
+    });
+
+    test('keeps one binding per address through a resend', () async {
+      useReply(
+        (options, body) => _json(202, {'expires_in': 600, 'resend_after': 45}),
+      );
+      final repository = build();
+
+      await repository.requestEmailCode('grace@example.com');
+      await repository.requestEmailCode(' Grace@Example.com ');
+      await repository.requestEmailCode('ada@example.com');
+
+      final bindings = [
+        for (final r in adapter.requests)
+          (jsonDecode(r.body) as Map<String, dynamic>)['binding'],
+      ];
+      expect(bindings[1], bindings[0]);
+      expect(bindings[2], isNot(bindings[0]));
     });
 
     test('verifies a code, keeps the token and emits the session', () async {
       useReply((options, body) {
         return switch (options.path) {
+          '/api/v1/auth/email/code' => _json(202, {
+            'expires_in': 600,
+            'resend_after': 30,
+          }),
           '/api/v1/auth/email/verify' => _json(200, {
             'access_token': 'tok-email',
             'expires_in': 900,
@@ -347,6 +372,8 @@ void main() {
       final sub = repository.sessionChanges().listen(changes.add);
       addTearDown(sub.cancel);
 
+      await repository.requestEmailCode('grace@example.com');
+      final binding = posted('/api/v1/auth/email/code')['binding'];
       final session = await repository.verifyEmailCode(
         'grace@example.com',
         '123456',
@@ -358,6 +385,7 @@ void main() {
       expect(posted('/api/v1/auth/email/verify'), {
         'email': 'grace@example.com',
         'code': '123456',
+        'binding': binding,
       });
       verify(() => persistence.writeSessionToken('tok-email')).called(1);
     });

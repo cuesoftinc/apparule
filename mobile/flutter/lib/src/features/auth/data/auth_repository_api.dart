@@ -41,8 +41,11 @@ Future<String> _defaultWebAuthenticate({
 /// (CV-2). Silent restore reads that token back through `GET /api/v1/me`.
 ///
 /// The emailed code skips the browser: `POST /api/v1/auth/email/code`
-/// `{email}`, then `POST /api/v1/auth/email/verify` `{email, code}` returns
-/// the same `access_token`.
+/// `{email, binding}`, then `POST /api/v1/auth/email/verify`
+/// `{email, code, binding}` returns the same `access_token`. The binding is a
+/// secret this app makes for each address and keeps in memory: the API lets
+/// only it try that code, so nobody else can guess the code or use up its
+/// attempts. An app that restarts asks for a new code.
 class AuthRepositoryApi implements AuthRepository {
   AuthRepositoryApi({
     required this._dio,
@@ -66,11 +69,14 @@ class AuthRepositoryApi implements AuthRepository {
   static const String _verifierAlphabet =
       'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
   static const int _verifierLength = 64;
+  // The API's binding: 32 random bytes as unpadded base64url, 43 characters.
+  static const int _bindingBytes = 32;
 
   final Dio _dio;
   final PersistenceService _persistenceService;
   final WebAuthenticate _webAuthenticate;
   final Random _random;
+  final Map<String, String> _emailBindings = {};
   final StreamController<AuthSession?> _changes =
       StreamController<AuthSession?>.broadcast();
 
@@ -102,10 +108,12 @@ class AuthRepositoryApi implements AuthRepository {
 
   @override
   Future<EmailCodeSent> requestEmailCode(String email) async {
+    // A resend keeps the address's binding, so an earlier email still works.
+    final binding = _emailBindings[_bindingKey(email)] ??= _newBinding();
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         _emailCodePath,
-        data: {'email': email},
+        data: {'email': email, 'binding': binding},
         options: Options(contentType: Headers.jsonContentType),
       );
       final data = response.data;
@@ -121,10 +129,13 @@ class AuthRepositoryApi implements AuthRepository {
   @override
   Future<AuthSession> verifyEmailCode(String email, String code) async {
     final String token;
+    // With no binding the API answers as for a wrong code, and the person asks
+    // again.
+    final binding = _emailBindings[_bindingKey(email)] ?? '';
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         _emailVerifyPath,
-        data: {'email': email, 'code': code},
+        data: {'email': email, 'code': code, 'binding': binding},
         options: Options(contentType: Headers.jsonContentType),
       );
       final value = response.data?['access_token'];
@@ -135,6 +146,7 @@ class AuthRepositoryApi implements AuthRepository {
         );
       }
       token = value;
+      _emailBindings.remove(_bindingKey(email));
     } on DioException catch (error) {
       throw _mapEmailDio(error);
     }
@@ -263,6 +275,12 @@ class AuthRepositoryApi implements AuthRepository {
 
   static int _seconds(Object? value, int fallback) =>
       value is int && value > 0 ? value : fallback;
+
+  String _bindingKey(String email) => email.trim().toLowerCase();
+
+  String _newBinding() => base64Url
+      .encode(List<int>.generate(_bindingBytes, (_) => _random.nextInt(256)))
+      .replaceAll('=', '');
 
   String _newVerifier() => String.fromCharCodes(
     List<int>.generate(
