@@ -40,6 +40,7 @@ kScanResultsCm =
         (name: 'under_bust', cm: 86.2, confidence: 0.88),
         (name: 'bust_span', cm: 17.6, confidence: 0.84),
         (name: 'waist', cm: 78.1, confidence: 0.68),
+        (name: 'hip', cm: 100.4, confidence: 0.9),
         (name: 'shoulder_to_bust_point', cm: 26.1, confidence: 0.86),
         (name: 'shoulder_to_under_bust', cm: 34.6, confidence: 0.85),
         (name: 'shoulder_to_waist', cm: 41.2, confidence: 0.9),

@@ -115,7 +115,7 @@ void main() {
       expect(find.byType(CaptureResults), findsOneWidget);
       expect(
         find.byType(MeasurementCard, skipOffstage: false),
-        findsNWidgets(17),
+        findsNWidgets(18),
       );
       expect(find.text('16.8 in'), findsOneWidget); // shoulder 42.7 cm
       expect(find.text('1 low confidence'), findsOneWidget);

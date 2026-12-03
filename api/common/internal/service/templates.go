@@ -14,7 +14,7 @@ type MeasureSpec struct {
 var Templates = map[string][]MeasureSpec{
 	"women": {
 		{"shoulder", 30, 60}, {"bust", 60, 160}, {"under_bust", 55, 140}, {"bust_span", 12, 30}, {"waist", 50, 150},
-		{"shoulder_to_bust_point", 18, 40}, {"shoulder_to_under_bust", 25, 50}, {"shoulder_to_waist", 30, 60},
+		{"hip", 70, 160}, {"shoulder_to_bust_point", 18, 40}, {"shoulder_to_under_bust", 25, 50}, {"shoulder_to_waist", 30, 60},
 		{"half_length", 30, 70}, {"waist_to_knee", 40, 75}, {"gown_length", 90, 170}, {"skirt_length", 40, 120},
 		{"trouser_length", 80, 120}, {"thigh", 40, 90}, {"knee", 25, 60}, {"sleeve_length", 15, 70}, {"sleeve_width", 20, 50},
 	},

@@ -409,7 +409,7 @@ func TestCaptureFlow(t *testing.T) {
 	e.store.objects[front], e.store.objects[side] = []byte("f"), []byte("s")
 	upload(first.JTI, map[string]any{"front": image(front), "side": image(side)})
 	readyMsgs := e.outbox(t, kafka.EventCaptureReady)
-	if len(readyMsgs) != 1 || readyMsgs[0]["attempt"].(float64) != 1 || len(readyMsgs[0]["measures"].([]any)) != 17 {
+	if len(readyMsgs) != 1 || readyMsgs[0]["attempt"].(float64) != 1 || len(readyMsgs[0]["measures"].([]any)) != 18 {
 		t.Fatalf("capture.ready: %+v", readyMsgs)
 	}
 	// Single use: a replayed upload changes nothing.

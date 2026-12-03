@@ -105,8 +105,8 @@ user's choice.
 
 **Recommendation ⭐:** adopt the field list collected from a practicing
 Nigerian tailor as the canonical MANUAL measurement vocabulary, split into
-two per-customer templates, **women** (17 measures) and **men** (14; 7
-shared), selected by a new `CUSTOMER.measurement_template` field
+two per-customer templates, **women** (18 measures; `hip` added 2026-12-03,
+C24) and **men** (14; 8 shared), selected by a new `CUSTOMER.measurement_template` field
 (`women | men`, nullable): the manual sheet interposes a one-time chooser
 when unset and persists the answer, editable in profile settings. The
 canonical field lists + advisory ranges live in flows/vault.md §2.

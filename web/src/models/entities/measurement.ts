@@ -48,7 +48,7 @@ export interface ManualMetricSpec {
 
 /**
  * The canonical A-10 templates — flows/vault.md §2 [Decided 2026-07-25:
- * field list collected from a practicing Nigerian tailor]. The 7 measures
+ * field list collected from a practicing Nigerian tailor]. The 8 measures
  * shared by both templates carry identical ranges. Labels render by
  * humanizing the snake_case name.
  */
@@ -62,6 +62,7 @@ export const MANUAL_TEMPLATES: Record<
     { name: "under_bust", min: 55, max: 140 },
     { name: "bust_span", min: 12, max: 30 },
     { name: "waist", min: 50, max: 150 },
+    { name: "hip", min: 70, max: 160 },
     { name: "shoulder_to_bust_point", min: 18, max: 40 },
     { name: "shoulder_to_under_bust", min: 25, max: 50 },
     { name: "shoulder_to_waist", min: 30, max: 60 },

@@ -67,8 +67,8 @@ void main() {
       expect(shoulder.name, 'shoulder');
       expect(shoulder.valueCm, 42.5);
       expect(shoulder.confidence, 0.93);
-      // The full women template (A-10b: a scan maps every field) with
-      // exactly one low-confidence row (waist) reachable from boot.
+      // The seeded recent scan predates the hip field (sessions are
+      // immutable) and has exactly one low-confidence row (waist).
       expect(recent.measurements, hasLength(17));
       final waist = recent.measurements.firstWhere((m) => m.name == 'waist');
       expect(waist.confidence, 0.68);

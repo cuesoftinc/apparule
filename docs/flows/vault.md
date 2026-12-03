@@ -74,7 +74,7 @@ flowchart TD
   for `method: manual` (data-model.md §2; height is a capture-pipeline
   input, not a property of tape values).
 
-  **Women** (17):
+  **Women** (18):
 
   | Measure | Advisory range (cm) |
   | --- | --- |
@@ -83,6 +83,7 @@ flowchart TD
   | `under_bust` | 55–140 |
   | `bust_span` | 12–30 |
   | `waist` | 50–150 |
+  | `hip` | 70–160 |
   | `shoulder_to_bust_point` | 18–40 |
   | `shoulder_to_under_bust` | 25–50 |
   | `shoulder_to_waist` | 30–60 |
@@ -117,7 +118,7 @@ flowchart TD
 
   Both tables are canonical for web, mobile, and canvas **[Decided
   2026-07-25 — A-10: field list collected from a practicing Nigerian
-  tailor]**. The 7 measures shared by both templates carry identical
+  tailor]**. The 8 measures shared by both templates carry identical
   ranges. Labels render by humanizing the snake_case name
   (`shoulder_to_bust_point` → "Shoulder to bust point"); ranges display
   in the user's unit (inches by default, A-9). Legacy manual names
