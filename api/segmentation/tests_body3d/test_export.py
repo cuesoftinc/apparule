@@ -1,0 +1,135 @@
+"""End to end: Anny parameters in, a metric A-pose glTF with PBR skin and measurement rings out."""
+
+from __future__ import annotations
+
+import io
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from body3d.rings import RING_LABELS
+
+NAMES = ("amara", "chidi", "mei", "tom")
+
+
+def accessor_array(doc: dict, binary: bytes, index: int) -> np.ndarray:
+    accessor = doc["accessors"][index]
+    view = doc["bufferViews"][accessor["bufferView"]]
+    dtype = {5126: np.float32, 5125: np.uint32, 5123: np.uint16}[accessor["componentType"]]
+    width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[accessor["type"]]
+    data = np.frombuffer(binary, dtype=dtype, count=accessor["count"] * width, offset=view["byteOffset"])
+    return data.reshape(accessor["count"], width) if width > 1 else data
+
+
+def mesh_named(doc: dict, name: str) -> dict:
+    return next(m for m in doc["meshes"] if m["name"] == name)
+
+
+def decode_image(doc: dict, binary: bytes, name: str) -> np.ndarray:
+    image = next(i for i in doc["images"] if i["name"] == name)
+    view = doc["bufferViews"][image["bufferView"]]
+    raw = binary[view["byteOffset"] : view["byteOffset"] + view["byteLength"]]
+    return np.asarray(Image.open(io.BytesIO(raw)).convert("RGB"))
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_stature_is_metric(exported, name):
+    doc, binary = exported[name]["doc"], exported[name]["bin"]
+    body = mesh_named(doc, "body")["primitives"][0]
+    positions = accessor_array(doc, binary, body["attributes"]["POSITION"])
+    stature_cm = (positions[:, 1].max() - positions[:, 1].min()) * 100.0
+    assert stature_cm == pytest.approx(exported[name]["info"]["measurements"]["height_cm"], abs=1.0)
+    assert positions[:, 1].min() == pytest.approx(0.0, abs=0.01)
+    assert exported[name]["info"]["units"] == "m"
+    assert exported[name]["info"]["measurements"]["height_cm"] > 100
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_standard_a_pose(exported, name):
+    assert 35.0 <= exported[name]["info"]["arm_angle_deg"] <= 55.0
+    assert exported[name]["info"]["pose"] == "A"
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_body_has_uvs_normals_and_tangents(exported, name):
+    doc, binary = exported[name]["doc"], exported[name]["bin"]
+    attrs = mesh_named(doc, "body")["primitives"][0]["attributes"]
+    uv = accessor_array(doc, binary, attrs["TEXCOORD_0"])
+    normals = accessor_array(doc, binary, attrs["NORMAL"])
+    tangents = accessor_array(doc, binary, attrs["TANGENT"])
+    assert uv.min() >= -1e-6 and uv.max() <= 1.0 + 1e-6
+    assert np.abs(np.linalg.norm(normals, axis=1) - 1.0).max() < 1e-3
+    assert set(np.unique(tangents[:, 3])) <= {-1.0, 1.0}
+    assert len(uv) == len(normals) == len(tangents)
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_skin_material_is_pbr(exported, name):
+    doc = exported[name]["doc"]
+    skin = next(m for m in doc["materials"] if m["name"] == "skin")
+    assert {"KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_ior"} <= set(skin["extensions"])
+    assert skin["pbrMetallicRoughness"]["metallicFactor"] == 0.0
+    for key in ("baseColorTexture", "metallicRoughnessTexture"):
+        assert key in skin["pbrMetallicRoughness"]
+    assert "normalTexture" in skin and "occlusionTexture" in skin
+    names = {m["name"] for m in doc["materials"]}
+    assert {"eyes", "hair", "eyebrows"} <= names
+    assert ("eyelashes" in names) == bool(exported[name]["info"]["params"]["eyelashes"])
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_normal_map_is_tangent_space_and_roughness_in_range(exported, name):
+    doc, binary = exported[name]["doc"], exported[name]["bin"]
+    normal = decode_image(doc, binary, "skin_normal").astype(np.float32)
+    assert normal[..., 2].mean() > 235  # mostly pointing out of the surface
+    assert abs(normal[..., 0].mean() - 128) < 6 and abs(normal[..., 1].mean() - 128) < 6
+    orm = decode_image(doc, binary, "skin_occlusion_roughness")
+    roughness = orm[..., 1].astype(np.float32) / 255.0
+    assert 0.3 < roughness.mean() < 0.8
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_rings_carry_the_measurements(exported, name):
+    doc, info = exported[name]["doc"], exported[name]["info"]
+    rings = {n["extras"]["measure"]: n["extras"] for n in doc["nodes"] if n["name"].startswith("ring_")}
+    assert set(rings) == set(RING_LABELS)
+    for measure, extras in rings.items():
+        assert extras["label"] == RING_LABELS[measure]
+        key = f"{measure}_cm"
+        if key in info["measurements"]:
+            assert extras["circumference_cm"] == pytest.approx(info["measurements"][key], abs=0.2)
+    assert 55 < info["measurements"]["waist_cm"] < 120
+    assert 70 < info["measurements"]["hip_cm"] < 140
+
+
+def test_bodies_differ(exported):
+    stature = {n: exported[n]["info"]["measurements"]["height_cm"] for n in NAMES}
+    assert stature["chidi"] > stature["tom"] > stature["amara"] > stature["mei"]
+    waist = {n: exported[n]["info"]["measurements"]["waist_cm"] for n in NAMES}
+    assert len(set(waist.values())) == 4
+
+
+def test_skin_tone_range_from_very_light_to_ebony(tone_pair):
+    def luminance(entry):
+        rgb = decode_image(entry["doc"], entry["bin"], "skin_albedo").astype(np.float32) / 255.0
+        covered = rgb.sum(axis=2) > 0.05
+        return float((rgb[covered] @ np.array([0.2126, 0.7152, 0.0722])).mean())
+
+    light, dark = luminance(tone_pair["very_light"]), luminance(tone_pair["ebony"])
+    assert light > 2.5 * dark
+    assert dark > 0.05  # dark skin keeps visible detail, never a black silhouette
+
+
+def test_glb_structure_is_consistent(exported):
+    doc, binary = exported["amara"]["doc"], exported["amara"]["bin"]
+    for accessor in doc["accessors"]:
+        view = doc["bufferViews"][accessor["bufferView"]]
+        assert view["byteOffset"] + view["byteLength"] <= len(binary)
+    for mesh in doc["meshes"]:
+        for primitive in mesh["primitives"]:
+            vertex_count = doc["accessors"][primitive["attributes"]["POSITION"]]["count"]
+            indices = accessor_array(doc, binary, primitive["indices"])
+            assert indices.max() < vertex_count
+            assert len(indices) % 3 == 0
+    assert doc["asset"]["version"] == "2.0"

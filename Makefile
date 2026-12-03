@@ -7,10 +7,11 @@ KEY_ID ?= $(shell date +%Y-%m)
 JOB    ?= captures
 .PHONY: help up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         deps-up ticketkey run-common jobs run-uploads run-segmentation run-commerce run-web run-mobile \
-        test-common-short verify verify-common verify-uploads verify-segmentation verify-commerce verify-web
+        test-common-short verify verify-common verify-uploads verify-segmentation verify-commerce verify-web \
+        body3d-assets body3d-export body3d-review verify-body3d
 
 help: ## List available targets
-	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
 up: ## Build and start the full stack (detached)
 	docker compose up --build -d
@@ -95,6 +96,24 @@ verify-uploads: ## Test, lint and typecheck api/uploads
 
 verify-segmentation: ## Test and lint api/segmentation
 	cd api/segmentation && pytest && ruff check .
+
+BODY3D_PY  ?= python
+BODY3D_BPY ?= python
+PRESET     ?= amara
+OUT        ?= $(CURDIR)/$(PRESET).glb
+TEXTURE    ?= 2048
+
+body3d-assets: ## Download the CC0 assets the 3D body export needs (MakeHuman pack, Poly Haven HDRI)
+	cd api/segmentation && $(BODY3D_PY) -m body3d.fetch_assets
+
+body3d-export: ## Export a preset body to .glb (PRESET=amara OUT=path TEXTURE=2048; add RINGS=--rings)
+	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset $(PRESET) --out $(OUT) --texture-size $(TEXTURE) $(RINGS)
+
+body3d-review: ## Render the four review bodies with Blender Cycles (OUT=dir; BODY3D_PY, BODY3D_BPY set the interpreters)
+	PY_BODY3D=$(BODY3D_PY) PY_BPY=$(BODY3D_BPY) bash api/segmentation/body3d/tools/review.sh $(OUT)
+
+verify-body3d: ## Test the 3D body exporter against real Anny (needs requirements-body3d.txt and body3d-assets)
+	cd api/segmentation && $(BODY3D_PY) -m pytest -c tests_body3d/pytest.ini tests_body3d && ruff check body3d tests_body3d
 
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .
