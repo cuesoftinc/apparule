@@ -172,8 +172,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     return switch (code) {
       AuthErrorCode.network => l10n.signInErrorNetwork,
       AuthErrorCode.userDisabled => l10n.signInErrorDisabled,
-      AuthErrorCode.accountDeleting => l10n.signInErrorAccountDeleting,
-      AuthErrorCode.appleNoEmail => l10n.signInErrorAppleNoEmail,
       AuthErrorCode.accountConflict => l10n.signInErrorAccountConflict,
       AuthErrorCode.codeInvalid => l10n.signInErrorCodeInvalid,
       AuthErrorCode.rateLimited => l10n.signInErrorRateLimited,

@@ -257,9 +257,7 @@ class AuthRepositoryApi implements AuthRepository {
   static AuthErrorCode _redirectErrorCode(String error) => switch (error) {
     'access_denied' => AuthErrorCode.canceled,
     'account_disabled' => AuthErrorCode.userDisabled,
-    'account_deleting' => AuthErrorCode.accountDeleting,
     'account_conflict' => AuthErrorCode.accountConflict,
-    'apple_no_email' => AuthErrorCode.appleNoEmail,
     _ => AuthErrorCode.unknown,
   };
 
@@ -306,7 +304,6 @@ class AuthRepositoryApi implements AuthRepository {
         (429, _) => AuthErrorCode.rateLimited,
         (400 || 422, _) => AuthErrorCode.invalidEmail,
         (401, _) => AuthErrorCode.codeInvalid,
-        (403, 'account_deleting') => AuthErrorCode.accountDeleting,
         (403, 'account_disabled') => AuthErrorCode.userDisabled,
         _ => null,
       };

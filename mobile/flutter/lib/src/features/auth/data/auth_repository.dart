@@ -35,7 +35,7 @@ abstract class AuthRepository {
   Future<EmailCodeSent> requestEmailCode(String email);
 
   /// Redeems the emailed [code] for a session. Throws `AuthException`
-  /// (`codeInvalid`, `accountDeleting`, `userDisabled`, `rateLimited`, ...).
+  /// (`codeInvalid`, `userDisabled`, `rateLimited`, ...).
   Future<AuthSession> verifyEmailCode(String email, String code);
 
   /// SDK sign-out + purge of locally persisted tokens (flows/auth.md §2).

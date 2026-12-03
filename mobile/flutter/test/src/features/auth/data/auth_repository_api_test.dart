@@ -296,10 +296,8 @@ void main() {
     });
 
     for (final (error, code) in <(String, AuthErrorCode)>[
-      ('account_deleting', AuthErrorCode.accountDeleting),
       ('account_disabled', AuthErrorCode.userDisabled),
       ('account_conflict', AuthErrorCode.accountConflict),
-      ('apple_no_email', AuthErrorCode.appleNoEmail),
     ]) {
       test('callback error $error maps to ${code.name}', () async {
         onAuthenticate = () async => 'apparule://app/signin?error=$error';
@@ -386,13 +384,6 @@ void main() {
               'error': {'code': 'code_invalid'},
             },
             AuthErrorCode.codeInvalid,
-          ),
-          (
-            403,
-            {
-              'error': {'code': 'account_deleting'},
-            },
-            AuthErrorCode.accountDeleting,
           ),
           (
             403,
