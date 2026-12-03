@@ -13,10 +13,10 @@ import (
 )
 
 // The unique-email migration runs over data made before it, losing no address:
-// the account that proved the mailbox keeps it (a Google subject, then an
-// email-code account, then the oldest), an Apple-only account never keeps one
-// it may not have proved, and every address taken from an account is parked for
-// review.
+// the account that proved the mailbox keeps it (a Google subject, then the
+// oldest of the email-code accounts), an Apple-only account never keeps one it
+// may not have proved, whatever codes are on record for it, and every address
+// taken from an account is parked for review.
 func TestEmailUniqueMigrationResolvesExistingDuplicates(t *testing.T) {
 	setup(t) // starts the shared server
 	ctx := context.Background()
@@ -82,9 +82,11 @@ func TestEmailUniqueMigrationResolvesExistingDuplicates(t *testing.T) {
 		// that nobody else holds: neither is known to be proved.
 		{"relay", "", "a-2", "x1@privaterelay.appleid.com", "1 hour"},
 		{"apple_lone", "", "a-3", "lone@example.com", "1 hour"},
-		// An email-code account that later linked Apple: a used code on record
-		// proves its mailbox, so it keeps the address; an unused code proves nothing.
-		{"apple_code", "", "a-5", "Proved@example.com", "1 hour"},
+		// Apple-only accounts with a code on record for their address: a used
+		// code says the mailbox's owner signed in, not into which account (they
+		// may have been signed into one an attacker made with their address), so
+		// it proves nothing for the account, and an unused code proves less.
+		{"apple_used_code", "", "a-5", "Proved@example.com", "1 hour"},
 		{"apple_unused_code", "", "a-6", "unused@example.com", "1 hour"},
 		// A Google account Apple later linked to keeps its address; so does a
 		// plain email-code account.
@@ -122,7 +124,7 @@ func TestEmailUniqueMigrationResolvesExistingDuplicates(t *testing.T) {
 		"ada_apple":         "",                // Apple-only: never kept
 		"relay":             "",
 		"apple_lone":        "",
-		"apple_code":        "Proved@example.com", // a used email code proved the mailbox
+		"apple_used_code":   "", // a used email code does not prove the account
 		"apple_unused_code": "",
 		"google_apple":      "both@example.com",
 		"code_only":         "code@example.com",
@@ -166,6 +168,7 @@ func TestEmailUniqueMigrationResolvesExistingDuplicates(t *testing.T) {
 		"ada_apple":         {"ADA@example.com", "unproven_apple", ""},
 		"relay":             {"x1@privaterelay.appleid.com", "unproven_apple", ""},
 		"apple_lone":        {"lone@example.com", "unproven_apple", ""},
+		"apple_used_code":   {"Proved@example.com", "unproven_apple", ""},
 		"apple_unused_code": {"unused@example.com", "unproven_apple", ""},
 		"race_new":          {"RACE@example.com", "duplicate", ids["race_old"]},
 	}

@@ -5,13 +5,15 @@
 -- Rows made before this migration are resolved without losing an address:
 --  * An Apple-only account (no Google subject) may hold an address nobody ever
 --    proved, and nothing records which; every such address is parked in
---    account_email_conflict ('unproven_apple') and cleared from the account,
---    unless a used email code for that address is still on record (codes are
---    pruned a day after use), which proves the mailbox.
+--    account_email_conflict ('unproven_apple') and cleared from the account. A
+--    used email code for the address proves nothing here: it records that the
+--    mailbox's owner signed in, not into which account, and one who signed into
+--    an Apple account made with their address would make it look proven.
 --  * Of the accounts left sharing an address, the one that proved the mailbox
---    keeps it: a Google subject, then an email-code account, then the oldest.
---    The others park theirs ('duplicate') and lose it; one with no other way in
---    gets a deleted+<id>@invalid placeholder, as a purged account does.
+--    keeps it: a Google subject first, then the oldest (the Apple-only accounts
+--    are gone by now, so the rest are email-code accounts). The others park
+--    theirs ('duplicate') and lose it; one with no other way in gets a
+--    deleted+<id>@invalid placeholder, as a purged account does.
 ALTER TABLE account ALTER COLUMN email DROP NOT NULL;
 
 CREATE TABLE account_email_conflict (
@@ -24,9 +26,7 @@ CREATE TABLE account_email_conflict (
 
 INSERT INTO account_email_conflict (account_id, email, reason)
 SELECT id, email, 'unproven_apple' FROM account
-WHERE apple_sub IS NOT NULL AND google_sub IS NULL AND email IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM email_login_code c
-                  WHERE lower(c.email) = lower(account.email) AND c.consumed_at IS NOT NULL);
+WHERE apple_sub IS NOT NULL AND google_sub IS NULL AND email IS NOT NULL;
 UPDATE account SET email = NULL WHERE id IN (SELECT account_id FROM account_email_conflict);
 
 INSERT INTO account_email_conflict (account_id, email, reason, kept_by)
