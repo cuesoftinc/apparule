@@ -15,11 +15,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import 'in_memory_persistence.dart';
 
-/// Frames a SCREEN for a golden scenario: phone-sized box, the fake
-/// provider set, and the l10n delegates (alchemist's harness supplies the
-/// MaterialApp + theme around this).
+/// Frames a SCREEN for a golden scenario: phone-sized box (or [size], for a
+/// part that is not a whole screen), the fake provider set, and the l10n
+/// delegates (alchemist's harness supplies the MaterialApp + theme around this).
 Widget screenFrame(
   Widget screen, {
+  Size size = const Size(390, 844),
   List<Override> overrides = const <Override>[],
   AuthRepository? authRepository,
   CameraService? cameraService,
@@ -52,7 +53,7 @@ Widget screenFrame(
     child: Localizations(
       locale: const Locale('en'),
       delegates: appLocalizationsDelegates,
-      child: SizedBox(width: 390, height: 844, child: screen),
+      child: SizedBox(width: size.width, height: size.height, child: screen),
     ),
   );
 }
