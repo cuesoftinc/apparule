@@ -1,28 +1,44 @@
 -- An account email is a mailbox someone proved, or nothing: Sign in with Apple
 -- keeps no address unless Apple vouches for a real (non-relay) one, and one
--- address names at most one account. A duplicate made before the index keeps
--- its address on the oldest account; the newer accounts move theirs to
--- account_email_conflict for review instead of losing it.
+-- address names at most one account.
+--
+-- Rows made before this migration are resolved without losing an address:
+--  * An Apple-only account (no Google subject) may hold an address nobody ever
+--    proved, and nothing records which; every such address is parked in
+--    account_email_conflict ('unproven_apple') and cleared from the account.
+--  * Of the accounts left sharing an address, the one that proved the mailbox
+--    keeps it: a Google subject, then an email-code account, then the oldest.
+--    The others park theirs ('duplicate') and lose it; one with no other way in
+--    gets a deleted+<id>@invalid placeholder, as a purged account does.
 ALTER TABLE account ALTER COLUMN email DROP NOT NULL;
-
-UPDATE account SET email = NULL
-WHERE apple_sub IS NOT NULL AND lower(email) LIKE '%@privaterelay.appleid.com';
 
 CREATE TABLE account_email_conflict (
   account_id uuid PRIMARY KEY REFERENCES account (id) ON DELETE CASCADE,
   email      text NOT NULL,
-  kept_by    uuid NOT NULL,
+  reason     text NOT NULL CHECK (reason IN ('duplicate', 'unproven_apple')),
+  kept_by    uuid REFERENCES account (id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-INSERT INTO account_email_conflict (account_id, email, kept_by)
-SELECT a.id, a.email, k.id
-FROM account a
-CROSS JOIN LATERAL (
-  SELECT b.id FROM account b WHERE lower(b.email) = lower(a.email) ORDER BY b.created_at, b.id LIMIT 1
-) k
-WHERE a.email IS NOT NULL AND k.id <> a.id;
+INSERT INTO account_email_conflict (account_id, email, reason)
+SELECT id, email, 'unproven_apple' FROM account
+WHERE apple_sub IS NOT NULL AND google_sub IS NULL AND email IS NOT NULL;
 UPDATE account SET email = NULL WHERE id IN (SELECT account_id FROM account_email_conflict);
+
+INSERT INTO account_email_conflict (account_id, email, reason, kept_by)
+SELECT id, email, 'duplicate', keeper FROM (
+  SELECT id, email,
+         row_number() OVER w AS rn,
+         first_value(id) OVER w AS keeper
+  FROM account WHERE email IS NOT NULL
+  WINDOW w AS (PARTITION BY lower(email) ORDER BY (google_sub IS NULL), created_at, id
+               ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+) ranked WHERE rn > 1;
+UPDATE account a SET email = CASE WHEN a.google_sub IS NULL AND a.apple_sub IS NULL
+                                  THEN 'deleted+' || a.id || '@invalid' END
+WHERE a.id IN (SELECT account_id FROM account_email_conflict WHERE reason = 'duplicate');
+
+-- Row-level security comes on after the rows above are written.
 ALTER TABLE account_email_conflict ENABLE ROW LEVEL SECURITY;
 ALTER TABLE account_email_conflict FORCE ROW LEVEL SECURITY;
 CREATE POLICY account_email_conflict_system ON account_email_conflict USING (app_bypass()) WITH CHECK (app_bypass());
