@@ -3,9 +3,11 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -243,12 +245,16 @@ func TestAppleUserName(t *testing.T) {
 }
 
 func emailPost(h *AuthHandler, fn http.HandlerFunc, body, origin string) *httptest.ResponseRecorder {
+	return emailPostFrom(h, fn, body, origin, "203.0.113.9:4000")
+}
+
+func emailPostFrom(h *AuthHandler, fn http.HandlerFunc, body, origin, remote string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/email/x", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	if origin != "" {
 		req.Header.Set("Origin", origin)
 	}
-	req.RemoteAddr = "203.0.113.9:4000"
+	req.RemoteAddr = remote
 	rec := httptest.NewRecorder()
 	fn(rec, req)
 	return rec
@@ -318,7 +324,7 @@ func TestEmailCodeVerify(t *testing.T) {
 	}
 }
 
-func TestEmailCodeVerifyPassesTheBindingAndNeedsNoSource(t *testing.T) {
+func TestEmailCodeVerifyPassesTheBinding(t *testing.T) {
 	svc := &fakeAuthService{}
 	h := testAuthHandler(svc)
 	if rec := emailPost(h, h.EmailCodeVerify, `{"email":"a@example.com","code":"123456","binding":"`+testBinding+`"}`, testWeb); rec.Code != http.StatusOK {
@@ -327,6 +333,64 @@ func TestEmailCodeVerifyPassesTheBindingAndNeedsNoSource(t *testing.T) {
 	if svc.verifyBinding != testBinding {
 		t.Fatalf("verify got binding %q", svc.verifyBinding)
 	}
+}
+
+// Every verify call counts against its source and the whole service before it
+// reaches the service, whatever the answer: a flood gets 429 and Retry-After,
+// and nothing past the limit is tried.
+func TestEmailCodeVerifyIsMeteredPerSourceAndOverall(t *testing.T) {
+	body := `{"email":"a@example.com","code":"123456","binding":"` + testBinding + `"}`
+	t.Run("per source", func(t *testing.T) {
+		svc := &fakeAuthService{verifyErr: auth.ErrEmailCodeInvalid}
+		h := testAuthHandler(svc)
+		for i := 0; i < 3; i++ {
+			if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4000"); rec.Code != http.StatusUnauthorized {
+				t.Fatalf("call %d = %d", i, rec.Code)
+			}
+		}
+		rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4001")
+		if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "rate_limited") {
+			t.Fatalf("4th call from one source = %d: %s", rec.Code, rec.Body)
+		}
+		if secs, err := strconv.Atoi(rec.Header().Get("Retry-After")); err != nil || secs < 1 || secs > 3601 {
+			t.Fatalf("Retry-After = %q", rec.Header().Get("Retry-After"))
+		}
+		if svc.verifyCalls != 3 {
+			t.Fatalf("the service saw %d calls, want 3: a refused call reached it", svc.verifyCalls)
+		}
+		if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "198.51.100.7:4000"); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("another source = %d: it was limited by the first", rec.Code)
+		}
+	})
+	t.Run("overall", func(t *testing.T) {
+		svc := &fakeAuthService{verifyErr: auth.ErrEmailCodeInvalid}
+		h := testAuthHandler(svc)
+		for i := 0; i < 5; i++ {
+			if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, fmt.Sprintf("198.51.100.%d:4000", i)); rec.Code != http.StatusUnauthorized {
+				t.Fatalf("call %d = %d", i, rec.Code)
+			}
+		}
+		if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "192.0.2.1:4000"); rec.Code != http.StatusTooManyRequests {
+			t.Fatalf("6th call overall = %d", rec.Code)
+		}
+	})
+	t.Run("a foreign origin spends nothing", func(t *testing.T) {
+		h := testAuthHandler(&fakeAuthService{verifyErr: auth.ErrEmailCodeInvalid})
+		for i := 0; i < 10; i++ {
+			emailPostFrom(h, h.EmailCodeVerify, body, "https://evil.example.com", "203.0.113.9:4000")
+		}
+		if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4000"); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("after refused cross-origin calls = %d", rec.Code)
+		}
+	})
+	t.Run("a store that cannot count fails closed", func(t *testing.T) {
+		svc := &fakeAuthService{}
+		h := testAuthHandler(svc)
+		h.cfg.Auth.EmailVerifySourceHour = 0 // invalid limits: the store refuses to count
+		if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4000"); rec.Code != http.StatusServiceUnavailable || svc.verifyCalls != 0 {
+			t.Fatalf("status = %d, service calls = %d", rec.Code, svc.verifyCalls)
+		}
+	})
 }
 
 func TestEmailCodeVerifyRefusals(t *testing.T) {

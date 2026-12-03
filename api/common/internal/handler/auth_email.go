@@ -6,11 +6,16 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 )
+
+// verifyWindow is the span the verify call limits count over.
+const verifyWindow = time.Hour
 
 // Binding is a secret the client makes for the code it asks for and sends again
 // to use it: nobody else can try that code.
@@ -73,10 +78,27 @@ func (h *AuthHandler) EmailCodeRequest(w http.ResponseWriter, r *http.Request) {
 // EmailCodeVerify signs in with a code: POST /api/v1/auth/email/verify with
 // {email, code, binding}. It answers as the handoff exchange does: the session
 // token in the body and in the session cookie. A wrong code, or the wrong
-// binding, answers 401.
+// binding, answers 401. Every call counts against its source and the whole
+// service before it reaches the database, so a flood is refused with 429.
 func (h *AuthHandler) EmailCodeVerify(w http.ResponseWriter, r *http.Request) {
 	var req emailVerifyRequest
 	if !h.readJSONBody(w, r, &req) {
+		return
+	}
+	a := h.cfg.Auth
+	now := time.Now()
+	allowed, err := h.store.AllowVerify(r.Context(), h.sourceHash(r), now, ratelimit.VerifyLimits{
+		Window: verifyWindow, SourceMax: a.EmailVerifySourceHour, GlobalMax: a.EmailVerifyGlobalHour,
+	})
+	if err != nil {
+		slog.ErrorContext(r.Context(), "email code verify: count call", "error", err)
+		writeError(w, http.StatusServiceUnavailable, "email_unavailable", "Email sign-in is not available right now", nil)
+		return
+	}
+	if !allowed {
+		wait := verifyWindow - time.Duration(now.UnixNano())%verifyWindow
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
+		writeError(w, http.StatusTooManyRequests, "rate_limited", descRateLimited, nil)
 		return
 	}
 	token, err := h.svc.VerifyEmailCode(r.Context(), req.Email, req.Code, req.Binding)
@@ -92,7 +114,7 @@ func (h *AuthHandler) EmailCodeVerify(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	ttl := h.cfg.Auth.JWTAccessTTL
-	http.SetCookie(w, h.cookie(h.cfg.Auth.SessionCookieName, token, int(ttl/time.Second)))
+	ttl := a.JWTAccessTTL
+	http.SetCookie(w, h.cookie(a.SessionCookieName, token, int(ttl/time.Second)))
 	writeJSON(w, http.StatusOK, loginResponse{AccessToken: token, ExpiresIn: int(ttl / time.Second)})
 }
