@@ -95,17 +95,18 @@ unauthorized independent of this doc (roadmap.md).
   committed, no secrets live in these files beyond the public API key
   model Firebase already ships with).
 - Icons/splash: `flutter_launcher_icons` + `flutter_native_splash`,
-  configured from the design.md §2 brand construction (white Inter-Bold
-  "A" on the accent gradient — the web favicon adjudication): source
-  PNGs are generated from tokens by `tool/gen_brand_assets.mjs` (the
-  mobile sibling of web's `generate-brand-assets.mjs`) into
-  `assets/brand/` with sha256 provenance; the launcher icon ships
-  adaptive on Android (gradient background + white-A foreground +
-  13+ monochrome) and full-bleed on iOS, and the splash is the ratified
-  C0 frame (canvas 534:9096): the white A centered on the FULL-BLEED
-  accent gradient (mode-invariant; Android 12+ splash API can't paint a
-  background image, so 12+ keeps token `bg` + the gradient-disc
-  variant). Both flavors share the mark — the per-flavor
+  configured from the design.md §2 Logo (the Story mark: an "a" stepping
+  out of a stitched ring): the SVG sources live in `assets/brand/src/`
+  and `tool/gen_brand_assets.mjs` (the mobile sibling of web's
+  `generate-brand-assets.mjs`) draws the PNGs into `assets/brand/` with
+  sha256 provenance and measured checks (opaque iOS tile, Android
+  foreground inside the 66 of 108 dp safe circle, Android 12 mark inside
+  the splash circle); the launcher icon ships adaptive on Android
+  (Violet background + white mark foreground + 13+ monochrome, with
+  `adaptive_icon_foreground_inset: 0` because the safe zone is in the
+  artwork) and opaque full-bleed on iOS, and the splash is the mark
+  centred on the solid Mist ground (#EEF1F6 Light, #1B2130 Dark, the
+  Android 12+ splash API included). Both flavors share the mark — the per-flavor
   display name distinguishes side-by-side installs. Version stamp
   `x.y.z+build` — humans own `x.y.z`, CI stamps the build number from
   `GITHUB_RUN_NUMBER`.
@@ -230,7 +231,7 @@ pushing Home without clearing the stack).
 
 The router mounts only after the **C0 boot gate** settles the session
 (§9): cold start runs the silent restore behind the branded `BootScreen`
-(C0 — gradient wordmark on the token `bg`, continuing the native splash),
+(C0 — the Story wordmark on the token `bg`, continuing the native splash),
 so a signed-in relaunch never flashes C1 and a signed-out boot lands on C1
 with the answer known. C0 precedes the router — it has no route of its
 own.
@@ -424,7 +425,7 @@ challenge>` in a browser tab (`flutter_web_auth_2`, callback scheme
   `apparule` scheme through the plugin's `CallbackActivity`; iOS needs no
   extra setup. Firebase stays for push only (`firebase_core`, §2).
 - **Boot gate**: cold start runs the silent restore behind the branded
-  in-app boot frame (`BootScreen` — gradient wordmark on the token `bg`,
+  in-app boot frame (`BootScreen` — Story wordmark on the token `bg`,
   continuing the native splash; a quiet spinner only past ~300ms). The
   router mounts only once the session value settles, so a signed-in
   relaunch never flashes C1 and a signed-out boot lands on C1 with the

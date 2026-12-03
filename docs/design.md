@@ -35,12 +35,40 @@
 | `text-2`                             | #737373                             | #A8A8A8                     | secondary/meta                                                                                                                                                                                                                                                                                                                                                            |
 | `accent`                             | #E1306C→#F77737 gradient            | same                        | the "Apparule gradient", story rings, primary CTAs, active states (IG gradient adapted; final hues from brand pass). In Figma the token is two variables, `accent-start` + `accent-end`, gradient stops can't bind a single variable (§7) **[Decided 2026-07-17]**                                                                                                        |
 | `on-accent`                          | #FFFFFF                             | #FFFFFF                     | text/icons on `accent`-gradient and destructive fills — replaces raw white in those contexts (exception: on-media capture UI stays raw white by design)                                                                                                                                                                                                                   |
+| `brand-mark` / `brand-ink`           | #6D5BE8 / #1E2433                   | #A296F4 / #EEF1F6           | the Story logo only: the ring and the a (Violet), and the lettering (Ink in Light, Mist in Dark); Violet #6D5BE8 is also the launcher-icon tile and the web manifest `theme_color`, Mist #EEF1F6 the splash and manifest ground (Dark ground #1B2130)                                                                                                                     |
 | `link`                               | #00376B                             | #E0F1FF                     | usernames, links                                                                                                                                                                                                                                                                                                                                                          |
 | `like`                               | #ED4956                             | #ED4956                     | heart active                                                                                                                                                                                                                                                                                                                                                              |
 | `success/warn/error`                 | #2E7D32 / #B26A00 / #C62828         | brightened equivalents      | order states, payment states                                                                                                                                                                                                                                                                                                                                              |
 | `accent-text`                        | #DB2967                             | #E73771                     | AA text variant — readable text in the accent binds this (final-CTA pill on `on-accent`, active measure value); gradient fills/rings/icons keep `accent-start`/`accent-end`. Derived in OKLCH (L only) from `accent-start` to clear 4.5:1 on `bg`/`bg-elev`                                                                                                               |
 | `success-text/warn-text/text-2-text` | #27772C / #985A02 / #696969         | #4ECB71 / #FFB020 / #A8A8A8 | AA text variants for the chip/pill recipe (`text-X` on `bg-X/14`) and plain status text — readable text binds the `-text` variant, fills/borders/icons keep the base hue. Light values darken the base in OKLCH until ≥4.5:1 on the hue's 14% tint; dark base values already clear it, so the dark variants alias them. `error` needs no variant (4.50 on its light tint) |
 | Afrocentric pattern                  | 4–6% opacity geometric line pattern | —                           | section backgrounds on home page + empty states only (PRD §2 nuance without noise)                                                                                                                                                                                                                                                                                        |
+
+### Logo **[Decided 2026-12-04 — rulings C28 to C30, "The Story"]**
+
+- The mark is an "a" stepping out of a stitched story ring: seven equal
+  stitches on a 45° pitch, the foot of the a taking the eighth slot. Apparule
+  is first and foremost a social fashion app, so the mark reads as a story
+  ring, not as a measuring tool.
+- The wordmark is ONE word, "(a)pparule": the ring-a takes the place of the
+  leading letter, and the inner "a" stays a plain letter at the same x-height,
+  weight and baseline as the other lowercase letters. Space Grotesk Bold,
+  outlined to paths (no font loads). Light: Violet mark `brand-mark` with Ink
+  lettering `brand-ink`; Dark: Violet Dark and Mist; Mono: all Ink.
+- No gradients, sparkles or shadows. The accent gradient stays for CTAs and
+  story rings (§2 Color); the logo never uses it.
+- Sources: `web/public/brand/` (`mark`, `mark-dark`, `wordmark-light`,
+  `wordmark-dark`, `wordmark-mono`, `social-card`) and `web/src/app/icon.svg`
+  (the favicon: the ring-a from 32 px, the a alone at 24 px and below,
+  switching with `prefers-color-scheme`); mobile keeps the same artwork in
+  `mobile/flutter/assets/brand/src/`. Web renders it with the inline
+  `BrandWordmark` / `BrandMark` components (collapsed NavRail shows the mark);
+  Flutter with `BrandWordmark` (flutter_svg, Light and Dark by theme).
+- App icon (iOS and Android): white mark on a Violet tile. iOS is opaque and
+  full bleed; the Android adaptive foreground keeps the mark inside the 66 of
+  108 dp safe circle, with a Violet background layer and a monochrome layer for
+  themed icons. Splash: the mark alone on Mist (Light) or #1B2130 (Dark).
+- Both deployments (apparule.com and apparule.cuesoft.io) show the same logo
+  (ruling C15); the mark, wordmark, icons and card are one artwork set.
 
 ### Type
 

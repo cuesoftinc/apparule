@@ -652,14 +652,25 @@ Discoverability layer (per-product values only):
   `alternates.canonical = "./"`, so every route emits its own path as the
   canonical URL.
 - **og/twitter card** — `src/app/opengraph-image.png` (1200×630, App Router
-  file convention): gradient wordmark + tagline on the light token canvas;
+  file convention): the one-word Story wordmark + "Fashion, Made to
+  Measure" on Mist (`public/brand/social-card.svg`);
   `twitter:card = summary_large_image`.
-- **Icons**, `src/app/favicon.ico` (16/32/48/256 PNG-in-ICO) and
-  `src/app/apple-icon.png` (180×180): white "A" on the accent gradient
-  tile (neither product's mark).
-- **Provenance** — all three binaries are generated from the design tokens
-  by `web/scripts/generate-brand-assets.mjs` (config keyed by package name; Inter via `INTER_WOFF2` or the official
+- **Icons**, `src/app/favicon.ico` (16/32/48 PNG-in-ICO),
+  `src/app/apple-icon.png` (180×180) and `src/app/icon.svg` (the ring-a
+  from 32 px, the a alone at 24 px and below, Dark by
+  `prefers-color-scheme`): white Story mark on a Violet tile. The manifest
+  `theme_color` is #6D5BE8 and `background_color` #EEF1F6.
+- **Provenance** — all three binaries are generated from the committed
+  Story SVGs (`public/brand/social-card.svg`, `src/app/icon.svg`) by
+  `web/scripts/generate-brand-assets.mjs` (config keyed by package name; the
+  sibling products still render Inter via `INTER_WOFF2` or the official
   distribution).
+- **Logo in the UI** — `src/components/ui/BrandWordmark.tsx` draws the
+  wordmark and the ring-a mark as inline outlined SVG (paths in
+  `brandArt.ts`, checked against `public/brand/` by its test), filled from
+  the `brand-mark` and `brand-ink` tokens; MarketingNav, MarketingFooter,
+  AppBar (root), NavRail (collapsed shows the mark), sign-in, error and
+  not-found use it, so both deployments show the same logo.
 - **Lock** — `web/e2e/seo.spec.ts` asserts
   sitemap 200 + exact route set, robots policy + sitemap reference,
   canonical on `/`, og:image resolves 200 at 1200×630, twitter card, and
