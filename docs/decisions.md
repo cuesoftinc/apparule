@@ -175,21 +175,25 @@ gateway answers `503` with `Retry-After` while the bus is away.
 ## Cross-cutting (shared with sibling products)
 
 - **X-1 Central account service / identity (RATIFIED)**: sign-in is
-  **Google-only and runs inside `api/common`**: the API drives the Google
-  OAuth code flow with PKCE, upserts the account by Google subject
-  (`google_sub`), hands the browser a one-time code, and signs its own
-  session JWT (HS256, `JWT_SECRET`, lifetime `JWT_ACCESS_TTL`) plus a sealed
-  session cookie (`SESSION_SECRET`, `SESSION_COOKIE_NAME`). No third-party
-  identity platform sits between Google and the API. A central account
-  service is not built yet, so each app replicates the sign-in screens
-  **in-app** (own UI per its design system); a central facade can front the
-  same sign-in later without contract changes, and the in-app screens then
-  become optional, not obsolete. **HARDENED 2026-07-16: Google sign-in is the
-  ONLY method, with no username/password signup or login, product-wide.**
-  The API has no password or email endpoint and rejects a Google account
-  without a verified email; the UI ships exactly one auth CTA. Full
-  contract: [flows/auth.md](flows/auth.md). Environment and secrets live in
-  your secrets manager. ☑
+  **passwordless and runs inside `api/common`**: Google, Sign in with Apple,
+  or a six-digit code emailed to the address. The API drives the Google and
+  Apple OAuth code flows (PKCE, state, nonce), upserts the account by provider
+  subject (`google_sub`, `apple_sub`), links a returning person by verified
+  email (never by Apple's private-relay address), hands the browser a one-time
+  code, and signs its own session JWT (HS256, `JWT_SECRET`, lifetime
+  `JWT_ACCESS_TTL`) plus a sealed session cookie (`SESSION_SECRET`,
+  `SESSION_COOKIE_NAME`). An emailed code proves the address the same way and
+  returns the same session. No third-party identity platform sits between the
+  provider and the API. A central account service is not built yet, so each app
+  replicates the sign-in screens **in-app** (own UI per its design system); a
+  central facade can front the same sign-in later without contract changes, and
+  the in-app screens then become optional, not obsolete. **Product-wide: no
+  username/password signup or login.** The API has no password endpoint and
+  rejects a provider account without a verified email; both deployments
+  (`apparule.cuesoft.io` and `apparule.com`) ship the same build and the same
+  sign-in options. Deleting the account in app revokes the Apple authorization
+  first. Full contract: [flows/auth.md](flows/auth.md). Environment and
+  secrets live in your secrets manager. ☑
 - **X-2 Docs platform**: GitBook org with **one space per product**,
   Git-synced from each repo's `docs/`; API refs rendered by **Scalar** from
   OpenAPI, embedded in each docs space. ☑
@@ -261,9 +265,9 @@ gateway answers `503` with `Retry-After` while the bus is away.
   OTEL_SERVICE_NAME, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS,
   OTEL_RESOURCE_ATTRIBUTES. ☑
 - **X-10 Identity, profile & KYC tiers (RATIFIED 2026-07-16)**: layered on
-  X-1 — Google-only sign-in stays the sole credential; tiers add profile data and
-  verification, never alternative logins. **Tier 0 — Google identity** (all
-  products): Google subject (`google_sub`) + Google-verified email; grants all read/basic use.
+  X-1 — passwordless sign-in stays the only credential; tiers add profile data and
+  verification, never alternative logins. **Tier 0 — verified identity** (all
+  products): a provider subject (`google_sub` or `apple_sub`) or a code-verified email, plus a verified email; grants all read/basic use.
   **Tier 1, self-attested profile & location** (captured in product
   profile/settings; sensitive PII, never logged): apparule = bio + profile
   location {city, state, country} powering proximity-ranked designer
@@ -452,11 +456,11 @@ gateway answers `503` with `Retry-After` while the bus is away.
   (already the web idiom; C15 mobile uses the device picker) — no live
   camera enters the composer. api.md is unchanged beyond M-10: the
   endpoint takes two images regardless of source. ☑
-- **M-13 Mobile sign-in rides the API's Google SSO handoff (RATIFIED
-  2026-10-28: one sign-in method across
-  every client)**: the app opens the API's Google sign-in in a browser tab, the
+- **M-13 Mobile sign-in rides the API's SSO handoff (RATIFIED
+  2026-10-28: the same sign-in methods across
+  every client)**: the app opens the API's Google or Apple sign-in in a browser tab, the
   API hands back to `apparule://app`, and the app exchanges the handoff
   (PKCE verifier) for a session token sent as Bearer. Firebase Auth is
   retired on mobile (`firebase_auth` and `google_sign_in` removed);
   `firebase_core` stays for push. Brings mobile in line with X-1's API-driven
-  sign-in. ☑
+  sign-in; the emailed code is two API calls with no browser tab. Apple shows on iOS and web. ☑

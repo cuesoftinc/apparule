@@ -31,9 +31,11 @@ account-scoped with row-level security behind it; cross-account access is
 | Method & path | Purpose |
 | --- | --- |
 | `GET /auth/sso/google?cv=` · `GET /auth/sso/google/callback` | public: start Google sign-in and receive Google's redirect; the callback redirects to the web with a one-time handoff |
+| `GET /auth/sso/apple?cv=` · `POST /auth/sso/apple/callback` | public: start Sign in with Apple and receive Apple's form post; the callback redirects to the web with a one-time handoff, as Google's does |
+| `POST /auth/email/code` · `POST /auth/email/verify` | public: email a six-digit sign-in code (`202 {expires_in, resend_after}`, the same for any address; `429 rate_limited`), then trade `{email, code}` for the session (`401 code_invalid`; `403 account_deleting` \| `account_disabled`) |
 | `POST /auth/sso/exchange` · `POST /auth/logout` | public: trade `{handoff, verifier}` for the session (`{access_token, expires_in}` plus the session cookie); end the session |
 | `GET /me` · `PATCH /me` | the caller's account; `PATCH` takes `username` (unique, 1×/30 days → `409 name_taken` / `rename_too_soon`), `display_name`, `profile_location` (or `null`), `notification_prefs` (partial), `measurement_template` (`women` \| `men`, never cleared) |
-| `GET /me/export` · `POST /me/deletion` | data export; deletion request (`409 account_has_active_orders` while money is in flight) |
+| `GET /me/export` · `POST /me/deletion` | data export; in-app account deletion (`409 account_has_active_orders` while money is in flight; revokes the Apple authorization first: `503 apple_revoke_failed` leaves the account untouched) |
 | `GET /me/saved` | saved posts |
 | `POST /me/devices` · `DELETE /me/devices/{token}` | FCM device tokens `{token, platform}` |
 | `GET /consent` · `POST /consent` | consent records `{document: tos \| privacy, version}` |

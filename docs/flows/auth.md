@@ -1,20 +1,24 @@
-# Flow: Authentication (Google-only, API-issued session)
+# Flow: Authentication (Google, Apple, emailed code; API-issued session)
 
-> Implements decision X-1 as hardened 2026-07-16: **Google sign-in is the
-> only authentication method** — no username/password signup or login,
-> product-wide. `api/common` runs the Google OAuth code flow and signs its own
-> session JWT; the web app only redirects and exchanges a one-time code.
+> Implements decision X-1: **sign-in is Google, Sign in with Apple or an
+> emailed one-time code** — no username/password signup or login,
+> product-wide. `api/common` runs the Google and Apple OAuth code flows,
+> checks the emailed code, and signs its own session JWT; the web app only
+> redirects and exchanges a one-time code. Both deployments
+> (`apparule.cuesoft.io`, `apparule.com`) run the same build.
 
 ## 1. Hard rule & enforcement
 
-- **Google only.** Enforced at two layers:
-  1. Backend: the only sign-in route is the Google OAuth flow; there is no
-     password or email endpoint, and a Google account without a verified email
-     is rejected;
-  2. UI: exactly one auth CTA: "Continue with Google".
-- Consequences embraced: no password storage, no reset flow, no credential
-  enumeration surface, and `email_verified` is always true (Google-asserted),
-  so no separate verification gate exists.
+- **Passwordless only.** Enforced at two layers:
+  1. Backend: the sign-in routes are the Google flow, the Apple flow and the
+     emailed code; there is no password endpoint, and an account without a
+     verified email is rejected (Apple's private-relay address counts as
+     verified for sign-in but never links to another account);
+  2. UI: three ways in: "Continue with Google", "Continue with Apple" (iOS
+     and web) and "Continue with Email" (all clients).
+- Consequences embraced: no password storage, no reset flow, and no credential
+  enumeration surface (the code request answers the same for any address).
+  `email_verified` is provider-asserted, or proven by the code.
 
 ## 2. Session model
 
@@ -48,7 +52,57 @@
 - The sign-in start is rate limited per source and overall (Redis, with an
   in-memory fallback).
 
-## 3. Sequence (first sign-in)
+### Sign in with Apple
+
+- `GET /api/v1/auth/sso/apple?cv=&return_to=` starts it like Google's, with a
+  state and a nonce bound to the stored state record. `cv` is mandatory: the
+  callback is a cross-site POST, so the state cookie is `SameSite=None; Secure`
+  on https (Lax on local http).
+- `POST /api/v1/auth/sso/apple/callback` (`response_mode=form_post`) checks the
+  state and cookie, exchanges the code for tokens (the client secret is a
+  short-lived ES256 JWT signed with the Apple key), and verifies the identity
+  token: signature against Apple's published keys (RS256 only; cached by
+  `Cache-Control`, refetched on an unknown key id at most every 10 seconds),
+  issuer, audience (`APPLE_CLIENT_ID` or one of `APPLE_BUNDLE_IDS`), expiry and
+  the nonce. The account is found by `apple_sub`; failing that, by the verified
+  email (never a private-relay address) and linked; otherwise created. Apple
+  sends the name only on the first authorization, as an unsigned form field: it
+  is trimmed and capped, and read only when the account is created. The
+  Apple refresh token is kept sealed with `SESSION_SECRET`, for revocation.
+  Then the same handoff and redirect as Google. Failures redirect to
+  `/signin?error=<code>`.
+- Local proof without Apple keys: `make apple-issuer` runs a test-only Apple
+  (not part of the production image); it prints the `APPLE_*` settings.
+
+### Emailed code
+
+- `POST /api/v1/auth/email/code {email}` answers `202 {expires_in,
+  resend_after}` for any address. A code is six digits, valid 10 minutes,
+  single use, stored only as an HMAC (keyed with `SESSION_SECRET`, bound to the
+  address) and sent through Brevo (`BREVO_API_KEY`; a local run without a key
+  logs it). A new request ends the earlier code. Limits: one per
+  `EMAIL_CODE_RESEND_SECONDS` per address, per address per hour, per source per
+  hour and overall per hour (`429 rate_limited` with `Retry-After`); the limits
+  live in Postgres and fail closed.
+- `POST /api/v1/auth/email/verify {email, code}` returns the session like the
+  handoff exchange (`{access_token, expires_in}` plus the cookie). A wrong code
+  counts against the code; after `EMAIL_CODE_MAX_ATTEMPTS` it is spent. Wrong,
+  expired, used or spent: `401 code_invalid`.
+- A suspended or deleting account is sent no code, and the answer is unchanged.
+
+### Account deletion
+
+- `POST /api/v1/me/deletion` is the in-app delete. Order: refuse while money is
+  in flight (`409 account_has_active_orders`); revoke the Apple authorization
+  if the account holds one (`503 apple_revoke_failed` leaves the account
+  untouched to retry; `503 apple_unavailable` when Apple is not configured
+  here); then flag `deletion_pending` and clear the stored token. The
+  retention sweep deletes or anonymises, and clears `apple_sub`. A
+  `deletion_pending` account can no longer sign in by any method.
+
+## 3. Sequences
+
+### Google, first sign-in
 
 ```mermaid
 sequenceDiagram
@@ -71,21 +125,69 @@ sequenceDiagram
     W-->>U: straight into the app (consent gate on first protected action)
 ```
 
+### Sign in with Apple
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant W as Web or app
+    participant C as api/common
+    participant A as Apple
+
+    U->>W: Continue with Apple
+    W->>C: GET /api/v1/auth/sso/apple?cv=challenge
+    C-->>W: 302 to Apple (state cookie, nonce)
+    W->>A: sign in
+    A-->>C: POST callback {state, code, user (first time only)}
+    C->>A: POST /auth/token (client secret JWT)
+    A-->>C: id_token, refresh_token
+    C->>C: verify id_token, find or link or create ACCOUNT
+    C-->>W: 302 /auth/callback?handoff=code
+    W->>C: POST /api/v1/auth/sso/exchange {handoff, verifier}
+    C-->>W: {access_token} + session cookie
+```
+
+### Emailed code
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant W as Web or app
+    participant C as api/common
+    participant M as Brevo
+
+    U->>W: Continue with Email (address)
+    W->>C: POST /api/v1/auth/email/code {email}
+    C->>M: send six-digit code
+    C-->>W: 202 {expires_in, resend_after}
+    U->>W: code from the email
+    W->>C: POST /api/v1/auth/email/verify {email, code}
+    C-->>W: {access_token} + session cookie
+```
+
 ## 4. Errors & edge cases
 
 | Case | Behaviour |
 | --- | --- |
-| Consent screen dismissed | redirect to `/signin?error=access_denied`; the sign-in page shows a short notice |
+| Consent screen dismissed (Google or Apple) | redirect to `/signin?error=access_denied`; the sign-in page shows a short notice |
 | Expired or reused state | `/signin?error=` with a retry notice; state records are single use |
 | Handoff replayed or expired | `401 handoff_invalid`; the callback page offers "Back to sign in" |
 | Exchange hits a server error or the network drops | retried with backoff on the same handoff before an error is shown |
 | Google account without a verified email | rejected at the callback |
+| Apple shares no verified email and no account is linked | `/signin?error=apple_no_email`; the email code is the way in |
+| Apple ID already linked to a different account | `/signin?error=account_conflict`; never merged silently |
+| Apple identity token with a bad signature, wrong audience or issuer, expired, or the wrong nonce | refused; `/signin?error=sso_failed` |
+| Apple private-relay address | accepted for a new account; never used to link an existing one |
+| Account is `deletion_pending` or suspended | `/signin?error=account_deleting` or `account_disabled` (code verify: `403`) |
+| Emailed code wrong, expired, replayed or spent | `401 code_invalid`; a new code can be requested |
+| Too many code requests | `429 rate_limited` with `Retry-After` |
+| Apple cannot be reached while deleting | `503 apple_revoke_failed`; nothing changed, retry |
 | In-app browsers blocking popups (IG/Twitter webviews) | no popup is used: the flow is full-page redirects |
 | Account deletion | blocked while money is in flight: any non-terminal order (either role) or unsettled payout → `409 account_has_active_orders`; otherwise account enters `deletion_pending` (no new social/commerce actions) and hard-deletes ACCOUNT + vault per retention rules, once the last order is terminal and payouts settle |
 
 ## 5. Screen inventory impact **[flags removals]**
 
-`login_page` becomes the single auth screen (Google CTA + legal links).
+`login_page` becomes the single auth screen (Google, Apple and email-code CTAs + legal links).
 `sign_up_form`, `sign_up_screen`, `forgot_password`, `reset_password`,
 `verify_email`, `sms_verification`, `verify_account` are **retired** in the
 social redesign (pages.md C1 updates accordingly) — phone verification may
@@ -100,3 +202,7 @@ Events: `auth_signin_completed`, `auth_signin_failed`, `consent_recorded{documen
 - [ ] Sign-in works inside IG/webview browsers (full-page redirects only)
 - [ ] Stub endpoints deleted; retired screens removed from the router
 - [ ] Exactly one ACCOUNT row under concurrent first-login race
+- [ ] An Apple token with a bad signature, wrong audience, expired or wrong nonce is rejected
+- [ ] An emailed code works once, expires after 10 minutes and is spent after too many wrong tries
+- [ ] Code requests are rate limited per address and per source
+- [ ] Deleting the account revokes Apple first and a deleted account cannot sign in
