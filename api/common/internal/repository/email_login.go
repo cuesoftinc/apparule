@@ -8,10 +8,11 @@ import (
 )
 
 // EmailCodeLimits bound how many codes may be requested. A requester is one
-// source asking for one address. A PerSourceHour of 0 turns the per-source
-// limit off, for callers whose source is not known.
+// source asking for one address; callers whose source cannot be read share the
+// one unattributed source.
 type EmailCodeLimits struct {
 	PerEmailHour     int
+	PerEmailDay      int
 	PerRequesterHour int
 	PerSourceHour    int
 	GlobalHour       int
@@ -52,14 +53,20 @@ func CountEmailCodes(ctx context.Context, tx pgx.Tx, email, sourceHash string, n
 	if err != nil {
 		return EmailCodeAllowed, err
 	}
+	var perEmailDay int
+	err = tx.QueryRow(ctx, `SELECT count(*) FROM email_login_code WHERE email = $1 AND created_at > $2`,
+		email, now.Add(-24*time.Hour)).Scan(&perEmailDay)
+	if err != nil {
+		return EmailCodeAllowed, err
+	}
 	switch {
 	case latest != nil && now.Sub(*latest) < l.ResendGap:
 		return EmailCodeTooSoon, nil
 	case perRequester >= l.PerRequesterHour:
 		return EmailCodeRequesterLimit, nil
-	case perEmail >= l.PerEmailHour:
+	case perEmail >= l.PerEmailHour, perEmailDay >= l.PerEmailDay:
 		return EmailCodeEmailLimit, nil
-	case l.PerSourceHour > 0 && perSource >= l.PerSourceHour:
+	case perSource >= l.PerSourceHour:
 		return EmailCodeSourceLimit, nil
 	case global >= l.GlobalHour:
 		return EmailCodeGlobalLimit, nil

@@ -14,7 +14,6 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
-	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
@@ -210,11 +209,11 @@ func (s *Services) IssueSession(ctx context.Context, accountID string) (string, 
 // same for every address: one with no account, an active, suspended or
 // deleting account alike get a stored code, the same limits and an email, so
 // neither the answer nor its timing says anything about the account. Requests
-// are limited per address, per requester, per source and overall; a refused
-// request stores and sends nothing, and a caller whose source is unknown has no
-// per-source limit, so strangers do not share one. The binding is a secret the
-// client made: the code can be tried only with it, so a request by someone else
-// neither ends a code already sent nor lets them guess it.
+// are limited per address (an hour and a day), per requester, per source and
+// overall; a refused request stores and sends nothing, and callers whose source
+// cannot be read share one unattributed source, as SSO starts do. The binding is
+// a secret the client made: the code can be tried only with it, so a request by
+// someone else neither ends a code already sent nor lets them guess it.
 func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sourceHash string) error {
 	email := auth.NormalizeEmail(rawEmail)
 	if !auth.ValidEmail(email) {
@@ -234,11 +233,8 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 	hash := auth.HashEmailCode(a.SessionSecret, email, code)
 	bindingHash := auth.HashEmailBinding(a.SessionSecret, email, binding)
 	limits := repository.EmailCodeLimits{
-		PerEmailHour: a.EmailCodePerEmailHour, PerRequesterHour: a.EmailCodePerRequesterHour,
+		PerEmailHour: a.EmailCodePerEmailHour, PerEmailDay: a.EmailCodePerEmailDay, PerRequesterHour: a.EmailCodePerRequesterHour,
 		PerSourceHour: a.EmailCodePerSourceHour, GlobalHour: a.EmailCodeGlobalHour, ResendGap: a.EmailCodeResendGap,
-	}
-	if sourceHash == ratelimit.UnattributedSource {
-		limits.PerSourceHour = 0
 	}
 	now := s.Now()
 	var refused error
@@ -289,11 +285,13 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 // counts against every live code of that binding (a code is spent after
 // EmailCodeMaxAttempts of them, so guessing is bounded per code however many
 // are asked for); a correct one spends all the address's live codes. Wrong
-// guesses are also bounded per address over a day: once the address has taken
-// EmailCodeDailyFailures of them, only a code that has taken none is tried, so
-// a guesser's reach stays small however long they keep asking, and the person
-// who just asked still gets their first try. A first sign-in creates the
-// account.
+// guesses are also bounded per address over a day, across every binding: once
+// the address has taken EmailCodeDailyFailures of them, only a code that has
+// taken none is tried, so an address takes at most EmailCodeDailyFailures plus
+// EmailCodePerEmailDay guesses a day however many clients ask, and the person
+// who just asked still gets their first try. The address lock serializes the
+// count and the guess, so parallel calls cannot slip past it. A first sign-in
+// creates the account.
 func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding string) (string, error) {
 	email := auth.NormalizeEmail(rawEmail)
 	if !auth.ValidEmail(email) || !auth.ValidEmailBinding(binding) {
