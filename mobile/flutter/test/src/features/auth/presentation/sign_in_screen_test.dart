@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:apparule/src/core/ui/google_auth_button.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/domain/auth_exception.dart';
@@ -16,7 +17,7 @@ void main() {
       (tester) async {
         await tester.pumpApp(const SignInScreen());
 
-        expect(find.text('Apparule'), findsOneWidget);
+        expect(find.byType(BrandWordmark), findsOneWidget);
         expect(
           find.text('Precision measurement meets social fashion'),
           findsOneWidget,

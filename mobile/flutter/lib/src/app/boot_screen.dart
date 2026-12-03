@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How long the silent restore may run before the boot frame admits a
@@ -13,7 +13,7 @@ const Duration kBootSpinnerDelay = Duration(milliseconds: 300);
 /// The in-app boot state — the frame between the native splash and the
 /// router while the silent session restore runs (mobile-implementation.md
 /// §9). A minimal branded surface: the
-/// gradient wordmark centered on the token background — the same brand
+/// wordmark centered on the token background — the same brand
 /// construction as the native splash and C1, so cold start reads as one
 /// continuous surface and a signed-out boot never flashes C1 chrome.
 class BootScreen extends StatefulWidget {
@@ -46,25 +46,14 @@ class _BootScreenState extends State<BootScreen> {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final spacing = theme.extension<AppSpacing>()!;
-    final typography = theme.extension<AppTypography>()!;
     return Scaffold(
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            // The C1 wordmark construction (design.md §2 accent gradient,
-            // the one gradient role) — brand continuity from splash to
-            // sign-in.
-            ShaderMask(
-              shaderCallback: (bounds) => LinearGradient(
-                colors: <Color>[colors.accentStart, colors.accentEnd],
-              ).createShader(bounds),
-              child: Text(
-                context.l10n.appTitle,
-                style: typography.display32Bold.copyWith(color: Colors.white),
-                textAlign: TextAlign.center,
-              ),
-            ),
+            // The Story wordmark (design.md §2) — brand continuity from
+            // splash to sign-in.
+            const BrandWordmark(height: 44),
             SizedBox(height: spacing.s8),
             // Reserved slot: the wordmark must not shift when the spinner
             // arrives.

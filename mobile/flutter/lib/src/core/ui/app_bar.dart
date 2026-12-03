@@ -1,12 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `AppBar` set's `kind` axis (85:994).
 enum AppTopBarKind {
-  /// Root screens — gradient wordmark title + trailing action slot.
+  /// Root screens — wordmark + trailing action slot.
   root,
 
   /// Sub screens — chevron-left back, centred 16px title, trailing slot.
@@ -36,7 +37,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
 
   final AppTopBarKind kind;
 
-  /// Root: the wordmark text. Sub/over-media: the centred screen title.
+  /// Root: the wordmark's accessible name. Sub/over-media: the centred
+  /// screen title.
   final String? title;
 
   /// Sub/over-media: the chevron-left back action.
@@ -93,26 +95,14 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
 
     final Widget content;
     if (kind == AppTopBarKind.root) {
-      // Figma master: the root brand bar keeps the left-aligned gradient
-      // wordmark in flow — exempt from title centering.
+      // Figma master: the root brand bar keeps the left-aligned wordmark
+      // in flow — exempt from title centering.
       content = Row(
         children: <Widget>[
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: ShaderMask(
-                shaderCallback: (bounds) =>
-                    colors.accentGradient.createShader(bounds),
-                child: Text(
-                  title ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: typography.title20SemiBold.copyWith(
-                    // The shader needs an opaque base to mask.
-                    color: colors.onAccent,
-                  ),
-                ),
-              ),
+              child: BrandWordmark(height: 28, semanticsLabel: title),
             ),
           ),
           if (trailingWidget != null)

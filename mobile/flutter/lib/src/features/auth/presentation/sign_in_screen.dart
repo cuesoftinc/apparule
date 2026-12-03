@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:apparule/src/core/ui/google_auth_button.dart';
 import 'package:apparule/src/features/auth/domain/auth_exception.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_view_model.dart';
@@ -9,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// C1 — the single Google-CTA auth screen (flows/auth.md §5, pages.md
-/// C1; canvas 167:13): gradient wordmark + tagline, exactly one auth CTA
+/// C1; canvas 167:13): wordmark + tagline, exactly one auth CTA
 /// (X-1), and the legal links — the same structure and copy as web's
 /// `/signin`.
 class SignInScreen extends ConsumerWidget {
@@ -38,25 +39,10 @@ class SignInScreen extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        // Gradient wordmark — web signin header parity
-                        // (accentStart→accentEnd, the one gradient role);
-                        // the canvas C1 frame (167:13) opens on the
-                        // wordmark alone — no logo mark above it.
-                        ShaderMask(
-                          shaderCallback: (bounds) => LinearGradient(
-                            colors: <Color>[
-                              colors.accentStart,
-                              colors.accentEnd,
-                            ],
-                          ).createShader(bounds),
-                          child: Text(
-                            l10n.appTitle,
-                            style: typography.display32Bold.copyWith(
-                              color: Colors.white,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
+                        // The Story wordmark (design.md §2) — one word, the
+                        // mark in place of the leading letter; no separate
+                        // logo above it.
+                        const Center(child: BrandWordmark(height: 44)),
                         SizedBox(height: spacing.s2),
                         Text(
                           l10n.signInTagline,

@@ -1,4 +1,5 @@
 import 'package:apparule/src/app/boot_screen.dart';
+import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,11 +8,11 @@ import '../../helpers/pump_app.dart';
 
 void main() {
   group('BootScreen', () {
-    testWidgets('renders the gradient wordmark with no spinner at first '
+    testWidgets('renders the wordmark with no spinner at first '
         'frame', (tester) async {
       await tester.pumpApp(const BootScreen());
 
-      expect(find.text('Apparule'), findsOneWidget);
+      expect(find.byType(BrandWordmark), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
     });
 

@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,12 +7,15 @@ import '../../../helpers/pump_app.dart';
 
 void main() {
   group('AppTopBar', () {
-    testWidgets('root paints the title with no back control', (tester) async {
+    testWidgets('root paints the wordmark with no back control', (
+      tester,
+    ) async {
       await tester.pumpApp(
         const Scaffold(appBar: AppTopBar(title: 'Apparule')),
       );
 
-      expect(find.text('Apparule'), findsOneWidget);
+      final wordmark = tester.widget<BrandWordmark>(find.byType(BrandWordmark));
+      expect(wordmark.semanticsLabel, 'Apparule');
       expect(find.bySemanticsLabel('Back'), findsNothing);
     });
 
