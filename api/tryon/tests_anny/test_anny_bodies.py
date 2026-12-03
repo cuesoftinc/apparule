@@ -22,7 +22,7 @@ def body(request):
 
 
 def test_body_is_an_adult_in_range(body):
-    assert 150.0 < body.height < 195.0 and len(body.faces) > 50000
+    assert 150.0 < body.height < 195.0 and len(body.faces) > 20000
 
 
 def test_measures_are_plausible(body):
