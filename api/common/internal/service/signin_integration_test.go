@@ -1436,6 +1436,34 @@ func TestEmailCodeAddressGuessesAreBoundedAcrossEveryBinding(t *testing.T) {
 	}
 }
 
+// The daily failure count is the sum of every code's wrong guesses, so many
+// codes each taking a few guesses reach the limit together although none of
+// them is near its own per-code cap.
+func TestEmailCodeDailyFailuresAddUpAcrossEveryCode(t *testing.T) {
+	e := signinSetup(t)
+	e.s.Config.Auth.EmailCodeDailyFailures = 4
+	const addr = "sum@example.com"
+	for i := 0; i < 4; i++ {
+		b := bind(fmt.Sprintf("summer-%d", i))
+		if err := e.request(addr, b, fmt.Sprintf("src-%d", i)); err != nil {
+			t.Fatalf("request %d: %v", i, err)
+		}
+		code := e.mail.lastCode(t)
+		e.clock.advance(time.Minute)
+		for j := 0; j < 2; j++ { // two guesses each, under the per-code cap of five
+			e.guess(t, addr, code, b)
+		}
+	}
+	total := 0
+	for _, n := range e.attempts(t, addr) {
+		total += n
+	}
+	// Two codes take both guesses (4 in all); the other two only their first try.
+	if want := 6; total != want {
+		t.Fatalf("%d wrong guesses taken, want %d: the daily failure count must add up every code's guesses", total, want)
+	}
+}
+
 // A call that holds the address's advisory lock keeps every other request and
 // verify for that address waiting, so the failure count a verify reads and the
 // guess it records cannot be interleaved with another's.
