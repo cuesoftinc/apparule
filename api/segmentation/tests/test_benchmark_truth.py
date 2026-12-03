@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from benchmark.body_truth import JOINTS, BodyTape
+from benchmark.body_truth import JOINTS, BodyTape, MeasureError
 from benchmark.slicing import Loop, Mesh, arc_down, hull_perimeter, loop_around, polyline_length
 
 UP = np.array([0.0, 0.0, 1.0])
@@ -97,3 +97,33 @@ def test_arc_down_goes_down_the_front_not_over_the_top():
 
 def test_polyline_length():
     assert polyline_length(np.array([[0, 0, 0], [3, 4, 0], [3, 4, 12]])) == pytest.approx(17.0)
+
+
+def sagittal_profile(depths: dict[float, float], back: float = 0.12) -> Loop:
+    """A closed vertical section: the front face at -y with the given depth at each height (top to bottom), a flat back."""
+    zs = sorted(depths, reverse=True)
+    front = [(-depths[z], z) for z in zs]
+    back_side = [(back, z) for z in reversed(zs)]
+    return Loop(np.array([[0.0, y, z] for y, z in front + back_side]))
+
+
+def test_the_front_depth_is_read_at_a_height_between_the_profile_points():
+    loop = sagittal_profile({1.0: 0.10, 0.5: 0.20})
+    v, f = cylinder(0.14, 1.7)
+    assert tape(v, f).front_depth(loop, 0.75) == pytest.approx(0.15)
+    assert np.isnan(tape(v, f).front_depth(loop, 1.5))
+
+
+def test_the_inframammary_fold_is_where_the_breast_profile_meets_the_chest_wall():
+    # chest wall 0.12 deep, a breast bump peaking at 1.18 that returns to the wall at 1.14 (the fold)
+    profile = {round(z, 3): 0.12 + 0.03 * max(0.0, 1 - abs(z - 1.18) / 0.04) for z in np.arange(0.8, 1.30, 0.002)}
+    v, f = cylinder(0.14, 1.7)
+    fold = tape(v, f).inframammary_fold(sagittal_profile(profile), apex_z=1.18)
+    assert fold == pytest.approx(1.14, abs=0.01)
+
+
+def test_a_flat_chest_has_no_fold_to_find():
+    profile = {round(z, 3): 0.12 for z in np.arange(0.8, 1.30, 0.002)}
+    v, f = cylinder(0.14, 1.7)
+    with pytest.raises(MeasureError, match="fold"):
+        tape(v, f).inframammary_fold(sagittal_profile(profile), apex_z=1.18)

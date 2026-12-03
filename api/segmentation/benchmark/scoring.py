@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from benchmark.fields import ALL_NAMES, kind, target_cm
+from benchmark.fields import ALL_NAMES, TARGET_CM, kind, target_cm
 
 CM_PER_IN = 2.54
 
@@ -35,6 +35,7 @@ class Stat:
     rmse_cm: float
     max_abs_cm: float
     target_cm: float
+    median_abs_cm: float = 0.0  # the median absolute error: what a typical subject sees, with no outlier in it
 
     @property
     def mae_in(self) -> float:
@@ -55,7 +56,17 @@ def stat(name: str, records: list[Record], target: float) -> Stat | None:
     missing = sum(1 for r in records if r.error_cm is None)
     if errors.size == 0:
         return None
-    return Stat(name, int(errors.size), missing, float(np.abs(errors).mean()), float(errors.mean()), float(np.sqrt((errors**2).mean())), float(np.abs(errors).max()), target)
+    return Stat(
+        name,
+        int(errors.size),
+        missing,
+        float(np.abs(errors).mean()),
+        float(errors.mean()),
+        float(np.sqrt((errors**2).mean())),
+        float(np.abs(errors).max()),
+        target,
+        float(np.median(np.abs(errors))),
+    )
 
 
 def per_measure(records: list[Record]) -> list[Stat]:
@@ -67,16 +78,43 @@ def per_measure(records: list[Record]) -> list[Stat]:
     return out
 
 
-def pooled(records: list[Record]) -> list[Stat]:
-    """Circumferences, lengths and everything, each averaged over every scored subject and measure."""
+@dataclass(frozen=True)
+class Pooled:
+    """A summary over measures that no broken row can dominate: medians, never means."""
+
+    label: str
+    measures: int  # measures scored
+    median_mae_cm: float  # the median over measures of each measure's MAE
+    median_bias_cm: float  # the median over measures of each measure's bias
+    median_abs_cm: float  # the median absolute error over every scored subject and measure
+    target_cm: float
+    within: int  # measures whose MAE is within target
+
+    @property
+    def share_within(self) -> float:
+        return self.within / self.measures
+
+
+def pooled(records: list[Record]) -> list[Pooled]:
+    """Circumferences and lengths: median per-measure MAE and bias, median absolute error and how many measures meet the target."""
     out = []
-    for label, pick, target in (
-        ("all circumferences", lambda r: kind(r.name) == "circumference", 2.0),
-        ("all lengths", lambda r: kind(r.name) == "length", 1.5),
-    ):
-        s = stat(label, [r for r in records if pick(r)], target)
-        if s:
-            out.append(s)
+    for label, which in (("circumferences", "circumference"), ("lengths", "length")):
+        mine = [r for r in records if kind(r.name) == which]
+        stats = [s for s in per_measure(mine)]
+        errors = np.array([abs(r.error_cm) for r in mine if r.error_cm is not None])
+        if not stats:
+            continue
+        out.append(
+            Pooled(
+                label,
+                len(stats),
+                float(np.median([s.mae_cm for s in stats])),
+                float(np.median([s.bias_cm for s in stats])),
+                float(np.median(errors)),
+                TARGET_CM[which],
+                sum(s.within_target for s in stats),
+            )
+        )
     return out
 
 
@@ -95,16 +133,16 @@ def _signed(x: float, digits: int = 2) -> str:
 def stats_csv(stats: list[Stat]) -> str:
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
-    w.writerow(["measure", "kind", "n", "missing", "mae_cm", "bias_cm", "rmse_cm", "max_abs_cm", "mae_in", "bias_in", "target_cm", "within_target"])
+    w.writerow(["measure", "kind", "n", "missing", "mae_cm", "median_abs_cm", "bias_cm", "rmse_cm", "max_abs_cm", "mae_in", "bias_in", "target_cm", "within_target"])
     for s in stats:
-        k = kind(s.name) if s.name in ALL_NAMES else s.name
         w.writerow(
             [
                 s.name,
-                k,
+                kind(s.name),
                 s.n,
                 s.missing,
                 _f(s.mae_cm, 3),
+                _f(s.median_abs_cm, 3),
                 _f(s.bias_cm, 3),
                 _f(s.rmse_cm, 3),
                 _f(s.max_abs_cm, 3),
@@ -114,6 +152,16 @@ def stats_csv(stats: list[Stat]) -> str:
                 str(s.within_target).lower(),
             ]
         )
+    return buf.getvalue()
+
+
+def pooled_csv(by_mode: dict[str, list[Pooled]]) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["height", "summary", "measures", "median_measure_mae_cm", "median_bias_cm", "median_abs_cm", "target_cm", "within_target"])
+    for mode, rows in by_mode.items():
+        for p in rows:
+            w.writerow([mode, p.label, p.measures, _f(p.median_mae_cm, 3), _f(p.median_bias_cm, 3), _f(p.median_abs_cm, 3), p.target_cm, p.within])
     return buf.getvalue()
 
 
@@ -138,11 +186,42 @@ def records_csv(records: list[Record]) -> str:
 
 def stats_table(stats: list[Stat]) -> str:
     lines = [
-        "| Measure | Kind | n | Missing | MAE (cm) | Bias (cm) | MAE (in) | Bias (in) | Target (cm) | Within target |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+        "| Measure | Kind | n | Missing | MAE (cm) | Median abs error (cm) | Bias (cm) | MAE (in) | Bias (in) | Target (cm) | Within target |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
     ]
     for s in stats:
-        k = kind(s.name) if s.name in ALL_NAMES else "pooled"
         mark = "yes" if s.within_target else "no"
-        lines.append(f"| {s.name} | {k} | {s.n} | {s.missing} | {_f(s.mae_cm)} | {_signed(s.bias_cm)} | {_f(s.mae_in)} | {_signed(s.bias_in)} | {s.target_cm:.1f} | {mark} |")
+        cells = [s.name, kind(s.name), s.n, s.missing, _f(s.mae_cm), _f(s.median_abs_cm), _signed(s.bias_cm), _f(s.mae_in), _signed(s.bias_in), f"{s.target_cm:.1f}", mark]
+        lines.append("| " + " | ".join(str(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
+def pooled_table(rows: list[Pooled]) -> str:
+    lines = [
+        "| Summary | Measures | Median measure MAE (cm) | Median bias (cm) | Median abs error (cm) | Target (cm) | Measures within target |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | --- |",
+    ]
+    for p in rows:
+        cells = [p.label, p.measures, _f(p.median_mae_cm), _signed(p.median_bias_cm), _f(p.median_abs_cm), f"{p.target_cm:.1f}", f"{p.within} of {p.measures}"]
+        lines.append("| " + " | ".join(str(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
+def compare_table(first: list[Stat], second: list[Stat], first_label: str, second_label: str) -> str:
+    """Two runs of the same measures side by side: MAE, median abs error and bias of each."""
+    other = {s.name: s for s in second}
+    lines = [
+        "| Measure | Kind | n | "
+        + " | ".join(f"{col} {label}" for label in (first_label, second_label) for col in ("MAE", "Median", "Bias"))
+        + f" | Target | Within {first_label} | Within {second_label} |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+    ]
+    for a in first:
+        b = other.get(a.name)
+        if b is None:
+            continue
+        cells = [a.name, kind(a.name), a.n]
+        cells += [_f(a.mae_cm), _f(a.median_abs_cm), _signed(a.bias_cm), _f(b.mae_cm), _f(b.median_abs_cm), _signed(b.bias_cm)]
+        cells += [f"{a.target_cm:.1f}", "yes" if a.within_target else "no", "yes" if b.within_target else "no"]
+        lines.append("| " + " | ".join(str(c) for c in cells) + " |")
     return "\n".join(lines)

@@ -9,7 +9,7 @@ import pytest
 from benchmark import run as harness
 from benchmark import scoring
 from benchmark.dataset import DatasetError, load_dataset, load_truth
-from benchmark.fields import ALL_NAMES, MEN, WOMEN, kind, target_cm
+from benchmark.fields import ALL_NAMES, MEN, TARGET_CM, WOMEN, kind, target_cm
 
 FIXTURES = Path(__file__).parent / "fixtures" / "benchmark"
 
@@ -25,8 +25,8 @@ def write_subject(root: Path, name: str = "s1", **truth) -> Path:
 
 
 def test_the_templates_are_the_vault_lists():
-    assert (len(WOMEN), len(MEN), len(ALL_NAMES)) == (17, 14, 24)
-    assert set(WOMEN) & set(MEN) == {"shoulder", "waist", "thigh", "knee", "waist_to_knee", "trouser_length", "sleeve_length"}
+    assert (len(WOMEN), len(MEN), len(ALL_NAMES)) == (18, 14, 24)
+    assert set(WOMEN) & set(MEN) == {"shoulder", "waist", "hip", "thigh", "knee", "waist_to_knee", "trouser_length", "sleeve_length"}
     assert {n for n in ALL_NAMES if kind(n) == "circumference"} == {"bust", "chest", "under_bust", "waist", "hip", "neck", "thigh", "knee", "biceps", "sleeve_width"}
     assert (target_cm("waist"), target_cm("shoulder")) == (2.0, 1.5)
 
@@ -76,54 +76,95 @@ def test_error_statistics_by_hand():
     assert scoring.stat("waist", [scoring.Record("c", "men", "waist", 90.0, None)], 2.0) is None
 
 
-def test_pooled_rows_split_circumferences_from_lengths():
-    recs = [scoring.Record("a", "women", "waist", 70.0, 74.0), scoring.Record("a", "women", "shoulder", 36.0, 35.0)]
+def test_pooled_rows_are_medians_that_one_broken_measure_cannot_move():
+    recs = [scoring.Record("a", "women", "waist", 70.0, 71.0), scoring.Record("a", "women", "hip", 90.0, 91.0), scoring.Record("a", "women", "thigh", 55.0, 56.0)]
+    recs += [scoring.Record("a", "women", "biceps", 30.0, 30.0 + 120.0)]  # a broken measure
+    recs += [scoring.Record("a", "women", "shoulder", 36.0, 35.0), scoring.Record("a", "women", "shin", 40.0, 41.0), scoring.Record("a", "women", "half_length", 50.0, 60.0)]
     circ, length = scoring.pooled(recs)
-    assert (circ.name, circ.mae_cm, circ.target_cm) == ("all circumferences", 4.0, 2.0)
-    assert (length.name, length.bias_cm, length.target_cm) == ("all lengths", -1.0, 1.5)
+    assert (circ.label, circ.measures, circ.median_mae_cm, circ.target_cm) == ("circumferences", 4, 1.0, 2.0)  # the 120 cm miss is one measure of four
+    assert circ.within == 3 and circ.median_abs_cm == 1.0
+    assert (length.label, length.measures, length.median_mae_cm, length.target_cm) == ("lengths", 3, 1.0, 1.5)
+    assert length.within == 2
+
+
+def test_the_pooled_targets_are_the_field_targets():
+    assert {p.target_cm for p in scoring.pooled([scoring.Record("a", "women", "waist", 70.0, 71.0), scoring.Record("a", "women", "shoulder", 36.0, 35.0)])} == set(
+        TARGET_CM.values()
+    )
 
 
 def test_the_csv_and_table_carry_every_column():
     recs = [scoring.Record("a", "women", "waist", 70.0, 74.0, 0.9)]
     stats = scoring.per_measure(recs)
     header = scoring.stats_csv(stats).splitlines()[0].split(",")
-    assert header[:6] == ["measure", "kind", "n", "missing", "mae_cm", "bias_cm"] and "mae_in" in header and "bias_in" in header
+    assert header[:7] == ["measure", "kind", "n", "missing", "mae_cm", "median_abs_cm", "bias_cm"] and "mae_in" in header and "bias_in" in header
     assert scoring.records_csv(recs).splitlines()[1] == "a,women,waist,70.00,74.0,4.00,0.90"
-    assert "| waist | circumference | 1 | 0 | 4.00 | +4.00 | 1.57 | +1.57 | 2.0 | no |" in scoring.stats_table(stats)
+    assert "| waist | circumference | 1 | 0 | 4.00 | 4.00 | +4.00 | 1.57 | +1.57 | 2.0 | no |" in scoring.stats_table(stats)
+    assert scoring.pooled_csv({"exact": scoring.pooled(recs)}).splitlines()[1].startswith("exact,circumferences,1,4.000")
+
+
+def test_a_typed_height_is_close_to_the_stature_whole_in_cm_or_inches_and_the_same_every_run():
+    typed = [harness.typed_height(f"subject_{i:03d}", 170.0) for i in range(200)]
+    assert all(168.0 - 1.3 <= t <= 172.0 + 1.3 for t in typed)  # up to 2 cm of error, then rounding to a cm or an inch
+    assert any(abs(t - round(t)) < 1e-9 for t in typed) and any(abs(t / 2.54 - round(t / 2.54)) < 1e-9 and abs(t - round(t)) > 0.01 for t in typed)
+    assert len({round(t, 1) for t in typed}) > 5
+    assert typed == [harness.typed_height(f"subject_{i:03d}", 170.0) for i in range(200)]
 
 
 @pytest.fixture(scope="module")
-def estimator_run():
+def estimator_runs():
     pipeline, analyzer = harness.build_pipeline()
     try:
-        yield harness.run_subjects(pipeline, load_dataset(FIXTURES))
+        subjects = load_dataset(FIXTURES)
+        yield [harness.run_subjects(pipeline, subjects, mode) for mode in ("exact", "typed")]
     finally:
         analyzer.close()
 
 
-def test_the_committed_fixtures_run_through_the_real_estimator(estimator_run):
-    run = estimator_run
-    assert [s.id for s in run.subjects] == ["subject_001_women", "subject_002_men", "subject_003_women"]
-    assert run.qc_failures == []
-    assert len(run.records) == len(WOMEN) + len(MEN) + len(WOMEN)
-    assert all(r.estimate_cm is not None and r.confidence is not None for r in run.records)
-    assert {r.name for r in run.records if r.sex == "men"} == set(MEN)
+def test_the_committed_fixtures_run_through_the_real_estimator(estimator_runs):
+    exact, typed = estimator_runs
+    assert [s.id for s in exact.subjects] == ["subject_001_women", "subject_002_men", "subject_003_women"]
+    assert exact.qc_failures == [] and typed.qc_failures == []
+    assert len(exact.records) == len(WOMEN) + len(MEN) + len(WOMEN)
+    assert all(r.estimate_cm is not None and r.confidence is not None for r in exact.records)
+    assert {r.name for r in exact.records if r.sex == "men"} == set(MEN)
+    assert "hip" in {r.name for r in exact.records if r.sex == "women"}
 
 
-def test_the_report_is_labelled_synthetic_and_lists_every_measure(estimator_run):
-    md = harness.report(estimator_run, "mediapipe_2d_v2", "qc-test", "benchmark")
+def test_the_estimator_stays_inside_a_regression_bound_on_the_fixtures(estimator_runs):
+    """Not a target: a bound with room above today's score (lengths: median abs error 1.95 cm, 6 of 14 measures within target on exact heights),
+    so a broken estimator or a harness that stopped scoring correctly fails CI."""
+    exact, typed = estimator_runs
+    for run, bound in ((exact, 3.5), (typed, 4.5)):
+        lengths = next(p for p in scoring.pooled(run.records) if p.label == "lengths")
+        assert lengths.median_abs_cm <= bound, (run.mode, lengths)
+    assert next(p for p in scoring.pooled(exact.records) if p.label == "lengths").within >= 4
+
+
+def test_the_exact_run_is_given_the_stature_and_the_typed_run_a_typed_height(estimator_runs):
+    exact, typed = estimator_runs
+    assert all(exact.heights[s.id] == s.height_cm for s in exact.subjects)
+    assert all(typed.heights[s.id] == harness.typed_height(s.id, s.height_cm) for s in typed.subjects)
+    assert any(typed.heights[s.id] != s.height_cm for s in typed.subjects)
+
+
+def test_the_report_is_labelled_synthetic_and_lists_every_measure_at_both_heights(estimator_runs):
+    md = harness.report(estimator_runs, "mediapipe_2d_v2", "qc-test", "benchmark")
     assert md.startswith("# SYNTHETIC baseline")
-    assert "QC failures: 0" in md
+    assert "Exact height: subjects scored 3 of 3; QC failures 0" in md and "Typed height: subjects scored 3 of 3" in md
+    assert "## Per measure, exact against typed height" in md and "## Summary (medians" in md
     for name in ALL_NAMES:
         assert f"| {name} |" in md
 
 
-def test_main_writes_the_table_and_both_csvs(tmp_path, capsys):
+def test_main_writes_the_tables_and_every_csv(tmp_path, capsys):
     assert harness.main([str(FIXTURES), "--out", str(tmp_path), "--limit", "2"]) == 0
     assert "SYNTHETIC" in (tmp_path / "results.md").read_text(encoding="utf-8")
-    rows = (tmp_path / "subjects.csv").read_text(encoding="utf-8").splitlines()
-    assert len(rows) == 1 + len(WOMEN) + len(MEN)
-    assert (tmp_path / "results.csv").read_text(encoding="utf-8").splitlines()[1].startswith("all circumferences")
+    for name in ("subjects.csv", "subjects_typed.csv"):
+        assert len((tmp_path / name).read_text(encoding="utf-8").splitlines()) == 1 + len(WOMEN) + len(MEN)
+    assert (tmp_path / "results.csv").read_text(encoding="utf-8").splitlines()[1].startswith("shoulder")
+    assert (tmp_path / "results_typed.csv").exists()
+    assert len((tmp_path / "pooled.csv").read_text(encoding="utf-8").splitlines()) == 1 + 2 * 2
 
 
 def test_a_dataset_where_nothing_scores_exits_non_zero(tmp_path):

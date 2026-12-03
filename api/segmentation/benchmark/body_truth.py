@@ -5,9 +5,9 @@ The mesh is in metres, z up, x towards the body's left, the front facing -y
 landmark's height (a taut tape); limbs are cut square to the limb. Lengths run
 along the body: down a vertical section for the front lengths, along the side
 outline for the leg lengths. Landmarks are found on the surface (fullest bust,
-narrowest waist, fullest hip, crotch) inside anatomical bands of the stature, and
-the joints come from the skeleton. Every definition is one line in
-docs/capture-qc.md §3; values come back in cm.
+inframammary fold, natural waist, fullest buttocks, crotch) inside anatomical bands of the stature, and
+the joints come from the skeleton. The natural waist is the body model's own waist ring when it has one.
+Every definition is one line in docs/capture-qc.md §3; values come back in cm.
 """
 
 from dataclasses import dataclass, field
@@ -21,6 +21,9 @@ UP = np.array([0.0, 0.0, 1.0])
 FRONT_AXIS, FRONT_SIGN = 1, -1.0  # the front faces -y
 GRID = 0.004  # metres between scan sections
 ACROMION_OFFSET = 0.02  # the shoulder tip lies this far outboard of the shoulder joint centre
+RING_TOLERANCE_CM = 2.0  # the taped waist may differ from the body model's own waist ring by this much, either way
+FOLD_MIN_DROP = 0.01  # metres: the inframammary fold lies at least this far below the bust apex
+FOLD_MAX_DROP = 0.14  # as a fraction of stature: and no further than this
 
 JOINTS = (
     "pelvis",
@@ -52,12 +55,20 @@ class Truth:
 
 
 class BodyTape:
-    def __init__(self, vertices: np.ndarray, faces: np.ndarray, joints: dict[str, np.ndarray], arm_mask: np.ndarray | None = None):
+    def __init__(
+        self,
+        vertices: np.ndarray,
+        faces: np.ndarray,
+        joints: dict[str, np.ndarray],
+        arm_mask: np.ndarray | None = None,
+        waist_ring: tuple[float, float] | None = None,
+    ):
         missing = [j for j in JOINTS if j not in joints]
         if missing:
             raise MeasureError(f"joints missing: {missing}")
         self.mesh = Mesh(vertices, faces)
         self.arm_mask = arm_mask  # per vertex: skinned to an arm; left out of trunk sections so an arm touching the trunk is not taped with it
+        self.waist_ring = waist_ring  # the body model's natural waist: (height in metres, girth in metres), or None
         self.v = self.mesh.vertices
         self.j = {k: np.asarray(p, dtype=float) for k, p in joints.items()}
         self.floor = float(self.v[:, 2].min())
@@ -107,7 +118,7 @@ class BodyTape:
         z = hip_z
         last_single = None
         while z > knee_z:
-            loops = [lp for lp in self.mesh.section([0, 0, z], UP) if len(lp.points) > 8 and abs(lp.points[:, 0].mean()) < 0.18 * self.stature]
+            loops = [lp for lp in self.mesh.section([0, 0, z], UP, self.arm_mask) if len(lp.points) > 8 and abs(lp.points[:, 0].mean()) < 0.18 * self.stature]
             xs = sorted(float(lp.points[:, 0].mean()) for lp in loops)
             two_legs = len(loops) >= 2 and xs[0] < -0.02 and xs[-1] > 0.02
             if two_legs:
@@ -141,7 +152,7 @@ class BodyTape:
         zs = np.arange(z_lo, z_hi + 1e-9, step)
         xs = []
         for z in zs:
-            loops = [lp for lp in self.mesh.section([0, 0, z], UP) if len(lp.points) > 8 and abs(lp.points[:, 0].mean()) < 0.18 * self.stature]
+            loops = [lp for lp in self.mesh.section([0, 0, z], UP, self.arm_mask) if len(lp.points) > 8 and abs(lp.points[:, 0].mean()) < 0.18 * self.stature]
             if edge == "lateral":
                 xs.append(max(lp.points[:, 0].max() for lp in loops))
             else:
@@ -152,6 +163,50 @@ class BodyTape:
         for i in range(1, len(xs) - 1):
             sm[i] = np.median(xs[i - 1 : i + 2])
         return polyline_length(np.stack([sm, zs], axis=1)) + (z_hi - z_lo) - (zs[-1] - zs[0])
+
+    # -- landmarks found on the section through the bust apex -----------------
+
+    def front_depth(self, loop: Loop, z: float) -> float:
+        """How far forward the loop's front face lies at height z (metres, positive forward); nan when the loop does not reach z."""
+        a, b = loop.points, np.roll(loop.points, -1, axis=0)
+        cross = ((a[:, 2] - z) * (b[:, 2] - z) <= 0) & (a[:, 2] != b[:, 2])
+        if not cross.any():
+            return float("nan")
+        t = (z - a[cross, 2]) / (b[cross, 2] - a[cross, 2])
+        raw = a[cross, FRONT_AXIS] + t * (b[cross, FRONT_AXIS] - a[cross, FRONT_AXIS])
+        on_front = FRONT_SIGN * raw > FRONT_SIGN * self.trunk_point[FRONT_AXIS]
+        return float((FRONT_SIGN * raw[on_front]).max()) if on_front.any() else float("nan")
+
+    def inframammary_fold(self, section: Loop, apex_z: float) -> float:
+        """Height of the fold under the breast: on the sagittal profile through the apex, the point below the apex where the
+        front face turns most sharply from the breast's underside back to the chest wall (the largest concave bend)."""
+        zs = np.arange(apex_z - FOLD_MAX_DROP * self.stature, apex_z + 0.02, 0.002)
+        depth = np.array([self.front_depth(section, z) for z in zs])
+        ok = ~np.isnan(depth)
+        if ok.sum() < 0.7 * len(zs):
+            raise MeasureError("the sagittal section through the bust apex is broken")
+        depth = np.interp(zs, zs[ok], depth[ok])
+        smooth = np.convolve(np.pad(depth, 2, mode="edge"), np.ones(5) / 5, "valid")
+        n = 3  # 6 mm either side for the second difference
+        bend = np.full(len(zs), -np.inf)
+        bend[n:-n] = (smooth[2 * n :] - 2 * smooth[n:-n] + smooth[: -2 * n]) / (n * 0.002) ** 2
+        bend[zs > apex_z - FOLD_MIN_DROP] = -np.inf
+        best = int(np.argmax(bend))
+        if best < n + 2:
+            raise MeasureError("no inframammary fold: the bend is at the edge of the search band")
+        return float(zs[best])
+
+    def hip_height(self, lo: float, hi: float) -> float:
+        """The fullest part of the buttocks: the height where the trunk reaches furthest back."""
+        zs = np.arange(lo, hi + 1e-9, GRID)
+        rear = []
+        for z in zs:
+            pts = self.trunk_points(z)
+            rear.append(-np.inf if pts is None else -FRONT_SIGN * pts[:, FRONT_AXIS].max())
+        best = int(np.argmax(rear))
+        if best in (0, len(zs) - 1):
+            raise MeasureError("the buttocks' fullest height is at the edge of the search band")
+        return float(zs[best])
 
     # -- the measures -------------------------------------------------------
 
@@ -176,25 +231,42 @@ class BodyTape:
             fronts.append(-np.inf if pts is None else FRONT_SIGN * pts[:, FRONT_AXIS].min())
         bust_z = float(zs[int(np.argmax(fronts))])
         lm["bust"] = bust_z
+        pts = self.trunk_points(bust_z)
+        left, right = pts[pts[:, 0] > 0.0], pts[pts[:, 0] < 0.0]
+        apex_l, apex_r = left[np.argmin(left[:, 1])], right[np.argmin(right[:, 1])]
 
-        # Under the bust: the narrowest girth just below it.
-        uz, ug = self.scan(bust_z - 0.10 * h, bust_z - 0.035 * h)
-        under_z = float(uz[int(np.nanargmin(ug))])
+        # The vertical section through the left bust apex (women) or the centre front (men) carries the front lengths and the fold.
+        plane_x = float(apex_l[0]) if sex == "women" else 0.0
+        sect = self.mesh.section([plane_x, 0.0, 0.0], np.array([1.0, 0.0, 0.0]))
+        front = loop_around(sect, np.array([1.0, 0.0, 0.0]), np.array([plane_x, self.trunk_point[1], bust_z - 0.10]))
+        if front is None:
+            raise MeasureError("no vertical section down the front")
+
+        # Under the bust: the girth at the inframammary fold.
+        under_z = self.inframammary_fold(front, float(apex_l[2])) if sex == "women" else bust_z - 0.06 * h
         lm["under_bust"] = under_z
 
-        # Natural waist: the narrowest girth in the band below the bust.
-        lo, hi = self.band(0.57, 0.67)
-        hi = min(hi, under_z - 0.01)
-        wz, wg = self.scan(lo, hi)
-        waist_z = float(wz[int(np.nanargmin(wg))])
-        lm["waist"] = waist_z
-
-        # Hip: the fullest girth between the crotch and the top of the buttocks.
-        lo, hi = self.band(0.47, 0.56)
-        lo = max(lo, crotch + 0.01)
-        hz, hg = self.scan(lo, hi)
-        hip_z = float(hz[int(np.nanargmax(hg))])
+        # Hip: the fullest part of the buttocks, with no floor under the search.
+        hip_z = self.hip_height(*self.band(0.46, 0.58))
+        if hip_z <= crotch:
+            raise MeasureError("the fullest buttocks lie below the crotch")
         lm["hip"] = hip_z
+
+        # Natural waist: the body model's own ring when it has one, else the narrowest girth between the fold and the hip.
+        if self.waist_ring is not None:
+            waist_z = float(self.waist_ring[0])
+        else:
+            wz, wg = self.scan(hip_z + 0.02 * h, under_z - 0.02 * h)
+            k = int(np.nanargmin(wg))
+            if k in (0, len(wz) - 1):
+                raise MeasureError("no waist: the narrowest girth is at the edge of the search band")
+            waist_z = float(wz[k])
+        lm["waist"] = waist_z
+        if not hip_z < waist_z < (under_z if sex == "women" else bust_z):
+            raise MeasureError("the waist is not between the hip and the bust")
+        waist_girth = self.trunk_girth(waist_z)
+        if self.waist_ring is not None and abs(waist_girth - self.waist_ring[1]) * 100 > RING_TOLERANCE_CM:
+            raise MeasureError(f"the taped waist {waist_girth * 100:.1f} cm is not the body model's waist ring {self.waist_ring[1] * 100:.1f} cm")
 
         # Neck: the narrowest girth between the neck base and the skull.
         nz, ng = self.scan(j["neck_base"][2] + 0.005, j["skull_base"][2])
@@ -202,9 +274,9 @@ class BodyTape:
         lm["neck"] = neck_z
 
         cm: dict[str, float] = {}
-        cm["bust"] = cm["chest"] = self.trunk_girth(bust_z) * 100
+        cm["bust"] = cm["chest"] = self.trunk_girth(bust_z) * 100  # the same tape: the fullest chest girth
         cm["under_bust"] = self.trunk_girth(under_z) * 100
-        cm["waist"] = self.trunk_girth(waist_z) * 100
+        cm["waist"] = waist_girth * 100
         cm["hip"] = self.trunk_girth(hip_z) * 100
         cm["neck"] = self.trunk_girth(neck_z) * 100
 
@@ -215,7 +287,7 @@ class BodyTape:
         cm["thigh"] = self.limb_girth(hip_l + t * leg, leg) * 100
         cm["knee"] = self.limb_girth(knee_l, leg) * 100
         sh_l, el_l = j["shoulder_l"], j["elbow_l"]
-        cm["biceps"] = cm["sleeve_width"] = self.limb_girth((sh_l + el_l) / 2, el_l - sh_l) * 100
+        cm["biceps"] = cm["sleeve_width"] = self.limb_girth((sh_l + el_l) / 2, el_l - sh_l) * 100  # the same tape: the upper arm's girth at its middle
 
         # Shoulder: acromion to acromion, straight.
         ac_l, ac_r = self.acromion("l"), self.acromion("r")
@@ -231,18 +303,9 @@ class BodyTape:
         cm["shin"] = float(np.mean([np.linalg.norm(j[f"knee_{s}"] - j[f"ankle_{s}"]) for s in "lr"])) * 100
 
         # Bust span: apex to apex, the most forward point of each side at the bust height.
-        pts = self.trunk_points(bust_z)
-        left, right = pts[pts[:, 0] > 0.0], pts[pts[:, 0] < 0.0]
-        apex_l, apex_r = left[np.argmin(left[:, 1])], right[np.argmin(right[:, 1])]
         cm["bust_span"] = float(np.linalg.norm(apex_l - apex_r)) * 100
 
-        # Front lengths: from the top of the shoulder down a vertical section, through the bust apex for
-        # women and down the centre front for men.
-        plane_x = float(apex_l[0]) if sex == "women" else 0.0
-        sect = self.mesh.section([plane_x, 0.0, 0.0], np.array([1.0, 0.0, 0.0]))
-        front = loop_around(sect, np.array([1.0, 0.0, 0.0]), np.array([plane_x, self.trunk_point[1], waist_z]))
-        if front is None:
-            raise MeasureError("no vertical section down the front")
+        # Front lengths: from the neck base down the section, over the bust apex for women.
         top = float(j["neck_base"][2])
 
         def down(z: float) -> float:
@@ -254,11 +317,11 @@ class BodyTape:
         cm["half_length"] = down(hip_z)
         cm["top_length"] = down(crotch)
 
-        # Leg lengths follow the side outline of the body.
+        # Leg lengths: the outseam follows the side outline; a full-length skirt hangs plumb from the waist; a gown hangs plumb from the bust apex.
         cm["waist_to_knee"] = self.outline(waist_z, knee_z, "lateral") * 100
         cm["trouser_length"] = self.outline(waist_z, ankle_z, "lateral") * 100
-        cm["skirt_length"] = cm["trouser_length"]
-        cm["gown_length"] = cm["shoulder_to_waist"] + cm["trouser_length"]
+        cm["skirt_length"] = (waist_z - ankle_z) * 100
+        cm["gown_length"] = cm["shoulder_to_bust_point"] + (float(apex_l[2]) - ankle_z) * 100
         cm["trouser_inseam"] = self.outline(crotch - 0.005, ankle_z, "inner") * 100
 
         wanted = TEMPLATES[sex]

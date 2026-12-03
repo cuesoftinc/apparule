@@ -1,27 +1,28 @@
 {
   "schema": 1,
   "source": "synthetic-anny",
-  "label": "SYNTHETIC: an Anny mesh, taped on the mesh, rendered; not a real person",
+  "label": "SYNTHETIC: an Anny mesh, taped on the front-pose mesh, rendered; not a real person",
   "sex": "men",
   "height_cm": 180.8,
   "measures": {
     "shoulder": 41.7,
-    "chest": 93.5,
-    "waist": 77.37,
+    "chest": 94.13,
+    "waist": 77.96,
     "top_length": 72.47,
     "thigh": 52.91,
-    "hip": 96.66,
+    "hip": 94.3,
     "knee": 35.44,
     "shin": 44.82,
-    "waist_to_knee": 60.04,
-    "trouser_length": 105.17,
+    "waist_to_knee": 57.64,
+    "trouser_length": 102.77,
     "trouser_inseam": 80.54,
-    "biceps": 27.4,
-    "sleeve_length": 57.32,
-    "neck": 37.88
+    "biceps": 27.71,
+    "sleeve_length": 56.51,
+    "neck": 37.85
   },
   "meta": {
     "anny_version": "0.6.2",
+    "profile": "standard",
     "phenotype": {
       "gender": 0.0966,
       "age": 0.6185,
@@ -32,15 +33,15 @@
     },
     "bmi_anny": 20.3,
     "arm_abduction_deg": {
-      "front": 33.5,
+      "front": 49.6,
       "side": 5.8
     },
     "landmark_heights_cm": {
       "crotch": 86.6,
       "bust": 131.5,
-      "under_bust": 113.4,
-      "waist": 111.9,
-      "hip": 87.6,
+      "under_bust": 120.6,
+      "hip": 94.4,
+      "waist": 109.5,
       "neck": 156.7
     },
     "frame_px": [

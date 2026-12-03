@@ -1,4 +1,4 @@
-"""The vault measures (docs/flows/vault.md §2): women 17, men 14, 24 distinct names."""
+"""The vault measures (docs/flows/vault.md §2): women 18, men 14, 24 distinct names."""
 
 WOMEN = (
     "shoulder",
@@ -6,6 +6,7 @@ WOMEN = (
     "under_bust",
     "bust_span",
     "waist",
+    "hip",
     "shoulder_to_bust_point",
     "shoulder_to_under_bust",
     "shoulder_to_waist",
@@ -83,6 +84,6 @@ ADVISORY_CM = {
 SLACK = 0.25  # a broken tape reads far outside the range; a heavy or tall body only a little
 
 
-def out_of_range(cm: dict[str, float]) -> dict[str, float]:
-    """The fields whose value lies more than 25% outside the vault's advisory range."""
-    return {n: v for n, v in cm.items() if not ADVISORY_CM[n][0] * (1 - SLACK) <= v <= ADVISORY_CM[n][1] * (1 + SLACK)}
+def out_of_range(cm: dict[str, float], slack: float = SLACK) -> dict[str, float]:
+    """The fields whose value lies more than `slack` (a fraction) outside the vault's advisory range."""
+    return {n: v for n, v in cm.items() if not ADVISORY_CM[n][0] * (1 - slack) <= v <= ADVISORY_CM[n][1] * (1 + slack)}

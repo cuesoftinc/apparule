@@ -61,4 +61,4 @@ The benchmark's Anny ground-truth tests need `requirements-benchmark.txt`: `make
 
 ## Benchmark
 
-`make benchmark DATA=<folder of subjects> OUT=<results folder>` scores the estimator per measure (mean absolute error and bias in cm and in). `make benchmark-synth` generates synthetic Anny subjects. Data format, truth definitions and the target: [docs/capture-qc.md §3](../../docs/capture-qc.md).
+`make benchmark DATA=<folder of subjects> OUT=<results folder>` scores the estimator per measure (mean absolute error, median absolute error and bias in cm and in) at each subject's exact height and at a typed height (off by up to 2 cm, rounded to a cm or an inch). `make benchmark-synth` generates synthetic Anny subjects (`ARGS="--profile heldout"` for the wider held-out bodies). Both run in the shared venv (`BENCH_PY`, default `~/work/venvs/apparule-ml`). Data format, truth definitions and the target: [docs/capture-qc.md §3](../../docs/capture-qc.md).

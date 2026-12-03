@@ -48,12 +48,13 @@ class Body:
 
 
 class AnnyBodies:
-    def __init__(self) -> None:
-        self.model = anny.Anny(topology="anny", phenotypes="default", local_changes="none", extrapolate_phenotypes=True).to(dtype=torch.float32)
+    def __init__(self, phenotypes: str = "default") -> None:
+        self.model = anny.Anny(topology="anny", phenotypes=phenotypes, local_changes="none", extrapolate_phenotypes=True).to(dtype=torch.float32)
         self.faces = self.model.faces.numpy().astype(np.int64)
         self.labels = list(self.model.bone_labels)
         self.region = self._regions()
         self.arm_mask = self._arm_mask()
+        self.anthro = anny.Anthropometry(self.model)
 
     def _regions(self) -> np.ndarray:
         """Per vertex: 0 skin, 1 top (trunk and upper arms), 2 bottom (hips and thighs); the region holding most skinning weight."""
@@ -74,8 +75,13 @@ class AnnyBodies:
         idx = self.model.vertex_bone_indices.numpy()
         return (w * is_arm[idx]).sum(axis=1) > 0.5
 
+    def waist_ring(self, vertices: np.ndarray) -> tuple[float, float]:
+        """The model's natural waist on a mesh: the ring's mean height and its girth, in metres."""
+        girth = float(self.anthro.waist_circumference(torch.tensor(vertices, dtype=torch.float32)[None])[0])
+        return float(vertices[list(self.anthro.waist_vertex_indices), 2].mean()), girth
+
     def tape(self, body: "Body") -> BodyTape:
-        return BodyTape(body.vertices, self.faces, body.joints, self.arm_mask)
+        return BodyTape(body.vertices, self.faces, body.joints, self.arm_mask, self.waist_ring(body.vertices))
 
     def _shape(self, params: dict[str, float]) -> dict[str, torch.Tensor]:
         return {k: torch.tensor([float(v)]) for k, v in params.items()}

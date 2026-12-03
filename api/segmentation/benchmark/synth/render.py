@@ -3,7 +3,8 @@
 Pure numpy and OpenCV (no GPU, no extra renderer). A pinhole camera at chest height with a
 level axis and the frame shifted so the body sits centred in a 3:4 portrait frame; the body
 fills `fill` of the frame's height. Faces are drawn far to near with Lambert shading from
-smoothed normals, at twice the size and then reduced for clean edges. Sensor noise is added
+smoothed normals, at twice the size and then reduced for clean edges; the colour regions (skin, top, shorts) are blurred before the
+colour is picked so their hems are smooth. Sensor noise is added
 so the image has the fine detail of a real photo.
 """
 
@@ -15,6 +16,7 @@ import numpy as np
 SUPERSAMPLE = 2
 VFOV_DEG = 60.0  # vertical field of view of the main phone camera in portrait
 CAMERA_HEIGHT = 0.72  # chest height as a fraction of stature
+HEM_SMOOTHING_PX = 5.5  # blur of the colour regions, in output pixels: smooths the hems of the top and shorts
 
 
 @dataclass(frozen=True)
@@ -106,17 +108,24 @@ def render(vertices: np.ndarray, faces: np.ndarray, view: str, region: np.ndarra
     order = order[visible[order]]
 
     h2, w2 = height * SUPERSAMPLE, width * SUPERSAMPLE
-    img = np.empty((h2, w2, 3), dtype=np.float32)
-    yy = np.linspace(1.0, 0.94, h2, dtype=np.float32)[:, None, None]  # the wall darkens slightly towards the floor
-    img[:] = np.array(look.wall_bgr, dtype=np.float32) * yy
-    img = img.astype(np.uint8)
     tri = np.stack([sx[faces], sy[faces]], axis=2)  # (F, 3, 2)
     tri_fixed = np.round(tri * 16).astype(np.int32)
-    palette = np.array([look.skin_bgr, look.top_bgr, look.bottom_bgr], dtype=np.float32)
     face_region = np.round(region[faces].mean(axis=1)).astype(int)  # the majority region of the three vertices
-    colors = (palette[face_region] * shade[:, None]).clip(0, 255).astype(np.uint8)
+    # One pass draws four planes: a one-hot plane per region (blurred below, so the hems of the top and shorts run smooth instead of
+    # following the mesh's triangles) and the face's Lambert shade (never 0, so 0 means wall).
+    planes = np.zeros((h2, w2, 4), dtype=np.uint8)
+    shade_u8 = np.clip(np.round(shade * 254) + 1, 1, 255).astype(int)
     for i in order:
-        cv2.fillConvexPoly(img, tri_fixed[i], tuple(int(c) for c in colors[i]), lineType=cv2.LINE_8, shift=4)
+        value = [0, 0, 0, int(shade_u8[i])]
+        value[face_region[i]] = 255
+        cv2.fillConvexPoly(planes, tri_fixed[i], tuple(value), lineType=cv2.LINE_8, shift=4)
+    sigma = HEM_SMOOTHING_PX * SUPERSAMPLE
+    chosen = np.argmax(cv2.GaussianBlur(planes[:, :, :3], (0, 0), sigma), axis=2)
+    palette = np.array([look.skin_bgr, look.top_bgr, look.bottom_bgr], dtype=np.float32)
+    body = (palette[chosen] * ((planes[:, :, 3:4].astype(np.float32) - 1) / 254)).clip(0, 255)
+    yy = np.linspace(1.0, 0.94, h2, dtype=np.float32)[:, None, None]  # the wall darkens slightly towards the floor
+    wall = np.array(look.wall_bgr, dtype=np.float32) * yy
+    img = np.where(planes[:, :, 3:4] > 0, body, wall).astype(np.uint8)
     img = cv2.resize(img, (width, height), interpolation=cv2.INTER_AREA)
 
     rng = np.random.default_rng(seed)

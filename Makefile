@@ -97,14 +97,16 @@ verify-uploads: ## Test, lint and typecheck api/uploads
 verify-segmentation: ## Test and lint api/segmentation
 	cd api/segmentation && pytest && ruff check .
 
-benchmark-test: ## Run api/segmentation's Anny ground-truth tests (needs requirements-benchmark.txt)
-	cd api/segmentation && pytest tests_anny
+BENCH_PY ?= $(HOME)/work/venvs/apparule-ml/bin/python
 
-benchmark-synth: ## Generate synthetic Anny subjects: make benchmark-synth OUT=~/work/apparule-ml/synth/v1 COUNT=48
-	cd api/segmentation && python -m benchmark.synth.generate $(OUT) --count $(or $(COUNT),48)
+benchmark-test: ## Run api/segmentation's Anny ground-truth tests in the shared venv (~/work/venvs/apparule-ml)
+	cd api/segmentation && $(BENCH_PY) -m pytest tests_anny
 
-benchmark: ## Score the estimator on a subject folder set: make benchmark DATA=~/work/apparule-ml/synth/v1 OUT=results
-	cd api/segmentation && python -m benchmark.run $(DATA) $(if $(OUT),--out $(OUT))
+benchmark-synth: ## Generate synthetic Anny subjects: make benchmark-synth OUT=~/work/apparule-ml/synth/v1 COUNT=48 [ARGS="--profile heldout --seed 7"]
+	cd api/segmentation && $(BENCH_PY) -m benchmark.synth.generate $(OUT) --count $(or $(COUNT),48) $(ARGS)
+
+benchmark: ## Score the estimator at exact and typed heights: make benchmark DATA=~/work/apparule-ml/synth/v1 OUT=results
+	cd api/segmentation && $(BENCH_PY) -m benchmark.run $(DATA) $(if $(OUT),--out $(OUT))
 
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .
