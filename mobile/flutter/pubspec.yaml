@@ -54,6 +54,10 @@ dependencies:
   lucide_icons_flutter: ^4.0.3
   # 1.4.0+ needs Flutter 3.47; ^1.2.0 resolves to 1.2.0 on the 3.44.7 pin.
   material_ui: ^1.2.0
+  # Pin-ledger addition (3D body viewer) — FLAGGED: not yet in the ratified
+  # ledger. model-viewer (three.js PBR: clearcoat, sheen, HDRI lighting, ACES)
+  # in a web view; maintained, renders the exact .glb the web viewer shows.
+  model_viewer_plus: ^1.10.0
   riverpod_annotation: ^4.0.3
   share_plus: ^13.3.1
   shared_preferences: ^2.5.6
