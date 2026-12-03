@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -123,8 +125,8 @@ class _Illustration extends StatelessWidget {
           ],
           GuideStep.poseFront => <Widget>[
             _DiagramLabel(
-              left: 225,
-              top: 143,
+              left: 258,
+              top: 124,
               label: '45°',
               color: colors.accentText,
             ),
@@ -214,14 +216,29 @@ class _DiagramLabel extends StatelessWidget {
 // space 358×268. Shared dashed-silhouette clone at three scales.
 // ---------------------------------------------------------------------------
 
+/// The front pose's arm angle from vertical, in degrees. The silhouette's
+/// arms, the accent rays, the "45°" label and the guide copy all say this
+/// angle; the benchmark (docs/capture-qc.md §3) found it reads the chest
+/// best.
+const double _frontArmDeg = 45;
+
+/// Length of each accent ray (design-space px), from the shoulder.
+const double _frontRayLength = 74.73;
+
+/// The silhouette arm's length in its own 91.3×210 box.
+const double _silhouetteArmLength = 40.76;
+
 /// The dashed front silhouette (Capture Kit clone) in its own 91.3×210
 /// box — head, trunk, arms slightly out, legs; the guide art's base
 /// figure. [scale]/[offset] place the box in the card's design space.
+/// [armDeg] swings both arms out to that angle from vertical (same arm
+/// length); null keeps the arms slightly out.
 void _paintFrontSilhouette(
   Canvas canvas,
   Paint paint, {
   required Offset offset,
   double scale = 1,
+  double? armDeg,
 }) {
   Offset at(double x, double y) => offset + Offset(x * scale, y * scale);
   final head = Path()
@@ -256,11 +273,25 @@ void _paintFrontSilhouette(
       at(28.3, 95.87).dy,
     )
     ..close();
+  // The arm hangs from the shoulder at [armDeg] from vertical, out to the
+  // side; null keeps the slightly-out arms (10.95 across, 39.26 down).
+  final armOut = armDeg == null
+      ? const Offset(10.95, 39.26)
+      : Offset(
+          _silhouetteArmLength * math.sin(armDeg * math.pi / 180),
+          _silhouetteArmLength * math.cos(armDeg * math.pi / 180),
+        );
   final limbs = Path()
     ..moveTo(at(28.3, 45.65).dx, at(28.3, 45.65).dy)
-    ..lineTo(at(17.35, 84.91).dx, at(17.35, 84.91).dy)
+    ..lineTo(
+      at(28.3 - armOut.dx, 45.65 + armOut.dy).dx,
+      at(28.3 - armOut.dx, 45.65 + armOut.dy).dy,
+    )
     ..moveTo(at(63, 45.65).dx, at(63, 45.65).dy)
-    ..lineTo(at(73.96, 84.91).dx, at(73.96, 84.91).dy)
+    ..lineTo(
+      at(63 + armOut.dx, 45.65 + armOut.dy).dx,
+      at(63 + armOut.dx, 45.65 + armOut.dy).dy,
+    )
     ..moveTo(at(38.35, 117.78).dx, at(38.35, 117.78).dy)
     ..lineTo(at(35.61, 196.3).dx, at(35.61, 196.3).dy)
     ..moveTo(at(52.96, 117.78).dx, at(52.96, 117.78).dy)
@@ -518,10 +549,16 @@ class _PoseFrontPainter extends CustomPainter {
       _figurePaint(colors, strokeWidth: 1.51),
       offset: const Offset(127, 17),
       scale: 1.1,
+      armDeg: _frontArmDeg,
     );
 
-    // 45° arm rays — accent dashed; feet-apart dimension — ticks +
-    // dashed gap.
+    // 45° arm rays — accent dashed, from the shoulders at the same angle
+    // the silhouette's arms and the label say; feet-apart dimension —
+    // ticks + dashed gap.
+    final rayOut = Offset(
+      _frontRayLength * math.sin(_frontArmDeg * math.pi / 180),
+      _frontRayLength * math.cos(_frontArmDeg * math.pi / 180),
+    );
     final accent = Paint()
       ..color = colors.accentStart
       ..style = PaintingStyle.stroke
@@ -537,9 +574,9 @@ class _PoseFrontPainter extends CustomPainter {
         _dashPath(
           Path()
             ..moveTo(158.75, 67.75)
-            ..lineTo(138.75, 139.75)
+            ..lineTo(158.75 - rayOut.dx, 67.75 + rayOut.dy)
             ..moveTo(198.75, 67.75)
-            ..lineTo(218.75, 139.75),
+            ..lineTo(198.75 + rayOut.dx, 67.75 + rayOut.dy),
         ),
         accent,
       )
