@@ -81,7 +81,7 @@ paths:
         "400": { description: "invalid_body (not a small JSON object) | invalid_binding", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "403": { description: csrf_rejected (origin not allowed), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: validation_failed (malformed address), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "429": { description: "rate_limited: per address and source, per address, per source or overall; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: per address and source, per address (hour or day), per source or overall; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "503": { description: "email_unavailable (the mailer is down or not configured)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/email/verify:
     post:
@@ -94,6 +94,8 @@ paths:
         "401": { description: "code_invalid (wrong, expired, used, or sent with another binding; a wrong guess with the right binding counts against the code)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "400": { description: invalid_body, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "403": { description: "account_disabled | csrf_rejected", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: this source or the service made too many verify calls this hour, whatever their outcome; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "email_unavailable: the call limits cannot be read, so the call is refused", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/sso/exchange:
     post:
       tags: [auth]
