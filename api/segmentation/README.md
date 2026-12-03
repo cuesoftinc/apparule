@@ -45,7 +45,8 @@ pose/                 pose landmarker + segmenter wrappers
 measurement/          landmark geometry, the two-view estimator
 kafka/ storage/ contract/ health/ telemetry/   shared service plumbing
 demo_pose.py demo_segment.py                     local model demos
-tests/                pytest suite (synthetic people; no model needed)
+benchmark/            scores the estimator against known measurements (not in the image)
+tests/                pytest suite (synthetic people; the benchmark tests also run the models on small fixtures)
 ```
 
 ## Run
@@ -55,3 +56,9 @@ From the repo root (recommended): `make up`. Natively, `make run-segmentation` c
 ## Test
 
 From the repo root: `make verify-segmentation` (pytest and ruff).
+
+The benchmark's Anny ground-truth tests need `requirements-benchmark.txt`: `make benchmark-test`.
+
+## Benchmark
+
+`make benchmark DATA=<folder of subjects> OUT=<results folder>` scores the estimator per measure (mean absolute error and bias in cm and in). `make benchmark-synth` generates synthetic Anny subjects. Data format, truth definitions and the target: [docs/capture-qc.md §3](../../docs/capture-qc.md).

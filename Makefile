@@ -7,7 +7,8 @@ KEY_ID ?= $(shell date +%Y-%m)
 JOB    ?= captures
 .PHONY: help up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         deps-up ticketkey run-common jobs run-uploads run-segmentation run-commerce run-web run-mobile \
-        test-common-short verify verify-common verify-uploads verify-segmentation verify-commerce verify-web
+        test-common-short verify verify-common verify-uploads verify-segmentation verify-commerce verify-web \
+        benchmark benchmark-synth benchmark-test
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -95,6 +96,15 @@ verify-uploads: ## Test, lint and typecheck api/uploads
 
 verify-segmentation: ## Test and lint api/segmentation
 	cd api/segmentation && pytest && ruff check .
+
+benchmark-test: ## Run api/segmentation's Anny ground-truth tests (needs requirements-benchmark.txt)
+	cd api/segmentation && pytest tests_anny
+
+benchmark-synth: ## Generate synthetic Anny subjects: make benchmark-synth OUT=~/work/apparule-ml/synth/v1 COUNT=48
+	cd api/segmentation && python -m benchmark.synth.generate $(OUT) --count $(or $(COUNT),48)
+
+benchmark: ## Score the estimator on a subject folder set: make benchmark DATA=~/work/apparule-ml/synth/v1 OUT=results
+	cd api/segmentation && python -m benchmark.run $(DATA) $(if $(OUT),--out $(OUT))
 
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .
