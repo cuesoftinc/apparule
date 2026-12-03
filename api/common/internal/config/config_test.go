@@ -74,7 +74,7 @@ func validAuth() *Config {
 			StartSourceRate: 1, StartGlobalRate: 2, StartSourcePending: 1, StartGlobalPending: 2,
 			EmailCodeTTL: 10 * time.Minute, EmailCodePerEmailHour: 10, EmailCodePerRequesterHour: 3,
 			EmailCodePerSourceHour: 20, EmailCodeGlobalHour: 1000, EmailCodeResendGap: 30 * time.Second,
-			EmailCodeMaxAttempts: 10, EmailCodeFailedPerSourceHour: 5, EmailCodeFailedGlobalHour: 1000,
+			EmailCodeMaxAttempts: 10,
 		},
 	}
 }
@@ -97,10 +97,6 @@ func TestRequireAuthAppleAndEmailSettings(t *testing.T) {
 		{"Brevo key without a sender", func(c *Config) { c.Mail.BrevoAPIKey = "k" }, "BREVO_FROM_EMAIL"},
 		{"Brevo key with a sender", func(c *Config) { c.Mail.BrevoAPIKey, c.Mail.BrevoFromEmail = "k", "a@b.co" }, ""},
 		{"no wrong guesses allowed per code", func(c *Config) { c.Auth.EmailCodeMaxAttempts = 0 }, "EMAIL_CODE_"},
-		{"no wrong guesses allowed per source", func(c *Config) { c.Auth.EmailCodeFailedPerSourceHour = 0 }, "EMAIL_CODE_"},
-		{"no wrong guesses allowed overall", func(c *Config) { c.Auth.EmailCodeFailedGlobalHour = 0 }, "EMAIL_CODE_"},
-		{"one source could spend a code alone", func(c *Config) { c.Auth.EmailCodeFailedPerSourceHour = 10 }, "EMAIL_CODE_FAILED_SOURCE_HOURLY_LIMIT"},
-		{"source limit above the global one", func(c *Config) { c.Auth.EmailCodeFailedGlobalHour, c.Auth.EmailCodeMaxAttempts = 4, 10 }, "EMAIL_CODE_FAILED_SOURCE_HOURLY_LIMIT"},
 		{"one requester could use up an address", func(c *Config) { c.Auth.EmailCodePerRequesterHour = 10 }, "EMAIL_CODE_REQUESTER_HOURLY_LIMIT"},
 		{"Cloud Run without trusted proxies refuses to start", func(c *Config) { c.OnCloudRun = true }, "TRUSTED_PROXY_HOPS"},
 		{"Cloud Run with one trusted proxy", func(c *Config) { c.OnCloudRun, c.Auth.TrustedProxyHops = true, 1 }, ""},
@@ -139,7 +135,7 @@ func TestAppleEnabledFollowsTheClientID(t *testing.T) {
 	}
 }
 
-func TestEmailCodeDefaultsKeepOneCallerFromSpendingACodeOrAnAddress(t *testing.T) {
+func TestEmailCodeDefaultsKeepOneRequesterFromUsingUpAnAddress(t *testing.T) {
 	for k, v := range map[string]string{
 		"DATABASE_URL": "postgres://x", "KAFKA_BROKERS": "k:9092", "STORAGE_BUCKET": "b", "STORAGE_PREFIX": "p",
 		"UPLOAD_TICKET_PRIVATE_KEY": "k1:" + strings.Repeat("A", 43), "MAIL_LOG_ONLY": "",
@@ -153,9 +149,6 @@ func TestEmailCodeDefaultsKeepOneCallerFromSpendingACodeOrAnAddress(t *testing.T
 	a := c.Auth
 	if err := c.RequireAuth(); err != nil && strings.Contains(err.Error(), "EMAIL_CODE_") {
 		t.Errorf("the defaults break their own rules: %v", err)
-	}
-	if a.EmailCodeFailedPerSourceHour >= a.EmailCodeMaxAttempts {
-		t.Errorf("one source can spend a code: source %d >= attempts %d", a.EmailCodeFailedPerSourceHour, a.EmailCodeMaxAttempts)
 	}
 	if a.EmailCodePerRequesterHour >= a.EmailCodePerEmailHour {
 		t.Errorf("one requester can use up an address: %d >= %d", a.EmailCodePerRequesterHour, a.EmailCodePerEmailHour)

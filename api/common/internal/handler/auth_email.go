@@ -12,13 +12,17 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 )
 
+// Binding is a secret the client makes for the code it asks for and sends again
+// to use it: nobody else can try that code.
 type emailCodeRequest struct {
-	Email string `json:"email"`
+	Email   string `json:"email"`
+	Binding string `json:"binding"`
 }
 
 type emailVerifyRequest struct {
-	Email string `json:"email"`
-	Code  string `json:"code"`
+	Email   string `json:"email"`
+	Code    string `json:"code"`
+	Binding string `json:"binding"`
 }
 
 type emailCodeSent struct {
@@ -52,13 +56,13 @@ func (h *AuthHandler) readJSONBody(w http.ResponseWriter, r *http.Request, dst a
 }
 
 // EmailCodeRequest sends a one-time sign-in code: POST /api/v1/auth/email/code
-// with {email}. It answers 202 whether or not the address has an account.
+// with {email, binding}. It answers 202 whether or not the address has an account.
 func (h *AuthHandler) EmailCodeRequest(w http.ResponseWriter, r *http.Request) {
 	var req emailCodeRequest
 	if !h.readJSONBody(w, r, &req) {
 		return
 	}
-	if err := h.svc.RequestEmailCode(r.Context(), req.Email, h.sourceHash(r)); err != nil {
+	if err := h.svc.RequestEmailCode(r.Context(), req.Email, req.Binding, h.sourceHash(r)); err != nil {
 		fail(w, r, err)
 		return
 	}
@@ -67,15 +71,15 @@ func (h *AuthHandler) EmailCodeRequest(w http.ResponseWriter, r *http.Request) {
 }
 
 // EmailCodeVerify signs in with a code: POST /api/v1/auth/email/verify with
-// {email, code}. It answers as the handoff exchange does: the session token in
-// the body and in the session cookie. Too many wrong codes from the source, or
-// overall, in the last hour answer 429 with Retry-After.
+// {email, code, binding}. It answers as the handoff exchange does: the session
+// token in the body and in the session cookie. A wrong code, or the wrong
+// binding, answers 401.
 func (h *AuthHandler) EmailCodeVerify(w http.ResponseWriter, r *http.Request) {
 	var req emailVerifyRequest
 	if !h.readJSONBody(w, r, &req) {
 		return
 	}
-	token, err := h.svc.VerifyEmailCode(r.Context(), req.Email, req.Code, h.sourceHash(r))
+	token, err := h.svc.VerifyEmailCode(r.Context(), req.Email, req.Code, req.Binding)
 	switch {
 	case errors.Is(err, auth.ErrEmailCodeInvalid):
 		writeError(w, http.StatusUnauthorized, "code_invalid", "That code is wrong or has expired. Ask for a new one.", nil)

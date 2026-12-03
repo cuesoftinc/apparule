@@ -7,13 +7,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// LiveEmailCodes is how many of an address's newest unexpired codes stay valid:
-// a new request ends only codes older than these, so asking again, or someone
-// else asking for the same address, does not kill a code already in an inbox.
-const LiveEmailCodes = 5
-
 // EmailCodeLimits bound how many codes may be requested. A requester is one
-// source asking for one address.
+// source asking for one address. A PerSourceHour of 0 turns the per-source
+// limit off, for callers whose source is not known.
 type EmailCodeLimits struct {
 	PerEmailHour     int
 	PerRequesterHour int
@@ -63,7 +59,7 @@ func CountEmailCodes(ctx context.Context, tx pgx.Tx, email, sourceHash string, n
 		return EmailCodeRequesterLimit, nil
 	case perEmail >= l.PerEmailHour:
 		return EmailCodeEmailLimit, nil
-	case perSource >= l.PerSourceHour:
+	case l.PerSourceHour > 0 && perSource >= l.PerSourceHour:
 		return EmailCodeSourceLimit, nil
 	case global >= l.GlobalHour:
 		return EmailCodeGlobalLimit, nil
@@ -71,24 +67,17 @@ func CountEmailCodes(ctx context.Context, tx pgx.Tx, email, sourceHash string, n
 	return EmailCodeAllowed, nil
 }
 
-// StoreEmailCode stores the new code's hash and ends the address's live codes
-// beyond the newest LiveEmailCodes, pruning rows a day past their use.
-func StoreEmailCode(ctx context.Context, tx pgx.Tx, email, codeHash, sourceHash string, now, expiresAt time.Time) error {
-	day := now.Add(-24 * time.Hour)
-	if _, err := tx.Exec(ctx, `DELETE FROM email_login_code WHERE created_at < $1`, day); err != nil {
+// StoreEmailCode stores the new code's hash and its client binding's hash,
+// pruning rows a day past their use. Codes already stored stay valid: a binding
+// is held only by the client that asked, so a request by someone else cannot
+// end a code in an inbox.
+func StoreEmailCode(ctx context.Context, tx pgx.Tx, email, codeHash, bindingHash, sourceHash string, now, expiresAt time.Time) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM email_login_code WHERE created_at < $1`, now.Add(-24*time.Hour)); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `DELETE FROM email_login_failure WHERE created_at < $1`, day); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, `INSERT INTO email_login_code (email, code_hash, source_hash, expires_at, created_at)
-		VALUES ($1, $2, $3, $4, $5)`, email, codeHash, sourceHash, expiresAt, now); err != nil {
-		return translate(err)
-	}
-	_, err := tx.Exec(ctx, `UPDATE email_login_code SET consumed_at = $2 WHERE id IN (
-			SELECT id FROM email_login_code WHERE email = $1 AND consumed_at IS NULL AND expires_at > $2
-			ORDER BY created_at DESC, id OFFSET $3)`, email, now, LiveEmailCodes)
-	return err
+	_, err := tx.Exec(ctx, `INSERT INTO email_login_code (email, code_hash, binding_hash, source_hash, expires_at, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6)`, email, codeHash, bindingHash, sourceHash, expiresAt, now)
+	return translate(err)
 }
 
 // EmailCode is one live code of an address.
@@ -97,13 +86,14 @@ type EmailCode struct {
 	CodeHash string
 }
 
-// LockLiveEmailCodes reads and holds the address's codes a guess may still be
-// tried on: unused, unexpired and under the attempt cap, newest first. None is
-// an empty list.
-func LockLiveEmailCodes(ctx context.Context, tx pgx.Tx, email string, now time.Time, maxAttempts int) ([]EmailCode, error) {
+// LockLiveEmailCodes reads and holds the codes of an address that a guess with
+// this binding may be tried on: unused, unexpired and under the attempt cap,
+// newest first. A binding that matches none (not the one the code was asked
+// with, or none live) is an empty list, and nothing is locked.
+func LockLiveEmailCodes(ctx context.Context, tx pgx.Tx, email, bindingHash string, now time.Time, maxAttempts int) ([]EmailCode, error) {
 	rows, err := tx.Query(ctx, `SELECT id, code_hash FROM email_login_code
-		WHERE email = $1 AND consumed_at IS NULL AND expires_at > $2 AND attempts < $3
-		ORDER BY created_at DESC, id LIMIT $4 FOR UPDATE`, email, now, maxAttempts, LiveEmailCodes)
+		WHERE email = $1 AND binding_hash = $2 AND consumed_at IS NULL AND expires_at > $3 AND attempts < $4
+		ORDER BY created_at DESC, id FOR UPDATE`, email, bindingHash, now, maxAttempts)
 	if err != nil {
 		return nil, err
 	}
@@ -121,43 +111,9 @@ func ConsumeEmailCodes(ctx context.Context, tx pgx.Tx, email string, now time.Ti
 	return err
 }
 
-// EmailFailureLimits bound wrong guesses per hour: from one source across every
-// address, and from everyone together.
-type EmailFailureLimits struct {
-	PerSourceHour int
-	GlobalHour    int
-}
-
-// EmailCodeLockout reports whether wrong guesses lock the source, or everyone,
-// out at now, and when the oldest guess that counts ages out.
-func EmailCodeLockout(ctx context.Context, tx pgx.Tx, sourceHash string, now time.Time, l EmailFailureLimits) (bool, time.Duration, error) {
-	var perSource, global int
-	var oldestSource, oldest *time.Time
-	err := tx.QueryRow(ctx, `SELECT
-			count(*) FILTER (WHERE source_hash = $1),
-			count(*),
-			min(created_at) FILTER (WHERE source_hash = $1),
-			min(created_at)
-		FROM email_login_failure WHERE created_at > $2`, sourceHash, now.Add(-time.Hour)).Scan(&perSource, &global, &oldestSource, &oldest)
-	if err != nil {
-		return false, 0, err
-	}
-	switch {
-	case perSource >= l.PerSourceHour:
-		return true, oldestSource.Add(time.Hour).Sub(now), nil
-	case global >= l.GlobalHour:
-		return true, oldest.Add(time.Hour).Sub(now), nil
-	}
-	return false, 0, nil
-}
-
-// RecordEmailCodeFailure counts one wrong guess against its source and overall,
-// and against every code it was tried on: a code is spent once it has taken its
-// attempt cap of wrong guesses.
-func RecordEmailCodeFailure(ctx context.Context, tx pgx.Tx, sourceHash string, tried []EmailCode, now time.Time) error {
-	if _, err := tx.Exec(ctx, `INSERT INTO email_login_failure (source_hash, created_at) VALUES ($1, $2)`, sourceHash, now); err != nil {
-		return err
-	}
+// RecordEmailCodeFailure counts one wrong guess against every code it was tried
+// on: a code is spent once it has taken its attempt cap of wrong guesses.
+func RecordEmailCodeFailure(ctx context.Context, tx pgx.Tx, tried []EmailCode) error {
 	if len(tried) == 0 {
 		return nil
 	}

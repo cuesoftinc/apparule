@@ -1,6 +1,9 @@
 package auth
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestEmailCodeShapeAndHash(t *testing.T) {
 	seen := map[string]bool{}
@@ -46,6 +49,32 @@ func TestValidEmailAndCodeShape(t *testing.T) {
 	for c, want := range map[string]bool{"123456": true, "12345": false, "1234567": false, "12345a": false, "١٢٣٤٥٦": false, " 12345": false} {
 		if IsCodeShape(c) != want {
 			t.Errorf("IsCodeShape(%q) != %v", c, want)
+		}
+	}
+}
+
+func TestEmailBindingShapeAndHash(t *testing.T) {
+	good := strings.Repeat("a", 43)
+	for b, want := range map[string]bool{
+		good: true, strings.Repeat("A-_9", 10) + "abc": true,
+		"": false, good[:42]: false, good + "a": false, good[:42] + "=": false, good[:42] + " ": false, good[:42] + "é": false,
+	} {
+		if ValidEmailBinding(b) != want {
+			t.Errorf("ValidEmailBinding(%q) != %v", b, want)
+		}
+	}
+	h := HashEmailBinding("secret", "A@Example.com ", good)
+	if len(h) != 64 || h != HashEmailBinding("secret", "a@example.com", good) {
+		t.Fatalf("hash = %q; it must ignore address case and spacing", h)
+	}
+	for name, other := range map[string]string{
+		"other binding": HashEmailBinding("secret", "a@example.com", strings.Repeat("b", 43)),
+		"other secret":  HashEmailBinding("other", "a@example.com", good),
+		"other email":   HashEmailBinding("secret", "b@example.com", good),
+		"a code hash":   HashEmailCode("secret", "a@example.com", good),
+	} {
+		if other == h {
+			t.Errorf("%s hashed the same", name)
 		}
 	}
 }

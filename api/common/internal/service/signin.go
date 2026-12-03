@@ -14,6 +14,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
+	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
@@ -210,12 +211,17 @@ func (s *Services) IssueSession(ctx context.Context, accountID string) (string, 
 // deleting account alike get a stored code, the same limits and an email, so
 // neither the answer nor its timing says anything about the account. Requests
 // are limited per address, per requester, per source and overall; a refused
-// request stores and sends nothing. A new code leaves the newest earlier ones
-// valid, so a request by someone else cannot kill a code already sent.
-func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, sourceHash string) error {
+// request stores and sends nothing, and a caller whose source is unknown has no
+// per-source limit, so strangers do not share one. The binding is a secret the
+// client made: the code can be tried only with it, so a request by someone else
+// neither ends a code already sent nor lets them guess it.
+func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sourceHash string) error {
 	email := auth.NormalizeEmail(rawEmail)
 	if !auth.ValidEmail(email) {
 		return invalid("A valid email address is required")
+	}
+	if !auth.ValidEmailBinding(binding) {
+		return newErr(http.StatusBadRequest, "invalid_binding", "The sign-in request is not valid")
 	}
 	if s.Mailer == nil {
 		return newErr(http.StatusServiceUnavailable, "email_unavailable", "Email sign-in is not available right now")
@@ -226,16 +232,21 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, sourceHash st
 		return err
 	}
 	hash := auth.HashEmailCode(a.SessionSecret, email, code)
+	bindingHash := auth.HashEmailBinding(a.SessionSecret, email, binding)
+	limits := repository.EmailCodeLimits{
+		PerEmailHour: a.EmailCodePerEmailHour, PerRequesterHour: a.EmailCodePerRequesterHour,
+		PerSourceHour: a.EmailCodePerSourceHour, GlobalHour: a.EmailCodeGlobalHour, ResendGap: a.EmailCodeResendGap,
+	}
+	if sourceHash == ratelimit.UnattributedSource {
+		limits.PerSourceHour = 0
+	}
 	now := s.Now()
 	var refused error
 	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		if err := repository.LockEmailCodes(ctx, tx, email); err != nil {
 			return err
 		}
-		verdict, err := repository.CountEmailCodes(ctx, tx, email, sourceHash, now, repository.EmailCodeLimits{
-			PerEmailHour: a.EmailCodePerEmailHour, PerRequesterHour: a.EmailCodePerRequesterHour,
-			PerSourceHour: a.EmailCodePerSourceHour, GlobalHour: a.EmailCodeGlobalHour, ResendGap: a.EmailCodeResendGap,
-		})
+		verdict, err := repository.CountEmailCodes(ctx, tx, email, sourceHash, now, limits)
 		if err != nil {
 			return err
 		}
@@ -244,7 +255,7 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, sourceHash st
 			refused = rateLimited(a.EmailCodeResendGap, "Wait a moment before asking for another code")
 			return nil
 		case repository.EmailCodeAllowed:
-			return repository.StoreEmailCode(ctx, tx, email, hash, sourceHash, now, now.Add(a.EmailCodeTTL))
+			return repository.StoreEmailCode(ctx, tx, email, hash, bindingHash, sourceHash, now, now.Add(a.EmailCodeTTL))
 		}
 		refused = rateLimited(time.Hour, "Too many code requests. Please try again later")
 		return nil
@@ -271,39 +282,25 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, sourceHash st
 }
 
 // VerifyEmailCode spends a one-time code and signs the address in, returning
-// the session token. Any of the address's live codes is accepted and a correct
-// one spends them all. A wrong guess counts against every live code it was
-// tried on (a code is spent after EmailCodeMaxAttempts of them, so guessing is
-// bounded per code however many are asked for), against its source and
-// overall: past the source or the overall hourly limit verification is refused
-// with 429 until the oldest counted guess is an hour old. Nothing is locked per
-// address, so someone else's wrong guesses never block the person who holds the
-// code, and the source limit stays below the attempt cap, so one caller cannot
-// spend a code alone. A first sign-in creates the account.
-func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, sourceHash string) (string, error) {
+// the session token. The code is tried only with the binding of the request it
+// came from: a call without that binding learns nothing, writes nothing and
+// cannot spend anyone's attempts, so nobody else's guesses ever block the
+// person who holds the code and there is no lockout to trip. A wrong guess
+// counts against every live code of that binding (a code is spent after
+// EmailCodeMaxAttempts of them, so guessing is bounded per code however many
+// are asked for); a correct one spends all the address's live codes. A first
+// sign-in creates the account.
+func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding string) (string, error) {
 	email := auth.NormalizeEmail(rawEmail)
-	if !auth.ValidEmail(email) {
+	if !auth.ValidEmail(email) || !auth.ValidEmailBinding(binding) {
 		return "", auth.ErrEmailCodeInvalid
 	}
 	a := s.Config.Auth
+	bindingHash := auth.HashEmailBinding(a.SessionSecret, email, binding)
 	good := false
-	var refused error
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		if err := repository.LockEmailCodes(ctx, tx, email); err != nil {
-			return err
-		}
 		now := s.Now()
-		locked, wait, err := repository.EmailCodeLockout(ctx, tx, sourceHash, now, repository.EmailFailureLimits{
-			PerSourceHour: a.EmailCodeFailedPerSourceHour, GlobalHour: a.EmailCodeFailedGlobalHour,
-		})
-		if err != nil {
-			return err
-		}
-		if locked {
-			refused = rateLimited(wait, "Too many wrong codes. Please try again later")
-			return nil
-		}
-		live, err := repository.LockLiveEmailCodes(ctx, tx, email, now, a.EmailCodeMaxAttempts)
+		live, err := repository.LockLiveEmailCodes(ctx, tx, email, bindingHash, now, a.EmailCodeMaxAttempts)
 		if err != nil {
 			return err
 		}
@@ -315,13 +312,11 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, sourceHa
 				}
 			}
 		}
-		return repository.RecordEmailCodeFailure(ctx, tx, sourceHash, live, now) // commits the guess
+		return repository.RecordEmailCodeFailure(ctx, tx, live) // commits the guess
 	})
 	switch {
 	case err != nil:
 		return "", err
-	case refused != nil:
-		return "", refused
 	case !good:
 		return "", auth.ErrEmailCodeInvalid
 	}

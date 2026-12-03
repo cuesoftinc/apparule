@@ -73,12 +73,12 @@ paths:
   /api/v1/auth/email/code:
     post:
       tags: [auth]
-      summary: Email a six-digit sign-in code (10 minutes, single use; the newest five stay valid); answers the same for any address and account state
+      summary: Email a six-digit sign-in code (10 minutes, single use); answers the same for any address and account state
       security: []
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, binding], properties: { email: { type: string, format: email }, binding: { type: string, pattern: "^[A-Za-z0-9_-]{43}$", description: "a secret the client makes (32 random bytes, base64url) and sends again with the code; reuse it on a resend" } } } } } }
       responses:
         "202": { description: Accepted, content: { application/json: { schema: { type: object, properties: { expires_in: { type: integer, description: seconds }, resend_after: { type: integer, description: seconds } } } } } }
-        "400": { description: invalid_body (not a small JSON object), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "400": { description: "invalid_body (not a small JSON object) | invalid_binding", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "403": { description: csrf_rejected (origin not allowed), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: validation_failed (malformed address), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "rate_limited: per address and source, per address, per source or overall; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
@@ -88,13 +88,12 @@ paths:
       tags: [auth]
       summary: Trade an emailed code for the session; also sets the session cookie
       security: []
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, code], properties: { email: { type: string, format: email }, code: { type: string, pattern: "^[0-9]{6}$" } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, code, binding], properties: { email: { type: string, format: email }, code: { type: string, pattern: "^[0-9]{6}$" }, binding: { type: string, pattern: "^[A-Za-z0-9_-]{43}$", description: "the binding sent with the request for the code; any other binding is code_invalid" } } } } } }
       responses:
         "200": { description: Session, content: { application/json: { schema: { type: object, properties: { access_token: { type: string }, expires_in: { type: integer } } } } } }
-        "401": { description: "code_invalid (wrong, expired or used; a wrong guess counts against the code, its source and the overall limit)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { description: "code_invalid (wrong, expired, used, or sent with another binding; a wrong guess with the right binding counts against the code)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "400": { description: invalid_body, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "403": { description: "account_disabled | csrf_rejected", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "429": { description: "rate_limited: too many wrong codes from the source, or overall, in the last hour; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/sso/exchange:
     post:
       tags: [auth]

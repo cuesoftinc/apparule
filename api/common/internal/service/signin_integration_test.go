@@ -104,7 +104,7 @@ func signinSetup(t *testing.T) *signinEnv {
 		JWTSecret: "test-jwt-secret", JWTAccessTTL: time.Hour, SessionSecret: "test-session-secret",
 		EmailCodeTTL: 10 * time.Minute, EmailCodePerEmailHour: 10, EmailCodePerRequesterHour: 3,
 		EmailCodePerSourceHour: 20, EmailCodeGlobalHour: 1000, EmailCodeResendGap: 30 * time.Second,
-		EmailCodeMaxAttempts: 10, EmailCodeFailedPerSourceHour: 5, EmailCodeFailedGlobalHour: 1000,
+		EmailCodeMaxAttempts: 10,
 	}
 	e.s.Now = clk.now
 	e.s.Mailer = in
@@ -143,13 +143,6 @@ func (e *signinEnv) accountCount(t *testing.T) (n int) {
 		return tx.QueryRow(ctx, `SELECT count(*) FROM account`).Scan(&n)
 	})
 	return
-}
-
-func (e *signinEnv) requestCode(t *testing.T, email string) {
-	t.Helper()
-	if err := e.s.RequestEmailCode(context.Background(), email, "src1"); err != nil {
-		t.Fatalf("request code: %v", err)
-	}
 }
 
 func TestAppleFirstSignInCreatesTheAccountAndKeepsTheTokenSealed(t *testing.T) {
@@ -283,7 +276,7 @@ func TestAppleCannotPreHijackAnAddress(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.requestCode(t, "victim@example.com")
-			token, err := e.s.VerifyEmailCode(ctx, "victim@example.com", e.mail.lastCode(t), "src1")
+			token, err := e.s.VerifyEmailCode(ctx, "victim@example.com", e.mail.lastCode(t), owner)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -394,6 +387,28 @@ func TestAppleIdentityWithoutEmailIsKeyedOnTheSubject(t *testing.T) {
 	}
 }
 
+// bind is a client binding made from a name: 43 url-safe characters.
+func bind(name string) string { return (name + strings.Repeat("_", 43))[:43] }
+
+// owner is the binding of the person who asked for the code in these tests.
+var owner = bind("owner")
+
+// request asks for a code the way a client with that binding, at that source, does.
+func (e *signinEnv) request(email, binding, source string) error {
+	return e.s.RequestEmailCode(context.Background(), email, binding, source)
+}
+
+func (e *signinEnv) requestCode(t *testing.T, email string) {
+	t.Helper()
+	if err := e.request(email, owner, "src1"); err != nil {
+		t.Fatalf("request code: %v", err)
+	}
+}
+
+func (e *signinEnv) verify(email, code, binding string) (string, error) {
+	return e.s.VerifyEmailCode(context.Background(), email, code, binding)
+}
+
 func TestEmailCodeSignInAndReplay(t *testing.T) {
 	e := signinSetup(t)
 	ctx := context.Background()
@@ -403,16 +418,19 @@ func TestEmailCodeSignInAndReplay(t *testing.T) {
 	}
 	code := e.mail.lastCode(t)
 
-	// At rest the code is only a keyed hash.
-	var stored string
+	// At rest the code and its binding are only keyed hashes.
+	var stored, storedBinding string
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT code_hash FROM email_login_code WHERE email = 'grace@example.com'`).Scan(&stored)
+		return tx.QueryRow(ctx, `SELECT code_hash, binding_hash FROM email_login_code WHERE email = 'grace@example.com'`).Scan(&stored, &storedBinding)
 	})
 	if stored == code || len(stored) != 64 || stored != auth.HashEmailCode("test-session-secret", "grace@example.com", code) {
 		t.Fatalf("stored = %q", stored)
 	}
+	if storedBinding == owner || storedBinding != auth.HashEmailBinding("test-session-secret", "grace@example.com", owner) {
+		t.Fatalf("stored binding = %q", storedBinding)
+	}
 
-	token, err := e.s.VerifyEmailCode(ctx, "grace@example.com", code, "src1")
+	token, err := e.verify("grace@example.com", code, owner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -430,14 +448,14 @@ func TestEmailCodeSignInAndReplay(t *testing.T) {
 	}
 
 	// A code works once.
-	if _, err := e.s.VerifyEmailCode(ctx, "grace@example.com", code, "src1"); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+	if _, err := e.verify("grace@example.com", code, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
 		t.Fatalf("replayed code err = %v", err)
 	}
 
 	// The next sign-in by the same address finds the same account.
 	e.clock.advance(time.Minute)
 	e.requestCode(t, "grace@example.com")
-	again, err := e.s.VerifyEmailCode(ctx, "grace@example.com", e.mail.lastCode(t), "src1")
+	again, err := e.verify("grace@example.com", e.mail.lastCode(t), owner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -452,7 +470,7 @@ func TestEmailCodeLinksToTheAccountWithThatAddress(t *testing.T) {
 	ctx := context.Background()
 	google, _ := e.s.SignInGoogle(ctx, &auth.Identity{Sub: "g-1", Email: "ada@example.com"})
 	e.requestCode(t, "ADA@example.com")
-	token, err := e.s.VerifyEmailCode(ctx, "ada@example.com", e.mail.lastCode(t), "src1")
+	token, err := e.verify("ada@example.com", e.mail.lastCode(t), owner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -469,11 +487,11 @@ func wrongCode(good string) string {
 	return "000000"
 }
 
-// guess tries a wrong code and checks it is answered as one, not as a lockout.
-func (e *signinEnv) guess(t *testing.T, email, good, source string) {
+// guess tries a wrong code with a binding and checks it is answered as one.
+func (e *signinEnv) guess(t *testing.T, email, good, binding string) {
 	t.Helper()
-	if _, err := e.s.VerifyEmailCode(context.Background(), email, wrongCode(good), source); !errors.Is(err, auth.ErrEmailCodeInvalid) {
-		t.Fatalf("wrong guess from %s err = %v", source, err)
+	if _, err := e.verify(email, wrongCode(good), binding); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+		t.Fatalf("wrong guess err = %v", err)
 	}
 }
 
@@ -491,41 +509,38 @@ func (e *signinEnv) attempts(t *testing.T, email string) (counts []int) {
 }
 
 // Guessing is bounded per code: a code is spent after its attempt cap of wrong
-// guesses, from however many sources, and the right code is then refused as
-// wrong. Nothing is locked per address, so a fresh code works at once.
+// guesses and the right code is then refused as wrong. Nothing is locked per
+// address or source, so a fresh code works at once.
 func TestEmailCodeIsSpentAfterItsAttemptCap(t *testing.T) {
 	e := signinSetup(t)
-	ctx := context.Background()
 	e.requestCode(t, "a@example.com")
 	good := e.mail.lastCode(t)
-	for i := 0; i < 10; i++ { // two sources, five each: under the per-source limit
-		e.guess(t, "a@example.com", good, fmt.Sprintf("guesser-%d", i%2))
+	for i := 0; i < 10; i++ {
+		e.guess(t, "a@example.com", good, owner)
 	}
-	if _, err := e.s.VerifyEmailCode(ctx, "a@example.com", good, "owner"); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+	if _, err := e.verify("a@example.com", good, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
 		t.Fatalf("a code past its attempt cap still works, or is answered as a lockout: %v", err)
 	}
 	if e.accountCount(t) != 0 {
 		t.Fatal("a spent code signed in")
 	}
-	// The failures are historical now: a fresh code is not blocked by them.
 	e.clock.advance(time.Minute)
-	if err := e.s.RequestEmailCode(ctx, "a@example.com", "owner"); err != nil {
+	if err := e.request("a@example.com", owner, "src1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.s.VerifyEmailCode(ctx, "a@example.com", e.mail.lastCode(t), "owner"); err != nil {
+	if _, err := e.verify("a@example.com", e.mail.lastCode(t), owner); err != nil {
 		t.Fatalf("a fresh code after many wrong guesses: %v", err)
 	}
 }
 
-// A wrong guess is tried on every live code and counts against each, so asking
-// for more codes does not multiply the guesses: after the attempt cap, all five
-// live codes are spent together.
-func TestEmailCodeAGuessCountsAgainstEveryLiveCode(t *testing.T) {
+// A wrong guess is tried on every live code of its binding and counts against
+// each, so asking for more codes (a resend) does not multiply the guesses:
+// after the attempt cap, all of them are spent together.
+func TestEmailCodeAGuessCountsAgainstEveryLiveCodeOfItsBinding(t *testing.T) {
 	e := signinSetup(t)
-	ctx := context.Background()
 	var codes []string
 	for i := 0; i < 5; i++ {
-		if err := e.s.RequestEmailCode(ctx, "a@example.com", fmt.Sprintf("req-%d", i)); err != nil {
+		if err := e.request("a@example.com", owner, fmt.Sprintf("req-%d", i)); err != nil {
 			t.Fatal(err)
 		}
 		codes = append(codes, e.mail.lastCode(t))
@@ -538,19 +553,18 @@ func TestEmailCodeAGuessCountsAgainstEveryLiveCode(t *testing.T) {
 		}
 	}
 	for i := 0; i < 9; i++ {
-		if _, err := e.s.VerifyEmailCode(ctx, "a@example.com", wrong, fmt.Sprintf("guesser-%d", i%2)); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+		if _, err := e.verify("a@example.com", wrong, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
 			t.Fatalf("guess %d err = %v", i, err)
 		}
 	}
 	if got := e.attempts(t, "a@example.com"); len(got) != 5 || got[0] != 9 || got[4] != 9 {
 		t.Fatalf("attempts per live code = %v, want nine on each of five", got)
 	}
-	// One more takes every live code to the cap together.
-	if _, err := e.s.VerifyEmailCode(ctx, "a@example.com", wrong, "guesser-2"); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+	if _, err := e.verify("a@example.com", wrong, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
 		t.Fatal(err)
 	}
 	for i, c := range codes {
-		if _, err := e.s.VerifyEmailCode(ctx, "a@example.com", c, "owner"); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+		if _, err := e.verify("a@example.com", c, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
 			t.Fatalf("code %d still works after the cap: %v", i, err)
 		}
 	}
@@ -561,109 +575,67 @@ func TestEmailCodeJustUnderTheCapStillSignsIn(t *testing.T) {
 	e.requestCode(t, "a@example.com")
 	good := e.mail.lastCode(t)
 	for i := 0; i < 9; i++ {
-		e.guess(t, "a@example.com", good, fmt.Sprintf("guesser-%d", i%2))
+		e.guess(t, "a@example.com", good, owner)
 	}
-	if _, err := e.s.VerifyEmailCode(context.Background(), "a@example.com", good, "owner"); err != nil {
+	if _, err := e.verify("a@example.com", good, owner); err != nil {
 		t.Fatalf("nine wrong guesses spent the code: %v", err)
 	}
 }
 
-// A source past its hourly limit is refused outright (the right code too, since
-// a refusal that looks at the code would let a lucky guess through), while the
-// person who holds the code, from another source, signs in.
-func TestEmailCodeASourceAtItsLimitIsRefusedAndAnotherSignsIn(t *testing.T) {
+// A code can be tried only with the binding it was asked with: the right code
+// with another binding is wrong, and guesses with another binding write
+// nothing, so nobody else can spend the attempts of the person who asked.
+func TestEmailCodeNeedsTheBindingItWasAskedWith(t *testing.T) {
 	e := signinSetup(t)
-	ctx := context.Background()
 	e.requestCode(t, "victim@example.com")
 	good := e.mail.lastCode(t)
-	for i := 0; i < 5; i++ {
-		e.guess(t, "victim@example.com", good, "attacker")
+	for i := 0; i < 40; i++ {
+		e.guess(t, "victim@example.com", good, bind(fmt.Sprintf("attacker-%d", i)))
 	}
-	var apiErr *service.Error
-	for _, code := range []string{wrongCode(good), good} {
-		_, err := e.s.VerifyEmailCode(ctx, "victim@example.com", code, "attacker")
-		if !errors.As(err, &apiErr) || apiErr.Status != 429 || apiErr.RetryAfter <= 0 || apiErr.RetryAfter > time.Hour {
-			t.Fatalf("source at its limit err = %v", err)
-		}
+	if _, err := e.verify("victim@example.com", good, bind("attacker")); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+		t.Fatalf("the right code with someone else's binding err = %v", err)
 	}
-	if got := e.attempts(t, "victim@example.com"); len(got) != 1 || got[0] != 5 {
-		t.Fatalf("attempts = %v: a refused guess was counted, or one source reached the cap", got)
+	if _, err := e.verify("victim@example.com", good, "short"); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+		t.Fatalf("a malformed binding err = %v", err)
 	}
-	if _, err := e.s.VerifyEmailCode(ctx, "victim@example.com", good, "owner"); err != nil {
-		t.Fatalf("the owner was locked out by one attacker: %v", err)
+	if got := e.attempts(t, "victim@example.com"); len(got) != 1 || got[0] != 0 {
+		t.Fatalf("attempts = %v: guesses without the binding spent the code's attempts", got)
 	}
-	// An hour on, the attacker may try again.
-	e.clock.advance(time.Hour + time.Second)
-	if _, err := e.s.VerifyEmailCode(ctx, "other@example.com", "123456", "attacker"); !errors.Is(err, auth.ErrEmailCodeInvalid) {
-		t.Fatalf("the source stayed locked after an hour: %v", err)
+	if e.accountCount(t) != 0 {
+		t.Fatal("a guess without the binding signed in")
+	}
+	if _, err := e.verify("victim@example.com", good, owner); err != nil {
+		t.Fatalf("the person who asked was refused: %v", err)
 	}
 }
 
-func TestEmailCodeWrongGuessesLockTheSourceAcrossAddresses(t *testing.T) {
+// The right code from the person who asked always works: guessers hammering the
+// address, a whole service full of wrong guesses, a shared or unreadable source
+// and the person's own typos leave no lockout in the way.
+func TestEmailCodeTheRightCodeWorksWhateverElseIsGuessed(t *testing.T) {
 	e := signinSetup(t)
-	ctx := context.Background()
-	for i := 0; i < 5; i++ {
-		if _, err := e.s.VerifyEmailCode(ctx, fmt.Sprintf("u%d@example.com", i), "123456", "spray"); !errors.Is(err, auth.ErrEmailCodeInvalid) {
-			t.Fatalf("guess %d err = %v", i, err)
-		}
-	}
-	var apiErr *service.Error
-	if _, err := e.s.VerifyEmailCode(ctx, "fresh@example.com", "123456", "spray"); !errors.As(err, &apiErr) || apiErr.Status != 429 {
-		t.Fatalf("6th guess from one source err = %v", err)
-	}
-	if _, err := e.s.VerifyEmailCode(ctx, "fresh@example.com", "123456", "elsewhere"); !errors.Is(err, auth.ErrEmailCodeInvalid) {
-		t.Fatalf("another source was locked too: %v", err)
-	}
-}
-
-// Past the overall limit everyone is refused until the guesses age out: the
-// breaker against a spread-out guessing run.
-func TestEmailCodeOverallFailureLimitRefusesEveryone(t *testing.T) {
-	e := signinSetup(t)
-	ctx := context.Background()
-	e.s.Config.Auth.EmailCodeFailedGlobalHour = 8
 	e.requestCode(t, "a@example.com")
 	good := e.mail.lastCode(t)
-	for i := 0; i < 8; i++ {
-		_, _ = e.s.VerifyEmailCode(ctx, "x@example.com", "123456", fmt.Sprintf("spread-%d", i%2))
+	for i := 0; i < 300; i++ { // far past any per-source or overall hourly figure
+		e.guess(t, fmt.Sprintf("u%d@example.com", i%20), "999999", bind(fmt.Sprintf("spray-%d", i%7)))
+		e.guess(t, "a@example.com", good, bind(fmt.Sprintf("spray-%d", i%7)))
 	}
-	var apiErr *service.Error
-	_, err := e.s.VerifyEmailCode(ctx, "a@example.com", good, "owner")
-	if !errors.As(err, &apiErr) || apiErr.Status != 429 || apiErr.RetryAfter <= 0 || apiErr.RetryAfter > time.Hour {
-		t.Fatalf("overall limit err = %v", err)
+	for i := 0; i < 4; i++ { // the person's own typos
+		e.guess(t, "a@example.com", good, owner)
 	}
-	e.clock.advance(time.Hour + time.Second)
-	if _, err := e.s.VerifyEmailCode(ctx, "a@example.com", good, "owner"); !errors.Is(err, auth.ErrEmailCodeInvalid) {
-		t.Fatalf("after an hour the code is expired but the breaker must be open, got: %v", err)
-	}
-	e.requestCode(t, "a@example.com")
-	if _, err := e.s.VerifyEmailCode(ctx, "a@example.com", e.mail.lastCode(t), "owner"); err != nil {
-		t.Fatalf("after an hour: %v", err)
-	}
-}
-
-// Callers that cannot be told apart share one bucket, and its limit applies.
-func TestEmailCodeUnattributedCallersShareOneSourceLimit(t *testing.T) {
-	e := signinSetup(t)
-	ctx := context.Background()
-	for i := 0; i < 5; i++ {
-		_, _ = e.s.VerifyEmailCode(ctx, fmt.Sprintf("u%d@example.com", i), "123456", ratelimit.UnattributedSource)
-	}
-	var apiErr *service.Error
-	if _, err := e.s.VerifyEmailCode(ctx, "fresh@example.com", "123456", ratelimit.UnattributedSource); !errors.As(err, &apiErr) || apiErr.Status != 429 {
-		t.Fatalf("unattributed callers escaped the source limit: %v", err)
+	if _, err := e.verify("a@example.com", good, owner); err != nil {
+		t.Fatalf("the right code was refused: %v", err)
 	}
 }
 
 func TestEmailCodeAFewWrongGuessesDoNotSpendIt(t *testing.T) {
 	e := signinSetup(t)
-	ctx := context.Background()
 	e.requestCode(t, "a@example.com")
 	good := e.mail.lastCode(t)
 	for i := 0; i < 4; i++ {
-		_, _ = e.s.VerifyEmailCode(ctx, "a@example.com", wrongCode(good), "src1")
+		e.guess(t, "a@example.com", good, owner)
 	}
-	if _, err := e.s.VerifyEmailCode(ctx, "a@example.com", good, "src1"); err != nil {
+	if _, err := e.verify("a@example.com", good, owner); err != nil {
 		t.Fatalf("4 wrong guesses spent the code: %v", err)
 	}
 }
@@ -673,7 +645,7 @@ func TestEmailCodeExpires(t *testing.T) {
 	e.requestCode(t, "a@example.com")
 	code := e.mail.lastCode(t)
 	e.clock.advance(10*time.Minute + time.Second)
-	if _, err := e.s.VerifyEmailCode(context.Background(), "a@example.com", code, "src1"); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+	if _, err := e.verify("a@example.com", code, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
 		t.Fatalf("expired code err = %v", err)
 	}
 }
@@ -683,94 +655,77 @@ func TestEmailCodeStillWorksJustBeforeExpiry(t *testing.T) {
 	e.requestCode(t, "a@example.com")
 	code := e.mail.lastCode(t)
 	e.clock.advance(9*time.Minute + 59*time.Second)
-	if _, err := e.s.VerifyEmailCode(context.Background(), "a@example.com", code, "src1"); err != nil {
+	if _, err := e.verify("a@example.com", code, owner); err != nil {
 		t.Fatalf("code inside its 10 minutes: %v", err)
 	}
 }
 
-// A request for an address, by the owner or by someone else, does not kill a
-// code already sent: the newest five stay valid, and using one spends them all.
-func TestEmailCodeANewRequestKeepsEarlierCodesValid(t *testing.T) {
+// Requests for an address by someone else, up to its hourly limit, do not end a
+// code already sent, and a code of theirs cannot be used with the owner's
+// binding. Using a code spends every live code of the address.
+func TestEmailCodeOtherRequestsNeverEndTheOwnersCode(t *testing.T) {
 	e := signinSetup(t)
-	ctx := context.Background()
-	if err := e.s.RequestEmailCode(ctx, "a@example.com", "owner"); err != nil {
+	if err := e.request("a@example.com", owner, "owner-src"); err != nil {
 		t.Fatal(err)
 	}
 	first := e.mail.lastCode(t)
-	var later []string
-	for i := 0; i < 3; i++ {
+	var theirs []string
+	for i := 0; i < 9; i++ { // up to the per-address limit of 10
 		e.clock.advance(31 * time.Second)
-		if err := e.s.RequestEmailCode(ctx, "a@example.com", "attacker"); err != nil {
+		if err := e.request("a@example.com", bind(fmt.Sprintf("attacker-%d", i)), fmt.Sprintf("attacker-src-%d", i)); err != nil {
 			t.Fatal(err)
 		}
-		later = append(later, e.mail.lastCode(t))
+		theirs = append(theirs, e.mail.lastCode(t))
 	}
-	if _, err := e.s.VerifyEmailCode(ctx, "a@example.com", first, "owner"); err != nil {
+	for i, c := range theirs {
+		if c != first {
+			if _, err := e.verify("a@example.com", c, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+				t.Fatalf("code %d of another requester worked with the owner's binding: %v", i, err)
+			}
+		}
+	}
+	if _, err := e.verify("a@example.com", first, owner); err != nil {
 		t.Fatalf("someone else's requests killed the owner's code: %v", err)
 	}
-	for _, c := range later {
-		if c == first {
-			continue
-		}
-		if _, err := e.s.VerifyEmailCode(ctx, "a@example.com", c, "owner"); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+	for i, c := range theirs {
+		if _, err := e.verify("a@example.com", c, bind(fmt.Sprintf("attacker-%d", i))); !errors.Is(err, auth.ErrEmailCodeInvalid) {
 			t.Fatalf("a code outlived the sign-in that spent them all: %v", err)
 		}
 	}
 }
 
-func TestEmailCodeOnlyTheNewestFiveStayValid(t *testing.T) {
+// A resend by the same client keeps the earlier code valid: whichever of the
+// emails is opened first signs in.
+func TestEmailCodeAResendKeepsTheEarlierCodeValid(t *testing.T) {
 	e := signinSetup(t)
-	ctx := context.Background()
-	var codes []string
-	for i := 0; i < 6; i++ {
-		if err := e.s.RequestEmailCode(ctx, "a@example.com", fmt.Sprintf("src-%d", i)); err != nil {
-			t.Fatal(err)
-		}
-		codes = append(codes, e.mail.lastCode(t))
-		e.clock.advance(time.Second)
-	}
-	var live int
-	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT count(*) FROM email_login_code WHERE email = 'a@example.com' AND consumed_at IS NULL`).Scan(&live)
-	})
-	if live != 5 {
-		t.Fatalf("%d live codes, want 5", live)
-	}
-	for _, c := range codes[1:] {
-		if c == codes[0] {
-			t.Skip("two requests drew the same code")
-		}
-	}
-	if _, err := e.s.VerifyEmailCode(ctx, "a@example.com", codes[0], "src-0"); !errors.Is(err, auth.ErrEmailCodeInvalid) {
-		t.Fatalf("the sixth-newest code still works: %v", err)
-	}
-	if _, err := e.s.VerifyEmailCode(ctx, "a@example.com", codes[1], "src-1"); err != nil {
-		t.Fatalf("the fifth-newest code: %v", err)
+	e.requestCode(t, "a@example.com")
+	first := e.mail.lastCode(t)
+	e.clock.advance(31 * time.Second)
+	e.requestCode(t, "a@example.com")
+	if _, err := e.verify("a@example.com", first, owner); err != nil {
+		t.Fatalf("the first code died on a resend: %v", err)
 	}
 }
 
 func TestEmailCodeCodeForAnotherAddressDoesNotWork(t *testing.T) {
 	e := signinSetup(t)
 	e.requestCode(t, "a@example.com")
+	codeA := e.mail.lastCode(t)
 	e.requestCode(t, "b@example.com")
 	codeB := e.mail.lastCode(t)
-	if _, err := e.s.VerifyEmailCode(context.Background(), "a@example.com", codeB, "src1"); err != nil && !errors.Is(err, auth.ErrEmailCodeInvalid) {
-		t.Fatal(err)
-	} else if err == nil && codeB != "" {
-		// Only possible when both addresses drew the same six digits.
-		if e.mail.sent[0].Text == e.mail.sent[1].Text {
-			t.Skip("both addresses drew the same code")
-		}
-		t.Fatal("a code for another address signed this one in")
+	if codeA == codeB {
+		t.Skip("both addresses drew the same code")
+	}
+	if _, err := e.verify("a@example.com", codeB, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+		t.Fatalf("a code for another address err = %v", err)
 	}
 }
 
 func TestEmailCodeRateLimits(t *testing.T) {
-	ctx := context.Background()
 	t.Run("resend gap", func(t *testing.T) {
 		e := signinSetup(t)
 		e.requestCode(t, "a@example.com")
-		err := e.s.RequestEmailCode(ctx, "a@example.com", "src1")
+		err := e.request("a@example.com", owner, "src1")
 		var apiErr *service.Error
 		if !errors.As(err, &apiErr) || apiErr.Status != 429 || apiErr.RetryAfter != 30*time.Second {
 			t.Fatalf("immediate second request err = %v", err)
@@ -787,17 +742,17 @@ func TestEmailCodeRateLimits(t *testing.T) {
 			e.requestCode(t, "a@example.com")
 			e.clock.advance(31 * time.Second)
 		}
-		err := e.s.RequestEmailCode(ctx, "a@example.com", "src1")
+		err := e.request("a@example.com", owner, "src1")
 		var apiErr *service.Error
 		if !errors.As(err, &apiErr) || apiErr.Status != 429 {
 			t.Fatalf("4th request by one requester err = %v", err)
 		}
 		// Someone else asking for the same address is not stopped by it, and the
 		// requester can still ask for other addresses.
-		if err := e.s.RequestEmailCode(ctx, "a@example.com", "src2"); err != nil {
+		if err := e.request("a@example.com", owner, "src2"); err != nil {
 			t.Fatalf("the owner was limited by another requester: %v", err)
 		}
-		if err := e.s.RequestEmailCode(ctx, "other@example.com", "src1"); err != nil {
+		if err := e.request("other@example.com", owner, "src1"); err != nil {
 			t.Fatalf("another address was limited too: %v", err)
 		}
 		e.clock.advance(time.Hour)
@@ -806,12 +761,12 @@ func TestEmailCodeRateLimits(t *testing.T) {
 	t.Run("per address per hour", func(t *testing.T) {
 		e := signinSetup(t)
 		for i := 0; i < 10; i++ {
-			if err := e.s.RequestEmailCode(ctx, "a@example.com", fmt.Sprintf("s%d", i)); err != nil {
+			if err := e.request("a@example.com", owner, fmt.Sprintf("s%d", i)); err != nil {
 				t.Fatal(err)
 			}
 		}
 		var apiErr *service.Error
-		if err := e.s.RequestEmailCode(ctx, "a@example.com", "s99"); !errors.As(err, &apiErr) || apiErr.Status != 429 {
+		if err := e.request("a@example.com", owner, "s99"); !errors.As(err, &apiErr) || apiErr.Status != 429 {
 			t.Fatalf("11th request for one address err = %v", err)
 		}
 	})
@@ -819,61 +774,69 @@ func TestEmailCodeRateLimits(t *testing.T) {
 		e := signinSetup(t)
 		e.s.Config.Auth.EmailCodePerSourceHour = 3
 		for i := 0; i < 3; i++ {
-			if err := e.s.RequestEmailCode(ctx, fmt.Sprintf("u%d@example.com", i), "src1"); err != nil {
+			if err := e.request(fmt.Sprintf("u%d@example.com", i), owner, "src1"); err != nil {
 				t.Fatal(err)
 			}
 		}
-		err := e.s.RequestEmailCode(ctx, "u9@example.com", "src1")
+		err := e.request("u9@example.com", owner, "src1")
 		var apiErr *service.Error
 		if !errors.As(err, &apiErr) || apiErr.Status != 429 {
 			t.Fatalf("4th request from one source err = %v", err)
 		}
-		if err := e.s.RequestEmailCode(ctx, "u9@example.com", "src2"); err != nil {
+		if err := e.request("u9@example.com", owner, "src2"); err != nil {
 			t.Fatalf("a different source was limited: %v", err)
 		}
 	})
-	t.Run("unattributed callers share one source limit", func(t *testing.T) {
+	t.Run("unattributed callers have no source limit of their own", func(t *testing.T) {
 		e := signinSetup(t)
 		e.s.Config.Auth.EmailCodePerSourceHour = 3
-		for i := 0; i < 3; i++ {
-			if err := e.s.RequestEmailCode(ctx, fmt.Sprintf("u%d@example.com", i), ratelimit.UnattributedSource); err != nil {
+		e.s.Config.Auth.EmailCodeGlobalHour = 6
+		for i := 0; i < 6; i++ { // past the per-source figure: strangers do not share it
+			if err := e.request(fmt.Sprintf("u%d@example.com", i), owner, ratelimit.UnattributedSource); err != nil {
 				t.Fatalf("request %d: %v", i, err)
 			}
 		}
 		var apiErr *service.Error
-		if err := e.s.RequestEmailCode(ctx, "u9@example.com", ratelimit.UnattributedSource); !errors.As(err, &apiErr) || apiErr.Status != 429 {
-			t.Fatalf("unattributed callers escaped the source limit: %v", err)
+		if err := e.request("u9@example.com", owner, ratelimit.UnattributedSource); !errors.As(err, &apiErr) || apiErr.Status != 429 {
+			t.Fatalf("the overall limit did not apply to unattributed callers: %v", err)
 		}
 	})
 	t.Run("overall per hour", func(t *testing.T) {
 		e := signinSetup(t)
 		e.s.Config.Auth.EmailCodeGlobalHour = 2
 		for i := 0; i < 2; i++ {
-			if err := e.s.RequestEmailCode(ctx, fmt.Sprintf("u%d@example.com", i), fmt.Sprintf("s%d", i)); err != nil {
+			if err := e.request(fmt.Sprintf("u%d@example.com", i), owner, fmt.Sprintf("s%d", i)); err != nil {
 				t.Fatal(err)
 			}
 		}
 		var apiErr *service.Error
-		if err := e.s.RequestEmailCode(ctx, "u9@example.com", "s9"); !errors.As(err, &apiErr) || apiErr.Status != 429 {
+		if err := e.request("u9@example.com", owner, "s9"); !errors.As(err, &apiErr) || apiErr.Status != 429 {
 			t.Fatalf("overall limit err = %v", err)
 		}
 	})
 }
 
-func TestEmailCodeRejectsBadAddresses(t *testing.T) {
+func TestEmailCodeRejectsBadAddressesAndBindings(t *testing.T) {
 	e := signinSetup(t)
 	for _, bad := range []string{"", "nope", "a@b", "Ada <a@example.com>", "a@example.com\r\nBcc: x@y.z"} {
-		err := e.s.RequestEmailCode(context.Background(), bad, "src1")
+		err := e.request(bad, owner, "src1")
 		var apiErr *service.Error
 		if !errors.As(err, &apiErr) || apiErr.Status != 422 {
 			t.Errorf("%q: err = %v", bad, err)
 		}
 	}
+	for _, bad := range []string{"", "short", owner + "x", strings.Repeat("=", 43), strings.Repeat("é", 22)} {
+		err := e.request("a@example.com", bad, "src1")
+		var apiErr *service.Error
+		if !errors.As(err, &apiErr) || apiErr.Status != 400 || apiErr.Code != "invalid_binding" {
+			t.Errorf("binding %q: err = %v", bad, err)
+		}
+	}
 	if e.mail.count() != 0 {
-		t.Fatal("a bad address was mailed")
+		t.Fatal("a bad request was mailed")
 	}
 	for _, bad := range []string{"12345", "1234567", "abcdef", ""} {
-		if _, err := e.s.VerifyEmailCode(context.Background(), "a@example.com", bad, "src1"); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+		if _, err := e.verify("a@example.com", bad, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
 			t.Errorf("code %q err = %v", bad, err)
 		}
 	}
@@ -882,7 +845,7 @@ func TestEmailCodeRejectsBadAddresses(t *testing.T) {
 func TestEmailCodeSendFailureLeavesNoUsableCode(t *testing.T) {
 	e := signinSetup(t)
 	e.mail.err = errors.New("brevo down")
-	err := e.s.RequestEmailCode(context.Background(), "a@example.com", "src1")
+	err := e.request("a@example.com", owner, "src1")
 	var apiErr *service.Error
 	if !errors.As(err, &apiErr) || apiErr.Status != 503 || apiErr.Code != "email_unavailable" {
 		t.Fatalf("err = %v", err)
@@ -902,7 +865,7 @@ func TestEmailCodeSendFailureLeavesNoUsableCode(t *testing.T) {
 func TestEmailCodeWithNoMailerIsUnavailable(t *testing.T) {
 	e := signinSetup(t)
 	e.s.Mailer = nil
-	err := e.s.RequestEmailCode(context.Background(), "a@example.com", "src1")
+	err := e.request("a@example.com", owner, "src1")
 	var apiErr *service.Error
 	if !errors.As(err, &apiErr) || apiErr.Status != 503 {
 		t.Fatalf("err = %v", err)
@@ -920,7 +883,7 @@ func TestEmailCodeConcurrentVerificationSignsInOnce(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := e.s.VerifyEmailCode(context.Background(), "a@example.com", code, "src1"); err == nil {
+			if _, err := e.verify("a@example.com", code, owner); err == nil {
 				mu.Lock()
 				wins++
 				mu.Unlock()
@@ -943,7 +906,7 @@ func TestEmailCodeSuspendedAccountCannotSignIn(t *testing.T) {
 		_, err := tx.Exec(ctx, `UPDATE account SET suspended_at = now() WHERE id = $1`, id)
 		return err
 	})
-	if _, err := e.s.VerifyEmailCode(ctx, "a@example.com", code, "src1"); !errors.Is(err, auth.ErrAccountDisabled) {
+	if _, err := e.verify("a@example.com", code, owner); !errors.Is(err, auth.ErrAccountDisabled) {
 		t.Fatalf("suspended account err = %v", err)
 	}
 }
@@ -966,14 +929,14 @@ func TestEmailCodeRequestIsTheSameForEveryAccountState(t *testing.T) {
 	}
 	for _, addr := range []string{"nobody@example.com", "active@example.com", "suspended@example.com", "deleting@example.com"} {
 		before := e.mail.count()
-		if err := e.s.RequestEmailCode(ctx, addr, "src-"+addr); err != nil {
+		if err := e.request(addr, owner, "src-"+addr); err != nil {
 			t.Fatalf("%s: first request err = %v", addr, err)
 		}
 		if e.mail.count() != before+1 {
 			t.Fatalf("%s: no code was mailed", addr)
 		}
 		var apiErr *service.Error
-		if err := e.s.RequestEmailCode(ctx, addr, "src-"+addr); !errors.As(err, &apiErr) || apiErr.Status != 429 || apiErr.RetryAfter != 30*time.Second {
+		if err := e.request(addr, owner, "src-"+addr); !errors.As(err, &apiErr) || apiErr.Status != 429 || apiErr.RetryAfter != 30*time.Second {
 			t.Fatalf("%s: immediate re-request err = %v, want the same 429 as every address", addr, err)
 		}
 	}
@@ -1012,10 +975,10 @@ func TestSigningInDuringTheGraceCancelsDeletion(t *testing.T) {
 			return e.s.SignInApple(ctx, e.appleIdentity(t, appletest.User{Sub: "a-9", Email: "gone@example.com"}, ""))
 		},
 		"email code": func(e *signinEnv) (string, error) {
-			if err := e.s.RequestEmailCode(ctx, "gone@example.com", "src-owner"); err != nil {
+			if err := e.request("gone@example.com", owner, "src-owner"); err != nil {
 				return "", err
 			}
-			token, err := e.s.VerifyEmailCode(ctx, "gone@example.com", e.mail.lastCode(t), "src-owner")
+			token, err := e.verify("gone@example.com", e.mail.lastCode(t), owner)
 			if err != nil {
 				return "", err
 			}

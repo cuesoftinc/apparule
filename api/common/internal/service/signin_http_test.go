@@ -291,22 +291,31 @@ func TestAppleCallbackOverHTTPRefusals(t *testing.T) {
 
 func TestEmailCodeSignInEndToEndOverHTTP(t *testing.T) {
 	h := httpSetup(t)
-	resp, body := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/code", `{"email":"Grace@Example.com"}`, "Origin", h.srv.URL)
+	resp, body := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/code", `{"email":"Grace@Example.com","binding":"`+owner+`"}`, "Origin", h.srv.URL)
 	if resp.StatusCode != http.StatusAccepted || !strings.Contains(body, `"expires_in":600`) {
 		t.Fatalf("request = %d: %s", resp.StatusCode, body)
 	}
-	if again, _ := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/code", `{"email":"grace@example.com"}`); again.StatusCode != http.StatusTooManyRequests || again.Header.Get("Retry-After") != "30" {
+	if again, _ := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/code", `{"email":"grace@example.com","binding":"`+owner+`"}`); again.StatusCode != http.StatusTooManyRequests || again.Header.Get("Retry-After") != "30" {
 		t.Fatalf("immediate repeat = %d retry-after %q", again.StatusCode, again.Header.Get("Retry-After"))
 	}
 	code := h.mail.lastCode(t)
 
-	if bad, _ := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/verify", `{"email":"grace@example.com","code":"abcdef"}`); bad.StatusCode != http.StatusUnauthorized {
+	if bad, _ := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/verify", `{"email":"grace@example.com","code":"abcdef","binding":"`+owner+`"}`); bad.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("malformed code = %d", bad.StatusCode)
 	}
-	if foreign, _ := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/verify", `{"email":"grace@example.com","code":"`+code+`"}`, "Origin", "https://evil.example.com"); foreign.StatusCode != http.StatusForbidden {
+	if foreign, _ := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/verify", `{"email":"grace@example.com","code":"`+code+`","binding":"`+owner+`"}`, "Origin", "https://evil.example.com"); foreign.StatusCode != http.StatusForbidden {
 		t.Fatalf("foreign origin = %d", foreign.StatusCode)
 	}
-	resp, body = h.postJSON(t, h.srv.URL+"/api/v1/auth/email/verify", `{"email":"grace@example.com","code":"`+code+`"}`, "Origin", h.srv.URL)
+	if other, _ := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/verify", `{"email":"grace@example.com","code":"`+code+`","binding":"`+bind("someone-else")+`"}`); other.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("right code with another binding = %d", other.StatusCode)
+	}
+	if none, _ := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/verify", `{"email":"grace@example.com","code":"`+code+`"}`); none.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("right code with no binding = %d", none.StatusCode)
+	}
+	if noBinding, _ := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/code", `{"email":"x@example.com"}`); noBinding.StatusCode != http.StatusBadRequest {
+		t.Fatalf("request with no binding = %d", noBinding.StatusCode)
+	}
+	resp, body = h.postJSON(t, h.srv.URL+"/api/v1/auth/email/verify", `{"email":"grace@example.com","code":"`+code+`","binding":"`+owner+`"}`, "Origin", h.srv.URL)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("verify = %d: %s", resp.StatusCode, body)
 	}
@@ -326,7 +335,7 @@ func TestEmailCodeSignInEndToEndOverHTTP(t *testing.T) {
 	if me := h.me(t, session.AccessToken); me["email"] != "grace@example.com" {
 		t.Fatalf("me = %v", me)
 	}
-	if replay, _ := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/verify", `{"email":"grace@example.com","code":"`+code+`"}`); replay.StatusCode != http.StatusUnauthorized {
+	if replay, _ := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/verify", `{"email":"grace@example.com","code":"`+code+`","binding":"`+owner+`"}`); replay.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("replayed code = %d", replay.StatusCode)
 	}
 }

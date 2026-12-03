@@ -33,6 +33,33 @@ func HashEmailCode(secret, email, code string) string {
 	return hex.EncodeToString(m.Sum(nil))
 }
 
+// emailBindingLength is a client's binding: 32 random bytes as unpadded base64url.
+const emailBindingLength = 43
+
+// ValidEmailBinding reports the shape of a client binding. A binding is a secret
+// the client makes and keeps for the code it asked for; nobody without it can
+// try that code.
+func ValidEmailBinding(b string) bool {
+	if len(b) != emailBindingLength {
+		return false
+	}
+	for i := 0; i < len(b); i++ {
+		c := b[i]
+		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+// HashEmailBinding is how a binding is stored: keyed by the server secret and
+// bound to the address, so a copy of the table yields neither.
+func HashEmailBinding(secret, email, binding string) string {
+	m := hmac.New(sha256.New, []byte(secret))
+	m.Write([]byte("email-binding\x00" + NormalizeEmail(email) + "\x00" + binding))
+	return hex.EncodeToString(m.Sum(nil))
+}
+
 // EmailCodeMatches compares a submitted code against a stored hash.
 func EmailCodeMatches(secret, email, code, storedHash string) bool {
 	return hmac.Equal([]byte(HashEmailCode(secret, email, code)), []byte(storedHash))

@@ -27,9 +27,10 @@ type fakeAuthService struct {
 	appleErr      error
 	codeRequests  []string
 	codeSource    string
+	codeBinding   string
 	codeErr       error
 	verifyErr     error
-	verifySource  string
+	verifyBinding string
 	dropped       []string
 }
 
@@ -41,14 +42,14 @@ func (f *fakeAuthService) SignInApple(_ context.Context, id *auth.AppleIdentity)
 	return uuid.NewString(), nil
 }
 
-func (f *fakeAuthService) RequestEmailCode(_ context.Context, email, source string) error {
+func (f *fakeAuthService) RequestEmailCode(_ context.Context, email, binding, source string) error {
 	f.codeRequests = append(f.codeRequests, email)
-	f.codeSource = source
+	f.codeBinding, f.codeSource = binding, source
 	return f.codeErr
 }
 
-func (f *fakeAuthService) VerifyEmailCode(_ context.Context, _, _, source string) (string, error) {
-	f.verifySource = source
+func (f *fakeAuthService) VerifyEmailCode(_ context.Context, _, _, binding string) (string, error) {
+	f.verifyBinding = binding
 	if f.verifyErr != nil {
 		return "", f.verifyErr
 	}
