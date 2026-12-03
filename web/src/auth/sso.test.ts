@@ -19,6 +19,7 @@ import {
   clearSsoClientState,
   exchangeSsoSelectedChannel,
   selectSsoExchangeChannel,
+  startAppleSso,
   startGoogleSso,
 } from "./sso";
 
@@ -60,6 +61,16 @@ describe("Google SSO browser flow", () => {
       .replace(/\//g, "_")
       .replace(/=+$/, "");
     expect(url.searchParams.get("cv")).toBe(expected);
+    vi.unstubAllGlobals();
+  });
+
+  it("starts the Apple flow the same way, with its own path", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    await startAppleSso();
+    const url = new URL(assign.mock.calls[0][0], "http://web.local");
+    expect(url.pathname).toBe("/api/v1/auth/sso/apple");
+    expect(url.searchParams.get("cv")).toMatch(/^[A-Za-z0-9_-]{43}$/);
     vi.unstubAllGlobals();
   });
 

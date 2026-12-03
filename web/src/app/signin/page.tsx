@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import { SignInGate } from "@/auth/SignInGate";
 import { getOAuthRedirectErrorMessage } from "@/auth/oauth-errors";
+import { AppleAuthButton } from "@/components/ui/AppleAuthButton";
+import { EmailCodeForm } from "@/components/ui/EmailCodeForm";
 import { GoogleAuthButton } from "@/components/ui/GoogleAuthButton";
 
-// Single auth screen per flows/auth.md §5 — Google CTA + legal links only
-// (X-1: no username/password anywhere, product-wide). SignInGate is the
+// Single auth screen per flows/auth.md §5 — Google, Apple and an emailed code,
+// plus legal links (X-1: no username/password anywhere, product-wide). SignInGate is the
 // flows/auth.md §2 reverse guard: a signed-in visitor is replaced to
 // /dashboard and never sees this screen.
 export const metadata: Metadata = {
   title: "Sign in — Apparule",
-  description: "Sign in to Apparule with Google",
+  description: "Sign in to Apparule with Google, Apple or an emailed code",
 };
 
 export default async function SignInPage({
@@ -47,7 +49,21 @@ export default async function SignInPage({
             </p>
           ) : null}
 
-          <GoogleAuthButton />
+          <div className="flex flex-col items-stretch gap-3">
+            <GoogleAuthButton />
+            <AppleAuthButton />
+          </div>
+
+          <div
+            role="separator"
+            className="flex items-center gap-3 text-micro text-text-2"
+          >
+            <span className="h-px flex-1 bg-border" />
+            or
+            <span className="h-px flex-1 bg-border" />
+          </div>
+
+          <EmailCodeForm />
 
           {/* Inline links in a text block carry a persistent underline —
             color alone can't distinguish them (WCAG 1.4.1; axe

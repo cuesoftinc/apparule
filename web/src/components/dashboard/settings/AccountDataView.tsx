@@ -9,6 +9,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSettings } from "@/controllers/use-settings";
+import { ApiError } from "@/lib/api";
 import { AppBar } from "@/components/ui/AppBar";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -16,6 +17,20 @@ import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToasts } from "../toast-context";
+
+// The API refuses a deletion while orders are open, and while Apple cannot be
+// told to disconnect the Apple ID; both say what to do next.
+function deletionFailure(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === "account_has_active_orders") {
+      return "Finish or cancel your open orders first";
+    }
+    if (error.code === "apple_revoke_failed") {
+      return "Couldn't reach Apple to disconnect your Apple ID — try again";
+    }
+  }
+  return "Couldn't request deletion";
+}
 
 export function AccountDataView() {
   const settings = useSettings();
@@ -48,8 +63,8 @@ export function AccountDataView() {
       await settings.requestDeletion();
       closeConfirm(false);
       showToast({ kind: "neutral", message: "Deletion requested" });
-    } catch {
-      showToast({ kind: "error", message: "Couldn't request deletion" });
+    } catch (error) {
+      showToast({ kind: "error", message: deletionFailure(error) });
     }
   };
 

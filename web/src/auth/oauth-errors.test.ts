@@ -21,6 +21,18 @@ describe("oauth redirect messages", () => {
     );
   });
 
+  it("names the Apple and deleted-account failures", () => {
+    expect(
+      getOAuthRedirectErrorMessage(params("error=account_deleting")),
+    ).toMatch(/being deleted/);
+    expect(
+      getOAuthRedirectErrorMessage(params("error=account_conflict")),
+    ).toMatch(/already linked/);
+    expect(
+      getOAuthRedirectErrorMessage(params("error=apple_no_email")),
+    ).toMatch(/email code/);
+  });
+
   it("returns null when there is no error", () => {
     expect(getOAuthRedirectErrorMessage(params(""))).toBeNull();
   });

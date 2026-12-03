@@ -1,7 +1,7 @@
 // Auth provider abstraction (web-standard TEST_MODE rule): the app talks to
 // this interface only: TestModeAuthProvider under TEST_MODE,
-// SsoAuthProvider against the real backend, X-1 Google-only either way
-// (flows/auth.md: exactly one auth CTA).
+// SsoAuthProvider against the real backend. Sign-in is Google, Apple or an
+// emailed one-time code (flows/auth.md); never a password.
 import type { Account } from "@/models";
 
 export interface AuthSession {
@@ -13,14 +13,40 @@ export type SignInResult =
   | {
       ok: false;
       /** snake_case, mirrors the error-code style of the API taxonomy. */
-      code: "sso_unavailable" | "redirecting" | "network_failed";
+      code:
+        | "sso_unavailable"
+        | "redirecting"
+        | "network_failed"
+        | "code_invalid"
+        | "account_deleting"
+        | "account_disabled"
+        | "rate_limited";
+      message: string;
+    };
+
+export type EmailCodeRequestResult =
+  | {
+      ok: true;
+      /** Seconds the code stays valid. */
+      expiresIn: number;
+      /** Seconds before another code can be requested. */
+      resendAfter: number;
+    }
+  | {
+      ok: false;
+      code: "invalid_email" | "rate_limited" | "network_failed";
       message: string;
     };
 
 export interface AuthProviderAdapter {
   readonly name: "test-mode" | "sso";
-  /** X-1: Google is the only sign-in method, product-wide. */
   signInWithGoogle(): Promise<SignInResult>;
+  /** Hands the browser to the API's Apple flow, like Google. */
+  signInWithApple(): Promise<SignInResult>;
+  /** Emails a six-digit code; the answer is the same for any address. */
+  requestEmailCode(email: string): Promise<EmailCodeRequestResult>;
+  /** Redeems the emailed code for a session. */
+  verifyEmailCode(email: string, code: string): Promise<SignInResult>;
   /** Finish a redirect sign-in with the bearer from the handoff exchange. */
   completeSignIn?(token: string): Promise<SignInResult>;
   signOut(): Promise<void>;

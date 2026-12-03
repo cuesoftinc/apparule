@@ -5,7 +5,7 @@ import { ApiError } from "@/lib/api";
 const OAUTH_ERROR_MESSAGES = new Map<string, string>([
   [
     "access_denied",
-    "Google sign-in was cancelled. You can try again when you are ready.",
+    "Sign-in was cancelled. You can try again when you are ready.",
   ],
   ["missing_state", "Your sign-in session expired. Please try again."],
   [
@@ -13,27 +13,32 @@ const OAUTH_ERROR_MESSAGES = new Map<string, string>([
     "Your sign-in session could not be verified. Please try again.",
   ],
   ["expired_state", "Your sign-in session expired. Please try again."],
-  ["missing_code", "Google did not complete sign-in. Please try again."],
-  [
-    "sso_failed",
-    "Google sign-in is temporarily unavailable. Please try again.",
-  ],
-  [
-    "server_error",
-    "Google sign-in is temporarily unavailable. Please try again.",
-  ],
+  ["missing_code", "Sign-in was not completed. Please try again."],
+  ["sso_failed", "Sign-in is temporarily unavailable. Please try again."],
+  ["server_error", "Sign-in is temporarily unavailable. Please try again."],
   [
     "temporarily_unavailable",
-    "Google sign-in is temporarily unavailable. Please try again.",
+    "Sign-in is temporarily unavailable. Please try again.",
   ],
   [
     "account_disabled",
     "This account has been disabled. Contact support if this is unexpected.",
   ],
+  [
+    "account_deleting",
+    "This account is being deleted, so it cannot sign in. Contact support if this is unexpected.",
+  ],
+  [
+    "account_conflict",
+    "This Apple ID is already linked to a different Apparule account. Contact support to merge them.",
+  ],
+  [
+    "apple_no_email",
+    "Apple did not share a verified email address. Use the email code instead, or allow email sharing for Apparule in your Apple ID settings.",
+  ],
 ]);
 
-const DEFAULT_OAUTH_ERROR =
-  "Google sign-in could not be completed. Please try again.";
+const DEFAULT_OAUTH_ERROR = "Sign-in could not be completed. Please try again.";
 
 export function getOAuthRedirectErrorMessage(
   searchParams: URLSearchParams,
@@ -52,7 +57,7 @@ export function getSsoCompletionErrorMessage(error: unknown): string {
       return "Your sign-in session expired or was already used. Please try again.";
     }
     if (error.status >= 500) {
-      return "Google sign-in is temporarily unavailable. Please try again.";
+      return "Sign-in is temporarily unavailable. Please try again.";
     }
   }
   if (error instanceof TypeError) {

@@ -2,7 +2,7 @@
 
 // Auth controller — owns auth state; views render from it (MVC rule).
 // Provider selection: TEST_MODE → TestModeAuthProvider; otherwise the
-// SsoAuthProvider (X-1 Google-only, through the API's own SSO flow).
+// SsoAuthProvider (Google, Apple or an emailed code, through the API's own flows).
 import {
   createContext,
   useCallback,
@@ -14,7 +14,11 @@ import {
 } from "react";
 import { env } from "@/config/env";
 import type { Account } from "@/models";
-import type { AuthProviderAdapter, SignInResult } from "./types";
+import type {
+  AuthProviderAdapter,
+  EmailCodeRequestResult,
+  SignInResult,
+} from "./types";
 import { TestModeAuthProvider } from "./test-mode-provider";
 import { SsoAuthProvider } from "./sso-provider";
 
@@ -25,6 +29,9 @@ interface AuthContextValue {
   account: Account | null;
   providerName: AuthProviderAdapter["name"];
   signInWithGoogle: () => Promise<SignInResult>;
+  signInWithApple: () => Promise<SignInResult>;
+  requestEmailCode: (email: string) => Promise<EmailCodeRequestResult>;
+  verifyEmailCode: (email: string, code: string) => Promise<SignInResult>;
   /** Finish a redirect sign-in with the token from the handoff exchange. */
   completeSignIn: (token: string) => Promise<SignInResult>;
   signOut: () => Promise<void>;
@@ -79,6 +86,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return result;
   }, [provider]);
 
+  const signInWithApple = useCallback(async (): Promise<SignInResult> => {
+    const result = await provider.signInWithApple();
+    if (result.ok) {
+      setAccount(result.session.account);
+      setStatus("signed_in");
+    }
+    return result;
+  }, [provider]);
+
+  const requestEmailCode = useCallback(
+    (email: string) => provider.requestEmailCode(email),
+    [provider],
+  );
+
+  const verifyEmailCode = useCallback(
+    async (email: string, code: string): Promise<SignInResult> => {
+      const result = await provider.verifyEmailCode(email, code);
+      if (result.ok) {
+        setAccount(result.session.account);
+        setStatus("signed_in");
+      }
+      return result;
+    },
+    [provider],
+  );
+
   const completeSignIn = useCallback(
     async (token: string): Promise<SignInResult> => {
       if (!provider.completeSignIn) {
@@ -115,6 +148,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       account,
       providerName: provider.name,
       signInWithGoogle,
+      signInWithApple,
+      requestEmailCode,
+      verifyEmailCode,
       completeSignIn,
       signOut,
       refreshAccount,
@@ -124,6 +160,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       account,
       provider.name,
       signInWithGoogle,
+      signInWithApple,
+      requestEmailCode,
+      verifyEmailCode,
       completeSignIn,
       signOut,
       refreshAccount,
