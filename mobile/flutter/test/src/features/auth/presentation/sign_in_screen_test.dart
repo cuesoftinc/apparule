@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/ui/google_auth_button.dart';
+import 'package:apparule/src/core/ui/provider_auth_button.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/domain/auth_exception.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
@@ -12,7 +13,7 @@ import '../../../../helpers/throwing_auth_repository.dart';
 void main() {
   group('SignInScreen (C1)', () {
     testWidgets(
-      'renders wordmark, tagline, exactly one auth CTA, and legal links',
+      'renders wordmark, tagline, the provider CTAs, and legal links',
       (tester) async {
         await tester.pumpApp(const SignInScreen());
 
@@ -21,9 +22,11 @@ void main() {
           find.text('Precision measurement meets social fashion'),
           findsOneWidget,
         );
-        // X-1: exactly one auth CTA, and it is the Google one.
+        // One Google CTA, and Apple only where it is offered (iOS, web).
         expect(find.byType(GoogleAuthButton), findsOneWidget);
         expect(find.text('Continue with Google'), findsOneWidget);
+        expect(find.byType(AppleAuthButton), findsNothing);
+        expect(find.text('Continue with Email'), findsOneWidget);
         // Legal-link canon: both policies, inline in the footer.
         expect(
           find.textContaining(
@@ -40,8 +43,12 @@ void main() {
           find.textContaining('Privacy Policy', findRichText: true),
           findsOneWidget,
         );
-        // Nothing from the retired password world (flows/auth.md §5).
-        expect(find.byType(TextField), findsNothing);
+        // Nothing from the retired password world (flows/auth.md §5): the
+        // only field is the email address, and nothing hides its text.
+        expect(
+          find.byWidgetPredicate((w) => w is TextField && w.obscureText),
+          findsNothing,
+        );
       },
     );
 
@@ -118,6 +125,101 @@ void main() {
         find.text('Something went wrong signing you in. Try again.'),
         findsNothing,
       );
+    });
+  });
+
+  group('SignInScreen Apple and emailed code', () {
+    testWidgets('shows the Apple CTA when offered and it signs in', (
+      tester,
+    ) async {
+      final repository = AuthRepositoryFake();
+      await tester.pumpApp(
+        const SignInScreen(showApple: true),
+        authRepository: repository,
+      );
+      expect(find.byType(AppleAuthButton), findsOneWidget);
+      await tester.tap(find.text('Continue with Apple'));
+      await tester.pump();
+      expect(
+        await repository.restoreSession(),
+        AuthRepositoryFake.seedSession,
+      );
+    });
+
+    testWidgets('an Apple account being deleted gets its notice', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        const SignInScreen(showApple: true),
+        authRepository: ThrowingAuthRepository(
+          const AuthException(AuthErrorCode.accountDeleting),
+        ),
+      );
+      await tester.tap(find.text('Continue with Apple'));
+      await tester.pump();
+      expect(
+        find.textContaining('This account is being deleted'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a malformed address is refused before any request', (
+      tester,
+    ) async {
+      await tester.pumpApp(const SignInScreen());
+      await tester.enterText(find.byType(TextField), 'nope');
+      await tester.tap(find.text('Continue with Email'));
+      await tester.pump();
+      expect(find.text('Enter a valid email address.'), findsOneWidget);
+    });
+
+    testWidgets('the code step signs in on the known code', (tester) async {
+      final repository = AuthRepositoryFake();
+      await tester.pumpApp(const SignInScreen(), authRepository: repository);
+
+      await tester.enterText(find.byType(TextField), 'grace@example.com');
+      await tester.tap(find.text('Continue with Email'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('We sent a six-digit code to grace@example.com.'),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byType(TextField), '12ab');
+      await tester.tap(find.text('Sign In'));
+      await tester.pump();
+      expect(
+        find.text('Enter the six-digit code from the email.'),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byType(TextField), '000000');
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('That code is wrong or has expired. Request a new one.'),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+      expect(
+        await repository.restoreSession(),
+        AuthRepositoryFake.seedSession,
+      );
+    });
+
+    testWidgets('use a different email goes back to the address', (
+      tester,
+    ) async {
+      await tester.pumpApp(const SignInScreen());
+      await tester.enterText(find.byType(TextField), 'grace@example.com');
+      await tester.tap(find.text('Continue with Email'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use a Different Email'));
+      await tester.pump();
+      expect(find.text('Continue with Email'), findsOneWidget);
     });
   });
 

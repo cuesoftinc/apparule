@@ -44,11 +44,19 @@ class _AccountDataScreenState extends ConsumerState<AccountDataScreen> {
   Future<void> _armDelete() async {
     final confirmed = await showDeleteAccountSheet(context, onExport: _export);
     if (confirmed && mounted) {
-      await ref.read(settingsViewModelProvider.notifier).requestDeletion();
+      final l10n = context.l10n;
+      String message;
+      try {
+        await ref.read(settingsViewModelProvider.notifier).requestDeletion();
+        message = l10n.accountDataDeletionRequested;
+      } on Object {
+        // The API refuses while orders are open or Apple cannot be reached.
+        message = l10n.accountDataDeletionFailed;
+      }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.accountDataDeletionRequested)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
       }
     }
   }
