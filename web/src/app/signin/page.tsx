@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SignInGate } from "@/auth/SignInGate";
-import { getOAuthRedirectErrorMessage } from "@/auth/oauth-errors";
+import { SignInFailureNotice } from "@/auth/SignInFailureNotice";
 import { AppleAuthButton } from "@/components/ui/AppleAuthButton";
 import { EmailCodeForm } from "@/components/ui/EmailCodeForm";
 import { GoogleAuthButton } from "@/components/ui/GoogleAuthButton";
@@ -25,7 +25,7 @@ export default async function SignInPage({
     const value = query[key];
     if (typeof value === "string") params.set(key, value);
   }
-  const failure = getOAuthRedirectErrorMessage(params);
+  const failureQuery = params.toString();
   return (
     <main
       id="main"
@@ -43,11 +43,7 @@ export default async function SignInPage({
             </p>
           </header>
 
-          {failure ? (
-            <p role="alert" className="text-center text-caption text-text-2">
-              {failure}
-            </p>
-          ) : null}
+          <SignInFailureNotice query={failureQuery} />
 
           <div className="flex flex-col items-stretch gap-3">
             <GoogleAuthButton />

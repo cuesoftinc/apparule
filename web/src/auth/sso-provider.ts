@@ -79,13 +79,6 @@ export class SsoAuthProvider implements AuthProviderAdapter {
       return this.completeSignIn(await postEmailVerify(email, code));
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.code === "account_deleting") {
-          return {
-            ok: false,
-            code: "account_deleting",
-            message: error.message,
-          };
-        }
         if (error.code === "account_disabled") {
           return {
             ok: false,

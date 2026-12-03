@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/api";
 import {
   getOAuthRedirectErrorMessage,
   getSsoCompletionErrorMessage,
+  getSsoRestartErrorMessage,
 } from "./oauth-errors";
 import { readCallbackContract } from "./callback-contract";
 
@@ -21,16 +22,36 @@ describe("oauth redirect messages", () => {
     );
   });
 
-  it("names the Apple and deleted-account failures", () => {
+  it("names the provider the tab started, Google by default", () => {
+    expect(getOAuthRedirectErrorMessage(params("error=access_denied"))).toBe(
+      "Google sign-in was cancelled. You can try again when you are ready.",
+    );
     expect(
-      getOAuthRedirectErrorMessage(params("error=account_deleting")),
-    ).toMatch(/being deleted/);
+      getOAuthRedirectErrorMessage(params("error=sso_failed"), "apple"),
+    ).toBe("Apple sign-in is temporarily unavailable. Please try again.");
+    expect(getOAuthRedirectErrorMessage(params("error=weird"), "apple")).toBe(
+      "Apple sign-in could not be completed. Please try again.",
+    );
     expect(
-      getOAuthRedirectErrorMessage(params("error=account_conflict")),
+      getOAuthRedirectErrorMessage(params("error=account_conflict"), "apple"),
     ).toMatch(/already linked/);
-    expect(
-      getOAuthRedirectErrorMessage(params("error=apple_no_email")),
-    ).toMatch(/email code/);
+  });
+
+  it("drops codes the API no longer sends", () => {
+    for (const code of ["account_deleting", "apple_no_email"]) {
+      expect(getOAuthRedirectErrorMessage(params(`error=${code}`))).toBe(
+        "Google sign-in could not be completed. Please try again.",
+      );
+    }
+  });
+
+  it("names the provider when a restart fails", () => {
+    expect(getSsoRestartErrorMessage("google")).toBe(
+      "Google sign-in could not restart. Please try again.",
+    );
+    expect(getSsoRestartErrorMessage("apple")).toBe(
+      "Apple sign-in could not restart. Please try again.",
+    );
   });
 
   it("returns null when there is no error", () => {
@@ -52,6 +73,9 @@ describe("exchange failure messages", () => {
     expect(getSsoCompletionErrorMessage(new Error("x"))).toMatch(
       /could not be completed/,
     );
+    expect(
+      getSsoCompletionErrorMessage(new ApiError("internal", "x", 500), "apple"),
+    ).toBe("Apple sign-in is temporarily unavailable. Please try again.");
   });
 });
 

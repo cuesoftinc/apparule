@@ -11,6 +11,7 @@ const EXCHANGE_RETRY_DELAYS_MS = [0, 1_000, 3_000, 7_000];
 
 interface StoredVerifier {
   version: 1;
+  provider: SsoProvider;
   verifier: string;
   owner: string;
   createdAt: number;
@@ -52,14 +53,15 @@ export function startAppleSso(): Promise<void> {
   return startSso("apple");
 }
 
-async function startSso(provider: SsoProvider): Promise<void> {
+/** Commit a verifier for this tab, then send the browser to the given provider's flow. */
+export async function startSso(provider: SsoProvider): Promise<void> {
   if (startInFlight) return;
   if (!clearSsoClientState()) {
     throw new Error("SSO browser state is unavailable.");
   }
   startInFlight = true;
   try {
-    const challenge = await commitVerifierChallenge();
+    const challenge = await commitVerifierChallenge(provider);
     const params = new URLSearchParams({ cv: challenge });
     navigateBrowser(`/api/v1/auth/sso/${provider}?${params.toString()}`);
   } catch (error) {
@@ -68,11 +70,12 @@ async function startSso(provider: SsoProvider): Promise<void> {
   }
 }
 
-async function commitVerifierChallenge(): Promise<string> {
+async function commitVerifierChallenge(provider: SsoProvider): Promise<string> {
   const createdAt = Date.now();
   const verifier = base64UrlEncode(crypto.getRandomValues(new Uint8Array(32)));
   const record: StoredVerifier = {
     version: 1,
+    provider,
     verifier,
     owner: window.location.origin,
     createdAt,
@@ -139,6 +142,19 @@ async function requestExchange(
     );
   }
   return token;
+}
+
+/** The provider this tab last started, read before the SSO state is cleared; Google when none is recorded. */
+export function readSsoProvider(): SsoProvider {
+  try {
+    const value = window.sessionStorage.getItem(VERIFIER_KEY);
+    if (!value) return "google";
+    const record = JSON.parse(value) as Partial<StoredVerifier>;
+    if (record.owner !== window.location.origin) return "google";
+    return record.provider === "apple" ? "apple" : "google";
+  } catch {
+    return "google";
+  }
 }
 
 function readStoredVerifier(): string | null {

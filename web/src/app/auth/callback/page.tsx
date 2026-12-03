@@ -9,12 +9,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { readCallbackContract } from "@/auth/callback-contract";
-import { getSsoCompletionErrorMessage } from "@/auth/oauth-errors";
+import {
+  getSsoCompletionErrorMessage,
+  getSsoRestartErrorMessage,
+} from "@/auth/oauth-errors";
 import {
   clearSsoClientState,
   exchangeSsoSelectedChannel,
+  readSsoProvider,
   selectSsoExchangeChannel,
+  startSso,
   type SsoExchangeChannel,
+  type SsoProvider,
 } from "@/auth/sso";
 import { ApiError } from "@/lib/api";
 import { Spinner } from "@/components/ui/Spinner";
@@ -33,6 +39,7 @@ export default function AuthCallbackPage() {
   const { completeSignIn } = useAuth();
   const startedRef = useRef(false);
   const recoveryRef = useRef<Recovery>({ kind: "restart" });
+  const providerRef = useRef<SsoProvider>("google");
   const [error, setError] = useState<string | null>(null);
   const [retryLabel, setRetryLabel] = useState("Start sign-in again");
 
@@ -65,7 +72,7 @@ export default function AuthCallbackPage() {
           (reason instanceof ApiError && reason.status >= 500) ||
           reason instanceof TypeError;
         showError(
-          getSsoCompletionErrorMessage(reason),
+          getSsoCompletionErrorMessage(reason, providerRef.current),
           retryable ? "Retry completion" : "Start sign-in again",
           retryable ? { kind: "exchange", selected } : { kind: "restart" },
         );
@@ -79,6 +86,7 @@ export default function AuthCallbackPage() {
     startedRef.current = true;
 
     queueMicrotask(() => {
+      providerRef.current = readSsoProvider();
       const { hash, search, pathname } = window.location;
       try {
         window.history.replaceState(window.history.state, "", pathname);
@@ -87,7 +95,7 @@ export default function AuthCallbackPage() {
         return;
       }
 
-      const contract = readCallbackContract(search, hash);
+      const contract = readCallbackContract(search, hash, providerRef.current);
       if (contract.kind === "invalid") {
         showError(CONTRACT_ERROR, "Start sign-in again", { kind: "restart" });
         return;
@@ -115,7 +123,12 @@ export default function AuthCallbackPage() {
       void exchangeAndEnter(recovery.selected);
       return;
     }
-    router.replace("/signin");
+    const provider = providerRef.current;
+    startSso(provider).catch(() => {
+      showError(getSsoRestartErrorMessage(provider), "Start sign-in again", {
+        kind: "restart",
+      });
+    });
   };
 
   if (error) {
