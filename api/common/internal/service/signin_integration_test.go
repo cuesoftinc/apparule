@@ -104,7 +104,7 @@ func signinSetup(t *testing.T) *signinEnv {
 		JWTSecret: "test-jwt-secret", JWTAccessTTL: time.Hour, SessionSecret: "test-session-secret",
 		EmailCodeTTL: 10 * time.Minute, EmailCodePerEmailHour: 10, EmailCodePerRequesterHour: 3,
 		EmailCodePerSourceHour: 20, EmailCodeGlobalHour: 1000, EmailCodeResendGap: 30 * time.Second,
-		EmailCodeMaxAttempts: 10,
+		EmailCodeMaxAttempts: 5, EmailCodeDailyFailures: 20,
 	}
 	e.s.Now = clk.now
 	e.s.Mailer = in
@@ -515,7 +515,7 @@ func TestEmailCodeIsSpentAfterItsAttemptCap(t *testing.T) {
 	e := signinSetup(t)
 	e.requestCode(t, "a@example.com")
 	good := e.mail.lastCode(t)
-	for i := 0; i < 10; i++ {
+	for i := 0; i < 5; i++ {
 		e.guess(t, "a@example.com", good, owner)
 	}
 	if _, err := e.verify("a@example.com", good, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
@@ -538,6 +538,7 @@ func TestEmailCodeIsSpentAfterItsAttemptCap(t *testing.T) {
 // after the attempt cap, all of them are spent together.
 func TestEmailCodeAGuessCountsAgainstEveryLiveCodeOfItsBinding(t *testing.T) {
 	e := signinSetup(t)
+	e.s.Config.Auth.EmailCodeDailyFailures = 1000 // only the per-code cap is under test
 	var codes []string
 	for i := 0; i < 5; i++ {
 		if err := e.request("a@example.com", owner, fmt.Sprintf("req-%d", i)); err != nil {
@@ -552,13 +553,13 @@ func TestEmailCodeAGuessCountsAgainstEveryLiveCodeOfItsBinding(t *testing.T) {
 			wrong = "000001"
 		}
 	}
-	for i := 0; i < 9; i++ {
+	for i := 0; i < 4; i++ {
 		if _, err := e.verify("a@example.com", wrong, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
 			t.Fatalf("guess %d err = %v", i, err)
 		}
 	}
-	if got := e.attempts(t, "a@example.com"); len(got) != 5 || got[0] != 9 || got[4] != 9 {
-		t.Fatalf("attempts per live code = %v, want nine on each of five", got)
+	if got := e.attempts(t, "a@example.com"); len(got) != 5 || got[0] != 4 || got[4] != 4 {
+		t.Fatalf("attempts per live code = %v, want four on each of five", got)
 	}
 	if _, err := e.verify("a@example.com", wrong, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
 		t.Fatal(err)
@@ -574,11 +575,11 @@ func TestEmailCodeJustUnderTheCapStillSignsIn(t *testing.T) {
 	e := signinSetup(t)
 	e.requestCode(t, "a@example.com")
 	good := e.mail.lastCode(t)
-	for i := 0; i < 9; i++ {
+	for i := 0; i < 4; i++ {
 		e.guess(t, "a@example.com", good, owner)
 	}
 	if _, err := e.verify("a@example.com", good, owner); err != nil {
-		t.Fatalf("nine wrong guesses spent the code: %v", err)
+		t.Fatalf("four wrong guesses spent the code: %v", err)
 	}
 }
 
@@ -625,6 +626,76 @@ func TestEmailCodeTheRightCodeWorksWhateverElseIsGuessed(t *testing.T) {
 	}
 	if _, err := e.verify("a@example.com", good, owner); err != nil {
 		t.Fatalf("the right code was refused: %v", err)
+	}
+}
+
+// An address takes only so many wrong guesses a day, however many codes are
+// asked for: once at the limit, a code that has taken a wrong guess is not tried
+// again, so a guesser who keeps asking gains nothing more, and the person who
+// has just asked still gets the first try of their code.
+func TestEmailCodeAddressDailyFailureLimit(t *testing.T) {
+	e := signinSetup(t)
+	e.s.Config.Auth.EmailCodeDailyFailures = 8
+	guesser := bind("guesser")
+	var atLimit []int
+	for i := 0; i < 6; i++ { // six codes asked by the guesser, three guesses each
+		if err := e.request("v@example.com", guesser, fmt.Sprintf("g-%d", i)); err != nil {
+			t.Fatal(err)
+		}
+		code := e.mail.lastCode(t)
+		e.clock.advance(time.Minute)
+		for j := 0; j < 3; j++ {
+			e.guess(t, "v@example.com", code, guesser)
+		}
+		got := e.attempts(t, "v@example.com")
+		total := 0
+		for _, n := range got {
+			total += n
+		}
+		if atLimit == nil && total >= 8 {
+			atLimit = got
+		}
+	}
+	if atLimit == nil {
+		t.Fatal("the guesser never reached the daily limit")
+	}
+	// Past the limit only a code with no wrong guess yet is tried, and only
+	// once: nothing that had taken a guess by then took another.
+	final := e.attempts(t, "v@example.com")
+	for i := range atLimit {
+		idx := len(final) - len(atLimit) + i
+		if atLimit[i] > 0 && final[idx] != atLimit[i] {
+			t.Fatalf("a code at the limit kept taking guesses: %v then %v", atLimit, final)
+		}
+	}
+	// The owner asks now: the first try of the right code works.
+	e.clock.advance(time.Minute)
+	e.requestCode(t, "v@example.com")
+	if _, err := e.verify("v@example.com", e.mail.lastCode(t), owner); err != nil {
+		t.Fatalf("the right code was refused its first try: %v", err)
+	}
+}
+
+// Past the daily limit a typo spends the owner's only try, so the next code
+// is asked for; a day later the address tries every code again.
+func TestEmailCodeAfterTheDailyLimitATypoCostsTheCode(t *testing.T) {
+	e := signinSetup(t)
+	e.s.Config.Auth.EmailCodeDailyFailures = 2
+	e.requestCode(t, "v@example.com")
+	spent := e.mail.lastCode(t)
+	e.guess(t, "v@example.com", spent, owner)
+	e.guess(t, "v@example.com", spent, owner) // the address is at its limit
+	e.clock.advance(time.Minute)
+	e.requestCode(t, "v@example.com")
+	fresh := e.mail.lastCode(t)
+	e.guess(t, "v@example.com", fresh, owner)
+	if _, err := e.verify("v@example.com", fresh, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+		t.Fatalf("a second try past the daily limit err = %v", err)
+	}
+	e.clock.advance(25 * time.Hour)
+	e.requestCode(t, "v@example.com")
+	if _, err := e.verify("v@example.com", e.mail.lastCode(t), owner); err != nil {
+		t.Fatalf("a day later the address still refuses: %v", err)
 	}
 }
 
@@ -677,7 +748,7 @@ func TestEmailCodeOtherRequestsNeverEndTheOwnersCode(t *testing.T) {
 		}
 		theirs = append(theirs, e.mail.lastCode(t))
 	}
-	for i, c := range theirs {
+	for i, c := range theirs[:4] { // each wrong try is the owner's own, under the attempt cap
 		if c != first {
 			if _, err := e.verify("a@example.com", c, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) {
 				t.Fatalf("code %d of another requester worked with the owner's binding: %v", i, err)

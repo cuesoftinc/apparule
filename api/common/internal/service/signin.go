@@ -288,8 +288,12 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 // person who holds the code and there is no lockout to trip. A wrong guess
 // counts against every live code of that binding (a code is spent after
 // EmailCodeMaxAttempts of them, so guessing is bounded per code however many
-// are asked for); a correct one spends all the address's live codes. A first
-// sign-in creates the account.
+// are asked for); a correct one spends all the address's live codes. Wrong
+// guesses are also bounded per address over a day: once the address has taken
+// EmailCodeDailyFailures of them, only a code that has taken none is tried, so
+// a guesser's reach stays small however long they keep asking, and the person
+// who just asked still gets their first try. A first sign-in creates the
+// account.
 func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding string) (string, error) {
 	email := auth.NormalizeEmail(rawEmail)
 	if !auth.ValidEmail(email) || !auth.ValidEmailBinding(binding) {
@@ -300,7 +304,14 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 	good := false
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		now := s.Now()
-		live, err := repository.LockLiveEmailCodes(ctx, tx, email, bindingHash, now, a.EmailCodeMaxAttempts)
+		if err := repository.LockEmailCodes(ctx, tx, email); err != nil {
+			return err
+		}
+		failures, err := repository.CountEmailFailures(ctx, tx, email, now.Add(-24*time.Hour))
+		if err != nil {
+			return err
+		}
+		live, err := repository.LockLiveEmailCodes(ctx, tx, email, bindingHash, now, a.EmailCodeMaxAttempts, failures >= a.EmailCodeDailyFailures)
 		if err != nil {
 			return err
 		}
