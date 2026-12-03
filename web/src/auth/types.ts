@@ -18,7 +18,6 @@ export type SignInResult =
         | "redirecting"
         | "network_failed"
         | "code_invalid"
-        | "account_deleting"
         | "account_disabled"
         | "rate_limited";
       message: string;
