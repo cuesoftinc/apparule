@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-# Skin tones as linear-light base colours for the albedo, light to deep. Each entry is the
-# sRGB colour of well-lit, unblemished skin on the forearm. The deep tones are the range
+# Skin tones as 8-bit sRGB base colours for the albedo, light to deep (the exporter converts
+# them to linear light). Each entry is the colour of well-lit, unblemished skin on the forearm. The deep tones are the range
 # seen across Nigerian and wider West African skin; the light tones cover the same scale
 # up to very fair skin.
 SKIN_TONES: dict[str, tuple[int, int, int]] = {

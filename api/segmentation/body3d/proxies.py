@@ -101,9 +101,5 @@ def fit_proxy(proxy: Proxy, base_native: np.ndarray) -> np.ndarray:
     for axis, key in enumerate("xyz"):
         a, b, denom = proxy.scale_refs[key]
         scale[axis] = abs(base_native[a, axis] - base_native[b, axis]) / denom
-    anchors = (
-        base_native[proxy.ref[:, 0]] * proxy.weights[:, 0:1]
-        + base_native[proxy.ref[:, 1]] * proxy.weights[:, 1:2]
-        + base_native[proxy.ref[:, 2]] * proxy.weights[:, 2:3]
-    )
+    anchors = base_native[proxy.ref[:, 0]] * proxy.weights[:, 0:1] + base_native[proxy.ref[:, 1]] * proxy.weights[:, 1:2] + base_native[proxy.ref[:, 2]] * proxy.weights[:, 2:3]
     return anchors + proxy.offsets * scale

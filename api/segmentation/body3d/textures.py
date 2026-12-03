@@ -134,7 +134,7 @@ def make_skin_maps(geom: BodyGeometry, size: int = 2048, rings: dict | None = No
     color = np.broadcast_to(base, pos.shape).copy()
     color *= (1.0 + 0.17 * (mott - 0.5))[..., None]
     color *= (1.0 + 0.05 * (mott2 - 0.5))[..., None]
-    color *= (1.0 + (hue - 0.5)[..., None] * np.array([0.05, 0.0, -0.05], dtype=np.float32))
+    color *= 1.0 + (hue - 0.5)[..., None] * np.array([0.05, 0.0, -0.05], dtype=np.float32)
     redness = np.clip(0.55 * (cheek_l + cheek_r) + 0.55 * nose_w + 0.25 * forehead + 0.3 * chin + 0.7 * ears + 0.3 * (hands + feet), 0.0, 1.0)
     color = color * (1.0 + redness[..., None] * (warm - 1.0) * (0.55 + 0.25 * (1.0 - deep)))
     darken = np.clip(elbows + knees, 0, 1) * (0.18 + 0.10 * deep)

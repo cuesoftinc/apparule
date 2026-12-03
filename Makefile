@@ -106,14 +106,14 @@ TEXTURE    ?= 2048
 body3d-assets: ## Download the CC0 assets the 3D body export needs (MakeHuman pack, Poly Haven HDRI)
 	cd api/segmentation && $(BODY3D_PY) -m body3d.fetch_assets
 
-body3d-export: ## Export a preset body to .glb (PRESET=amara OUT=path TEXTURE=2048; add RINGS=--rings)
-	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset $(PRESET) --out $(OUT) --texture-size $(TEXTURE) $(RINGS)
+body3d-export: ## Export a body to .glb (PRESET=amara OUT=path TEXTURE=2048; RINGS=--rings; PARAMS=body.json overrides preset fields)
+	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset $(PRESET) --out $(OUT) --texture-size $(TEXTURE) $(RINGS) $(if $(PARAMS),--params $(PARAMS))
 
 body3d-review: ## Render the four review bodies with Blender Cycles (OUT=dir; BODY3D_PY, BODY3D_BPY set the interpreters)
 	PY_BODY3D=$(BODY3D_PY) PY_BPY=$(BODY3D_BPY) bash api/segmentation/body3d/tools/review.sh $(OUT)
 
 verify-body3d: ## Test the 3D body exporter against real Anny (needs requirements-body3d.txt and body3d-assets)
-	cd api/segmentation && $(BODY3D_PY) -m pytest -c tests_body3d/pytest.ini tests_body3d && ruff check body3d tests_body3d
+	cd api/segmentation && $(BODY3D_PY) -m pytest -c tests_body3d/pytest.ini tests_body3d && ruff check body3d tests_body3d && ruff format --check body3d tests_body3d
 
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .

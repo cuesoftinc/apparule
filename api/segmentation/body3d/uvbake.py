@@ -46,9 +46,7 @@ def bake_attributes(uv: np.ndarray, faces: np.ndarray, attributes: np.ndarray, s
     wa, wb, wc = (np.clip(w, -0.5, 1.5) for w in (wa, wb, wc))
     channels = attributes.shape[1]
     out = np.zeros((size, size, channels), dtype=np.float32)
-    values = (
-        attributes[faces[tri, 0]] * wa[:, None] + attributes[faces[tri, 1]] * wb[:, None] + attributes[faces[tri, 2]] * wc[:, None]
-    )
+    values = attributes[faces[tri, 0]] * wa[:, None] + attributes[faces[tri, 1]] * wb[:, None] + attributes[faces[tri, 2]] * wc[:, None]
     out[ys, xs] = values
     return out, covered
 

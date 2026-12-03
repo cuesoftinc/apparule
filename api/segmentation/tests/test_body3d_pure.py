@@ -7,10 +7,11 @@ import numpy as np
 import pytest
 
 from body3d import PRESETS, BodyParams
+from body3d.__main__ import resolve_params
 from body3d.gltf import GltfBuilder, read_glb
 from body3d.params import SKIN_TONES
 from body3d.proxies import fit_proxy, load_proxy, parse_mhclo
-from body3d.rings import Ring, perimeter, ribbon_mesh, slice_loops
+from body3d.rings import Ring, perimeter, ribbon_mesh, slice_loops, tape_loop
 
 
 def cylinder(radius: float = 0.1, height: float = 1.0, segments: int = 64):
@@ -78,14 +79,20 @@ def test_ribbon_sits_outside_the_loop() -> None:
     assert triangles.max() < len(band)
 
 
+def test_tape_bridges_hollows_like_a_tape_measure() -> None:
+    # A 20 cm square with a 5 cm deep notch in one side: the tape spans the notch.
+    square = [[0.0, 0.0, 0.0], [0.08, 0.0, 0.0], [0.1, 0.0, 0.05], [0.12, 0.0, 0.0], [0.2, 0.0, 0.0], [0.2, 0.0, 0.2], [0.0, 0.0, 0.2]]
+    loop = np.array(square)
+    assert perimeter(loop) > 0.8
+    tape = tape_loop(loop, np.array([0.0, 1.0, 0.0]))
+    assert perimeter(tape) == pytest.approx(0.8, abs=1e-9)
+    assert np.abs(tape[:, 1]).max() == 0.0
+
+
 def write_proxy(directory: Path) -> None:
     (directory / "quad.obj").write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n")
     (directory / "quad.mhclo").write_text(
-        "# test proxy\nname quad\nobj_file quad.obj\n"
-        "x_scale 0 1 1.0\ny_scale 0 2 1.0\nz_scale 0 3 1.0\nverts 0\n"
-        "0 1 2 1.0 0.0 0.0 0.5 0.0 0.0\n"
-        "1\n"
-        "0 1 2 0.5 0.5 0.0 0.0 0.1 0.0\n"
+        "# test proxy\nname quad\nobj_file quad.obj\nx_scale 0 1 1.0\ny_scale 0 2 1.0\nz_scale 0 3 1.0\nverts 0\n0 1 2 1.0 0.0 0.0 0.5 0.0 0.0\n1\n0 1 2 0.5 0.5 0.0 0.0 0.1 0.0\n"
     )
 
 
@@ -124,3 +131,18 @@ def test_skin_tones_cover_light_to_very_dark() -> None:
     luminance = {k: 0.2126 * r + 0.7152 * g + 0.0722 * b for k, (r, g, b) in SKIN_TONES.items()}
     assert luminance["very_light"] > 3 * luminance["ebony"]
     assert len(SKIN_TONES) >= 8
+
+
+def test_cli_params_override_the_preset(tmp_path: Path) -> None:
+    params = resolve_params("tom", '{"weight": 0.3, "skin_tone": "deep", "name": "custom"}')
+    assert (params.weight, params.skin_tone, params.name, params.height) == (0.3, "deep", "custom", PRESETS["tom"].height)
+    file = tmp_path / "body.json"
+    file.write_text(json.dumps({"gender": 0.2, "african": 0.5, "asian": 0.5, "caucasian": 0.0}))
+    assert resolve_params("amara", str(file)).gender == 0.2
+    assert resolve_params("mei", None) is PRESETS["mei"]
+
+
+@pytest.mark.parametrize("overrides", ['{"wingspan": 1.0}', '{"weight": 1.5}', "[1, 2]"])
+def test_cli_params_reject_unknown_or_bad_values(overrides: str) -> None:
+    with pytest.raises(ValueError):
+        resolve_params("amara", overrides)

@@ -11,10 +11,11 @@ HDRI=${HDRI:-$HOME/work/apparule-ml/assets/hdri/studio_small_09_4k.hdr}
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 mkdir -p "$OUT"
-declare -A HEIGHT=([amara]=172 [chidi]=186 [mei]=158 [tom]=178)
-for name in amara chidi mei tom; do
-  (cd "$ROOT" && "$PY_BODY3D" -m body3d export --preset "$name" --height-cm "${HEIGHT[$name]}" --out "$OUT/$name.glb" >/dev/null)
-  (cd "$ROOT" && "$PY_BODY3D" -m body3d export --preset "$name" --height-cm "${HEIGHT[$name]}" --out "$OUT/${name}_rings.glb" --rings >/dev/null)
+for entry in amara:172 chidi:186 mei:158 tom:178; do
+  name=${entry%%:*}
+  height=${entry##*:}
+  (cd "$ROOT" && "$PY_BODY3D" -m body3d export --preset "$name" --height-cm "$height" --out "$OUT/$name.glb" >/dev/null)
+  (cd "$ROOT" && "$PY_BODY3D" -m body3d export --preset "$name" --height-cm "$height" --out "$OUT/${name}_rings.glb" --rings >/dev/null)
   "$PY_BPY" "$HERE/render_blender.py" "$OUT/$name.glb" "$OUT/$name" --hdri "$HDRI" --views front,side,back --samples "$SAMPLES" --size 1000x1400
   "$PY_BPY" "$HERE/render_blender.py" "$OUT/${name}_rings.glb" "$OUT/${name}_rings" --hdri "$HDRI" --views front --samples "$SAMPLES" --size 1000x1400
   "$PY_BPY" "$HERE/render_blender.py" "$OUT/$name.glb" "$OUT/${name}_face" --hdri "$HDRI" --views front --samples "$SAMPLES" --size 1000x1000 --zoom 7 --focus-height 0.93

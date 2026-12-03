@@ -7,15 +7,27 @@ Exports an Anny body (NAVER Labs, ruling C5) as a glTF 2.0 binary: metric scale,
 ```
 make body3d-assets                       # one-off: CC0 assets into $APPARULE_BODY3D_ASSETS
 make body3d-export PRESET=amara RINGS=--rings OUT=$PWD/amara.glb
+make body3d-export PRESET=tom PARAMS=$PWD/body.json OUT=$PWD/custom.glb   # BodyParams fields over a preset
 make body3d-review OUT=$HOME/review      # Blender Cycles renders of the four review bodies
 make verify-body3d                       # real-Anny tests, no skips
 ```
 
-`BodyParams` (`params.py`) holds Anny's phenotype values (gender, age, height, weight, muscle, proportions, race weights) plus the look: `skin_tone` (eight tones, `very_light` to `ebony`), hair, brows, lashes, eye colour, freckles. Four presets: `amara`, `chidi`, `mei`, `tom`.
+`python -m body3d export --params '{"weight": 0.7, "skin_tone": "deep"}'` (or `--params body.json`) lays any `BodyParams` fields over the chosen preset. `BodyParams` (`params.py`) holds Anny's phenotype values (gender, age, height, weight, muscle, proportions, race weights) plus the look: `skin_tone` (eight tones, `very_light` to `ebony`), hair, brows, lashes, eye colour, freckles. Four presets: `amara`, `chidi`, `mei`, `tom`.
 
 Frame: +Y up, +Z front, metres. Anny is Z up and front -Y, so `(x, y, z)` becomes `(x, z, -y)`. The `height` parameter is not linear in stature; `solve_height_param` bisects to the requested `--height-cm`.
 
-Measurement rings (`rings.py`) slice the mesh at landmarks taken from the rig (neck, chest, waist, hip, thigh, knee, calf, ankle, upper arm, wrist). Each ring node is `ring_<name>` with `extras {measure, label, circumference_cm}`; the same figures sit in `info["measurements"]`.
+Measurement rings (`rings.py`) are tape girths: the mesh is cut by a plane and the girth is the perimeter of the cut's convex hull, because a taut tape bridges hollows (gluteal cleft, the gap between the thighs, the navel). Torso and leg planes are horizontal, arm planes are perpendicular to the bone.
+
+| Ring | Where |
+| --- | --- |
+| Hip | the fullest seat girth: the largest tape girth from 2 cm above the crotch up to the waist |
+| Waist | Anny's own waist loop (46 base-mesh vertices), so `waist_cm` equals Anny's `waist_circumference` |
+| Chest | the largest tape girth below the armpits |
+| Neck, ankle | the smallest tape girth in their span |
+| Thigh, knee, calf | 5 cm below the crotch, at the knee joint, the largest below the knee |
+| Upper arm, wrist | halfway down the upper arm, four fifths down the forearm |
+
+Each ring node is `ring_<name>` with `extras {measure, label, circumference_cm}`; the same figures sit in `info["measurements"]`.
 
 ## How the skin is made
 
@@ -57,7 +69,7 @@ Hair, eyebrows, eyelashes and eyes are MakeHuman proxy meshes fitted to the Anny
 ## Tests
 
 - `api/segmentation/tests/test_body3d_pure.py` (numpy only, part of `make verify-segmentation`): glTF writer, ring slicing, proxy fitting, parameters
-- `api/segmentation/tests_body3d` (`make verify-body3d`, needs `requirements-body3d.txt` and the assets): stature within 1 cm at metric scale, A-pose angle, UV range, unit normals, tangents, PBR material set, normal map statistics, rings against measurements, skin-tone luminance range, UV baking and noise
+- `api/segmentation/tests_body3d` (`make verify-body3d`, needs `requirements-body3d.txt` and the assets; CI runs it when the exporter changes): stature within 1 cm at metric scale, A-pose angle, UV range, unit normals, tangents, PBR material set, normal map statistics, rings against measurements, the hip ring against an independent tape scan of the exported mesh, the waist against Anny's waist circumference, skin-tone luminance range, UV baking and noise
 
 ## Not done
 
