@@ -54,6 +54,9 @@ func run() error {
 	if err := cfg.RequireAuth(); err != nil {
 		return err
 	}
+	for _, w := range cfg.AuthWarnings() {
+		slog.Warn(w)
+	}
 	a, err := app.New(ctx, cfg)
 	if err != nil {
 		return err

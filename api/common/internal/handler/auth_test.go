@@ -31,6 +31,7 @@ type fakeAuthService struct {
 	codeErr       error
 	verifyErr     error
 	verifyBinding string
+	verifyCalls   int
 	dropped       []string
 }
 
@@ -50,6 +51,7 @@ func (f *fakeAuthService) RequestEmailCode(_ context.Context, email, binding, so
 
 func (f *fakeAuthService) VerifyEmailCode(_ context.Context, _, _, binding string) (string, error) {
 	f.verifyBinding = binding
+	f.verifyCalls++
 	if f.verifyErr != nil {
 		return "", f.verifyErr
 	}
@@ -98,6 +100,7 @@ func testAuthHandler(svc *fakeAuthService) *AuthHandler {
 		JWTSecret:         "secret", JWTAccessTTL: time.Hour, EmailCodeTTL: 10 * time.Minute, EmailCodeResendGap: 30 * time.Second,
 		SessionCookieName: "sess", OAuthStateCookie: "state",
 		StartSourceRate: 2, StartGlobalRate: 100, StartSourcePending: 10, StartGlobalPending: 100,
+		EmailVerifySourceHour: 3, EmailVerifyGlobalHour: 5,
 	}
 	return NewAuthHandler(cfg, svc, ratelimit.NewMemorySSOStore(), fakeGoogle{})
 }

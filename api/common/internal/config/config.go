@@ -94,20 +94,27 @@ type Auth struct {
 	// correct submission; a new request leaves the newest earlier codes valid.
 	EmailCodeTTL time.Duration
 	// Request limits per hour: per address, per requester (one source asking
-	// for one address), per source, overall; and the wait before the same
-	// requester may ask again.
+	// for one address), per source, overall; per address over a day; and the
+	// wait before the same requester may ask again.
 	EmailCodePerEmailHour     int
+	EmailCodePerEmailDay      int
 	EmailCodePerRequesterHour int
 	EmailCodePerSourceHour    int
 	EmailCodeGlobalHour       int
 	EmailCodeResendGap        time.Duration
 	// Wrong guesses: a code is spent after EmailCodeMaxAttempts of them, and an
-	// address that has taken EmailCodeDailyFailures wrong guesses in a day
-	// stops trying any code that already took one (a code with no wrong guess
-	// yet still gets its first). Only the client that asked for a code can
-	// guess it, so there is no per-source or overall guess limit.
+	// address that has taken EmailCodeDailyFailures wrong guesses in a day, from
+	// any client, stops trying any code that already took one (a code with no
+	// wrong guess yet still gets its first), so an address takes at most
+	// EmailCodeDailyFailures plus EmailCodePerEmailDay guesses a day.
 	EmailCodeMaxAttempts   int
 	EmailCodeDailyFailures int
+	// Verify calls per hour, per source and overall, whatever their outcome.
+	EmailVerifySourceHour int
+	EmailVerifyGlobalHour int
+	// TrustedProxyHopsSet is whether TRUSTED_PROXY_HOPS was set at all, so a
+	// deployment that never decided can be warned.
+	TrustedProxyHopsSet bool
 }
 
 // Mail is the transactional email sender: Brevo's REST API, or a logging stub
@@ -281,11 +288,12 @@ func Load() (*Config, error) {
 		SessionCookieName:  or(os.Getenv("SESSION_COOKIE_NAME"), "apparule_session"),
 		OAuthStateCookie:   or(os.Getenv("OAUTH_STATE_COOKIE"), "apparule_oauth_state"),
 
-		StartSourceRate:    atoi(os.Getenv("SSO_START_SOURCE_RATE_LIMIT"), 10),
-		StartGlobalRate:    atoi(os.Getenv("SSO_START_GLOBAL_RATE_LIMIT"), 300),
-		StartSourcePending: atoi(os.Getenv("SSO_STATE_SOURCE_LIMIT"), 20),
-		StartGlobalPending: atoi(os.Getenv("SSO_STATE_GLOBAL_LIMIT"), 2000),
-		TrustedProxyHops:   atoi(os.Getenv("TRUSTED_PROXY_HOPS"), 0),
+		StartSourceRate:     atoi(os.Getenv("SSO_START_SOURCE_RATE_LIMIT"), 10),
+		StartGlobalRate:     atoi(os.Getenv("SSO_START_GLOBAL_RATE_LIMIT"), 300),
+		StartSourcePending:  atoi(os.Getenv("SSO_STATE_SOURCE_LIMIT"), 20),
+		StartGlobalPending:  atoi(os.Getenv("SSO_STATE_GLOBAL_LIMIT"), 2000),
+		TrustedProxyHops:    atoi(os.Getenv("TRUSTED_PROXY_HOPS"), 0),
+		TrustedProxyHopsSet: trustedProxyHopsSet(),
 
 		AppleClientID:    strings.TrimSpace(os.Getenv("APPLE_CLIENT_ID")),
 		AppleTeamID:      strings.TrimSpace(os.Getenv("APPLE_TEAM_ID")),
@@ -297,12 +305,15 @@ func Load() (*Config, error) {
 
 		EmailCodeTTL:              10 * time.Minute,
 		EmailCodePerEmailHour:     atoi(os.Getenv("EMAIL_CODE_EMAIL_HOURLY_LIMIT"), 10),
+		EmailCodePerEmailDay:      atoi(os.Getenv("EMAIL_CODE_EMAIL_DAILY_LIMIT"), 30),
 		EmailCodePerRequesterHour: atoi(os.Getenv("EMAIL_CODE_REQUESTER_HOURLY_LIMIT"), 3),
 		EmailCodePerSourceHour:    atoi(os.Getenv("EMAIL_CODE_SOURCE_HOURLY_LIMIT"), 20),
 		EmailCodeGlobalHour:       atoi(os.Getenv("EMAIL_CODE_GLOBAL_HOURLY_LIMIT"), 1000),
 		EmailCodeResendGap:        time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,
 		EmailCodeMaxAttempts:      atoi(os.Getenv("EMAIL_CODE_MAX_ATTEMPTS"), 5),
 		EmailCodeDailyFailures:    atoi(os.Getenv("EMAIL_CODE_DAILY_FAILURE_LIMIT"), 20),
+		EmailVerifySourceHour:     atoi(os.Getenv("EMAIL_VERIFY_SOURCE_HOURLY_LIMIT"), 60),
+		EmailVerifyGlobalHour:     atoi(os.Getenv("EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT"), 3000),
 	}
 	cfg.Mail = Mail{
 		BrevoAPIKey:    strings.TrimSpace(os.Getenv("BREVO_API_KEY")),
@@ -370,10 +381,16 @@ func (c *Config) RequireAuth() error {
 	if a := c.Auth; a.JWTAccessTTL <= 0 {
 		missing = append(missing, "JWT_ACCESS_TTL (positive duration)")
 	}
-	if a := c.Auth; a.EmailCodePerEmailHour < 1 || a.EmailCodePerRequesterHour < 1 || a.EmailCodePerSourceHour < 1 ||
-		a.EmailCodeGlobalHour < 1 || a.EmailCodeResendGap < 0 || a.EmailCodeTTL <= 0 ||
+	if a := c.Auth; a.EmailCodePerEmailHour < 1 || a.EmailCodePerEmailDay < 1 || a.EmailCodePerRequesterHour < 1 ||
+		a.EmailCodePerSourceHour < 1 || a.EmailCodeGlobalHour < 1 || a.EmailCodeResendGap < 0 || a.EmailCodeTTL <= 0 ||
 		a.EmailCodeMaxAttempts < 1 || a.EmailCodeDailyFailures < 1 {
 		missing = append(missing, "EMAIL_CODE_* limits (positive)")
+	}
+	if a := c.Auth; a.EmailCodePerEmailDay < a.EmailCodePerEmailHour {
+		missing = append(missing, "EMAIL_CODE_EMAIL_DAILY_LIMIT (at least EMAIL_CODE_EMAIL_HOURLY_LIMIT)")
+	}
+	if a := c.Auth; a.EmailVerifySourceHour < 1 || a.EmailVerifyGlobalHour < a.EmailVerifySourceHour {
+		missing = append(missing, "EMAIL_VERIFY_* limits (positive, source at most global)")
 	}
 	if a := c.Auth; a.EmailCodePerRequesterHour >= a.EmailCodePerEmailHour {
 		missing = append(missing, "EMAIL_CODE_REQUESTER_HOURLY_LIMIT (below EMAIL_CODE_EMAIL_HOURLY_LIMIT, so one requester cannot use up an address)")
@@ -473,6 +490,23 @@ func split(v string) []string {
 		}
 	}
 	return out
+}
+
+// AuthWarnings are sign-in settings that start but are probably not what the
+// deployment meant. Off Cloud Run, where an unset TRUSTED_PROXY_HOPS is 0, a
+// deployment behind a proxy or ingress would see every caller as the proxy.
+func (c *Config) AuthWarnings() []string {
+	var out []string
+	if !c.OnCloudRun && !c.Auth.TrustedProxyHopsSet {
+		out = append(out, "TRUSTED_PROXY_HOPS is not set, so it is 0 and the peer address is the caller: behind a proxy or ingress "+
+			"every caller shares one source (one limit for all of them); set it to the number of proxies in front, or to 0 to say there are none")
+	}
+	return out
+}
+
+func trustedProxyHopsSet() bool {
+	v, ok := os.LookupEnv("TRUSTED_PROXY_HOPS")
+	return ok && strings.TrimSpace(v) != ""
 }
 
 func atoi(v string, fallback int) int {

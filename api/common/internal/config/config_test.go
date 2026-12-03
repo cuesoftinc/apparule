@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -72,9 +73,10 @@ func validAuth() *Config {
 		Auth: Auth{
 			GoogleClientID: "g", GoogleClientSecret: "s", JWTSecret: "j", SessionSecret: "x", JWTAccessTTL: time.Hour,
 			StartSourceRate: 1, StartGlobalRate: 2, StartSourcePending: 1, StartGlobalPending: 2,
-			EmailCodeTTL: 10 * time.Minute, EmailCodePerEmailHour: 10, EmailCodePerRequesterHour: 3,
+			EmailCodeTTL: 10 * time.Minute, EmailCodePerEmailHour: 10, EmailCodePerEmailDay: 30, EmailCodePerRequesterHour: 3,
 			EmailCodePerSourceHour: 20, EmailCodeGlobalHour: 1000, EmailCodeResendGap: 30 * time.Second,
 			EmailCodeMaxAttempts: 5, EmailCodeDailyFailures: 20,
+			EmailVerifySourceHour: 60, EmailVerifyGlobalHour: 3000,
 		},
 	}
 }
@@ -105,6 +107,11 @@ func TestRequireAuthAppleAndEmailSettings(t *testing.T) {
 		{"no hourly requester limit", func(c *Config) { c.Auth.EmailCodePerRequesterHour = 0 }, "EMAIL_CODE_"},
 		{"no hourly address limit", func(c *Config) { c.Auth.EmailCodePerEmailHour = 0 }, "EMAIL_CODE_"},
 		{"negative resend gap", func(c *Config) { c.Auth.EmailCodeResendGap = -time.Second }, "EMAIL_CODE_"},
+		{"no daily address limit", func(c *Config) { c.Auth.EmailCodePerEmailDay = 0 }, "EMAIL_CODE_"},
+		{"daily address limit below the hourly one", func(c *Config) { c.Auth.EmailCodePerEmailDay = 9 }, "EMAIL_CODE_EMAIL_DAILY_LIMIT"},
+		{"no verify limit per source", func(c *Config) { c.Auth.EmailVerifySourceHour = 0 }, "EMAIL_VERIFY_"},
+		{"no verify limit overall", func(c *Config) { c.Auth.EmailVerifyGlobalHour = 0 }, "EMAIL_VERIFY_"},
+		{"verify source limit above the overall one", func(c *Config) { c.Auth.EmailVerifySourceHour = 4000 }, "EMAIL_VERIFY_"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -156,5 +163,48 @@ func TestEmailCodeDefaultsKeepOneRequesterFromUsingUpAnAddress(t *testing.T) {
 	}
 	if c.Mail.LogOnly {
 		t.Error("the logging mail stub is on without MAIL_LOG_ONLY")
+	}
+}
+
+// Off Cloud Run an unset TRUSTED_PROXY_HOPS is a decision nobody made: it is
+// warned about, and a set one (even 0) is not.
+func TestAuthWarningsNameAnUnsetTrustedProxyCount(t *testing.T) {
+	tests := []struct {
+		name   string
+		mutate func(*Config)
+		warn   bool
+	}{
+		{"off Cloud Run, never set", func(*Config) {}, true},
+		{"off Cloud Run, set to 0 on purpose", func(c *Config) { c.Auth.TrustedProxyHopsSet = true }, false},
+		{"off Cloud Run, set to 1", func(c *Config) { c.Auth.TrustedProxyHops, c.Auth.TrustedProxyHopsSet = 1, true }, false},
+		{"on Cloud Run RequireAuth already decides", func(c *Config) { c.OnCloudRun = true }, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := validAuth()
+			tt.mutate(c)
+			got := c.AuthWarnings()
+			if tt.warn != (len(got) == 1 && strings.Contains(got[0], "TRUSTED_PROXY_HOPS")) || (!tt.warn && len(got) != 0) {
+				t.Fatalf("AuthWarnings = %v, warn = %v", got, tt.warn)
+			}
+		})
+	}
+}
+
+func TestTrustedProxyHopsSetIsFalseWhenUnsetOrBlank(t *testing.T) {
+	for _, tt := range []struct {
+		env   string
+		unset bool
+		want  bool
+	}{{"", true, false}, {"  ", false, false}, {"0", false, true}, {"2", false, true}} {
+		t.Run("["+tt.env+"]", func(t *testing.T) {
+			t.Setenv("TRUSTED_PROXY_HOPS", tt.env)
+			if tt.unset {
+				os.Unsetenv("TRUSTED_PROXY_HOPS")
+			}
+			if got := trustedProxyHopsSet(); got != tt.want {
+				t.Fatalf("trustedProxyHopsSet = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

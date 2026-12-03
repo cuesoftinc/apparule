@@ -33,14 +33,16 @@ func (l SSOStartLimits) validate() error {
 	return nil
 }
 
-// SSOStore holds the pending OAuth state and meters sign-in starts. Unlike
-// the usage limits it fails closed: a start the store cannot record is refused.
+// SSOStore holds the pending OAuth state and meters sign-in starts and email-code
+// verify calls. Unlike the usage limits it fails closed: a call the store cannot
+// record is refused.
 type SSOStore interface {
 	Set(ctx context.Context, key string, v any, ttl time.Duration) error
 	// Take reads and removes a value in one step.
 	Take(ctx context.Context, key string, dst any) error
 	AllowSSOStart(ctx context.Context, sourceHash, reservationID string, now time.Time, limits SSOStartLimits) (bool, error)
 	ReleaseSSOStart(ctx context.Context, sourceHash, reservationID string) error
+	AllowVerify(ctx context.Context, sourceHash string, now time.Time, limits VerifyLimits) (bool, error)
 }
 
 // UnattributedSource is the one shared bucket for callers with no usable address.
@@ -177,6 +179,7 @@ type MemorySSOStore struct {
 	mu      sync.Mutex
 	entries map[string]memoryEntry
 	limiter memorySSOLimiter
+	verify  memoryVerify
 	now     func() time.Time
 }
 
