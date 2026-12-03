@@ -86,6 +86,9 @@ export class SsoAuthProvider implements AuthProviderAdapter {
             message: error.message,
           };
         }
+        if (error.status === 429) {
+          return { ok: false, code: "rate_limited", message: error.message };
+        }
         if ([400, 401, 422].includes(error.status)) {
           return {
             ok: false,

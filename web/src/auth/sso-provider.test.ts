@@ -150,6 +150,7 @@ describe("SsoAuthProvider", () => {
       const cases: [ApiError | Error, string][] = [
         [new ApiError("code_invalid", "x", 401), "code_invalid"],
         [new ApiError("account_disabled", "Off", 403), "account_disabled"],
+        [new ApiError("rate_limited", "Slow", 429), "rate_limited"],
         [new TypeError("fetch"), "network_failed"],
       ];
       for (const [error, code] of cases) {
