@@ -28,6 +28,7 @@ services:
   common: null
   segmentation: null
   uploads: null
+  moderation: null
   commerce: null
   web:
     image: cuesoft/apparule-web:testmode

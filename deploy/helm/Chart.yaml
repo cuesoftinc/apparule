@@ -1,6 +1,6 @@
 apiVersion: v2
 name: apparule
-description: Deploys the Apparule stack — common (Go), uploads (Node), segmentation and commerce (Python), web (Next.js), and the scheduled sweeps.
+description: Deploys the Apparule stack — common (Go), uploads (Node), segmentation, moderation and commerce (Python), web (Next.js), and the scheduled sweeps.
 type: application
 version: 0.3.0
 appVersion: "0.2.0"

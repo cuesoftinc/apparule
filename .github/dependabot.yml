@@ -17,6 +17,14 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: pip
+    directory: /api/moderation
+    schedule:
+      interval: weekly
+    groups:
+      python-dependencies:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
     directory: /api/commerce
     schedule:
       interval: weekly

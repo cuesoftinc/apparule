@@ -145,6 +145,35 @@ jobs:
       - name: Tests (validate against api/common/contract)
         run: pytest
 
+  moderation:
+    name: api/moderation · lint + test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api/moderation
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/moderation/requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Format check
+        run: ruff format --check .
+
+      - name: Tests (flat-coloured media, no model; validate against api/common/contract)
+        run: pytest
+
   commerce:
     name: api/commerce · lint + test
     runs-on: ubuntu-latest

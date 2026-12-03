@@ -9,6 +9,7 @@
 #                 STORAGE_ACCESS_KEY/STORAGE_SECRET_KEY (s3 driver),
 #                 PAYSTACK_SECRET_KEY, PAYSTACK_PUBLIC_KEY
 #   uploads:      UPLOAD_TICKET_PUBLIC_KEYS, KAFKA_*, STORAGE_* keys
+#   moderation:   none (CLASSIFIER and the thresholds are plain env)
 #   segmentation: KAFKA_*, STORAGE_* keys
 #   commerce:     KAFKA_*, STORAGE_* keys, PAYSTACK_SECRET_KEY (empty runs
 #                 notify-only), BREVO_API_KEY
@@ -40,6 +41,29 @@ services:
     envFrom:
       - secretRef: apparule-common
 
+  # The upload gate's classifier (ruling C25): reachable only inside the
+  # cluster, called by uploads before it stores anything. Set CLASSIFIER to
+  # the real model's factory (package.module:factory) and TEST_MODE to
+  # "false"; with no classifier the service refuses to start, so the gate
+  # never opens by accident.
+  moderation:
+    image: cuesoft/apparule-api-moderation:latest
+    port: 8084
+    healthPath: /health
+    readyPath: /ready
+    env:
+      PORT: "8084"
+      CLASSIFIER: ""
+      TEST_MODE: "false"
+    # Holds the model in memory and scores one upload at a time.
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        cpu: "2"
+        memory: 2Gi
+
   uploads:
     image: cuesoft/apparule-api-uploads:latest
     port: 8082
@@ -47,6 +71,7 @@ services:
     healthPath: /health
     readyPath: /ready
     env:
+      MODERATION_URL: http://moderation:8084
       STORAGE_DRIVER: s3
       STORAGE_BUCKET: apparule
       STORAGE_PREFIX: apparule/selfhost
@@ -125,8 +150,8 @@ jobs:
 
 # Optional Ingress (templates/ingress.yaml): `host` serves one service (the
 # web app); `apiHost` serves the API, sending /api/v1/uploads to uploads and
-# every other path to common (§7.1). segmentation and commerce never get
-# ingress.
+# every other path to common (§7.1). segmentation, moderation and commerce
+# never get ingress.
 ingress:
   enabled: false
   # className: traefik
