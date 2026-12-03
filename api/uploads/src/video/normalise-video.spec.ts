@@ -1,11 +1,31 @@
-import { writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { ApiError } from "../errors/api-error";
 import {
   DEFAULT_VIDEO_LIMITS,
   type FfmpegResult,
   normaliseVideo,
   type RunFfmpeg,
+  runFfmpeg,
+  type VideoLimits,
 } from "./normalise-video";
+
+const CLIP = Buffer.concat([
+  Buffer.from([0, 0, 0, 0x18]),
+  Buffer.from("ftypisom"),
+  Buffer.alloc(32),
+]);
+const WEBM = Buffer.concat([
+  Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01]),
+  Buffer.from("webm"),
+  Buffer.alloc(32),
+]);
+/** Runs the module as it would in unit tests: no real sandbox, no real ffmpeg. */
+const BARE: VideoLimits = {
+  ...DEFAULT_VIDEO_LIMITS,
+  sandbox: "unsandboxed-for-tests",
+};
 
 const ok = (over: Partial<FfmpegResult> = {}): FfmpegResult => ({
   exitCode: 0,
@@ -50,7 +70,7 @@ describe("normaliseVideo", () => {
   it("re-encodes to one bounded video stream and counts the length on the output", async () => {
     const calls: string[][] = [];
     const out = await normaliseVideo(
-      Buffer.from("clip"),
+      CLIP,
       DEFAULT_VIDEO_LIMITS,
       fake(ok(), ok({ outTimeUs: 5_900_000, frames: 177 }), calls),
     );
@@ -78,7 +98,7 @@ describe("normaliseVideo", () => {
     await expect(
       refusal(
         normaliseVideo(
-          Buffer.from("clip"),
+          CLIP,
           DEFAULT_VIDEO_LIMITS,
           fake(ok({ stopped: "limit", outTimeUs: 120_000_001 }), ok(), calls),
         ),
@@ -91,7 +111,7 @@ describe("normaliseVideo", () => {
     await expect(
       refusal(
         normaliseVideo(
-          Buffer.from("clip"),
+          CLIP,
           { ...DEFAULT_VIDEO_LIMITS, maxSeconds: 5 },
           fake(ok(), ok({ outTimeUs: 6_000_000 })),
         ),
@@ -106,9 +126,7 @@ describe("normaliseVideo", () => {
     ["no frames", ok({ frames: 0 })],
   ])("fails closed on %s while encoding", async (_name, encode) => {
     await expect(
-      refusal(
-        normaliseVideo(Buffer.from("clip"), undefined, fake(encode, ok())),
-      ),
+      refusal(normaliseVideo(CLIP, undefined, fake(encode, ok()))),
     ).resolves.toEqual({ status: 422, code: "undecodable_video" });
   });
 
@@ -118,9 +136,7 @@ describe("normaliseVideo", () => {
     ["no frames", ok({ frames: 0 })],
   ])("fails closed on %s when it checks the output", async (_name, decode) => {
     await expect(
-      refusal(
-        normaliseVideo(Buffer.from("clip"), undefined, fake(ok(), decode)),
-      ),
+      refusal(normaliseVideo(CLIP, undefined, fake(ok(), decode))),
     ).resolves.toEqual({ status: 422, code: "undecodable_video" });
   });
 
@@ -129,7 +145,7 @@ describe("normaliseVideo", () => {
       throw new Error("spawn ffmpeg ENOENT");
     };
     await expect(
-      refusal(normaliseVideo(Buffer.from("clip"), undefined, missing)),
+      refusal(normaliseVideo(CLIP, undefined, missing)),
     ).resolves.toEqual({ status: 422, code: "undecodable_video" });
   });
 
@@ -139,9 +155,212 @@ describe("normaliseVideo", () => {
       dir = args[args.indexOf("-i") + 1].replace(/\/in\.bin$/, "");
       throw new Error("boom");
     };
-    await refusal(normaliseVideo(Buffer.from("clip"), undefined, run));
+    await refusal(normaliseVideo(CLIP, undefined, run));
     const { existsSync } = await import("node:fs");
     expect(dir).toContain("apparule-video-");
     expect(existsSync(dir)).toBe(false);
+  });
+
+  describe("what ffmpeg may touch", () => {
+    const argsOf = async (input: Buffer, limits: VideoLimits = BARE) => {
+      const calls: string[][] = [];
+      await normaliseVideo(input, limits, fake(ok(), ok(), calls));
+      return calls;
+    };
+    const run = (args: string[], from: string, to: string) => {
+      const i = args.indexOf(from);
+      return args.slice(i, i + to.split(" ").length + 1).join(" ");
+    };
+
+    it.each([
+      ["a playlist", "#EXTM3U\n#EXTINF:1,\nfile:///etc/hosts\n"],
+      ["a concat list", "ffconcat version 1.0\nfile '/etc/passwd'\n"],
+      ["an AVI", "RIFF\x00\x00\x00\x00AVI LIST"],
+      ["a HEIC still", "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00"],
+      ["an image", "\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00"],
+      [
+        "a Matroska file of another document type",
+        "\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01doctype-unknown.....",
+      ],
+      ["a few bytes", "ftyp"],
+      ["nothing", ""],
+    ])("refuses %s before anything runs", async (_name, text) => {
+      const calls: string[][] = [];
+      await expect(
+        refusal(
+          normaliseVideo(
+            Buffer.from(text, "latin1"),
+            BARE,
+            fake(ok(), ok(), calls),
+          ),
+        ),
+      ).resolves.toEqual({ status: 415, code: "unsupported_type" });
+      expect(calls).toHaveLength(0);
+    });
+
+    it("forces the demuxer from the magic bytes and allows only local files, on both passes and the output", async () => {
+      const [encode, decode] = await argsOf(CLIP);
+      expect(
+        run(encode, "-protocol_whitelist", "-protocol_whitelist file -f mov"),
+      ).toBe("-protocol_whitelist file -f mov -i");
+      expect(encode.indexOf("-f")).toBeLessThan(encode.indexOf("-i"));
+      // The output side names its muxer and protocol too.
+      expect(encode.slice(-5)).toEqual([
+        "-protocol_whitelist",
+        "file",
+        "-f",
+        "mp4",
+        expect.stringMatching(/out\.mp4$/),
+      ]);
+      expect(decode.join(" ")).toContain("-protocol_whitelist file -f mov -i");
+      const [webm] = await argsOf(WEBM);
+      expect(webm.join(" ")).toContain(
+        "-protocol_whitelist file -f matroska -i",
+      );
+    });
+
+    it("never lets ffmpeg probe the format: every -i is preceded by -f", async () => {
+      for (const input of [CLIP, WEBM]) {
+        for (const args of await argsOf(input)) {
+          const inputs = args.flatMap((a, i) => (a === "-i" ? [i] : []));
+          expect(inputs).toHaveLength(1);
+          expect(args[inputs[0] - 2]).toBe("-f");
+        }
+      }
+    });
+
+    it("runs ffmpeg in bubblewrap: no network, a read-only system, write access to its own directory only", async () => {
+      const seen: Array<{ binary: string; args: string[]; cwd: string }> = [];
+      const spy: RunFfmpeg = async (binary, args, opts) => {
+        seen.push({ binary, args, cwd: opts.cwd });
+        const out = args[args.length - 1];
+        if (out.endsWith("out.mp4"))
+          await writeFile(out, Buffer.from("normalised"));
+        return ok();
+      };
+      await normaliseVideo(CLIP, DEFAULT_VIDEO_LIMITS, spy);
+      expect(seen).toHaveLength(2);
+      for (const { binary, args, cwd } of seen) {
+        expect(binary).toBe("/usr/bin/bwrap");
+        expect(args).toContain("--unshare-all");
+        expect(args).not.toContain("--share-net");
+        expect(args).toEqual(
+          expect.arrayContaining([
+            "--die-with-parent",
+            "--new-session",
+            "--cap-drop",
+            "ALL",
+          ]),
+        );
+        expect(args.join(" ")).toContain("--ro-bind /usr /usr");
+        // The only writable mount is the job's own directory, and it is where ffmpeg starts.
+        const writable = args.flatMap((a, i) =>
+          a === "--bind" ? [args.slice(i + 1, i + 3)] : [],
+        );
+        expect(writable).toEqual([[cwd, cwd]]);
+        expect(args.join(" ")).toContain(`--chdir ${cwd}`);
+        // No view of the rest of the host: not the root, not /etc beyond the loader cache, not /home or /var.
+        expect(args.join(" ")).not.toMatch(/--(ro-)?bind(-try)? \/ \//);
+        const mounts = args.flatMap((a, i) =>
+          /^--(ro-)?bind(-try)?$/.test(a) ? [args[i + 1]] : [],
+        );
+        expect(mounts.filter((m) => m !== cwd).sort()).toEqual([
+          "/bin",
+          "/etc/ld.so.cache",
+          "/lib",
+          "/lib64",
+          "/usr",
+        ]);
+        // ffmpeg itself comes after "--", with its own arguments untouched.
+        const at = args.indexOf("--");
+        expect(args[at + 1]).toBe("ffmpeg");
+        expect(args.slice(at + 2)).toContain("-protocol_whitelist");
+      }
+    });
+
+    it("mounts an ffmpeg that lives outside /usr, and only its folder", async () => {
+      const seen: string[][] = [];
+      const spy: RunFfmpeg = async (_b, args) => {
+        seen.push(args);
+        const out = args[args.length - 1];
+        if (out.endsWith("out.mp4")) await writeFile(out, Buffer.from("x"));
+        return ok();
+      };
+      await normaliseVideo(
+        CLIP,
+        { ...DEFAULT_VIDEO_LIMITS, ffmpeg: "/opt/ffmpeg/bin/ffmpeg" },
+        spy,
+      );
+      expect(seen[0].join(" ")).toContain(
+        "--ro-bind /opt/ffmpeg/bin /opt/ffmpeg/bin",
+      );
+      expect(seen[0]).toContain("/opt/ffmpeg/bin/ffmpeg");
+    });
+
+    it("runs ffmpeg bare only when told it is a test", async () => {
+      const binaries: string[] = [];
+      const spy: RunFfmpeg = async (binary, args) => {
+        binaries.push(binary);
+        const out = args[args.length - 1];
+        if (out.endsWith("out.mp4")) await writeFile(out, Buffer.from("x"));
+        return ok();
+      };
+      await normaliseVideo(CLIP, BARE, spy);
+      expect(binaries).toEqual(["ffmpeg", "ffmpeg"]);
+    });
+
+    it("answers 503, never a refusal of the clip, when the sandbox or ffmpeg cannot start", async () => {
+      const missing: RunFfmpeg = async () => {
+        throw Object.assign(new Error("spawn /usr/bin/bwrap ENOENT"), {
+          code: "ENOENT",
+        });
+      };
+      await expect(
+        refusal(normaliseVideo(CLIP, undefined, missing)),
+      ).resolves.toEqual({ status: 503, code: "service_unavailable" });
+      const denied: RunFfmpeg = async () =>
+        ok({
+          exitCode: 1,
+          stderr: "bwrap: No permissions to create new namespace",
+        });
+      await expect(
+        refusal(normaliseVideo(CLIP, undefined, denied)),
+      ).resolves.toEqual({ status: 503, code: "service_unavailable" });
+    });
+  });
+
+  describe("runFfmpeg", () => {
+    it("starts the child in its directory with none of the service's environment", async () => {
+      process.env.APPARULE_TEST_SECRET = "hunter2";
+      try {
+        const dir = await mkdtemp(join(tmpdir(), "apparule-env-"));
+        const result = await runFfmpeg(
+          process.execPath,
+          [
+            "-e",
+            "process.stderr.write(JSON.stringify({env: process.env, cwd: process.cwd()}))",
+          ],
+          { stopAtUs: 1e12, timeoutMs: 20_000, cwd: dir },
+        );
+        const seen = JSON.parse(result.stderr) as {
+          env: Record<string, string>;
+          cwd: string;
+        };
+        // (macOS adds one variable of its own to every process.)
+        expect(
+          Object.keys(seen.env).filter((k) => !k.startsWith("__")),
+        ).toEqual(expect.arrayContaining(["LC_ALL", "PATH"]));
+        expect(
+          Object.keys(seen.env)
+            .filter((k) => !k.startsWith("__"))
+            .sort(),
+        ).toEqual(["LC_ALL", "PATH"]);
+        expect(result.stderr).not.toContain("hunter2");
+        expect(await realpath(seen.cwd)).toBe(await realpath(dir));
+        await rm(dir, { recursive: true, force: true });
+      } finally {
+        delete process.env.APPARULE_TEST_SECRET;
+      }
+    });
   });
 });

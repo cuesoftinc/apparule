@@ -26,8 +26,15 @@ nothing without an upload ticket from `api/common`:
    one video stream at 30 fps and at most 1280 px, with audio, subtitles,
    chapters and metadata dropped, its length counted by decoding the output
    (never the header), and anything that does not decode cleanly or runs past
-   120 s refused (`422 undecodable_video` or `video_too_long`). The image
-   needs `ffmpeg` then.
+   120 s refused (`422 undecodable_video` or `video_too_long`). ffmpeg is
+   confined: the container is found from the magic bytes (MP4/MOV or
+   Matroska/WebM, else `415 unsupported_type`) and forced with `-f`, so it
+   never probes and a playlist inside the file is never read; only
+   `-protocol_whitelist file` is allowed; and it runs in bubblewrap with no
+   network, a read-only `/usr` and its libraries, none of the service's
+   environment, and write access to its own temporary directory alone. The
+   image needs `ffmpeg` and `bubblewrap` (user namespaces) then; where the
+   sandbox cannot start the answer is `503`, never a bare ffmpeg.
 5. Write each to `apparule/<env>/tmp/<kind>/<target>/<ticket>/<pose|n>.jpg`
    and publish `apparule.capture.uploaded` or `apparule.media.uploaded` on the
    shared bus's `cuelabs.uploads` lane, by pointer.

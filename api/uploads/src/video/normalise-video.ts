@@ -3,6 +3,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ApiError } from "../errors/api-error";
+import { DEMUXER, detectVideoContainer } from "./container";
+import { CHILD_ENV, sandboxed, type SandboxMode } from "./sandbox";
 
 /**
  * Video before the upload gate (ruling C25): the gate only ever sees a clip
@@ -12,6 +14,13 @@ import { ApiError } from "../errors/api-error";
  * every metadata block dropped, and the length is what the decoder counted,
  * measured again on the output. Anything that will not decode cleanly, or
  * runs past the limit, is refused: nothing is judged on a part of a clip.
+ *
+ * What ffmpeg may touch is as small as it can be made: the demuxer is forced
+ * from the magic bytes (MP4/MOV or Matroska/WebM only, so it never probes and
+ * a playlist inside the file is not read), only the `file` protocol is
+ * allowed (no http, tcp, hls, concat, crypto), and the process runs in a
+ * sandbox with no network, a read-only system and write access to its own
+ * temporary directory alone (./sandbox.ts).
  */
 export interface VideoLimits {
   /** Same as api/moderation's VIDEO_MAX_SECONDS. */
@@ -22,6 +31,8 @@ export interface VideoLimits {
   /** For the whole job, both passes. */
   timeoutMs: number;
   ffmpeg: string;
+  /** Anything but "bwrap" is for unit tests that never start a real ffmpeg. */
+  sandbox: SandboxMode;
 }
 
 export const DEFAULT_VIDEO_LIMITS: VideoLimits = {
@@ -30,6 +41,7 @@ export const DEFAULT_VIDEO_LIMITS: VideoLimits = {
   fps: 30,
   timeoutMs: 120_000,
   ffmpeg: "ffmpeg",
+  sandbox: "bwrap",
 };
 
 export interface NormalisedVideo {
@@ -55,13 +67,24 @@ export interface FfmpegResult {
 export type RunFfmpeg = (
   binary: string,
   args: string[],
-  opts: { stopAtUs: number; timeoutMs: number },
+  opts: { stopAtUs: number; timeoutMs: number; cwd: string },
 ) => Promise<FfmpegResult>;
 
-/** ffmpeg as a child process: no shell, the arguments are an array. */
-export const runFfmpeg: RunFfmpeg = (binary, args, { stopAtUs, timeoutMs }) =>
+/**
+ * ffmpeg as a child process: no shell, the arguments are an array, and none
+ * of the service's environment (credentials included) is passed on.
+ */
+export const runFfmpeg: RunFfmpeg = (
+  binary,
+  args,
+  { stopAtUs, timeoutMs, cwd },
+) =>
   new Promise((resolve, reject) => {
-    const child = spawn(binary, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(binary, args, {
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...CHILD_ENV },
+      cwd,
+    });
     const result: FfmpegResult = {
       exitCode: null,
       stderr: "",
@@ -116,6 +139,18 @@ const unreadable = () =>
     "That video couldn't be read — try another one",
   );
 
+const unsupported = () =>
+  new ApiError(415, "unsupported_type", "Upload an MP4, MOV or WebM video");
+
+/** The sandbox or ffmpeg is missing or cannot start: ours to fix, not the person's clip. */
+const unavailable = () =>
+  new ApiError(
+    503,
+    "service_unavailable",
+    "Video uploads are temporarily unavailable; try again shortly",
+    { reason: "video_tools_unavailable", retry_after: 30 },
+  );
+
 /** Anything not a clean, complete run is unreadable; the gate never gets a part. */
 const clean = (run: FfmpegResult): boolean =>
   run.stopped === null && run.exitCode === 0 && run.stderr.trim() === "";
@@ -125,6 +160,11 @@ export const normaliseVideo = async (
   limits: VideoLimits = DEFAULT_VIDEO_LIMITS,
   run: RunFfmpeg = runFfmpeg,
 ): Promise<NormalisedVideo> => {
+  // Before anything is written or run: only a clip in an accepted container
+  // gets to ffmpeg, and ffmpeg is told which demuxer to use.
+  const container = detectVideoContainer(input);
+  if (!container) throw unsupported();
+  const demuxer = DEMUXER[container];
   const dir = await mkdtemp(join(tmpdir(), "apparule-video-"));
   const source = join(dir, "in.bin");
   const target = join(dir, "out.mp4");
@@ -137,20 +177,39 @@ export const normaliseVideo = async (
     "-progress",
     "pipe:1",
   ];
+  /** Local files only, and the demuxer named, never probed. */
+  const reading = (format: string) => [
+    "-protocol_whitelist",
+    "file",
+    "-f",
+    format,
+  ];
   const started = Date.now();
   const left = () => Math.max(1, limits.timeoutMs - (Date.now() - started));
   const execute = async (args: string[]): Promise<FfmpegResult> => {
+    const command = sandboxed(limits.sandbox, dir, limits.ffmpeg, args);
+    let result: FfmpegResult;
     try {
-      return await run(limits.ffmpeg, args, { stopAtUs, timeoutMs: left() });
-    } catch {
+      result = await run(command.binary, command.args, {
+        stopAtUs,
+        timeoutMs: left(),
+        cwd: dir,
+      });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT")
+        throw unavailable();
       throw unreadable();
     }
+    // bubblewrap's own failures (no user namespaces, a bad mount) are not the clip's.
+    if (result.stderr.startsWith("bwrap:")) throw unavailable();
+    return result;
   };
   try {
     await writeFile(source, input);
     const edge = limits.maxEdge;
     const encoded = await execute([
       ...common,
+      ...reading(demuxer),
       "-i",
       source,
       "-map",
@@ -172,6 +231,8 @@ export const normaliseVideo = async (
       "yuv420p",
       "-movflags",
       "+faststart",
+      "-protocol_whitelist",
+      "file",
       "-f",
       "mp4",
       target,
@@ -182,6 +243,7 @@ export const normaliseVideo = async (
     // The length is what a decoder counts on the clip we will hand over.
     const decoded = await execute([
       ...common,
+      ...reading("mov"),
       "-i",
       target,
       "-map",
