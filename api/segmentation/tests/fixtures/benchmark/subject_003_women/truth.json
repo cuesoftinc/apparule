@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "source": "synthetic-anny",
+  "label": "SYNTHETIC: an Anny mesh, taped on the mesh, rendered; not a real person",
+  "sex": "women",
+  "height_cm": 162.8,
+  "measures": {
+    "shoulder": 35.84,
+    "bust": 93.37,
+    "under_bust": 77.98,
+    "bust_span": 16.41,
+    "waist": 78.23,
+    "shoulder_to_bust_point": 20.29,
+    "shoulder_to_under_bust": 31.01,
+    "shoulder_to_waist": 32.31,
+    "half_length": 59.47,
+    "waist_to_knee": 60.92,
+    "gown_length": 133.07,
+    "skirt_length": 100.76,
+    "trouser_length": 100.76,
+    "thigh": 60.58,
+    "knee": 37.68,
+    "sleeve_length": 49.88,
+    "sleeve_width": 29.8
+  },
+  "meta": {
+    "anny_version": "0.6.2",
+    "phenotype": {
+      "gender": 0.9244,
+      "age": 0.5247,
+      "muscle": 0.4433,
+      "weight": 1.3602,
+      "height": 0.5264,
+      "proportions": 0.4746
+    },
+    "bmi_anny": 23.9,
+    "arm_abduction_deg": {
+      "front": 22.3,
+      "side": 7.3
+    },
+    "landmark_heights_cm": {
+      "crotch": 76.5,
+      "bust": 118.4,
+      "under_bust": 108.5,
+      "waist": 107.2,
+      "hip": 80.3,
+      "neck": 140.6
+    },
+    "frame_px": [
+      480,
+      640
+    ]
+  }
+}
