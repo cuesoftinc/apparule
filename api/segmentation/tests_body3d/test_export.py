@@ -12,6 +12,7 @@ from scipy.spatial import ConvexHull
 from body3d.rings import RING_LABELS
 
 NAMES = ("amara", "chidi", "mei", "tom")
+HEIGHTS = {"amara": 172.0, "chidi": 186.0, "mei": 158.0, "tom": 178.0}
 
 
 def accessor_array(doc: dict, binary: bytes, index: int) -> np.ndarray:
@@ -185,3 +186,56 @@ def test_glb_structure_is_consistent(exported):
             assert indices.max() < vertex_count
             assert len(indices) % 3 == 0
     assert doc["asset"]["version"] == "2.0"
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_underwear_is_a_knit_garment_that_hugs_the_body(exported, name):
+    from scipy.spatial import cKDTree
+
+    doc, binary = exported[name]["doc"], exported[name]["bin"]
+    meshes = {m["name"] for m in doc["meshes"]}
+    assert "briefs" in meshes
+    assert ("bandeau" in meshes) == (exported[name]["info"]["params"]["gender"] >= 0.5)
+    cloth = next(m for m in doc["materials"] if m["name"] == "cloth")
+    assert "KHR_materials_sheen" in cloth["extensions"] and cloth["doubleSided"]
+    assert {"fabric_albedo", "fabric_normal", "fabric_occlusion_roughness"} <= {i["name"] for i in doc["images"]}
+    body_prim = mesh_named(doc, "body")["primitives"][0]
+    body = accessor_array(doc, binary, body_prim["attributes"]["POSITION"])
+    tri = body[accessor_array(doc, binary, body_prim["indices"]).reshape(-1, 3)]
+    # vertices, face centres and edge midpoints: a point cloud dense enough to stand in for the surface
+    tree = cKDTree(np.concatenate([body, tri.mean(axis=1), tri[:, [0, 1]].mean(axis=1), tri[:, [1, 2]].mean(axis=1), tri[:, [2, 0]].mean(axis=1)]))
+    for garment in ("briefs", "bandeau"):
+        if garment not in meshes:
+            continue
+        pts = accessor_array(doc, binary, mesh_named(doc, garment)["primitives"][0]["attributes"]["POSITION"])
+        distance, _ = tree.query(pts)
+        assert np.percentile(distance, 95) < 0.012  # lifted a few millimetres, never floating
+        assert distance.max() < 0.03
+        assert distance.mean() > 0.0008  # and never buried in the skin
+
+
+@pytest.mark.parametrize(("name", "kind"), [("amara", "afro"), ("chidi", "crop"), ("mei", "bob"), ("tom", "side")])
+def test_strand_hair_grows_from_the_scalp_in_each_style(tmp_path, name, kind):
+    from body3d import PRESETS
+    from body3d import hair as hair_mod
+    from body3d.export import build_glb
+
+    npz = tmp_path / "hair.npz"
+    build_glb(PRESETS[name], tmp_path / "b.glb", height_cm=HEIGHTS[name], texture_size=256, hair_npz=npz)
+    data = np.load(npz)
+    points, radius = data["points"], data["radius"]
+    style = hair_mod.STYLES[PRESETS[name].hair]
+    assert style.kind == kind
+    assert points.shape == (style.strands, style.points, 3) and radius.shape == points.shape[:2]
+    assert np.isfinite(points).all() and (radius > 0).all()
+    length = np.linalg.norm(np.diff(points, axis=1), axis=2).sum(axis=1)
+    assert 0.003 < np.median(length) < 0.25
+    roots = points[:, 0]
+    tips = points[:, -1]
+    top = float(roots[:, 1].max())
+    assert (roots[:, 1] > top - 0.25).all()  # every root sits on the head or nape, none on the shoulders
+    assert (np.linalg.norm(tips - roots, axis=1) > 0.002).mean() > 0.95
+    if kind == "afro":
+        assert float(np.abs(tips[:, 0]).max()) > 0.12  # the afro stands well clear of the skull
+    if kind == "bob":
+        assert float(tips[:, 1].min()) < top - 0.15  # the bob falls to the jaw

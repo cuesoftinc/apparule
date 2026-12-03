@@ -1,8 +1,10 @@
-"""Render a body .glb front, side and back with Cycles and an HDRI studio. Runs under `bpy` (pip install bpy, Python 3.13).
+"""Photoreal Cycles renders of a body .glb: strand hair, layered skin, refractive eyes, cloth, studio light.
 
-    python render_blender.py BODY.glb OUT_PREFIX --hdri studio.hdr [--views front,side,back] [--samples 192] [--size 1000x1400]
+    python render_blender.py BODY.glb OUT_PREFIX --hdri studio.hdr [--hair BODY_hair.npz] [--views front,side,back,face,face_side,face_back]
+        [--samples 192] [--size 1000x1400] [--preview]
 
-Skin gets subsurface scattering in Blender (glTF has no such material); everything else is the file as exported.
+Runs under `bpy` (pip install bpy, Python 3.13). The .glb carries the body, brows, lashes and underwear; the hair
+strands come from the exporter's .npz (`python -m body3d export --hair-npz`).
 """
 
 from __future__ import annotations
@@ -13,96 +15,41 @@ import sys
 from pathlib import Path
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parents[1]))
 
-def setup_scene(hdri: str, samples: int, width: int, height: int, hdri_rotation_deg: float, exposure: float) -> None:
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    cycles = scene.cycles
-    cycles.samples = samples
-    cycles.use_denoising = True
-    cycles.max_bounces = 10
-    cycles.transparent_max_bounces = 16
-    try:
-        prefs = bpy.context.preferences.addons["cycles"].preferences
-        prefs.compute_device_type = "METAL"
-        prefs.get_devices()
-        for device in prefs.devices:
-            device.use = device.type == "METAL"
-        cycles.device = "GPU"
-    except Exception:  # noqa: BLE001 - fall back to CPU
-        cycles.device = "CPU"
-    scene.render.resolution_x, scene.render.resolution_y = width, height
-    scene.render.resolution_percentage = 100
-    scene.render.film_transparent = True
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.image_settings.color_mode = "RGBA"
-    scene.view_settings.view_transform = "AgX"
-    scene.view_settings.look = "AgX - Medium High Contrast"
-    scene.view_settings.exposure = exposure
+import pr_materials as pm  # noqa: E402
+import pr_scene as ps  # noqa: E402
 
-    world = bpy.data.worlds.new("studio")
-    scene.world = world
-    world.use_nodes = True
-    nt = world.node_tree
-    nt.nodes.clear()
-    env = nt.nodes.new("ShaderNodeTexEnvironment")
-    env.image = bpy.data.images.load(hdri)
-    mapping = nt.nodes.new("ShaderNodeMapping")
-    mapping.inputs["Rotation"].default_value[2] = math.radians(hdri_rotation_deg)
-    coord = nt.nodes.new("ShaderNodeTexCoord")
-    nt.links.new(coord.outputs["Generated"], mapping.inputs["Vector"])
-    nt.links.new(mapping.outputs["Vector"], env.inputs["Vector"])
-    bg = nt.nodes.new("ShaderNodeBackground")
-    nt.links.new(env.outputs["Color"], bg.inputs["Color"])
-    out = nt.nodes.new("ShaderNodeOutputWorld")
-    nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
+from body3d.params import SKIN_TONES  # noqa: E402
 
 
-def tune_materials(skin_subsurface: float, skin_radius: tuple[float, float, float]) -> None:
-    for mat in bpy.data.materials:
-        if not mat.use_nodes:
-            continue
-        principled = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
-        if principled is None:
-            continue
-        if mat.name == "skin":
-            principled.inputs["Subsurface Weight"].default_value = skin_subsurface
-            principled.inputs["Subsurface Radius"].default_value = skin_radius
-            principled.inputs["Subsurface Scale"].default_value = 0.012
-            principled.subsurface_method = "RANDOM_WALK_SKIN" if hasattr(principled, "subsurface_method") else principled.subsurface_method
-        if mat.name in ("hair", "eyebrows", "eyelashes"):
-            mat.blend_method = "HASHED" if hasattr(mat, "blend_method") else None
+def luminance(rgb: tuple[int, int, int]) -> float:
+    lin = [(c / 255.0) ** 2.2 for c in rgb]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
 
 
-def add_ground(floor_y: float = 0.0) -> None:
-    bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, floor_y))
-    plane = bpy.context.active_object
-    plane.name = "shadow_floor"
-    plane.is_shadow_catcher = True
+def read_params(root: bpy.types.Object) -> dict:
+    raw = root.get("apparule")
+    params = dict(raw["params"]) if raw is not None else {}
+    return params
 
 
-def frame(view: str, body_height: float, distance_factor: float = 2.7) -> None:
-    scene = bpy.context.scene
-    cam = bpy.data.objects.get("camera")
-    if cam is None:
-        data = bpy.data.cameras.new("camera")
-        data.lens = 85
-        data.sensor_fit = "VERTICAL"
-        data.sensor_height = 36
-        cam = bpy.data.objects.new("camera", data)
-        scene.collection.objects.link(cam)
-        scene.camera = cam
-    d = body_height * distance_factor
-    target = Vector((0, 0, body_height * 0.5))
-    angle = {"front": 0.0, "side": 90.0, "back": 180.0, "three_quarter": 35.0}[view]
-    # glTF front (+Z) becomes Blender -Y; the camera starts there and orbits about Z.
-    a = math.radians(angle)
-    cam.location = Vector((d * math.sin(a), -d * math.cos(a), body_height * 0.5 + body_height * 0.03))
-    direction = target - cam.location
-    cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+def eye_fit(mesh: bpy.types.Object) -> list[tuple[Vector, float, float]]:
+    """(centre, proxy radius, front pole y) of each eye. The proxy is a front cap only, so the sphere centre sits one radius behind its front."""
+    co = np.array([tuple(v.co) for v in mesh.data.vertices])
+    fits = []
+    for sign in (1.0, -1.0):
+        pts = co[co[:, 0] * sign > 0]
+        radius = float((pts[:, 0].max() - pts[:, 0].min()) / 2)
+        front = float(pts[:, 1].min())
+        centre = Vector(((pts[:, 0].max() + pts[:, 0].min()) / 2, front + radius, (pts[:, 2].max() + pts[:, 2].min()) / 2))
+        fits.append((centre, radius, front))
+    return fits
 
 
 def main() -> None:
@@ -111,33 +58,91 @@ def main() -> None:
     parser.add_argument("glb")
     parser.add_argument("out_prefix")
     parser.add_argument("--hdri", required=True)
+    parser.add_argument("--hair", default=None, help="strand .npz from `body3d export --hair-npz`")
     parser.add_argument("--views", default="front,side,back")
     parser.add_argument("--samples", type=int, default=192)
     parser.add_argument("--size", default="1000x1400")
-    parser.add_argument("--hdri-rotation", type=float, default=0.0)
+    parser.add_argument("--face-size", default="1000x1000")
+    parser.add_argument("--hdri-rotation", type=float, default=200.0)
+    parser.add_argument("--hdri-strength", type=float, default=0.9)
     parser.add_argument("--exposure", type=float, default=0.0)
-    parser.add_argument("--subsurface", type=float, default=0.35)
-    parser.add_argument("--zoom", type=float, default=1.0, help="1 frames the whole body; larger crops in")
-    parser.add_argument("--focus-height", type=float, default=0.5, help="fraction of the body height the camera looks at")
+    parser.add_argument("--preview", action="store_true", help="fewer samples, no denoise detail")
+    parser.add_argument("--keep-card-hair", action="store_true")
+    parser.add_argument("--save-blend", default=None)
     args = parser.parse_args(argv)
     width, height = (int(x) for x in args.size.split("x"))
+    fw, fh = (int(x) for x in args.face_size.split("x"))
 
-    setup_scene(args.hdri, args.samples, width, height, args.hdri_rotation, args.exposure)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    ps.configure_render(args.samples, width, height, args.exposure)
+    ps.add_world(args.hdri, args.hdri_rotation, args.hdri_strength)
     bpy.ops.import_scene.gltf(filepath=args.glb)
-    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    zs = [(o.matrix_world @ Vector(c)).z for o in meshes for c in o.bound_box]
-    body_height = max(zs) - min(zs)
-    tune_materials(args.subsurface, (1.0, 0.32, 0.18))
-    add_ground(min(zs))
+    root = bpy.data.objects["apparule_body"]
+    root.rotation_mode = "XYZ"  # the glTF importer leaves the empty on quaternions, which would ignore rotation_euler
+    params = read_params(root)
+    tone = params.get("skin_tone", "medium")
+    deep = float(np.clip(1.0 - luminance(SKIN_TONES.get(tone, SKIN_TONES["medium"])) / 0.45, 0.0, 1.0))
+
+    body = bpy.data.objects["body"]
+    verts = np.array([tuple(v.co) for v in body.data.vertices])
+    floor_z, top_z = float(verts[:, 2].min()), float(verts[:, 2].max())
+    body_h = top_z - floor_z
+
+    # materials
+    pm.build_skin(bpy.data.materials["skin"], tone, deep)
+    # eyes: replace the proxy mesh with a modelled eye
+    eye_obj = bpy.data.objects.get("eyes")
+    if eye_obj is not None:
+        fits = eye_fit(eye_obj)
+        bpy.data.objects.remove(eye_obj, do_unlink=True)
+        eye_r = 0.0136
+        ball_mat, cornea_mat = pm.build_eye_materials(params.get("eye_colour", "brown"), deep, eye_r)
+        for label, (centre, _radius, front) in zip(("L", "R"), fits, strict=True):
+            pm.make_eye(f"eye_{label}", Vector((centre.x, front + eye_r, centre.z)), eye_r, ball_mat, cornea_mat, parent=root)
+
+    # hair
+    card_hair = bpy.data.objects.get("hair")
+    if args.hair and card_hair is not None and not args.keep_card_hair:
+        bpy.data.objects.remove(card_hair, do_unlink=True)
+    if args.hair:
+        data = np.load(args.hair)
+        pts = pm.gltf_to_blender(data["points"].astype(np.float32))
+        mat = pm.build_hair_material("hair_strands", params.get("hair_colour", "black"))
+        pm.make_curves("hair_curves", pts, data["radius"], mat, parent=root)
+
+    for mat in list(bpy.data.materials):
+        if mat.name.startswith("cloth"):
+            pm.build_cloth(mat)
+
+    # studio
+    ps.add_backdrop(floor_z, back_y=1.5)
+    cam = ps.add_camera(85.0)
+    ps.add_studio_lights(Vector((0, 0, body_h * 0.5)))
+
+    eyes = [o for o in bpy.data.objects if o.name.startswith("eye_") and o.name.endswith("_ball")]
+    eye_mid = Vector((0, 0, 0))
+    if eyes:
+        eye_mid = sum((o.location for o in eyes), Vector()) / len(eyes)
+    else:
+        eye_mid = Vector((0, -0.11, floor_z + body_h * 0.935))
+
     for view in args.views.split(","):
-        frame(view, body_height, 2.7 / args.zoom)
-        cam = bpy.context.scene.camera
-        target = Vector((0, 0, body_height * args.focus_height))
-        cam.location.z = body_height * args.focus_height + body_height * 0.03
-        cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
-        bpy.context.scene.render.filepath = str(Path(f"{args.out_prefix}_{view}.png").resolve())
+        scene = bpy.context.scene
+        if view.startswith("face"):
+            scene.render.resolution_x, scene.render.resolution_y = fw, fh
+            root.rotation_euler = (0, 0, {"face": 0.0, "face_side": math.radians(-90), "face_back": math.pi}[view])
+            target = Vector((0, 0, eye_mid.z - 0.03))
+            ps.aim_camera(cam, target, 0.78, 8.0, focus=Vector((0, eye_mid.y, eye_mid.z)))
+        else:
+            scene.render.resolution_x, scene.render.resolution_y = width, height
+            root.rotation_euler = (0, 0, {"front": 0.0, "side": math.radians(-90), "back": math.pi, "three_quarter": math.radians(-35)}[view])
+            target = Vector((0, 0, floor_z + body_h * 0.5))
+            ps.aim_camera(cam, target, body_h * 2.62, 5.6, focus=Vector((0, 0, floor_z + body_h * 0.62)))
+        scene.render.filepath = str(Path(f"{args.out_prefix}_{view}.png").resolve())
         bpy.ops.render.render(write_still=True)
-        print("rendered", bpy.context.scene.render.filepath, flush=True)
+        print("rendered", scene.render.filepath, flush=True)
+    if args.save_blend:
+        bpy.ops.wm.save_as_mainfile(filepath=args.save_blend)
 
 
 if __name__ == "__main__":
