@@ -56,6 +56,18 @@ func TestEmailUniqueMigrationResolvesExistingDuplicates(t *testing.T) {
 		t.Fatal("no migration from 0009 on")
 	}
 
+	if _, err := conn.Exec(ctx, `SELECT set_config('app.bypass_rls', 'on', false)`); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ email, consumed string }{
+		{"proved@example.com", "now()"}, {"unused@example.com", "NULL"},
+	} {
+		if _, err := conn.Exec(ctx, `INSERT INTO email_login_code (email, code_hash, binding_hash, source_hash, expires_at, consumed_at)
+			VALUES ($1, 'h', 'b', 's', now(), `+c.consumed+`)`, c.email); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	ids := map[string]string{}
 	for _, row := range []struct {
 		name, google, apple, email, age string
@@ -70,6 +82,10 @@ func TestEmailUniqueMigrationResolvesExistingDuplicates(t *testing.T) {
 		// that nobody else holds: neither is known to be proved.
 		{"relay", "", "a-2", "x1@privaterelay.appleid.com", "1 hour"},
 		{"apple_lone", "", "a-3", "lone@example.com", "1 hour"},
+		// An email-code account that later linked Apple: a used code on record
+		// proves its mailbox, so it keeps the address; an unused code proves nothing.
+		{"apple_code", "", "a-5", "Proved@example.com", "1 hour"},
+		{"apple_unused_code", "", "a-6", "unused@example.com", "1 hour"},
 		// A Google account Apple later linked to keeps its address; so does a
 		// plain email-code account.
 		{"google_apple", "g-3", "a-4", "both@example.com", "1 hour"},
@@ -101,14 +117,16 @@ func TestEmailUniqueMigrationResolvesExistingDuplicates(t *testing.T) {
 		return *e
 	}
 	for name, want := range map[string]string{
-		"ada_google":      "Ada@Example.com", // the Google subject proved the mailbox
-		"ada_google_twin": "",                // a second Google account: the newer one loses it
-		"ada_apple":       "",                // Apple-only: never kept
-		"relay":           "",
-		"apple_lone":      "",
-		"google_apple":    "both@example.com",
-		"code_only":       "code@example.com",
-		"race_old":        "race@example.com",
+		"ada_google":        "Ada@Example.com", // the Google subject proved the mailbox
+		"ada_google_twin":   "",                // a second Google account: the newer one loses it
+		"ada_apple":         "",                // Apple-only: never kept
+		"relay":             "",
+		"apple_lone":        "",
+		"apple_code":        "Proved@example.com", // a used email code proved the mailbox
+		"apple_unused_code": "",
+		"google_apple":      "both@example.com",
+		"code_only":         "code@example.com",
+		"race_old":          "race@example.com",
 	} {
 		if got := email(name); got != want {
 			t.Errorf("%s keeps %q, want %q", name, got, want)
@@ -123,9 +141,6 @@ func TestEmailUniqueMigrationResolvesExistingDuplicates(t *testing.T) {
 		}
 	}
 
-	if _, err := conn.Exec(ctx, `SELECT set_config('app.bypass_rls', 'on', false)`); err != nil {
-		t.Fatal(err)
-	}
 	type parked struct{ email, reason, keptBy string }
 	got := map[string]parked{}
 	rows, err := conn.Query(ctx, `SELECT account_id, email, reason, coalesce(kept_by::text, '') FROM account_email_conflict`)
@@ -146,12 +161,13 @@ func TestEmailUniqueMigrationResolvesExistingDuplicates(t *testing.T) {
 	}
 	rows.Close()
 	want := map[string]parked{
-		"ada_code":        {"ada@example.com", "duplicate", ids["ada_google"]},
-		"ada_google_twin": {"ada@example.com", "duplicate", ids["ada_google"]},
-		"ada_apple":       {"ADA@example.com", "unproven_apple", ""},
-		"relay":           {"x1@privaterelay.appleid.com", "unproven_apple", ""},
-		"apple_lone":      {"lone@example.com", "unproven_apple", ""},
-		"race_new":        {"RACE@example.com", "duplicate", ids["race_old"]},
+		"ada_code":          {"ada@example.com", "duplicate", ids["ada_google"]},
+		"ada_google_twin":   {"ada@example.com", "duplicate", ids["ada_google"]},
+		"ada_apple":         {"ADA@example.com", "unproven_apple", ""},
+		"relay":             {"x1@privaterelay.appleid.com", "unproven_apple", ""},
+		"apple_lone":        {"lone@example.com", "unproven_apple", ""},
+		"apple_unused_code": {"unused@example.com", "unproven_apple", ""},
+		"race_new":          {"RACE@example.com", "duplicate", ids["race_old"]},
 	}
 	if len(got) != len(want) {
 		t.Errorf("parked %d addresses %v, want %d", len(got), got, len(want))

@@ -5,7 +5,9 @@
 -- Rows made before this migration are resolved without losing an address:
 --  * An Apple-only account (no Google subject) may hold an address nobody ever
 --    proved, and nothing records which; every such address is parked in
---    account_email_conflict ('unproven_apple') and cleared from the account.
+--    account_email_conflict ('unproven_apple') and cleared from the account,
+--    unless a used email code for that address is still on record (codes are
+--    pruned a day after use), which proves the mailbox.
 --  * Of the accounts left sharing an address, the one that proved the mailbox
 --    keeps it: a Google subject, then an email-code account, then the oldest.
 --    The others park theirs ('duplicate') and lose it; one with no other way in
@@ -22,7 +24,9 @@ CREATE TABLE account_email_conflict (
 
 INSERT INTO account_email_conflict (account_id, email, reason)
 SELECT id, email, 'unproven_apple' FROM account
-WHERE apple_sub IS NOT NULL AND google_sub IS NULL AND email IS NOT NULL;
+WHERE apple_sub IS NOT NULL AND google_sub IS NULL AND email IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM email_login_code c
+                  WHERE lower(c.email) = lower(account.email) AND c.consumed_at IS NOT NULL);
 UPDATE account SET email = NULL WHERE id IN (SELECT account_id FROM account_email_conflict);
 
 INSERT INTO account_email_conflict (account_id, email, reason, kept_by)
