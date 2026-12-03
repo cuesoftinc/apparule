@@ -11,9 +11,10 @@
 
 - **Passwordless only.** Enforced at two layers:
   1. Backend: the sign-in routes are the Google flow, the Apple flow and the
-     emailed code; there is no password endpoint, and an account without a
-     verified email is rejected (Apple's private-relay address counts as
-     verified for sign-in but never links to another account);
+     emailed code; there is no password endpoint, and a Google account without
+     a verified email is rejected (an Apple ID with no verified real address
+     signs in keyed on its Apple ID, with no email stored, and Apple's
+     private-relay address is never stored or used to link);
   2. UI: three ways in: "Continue with Google", "Continue with Apple" (iOS
      and web) and "Continue with Email" (all clients).
 - Consequences embraced: no password storage, no reset flow, and no credential
@@ -65,10 +66,21 @@
   `Cache-Control`, refetched on an unknown key id at most every 10 seconds),
   issuer, audience (`APPLE_CLIENT_ID` or one of `APPLE_BUNDLE_IDS`), expiry and
   the nonce. The account is found by `apple_sub`; failing that, by the verified
-  email (never a private-relay address) and linked; otherwise created. Apple
+  email (never a private-relay address) and linked; otherwise created. Only a
+  verified, non-relay Apple email is stored; otherwise the email stays empty
+  and the account is keyed on `apple_sub` alone (one address names at most one
+  account: a unique index on `lower(email)`). An Apple ID that would link to an
+  account already bound to a different Apple ID is refused, and every token
+  Apple issued on a failed sign-in, or that could not be kept, is revoked at
+  once. Accounts that predate the index are resolved by migration 0009 without
+  losing an address: the account that proved the mailbox keeps it (a Google
+  subject, then an email-code account, then the oldest); an Apple-only account
+  keeps none (nothing records whether it was proved); every address taken from
+  an account is parked in `account_email_conflict` for review. Apple
   sends the name only on the first authorization, as an unsigned form field: it
   is trimmed and capped, and read only when the account is created. The
-  Apple refresh token is kept sealed with `SESSION_SECRET`, for revocation.
+  Apple refresh token is kept sealed with `SESSION_SECRET`, for revocation at
+  the final deletion sweep.
   Then the same handoff and redirect as Google. Failures redirect to
   `/signin?error=<code>`.
 - Local proof without Apple keys: `make apple-issuer` runs a test-only Apple
@@ -79,26 +91,52 @@
 - `POST /api/v1/auth/email/code {email}` answers `202 {expires_in,
   resend_after}` for any address. A code is six digits, valid 10 minutes,
   single use, stored only as an HMAC (keyed with `SESSION_SECRET`, bound to the
-  address) and sent through Brevo (`BREVO_API_KEY`; a local run without a key
-  logs it). A new request ends the earlier code. Limits: one per
-  `EMAIL_CODE_RESEND_SECONDS` per address, per address per hour, per source per
-  hour and overall per hour (`429 rate_limited` with `Retry-After`); the limits
-  live in Postgres and fail closed.
+  address) and sent through Brevo (`BREVO_API_KEY`). Without a key the request
+  answers `503 email_unavailable`, unless a local run off Cloud Run sets
+  `MAIL_LOG_ONLY=true` to log the code instead. A new request leaves earlier
+  codes valid: the newest five live codes for an address are accepted, so
+  someone else asking for codes cannot void the one in your inbox. Limits:
+  one per `EMAIL_CODE_RESEND_SECONDS` per address and source, per address and
+  source per hour (`EMAIL_CODE_REQUESTER_HOURLY_LIMIT`), per address per hour,
+  per source per hour and overall per hour (`429 rate_limited` with
+  `Retry-After`); the limits live in Postgres and fail closed.
 - `POST /api/v1/auth/email/verify {email, code}` returns the session like the
-  handoff exchange (`{access_token, expires_in}` plus the cookie). A wrong code
-  counts against the code; after `EMAIL_CODE_MAX_ATTEMPTS` it is spent. Wrong,
-  expired, used or spent: `401 code_invalid`.
-- A suspended or deleting account is sent no code, and the answer is unchanged.
+  handoff exchange (`{access_token, expires_in}` plus the cookie). A right code
+  ends every live code for the address. Wrong, expired or used:
+  `401 code_invalid`. A wrong guess is tried on every live code of the address
+  and counts against each (a code is spent after `EMAIL_CODE_MAX_ATTEMPTS`, so
+  asking for more codes does not multiply the guesses), and against its source
+  and everyone together. Past `EMAIL_CODE_FAILED_SOURCE_HOURLY_LIMIT` for a
+  source or `EMAIL_CODE_FAILED_GLOBAL_HOURLY_LIMIT` overall in an hour, verify
+  answers `429 rate_limited` with `Retry-After` until the oldest counted guess
+  is an hour old, whatever code is sent. Nothing is locked per address, so
+  someone else's wrong guesses never block the person holding the code; the
+  source limit stays below the attempt cap, so one caller cannot spend a code.
+  Left open: several sources together can still spend a code, and an address's
+  hourly request limit can be used up by others; the full fix is binding verify
+  to the client that asked for the code.
+- The request answers, stores, limits and sends the same way for every
+  address, whether it has no account, an active, suspended or deleting one.
+- Per-source limits need the client address: on Cloud Run `TRUSTED_PROXY_HOPS`
+  must name the proxies in front of the service (at least 1). Without it every
+  caller looks the same and would share one source limit, so the server
+  refuses to start. A caller whose address cannot be read shares one bucket.
 
 ### Account deletion
 
-- `POST /api/v1/me/deletion` is the in-app delete. Order: refuse while money is
-  in flight (`409 account_has_active_orders`); revoke the Apple authorization
-  if the account holds one (`503 apple_revoke_failed` leaves the account
-  untouched to retry; `503 apple_unavailable` when Apple is not configured
-  here); then flag `deletion_pending` and clear the stored token. The
-  retention sweep deletes or anonymises, and clears `apple_sub`. A
-  `deletion_pending` account can no longer sign in by any method.
+- `POST /api/v1/me/deletion` is the in-app delete, in one transaction: refuse
+  while money is in flight (`409 account_has_active_orders`), else flag
+  `deletion_pending`. The account then has 30 days to change its mind.
+- Signing in by any method during those 30 days cancels the deletion: the
+  account is active again and gets an in-app notice and an email
+  (`deletion_cancelled`). A suspended account is still refused
+  (`account_disabled`).
+- The retention sweep acts only on a deletion requested 30 or more days ago
+  and settled (last order terminal, payouts settled). It first revokes the
+  Apple authorization if the account holds one and clears the stored token;
+  an account whose revocation fails, or where Apple is not configured, waits
+  for the next run and the sweep reports it. Then it deletes or anonymises,
+  and clears `apple_sub`.
 
 ## 3. Sequences
 
@@ -174,16 +212,17 @@ sequenceDiagram
 | Handoff replayed or expired | `401 handoff_invalid`; the callback page offers "Back to sign in" |
 | Exchange hits a server error or the network drops | retried with backoff on the same handoff before an error is shown |
 | Google account without a verified email | rejected at the callback |
-| Apple shares no verified email and no account is linked | `/signin?error=apple_no_email`; the email code is the way in |
+| Apple shares no verified email and no account is linked | a new account keyed on the Apple ID, with no email stored |
 | Apple ID already linked to a different account | `/signin?error=account_conflict`; never merged silently |
 | Apple identity token with a bad signature, wrong audience or issuer, expired, or the wrong nonce | refused; `/signin?error=sso_failed` |
-| Apple private-relay address | accepted for a new account; never used to link an existing one |
-| Account is `deletion_pending` or suspended | `/signin?error=account_deleting` or `account_disabled` (code verify: `403`) |
-| Emailed code wrong, expired, replayed or spent | `401 code_invalid`; a new code can be requested |
-| Too many code requests | `429 rate_limited` with `Retry-After` |
-| Apple cannot be reached while deleting | `503 apple_revoke_failed`; nothing changed, retry |
+| Apple private-relay address | never stored and never used to link an existing account |
+| Account is `deletion_pending` | sign-in succeeds and cancels the deletion, with a notice |
+| Account is suspended | `/signin?error=account_disabled` (code verify: `403`) |
+| Emailed code wrong, expired or replayed | `401 code_invalid`; a new code can be requested |
+| Too many code requests, or too many wrong codes | `429 rate_limited` with `Retry-After` |
+| Apple cannot be reached at the final sweep | the account waits for the next sweep; the sweep reports it |
 | In-app browsers blocking popups (IG/Twitter webviews) | no popup is used: the flow is full-page redirects |
-| Account deletion | blocked while money is in flight: any non-terminal order (either role) or unsettled payout → `409 account_has_active_orders`; otherwise account enters `deletion_pending` (no new social/commerce actions) and hard-deletes ACCOUNT + vault per retention rules, once the last order is terminal and payouts settle |
+| Account deletion | blocked while money is in flight: any non-terminal order (either role) or unsettled payout → `409 account_has_active_orders`; otherwise account enters `deletion_pending` (no new social/commerce actions); signing in within 30 days cancels it; after 30 days the sweep hard-deletes ACCOUNT + vault per retention rules, once the last order is terminal and payouts settle |
 
 ## 5. Screen inventory impact **[flags removals]**
 

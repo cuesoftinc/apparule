@@ -4,7 +4,6 @@ package app
 
 import (
 	"context"
-	"log/slog"
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
@@ -60,9 +59,6 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 			return nil, err
 		}
 		services.Apple, appleClient = apple, apple
-	}
-	if !cfg.SourceAttributed() {
-		slog.WarnContext(ctx, "TRUSTED_PROXY_HOPS is 0 on Cloud Run: callers cannot be told apart, so per-source sign-in limits are off")
 	}
 	return &App{Config: cfg, DB: db, Store: store, Limiter: limiter, Contract: contract, Services: services, Apple: appleClient}, nil
 }

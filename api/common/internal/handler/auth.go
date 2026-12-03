@@ -473,9 +473,6 @@ func (h *AuthHandler) startError(w http.ResponseWriter, r *http.Request, status 
 // sourceHash buckets sign-in starts by caller address; an unreadable address
 // shares one bucket.
 func (h *AuthHandler) sourceHash(r *http.Request) string {
-	if !h.cfg.SourceAttributed() {
-		return ratelimit.UnattributedSource
-	}
 	ip, ok := sourceIP(r, h.cfg.Auth.TrustedProxyHops)
 	if !ok {
 		return ratelimit.UnattributedSource
