@@ -110,6 +110,11 @@ services:
       # Off unless .env sets it: a stack that logs sign-in codes is local only.
       MAIL_LOG_ONLY: ${MAIL_LOG_ONLY:-}
       WEB_URL: ${WEB_URL:-http://localhost:3000}
+      # Proxies in front of common, so the sign-in limits read the real caller.
+      # 0 here: this stack has no proxy and its callers are one machine. Behind
+      # a proxy or ingress set the real count in .env, or every caller shares one
+      # limit (the server warns at start when it is unset).
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-0}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-24h}
