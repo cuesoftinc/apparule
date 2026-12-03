@@ -18,6 +18,9 @@ spec:
         {{- include "chart.selectorLabels" (dict "name" $name "root" $) | nindent 8 }}
         {{- include "chart.labels" $ | nindent 8 }}
     spec:
+      {{- if hasKey $svc "hostUsers" }}
+      hostUsers: {{ $svc.hostUsers }}
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         # Numeric UID so kubelet can verify non-root (named users fail validation).
@@ -33,6 +36,10 @@ spec:
             - name: {{ .name }}
               containerPort: {{ .port }}
             {{- end }}
+          {{- with $svc.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- with $svc.env }}
           env:
             {{- range $k, $v := . }}

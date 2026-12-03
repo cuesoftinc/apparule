@@ -69,6 +69,15 @@ services:
     image: cuesoft/apparule-api-uploads:latest
     port: 8082
     runAsUser: 1000 # node user in the image
+    # bubblewrap (the video sandbox) needs user namespaces: an unconfined
+    # seccomp profile and an unmasked /proc, which Kubernetes allows only in a
+    # user namespace of its own (hostUsers: false, Kubernetes 1.30 or later).
+    # Without them every video re-encode answers 503 (see make check-video-sandbox).
+    hostUsers: false
+    containerSecurityContext:
+      seccompProfile:
+        type: Unconfined
+      procMount: Unmasked
     healthPath: /health
     readyPath: /ready
     env:

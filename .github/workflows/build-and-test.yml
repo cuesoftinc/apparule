@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   changes:
-    name: changes · mobile inputs
+    name: changes · mobile and video sandbox inputs
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -23,18 +23,23 @@ jobs:
       pull-requests: read
     outputs:
       mobile: ${{ steps.filter.outputs.mobile }}
+      video_sandbox: ${{ steps.filter.outputs.video_sandbox }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # The mobile jobs read only mobile/ and this workflow.
-      - name: Detect mobile changes
+      # Each filtered job reads only its own paths and this workflow.
+      - name: Detect changes
         id: filter
         uses: dorny/paths-filter@v4
         with:
           filters: |
             mobile:
               - 'mobile/**'
+              - '.github/workflows/build-and-test.yml'
+            video_sandbox:
+              - 'api/uploads/**'
+              - 'Makefile'
               - '.github/workflows/build-and-test.yml'
 
   common:
@@ -112,6 +117,19 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  uploads-video-sandbox:
+    name: api/uploads · video sandbox (real ffmpeg under bubblewrap)
+    needs: changes
+    if: needs.changes.outputs.video_sandbox == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build the image and run the sandbox checks in it
+        run: make check-video-sandbox
 
   segmentation:
     name: api/segmentation · lint + test

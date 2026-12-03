@@ -195,6 +195,12 @@ services:
       context: .
       dockerfile: api/uploads/Dockerfile
     image: cuesoft/apparule-api-uploads:latest
+    # bubblewrap (the video sandbox, api/uploads/src/video/sandbox.ts) needs user
+    # namespaces: Docker's default seccomp profile and masked /proc stop it, so
+    # without these every video re-encode answers 503. Same flags as `make check-video-sandbox`.
+    security_opt:
+      - seccomp=unconfined
+      - systempaths=unconfined
     ports:
       - "8082:8082"
     environment:
