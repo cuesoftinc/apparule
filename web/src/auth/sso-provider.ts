@@ -60,7 +60,10 @@ export class SsoAuthProvider implements AuthProviderAdapter {
       if (error instanceof ApiError && error.status === 429) {
         return { ok: false, code: "rate_limited", message: error.message };
       }
-      if (error instanceof ApiError && error.status === 400) {
+      if (
+        error instanceof ApiError &&
+        (error.status === 400 || error.status === 422)
+      ) {
         return { ok: false, code: "invalid_email", message: error.message };
       }
       return {
@@ -93,7 +96,7 @@ export class SsoAuthProvider implements AuthProviderAdapter {
         if (error.status === 429) {
           return { ok: false, code: "rate_limited", message: error.message };
         }
-        if (error.status === 401 || error.status === 400) {
+        if ([400, 401, 422].includes(error.status)) {
           return {
             ok: false,
             code: "code_invalid",
