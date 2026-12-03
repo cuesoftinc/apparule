@@ -243,6 +243,20 @@ topology; SMPL and SMPL-X are never loaded).
 - **Training data** (`make benchmark-synth ARGS="--profile train --seed <S>"`, then `make anny-fit-features`): synthetic
   Anny captures with wider bodies, cameras, lights and clothes than the benchmark sets, drawn from a seed range no benchmark set
   uses. Everything it learns is SYNTHETIC; no real photo has been scored (ruling C20).
+- **Measured (SYNTHETIC)**: trained on 5,344 of the 6,000 generated captures (62 had no person detected and 594 were held out to
+  choose the routes), 141 s on CPU for 5 members of 120 epochs. Scored on `v2-heldout` (64 subjects, seeds no training capture
+  uses), whose bodies the model has never seen but whose renderer it has; these are not scores on real people.
+
+  | v2-heldout, SYNTHETIC | Height | Circumferences within target | Lengths within target | Median MAE circumferences | Median MAE lengths |
+  | --- | --- | ---: | ---: | ---: | ---: |
+  | `mediapipe_2d_v2` | exact | 0 of 10 | 2 of 14 | 7.30 cm | 2.48 cm |
+  | `mediapipe_2d_v2` | typed | 0 of 10 | 2 of 14 | 7.38 cm | 2.48 cm |
+  | `anny_fit_v1` | exact | 10 of 10 | 14 of 14 | 0.59 cm | 0.33 cm |
+  | `anny_fit_v1` | typed | 10 of 10 | 14 of 14 | 0.72 cm | 0.63 cm |
+
+  The weakest measures are `under_bust` (1.68 cm exact, 1.63 cm typed, target 2.0) and `gown_length` (0.31 cm exact, 1.14 cm
+  typed, target 1.5). A capture takes a median 1.4 s through the whole pipeline (QC and the body tape included; the tape alone
+  is 0.2 s); the direct prediction is a numpy matrix product.
 - **Wiring**: the contract's `method` enum does not list `anny_fit_v1` yet, so the service cannot publish its results
   until `api/common/contract/defs.schema.json` does.
 
