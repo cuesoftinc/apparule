@@ -6,6 +6,7 @@ import { detect } from "../filetype/filetype";
 import { KafkaProducerService } from "../kafka/kafka-producer.service";
 import { CAPTURE_UPLOADED, MEDIA_UPLOADED } from "../kafka/topics";
 import { WakeService } from "../kafka/wake.service";
+import { GateService } from "../moderation/gate.service";
 import { StorageService, type StoredObject } from "../storage/storage.service";
 import type { Pose, TargetKind, TicketClaims } from "../ticket/ticket.service";
 import type { UploadedImage } from "./ticket-upload.interceptor";
@@ -42,6 +43,7 @@ export class UploadService {
     private readonly storage: StorageService,
     private readonly kafka: KafkaProducerService,
     private readonly wake: WakeService,
+    private readonly gate: GateService,
   ) {}
 
   async accept(
@@ -62,6 +64,13 @@ export class UploadService {
       }
       clean.push({ image, result: await cleanImage(image) });
     }
+
+    // The upload gate (ruling C25) answers before a byte is stored: a refusal
+    // throws here, and nothing reaches tmp/. Measurement photos skip it.
+    const decision = await this.gate.enforce(
+      ticket,
+      clean.map(({ result }) => result),
+    );
 
     const refs: Array<{ image: UploadedImage; ref: ImageRef }> = [];
     try {
@@ -94,6 +103,7 @@ export class UploadService {
     }
 
     const capture = ticket.target.kind === "capture";
+    if (decision) await this.gate.record(decision);
     try {
       if (capture) {
         await this.kafka.send(CAPTURE_UPLOADED, ticket.target.id, {

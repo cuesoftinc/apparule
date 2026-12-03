@@ -1,0 +1,192 @@
+import { createHash, randomBytes } from "node:crypto";
+import { Injectable, Logger } from "@nestjs/common";
+import { Inject } from "@nestjs/common";
+import { CONFIG, type Config } from "../config/config";
+import { ApiError } from "../errors/api-error";
+import { KafkaProducerService } from "../kafka/kafka-producer.service";
+import { MODERATION_DECIDED } from "../kafka/topics";
+import { StorageService, type StoredObject } from "../storage/storage.service";
+import type { TicketClaims } from "../ticket/ticket.service";
+import { gateKindFor } from "./gate-kind";
+import { ModerationClient } from "./moderation.client";
+import type { Verdict } from "./verdict";
+
+/** An image after the gateway's checks, ready to store. */
+export interface CleanedImage {
+  data: Buffer;
+  width: number;
+  height: number;
+}
+
+/** apparule.moderation.decided's data (api/common/contract). */
+export interface DecidedEvent {
+  decision_id: string;
+  ticket_id: string;
+  account_id: string;
+  target: { kind: string; id: string };
+  gate_kind: Verdict["gate_kind"];
+  outcome: Verdict["outcome"];
+  reason: Verdict["reason"];
+  checks: Verdict["checks"];
+  model_version: string;
+  policy_version: string;
+  index: number | null;
+  items: Verdict["items"];
+  appeal?: {
+    token_sha256: string;
+    images: Array<{ object: StoredObject; width: number; height: number }>;
+    expires_at: string;
+  };
+  decided_at: string;
+}
+
+const REFUSAL_STATUS = 422;
+
+/**
+ * The upload gate (ruling C25, docs/flows/upload-gate.md): asks api/moderation
+ * about the cleaned images before anything reaches tmp/, and records every
+ * decision for common. A refused upload is never stored, except the copies of
+ * an "unsure" one, held in review/ for the person to appeal.
+ */
+@Injectable()
+export class GateService {
+  private readonly logger = new Logger(GateService.name);
+  private readonly retentionMs: number;
+
+  constructor(
+    @Inject(CONFIG) config: Pick<Config, "moderation">,
+    private readonly client: ModerationClient,
+    private readonly storage: StorageService,
+    private readonly kafka: KafkaProducerService,
+  ) {
+    this.retentionMs = config.moderation.reviewRetentionHours * 3_600_000;
+  }
+
+  /**
+   * Returns null when this kind of upload skips the gate. Throws the typed
+   * refusal (after recording it) when the upload may not proceed; otherwise
+   * returns the allowed decision, which the caller records with `record`
+   * just before it hands the media to common.
+   */
+  async enforce(
+    ticket: TicketClaims,
+    images: CleanedImage[],
+  ): Promise<DecidedEvent | null> {
+    const kind = gateKindFor(ticket.target.kind);
+    if (!kind) return null;
+
+    const verdict = await this.client.check(
+      kind,
+      images.map((image) => image.data),
+    );
+    const event = this.event(ticket, verdict);
+    if (verdict.outcome === "allowed") return event;
+
+    let appealToken: string | undefined;
+    if (verdict.outcome === "refused_unsure") {
+      appealToken = randomBytes(32).toString("base64url");
+      event.appeal = await this.hold(ticket, verdict, images, appealToken);
+    }
+    await this.record(event);
+
+    this.logger.log({
+      message: "upload refused by the gate; nothing stored",
+      step: "moderate",
+      ticket: ticket.jti,
+      decision: verdict.decision_id,
+      outcome: verdict.outcome,
+      reason: verdict.reason,
+    });
+    throw new ApiError(
+      REFUSAL_STATUS,
+      verdict.outcome,
+      verdict.message ?? "This upload can't be accepted",
+      {
+        outcome: verdict.outcome,
+        index: verdict.index,
+        decision_id: verdict.decision_id,
+        ...(appealToken ? { appeal_token: appealToken } : {}),
+      },
+    );
+  }
+
+  /** Publishes the decision for common's audit record. */
+  async record(event: DecidedEvent): Promise<void> {
+    try {
+      await this.kafka.send(MODERATION_DECIDED, event.target.id, event);
+    } catch (error) {
+      this.logger.error({
+        message: "kafka publish failed",
+        ticket: event.ticket_id,
+        error: (error as Error).message,
+      });
+      throw new ApiError(
+        503,
+        "service_unavailable",
+        "Uploads are temporarily unavailable; try again shortly",
+        { reason: "queue_unavailable", retry_after: 30 },
+      );
+    }
+  }
+
+  /** Copies of an unsure upload, kept until review_retention_hours for an appeal. */
+  private async hold(
+    ticket: TicketClaims,
+    verdict: Verdict,
+    images: CleanedImage[],
+    token: string,
+  ): Promise<NonNullable<DecidedEvent["appeal"]>> {
+    try {
+      const held = [];
+      for (const [index, image] of images.entries()) {
+        const object = await this.storage.store(
+          this.storage.reviewKey(
+            ticket.target.kind,
+            ticket.target.id,
+            verdict.decision_id,
+            index,
+          ),
+          image.data,
+          "image/jpeg",
+          createHash("sha256").update(image.data).digest("hex"),
+        );
+        held.push({ object, width: image.width, height: image.height });
+      }
+      return {
+        token_sha256: createHash("sha256").update(token).digest("hex"),
+        images: held,
+        expires_at: new Date(Date.now() + this.retentionMs).toISOString(),
+      };
+    } catch (error) {
+      this.logger.error({
+        message: "review copies not stored",
+        ticket: ticket.jti,
+        error: (error as Error).message,
+      });
+      throw new ApiError(
+        503,
+        "service_unavailable",
+        "Uploads are temporarily unavailable; try again shortly",
+        { reason: "storage_unavailable", retry_after: 30 },
+      );
+    }
+  }
+
+  private event(ticket: TicketClaims, verdict: Verdict): DecidedEvent {
+    return {
+      decision_id: verdict.decision_id,
+      ticket_id: ticket.jti,
+      account_id: ticket.account_id,
+      target: ticket.target,
+      gate_kind: verdict.gate_kind,
+      outcome: verdict.outcome,
+      reason: verdict.reason,
+      checks: verdict.checks,
+      model_version: verdict.model_version,
+      policy_version: verdict.policy_version,
+      index: verdict.index,
+      items: verdict.items,
+      decided_at: new Date().toISOString(),
+    };
+  }
+}

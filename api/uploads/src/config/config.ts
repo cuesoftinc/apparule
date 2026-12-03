@@ -32,8 +32,16 @@ export interface Config {
    * shared-messaging.md). Empty where common always runs.
    */
   wakeCommonUrl: string;
-  /** True on Cloud Run: calls to common carry this service's ID token. */
+  /** True on Cloud Run: calls to common and moderation carry this service's ID token. */
   onCloudRun: boolean;
+  /** The upload gate (ruling C25): api/moderation, asked before anything is stored. */
+  moderation: {
+    url: string;
+    /** Past this the gate fails closed (503); never an allow. */
+    timeoutMs: number;
+    /** How long the copies of an "unsure" upload wait in review/ for an appeal. */
+    reviewRetentionHours: number;
+  };
 }
 
 export const CONFIG = Symbol("CONFIG");
@@ -45,6 +53,19 @@ const required = (
 ): string => {
   const value = env[name]?.trim() ?? "";
   if (!value) missing.push(name);
+  return value;
+};
+
+const positive = (
+  env: NodeJS.ProcessEnv,
+  name: string,
+  fallback: number,
+): number => {
+  const raw = env[name]?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0)
+    throw new Error(`${name} must be a positive number`);
   return value;
 };
 
@@ -73,6 +94,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
   const bucket = required(env, "STORAGE_BUCKET", missing);
   const prefix = required(env, "STORAGE_PREFIX", missing);
   const keys = required(env, "UPLOAD_TICKET_PUBLIC_KEYS", missing);
+  const moderationUrl = required(env, "MODERATION_URL", missing);
   const driver = (
     env.STORAGE_DRIVER ?? "gcs"
   ).trim() as Config["storage"]["driver"];
@@ -111,5 +133,10 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
     contractDir: env.CONTRACT_DIR ?? "contract",
     wakeCommonUrl: (env.WAKE_COMMON_URL ?? "").trim(),
     onCloudRun: (env.K_SERVICE ?? "") !== "",
+    moderation: {
+      url: moderationUrl.replace(/\/+$/, ""),
+      timeoutMs: positive(env, "MODERATION_TIMEOUT_MS", 10_000),
+      reviewRetentionHours: positive(env, "REVIEW_RETENTION_HOURS", 168),
+    },
   };
 };

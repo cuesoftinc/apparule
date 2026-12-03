@@ -12,10 +12,18 @@ nothing without an upload ticket from `api/common`:
    attachment.
 3. Check each image's magic bytes (JPEG, PNG, WebP, HEIC) and that it decodes,
    then strip EXIF and GPS and re-encode to JPEG at ≤ 2048 px.
-4. Write each to `apparule/<env>/tmp/<kind>/<target>/<ticket>/<pose|n>.jpg`
+4. **The upload gate** (ruling C25, [docs/flows/upload-gate.md](../../docs/flows/upload-gate.md)):
+   post media goes to `api/moderation` (fashion and safety), a thread
+   attachment gets the safety check only, and the two measurement photos skip
+   it. The answer comes before anything is stored. A refusal is `422` with
+   `refused_not_fashion`, `refused_unsure` (with an `appeal_token`; the cleaned
+   copies wait in `review/` for staff) or `refused_unsafe`, and nothing reaches
+   `tmp/`. If the gate is slow or away the answer is `503`: it never fails open.
+   Every decision is published as `apparule.moderation.decided`.
+5. Write each to `apparule/<env>/tmp/<kind>/<target>/<ticket>/<pose|n>.jpg`
    and publish `apparule.capture.uploaded` or `apparule.media.uploaded` on the
    shared bus's `cuelabs.uploads` lane, by pointer.
-5. Answer `202`. Errors use the ecosystem envelope and name the failing
+6. Answer `202`. Errors use the ecosystem envelope and name the failing
    `pose`; while Kafka or storage is away the answer is `503` with
    `Retry-After`.
 
@@ -29,10 +37,12 @@ src/main.ts            bootstrap: CORS (POST + Upload-Ticket only), $PORT
 src/config/            typed env config (fails fast)
 src/ticket/            ticket verification
 src/upload/            the route, multipart parsing, checks and cleaning
+src/moderation/        the upload gate: the call to api/moderation, routing by kind, refusals, appeals
 src/filetype/          magic-byte detection
 src/storage/           Cloud Storage (ADC) or MinIO
 src/kafka/             producer (claim-check), event names, settle call to common
 src/contract/          JSON Schema validation (api/common/contract)
+src/auth/              the service account's ID token for calls to other services
 src/health/            /health and /ready
 ```
 
