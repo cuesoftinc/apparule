@@ -191,7 +191,7 @@ Existing screens (splash/welcome/auth/capture) remain the entry path.
 | C12 | Followers/following **[Specified 2026-07-18]** | = B6 lists; UserRow + Follow morph (MI-7), tabs Followers / Following |
 | C13 | Designer onboarding & KYC **[Specified 2026-07-18]** | = B8: intro → banking form (Paystack resolution states: resolving / resolved-name confirm / mismatch error) → done; KYC-lapse banner state |
 | C14 | Earnings & payouts **[Specified 2026-07-18]** | = B9: EarningsSummary + TransactionRow list; payout push notifications deep-link here |
-| ➕ | Create chooser **[Decided 2026-07-22, M-11]** | tapping the centre tab opens a two-option chooser sheet (both platforms): "Take measurements" → C6 · "Post an outfit" (designer-gated) → C15 for designers, become-a-designer (C13) for non-designers |
+| ➕ | Create menu **[Decided 2026-07-22, M-11; revised C43, specified 2026-12-04, not built]** | a plus at the top left of Home and Reels (not a bar slot) opens a menu (pull-down on iOS, anchored menu on Android): **Story** for everyone → ST4; **Look** (a post of images) → C15 and **Reel** → RL2, both for designers (a buyer sees one item; a non-designer's Look or Reel route is become-a-designer, C13). "Take measurements" (C6) leaves the chooser and opens from the vault on You (C7) and the C1b interstitial (dated default 4 Dec 2026, the bar has no centre tab). At 744 pt and wider the plus moves into the left rail |
 | C15 | Post composer **[Decided 2026-07-22, M-11]** | = B5 composer mirrored to mobile, trimmed to the ratified v1 contract: device media picker (≤10, JPEG/PNG/WebP, ≤10 MB), required caption, snapshot-attach toggle **default ON** (the post carries the vault's latest measurement-snapshot ref — buyers request with exact measurements), Post CTA disabled/default/loading with per-tile uploading strips; alt text defaults to "Outfit by {designer}"; style tags / base price / turnaround / fabric notes stay web-B5-only in v1 |
 
 Push notifications **[Proposed]**: quote received, payment confirmed, status
@@ -289,7 +289,7 @@ Rules D68: a Reel is a designer post of kind `reel`, 3 to 90 seconds, original a
 Rules D73, D74, D85: designer hosts of 18 and over, RTMPS from the app, low-latency HLS, frames checked while live; events free with RSVP and reminders, fashion weeks entered by staff.
 
 Where Runways live (C43): there is no Runways tab. A live show shows as a **Live ring** at the front of the story row on Home (the unseen gradient ring with a small Live pill straddling its bottom, first in the row; tapping it opens LV2),
-and Discover carries a **Runways and events** section above the grid: a horizontal row of Live Tiles and Event Cards with See all (LV1 is that section and its full list, LV11 the filtered list). Follows and Violet are the only ring colours: no green ring.
+and Discover carries a **Runways and events** section above the grid: a horizontal row of Live Tiles and Event Cards with See all (LV1 is that section and its full list, LV11 the filtered list). No green ring: green belongs to Fits You alone.
 
 | ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
 | --- | --- | --- | --- | --- | --- | --- | --- |
