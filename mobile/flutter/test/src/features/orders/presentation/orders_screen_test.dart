@@ -52,7 +52,7 @@ void main() {
       'Requested',
       'Quoted',
       'Paid',
-      'In progress',
+      'In Progress',
       'Shipped',
       'Delivered',
       'Refunded',
@@ -77,11 +77,11 @@ void main() {
     await bootToOrders(tester);
 
     expect(find.text('Pay ₦40,000'), findsOneWidget); // quoted #APR-1033
-    expect(find.text('Confirm delivery'), findsOneWidget); // shipped
-    expect(find.text('View updates'), findsWidgets);
+    expect(find.text('Confirm Delivery'), findsOneWidget); // shipped
+    expect(find.text('View Updates'), findsWidgets);
 
     // The §6 test user is customer-only — no role tabs (B3 rule).
-    expect(find.text('As designer'), findsNothing);
+    expect(find.text('As Designer'), findsNothing);
   });
 
   testWidgets('a row opens the detail', (tester) async {
@@ -101,16 +101,16 @@ void main() {
       orderRepository: OrderRepositoryFake(viewer: 'tunde.o'),
     );
 
-    expect(find.text('As customer'), findsOneWidget);
-    expect(find.text('As designer'), findsOneWidget);
+    expect(find.text('As Customer'), findsOneWidget);
+    expect(find.text('As Designer'), findsOneWidget);
 
     // Customer side: tunde commissioned nothing.
     expect(find.byType(EmptyState), findsOneWidget);
 
-    await tester.tap(find.text('As designer'));
+    await tester.tap(find.text('As Designer'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Customer · kiki.adeyemi'), findsNWidgets(3));
-    expect(find.text('Send quote'), findsOneWidget); // requested #APR-1031
+    expect(find.text('Send Quote'), findsOneWidget); // requested #APR-1031
   });
 
   testWidgets('a lapsed payout account raises the persistent C13 KYC '
@@ -137,7 +137,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Re-verify'), findsOneWidget);
+    expect(find.text('Re-Verify'), findsOneWidget);
   });
 
   testWidgets('an empty order book renders the orders empty state', (

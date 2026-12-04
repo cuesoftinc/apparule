@@ -1,13 +1,21 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
+import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/confetti_burst.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
+import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/step_slide.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/parse_amount.dart';
@@ -31,7 +39,9 @@ bool turnaroundTight(Post post, DateTime? needBy, DateTime now) {
   return needBy.isBefore(now.add(Duration(days: post.turnaroundDays)));
 }
 
-/// C5 — the request stepper (MI-10: 24px step slides, confetti ≤800ms):
+/// C5 — the request stepper (MI-10: 24px step slides, confetti ≤800ms), a
+/// three-segment step indicator over the step body and the pinned Actions
+/// block:
 /// Step 1 measurement-snapshot picker (vault sessions newest-first
 /// preselected, freshness warnings) · Step 2 notes/budget/delivery
 /// (pre-filled from the last order, §6.3; Continue gates on the complete
@@ -186,24 +196,32 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       );
     }
 
-    return Scaffold(
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: l10n.requestStepTitle(_step + 1, _steps),
-        onBack: () {
-          if (_step > 0) {
-            _goToStep(_step - 1);
-          } else if (context.canPop()) {
-            context.pop();
-          } else {
-            const HomeRoute().go(context);
-          }
-        },
-      ),
+    final step = switch (state) {
+      AsyncData(:final value) => _buildStep(context, value),
+      _ => null,
+    };
+
+    return AppScreen(
+      onBack: () {
+        if (_step > 0) {
+          _goToStep(_step - 1);
+        } else if (context.canPop()) {
+          context.pop();
+        } else {
+          const HomeRoute().go(context);
+        }
+      },
+      backLabel: l10n.screenBackLabel,
+      actions: <Widget>[?step?.cta],
       body: switch (state) {
-        AsyncData(:final value) => _buildStep(context, value),
-        AsyncError(:final error) => Center(child: Text('$error')),
-        _ => const Center(child: CircularProgressIndicator()),
+        AsyncData() => step!.body,
+        AsyncError() => AppLoadFailed(
+          message: l10n.screenLoadFailed,
+          retryLabel: l10n.screenRetry,
+          onRetry: () =>
+              ref.invalidate(requestViewModelProvider(widget.postId)),
+        ),
+        _ => const _StepperSkeleton(),
       },
     );
   }
@@ -213,7 +231,10 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     _step = step;
   });
 
-  Widget _buildStep(BuildContext context, RequestContext requestContext) {
+  ({Widget body, Widget cta}) _buildStep(
+    BuildContext context,
+    RequestContext requestContext,
+  ) {
     _prefillDelivery(requestContext.lastDelivery);
     _preselectSession(requestContext.sessions);
     final session = _selectedSession(requestContext);
@@ -284,70 +305,77 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
         );
     }
 
-    return Column(
-      children: <Widget>[
-        _ProgressTrack(fraction: (_step + 1) / _steps),
-        Expanded(
-          // MI-10 (D62): step bodies slide 24px through the shared
-          // primitive, keyed by step so the switcher sees the swap.
-          child: StepSlide(
-            reverse: _steppedBack,
-            child: KeyedSubtree(
-              key: ValueKey<int>(_step),
-              child: body,
+    return (
+      body: Column(
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s12,
+              AppSpaceTokens.s20,
+              0,
+            ),
+            child: AppStepIndicator(
+              step: _step + 1,
+              steps: _steps,
+              label: l10n.requestStepTitle(_step + 1, _steps),
             ),
           ),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).extension<AppColors>()!.bg,
+          Expanded(
+            // MI-10 (D62): step bodies slide 24px through the shared
+            // primitive, keyed by step so the switcher sees the swap.
+            child: StepSlide(
+              reverse: _steppedBack,
+              child: KeyedSubtree(
+                key: ValueKey<int>(_step),
+                child: body,
+              ),
+            ),
           ),
-          child: SafeArea(
-            top: false,
-            child: Padding(padding: const EdgeInsets.all(12), child: cta),
-          ),
-        ),
+        ],
+      ),
+      cta: cta,
+    );
+  }
+}
+
+/// The loading state in the loaded layout: the heading and three rows.
+class _StepperSkeleton extends StatelessWidget {
+  const _StepperSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s24,
+      ),
+      children: const <Widget>[
+        AppBone(height: 20, width: 220),
+        SizedBox(height: AppSpaceTokens.s16),
+        AppBone(height: 72),
+        SizedBox(height: AppSpaceTokens.s12),
+        AppBone(height: 72),
+        SizedBox(height: AppSpaceTokens.s12),
+        AppBone(height: 72),
       ],
     );
   }
 }
 
-/// The MI-10 full-bleed 4px progress track (the Sheet stepper's header
-/// geometry on a routed screen).
-class _ProgressTrack extends StatelessWidget {
-  const _ProgressTrack({required this.fraction});
-
-  final double fraction;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final motion = theme.extension<AppMotion>()!;
-    return SizedBox(
-      height: 4,
-      width: double.infinity,
-      child: ColoredBox(
-        color: colors.border,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: AnimatedFractionallySizedBox(
-            duration: motion.slow,
-            curve: motion.standardEasing,
-            widthFactor: fraction,
-            heightFactor: 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(gradient: colors.accentGradient),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
+/// The padding every step body shares under the step indicator.
+const EdgeInsets _stepPadding = EdgeInsets.fromLTRB(
+  AppSpaceTokens.s20,
+  AppSpaceTokens.s16,
+  AppSpaceTokens.s20,
+  AppSpaceTokens.s24,
+);
 
 /// Step 1 — the vault snapshot picker (C6/C7 integration): session rows
-/// with method chip, value preview, and the freshness ladder.
+/// with method, value preview, and the freshness ladder.
 class _SnapshotStep extends ConsumerWidget {
   const _SnapshotStep({
     required this.sessions,
@@ -371,6 +399,10 @@ class _SnapshotStep extends ConsumerWidget {
     return StatusPillValue.stale;
   }
 
+  static String _trim(double value) => value == value.truncateToDouble()
+      ? value.truncate().toString()
+      : value.toString();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -382,7 +414,7 @@ class _SnapshotStep extends ConsumerWidget {
     if (sessions.isEmpty) {
       return Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: _stepPadding,
           child: EmptyState(
             kind: EmptyStateKind.vault,
             line: l10n.requestEmptyVaultLine,
@@ -397,162 +429,50 @@ class _SnapshotStep extends ConsumerWidget {
       if (session.id == selectedId) selected = session;
     }
 
+    String detailOf(MeasurementSession session) {
+      final preview = session.measurements
+          .take(2)
+          .map(
+            (measurement) =>
+                '${measurement.name.split('_').first} '
+                '${_trim(measurement.valueCm)}',
+          )
+          .join(' · ');
+      final method = session.isManual
+          ? l10n.vaultSessionManual
+          : l10n.vaultSessionScan;
+      return '$method · '
+          '${l10n.requestSnapshotMeta(session.measurements.length, preview)}';
+    }
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: _stepPadding,
       children: <Widget>[
         Text(
           l10n.requestStep1Heading,
-          style: typography.title20SemiBold.copyWith(color: colors.text),
+          style: typography.heading.copyWith(color: colors.textPrimary),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpaceTokens.s16),
         for (final session in sessions)
-          _SnapshotRow(
-            session: session,
-            freshness: _freshnessOf(session, now),
-            selected: session.id == selectedId,
-            onTap: () => onSelect(session.id),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
+            child: AppChoiceRow(
+              title: formatMonthDayYear(session.createdAt),
+              detail: detailOf(session),
+              trailing: StatusPill(status: _freshnessOf(session, now)),
+              selected: session.id == selectedId,
+              onChanged: (_) => onSelect(session.id),
+            ),
           ),
         if (selected != null &&
-            _freshnessOf(selected, now) == StatusPillValue.stale) ...<Widget>[
-          const SizedBox(height: 8),
+            _freshnessOf(selected, now) == StatusPillValue.stale)
           AppBanner(message: l10n.requestStaleWarning, tone: BannerTone.warn),
-        ],
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpaceTokens.s16),
         Text(
           l10n.requestSnapshotFrozen,
-          style: typography.caption13.copyWith(color: colors.text2),
+          style: typography.caption.copyWith(color: colors.textSecondary),
         ),
       ],
-    );
-  }
-}
-
-class _SnapshotRow extends StatelessWidget {
-  const _SnapshotRow({
-    required this.session,
-    required this.freshness,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final MeasurementSession session;
-  final StatusPillValue freshness;
-  final bool selected;
-  final VoidCallback onTap;
-
-  static String _trim(double value) => value == value.truncateToDouble()
-      ? value.truncate().toString()
-      : value.toString();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
-
-    final preview = session.measurements
-        .take(2)
-        .map(
-          (measurement) =>
-              '${measurement.name.split('_').first} '
-              '${_trim(measurement.valueCm)}',
-        )
-        .join(' · ');
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Semantics(
-        button: true,
-        selected: selected,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: colors.bgElev,
-              border: Border.all(
-                color: selected ? colors.accentStart : colors.border,
-                width: selected ? 2 : 1,
-              ),
-              borderRadius: BorderRadius.circular(radii.card),
-            ),
-            child: Row(
-              children: <Widget>[
-                Icon(
-                  selected ? LucideIcons.circleDot : LucideIcons.circle,
-                  size: 20,
-                  color: selected ? colors.accentStart : colors.border,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Flexible(
-                            child: Text(
-                              formatMonthDayYear(session.createdAt),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: typography.body14.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: colors.text,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            height: 20,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                            ),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: colors.border.withValues(alpha: 0.4),
-                              borderRadius: BorderRadius.circular(
-                                radii.pill,
-                              ),
-                            ),
-                            child: Text(
-                              session.isManual
-                                  ? l10n.vaultSessionManual
-                                  : l10n.vaultSessionScan,
-                              style: typography.micro12.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: colors.text2,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        l10n.requestSnapshotMeta(
-                          session.measurements.length,
-                          preview,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: typography.caption13.copyWith(
-                          color: colors.text2,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                StatusPill(status: freshness),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -598,129 +518,73 @@ class _DetailsStep extends StatelessWidget {
   /// is tighter than the turnaround.
   final int? turnaroundDays;
 
+  Future<void> _pickNeedBy(BuildContext context) async {
+    final l10n = context.l10n;
+    final now = DateTime.now();
+    final picked = await showAppDateSheet(
+      context,
+      title: l10n.requestNeedByLabel,
+      confirmLabel: l10n.dateSheetConfirm,
+      previousMonthLabel: l10n.dateSheetPreviousMonth,
+      nextMonthLabel: l10n.dateSheetNextMonth,
+      initial: needBy ?? now.add(const Duration(days: 30)),
+      first: now,
+      last: now.add(const Duration(days: 365)),
+    );
+    if (picked != null) onNeedBy(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
-
-    OutlineInputBorder border() => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radii.card),
-      borderSide: BorderSide(color: colors.border),
-    );
-
-    InputDecoration decoration({String? hint, Widget? suffix}) =>
-        InputDecoration(
-          hintText: hint,
-          hintStyle: typography.body14.copyWith(color: colors.text2),
-          isDense: true,
-          filled: true,
-          fillColor: colors.bgElev,
-          suffixIcon: suffix,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 12,
-          ),
-          border: border(),
-          enabledBorder: border(),
-        );
-
-    Widget label(String text) => Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 8),
-      child: Text(
-        text,
-        style: typography.body14.copyWith(
-          fontWeight: FontWeight.w600,
-          color: colors.text,
-        ),
-      ),
-    );
-
-    final fieldStyle = typography.body14.copyWith(color: colors.text);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: _stepPadding,
       children: <Widget>[
-        label(l10n.requestNotesLabel),
-        TextField(
+        AppTextField(
+          label: l10n.requestNotesLabel,
           controller: notes,
           maxLines: 3,
-          style: fieldStyle,
-          decoration: decoration(hint: l10n.requestNotesHint),
+          hintText: l10n.requestNotesHint,
         ),
-        label(l10n.requestBudgetLabel),
-        TextField(
+        const SizedBox(height: AppSpaceTokens.s16),
+        AppTextField(
+          label: l10n.requestBudgetLabel,
           controller: budget,
           keyboardType: TextInputType.number,
           onChanged: (_) => onFieldChanged(),
-          style: fieldStyle,
-          decoration: decoration(
-            hint: '₦ 45,000',
-            suffix: Padding(
-              padding: const EdgeInsets.only(right: 12, top: 12),
-              child: Text(
-                'NGN',
-                style: typography.caption13.copyWith(color: colors.text2),
-              ),
-            ),
-          ),
+          hintText: '₦ 45,000',
+          unit: 'NGN',
         ),
         if (budgetBelowBase) ...<Widget>[
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpaceTokens.s8),
           AppBanner(
             message: l10n.requestBudgetWarning,
             tone: BannerTone.warn,
           ),
         ],
-        label(l10n.requestNeedByLabel),
-        GestureDetector(
-          onTap: () async {
-            final now = DateTime.now();
-            final picked = await showDatePicker(
-              context: context,
-              initialDate: needBy ?? now.add(const Duration(days: 30)),
-              firstDate: now,
-              lastDate: now.add(const Duration(days: 365)),
-            );
-            if (picked != null) onNeedBy(picked);
-          },
-          child: InputDecorator(
-            decoration: decoration(),
-            child: Row(
-              children: <Widget>[
-                Icon(LucideIcons.calendar, size: 18, color: colors.text2),
-                const SizedBox(width: 8),
-                Text(
-                  needBy == null
-                      ? l10n.requestNeedByHint
-                      : formatMonthDayYear(needBy!),
-                  style: needBy == null
-                      ? fieldStyle.copyWith(color: colors.text2)
-                      : fieldStyle,
-                ),
-              ],
-            ),
-          ),
+        const SizedBox(height: AppSpaceTokens.s16),
+        AppSelectField(
+          label: l10n.requestNeedByLabel,
+          icon: LucideIcons.calendar,
+          value: needBy == null ? null : formatMonthDayYear(needBy!),
+          hintText: l10n.requestNeedByHint,
+          onPressed: () => _pickNeedBy(context),
         ),
         if (turnaroundDays case final days?) ...<Widget>[
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpaceTokens.s8),
           AppBanner(
             message: l10n.requestTurnaroundWarning(days),
             tone: BannerTone.warn,
           ),
         ],
-        label(l10n.requestDeliveryHeading),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: colors.bgElev,
-            border: Border.all(color: colors.border),
-            borderRadius: BorderRadius.circular(radii.card),
-          ),
+        const SizedBox(height: AppSpaceTokens.s24),
+        AppSectionLabel(l10n.requestDeliveryHeading),
+        const SizedBox(height: AppSpaceTokens.s12),
+        AppSurface(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpaceTokens.s16,
             children: <Widget>[
               // D15: recipient name is part of the web REQUIRED_DELIVERY
               // set — an order must never ship addressed to a hardcoded
@@ -733,30 +597,22 @@ class _DetailsStep extends StatelessWidget {
                     (l10n.requestState, state),
                     (l10n.requestCountry, country),
                     (l10n.requestPhone, phone),
-                  ]) ...<Widget>[
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    fieldLabel,
-                    style: typography.caption13.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colors.text,
-                    ),
-                  ),
+                  ])
+                AppTextField(
+                  label: fieldLabel,
+                  controller: controller,
+                  onChanged: (_) => onFieldChanged(),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: TextField(
-                    controller: controller,
-                    onChanged: (_) => onFieldChanged(),
-                    style: fieldStyle,
-                    decoration: decoration(),
-                  ),
-                ),
-              ],
               Text(
                 l10n.requestDeliveryFooter,
-                style: typography.micro12.copyWith(color: colors.text2),
+                style: Theme.of(context)
+                    .extension<AppTypography>()!
+                    .caption
+                    .copyWith(
+                      color: Theme.of(
+                        context,
+                      ).extension<AppColors>()!.textSecondary,
+                    ),
               ),
             ],
           ),
@@ -804,7 +660,6 @@ class _ReviewStepState extends State<_ReviewStep> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
     final post = widget.requestContext.post;
     final session = widget.session;
@@ -812,42 +667,35 @@ class _ReviewStepState extends State<_ReviewStep> {
     final notes = widget.notes;
     final budgetKobo = parseAmountMinor(widget.budget);
 
-    Widget reviewRow(String label, String value) => Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          SizedBox(
-            width: 84,
-            child: Text(
-              label,
-              style: typography.caption13.copyWith(color: colors.text2),
-            ),
+    Widget reviewRow(String label, String value) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(
+          width: 96,
+          child: Text(
+            label,
+            style: typography.caption.copyWith(color: colors.textSecondary),
           ),
-          Expanded(
-            child: Text(
-              value,
-              style: typography.body14.copyWith(color: colors.text),
-            ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: typography.body.copyWith(color: colors.textPrimary),
           ),
-        ],
-      ),
+        ),
+      ],
     );
 
-    BoxDecoration card() => BoxDecoration(
-      color: colors.bgElev,
-      border: Border.all(color: colors.border),
-      borderRadius: BorderRadius.circular(radii.card),
-    );
+    const tnum = <FontFeature>[FontFeature.tabularFigures()];
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: _stepPadding,
       children: <Widget>[
         Text(
           l10n.requestStep3Heading,
-          style: typography.title20SemiBold.copyWith(color: colors.text),
+          style: typography.heading.copyWith(color: colors.textPrimary),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpaceTokens.s16),
         // D38: submit failures land here as a banner (web RequestStepper
         // parity) — duplicate_request offers the jump to C8.
         if (widget.failure case final failure?) ...<Widget>[
@@ -865,12 +713,11 @@ class _ReviewStepState extends State<_ReviewStep> {
                 ? () => const OrdersRoute().go(context)
                 : null,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpaceTokens.s16),
         ],
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: card(),
+        AppSurface(
           child: Column(
+            spacing: AppSpaceTokens.s12,
             children: <Widget>[
               reviewRow(
                 l10n.requestReviewOutfit,
@@ -912,77 +759,76 @@ class _ReviewStepState extends State<_ReviewStep> {
         // D65 (web parity: the aria-expanded snapshot section): every
         // value about to freeze is inspectable before submit.
         if (session case final session?) ...<Widget>[
-          const SizedBox(height: 16),
-          Container(
-            decoration: card(),
+          const SizedBox(height: AppSpaceTokens.s16),
+          AppSurface(
+            padding: EdgeInsets.zero,
             child: Column(
               children: <Widget>[
-                Semantics(
-                  button: true,
-                  expanded: _snapshotOpen,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _snapshotOpen = !_snapshotOpen),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              l10n.requestSnapshotValues(
-                                session.measurements.length,
-                              ),
-                              style: typography.body14.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: colors.text,
-                              ),
+                AppPressable(
+                  onPressed: () =>
+                      setState(() => _snapshotOpen = !_snapshotOpen),
+                  semanticLabel: l10n.requestSnapshotValues(
+                    session.measurements.length,
+                  ),
+                  selected: _snapshotOpen,
+                  excludeSemantics: true,
+                  builder: (context, state) => Padding(
+                    padding: const EdgeInsets.all(AppSpaceTokens.s16),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            l10n.requestSnapshotValues(
+                              session.measurements.length,
+                            ),
+                            style: typography.bodyStrong.copyWith(
+                              color: state.hovered || state.pressed
+                                  ? colors.accentPressed
+                                  : colors.textPrimary,
                             ),
                           ),
-                          Icon(
-                            _snapshotOpen
-                                ? LucideIcons.chevronUp
-                                : LucideIcons.chevronDown,
-                            size: 20,
-                            color: colors.text2,
-                          ),
-                        ],
-                      ),
+                        ),
+                        Icon(
+                          _snapshotOpen
+                              ? LucideIcons.chevronUp
+                              : LucideIcons.chevronDown,
+                          size: 20,
+                          color: colors.textSecondary,
+                        ),
+                      ],
                     ),
                   ),
                 ),
                 if (_snapshotOpen)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s16,
+                      0,
+                      AppSpaceTokens.s16,
+                      AppSpaceTokens.s16,
+                    ),
                     child: Column(
+                      spacing: AppSpaceTokens.s8,
                       children: <Widget>[
                         for (final measurement in session.measurements)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: Row(
-                              children: <Widget>[
-                                Expanded(
-                                  child: Text(
-                                    humanizeMeasureName(measurement.name),
-                                    style: typography.body14.copyWith(
-                                      color: colors.text2,
-                                    ),
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  humanizeMeasureName(measurement.name),
+                                  style: typography.body.copyWith(
+                                    color: colors.textSecondary,
                                   ),
                                 ),
-                                Text(
-                                  formatCm(measurement.valueCm),
-                                  style: typography.body14.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: colors.text,
-                                    fontFeatures: const <FontFeature>[
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
+                              ),
+                              Text(
+                                formatCm(measurement.valueCm),
+                                style: typography.bodyStrong.copyWith(
+                                  color: colors.textPrimary,
+                                  fontFeatures: tnum,
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                       ],
                     ),
@@ -991,28 +837,26 @@ class _ReviewStepState extends State<_ReviewStep> {
             ),
           ),
         ],
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: card(),
+        const SizedBox(height: AppSpaceTokens.s16),
+        AppSurface(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpaceTokens.s8,
             children: <Widget>[
               Text(
                 l10n.requestReviewBudget(
                   budgetKobo == null ? '—' : formatNaira(budgetKobo),
                 ),
-                style: typography.body16SemiBold.copyWith(
-                  color: colors.text,
-                  fontFeatures: const <FontFeature>[
-                    FontFeature.tabularFigures(),
-                  ],
+                style: typography.bodyStrong.copyWith(
+                  color: colors.textPrimary,
+                  fontFeatures: tnum,
                 ),
               ),
-              const SizedBox(height: 8),
               Text(
                 l10n.requestBudgetExplainer,
-                style: typography.caption13.copyWith(color: colors.text2),
+                style: typography.caption.copyWith(
+                  color: colors.textSecondary,
+                ),
               ),
             ],
           ),
@@ -1023,7 +867,7 @@ class _ReviewStepState extends State<_ReviewStep> {
 }
 
 /// The success frame (canvas C5-success): confetti scatter, check,
-/// "Request sent", View order / Back to feed.
+/// "Request Sent", View Order and Back to Feed in the Actions block.
 class _SuccessView extends StatelessWidget {
   const _SuccessView({required this.order, required this.designerUsername});
 
@@ -1037,63 +881,61 @@ class _SuccessView extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: <Widget>[
-              const Spacer(),
-              SizedBox(
-                height: 220,
-                width: double.infinity,
-                // MI-10: the ≤800ms burst animates once per order and
-                // settles on the canvas frame's static scatter.
-                child: ConfettiBurst(
-                  colors: <Color>[
-                    colors.accentStart,
-                    colors.accentEnd,
-                    colors.success,
-                    colors.warn,
-                  ],
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Icon(
-                      LucideIcons.check,
-                      size: 48,
-                      color: colors.success,
-                    ),
+    return AppScreen(
+      actions: <Widget>[
+        Button(
+          label: l10n.requestViewOrder,
+          expand: true,
+          onPressed: () =>
+              OrderDetailRoute(id: order.id).pushReplacement(context),
+        ),
+        Button(
+          label: l10n.requestBackToFeed,
+          kind: ButtonKind.secondary,
+          expand: true,
+          onPressed: () => const HomeRoute().go(context),
+        ),
+      ],
+      body: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+        child: Column(
+          children: <Widget>[
+            const Spacer(),
+            SizedBox(
+              height: 220,
+              width: double.infinity,
+              // MI-10: the ≤800ms burst animates once per order and
+              // settles on the canvas frame's static scatter.
+              child: ConfettiBurst(
+                colors: <Color>[
+                  colors.accentDefault,
+                  colors.accentPressed,
+                  colors.stateFits,
+                  colors.stateTight,
+                ],
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Icon(
+                    LucideIcons.check,
+                    size: 48,
+                    color: colors.stateFits,
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
-              Text(
-                l10n.requestSuccessTitle,
-                style: typography.title24Bold.copyWith(color: colors.text),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                l10n.requestSuccessBody(designerUsername),
-                textAlign: TextAlign.center,
-                style: typography.body14.copyWith(color: colors.text2),
-              ),
-              const Spacer(),
-              Button(
-                label: l10n.requestViewOrder,
-                expand: true,
-                onPressed: () =>
-                    OrderDetailRoute(id: order.id).pushReplacement(context),
-              ),
-              const SizedBox(height: 12),
-              Button(
-                label: l10n.requestBackToFeed,
-                kind: ButtonKind.quiet,
-                expand: true,
-                onPressed: () => const HomeRoute().go(context),
-              ),
-              const SizedBox(height: 24),
-            ],
-          ),
+            ),
+            const SizedBox(height: AppSpaceTokens.s24),
+            Text(
+              l10n.requestSuccessTitle,
+              style: typography.heading.copyWith(color: colors.textPrimary),
+            ),
+            const SizedBox(height: AppSpaceTokens.s12),
+            Text(
+              l10n.requestSuccessBody(designerUsername),
+              textAlign: TextAlign.center,
+              style: typography.body.copyWith(color: colors.textSecondary),
+            ),
+            const Spacer(),
+          ],
         ),
       ),
     );

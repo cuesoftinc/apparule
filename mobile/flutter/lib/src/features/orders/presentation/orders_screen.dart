@@ -1,10 +1,12 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -31,10 +33,10 @@ StatusPillValue statusPillOf(OrderStatus status) => switch (status) {
   OrderStatus.cancelled => StatusPillValue.cancelled,
 };
 
-/// C8 — orders list (pages.md: = B3 adapted): role tabs where the viewer
-/// has a designer side, RequestCard rows with the ten-state pills, and a
-/// contextual action per state. All actions resolve on the detail screen
-/// — the single action surface.
+/// C8 — orders list: the large-title Orders header, a segmented role switch
+/// where the viewer has a designer side, order cards with the ten-state
+/// pills, and a contextual action per state. All actions resolve on the
+/// detail screen, the single action surface.
 class OrdersScreen extends ConsumerStatefulWidget {
   const OrdersScreen({super.key});
 
@@ -50,37 +52,43 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     final l10n = context.l10n;
     final state = ref.watch(ordersViewModelProvider);
 
-    return Scaffold(
-      appBar: AppTopBar(kind: AppTopBarKind.sub, title: l10n.tabOrders),
+    return AppScreen(
+      heading: l10n.tabOrders,
       body: switch (state) {
         AsyncData(:final value) => _OrdersBody(
           orders: value,
           role: _role,
           onRole: (role) => setState(() => _role = role),
         ),
-        AsyncError(:final error) => Center(child: Text('$error')),
+        AsyncError() => AppLoadFailed(
+          message: l10n.screenLoadFailed,
+          retryLabel: l10n.screenRetry,
+          onRetry: () => ref.invalidate(ordersViewModelProvider),
+        ),
         _ => const _OrdersSkeleton(),
       },
     );
   }
 }
 
-/// The C8-orders-loading frame: rounded row blocks.
+/// The C8-orders-loading frame: card blocks where the cards will be.
 class _OrdersSkeleton extends StatelessWidget {
   const _OrdersSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    final radii = Theme.of(context).extension<AppRadii>()!;
     return ListView.separated(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(16),
-      itemCount: 4,
-      separatorBuilder: (context, index) => const SizedBox(height: 16),
-      itemBuilder: (context, index) => ClipRRect(
-        borderRadius: BorderRadius.circular(radii.card),
-        child: const SizedBox(height: 84, child: Skeleton()),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s24,
       ),
+      itemCount: 4,
+      separatorBuilder: (context, index) =>
+          const SizedBox(height: AppSpaceTokens.s12),
+      itemBuilder: (context, index) => const AppBone(height: 96),
     );
   }
 }
@@ -99,9 +107,8 @@ class _OrdersBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    // Role tabs render only when a designer side exists (pages.md B3:
-    // "designer tab only when creator profile enabled" — the seeded §6
-    // user is customer-only, so she sees the plain list).
+    // The role switch renders only when a designer side exists: a
+    // customer-only viewer sees the plain list.
     final hasDesignerSide = orders.any(
       (order) => order.viewerRole == OrderRole.designer,
     );
@@ -109,9 +116,8 @@ class _OrdersBody extends ConsumerWidget {
       for (final order in orders)
         if (!hasDesignerSide || order.viewerRole == role) order,
     ];
-    // The C13 KYC-lapse banner (canvas 205:6614): persistent until the
-    // payout account re-verifies — posts stop accepting requests and
-    // payouts queue meanwhile (pages.md B8).
+    // The C13 KYC-lapse banner: persistent until the payout account
+    // re-verifies, since posts stop accepting requests and payouts queue.
     final kycLapsed =
         hasDesignerSide &&
         ref.watch(designerStatusProvider).value?.payoutAccount?.kycState ==
@@ -120,18 +126,48 @@ class _OrdersBody extends ConsumerWidget {
     return Column(
       children: <Widget>[
         if (kycLapsed)
-          AppBanner(
-            tone: BannerTone.warn,
-            message: l10n.kycLapsedBanner,
-            actionLabel: l10n.kycLapsedReverify,
-            onAction: () => const PayoutAccountRoute().push<void>(context),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s12,
+              AppSpaceTokens.s20,
+              0,
+            ),
+            child: AppBanner(
+              tone: BannerTone.warn,
+              message: l10n.kycLapsedBanner,
+              actionLabel: l10n.kycLapsedReverify,
+              onAction: () => const PayoutAccountRoute().push<void>(context),
+            ),
           ),
-        if (hasDesignerSide) _RoleTabs(role: role, onRole: onRole),
+        if (hasDesignerSide)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s12,
+              AppSpaceTokens.s20,
+              0,
+            ),
+            child: FittedBox(
+              // Large text scales or a narrow width shrink the switch
+              // instead of overflowing it.
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: AppSegmentedControl<OrderRole>(
+                segments: <(OrderRole, String)>[
+                  (OrderRole.customer, l10n.ordersAsCustomer),
+                  (OrderRole.designer, l10n.ordersAsDesigner),
+                ],
+                selected: role,
+                onChanged: onRole,
+              ),
+            ),
+          ),
         Expanded(
           child: visible.isEmpty
               ? Center(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(AppSpaceTokens.s20),
                     child: EmptyState(
                       kind: EmptyStateKind.orders,
                       onCta: () => const ExploreRoute().go(context),
@@ -141,10 +177,15 @@ class _OrdersBody extends ConsumerWidget {
               : RefreshIndicator(
                   onRefresh: ref.read(ordersViewModelProvider.notifier).refresh,
                   child: ListView.separated(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s12,
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s24,
+                    ),
                     itemCount: visible.length,
                     separatorBuilder: (context, index) =>
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpaceTokens.s12),
                     itemBuilder: (context, index) =>
                         _OrderCard(order: visible[index]),
                   ),
@@ -155,90 +196,30 @@ class _OrdersBody extends ConsumerWidget {
   }
 }
 
-class _RoleTabs extends StatelessWidget {
-  const _RoleTabs({required this.role, required this.onRole});
-
-  final OrderRole role;
-  final ValueChanged<OrderRole> onRole;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-
-    Widget tab(OrderRole value, String label) {
-      final active = role == value;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: active,
-          child: GestureDetector(
-            onTap: () => onRole(value),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: active ? colors.text : colors.border,
-                    width: active ? 2 : 1,
-                  ),
-                ),
-              ),
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: typography.body14.copyWith(
-                  fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                  color: active ? colors.text : colors.text2,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Row(
-      children: <Widget>[
-        tab(OrderRole.customer, l10n.ordersAsCustomer),
-        tab(OrderRole.designer, l10n.ordersAsDesigner),
-      ],
-    );
-  }
-}
-
 class _OrderCard extends StatelessWidget {
   const _OrderCard({required this.order});
 
   final Order order;
 
-  /// The contextual list action per state × role (canvas C8-orders).
+  /// The contextual list action per state and role (canvas C8-orders).
   (String, ButtonKind)? _action(BuildContext context) {
     final l10n = context.l10n;
     if (order.viewerRole == OrderRole.customer) {
       return switch (order.status) {
         OrderStatus.quoted when order.quoteCents != null => (
           l10n.ordersPayCta(formatNaira(order.quoteCents!)),
-          ButtonKind.gradientPrimary,
+          ButtonKind.primary,
         ),
-        OrderStatus.shipped => (
-          l10n.ordersConfirmDelivery,
-          ButtonKind.gradientPrimary,
-        ),
+        OrderStatus.shipped => (l10n.ordersConfirmDelivery, ButtonKind.primary),
         OrderStatus.paid ||
         OrderStatus.inProgress ||
-        OrderStatus.disputed => (l10n.ordersViewUpdates, ButtonKind.quiet),
-        _ => (l10n.ordersViewOrder, ButtonKind.quiet),
+        OrderStatus.disputed => (l10n.ordersViewUpdates, ButtonKind.secondary),
+        _ => (l10n.ordersViewOrder, ButtonKind.secondary),
       };
     }
     return switch (order.status) {
-      OrderStatus.requested => (
-        l10n.ordersSendQuote,
-        ButtonKind.gradientPrimary,
-      ),
-      _ => (l10n.ordersViewOrder, ButtonKind.quiet),
+      OrderStatus.requested => (l10n.ordersSendQuote, ButtonKind.primary),
+      _ => (l10n.ordersViewOrder, ButtonKind.secondary),
     };
   }
 
@@ -257,23 +238,20 @@ class _OrderCard extends StatelessWidget {
 
     void open() => OrderDetailRoute(id: order.id).push<void>(context);
 
-    return Semantics(
-      button: true,
-      label: '${order.orderNumber} ${order.post.caption}',
-      child: GestureDetector(
-        onTap: open,
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: colors.bgElev,
-            border: Border.all(color: colors.border),
-            borderRadius: BorderRadius.circular(radii.card),
-          ),
-          child: Row(
+    return AppSurface(
+      padding: const EdgeInsets.all(AppSpaceTokens.s12),
+      onPressed: open,
+      semanticLabel: '${order.orderNumber} ${order.post.caption}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpaceTokens.s12,
             children: <Widget>[
               ClipRRect(
-                borderRadius: BorderRadius.circular(radii.card),
+                borderRadius: BorderRadius.circular(radii.md),
                 child: Image(
                   image: seedMediaImage(order.post.thumbUrl),
                   width: 56,
@@ -281,7 +259,6 @@ class _OrderCard extends StatelessWidget {
                   fit: BoxFit.cover,
                 ),
               ),
-              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -290,27 +267,25 @@ class _OrderCard extends StatelessWidget {
                       order.post.caption,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: typography.body14.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: colors.text,
+                      style: typography.bodyStrong.copyWith(
+                        color: colors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpaceTokens.s2),
                     Text(
                       counterparty,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: typography.caption13.copyWith(
-                        color: colors.text2,
+                      style: typography.caption.copyWith(
+                        color: colors.textSecondary,
                       ),
                     ),
                     if (amount != null) ...<Widget>[
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpaceTokens.s4),
                       Text(
                         formatNaira(amount),
-                        style: typography.body14.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: colors.text,
+                        style: typography.bodyStrong.copyWith(
+                          color: colors.textPrimary,
                           fontFeatures: const <FontFeature>[
                             FontFeature.tabularFigures(),
                           ],
@@ -320,25 +295,20 @@ class _OrderCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: <Widget>[
-                  StatusPill(status: statusPillOf(order.status)),
-                  if (action != null) ...<Widget>[
-                    const SizedBox(height: 8),
-                    Button(
-                      label: action.$1,
-                      kind: action.$2,
-                      size: ButtonSize.sm,
-                      onPressed: open,
-                    ),
-                  ],
-                ],
-              ),
+              StatusPill(status: statusPillOf(order.status)),
             ],
           ),
-        ),
+          if (action != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Button(
+                label: action.$1,
+                kind: action.$2,
+                size: ButtonSize.sm,
+                onPressed: open,
+              ),
+            ),
+        ],
       ),
     );
   }

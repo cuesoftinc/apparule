@@ -135,13 +135,13 @@ void main() {
 
       // C5 step 1 — the vault snapshot picker, newest preselected (D63).
       await $('Request this outfit').tap();
-      await $('New request · 1 of 3').waitUntilVisible();
+      await $('New Request · 1 of 3').waitUntilVisible();
       await $('Pick a Measurement Snapshot').waitUntilVisible();
       await $('Fresh').waitUntilVisible();
       await $('Continue').tap();
 
       // Step 2 — delivery pre-fills from the most recent order (§6.3).
-      await $('New request · 2 of 3').waitUntilVisible();
+      await $('New Request · 2 of 3').waitUntilVisible();
       await $('14 Adeola Odeku St').waitUntilVisible();
       await $('Continue').tap();
 

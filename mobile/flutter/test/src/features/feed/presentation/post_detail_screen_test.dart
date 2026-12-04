@@ -89,7 +89,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(RequestStepperScreen), findsOneWidget);
-    expect(find.text('New request · 1 of 3'), findsOneWidget);
+    expect(find.text('New Request · 1 of 3'), findsOneWidget);
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (

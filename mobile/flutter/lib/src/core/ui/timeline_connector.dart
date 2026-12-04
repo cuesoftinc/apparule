@@ -3,7 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The MI-14 timeline dot ladder — done (success fill), current (gradient
+/// The MI-14 timeline dot ladder — done (success fill), current (accent fill
 /// + pulse), upcoming (hairline ring) and the terminal-error rung the C8
 /// timeline was missing (D41: declined/disputed/refunded/cancelled must
 /// not wear a green ✓).
@@ -102,10 +102,10 @@ class _TimelineConnectorState extends State<TimelineConnector>
     final colors = Theme.of(context).extension<AppColors>()!;
 
     final dot = switch (widget.state) {
-      TimelineDotState.done => _dot(color: colors.success),
-      TimelineDotState.current => _dot(gradient: colors.accentGradient),
-      TimelineDotState.upcoming => _dot(ring: colors.border),
-      TimelineDotState.terminalError => _dot(color: colors.error),
+      TimelineDotState.done => _dot(color: colors.stateFits),
+      TimelineDotState.current => _dot(color: colors.accentDefault),
+      TimelineDotState.upcoming => _dot(ring: colors.lineStrong),
+      TimelineDotState.terminalError => _dot(color: colors.stateDanger),
     };
 
     return Column(
@@ -132,7 +132,7 @@ class _TimelineConnectorState extends State<TimelineConnector>
                 animation: _draw,
                 builder: (context, _) => CustomPaint(
                   painter: ConnectorDrawPainter(
-                    color: colors.border,
+                    color: colors.lineStrong,
                     progress: _draw.value,
                   ),
                 ),
@@ -143,12 +143,11 @@ class _TimelineConnectorState extends State<TimelineConnector>
     );
   }
 
-  Widget _dot({Color? color, Gradient? gradient, Color? ring}) => Container(
+  Widget _dot({Color? color, Color? ring}) => Container(
     width: 14,
     height: 14,
     decoration: BoxDecoration(
       color: color,
-      gradient: gradient,
       shape: BoxShape.circle,
       border: ring == null ? null : Border.all(color: ring, width: 2),
     ),

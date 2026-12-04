@@ -66,8 +66,8 @@ void main() {
   ) async {
     await bootToStepper(tester);
 
-    expect(find.text('New request · 1 of 3'), findsOneWidget);
-    expect(find.text('Pick a measurement snapshot'), findsOneWidget);
+    expect(find.text('New Request · 1 of 3'), findsOneWidget);
+    expect(find.text('Pick a Measurement Snapshot'), findsOneWidget);
     // The three seeded sessions (web vault parity): fresh scan, aging
     // manual, stale scan.
     expect(pillText('Fresh'), findsOneWidget);
@@ -101,7 +101,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Step 2 — delivery pre-fills from the most recent order.
-    expect(find.text('New request · 2 of 3'), findsOneWidget);
+    expect(find.text('New Request · 2 of 3'), findsOneWidget);
     expect(find.text('14 Adeola Odeku St'), findsOneWidget);
     expect(find.text('Lagos'), findsWidgets);
     await tester.enterText(
@@ -112,7 +112,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Step 3 — review.
-    expect(find.text('Review your request'), findsOneWidget);
+    expect(find.text('Review Your Request'), findsOneWidget);
     expect(
       find.text(
         'Ankara maxi skirt with structured waistband — amara.designs',
@@ -123,9 +123,9 @@ void main() {
     expect(find.text('Slightly longer sleeves, please'), findsOneWidget);
 
     // Submit — the snapshot freezes into a requested order.
-    await tester.tap(find.text('Submit request'));
+    await tester.tap(find.text('Submit Request'));
     await tester.pumpAndSettle();
-    expect(find.text('Request sent'), findsOneWidget);
+    expect(find.text('Request Sent'), findsOneWidget);
     expect(
       find.textContaining('amara.designs usually replies'),
       findsOneWidget,
@@ -144,7 +144,7 @@ void main() {
     expect(created.notes, 'Slightly longer sleeves, please');
 
     // Success → C8 detail of the new order.
-    await tester.tap(find.text('View order'));
+    await tester.tap(find.text('View Order'));
     await tester.pumpAndSettle();
     expect(find.byType(OrderDetailScreen), findsOneWidget);
     expect(pillText('Requested'), findsOneWidget);
@@ -178,13 +178,13 @@ void main() {
 
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('New request · 2 of 3'), findsOneWidget);
+    expect(find.text('New Request · 2 of 3'), findsOneWidget);
 
     // Blank form: the CTA is dead — a blank address can never submit.
     expect(buttonEnabled(tester, 'Continue'), isFalse);
 
     // D15: the recipient field is part of the form now.
-    expect(find.text('Recipient name'), findsOneWidget);
+    expect(find.text('Recipient Name'), findsOneWidget);
 
     // Fill five of six — still gated.
     final fields = find.byType(TextField);
@@ -264,22 +264,22 @@ void main() {
 
     // Generic failure first: the shared "try again" banner.
     orders.failNext = Exception('network down');
-    await tester.tap(find.text('Submit request'));
+    await tester.tap(find.text('Submit Request'));
     await tester.pumpAndSettle();
     expect(find.text('Something went wrong — try again.'), findsOneWidget);
-    expect(find.text('Review your request'), findsOneWidget); // state kept
+    expect(find.text('Review Your Request'), findsOneWidget); // state kept
 
     // duplicate_request (flows/request.md §1): named copy + the jump.
     orders.failNext = const OrderException(OrderErrorCode.duplicateRequest);
-    await tester.tap(find.text('Submit request'));
+    await tester.tap(find.text('Submit Request'));
     await tester.pumpAndSettle();
     expect(
       find.text('You already have an open request for this outfit.'),
       findsOneWidget,
     );
-    expect(find.text('View orders'), findsOneWidget);
+    expect(find.text('View Orders'), findsOneWidget);
 
-    await tester.tap(find.text('View orders'));
+    await tester.tap(find.text('View Orders'));
     await tester.pumpAndSettle();
     expect(find.byType(OrdersScreen), findsOneWidget);
   });

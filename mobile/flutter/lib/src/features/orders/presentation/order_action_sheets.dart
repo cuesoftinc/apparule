@@ -9,8 +9,12 @@ library;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_date_sheet.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/utils/parse_amount.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -104,49 +108,24 @@ Future<(int, DateTime)?> showQuoteSheet(
   );
 }
 
-/// Shared field label style.
-Widget _fieldLabel(BuildContext context, String text) {
+/// The footer line under a sheet's buttons.
+Widget _footer(BuildContext context, String text) {
   final theme = Theme.of(context);
   final colors = theme.extension<AppColors>()!;
   final typography = theme.extension<AppTypography>()!;
-  return Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Text(
-      text,
-      style: typography.body14.copyWith(
-        fontWeight: FontWeight.w600,
-        color: colors.text,
-      ),
-    ),
+  return Text(
+    text,
+    style: typography.caption.copyWith(color: colors.textSecondary),
   );
 }
 
-InputDecoration _fieldDecoration(BuildContext context, {String? hint}) {
-  final theme = Theme.of(context);
-  final colors = theme.extension<AppColors>()!;
-  final radii = theme.extension<AppRadii>()!;
-  final typography = theme.extension<AppTypography>()!;
-  OutlineInputBorder border() => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(radii.card),
-    borderSide: BorderSide(color: colors.border),
-  );
-  return InputDecoration(
-    hintText: hint,
-    hintStyle: typography.body14.copyWith(color: colors.text2),
-    isDense: true,
-    filled: true,
-    fillColor: colors.bg,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    border: border(),
-    enabledBorder: border(),
-  );
-}
-
-/// Reason dropdown shared by the two danger sheets. [value] starts null
-/// (CLASS 5: the sheet is born disarmed — no default reason ever lands
-/// silently); [hint] renders as the unpicked placeholder.
+/// Reason select shared by the two danger sheets: the designed select field
+/// and its option sheet. [value] starts null (CLASS 5: the sheet is born
+/// disarmed, so no default reason ever lands silently); [hint] renders as
+/// the unpicked placeholder.
 class _ReasonSelect<T> extends StatelessWidget {
   const _ReasonSelect({
+    required this.label,
     required this.value,
     required this.values,
     required this.labelOf,
@@ -154,6 +133,7 @@ class _ReasonSelect<T> extends StatelessWidget {
     required this.hint,
   });
 
+  final String label;
   final T? value;
   final List<T> values;
   final String Function(BuildContext, T) labelOf;
@@ -162,37 +142,31 @@ class _ReasonSelect<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-    return DropdownButtonFormField<T>(
-      initialValue: value,
-      // The selected row must clamp, not overflow, at narrow widths.
-      isExpanded: true,
-      items: <DropdownMenuItem<T>>[
-        for (final reason in values)
-          DropdownMenuItem<T>(
-            value: reason,
-            child: Text(
-              labelOf(context, reason),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-      ],
-      onChanged: (selected) {
-        if (selected != null) onChanged(selected);
+    return AppSelectField(
+      label: label,
+      value: value == null ? null : labelOf(context, value as T),
+      hintText: hint,
+      onPressed: () async {
+        final picked = await showAppSelectSheet<T>(
+          context,
+          title: label,
+          selected: value,
+          options: <AppSelectOption<T>>[
+            for (final reason in values)
+              AppSelectOption<T>(
+                value: reason,
+                label: labelOf(context, reason),
+              ),
+          ],
+        );
+        if (picked != null) onChanged(picked);
       },
-      style: typography.body14.copyWith(color: colors.text),
-      icon: Icon(LucideIcons.chevronDown, size: 18, color: colors.text2),
-      dropdownColor: colors.bgElev,
-      decoration: _fieldDecoration(context, hint: hint),
     );
   }
 }
 
-/// The dashed evidence dropzone (canvas C8-dispute) — a visual
-/// affordance; photo evidence upload rides the media wave.
+/// The dashed evidence dropzone (canvas C8-dispute): a visual affordance;
+/// photo evidence upload rides the media wave.
 class _EvidenceDropzone extends StatelessWidget {
   const _EvidenceDropzone();
 
@@ -204,25 +178,29 @@ class _EvidenceDropzone extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
     return CustomPaint(
-      painter: _DashedRectPainter(color: colors.border, radius: radii.card),
+      painter: _DashedRectPainter(
+        color: colors.lineStrong,
+        radius: radii.md,
+      ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+        padding: const EdgeInsets.symmetric(
+          vertical: AppSpaceTokens.s24,
+          horizontal: AppSpaceTokens.s16,
+        ),
         child: Column(
+          spacing: AppSpaceTokens.s4,
           children: <Widget>[
-            Icon(LucideIcons.upload, size: 24, color: colors.text2),
-            const SizedBox(height: 8),
+            Icon(LucideIcons.upload, size: 24, color: colors.textSecondary),
             Text(
               l10n.disputeEvidenceDrop,
-              style: typography.body14.copyWith(
-                fontWeight: FontWeight.w600,
-                color: colors.text,
+              style: typography.bodyStrong.copyWith(
+                color: colors.textPrimary,
               ),
             ),
-            const SizedBox(height: 4),
             Text(
               l10n.disputeEvidenceMeta,
               textAlign: TextAlign.center,
-              style: typography.micro12.copyWith(color: colors.text2),
+              style: typography.caption.copyWith(color: colors.textSecondary),
             ),
           ],
         ),
@@ -291,38 +269,28 @@ class _DisputeFormState extends State<_DisputeForm> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
+      spacing: AppSpaceTokens.s16,
       children: <Widget>[
-        _fieldLabel(context, l10n.disputeReasonLabel),
         _ReasonSelect<DisputeReason>(
+          label: l10n.disputeReasonLabel,
           value: _reason,
           values: DisputeReason.values,
           labelOf: disputeReasonLabel,
           onChanged: (reason) => setState(() => _reason = reason),
           hint: l10n.disputeReasonPlaceholder,
         ),
-        const SizedBox(height: 16),
-        _fieldLabel(context, l10n.disputeDetailLabel),
-        TextField(
+        AppTextField(
+          label: l10n.disputeDetailLabel,
           controller: _detail,
           maxLines: 4,
           maxLength: 500,
-          style: typography.body14.copyWith(color: colors.text),
-          decoration: _fieldDecoration(context, hint: l10n.disputeDetailHint),
+          hintText: l10n.disputeDetailHint,
         ),
-        const SizedBox(height: 8),
-        _fieldLabel(context, l10n.disputeEvidenceLabel),
-        const SizedBox(
-          width: double.infinity,
-          child: _EvidenceDropzone(),
-        ),
-        const SizedBox(height: 16),
+        const _EvidenceDropzone(),
         Button(
           label: l10n.disputeSubmit,
           kind: ButtonKind.destructive,
@@ -330,18 +298,12 @@ class _DisputeFormState extends State<_DisputeForm> {
           // Arms only once a reason exists — never enabled on frame one.
           onPressed: _reason == null
               ? null
-              : () => Navigator.of(context).pop(
-                  (
-                    _reason!,
-                    _detail.text.trim().isEmpty ? null : _detail.text.trim(),
-                  ),
-                ),
+              : () => Navigator.of(context).pop((
+                  _reason!,
+                  _detail.text.trim().isEmpty ? null : _detail.text.trim(),
+                )),
         ),
-        const SizedBox(height: 12),
-        Text(
-          l10n.disputeFooter,
-          style: typography.caption13.copyWith(color: colors.text2),
-        ),
+        _footer(context, l10n.disputeFooter),
       ],
     );
   }
@@ -369,32 +331,27 @@ class _DeclineFormState extends State<_DeclineForm> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
+      spacing: AppSpaceTokens.s16,
       children: <Widget>[
-        _fieldLabel(context, l10n.declineReasonLabel),
         _ReasonSelect<DeclineReason>(
+          label: l10n.declineReasonLabel,
           value: _reason,
           values: DeclineReason.values,
           labelOf: declineReasonLabel,
           onChanged: (reason) => setState(() => _reason = reason),
           hint: l10n.declineReasonPlaceholder,
         ),
-        const SizedBox(height: 16),
-        _fieldLabel(context, l10n.declineNoteLabel),
-        TextField(
+        AppTextField(
+          label: l10n.declineNoteLabel,
           controller: _note,
           maxLines: 4,
           maxLength: 500,
-          style: typography.body14.copyWith(color: colors.text),
-          decoration: _fieldDecoration(context, hint: l10n.declineNoteHint),
+          hintText: l10n.declineNoteHint,
         ),
-        const SizedBox(height: 8),
         Button(
           label: l10n.declineSubmit,
           kind: ButtonKind.destructive,
@@ -402,18 +359,12 @@ class _DeclineFormState extends State<_DeclineForm> {
           // D04: the note rides along; D12: disarmed until a reason lands.
           onPressed: _reason == null
               ? null
-              : () => Navigator.of(context).pop(
-                  (
-                    _reason!,
-                    _note.text.trim().isEmpty ? null : _note.text.trim(),
-                  ),
-                ),
+              : () => Navigator.of(context).pop((
+                  _reason!,
+                  _note.text.trim().isEmpty ? null : _note.text.trim(),
+                )),
         ),
-        const SizedBox(height: 12),
-        Text(
-          l10n.declineFooter,
-          style: typography.caption13.copyWith(color: colors.text2),
-        ),
+        _footer(context, l10n.declineFooter),
       ],
     );
   }
@@ -443,11 +394,17 @@ class _QuoteFormState extends State<_QuoteForm> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _dueAt,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+    final l10n = context.l10n;
+    final now = DateTime.now();
+    final picked = await showAppDateSheet(
+      context,
+      title: l10n.quoteDueLabel,
+      confirmLabel: l10n.dateSheetConfirm,
+      previousMonthLabel: l10n.dateSheetPreviousMonth,
+      nextMonthLabel: l10n.dateSheetNextMonth,
+      initial: _dueAt,
+      first: now,
+      last: now.add(const Duration(days: 365)),
     );
     if (picked != null) setState(() => _dueAt = picked);
   }
@@ -455,40 +412,31 @@ class _QuoteFormState extends State<_QuoteForm> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
     // CLASS 8/D05: the shared parser — the sheet's own "45,000" hint
     // format must never disable the CTA.
     final kobo = parseAmountMinor(_price.text);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
+      spacing: AppSpaceTokens.s16,
       children: <Widget>[
-        _fieldLabel(context, l10n.quotePriceLabel),
-        TextField(
+        AppTextField(
+          label: l10n.quotePriceLabel,
           controller: _price,
           keyboardType: TextInputType.number,
           onChanged: (_) => setState(() {}),
-          style: typography.body14.copyWith(color: colors.text),
-          decoration: _fieldDecoration(context, hint: '45,000'),
+          hintText: '45,000',
         ),
-        const SizedBox(height: 16),
-        _fieldLabel(context, l10n.quoteDueLabel),
-        GestureDetector(
-          onTap: _pickDate,
-          child: InputDecorator(
-            decoration: _fieldDecoration(context),
-            child: Text(
+        AppSelectField(
+          label: l10n.quoteDueLabel,
+          icon: LucideIcons.calendar,
+          value:
               '${_dueAt.year}-'
               '${_dueAt.month.toString().padLeft(2, '0')}-'
               '${_dueAt.day.toString().padLeft(2, '0')}',
-              style: typography.body14.copyWith(color: colors.text),
-            ),
-          ),
+          onPressed: _pickDate,
         ),
-        const SizedBox(height: 16),
         Button(
           label: l10n.quoteSubmit,
           expand: true,
@@ -496,19 +444,15 @@ class _QuoteFormState extends State<_QuoteForm> {
               ? null
               : () => Navigator.of(context).pop((kobo, _dueAt)),
         ),
-        const SizedBox(height: 12),
-        Text(
-          l10n.quoteFooter,
-          style: typography.caption13.copyWith(color: colors.text2),
-        ),
+        _footer(context, l10n.quoteFooter),
       ],
     );
   }
 }
 
 /// D10 — the mark-shipped form: one optional tracking field (web
-/// `ShipSheet` parity; the CTA is primary, not destructive — shipping is
-/// the happy path).
+/// `ShipSheet` parity; the CTA is primary, not destructive, since shipping
+/// is the happy path).
 class _ShipForm extends StatefulWidget {
   const _ShipForm();
 
@@ -528,22 +472,17 @@ class _ShipFormState extends State<_ShipForm> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
+      spacing: AppSpaceTokens.s16,
       children: <Widget>[
-        _fieldLabel(context, l10n.shipTrackingLabel),
-        TextField(
+        AppTextField(
+          label: l10n.shipTrackingLabel,
           controller: _tracking,
-          autocorrect: false,
-          style: typography.body14.copyWith(color: colors.text),
-          decoration: _fieldDecoration(context, hint: 'GIG-0000-LAG'),
+          hintText: 'GIG-0000-LAG',
         ),
-        const SizedBox(height: 16),
         Button(
           label: l10n.shipSubmit,
           expand: true,
@@ -554,18 +493,14 @@ class _ShipFormState extends State<_ShipForm> {
             ).pop((tracking: tracking.isEmpty ? null : tracking));
           },
         ),
-        const SizedBox(height: 12),
-        Text(
-          l10n.shipFooter,
-          style: typography.caption13.copyWith(color: colors.text2),
-        ),
+        _footer(context, l10n.shipFooter),
       ],
     );
   }
 }
 
 /// D08/D09 — the generic armed confirm body: explainer copy over a
-/// Cancel/confirm pair (web `ConfirmSheet` parity).
+/// confirm and Cancel pair (web `ConfirmSheet` parity).
 class _ConfirmForm extends StatelessWidget {
   const _ConfirmForm({
     required this.body,
@@ -585,26 +520,24 @@ class _ConfirmForm extends StatelessWidget {
     final typography = theme.extension<AppTypography>()!;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
+      spacing: AppSpaceTokens.s12,
       children: <Widget>[
         Text(
           body,
-          style: typography.body14.copyWith(color: colors.text2),
+          style: typography.body.copyWith(color: colors.textSecondary),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpaceTokens.s4),
         Button(
           label: confirmLabel,
-          kind: destructive
-              ? ButtonKind.destructive
-              : ButtonKind.gradientPrimary,
+          kind: destructive ? ButtonKind.destructive : ButtonKind.primary,
           expand: true,
           onPressed: () => Navigator.of(context).pop(true),
         ),
-        const SizedBox(height: 12),
         Button(
           label: l10n.sheetCancel,
-          kind: ButtonKind.quiet,
+          kind: ButtonKind.secondary,
           expand: true,
           onPressed: () => Navigator.of(context).pop(false),
         ),

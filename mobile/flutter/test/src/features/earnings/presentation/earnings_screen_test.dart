@@ -103,7 +103,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Become a designer'), findsOneWidget);
+    expect(find.text('Become a Designer'), findsOneWidget);
   });
 
   testWidgets('a designer with no history reads the empty ledger + the '

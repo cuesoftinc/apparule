@@ -56,16 +56,16 @@ class _TypingBubbleState extends State<TypingBubble>
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: colors.bgElev,
-          border: Border.all(color: colors.border),
-          borderRadius: BorderRadius.circular(radii.card),
+          color: colors.bgSurface,
+          border: Border.all(color: colors.lineHairline),
+          borderRadius: BorderRadius.circular(radii.lg),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             for (var dot = 0; dot < 3; dot++) ...<Widget>[
               if (dot > 0) const SizedBox(width: 4),
-              _PulsingDot(wave: _wave, index: dot, color: colors.text2),
+              _PulsingDot(wave: _wave, index: dot, color: colors.textSecondary),
             ],
           ],
         ),

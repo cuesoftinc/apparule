@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -72,9 +73,9 @@ class PaymentBox extends StatelessWidget {
       net: formatNaira(net, currency: currency),
     );
     final iconColor = switch (shape.iconTone) {
-      _IconTone.success => colors.success,
-      _IconTone.warn => colors.warn,
-      _IconTone.error => colors.error,
+      _IconTone.success => colors.stateFits,
+      _IconTone.warn => colors.stateTight,
+      _IconTone.error => colors.stateDanger,
       null => null,
     };
 
@@ -83,13 +84,7 @@ class PaymentBox extends StatelessWidget {
     return Semantics(
       label: 'Payment',
       container: true,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: colors.bgElev,
-          border: Border.all(color: colors.border),
-          borderRadius: BorderRadius.circular(radii.card),
-        ),
+      child: AppSurface(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -103,8 +98,8 @@ class PaymentBox extends StatelessWidget {
                 Expanded(
                   child: Text(
                     shape.headline,
-                    style: typography.body16SemiBold.copyWith(
-                      color: colors.text,
+                    style: typography.bodyStrong.copyWith(
+                      color: colors.textPrimary,
                       fontFeatures: tnum,
                     ),
                   ),
@@ -114,8 +109,8 @@ class PaymentBox extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               shape.body,
-              style: typography.caption13.copyWith(
-                color: colors.text2,
+              style: typography.caption.copyWith(
+                color: colors.textSecondary,
                 fontFeatures: tnum,
               ),
             ),
@@ -125,7 +120,7 @@ class PaymentBox extends StatelessWidget {
             // is state feedback, not an affordance, so `paying` renders
             // regardless.
             if (shape.cta case final cta?
-                when cta.kind == ButtonKind.gradientPrimary
+                when cta.kind == ButtonKind.primary
                     ? (onPay != null || cta.loading)
                     : onAction != null) ...<Widget>[
               const SizedBox(height: 8),
@@ -134,7 +129,7 @@ class PaymentBox extends StatelessWidget {
                 kind: cta.kind,
                 loading: cta.loading,
                 expand: true,
-                onPressed: cta.kind == ButtonKind.gradientPrimary
+                onPressed: cta.kind == ButtonKind.primary
                     ? onPay
                     : () => onAction!(cta.label),
               ),
@@ -172,8 +167,8 @@ class PaymentBox extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: colors.border.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(radii.card),
+              color: colors.bgRaised,
+              borderRadius: BorderRadius.circular(radii.md),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -183,7 +178,7 @@ class PaymentBox extends StatelessWidget {
                   child: Icon(
                     LucideIcons.info,
                     size: 16,
-                    color: colors.text2,
+                    color: colors.textSecondary,
                   ),
                 ),
                 Expanded(
@@ -192,8 +187,8 @@ class PaymentBox extends StatelessWidget {
                     'designer — until you confirm delivery. If '
                     'anything goes wrong, you can open a dispute '
                     'and get refunded.',
-                    style: typography.caption13.copyWith(
-                      color: colors.text2,
+                    style: typography.caption.copyWith(
+                      color: colors.textSecondary,
                     ),
                   ),
                 ),
@@ -216,12 +211,12 @@ class PaymentBox extends StatelessWidget {
             ? _PaymentShape(
                 headline: 'Quote · $price',
                 body: 'Includes 10% platform fee · $fee',
-                cta: _PaymentCta('Pay $price', ButtonKind.gradientPrimary),
+                cta: _PaymentCta('Pay $price', ButtonKind.primary),
               )
             : _PaymentShape(
                 headline: 'Quote sent · $price',
                 body: 'You receive $net after the 10% platform fee',
-                cta: const _PaymentCta('Edit quote', ButtonKind.quiet),
+                cta: const _PaymentCta('Edit quote', ButtonKind.secondary),
               );
       case PaymentBoxState.paying:
         return customer
@@ -230,7 +225,7 @@ class PaymentBox extends StatelessWidget {
                 body: 'Confirming payment with your bank…',
                 cta: const _PaymentCta(
                   'Paying',
-                  ButtonKind.gradientPrimary,
+                  ButtonKind.primary,
                   loading: true,
                 ),
               )
@@ -260,7 +255,7 @@ class PaymentBox extends StatelessWidget {
                 iconTone: _IconTone.success,
                 headline: '$net released to you',
                 body: 'Payout arrives within 2 business days',
-                cta: const _PaymentCta('View payout', ButtonKind.quiet),
+                cta: const _PaymentCta('View payout', ButtonKind.secondary),
               );
       case PaymentBoxState.refunded:
         return customer
@@ -284,7 +279,7 @@ class PaymentBox extends StatelessWidget {
           body: 'Escrow is on hold while the dispute is reviewed',
           cta: _PaymentCta(
             customer ? 'View dispute' : 'Respond to dispute',
-            ButtonKind.quiet,
+            ButtonKind.secondary,
           ),
         );
     }
