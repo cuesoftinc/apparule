@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Video uploads wait 105 seconds for the gate, then fail closed.
 - Video sandbox runs under a narrow seccomp profile, never unconfined.
 - Sandboxed ffmpeg cannot make namespaces or mount filesystems.
+- Video check scores a cut that only looks like a safe frame at thumbnail size.
 - Unreadable or oversized uploads are refused plainly, not told to retry later.
 - Ask for Review sends an unsure photo to the staff moderation queue.
 - Composer shows refused photos as Not accepted on web and mobile.

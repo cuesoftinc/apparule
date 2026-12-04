@@ -55,8 +55,9 @@ class Settings(BaseSettings):
     # (at most video_max_frames of them, so every 0.5 s of a 120 s clip) and at
     # every cut to a picture not yet scored, up to video_max_cuts; more cuts
     # than that refuse the clip. A cut is a 16 x 16 thumbnail that differs from
-    # the last frame's by video_cut_threshold and from every scored frame's by
-    # video_cut_distinct (mean of 0 to 255). Frames are scored at no more than
+    # the last frame's by video_cut_threshold (mean of 0 to 255) and is not the
+    # same picture as a scored frame: within video_cut_distinct of its thumbnail
+    # and the same as the classifier sees it (gate/decode_worker.py). Frames are scored at no more than
     # video_frame_edge pixels on the long side (the model takes 384), and one
     # request may score no more than max_request_frames in all.
     video_max_frames: int = 240

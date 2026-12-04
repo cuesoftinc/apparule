@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 import pytest
 
@@ -95,3 +96,56 @@ def test_a_frame_off_its_packets_time_stops_the_decode_at_that_frame(monkeypatch
     with pytest.raises(decode_worker.Refused, match="timestamps of their packets"):
         decode_worker._decode("clip.mp4", media.MP4, LIMITS, [0.0, 0.1, 0.2, 0.3], 0)
     assert seen == [0.0, 0.5]  # the third and fourth frames were never decoded
+
+
+class _Picture:
+    """A decoded frame backed by pixels, resized the way PyAV's reformat does (area averaging)."""
+
+    def __init__(self, pixels, at):
+        self.pixels, self.time = pixels, at
+        self.height, self.width = pixels.shape[:2]
+
+    def to_ndarray(self, format=None):
+        return self.pixels
+
+    def reformat(self, width, height, format, interpolation):
+        return _Picture(cv2.resize(self.pixels, (width, height), interpolation=cv2.INTER_AREA), self.time)
+
+
+def _clip_of(pictures):
+    class Packet:
+        def __init__(self, picture):
+            self.picture = picture
+
+        def decode(self):
+            return [self.picture]
+
+    class Clip(_Clip):
+        def demux(self, _stream):
+            return [Packet(p) for p in pictures]
+
+    return Clip()
+
+
+def _decode_pictures(monkeypatch, pixels):
+    pictures = [_Picture(p, i * 0.1) for i, p in enumerate(pixels)]
+    stream = SimpleNamespace(codec_context=SimpleNamespace(width=96, height=64))
+    monkeypatch.setattr(decode_worker, "_open", lambda *_: (_clip_of(pictures), stream, len(pictures)))
+    timeline = [p.time for p in pictures]
+    # One frame by the clock (the first); every other frame that is scored is scored as a cut.
+    return decode_worker._decode("clip.mp4", media.MP4, {**LIMITS, "sample_phase": 0.0}, timeline, 1)
+
+
+def test_an_unsafe_frame_built_to_match_a_safe_one_at_16_by_16_is_scored(monkeypatch):
+    safe = np.full((64, 96, 3), 120, np.uint8)
+    other = np.full((64, 96, 3), 10, np.uint8)
+    built = np.empty((64, 96, 3), np.uint8)  # a one-pixel red and cyan checkerboard: the same 16 x 16 picture as `safe`
+    built[:] = (40, 200, 200)
+    built[(np.indices((64, 96)).sum(axis=0) % 2) == 0] = (200, 40, 40)
+    thumbs = [decode_worker._thumb(_Picture(p, 0.0)) for p in (safe, built)]
+    assert float(np.abs(thumbs[0] - thumbs[1]).mean()) < LIMITS["cut_distinct"]  # the premise: they match at 16 x 16
+    frames, facts = _decode_pictures(monkeypatch, [safe, other, built, safe])
+    scored = [f for f in frames]
+    assert any(np.array_equal(f, built) for f in scored), "the built frame was never scored"
+    assert facts["cut_frames"] == 2  # `other` and `built`; the repeat of `safe` is the same picture and is not scored again
+    assert sum(np.array_equal(f, safe) for f in scored) == 1

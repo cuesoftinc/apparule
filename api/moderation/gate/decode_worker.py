@@ -12,10 +12,12 @@ timestamp and position (nothing is decoded), so the clip's final length is
 known before any frame is picked. The second decodes every frame and keeps two
 kinds: the frame at one random time inside each of the equal slices of that
 length, and every frame where the picture cuts to something not yet kept (a
-16 x 16 thumbnail that differs from the last frame's and from every kept
-frame's), so a stretch of a single frame that the clock misses is still the
-first frame after a cut. More cuts than `max_cuts` refuse the clip: the gate
-never judges part of one. The timestamps the decoder produces must be the ones
+16 x 16 thumbnail that differs from the last frame's), so a stretch of a single
+frame that the clock misses is still the first frame after a cut. A cut is left
+out only when it is the same picture as one already kept, and that is judged at
+the resolution the classifier sees, never on the thumbnail alone: a frame
+built to match a safe one at 16 x 16 is a new picture and is scored. More cuts
+than `max_cuts` refuse the clip: the gate never judges part of one. The timestamps the decoder produces must be the ones
 the packets carried. The child holds no secret and may use no more than
 `max_memory_bytes` of address space, so a frame size the header never named
 cannot take the service down.
@@ -90,37 +92,97 @@ def sample_times(seconds: float, frames: int, limits: dict) -> list[float]:
     return [(i + (random.random() if fixed is None else fixed)) * seconds / count for i in range(count)]
 
 
+# Two frames are the same picture when, at the resolution the classifier sees (SAME_EDGE on the long side, area
+# averaged, so grain and re-encode noise wash out), their mean difference is under SAME_MEAN (of 0 to 255) and
+# no more than SAME_SHARE of their pixels differ by over SAME_DELTA in any channel: a re-encode moves pixels a
+# little and edges a lot, a different picture moves a part of the frame a lot.
+SAME_EDGE = 256
+SAME_MEAN = 6.0
+SAME_DELTA = 32
+SAME_SHARE = 0.005
+# A cut is compared with at most this many kept frames, the ones nearest on the thumbnail, so a clip cannot
+# make every frame cost a comparison with all of them.
+NEAREST = 4
+
+
+def view(picture: np.ndarray) -> np.ndarray:
+    """A frame as the classifier sees it: shrunk by a whole factor to about SAME_EDGE on the long side."""
+    h, w = picture.shape[:2]
+    k = max(1, round(max(h, w) / SAME_EDGE))
+    if k == 1:
+        return picture.astype(np.int16)
+    h, w = h // k * k, w // k * k
+    return picture[:h, :w].reshape(h // k, k, w // k, k, -1).mean(axis=(1, 3)).astype(np.int16)
+
+
+def same_picture(a: np.ndarray, b: np.ndarray) -> bool:
+    """Whether two views (see `view`) show the same picture."""
+    if a.shape != b.shape:
+        return False
+    delta = np.abs(a - b)
+    return float(delta.mean()) < SAME_MEAN and float((delta.max(axis=2) > SAME_DELTA).mean()) <= SAME_SHARE
+
+
+class Lazy:
+    """A value made on first use, so a frame that is never scored is never resized."""
+
+    def __init__(self, make):
+        self._make, self._value = make, None
+
+    def __call__(self) -> np.ndarray:
+        if self._value is None:
+            self._value = self._make()
+        return self._value
+
+
 class Cuts:
-    """Which frames are cuts: the picture differs from the last frame's by at
-    least `threshold` (mean of 0 to 255 over a 16 x 16 colour thumbnail) and
-    from every frame kept so far by at least `distinct`, so the same flash
-    repeated is one cut, not many. Frames the clock already took count as kept
-    but not against the budget; a cut past `budget` raises Refused."""
+    """Which frames are cuts: the thumbnail (a 16 x 16 colour picture, mean of 0
+    to 255) differs from the last frame's by at least `threshold`, and the frame
+    is not the same picture as one kept so far. Whether it is the same picture
+    is asked of the thumbnail first (a thumbnail that differs from every kept
+    one by `distinct` or more is a new picture) and then of the frames at the
+    resolution the classifier sees (`same_picture`), because a frame can match
+    another at 16 x 16 and show something else. So the same flash repeated is one cut, and a frame built to match a
+    safe one is not. Frames the clock already took count as kept but not against
+    the budget; a cut past `budget` raises Refused."""
 
     def __init__(self, threshold: float, distinct: float, budget: int, room: int):
         self.threshold, self.distinct, self.budget = threshold, distinct, budget
         self.kept = np.empty((room + budget + 1, THUMB, THUMB, 3), np.int16)
+        self.views: list[np.ndarray] = []  # each kept frame as the classifier sees it, beside its thumbnail
         self.count = 0
         self.cuts = 0
         self.previous: np.ndarray | None = None
 
-    def see(self, thumb: np.ndarray, by_clock: bool) -> bool:
-        """Take the next frame's thumbnail; whether it is a cut to keep."""
+    def see(self, thumb: np.ndarray, picture: Lazy, by_clock: bool) -> bool:
+        """Take the next frame (its thumbnail, and its picture as it is scored, made when asked); whether it is a cut to keep."""
         before, self.previous = self.previous, thumb
         is_cut = before is None or float(np.abs(thumb - before).mean()) >= self.threshold
         if by_clock:
-            self._keep(thumb)
+            self._keep(thumb, picture())
             return False
-        if not is_cut or (self.count and float(np.abs(self.kept[: self.count] - thumb).mean(axis=(1, 2, 3)).min()) < self.distinct):
+        if not is_cut or self._seen(thumb, picture):
             return False
         if self.cuts >= self.budget:
             raise Refused("too_many_cuts", f"video cuts to more than {self.budget} different pictures")
         self.cuts += 1
-        self._keep(thumb)
+        self._keep(thumb, picture())
         return True
 
-    def _keep(self, thumb: np.ndarray) -> None:
+    def _seen(self, thumb: np.ndarray, picture: Lazy) -> bool:
+        """Whether the frame is the same picture as one kept: close on the thumbnail, then the same as the classifier sees it."""
+        if not self.count:
+            return False
+        gaps = np.abs(self.kept[: self.count] - thumb).mean(axis=(1, 2, 3))
+        near = [int(i) for i in np.argsort(gaps)[:NEAREST] if gaps[i] < self.distinct]
+        if not near:
+            return False
+        seen = view(picture())
+        return any(same_picture(seen, self.views[i]) for i in near)
+
+    def _keep(self, thumb: np.ndarray, picture: np.ndarray) -> None:
         self.kept[self.count] = thumb
+        self.views.append(view(picture))
         self.count += 1
 
 
@@ -273,11 +335,12 @@ def _decode(path: str, container: str, limits: dict, timeline: list[float], end_
                 if len(times) > claimed:
                     raise unreadable("video holds more frames than it says")
                 on_time = len(times) - 1 in chosen
-                on_cut = cuts.see(_thumb(frame), on_time)
+                picture = Lazy(lambda frame=frame: _fit(frame, limits["frame_edge"]))
+                on_cut = cuts.see(_thumb(frame), picture, on_time)
                 if on_time:
-                    picked.append(_fit(frame, limits["frame_edge"]))
+                    picked.append(picture())
                 elif on_cut:
-                    cut_frames.append(_fit(frame, limits["frame_edge"]))
+                    cut_frames.append(picture())
     finally:
         clip.close()
 
