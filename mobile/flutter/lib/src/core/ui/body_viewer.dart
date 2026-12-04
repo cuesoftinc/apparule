@@ -47,17 +47,23 @@ typedef BodyViewerSurfaceBuilder =
 const String _channel = 'BodyViewer';
 
 // ACES filmic tone mapping and load/error reports from model-viewer. An
-// HDRI that cannot be fetched (offline) rejects inside model-viewer and
-// leaves the body unlit; the built-in neutral environment replaces it.
+// HDRI that cannot be fetched (offline) rejects inside model-viewer with a
+// network error or one naming the image and leaves the body unlit; the
+// built-in neutral environment replaces it. Other rejections are left alone.
 const String _viewerJs =
     '''
 const viewer = document.querySelector('model-viewer');
 viewer.setAttribute('tone-mapping', 'aces');
 viewer.addEventListener('load', () => $_channel.postMessage('load'));
 viewer.addEventListener('error', () => $_channel.postMessage('error'));
-window.addEventListener('unhandledrejection', () => {
+window.addEventListener('unhandledrejection', (event) => {
   const env = viewer.environmentImage;
-  if (env && env !== 'neutral') viewer.environmentImage = 'neutral';
+  if (!env || env === 'neutral') return;
+  const reason = event.reason;
+  const text = String((reason && (reason.message || reason.url)) || reason);
+  if (text.includes(env) || /failed to fetch|load failed|networkerror/i.test(text)) {
+    viewer.environmentImage = 'neutral';
+  }
 });
 ''';
 
