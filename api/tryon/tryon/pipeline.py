@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
+
+import numpy as np
 
 from .body import Body
 from .draft import draft_dress, draft_kaftan, draft_trousers
@@ -14,6 +17,18 @@ from .garment import Garment, build_dress, build_kaftan, build_trousers
 from .materials import ankara_fabric, kaftan_fabric, skin_tone, trouser_fabric
 from .measure import measure_body
 from .pattern import fabric_length, group_pieces, sheet_svg
+
+TAPE_ERROR_CM = 1.0  # each measure a tailor's tape gives is off by up to this much, in either direction
+
+
+def tape_measures(body: Body, error: float = TAPE_ERROR_CM, without: tuple[str, ...] = ()) -> dict[str, float]:
+    """The body's measures as a tape would give them: read from the mesh, then moved by a seeded error.
+
+    The error is drawn per measure from the body's name, so a run repeats. `without` drops measures, as
+    older sessions lack the women's hip. With error 0 the measures are the body's own, exactly.
+    """
+    rng = np.random.default_rng(zlib.crc32(body.name.encode()))
+    return {k: round(v + (float(rng.uniform(-error, error)) if error else 0.0), 1) for k, v in measure_body(body).items() if k not in without}
 
 
 @dataclass
@@ -61,10 +76,32 @@ def fabrics_for(garment_kind: str, assets: Path, colour: int = 0):
     return trouser_fabric(assets, tuple(int(c * 0.82) for c in rgb))
 
 
-def make_outfit(body: Body, assets: Path, drafted_from: dict[str, float] | None = None, ease: dict[str, dict[str, float]] | None = None) -> Outfit:
-    """`drafted_from` drafts the outfit from another person's measures (a stock size) and fits it on `body`."""
+def make_outfit(
+    body: Body,
+    assets: Path,
+    drafted_from: dict[str, float] | None = None,
+    ease: dict[str, dict[str, float]] | None = None,
+    tape_error: float = TAPE_ERROR_CM,
+    without: tuple[str, ...] = (),
+    basis: str = "",
+) -> Outfit:
+    """Draft an outfit and read its fit on `body`.
+
+    Without `drafted_from` the draft takes `body`'s tape measures (the mesh's measures moved by `tape_error`)
+    and the fit is read on the true mesh. With `drafted_from` the draft takes another person's measures (a stock
+    size) and is fitted on `body`. `basis` says which, in the read-out; it is derived when left empty.
+    """
     own = measure_body(body)
-    measures = drafted_from or own
+    measures = drafted_from or tape_measures(body, tape_error, without)
+    if not basis:
+        if drafted_from:
+            basis = "Drafted from another person's measures and read on this body."
+        elif tape_error:
+            basis = f"Drafted from this person's tape measures (each off by up to {tape_error:g} cm) and read on this body's mesh."
+        else:
+            basis = "Drafted from this body's exact measures: shows the cloth realises the draft, not that the draft fits."
+        if without:
+            basis += f" No {', '.join(without)} measure, so it is estimated."
     garments, fits, sheets, rows = [], {}, {}, []
     for draft, build in draft_for(body, measures, ease):
         g = build(draft, body)
@@ -81,6 +118,7 @@ def make_outfit(body: Body, assets: Path, drafted_from: dict[str, float] | None 
                 "ease_drafted_cm": draft.ease,
                 "fit": fit,
                 "min_clearance_cm": round(g.min_clearance, 2),
+                "sources": draft.sources,
                 "vertices_pushed_out": g.corrected_vertices,
                 "triangles": int(len(g.mesh.faces)),
                 "fabric_m": round(fabric_length(pieces) / 100.0, 2),
@@ -88,7 +126,14 @@ def make_outfit(body: Body, assets: Path, drafted_from: dict[str, float] | None 
                 "notes": draft.notes,
             }
         )
-    readout = {"body": body.name, "sex": body.sex, "height_cm": round(float(body.height), 1), "measures_cm": {k: round(v, 1) for k, v in own.items()}, "garments": rows}
+    readout = {
+        "body": body.name,
+        "sex": body.sex,
+        "basis": basis,
+        "height_cm": round(float(body.height), 1),
+        "measures_cm": {k: round(v, 1) for k, v in own.items()},
+        "garments": rows,
+    }
     return Outfit(body, own, garments, fits, sheets, readout)
 
 
