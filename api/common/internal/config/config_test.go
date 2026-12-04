@@ -85,6 +85,13 @@ func validAuth() *Config {
 	}
 }
 
+// onCloudRun puts c on Cloud Run with every Cloud Run setting valid.
+func onCloudRun(c *Config) {
+	c.OnCloudRun, c.Auth.TrustedProxyHops = true, 1
+	c.Auth.ClientAddressSecret = strings.Repeat("c", MinClientAddressSecret)
+	c.Auth.JWTSecret, c.Auth.SessionSecret = strings.Repeat("j", MinSessionSecret), strings.Repeat("x", MinSessionSecret)
+}
+
 func TestRequireAuthAppleAndEmailSettings(t *testing.T) {
 	apple := func(c *Config) {
 		c.Auth.AppleClientID, c.Auth.AppleTeamID, c.Auth.AppleKeyID = "id", "team", "key"
@@ -105,14 +112,30 @@ func TestRequireAuthAppleAndEmailSettings(t *testing.T) {
 		{"no wrong guesses allowed per code", func(c *Config) { c.Auth.EmailCodeMaxAttempts = 0 }, "EMAIL_CODE_"},
 		{"no wrong guesses allowed per address a day", func(c *Config) { c.Auth.EmailCodeDailyFailures = 0 }, "EMAIL_CODE_"},
 		{"one requester could use up an address", func(c *Config) { c.Auth.EmailCodePerRequesterHour = 10 }, "EMAIL_CODE_REQUESTER_HOURLY_LIMIT"},
-		{"Cloud Run without trusted proxies refuses to start", func(c *Config) { c.OnCloudRun = true }, "TRUSTED_PROXY_HOPS"},
-		{"Cloud Run with one trusted proxy and a client address secret", func(c *Config) {
-			c.OnCloudRun, c.Auth.TrustedProxyHops, c.Auth.ClientAddressSecret = true, 1, strings.Repeat("s", MinClientAddressSecret)
-		}, ""},
-		{"Cloud Run without a client address secret", func(c *Config) { c.OnCloudRun, c.Auth.TrustedProxyHops = true, 1 }, "CLIENT_ADDRESS_SECRET"},
+		{"Cloud Run without trusted proxies refuses to start", func(c *Config) { onCloudRun(c); c.Auth.TrustedProxyHops = 0 }, "TRUSTED_PROXY_HOPS"},
+		{"Cloud Run with one trusted proxy and every secret", onCloudRun, ""},
+		{"Cloud Run without a client address secret", func(c *Config) { onCloudRun(c); c.Auth.ClientAddressSecret = "" }, "CLIENT_ADDRESS_SECRET"},
 		{"Cloud Run with a short client address secret", func(c *Config) {
-			c.OnCloudRun, c.Auth.TrustedProxyHops, c.Auth.ClientAddressSecret = true, 1, strings.Repeat("s", MinClientAddressSecret-1)
+			onCloudRun(c)
+			c.Auth.ClientAddressSecret = strings.Repeat("s", MinClientAddressSecret-1)
 		}, "CLIENT_ADDRESS_SECRET"},
+		{"Cloud Run with a short JWT secret", func(c *Config) {
+			onCloudRun(c)
+			c.Auth.JWTSecret = strings.Repeat("j", MinSessionSecret-1)
+		}, "JWT_SECRET (at least 32"},
+		{"Cloud Run with a short session secret", func(c *Config) {
+			onCloudRun(c)
+			c.Auth.SessionSecret = strings.Repeat("x", MinSessionSecret-1)
+		}, "SESSION_SECRET (at least 32"},
+		{"Cloud Run with the same secret for both", func(c *Config) {
+			onCloudRun(c)
+			c.Auth.SessionSecret = c.Auth.JWTSecret
+		}, "must differ"},
+		{"Cloud Run with secrets of exactly 32 characters", func(c *Config) {
+			onCloudRun(c)
+			c.Auth.JWTSecret, c.Auth.SessionSecret = strings.Repeat("a", 32), strings.Repeat("b", 32)
+		}, ""},
+		{"short and equal secrets off Cloud Run", func(c *Config) { c.Auth.JWTSecret, c.Auth.SessionSecret = "same", "same" }, ""},
 		{"no client address secret off Cloud Run", func(c *Config) { c.Auth.ClientAddressSecret = "" }, ""},
 		{"no daily requester limit", func(c *Config) { c.Auth.EmailCodePerRequesterDay = 0 }, "EMAIL_CODE_"},
 		{"daily requester limit below the hourly one", func(c *Config) { c.Auth.EmailCodePerRequesterDay = 2 }, "EMAIL_CODE_REQUESTER_DAILY_LIMIT"},
@@ -143,17 +166,17 @@ func TestRequireAuthAppleAndEmailSettings(t *testing.T) {
 }
 
 func TestRequireAuthTellsTheProofSettingsWhetherRedisIsConfigured(t *testing.T) {
-	onCloudRun := func(redisHost string) *Config {
+	withRedis := func(redisHost string) *Config {
 		c := validAuth()
-		c.OnCloudRun, c.Auth.TrustedProxyHops, c.Auth.ClientAddressSecret = true, 1, strings.Repeat("s", MinClientAddressSecret)
+		onCloudRun(c)
 		c.HumanProof.TurnstileMode, c.HumanProof.TurnstileSecret, c.HumanProof.TurnstileHostnames = ProofEnforce, "s", []string{"app.example.com"}
 		c.Redis.Host = redisHost
 		return c
 	}
-	if err := onCloudRun("").RequireAuth(); err == nil || !strings.Contains(err.Error(), "REDIS_HOST") {
+	if err := withRedis("").RequireAuth(); err == nil || !strings.Contains(err.Error(), "REDIS_HOST") {
 		t.Fatalf("enforce on Cloud Run without Redis: %v", err)
 	}
-	if err := onCloudRun("redis.internal").RequireAuth(); err != nil {
+	if err := withRedis("redis.internal").RequireAuth(); err != nil {
 		t.Fatalf("enforce on Cloud Run with Redis: %v", err)
 	}
 }

@@ -129,6 +129,9 @@ type Auth struct {
 // MinClientAddressSecret is the shortest CLIENT_ADDRESS_SECRET accepted on Cloud Run.
 const MinClientAddressSecret = 32
 
+// MinSessionSecret is the shortest JWT_SECRET and SESSION_SECRET accepted on Cloud Run.
+const MinSessionSecret = 32
+
 // Mail is the transactional email sender: Brevo's REST API, or a logging stub
 // a local run opts into with MAIL_LOG_ONLY and that never runs on Cloud Run.
 type Mail struct {
@@ -416,6 +419,16 @@ func (c *Config) RequireAuth() error {
 	}
 	if c.OnCloudRun && c.Auth.TrustedProxyHops < 1 {
 		missing = append(missing, "TRUSTED_PROXY_HOPS (at least 1 on Cloud Run: without it every caller shares one source and the per-source sign-in limits cannot tell callers apart)")
+	}
+	if c.OnCloudRun {
+		for _, s := range []struct{ name, value string }{{"JWT_SECRET", c.Auth.JWTSecret}, {"SESSION_SECRET", c.Auth.SessionSecret}} {
+			if s.value != "" && len(s.value) < MinSessionSecret {
+				missing = append(missing, fmt.Sprintf("%s (at least %d characters on Cloud Run: it signs or seals every session)", s.name, MinSessionSecret))
+			}
+		}
+		if c.Auth.JWTSecret != "" && c.Auth.JWTSecret == c.Auth.SessionSecret {
+			missing = append(missing, "JWT_SECRET and SESSION_SECRET (must differ on Cloud Run: one leaked key would then open both the session token and the sealed cookie)")
+		}
 	}
 	if c.OnCloudRun && len(c.Auth.ClientAddressSecret) < MinClientAddressSecret {
 		missing = append(missing, fmt.Sprintf("CLIENT_ADDRESS_SECRET (at least %d characters on Cloud Run: the web app signs the client address it forwards with it, and without it every web caller would share the web app's own source)", MinClientAddressSecret))
