@@ -73,10 +73,10 @@ func validAuth() *Config {
 		Auth: Auth{
 			GoogleClientID: "g", GoogleClientSecret: "s", JWTSecret: "j", SessionSecret: "x", JWTAccessTTL: time.Hour,
 			StartSourceRate: 1, StartGlobalRate: 2, StartSourcePending: 1, StartGlobalPending: 2,
-			EmailCodeTTL: 10 * time.Minute, EmailCodePerEmailHour: 10, EmailCodePerEmailDay: 30, EmailCodePerRequesterHour: 3,
+			EmailCodeTTL: 10 * time.Minute, EmailCodePerEmailHour: 10, EmailCodePerEmailDay: 30, EmailCodePerRequesterHour: 3, EmailCodePerRequesterDay: 4,
 			EmailCodePerSourceHour: 20, EmailCodeGlobalHour: 1000, EmailCodeResendGap: 30 * time.Second,
 			EmailCodeMaxAttempts: 5, EmailCodeDailyFailures: 20,
-			EmailVerifySourceHour: 60, EmailVerifyGlobalHour: 3000,
+			EmailVerifySourceHour: 60, EmailVerifyGlobalHour: 30000,
 		},
 	}
 }
@@ -102,7 +102,17 @@ func TestRequireAuthAppleAndEmailSettings(t *testing.T) {
 		{"no wrong guesses allowed per address a day", func(c *Config) { c.Auth.EmailCodeDailyFailures = 0 }, "EMAIL_CODE_"},
 		{"one requester could use up an address", func(c *Config) { c.Auth.EmailCodePerRequesterHour = 10 }, "EMAIL_CODE_REQUESTER_HOURLY_LIMIT"},
 		{"Cloud Run without trusted proxies refuses to start", func(c *Config) { c.OnCloudRun = true }, "TRUSTED_PROXY_HOPS"},
-		{"Cloud Run with one trusted proxy", func(c *Config) { c.OnCloudRun, c.Auth.TrustedProxyHops = true, 1 }, ""},
+		{"Cloud Run with one trusted proxy and a client address secret", func(c *Config) {
+			c.OnCloudRun, c.Auth.TrustedProxyHops, c.Auth.ClientAddressSecret = true, 1, strings.Repeat("s", MinClientAddressSecret)
+		}, ""},
+		{"Cloud Run without a client address secret", func(c *Config) { c.OnCloudRun, c.Auth.TrustedProxyHops = true, 1 }, "CLIENT_ADDRESS_SECRET"},
+		{"Cloud Run with a short client address secret", func(c *Config) {
+			c.OnCloudRun, c.Auth.TrustedProxyHops, c.Auth.ClientAddressSecret = true, 1, strings.Repeat("s", MinClientAddressSecret-1)
+		}, "CLIENT_ADDRESS_SECRET"},
+		{"no client address secret off Cloud Run", func(c *Config) { c.Auth.ClientAddressSecret = "" }, ""},
+		{"no daily requester limit", func(c *Config) { c.Auth.EmailCodePerRequesterDay = 0 }, "EMAIL_CODE_"},
+		{"daily requester limit below the hourly one", func(c *Config) { c.Auth.EmailCodePerRequesterDay = 2 }, "EMAIL_CODE_REQUESTER_DAILY_LIMIT"},
+		{"one requester could fill the address's day", func(c *Config) { c.Auth.EmailCodePerRequesterDay = 31 }, "EMAIL_CODE_REQUESTER_DAILY_LIMIT"},
 		{"no proxies off Cloud Run", func(c *Config) { c.Auth.TrustedProxyHops = 0 }, ""},
 		{"no hourly requester limit", func(c *Config) { c.Auth.EmailCodePerRequesterHour = 0 }, "EMAIL_CODE_"},
 		{"no hourly address limit", func(c *Config) { c.Auth.EmailCodePerEmailHour = 0 }, "EMAIL_CODE_"},
@@ -111,7 +121,7 @@ func TestRequireAuthAppleAndEmailSettings(t *testing.T) {
 		{"daily address limit below the hourly one", func(c *Config) { c.Auth.EmailCodePerEmailDay = 9 }, "EMAIL_CODE_EMAIL_DAILY_LIMIT"},
 		{"no verify limit per source", func(c *Config) { c.Auth.EmailVerifySourceHour = 0 }, "EMAIL_VERIFY_"},
 		{"no verify limit overall", func(c *Config) { c.Auth.EmailVerifyGlobalHour = 0 }, "EMAIL_VERIFY_"},
-		{"verify source limit above the overall one", func(c *Config) { c.Auth.EmailVerifySourceHour = 4000 }, "EMAIL_VERIFY_"},
+		{"verify source limit above the overall one", func(c *Config) { c.Auth.EmailVerifySourceHour = 40000 }, "EMAIL_VERIFY_"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

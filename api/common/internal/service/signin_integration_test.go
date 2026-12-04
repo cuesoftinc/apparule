@@ -103,10 +103,10 @@ func signinSetup(t *testing.T) *signinEnv {
 	in := &inbox{}
 	e.s.Config.Auth = config.Auth{
 		JWTSecret: "test-jwt-secret", JWTAccessTTL: time.Hour, SessionSecret: "test-session-secret",
-		EmailCodeTTL: 10 * time.Minute, EmailCodePerEmailHour: 10, EmailCodePerEmailDay: 30, EmailCodePerRequesterHour: 3,
+		EmailCodeTTL: 10 * time.Minute, EmailCodePerEmailHour: 10, EmailCodePerEmailDay: 30, EmailCodePerRequesterHour: 3, EmailCodePerRequesterDay: 4,
 		EmailCodePerSourceHour: 20, EmailCodeGlobalHour: 1000, EmailCodeResendGap: 30 * time.Second,
 		EmailCodeMaxAttempts: 5, EmailCodeDailyFailures: 20,
-		EmailVerifySourceHour: 60, EmailVerifyGlobalHour: 3000,
+		EmailVerifySourceHour: 60, EmailVerifyGlobalHour: 30000,
 	}
 	e.s.Now = clk.now
 	e.s.Mailer = in
@@ -1546,5 +1546,98 @@ func TestEmailCodeParallelWrongGuessesStayWithinTheDailyLimit(t *testing.T) {
 	wg.Wait()
 	if got := e.attempts(t, "a@example.com"); len(got) != 1 || got[0] != 1 {
 		t.Fatalf("attempts after 16 parallel wrong guesses = %v, want one counted against the limit of 1", got)
+	}
+}
+
+// lockoutRun is a greedy attacker with the given number of sources, each asking
+// for the address's codes as often as the limits let it every hour for 72
+// hours, with a real person trying once an hour from a source of their own
+// after the attacker, from hour 24 on. It returns how many of the person's
+// tries were let through.
+func lockoutRun(t *testing.T, sources, requesterDay int) (through, tries int) {
+	t.Helper()
+	e := signinSetup(t)
+	e.s.Config.Auth.EmailCodePerRequesterDay = requesterDay
+	const addr = "victim@example.com"
+	start := e.clock.now()
+	for h := 0; h < 72; h++ {
+		e.clock.advance(start.Add(time.Duration(h) * time.Hour).Sub(e.clock.now()))
+		for s := 0; s < sources; s++ {
+			for i := 0; i < 3; i++ { // the hourly requester limit
+				_ = e.request(addr, bind(fmt.Sprintf("attacker-%d-%d-%d", s, h, i)), fmt.Sprintf("attacker-src-%d", s))
+				e.clock.advance(31 * time.Second)
+			}
+		}
+		if h < 24 { // the person arrives once the attack is under way
+			continue
+		}
+		tries++
+		if err := e.request(addr, bind(fmt.Sprintf("person-%d", h)), fmt.Sprintf("person-src-%d", h)); err == nil {
+			through++
+		}
+	}
+	return through, tries
+}
+
+// One source cannot keep an address's request cap full: with the per-requester
+// daily cap it takes ceil(EmailCodePerEmailDay / EmailCodePerRequesterDay) = 8
+// independent sources asking all the time before the person is shut out. The
+// control run, with the per-requester cap as high as the address's, shows the
+// simulation can lock out a person from one source.
+func TestLockingAnAddressOutTakesManySources(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration test")
+	}
+	for _, tt := range []struct {
+		name         string
+		sources      int
+		requesterDay int
+		locked       bool
+		some         bool
+	}{
+		{"control: no per-requester daily cap, one source", 1, 30, true, false},
+		{"one source", 1, 4, false, true},
+		{"seven sources leave the person gaps", 7, 4, false, false},
+		{"eight sources lock the address out", 8, 4, true, false},
+	} {
+		through, tries := lockoutRun(t, tt.sources, tt.requesterDay)
+		t.Logf("%s: the person got through %d of %d tries", tt.name, through, tries)
+		if tt.locked && through != 0 {
+			t.Errorf("%s: the person got through %d times, want the address locked out", tt.name, through)
+		}
+		if !tt.locked && through == 0 {
+			t.Errorf("%s: the person was locked out", tt.name)
+		}
+		if tt.some && through != tries {
+			t.Errorf("%s: one source held the person back %d of %d tries", tt.name, tries-through, tries)
+		}
+	}
+}
+
+func TestEmailCodeRequesterDailyLimit(t *testing.T) {
+	e := signinSetup(t)
+	const addr = "a@example.com"
+	for i := 0; i < 4; i++ { // one source, spread over three hours, under the hourly limit
+		if err := e.request(addr, bind(fmt.Sprintf("b%d", i)), "src1"); err != nil {
+			t.Fatalf("request %d: %v", i, err)
+		}
+		e.clock.advance(31 * time.Minute)
+	}
+	var apiErr *service.Error
+	if err := e.request(addr, bind("b9"), "src1"); !errors.As(err, &apiErr) || apiErr.Status != 429 {
+		t.Fatalf("5th request from one source in a day err = %v", err)
+	}
+	if e.mail.count() != 4 {
+		t.Fatalf("%d emails for 4 allowed requests: a refused request sent mail", e.mail.count())
+	}
+	if err := e.request(addr, owner, "src2"); err != nil {
+		t.Fatalf("another source was held back by the first: %v", err)
+	}
+	if err := e.request("other@example.com", owner, "src1"); err != nil {
+		t.Fatalf("the same source was held back for another address: %v", err)
+	}
+	e.clock.advance(23 * time.Hour) // the first request is now over a day old
+	if err := e.request(addr, bind("b10"), "src1"); err != nil {
+		t.Fatalf("a day later the source is still held back: %v", err)
 	}
 }

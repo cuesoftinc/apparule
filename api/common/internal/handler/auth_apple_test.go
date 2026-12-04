@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
@@ -335,9 +336,10 @@ func TestEmailCodeVerifyPassesTheBinding(t *testing.T) {
 	}
 }
 
-// Every verify call counts against its source and the whole service before it
-// reaches the service, whatever the answer: a flood gets 429 and Retry-After,
-// and nothing past the limit is tried.
+// A source is refused for the wrong codes it sent, not for its calls, and the
+// whole service for its calls: a flood gets 429 and Retry-After and nothing past
+// the limit is tried, while a right code from a source that has sent too few
+// wrong ones still redeems.
 func TestEmailCodeVerifyIsMeteredPerSourceAndOverall(t *testing.T) {
 	body := `{"email":"a@example.com","code":"123456","binding":"` + testBinding + `"}`
 	t.Run("per source", func(t *testing.T) {
@@ -360,6 +362,36 @@ func TestEmailCodeVerifyIsMeteredPerSourceAndOverall(t *testing.T) {
 		}
 		if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "198.51.100.7:4000"); rec.Code != http.StatusUnauthorized {
 			t.Fatalf("another source = %d: it was limited by the first", rec.Code)
+		}
+	})
+	t.Run("right codes cost a source nothing and another source still redeems", func(t *testing.T) {
+		svc := &fakeAuthService{}
+		h := testAuthHandler(svc)
+		h.cfg.Auth.EmailVerifyGlobalHour = 50
+		for i := 0; i < 4; i++ { // more calls than the source's three wrong codes
+			if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4000"); rec.Code != http.StatusOK {
+				t.Fatalf("right code %d = %d", i, rec.Code)
+			}
+		}
+		svc.verifyErr = auth.ErrEmailCodeInvalid
+		for i := 0; i < 3; i++ {
+			emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4000")
+		}
+		svc.verifyErr = nil
+		if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4000"); rec.Code != http.StatusTooManyRequests {
+			t.Fatalf("a right code from a source with three wrong ones = %d, want 429", rec.Code)
+		}
+		if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "198.51.100.7:4000"); rec.Code != http.StatusOK {
+			t.Fatalf("a right code from another source = %d: a flood from one source stopped it", rec.Code)
+		}
+	})
+	t.Run("a disabled account's right code is not a wrong code", func(t *testing.T) {
+		svc := &fakeAuthService{verifyErr: auth.ErrAccountDisabled}
+		h := testAuthHandler(svc)
+		for i := 0; i < 5; i++ {
+			if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4000"); rec.Code != http.StatusForbidden {
+				t.Fatalf("call %d = %d", i, rec.Code)
+			}
 		}
 	})
 	t.Run("overall", func(t *testing.T) {
@@ -425,5 +457,81 @@ func TestEmailSourceIsThePeerOrTheTrustedForwardedAddress(t *testing.T) {
 	emailPost(h, h.EmailCodeRequest, `{"email":"a@example.com","binding":"`+testBinding+`"}`, testWeb) // no X-Forwarded-For to read
 	if svc.codeSource != ratelimit.UnattributedSource {
 		t.Fatalf("an unreadable forwarded address must share one bucket, got %q", svc.codeSource)
+	}
+}
+
+// The web proxy reaches common through its own egress, so a signed address from
+// it names the person behind it; a direct caller cannot write one.
+func TestEmailSourceIsTheSignedClientAddressOnlyWhenTheSignatureHolds(t *testing.T) {
+	const secret = "0123456789abcdef0123456789abcdef"
+	source := func(h *AuthHandler, svc *fakeAuthService, header, xff, remote string) string {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/email/code",
+			strings.NewReader(`{"email":"a@example.com","binding":"`+testBinding+`"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Origin", testWeb)
+		if header != "" {
+			req.Header.Set(ClientAddressHeader, header)
+		}
+		if xff != "" {
+			req.Header.Set("X-Forwarded-For", xff)
+		}
+		req.RemoteAddr = remote
+		h.EmailCodeRequest(httptest.NewRecorder(), req)
+		return svc.codeSource
+	}
+	hash := func(h *AuthHandler, ip string) string {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.RemoteAddr = "10.0.0.1:1"
+		req.Header.Set("X-Forwarded-For", ip)
+		return h.sourceHash(req)
+	}
+	svc := &fakeAuthService{}
+	h := testAuthHandler(svc)
+	h.cfg.Auth.TrustedProxyHops = 1
+	h.cfg.Auth.ClientAddressSecret = secret
+	now := time.Now()
+	web := "198.51.100.77" // the web app's egress, the rightmost hop common sees
+	person := hash(h, "203.0.113.50")
+	egress := hash(h, web)
+	if person == egress {
+		t.Fatal("test addresses must differ")
+	}
+	if got := source(h, svc, SignClientAddress(secret, "203.0.113.50", now), "203.0.113.50, "+web, "10.0.0.1:1"); got != person {
+		t.Fatalf("a signed address = %q, want the person's %q", got, person)
+	}
+	forged := []struct{ name, header string }{
+		{"wrong secret", SignClientAddress("another-secret-another-secret-0000", "203.0.113.50", now)},
+		{"stale", SignClientAddress(secret, "203.0.113.50", now.Add(-time.Hour))},
+		{"from the future", SignClientAddress(secret, "203.0.113.50", now.Add(time.Hour))},
+		{"bare address", "203.0.113.50"},
+		{"tampered address", strings.Replace(SignClientAddress(secret, "203.0.113.50", now), "203.0.113.50", "203.0.113.51", 1)},
+		{"not an address", SignClientAddress(secret, "not-an-ip", now)},
+	}
+	for _, f := range forged {
+		if got := source(h, svc, f.header, "203.0.113.99, "+web, "10.0.0.1:1"); got != egress {
+			t.Errorf("%s: source = %q, want the trusted forwarded hop %q: a direct caller wrote its own", f.name, got, egress)
+		}
+	}
+	h.cfg.Auth.ClientAddressSecret = "" // anyone can sign with an empty key
+	for _, key := range []string{secret, ""} {
+		if got := source(h, svc, SignClientAddress(key, "203.0.113.99", now), "203.0.113.50, "+web, "10.0.0.1:1"); got != egress {
+			t.Errorf("with no secret configured an address signed with %q was believed: %q", key, got)
+		}
+	}
+}
+
+// The web app signs the same way (web/src/lib/client-address.test.ts holds the
+// same vector).
+func TestSignClientAddressMatchesTheWebAppsSignature(t *testing.T) {
+	const secret = "0123456789abcdef0123456789abcdef"
+	at := time.Unix(1_700_000_000, 0)
+	want := "203.0.113.50;1700000000;330417f696de4b6d140c5e79b4a77c7b26aeb4a1a65a0d6679125c764e0c0b09"
+	if got := SignClientAddress(secret, "203.0.113.50", at); got != want {
+		t.Fatalf("signature = %q, want %q", got, want)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.Header.Set(ClientAddressHeader, want)
+	if ip, ok := signedClientIP(r, secret, at); !ok || ip != "203.0.113.50" {
+		t.Fatalf("signedClientIP = %q %v", ip, ok)
 	}
 }

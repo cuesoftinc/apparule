@@ -43,6 +43,7 @@ type SSOStore interface {
 	AllowSSOStart(ctx context.Context, sourceHash, reservationID string, now time.Time, limits SSOStartLimits) (bool, error)
 	ReleaseSSOStart(ctx context.Context, sourceHash, reservationID string) error
 	AllowVerify(ctx context.Context, sourceHash string, now time.Time, limits VerifyLimits) (bool, error)
+	RecordVerifyFailure(ctx context.Context, sourceHash string, now time.Time, limits VerifyLimits) error
 }
 
 // UnattributedSource is the one shared bucket for callers with no usable address.

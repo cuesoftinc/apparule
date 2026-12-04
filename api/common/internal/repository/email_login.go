@@ -9,11 +9,13 @@ import (
 
 // EmailCodeLimits bound how many codes may be requested. A requester is one
 // source asking for one address; callers whose source cannot be read share the
-// one unattributed source.
+// one unattributed source. PerRequesterDay keeps one requester from filling the
+// address's PerEmailDay alone, so locking an address out takes many sources.
 type EmailCodeLimits struct {
 	PerEmailHour     int
 	PerEmailDay      int
 	PerRequesterHour int
+	PerRequesterDay  int
 	PerSourceHour    int
 	GlobalHour       int
 	ResendGap        time.Duration
@@ -53,16 +55,16 @@ func CountEmailCodes(ctx context.Context, tx pgx.Tx, email, sourceHash string, n
 	if err != nil {
 		return EmailCodeAllowed, err
 	}
-	var perEmailDay int
-	err = tx.QueryRow(ctx, `SELECT count(*) FROM email_login_code WHERE email = $1 AND created_at > $2`,
-		email, now.Add(-24*time.Hour)).Scan(&perEmailDay)
+	var perEmailDay, perRequesterDay int
+	err = tx.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE source_hash = $3) FROM email_login_code WHERE email = $1 AND created_at > $2`,
+		email, now.Add(-24*time.Hour), sourceHash).Scan(&perEmailDay, &perRequesterDay)
 	if err != nil {
 		return EmailCodeAllowed, err
 	}
 	switch {
 	case latest != nil && now.Sub(*latest) < l.ResendGap:
 		return EmailCodeTooSoon, nil
-	case perRequester >= l.PerRequesterHour:
+	case perRequester >= l.PerRequesterHour, perRequesterDay >= l.PerRequesterDay:
 		return EmailCodeRequesterLimit, nil
 	case perEmail >= l.PerEmailHour, perEmailDay >= l.PerEmailDay:
 		return EmailCodeEmailLimit, nil

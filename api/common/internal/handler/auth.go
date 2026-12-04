@@ -470,10 +470,16 @@ func (h *AuthHandler) startError(w http.ResponseWriter, r *http.Request, status 
 	writeError(w, status, code, message, nil)
 }
 
-// sourceHash buckets sign-in starts by caller address; an unreadable address
-// shares one bucket.
+// sourceHash buckets sign-in calls by caller address; an unreadable address
+// shares one bucket. A caller the web proxy vouches for (a valid signed
+// ClientAddressHeader) is its address; anyone else is the address
+// TRUSTED_PROXY_HOPS reads from X-Forwarded-For, so a direct caller can never
+// choose its own.
 func (h *AuthHandler) sourceHash(r *http.Request) string {
-	ip, ok := sourceIP(r, h.cfg.Auth.TrustedProxyHops)
+	ip, ok := signedClientIP(r, h.cfg.Auth.ClientAddressSecret, time.Now())
+	if !ok {
+		ip, ok = sourceIP(r, h.cfg.Auth.TrustedProxyHops)
+	}
 	if !ok {
 		return ratelimit.UnattributedSource
 	}
