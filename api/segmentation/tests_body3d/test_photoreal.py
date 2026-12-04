@@ -115,7 +115,7 @@ def test_shells_wrap_the_strand_cloud_as_outward_layers_with_a_dark_inward_linin
     for part in (shells, lining):
         assert len(part["positions"]) == len(part["normals"]) == len(part["uv"]) == len(part["colours"])
         assert part["indices"].max() < len(part["positions"]) and len(part["indices"]) % 3 == 0 and len(part["indices"]) > 3000
-        assert part["colours"][:, 3].min() >= 0.0 and part["colours"][:, 3].max() <= 1.0
+        assert part["colours"].dtype == np.uint8 and part["colours"].shape[1] == 4
     radius = np.linalg.norm(shells["positions"] - centre, axis=1)
     assert 0.09 < radius.min() and radius.max() < 0.17  # between the roots and the tips, never a spike beyond them
     outward = np.einsum("ij,ij->i", shells["normals"], shells["positions"] - centre)
@@ -168,3 +168,110 @@ def test_subdivide_keeps_the_surface_and_quadruples_the_faces() -> None:
 
     assert np.isclose(area(sv, sf), area(vertices, faces))
     assert len(np.unique(np.round(sv, 9), axis=0)) == len(sv)  # shared edges share their midpoint
+
+
+# ---- per-person faces, vellus, welded garments, baked occlusion (real Anny) -----------------------------------------------
+
+
+def test_face_and_expression_values_are_range_checked() -> None:
+    from dataclasses import replace
+
+    from body3d.params import PRESETS
+
+    with pytest.raises(ValueError):
+        replace(PRESETS["amara"], face={"nose-flaring-incr": 1.5}).validate()
+    with pytest.raises(ValueError):
+        replace(PRESETS["amara"], expression={"mouthSmileLeft": -0.1}).validate()
+    with pytest.raises(ValueError):
+        replace(PRESETS["amara"], underwear="neon").validate()
+    faces = [tuple(sorted(p.face.items())) for p in PRESETS.values()]
+    assert len(set(faces)) == 4 and all(p.face for p in PRESETS.values())
+
+
+def test_local_changes_move_the_face_and_leave_the_stature() -> None:
+    from dataclasses import replace
+
+    from body3d.body import build_geometry
+    from body3d.params import PRESETS
+
+    base = replace(PRESETS["tom"], face={}, expression={})
+    changed = replace(base, face={"nose-width1-incr": 0.8, "mouth-lowerlip-volume-incr": 0.8})
+    a, b = build_geometry(base, 178.0), build_geometry(changed, 178.0)
+    moved = np.linalg.norm(a.vertices - b.vertices, axis=1)
+    assert moved.max() > 0.002  # millimetres in the nose and lip
+    assert a.height_cm == pytest.approx(b.height_cm, abs=0.5)
+    assert moved[a.vertices[:, 1] < 1.2].max() < 1e-4  # the legs do not change
+
+
+def test_expression_closes_the_mouth_gap() -> None:
+    from dataclasses import replace
+
+    from body3d.body import build_geometry
+    from body3d.params import PRESETS
+
+    base = replace(PRESETS["mei"], expression={})
+    pressed = replace(base, expression={"mouthPressLeft": 0.6, "mouthPressRight": 0.6})
+    a, b = build_geometry(base, 158.0), build_geometry(pressed, 158.0)
+    assert np.linalg.norm(a.vertices - b.vertices, axis=1).max() > 0.0005
+
+
+def test_vellus_lies_on_the_skin_and_men_carry_more_body_hair() -> None:
+    from body3d.body import build_geometry
+    from body3d.params import PRESETS
+    from body3d.vellus import build_vellus
+
+    out = {}
+    for name, height in (("chidi", 186.0), ("amara", 172.0)):
+        geom = build_geometry(PRESETS[name], height)
+        out[name] = (geom, build_vellus(geom, geom.params))
+    for geom, data in out.values():
+        pts = data["fuzz_points"]
+        assert pts.shape[1:] == (3, 3) and len(pts) > 100000
+        from scipy.spatial import cKDTree
+
+        faces = geom.faces[geom.part == 0]
+        surface = np.concatenate([geom.vertices, geom.vertices[faces].mean(axis=1)])
+        gap, _ = cKDTree(surface).query(pts[::50, 0])
+        assert gap.max() < 0.02  # roots sit on the surface (nearest vertex or face centre within the mesh spacing)
+        length = np.linalg.norm(pts[:, -1] - pts[:, 0], axis=1)
+        assert 0.0005 < length.min() and length.max() < 0.005
+        assert (data["fuzz_radius"] < 5e-5).all()
+    assert len(out["chidi"][1]["body_points"]) > 3 * len(out["amara"][1]["body_points"])
+    body = out["chidi"][1]["body_points"]
+    assert np.linalg.norm(body[:, -1] - body[:, 0], axis=1).max() < 0.014
+
+
+def test_welded_garments_have_no_duplicate_vertices_and_carry_a_hem_shade() -> None:
+    from body3d.body import build_geometry
+    from body3d.garments import build_garments
+    from body3d.params import PRESETS
+    from body3d.rings import measure_rings
+
+    geom = build_geometry(PRESETS["amara"], 172.0)
+    ring_map = measure_rings(geom.vertices, geom.faces[geom.part != 1], geom.bone_heads, geom.waist_loop)
+    pieces = build_garments(geom, ring_map, geom.params)
+    assert {g.name for g in pieces} == {"briefs", "bandeau"}
+    for g in pieces:
+        key = np.round(np.concatenate([g.positions, g.uv * 1e3], axis=1), 5)
+        assert len(np.unique(key, axis=0)) == len(key)
+        assert g.hem is not None and 0.79 <= g.hem.min() < 0.9 and g.hem.max() == pytest.approx(1.0, abs=1e-4)
+        assert g.faces.max() < len(g.positions)
+
+
+def test_exported_vertex_colours_are_8_bit_normalised_and_the_baked_ao_reaches_the_skin_map(tmp_path) -> None:
+    from PIL import Image
+
+    from body3d.export import build_glb
+    from body3d.gltf import read_glb
+    from body3d.params import PRESETS
+
+    flat = np.full((64, 64), 128, dtype=np.uint8)
+    ao_path = tmp_path / "ao.png"
+    Image.fromarray(flat).save(ao_path)
+    info = build_glb(PRESETS["mei"], tmp_path / "m.glb", height_cm=158.0, texture_size=256, ao_image=ao_path)
+    assert info["ao_baked"] is True
+    doc, _ = read_glb(tmp_path / "m.glb")
+    colours = [a for a in doc["accessors"] if a.get("normalized")]
+    assert colours and all(a["componentType"] == 5121 and a["type"] == "VEC4" for a in colours)
+    plain = build_glb(PRESETS["mei"], tmp_path / "n.glb", height_cm=158.0, texture_size=256)
+    assert plain["ao_baked"] is False
