@@ -7,7 +7,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 )
 
@@ -97,4 +99,32 @@ type asEmail string
 
 func (e asEmail) Verify(context.Context, string, string) (handler.Claims, error) {
 	return handler.Claims{Email: string(e), EmailVerified: true}, nil
+}
+
+// The web app's start-up check is a public route on common.
+func TestClientAddressCheckRoute(t *testing.T) {
+	const secret = "0123456789abcdef0123456789abcdef"
+	cfg := &config.Config{Auth: config.Auth{ClientAddressSecret: secret}}
+	sso := handler.NewAuthHandler(cfg, nil, nil, nil)
+	jobs := &handler.Jobs{Verifier: allowAll{}, Audience: "https://svc", Invoker: "scheduler@example.com"}
+	h := New(&handler.Handlers{}, sso, func(next http.Handler) http.Handler { return next }, nil,
+		func(context.Context) error { return nil }, jobs, &handler.Settle{})
+	ask := func(header string) string {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/client-address", nil)
+		if header != "" {
+			req.Header.Set(handler.ClientAddressHeader, header)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+		}
+		return strings.TrimSpace(rec.Body.String())
+	}
+	if got := ask(handler.SignClientAddress(secret, "192.0.2.1", time.Now())); got != `{"verified":true}` {
+		t.Fatalf("signed with common's secret = %s", got)
+	}
+	if got := ask(handler.SignClientAddress("another-secret-another-secret-0000", "192.0.2.1", time.Now())); got != `{"verified":false}` {
+		t.Fatalf("signed with another secret = %s", got)
+	}
 }

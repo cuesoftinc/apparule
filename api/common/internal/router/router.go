@@ -125,6 +125,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		root.HandleFunc("POST /api/v1/auth/sso/apple/callback", sso.AppleCallback)
 		root.HandleFunc("POST /api/v1/auth/email/code", sso.EmailCodeRequest)
 		root.HandleFunc("POST /api/v1/auth/email/verify", sso.EmailCodeVerify)
+		root.HandleFunc("GET /api/v1/auth/client-address", sso.ClientAddressCheck)
 		root.HandleFunc("POST /api/v1/auth/sso/exchange", sso.ExchangeSSOHandoff)
 		root.HandleFunc("POST /api/v1/auth/logout", sso.Logout)
 	}
