@@ -218,6 +218,7 @@ changes, delivery confirm reminder (customer), new request (designer).
 | SOC-015 | In-feed ads: promoted posts and story ads, labelled Sponsored, capped | Must (Phase 10) | D-5 |
 | SOC-016 | Ads manager: self-serve budget, audience, dates, billing in any currency | Must (Phase 10) | D-5 |
 | SOC-017 | Trust and safety for the social set: reports, blocks, minors, ad review, DM abuse | Must, inside each phase | D-6, flows/trust-safety.md |
+| SOC-018 | Repost after comment, with a count, on posts and Reels; attributed in Following, a Reposts profile tab; never on sponsored posts | Must (Phase 6) | D-3b **[Specified 2026-12-04]** |
 
 ## Part D, The social set (ruling C38, 2026-12-04) **[Specified, not built]**
 
@@ -277,12 +278,27 @@ Rules D68: a Reel is a designer post of kind `reel`, 3 to 90 seconds, original a
 
 | ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RL1 | `Reels` | the existing Feed frame renamed: full-screen video, header tabs Reels and Following (Following plays Reels from followed designers, newest first; empty: "Follow designers to see their Reels" + Find Designers), plus at the top left, Action Rail (Liked, Saved, comments, share), Fit Badge, Look Info (designer, caption, price in its own currency, Made to Measure), Video Track and Progress, **Sound Toggle**, Request this look | playing | poster + spinner | "No Reels yet" + Discover | "Couldn't play this video" + Retry | n/a: Reels are public to signed-in accounts |
+| RL1 | `Reels` | the existing Feed frame renamed: full-screen video, header tabs Reels and Following (Following plays Reels from followed designers, newest first; empty: "Follow designers to see their Reels" + Find Designers), plus at the top left, Action Rail (Liked, comments, Repost with a count, share, Saved; RP1), Fit Badge, Look Info (designer, caption, price in its own currency, Made to Measure), Video Track and Progress, **Sound Toggle**, Request this look | playing | poster + spinner | "No Reels yet" + Discover | "Couldn't play this video" + Retry | n/a: Reels are public to signed-in accounts |
 | RL2 | `Reel Creator · Record` | camera, Shutter (Kind Video, ring to 90 s), Duration Chip, gallery pick | ready | camera starting | n/a | "Camera isn't available" + Retry | "Allow camera and microphone", or "Reels are for designer accounts" + Become a designer |
 | RL3 | `Reel Creator · Details` | **Trim Bar**, **Cover Picker**, caption, look and price fields as the post composer (C15), Post button | form | building preview | n/a | "Reels can be up to 90 seconds", "at least 3 seconds" | "Reels are for designer accounts" |
 | RL4 | `Reel Creator · Posting` | Processing Card stages: Uploading, Checking, Processing, Ready | uploading | Processing | n/a | "Not accepted" + Ask for Review, or "Couldn't process this video" + Try again | n/a |
 | RL5 | `Profile · Reels` | the profile's Reels tab: Reel Grid Tile grid with view counts | grid | Skeleton tiles | "No Reels yet" | "Couldn't load Reels" + Retry | n/a: profiles are public (a blocked account sees "This profile isn't available") |
 | RL6 | `Feed · Reel Card` (variant of Feed Post) | an inline autoplaying muted Reel in the list feed with Sound Toggle and the Sponsored variant | playing | poster | n/a | poster + "Tap to retry" | n/a |
+
+### D-3b Repost (SOC-018, C43)
+
+Posts and Reels carry **Repost** after comment, with a count, beside like, comment, share and save (C43). Dated defaults 4 Dec 2026 from the pattern sheet (research/modern-social-ui.md §3.25); the owner points out what is wrong.
+
+Rules: any signed-in account can repost a post or a Reel; a story, an ad, a message and a live are not repostable, and **a sponsored post carries no Repost control**. A tap reposts at once (the glyph fills Violet, the count rises, 220 ms, Light haptic) and a Toast reads
+"Reposted to your followers" with Undo; tapping the filled glyph removes it with a Toast "Repost removed" and Undo; there is no confirm sheet. It shows in the Following feed (never For You) and on the reposter's Reposts tab, never in the reposter's Looks grid.
+D82 has no repost notification type, so no push and no row until one is ruled.
+
+| ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RP1 | `Repost Control` (in the Feed Post action row and the Reels Action Rail) | repost glyph and count; states Off, On (filled Violet) | off or on | n/a: optimistic (MI-18) | n/a: a zero count shows no number | rolled back with Toast "Couldn't repost" + Try Again | n/a: the control is not drawn on sponsored posts, stories, messages or live |
+| RP2 | `Feed Post · Reposted` | a slim row above the post header: repost glyph and "Reposted by name" (12 pt Ink Soft, the name in Ink Space Grotesk), "Reposted by name and 2 others" when several followed accounts did; tap opens the reposter's profile; the post keeps its Fits You badge and price | reposted post | poster | n/a | as FD1 | n/a |
+| RP3 | `Reel · Reposted` | the same line above the author row in On Media on the Scrim | reposted Reel | poster + spinner | n/a | "Couldn't play this video" + Retry | n/a |
+| RP4 | `Profile · Reposts` | the Reposts tab (icon tabs Looks, Reels, Reposts, Saved on your own profile; Saved is own only): a three-column grid of the same tiles with a small repost glyph | grid | Skeleton tiles | "No reposts yet" | "Couldn't load reposts" + Retry | n/a: profiles are public (a blocked account sees "This profile isn't available") |
 
 ### D-4 Live and events (SOC-013, SOC-014)
 
@@ -354,6 +370,7 @@ The web app adapts each phone screen into the existing rail layout: `/app` (FD1 
 | SI-5 | RSVP | the RSVP Control morphs Not going to Going in 150 ms (as MI-7) with a light haptic |
 | SI-6 | Sponsored | the Sponsored Chip never animates and never hides; Hide this ad collapses the card to "Ad hidden" in 200 ms |
 | SI-7 | Campaign | status Badge pulses once on change (MI-14); budget Slider ticks haptically per step; paying reuses MI-15 |
+| SI-8 | Repost | the glyph fills Violet and the count rises in 220 ms with a Light haptic; the Toast carries Undo for 3 s; a failed repost rolls back with Try Again (MI-18) |
 
 All of D-0 to D-6 follow the shared rules (clickable controls show a pointer, hover, pressed and focus; no native select, date or time picker; reduced motion respected).
 
