@@ -6,6 +6,8 @@ import {
   checkSigningWithCommon,
   clientAddressHeader,
   signClientAddress,
+  suspectCallerAddress,
+  warnSuspectCallerAddress,
 } from "./client-address";
 
 const SECRET = "0123456789abcdef0123456789abcdef";
@@ -39,6 +41,71 @@ describe("client address for api/common", () => {
     expect(clientAddressHeader("203.0.113.7", 1, SECRET)).toMatch(
       /^203\.0\.113\.7;\d+;[0-9a-f]{64}$/,
     );
+  });
+});
+
+describe("a hop count that reads a proxy and not a person", () => {
+  it("is suspected for internal and Google front-end addresses", () => {
+    for (const ip of [
+      "10.1.2.3",
+      "172.31.0.9",
+      "192.168.1.1",
+      "127.0.0.1",
+      "100.64.0.1",
+      "::1",
+      "fd12:3456::1",
+      "fe80::1",
+      "::ffff:10.0.0.1",
+    ])
+      expect(suspectCallerAddress(ip), ip).toMatch(/internal address/);
+    for (const ip of ["130.211.1.5", "35.191.200.1"])
+      expect(suspectCallerAddress(ip), ip).toMatch(/Google front end/);
+  });
+
+  it("is not suspected for a public address", () => {
+    for (const ip of ["203.0.113.7", "172.32.0.1", "35.192.0.1", "2001:db8::1"])
+      expect(suspectCallerAddress(ip), ip).toBeNull();
+  });
+
+  it("is suspected when the platform names another caller", () => {
+    expect(suspectCallerAddress("203.0.113.7", "198.51.100.9")).toMatch(
+      /platform says the caller is 198\.51\.100\.9/,
+    );
+    expect(suspectCallerAddress("203.0.113.7", "203.0.113.7")).toBeNull();
+    expect(suspectCallerAddress("203.0.113.7", "not-an-ip")).toBeNull();
+    expect(suspectCallerAddress("203.0.113.7", null)).toBeNull();
+  });
+
+  it("logs once a minute and still signs the address it read", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const sent = clientAddressHeader(
+        "198.51.100.9, 35.191.4.4",
+        1,
+        SECRET,
+        "198.51.100.9",
+      );
+      expect(sent).toMatch(/^35\.191\.4\.4;\d+;[0-9a-f]{64}$/);
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(String(error.mock.calls[0][0])).toContain("TRUSTED_PROXY_HOPS=1");
+      clientAddressHeader("198.51.100.9, 35.191.4.4", 1, SECRET);
+      expect(error).toHaveBeenCalledTimes(1);
+      const later = Date.now() + 61_000;
+      expect(warnSuspectCallerAddress("x", 1, later)).toBe(true);
+      expect(warnSuspectCallerAddress("x", 1, later + 1000)).toBe(false);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it("stays quiet when the address is a person's", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      clientAddressHeader("203.0.113.7, 35.191.4.4", 2, SECRET, "203.0.113.7");
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
   });
 });
 
