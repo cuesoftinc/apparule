@@ -725,20 +725,30 @@ Future<void> sharePostLink(
   final l10n = context.l10n;
   final theme = Theme.of(context);
   final colors = theme.extension<AppColors>()!;
+  final radii = theme.extension<AppRadii>()!;
   final typography = theme.extension<AppTypography>()!;
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    backgroundColor: colors.bgSurface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(radii.xl)),
+    ),
     builder: (sheetContext) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          0,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s16,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Button(
               label: l10n.shareLinkOnly,
-              kind: ButtonKind.quiet,
+              kind: ButtonKind.secondary,
               expand: true,
               onPressed: () {
                 Navigator.of(sheetContext).pop();
@@ -747,20 +757,20 @@ Future<void> sharePostLink(
                 );
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpaceTokens.s12),
             Button(
               label: l10n.shareLinkWithMeasurements,
-              kind: ButtonKind.quiet,
+              kind: ButtonKind.secondary,
               expand: true,
               onPressed: () {
                 Navigator.of(sheetContext).pop();
                 unawaited(_shareWithMeasurements(context, ref, postId));
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpaceTokens.s12),
             Text(
               l10n.shareWithMeasurementsHint,
-              style: typography.caption13.copyWith(color: colors.text2),
+              style: typography.caption.copyWith(color: colors.textSecondary),
             ),
           ],
         ),
