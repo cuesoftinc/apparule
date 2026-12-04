@@ -9,6 +9,7 @@
 #                 STORAGE_ACCESS_KEY/STORAGE_SECRET_KEY (s3 driver),
 #                 PAYSTACK_SECRET_KEY, PAYSTACK_PUBLIC_KEY
 #   uploads:      UPLOAD_TICKET_PUBLIC_KEYS, KAFKA_*, STORAGE_* keys
+#   moderation:   none (CLASSIFIER and the thresholds are plain env)
 #   segmentation: KAFKA_*, STORAGE_* keys
 #   commerce:     KAFKA_*, STORAGE_* keys, PAYSTACK_SECRET_KEY (empty runs
 #                 notify-only), BREVO_API_KEY
@@ -52,13 +53,45 @@ services:
     envFrom:
       - secretRef: apparule-common
 
+  # The upload gate's classifier (ruling C25): reachable only inside the
+  # cluster, called by uploads before it stores anything. CLASSIFIER is the
+  # real model; with no classifier or no weights the service refuses to
+  # start, so the gate never opens by accident. The image carries the weights
+  # (MODEL_OFFLINE); MODEL_THREADS matches the CPU limit.
+  moderation:
+    image: cuesoft/apparule-api-moderation:latest
+    port: 8084
+    healthPath: /health
+    readyPath: /ready
+    env:
+      PORT: "8084"
+      CLASSIFIER: "classifier.siglip:create"
+      TEST_MODE: "false"
+      MODEL_THREADS: "2"
+    # Holds the model in memory (about 0.9 GB) and scores one upload at a time.
+    resources:
+      requests:
+        cpu: "1"
+        memory: 1Gi
+      limits:
+        cpu: "2"
+        memory: 2Gi
+
   uploads:
     image: cuesoft/apparule-api-uploads:latest
     port: 8082
     runAsUser: 1000 # node user in the image
+    # No video route exists in this gateway yet (it answers 415), so the pod
+    # runs with the default security context. The video sandbox (bubblewrap,
+    # api/uploads/src/video/sandbox.ts) needs user namespaces and a Localhost
+    # seccomp profile; turn both on with `-f values-video-sandbox.yaml` once a
+    # video route is added. Without them every video re-encode answers 503.
     healthPath: /health
     readyPath: /ready
     env:
+      MODERATION_URL: http://moderation:8084
+      # Longer than the gate's CLASSIFY_QUEUE_SECONDS plus REQUEST_DEADLINE_SECONDS (8 + 90 s) so a long clip is never cut off.
+      MODERATION_VIDEO_TIMEOUT_MS: "105000"
       STORAGE_DRIVER: s3
       STORAGE_BUCKET: apparule
       STORAGE_PREFIX: apparule/selfhost
@@ -117,6 +150,22 @@ services:
       API_URL: http://common:8080
       UPLOADS_URL: http://uploads:8082
 
+# Used only with values-video-sandbox.yaml: how the uploads pod's Localhost seccomp profile
+# (files/seccomp/apparule-uploads-bwrap.json) reaches the nodes. The kubelet
+# reads it from <kubelet root>/seccomp (/var/lib/kubelet/seccomp by default)
+# and a pod whose profile is missing does not start. Either place the file at
+# <seccomp directory>/apparule/uploads-bwrap.json on every node that can run
+# uploads yourself (a node image, a bootstrap script, or the Security Profiles
+# Operator), or set `install: true` to have the chart copy it there with a
+# DaemonSet. The installer writes to the node's disk as root: allow it in the
+# namespace's Pod Security level (privileged, because of the hostPath) or
+# deliver the file another way.
+seccomp:
+  install: false
+  hostDir: /var/lib/kubelet/seccomp
+  nodeSelector: {}
+  tolerations: []
+
 # Sweeps (§6.7), run as CronJobs from the common image.
 jobs:
   image: cuesoft/apparule-api-common:latest
@@ -137,8 +186,8 @@ jobs:
 
 # Optional Ingress (templates/ingress.yaml): `host` serves one service (the
 # web app); `apiHost` serves the API, sending /api/v1/uploads to uploads and
-# every other path to common (§7.1). segmentation and commerce never get
-# ingress.
+# every other path to common (§7.1). segmentation, moderation and commerce
+# never get ingress.
 ingress:
   enabled: false
   # className: traefik

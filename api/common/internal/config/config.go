@@ -201,6 +201,9 @@ type Limits struct {
 	CapturesPerDay               int
 	SocialPerMin                 int
 	CommentsPerMin               int
+	AppealsPerHour               int
+	RefusalsPerHour              int           // refused uploads in an hour that pause an account's uploads
+	RefusalPause                 time.Duration // how long the pause lasts
 	RequestsPerDay               int
 	OpenRequests                 int
 	PostsPerDay                  int
@@ -274,6 +277,9 @@ func Load() (*Config, error) {
 			CapturesPerDay:               100,
 			SocialPerMin:                 60,
 			CommentsPerMin:               10,
+			AppealsPerHour:               10,
+			RefusalsPerHour:              5,
+			RefusalPause:                 time.Hour,
 			RequestsPerDay:               20,
 			OpenRequests:                 10,
 			PostsPerDay:                  20,

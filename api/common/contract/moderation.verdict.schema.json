@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apparule.cuesoft.io/contract/moderation.verdict.schema.json",
+  "title": "apparule moderation verdict",
+  "description": "The answer of api/moderation's POST /v1/moderate (an HTTP body, not a bus event). One verdict per upload, however many files it carried. Examples: examples/http/.",
+  "type": "object",
+  "required": ["decision_id", "outcome", "reason", "message", "gate_kind", "checks", "model_version", "policy_version", "index", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "decision_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "outcome": { "$ref": "defs.schema.json#/$defs/gate_outcome", "description": "The worst item's outcome: refused_unsafe, then refused_not_fashion, then refused_unsure, then allowed." },
+    "reason": { "anyOf": [{ "$ref": "defs.schema.json#/$defs/gate_reason" }, { "type": "null" }] },
+    "message": { "type": ["string", "null"], "description": "Plain words for the person; null when allowed." },
+    "gate_kind": { "$ref": "defs.schema.json#/$defs/gate_kind" },
+    "checks": { "type": "array", "items": { "enum": ["fashion", "safety"] }, "minItems": 1, "uniqueItems": true },
+    "model_version": { "type": "string", "minLength": 1 },
+    "policy_version": { "type": "string", "minLength": 1, "description": "The thresholds and rules in force; bumps whenever any changes." },
+    "index": { "type": ["integer", "null"], "minimum": 0, "description": "The first item that decided a refusal; null when allowed." },
+    "items": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "defs.schema.json#/$defs/gate_item" } }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "outcome": { "const": "allowed" } } },
+      "then": { "properties": { "reason": { "type": "null" }, "message": { "type": "null" }, "index": { "type": "null" } } },
+      "else": { "properties": { "reason": { "type": "string" }, "message": { "type": "string" }, "index": { "type": "integer" } } }
+    }
+  ]
+}

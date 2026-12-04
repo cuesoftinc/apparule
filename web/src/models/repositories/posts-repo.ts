@@ -8,10 +8,24 @@ import { pollUntil, uploadWithTicket, type UploadTicket } from "./upload";
 
 interface MediaBatch {
   id: string;
-  status: "awaiting_upload" | "ready";
+  status: "awaiting_upload" | "ready" | "in_review" | "refused";
   items: { id: string; url: string; width: number; height: number }[];
   upload?: UploadTicket;
 }
+
+/** POST /v1/media/appeals: the photo now waits for staff. */
+export interface AppealResult {
+  batch_id: string;
+  status: "in_review";
+  message: string;
+}
+
+/** The upload gate's refusal codes (docs/flows/upload-gate.md); a 422. */
+export const GATE_REFUSALS = [
+  "refused_not_fashion",
+  "refused_unsure",
+  "refused_unsafe",
+] as const;
 
 export interface PostCreate {
   caption: string;
@@ -55,6 +69,16 @@ export const postsRepo = {
       body: form,
     });
   },
+
+  /**
+   * Ask staff to look at a photo the gate was unsure about. `token` is the
+   * `details.appeal_token` of the refused_unsure error.
+   */
+  askForReview: (token: string) =>
+    apiFetch<AppealResult>("/v1/media/appeals", {
+      method: "POST",
+      json: { appeal_token: token },
+    }),
 
   /** POST /api/v1/posts (designer, KYC-gated). */
   create: (input: PostCreate) =>

@@ -97,8 +97,9 @@ func run() error {
 	s := a.Services
 	consumers := map[string]map[string]kafka.Handler{
 		kafka.TopicUploads: {
-			kafka.EventCaptureUploaded: s.OnCaptureUploaded,
-			kafka.EventMediaUploaded:   s.OnMediaUploaded,
+			kafka.EventCaptureUploaded:   s.OnCaptureUploaded,
+			kafka.EventMediaUploaded:     s.OnMediaUploaded,
+			kafka.EventModerationDecided: s.OnModerationDecided,
 		},
 		kafka.TopicResults: {
 			kafka.EventCaptureMeasured: s.OnCaptureMeasured,

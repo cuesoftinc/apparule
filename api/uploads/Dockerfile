@@ -18,6 +18,8 @@ RUN npm run build
 FROM node:24-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production CONTRACT_DIR=/app/contract
+# ffmpeg and bubblewrap run every video re-encode (src/video/sandbox.ts); prlimit is util-linux, already here.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg bubblewrap && rm -rf /var/lib/apt/lists/*
 COPY api/uploads/package*.json ./
 RUN npm ci --omit=dev
 COPY --from=builder /app/dist ./dist

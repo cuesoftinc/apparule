@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   changes:
-    name: changes · mobile inputs
+    name: changes · mobile and video sandbox inputs
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -24,12 +24,13 @@ jobs:
     outputs:
       mobile: ${{ steps.filter.outputs.mobile }}
       body3d: ${{ steps.filter.outputs.body3d }}
+      video_sandbox: ${{ steps.filter.outputs.video_sandbox }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # The mobile jobs read only mobile/ and this workflow; the body3d job only the exporter.
-      - name: Detect mobile and body3d changes
+      # Each filtered job reads only its own paths and this workflow.
+      - name: Detect changes
         id: filter
         uses: dorny/paths-filter@v4
         with:
@@ -41,6 +42,13 @@ jobs:
               - 'api/segmentation/body3d/**'
               - 'api/segmentation/tests_body3d/**'
               - 'api/segmentation/requirements-body3d.txt'
+              - 'Makefile'
+              - '.github/workflows/build-and-test.yml'
+            video_sandbox:
+              - 'api/uploads/**'
+              - 'deploy/helm/**'
+              - 'docker-compose.video-sandbox.yml'
+              - 'scripts/seccomp-profile.py'
               - 'Makefile'
               - '.github/workflows/build-and-test.yml'
 
@@ -120,6 +128,42 @@ jobs:
       - name: Build
         run: npm run build
 
+  uploads-video-sandbox:
+    name: api/uploads · video sandbox (real ffmpeg under bubblewrap)
+    needs: changes
+    if: needs.changes.outputs.video_sandbox == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: The seccomp profile is the pinned Docker default plus the five calls
+        run: make check-seccomp-profile
+
+      - name: The chart refuses the sandbox without user namespaces
+        run: make check-helm
+
+      # Ubuntu 24.04 runners restrict unprivileged user namespaces through
+      # AppArmor (kernel.apparmor_restrict_unprivileged_userns); this is the
+      # documented switch. If namespaces still cannot be made the job fails
+      # here with the reason, it never skips the sandbox check.
+      - name: Allow unprivileged user namespaces
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          if ! unshare --user --map-root-user true; then
+            echo "::error::This runner cannot create user namespaces, so the video sandbox cannot be checked"
+            exit 1
+          fi
+
+      # Docker's default AppArmor profile denies the mounts bubblewrap makes,
+      # so the container runs without it (SANDBOX_APPARMOR); its seccomp
+      # profile, dropped capabilities and masked paths are the ones shipped.
+      - name: Build the image and run the sandbox checks in it
+        run: make check-video-sandbox SANDBOX_APPARMOR=unconfined
+
   segmentation:
     name: api/segmentation · lint + test
     runs-on: ubuntu-latest
@@ -189,6 +233,35 @@ jobs:
 
       - name: Tests, lint and format (no skips)
         run: make verify-body3d BODY3D_PY=python
+
+  moderation:
+    name: api/moderation · lint + test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api/moderation
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/moderation/requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Format check
+        run: ruff format --check .
+
+      - name: Tests (flat-coloured media, no model; validate against api/common/contract)
+        run: pytest
 
   commerce:
     name: api/commerce · lint + test

@@ -73,6 +73,9 @@ func Open(ctx context.Context, cfg config.Storage) (Store, error) {
 // TmpPrefix is where api/uploads writes images.
 func TmpPrefix(s Store) string { return s.Prefix() + "/tmp/" }
 
+// ReviewPrefix holds the copies of an unsure upload while the person may appeal.
+func ReviewPrefix(s Store) string { return s.Prefix() + "/review/" }
+
 // CapturesPrefix holds saved capture images.
 func CapturesPrefix(s Store) string { return s.Prefix() + "/captures/" }
 

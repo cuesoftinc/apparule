@@ -3,6 +3,7 @@
 // from GET /media/{id} so published posts render real uploads.
 import { handle, jsonResponse, MockApiError } from "@/mocks/http";
 import { getStore } from "@/mocks/store";
+import { enforceGate } from "@/mocks/upload-gate";
 
 const MAX_BYTES = 10 * 1024 * 1024; // ≤10 MB per image (pages.md B5)
 const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
     if (file.size > MAX_BYTES) {
       throw new MockApiError("validation_failed", "Images must be ≤10 MB", 422);
     }
+    enforceGate(file.name);
     const buffer = Buffer.from(await file.arrayBuffer());
     return jsonResponse(
       getStore().uploadMedia(buffer.toString("base64"), file.type),

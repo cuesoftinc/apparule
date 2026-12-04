@@ -68,6 +68,17 @@ export class StorageService {
     return `${this.prefix}/tmp/${kind}/${targetId}/${ticketId}/${name}.jpg`;
   }
 
+  /** review/<kind>/<target id>/<decision id>/<index>.jpg: the copies of an
+   * "unsure" upload that staff look at if the person asks for a review. */
+  reviewKey(
+    kind: string,
+    targetId: string,
+    decisionId: string,
+    index: number,
+  ): string {
+    return `${this.prefix}/review/${kind}/${targetId}/${decisionId}/${index}.jpg`;
+  }
+
   async store(
     key: string,
     data: Buffer,

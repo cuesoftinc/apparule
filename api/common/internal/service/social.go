@@ -576,6 +576,9 @@ func (s *Services) startBatch(ctx context.Context, p *Principal, kind string, re
 	}
 	var out *model.MediaBatch
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		if err := s.checkUploadsNotPaused(ctx, tx, p); err != nil {
+			return err
+		}
 		if err := s.checkQuota(ctx, tx, p); err != nil {
 			return err
 		}
@@ -596,6 +599,7 @@ func (s *Services) startBatch(ctx context.Context, p *Principal, kind string, re
 // MediaBatch is polled by the client after its upload.
 func (s *Services) MediaBatch(ctx context.Context, p *Principal, id string) (*model.MediaBatch, error) {
 	var b *repository.BatchRow
+	var decision *repository.Decision
 	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
 		if b, err = repository.GetMediaBatch(ctx, tx, id); err != nil {
 			return err
@@ -603,12 +607,13 @@ func (s *Services) MediaBatch(ctx context.Context, p *Principal, id string) (*mo
 		if b.AccountID != p.AccountID {
 			return repository.ErrNotFound
 		}
-		return nil
+		decision, err = repository.LatestDecision(ctx, tx, b.ID)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	out := &model.MediaBatch{ID: b.ID, Kind: b.Kind, Status: b.Status, Items: []model.MediaItem{}}
+	out := &model.MediaBatch{ID: b.ID, Kind: b.Kind, Status: b.Status, Items: []model.MediaItem{}, Moderation: s.batchModeration(decision, b.Status)}
 	for _, m := range b.Items { // signed after the transaction closes
 		url, err := s.Store.SignedURL(ctx, m.Key, time.Hour)
 		if err != nil {

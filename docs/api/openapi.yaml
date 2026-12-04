@@ -16,11 +16,11 @@ servers:
 security: [{ session: [] }]
 tags:
   - { name: auth, description: Account resolution + consent (flows/auth.md) }
-  - { name: vault, description: Measurement vault and asynchronous capture (flows/vault.md, system-design.md §6.1) }
+  - { name: vault, description: "Measurement vault and asynchronous capture (flows/vault.md, system-design.md §6.1)" }
   - { name: uploads, description: The ticketed upload gateway (api/uploads) }
-  - { name: social, description: Posts, feed, engagement (pages.md B1-B6) }
+  - { name: social, description: "Posts, feed, engagement (pages.md B1-B6)" }
   - { name: requests, description: Commission lifecycle (order-lifecycle.md) }
-  - { name: designer, description: Designer profile, earnings (flows/designer.md) }
+  - { name: designer, description: "Designer profile, earnings (flows/designer.md)" }
   - { name: safety, description: Trust & safety (data-model §6.2) }
   - { name: notifications }
   - { name: cloud, description: Instance requests (APP-002) }
@@ -166,7 +166,7 @@ paths:
         "201": { description: "Manual: the complete session. Capture: the session (awaiting_upload) with `upload` — POST the photos to /api/v1/uploads with it", content: { application/json: { schema: { $ref: "#/components/schemas/CaptureStarted" } } } }
         "403": { description: consent_required }
         "409": { description: template_required (A-10b) }
-        "429": { description: rate_limited (captures 10/min, 100/day; uploads 100 MB/day) }
+        "429": { description: "rate_limited (captures 10/min, 100/day; uploads 100 MB/day)" }
     get: { tags: [vault], summary: "Own vault: complete and pending_save sessions, newest first", parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }], responses: { "200": { description: Sessions page } } }
   /api/v1/uploads:
     post:
@@ -183,8 +183,8 @@ paths:
         "401": { description: invalid_ticket | ticket_expired }
         "413": { description: file_too_large (details.pose) }
         "415": { description: unsupported_type (details.pose) }
-        "422": { description: undecodable_image | validation_failed (details.pose) }
-        "503": { description: service_unavailable (Retry-After) }
+        "422": { description: "undecodable_image | validation_failed (details.pose) | video_too_long | video_too_large (details.reason). Post media and attachments also meet the upload gate (docs/flows/upload-gate.md): refused_not_fashion | refused_unsure | refused_unsafe, with details {outcome, index, decision_id} and, for refused_unsure only, appeal_token. Nothing is stored", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "service_unavailable (Retry-After); details.reason names the cause, moderation_unavailable when the upload gate is slow or away (never an allow)" }
   /api/v1/sessions/{id}:
     get: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Session detail; poll a capture until pending_save | failed_qc | failed", responses: { "200": { description: Session, content: { application/json: { schema: { $ref: "#/components/schemas/MeasurementSession" } } } }, "404": { $ref: "#/components/responses/NotFound" } } }
     delete: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Delete a session and its images (Retake discards unsaved results this way), responses: { "204": { description: Deleted } } }
@@ -193,7 +193,7 @@ paths:
   /api/v1/sessions/{id}/save:
     post: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Save to vault: pending_save -> complete; images kept 30 days", responses: { "200": { description: Session } } }
   /api/v1/sessions/{id}/measurements:
-    patch: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Append manual corrections (append-only, source=manual_correction), responses: { "200": { description: Session } } }
+    patch: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Append manual corrections (append-only, source=manual_correction)", responses: { "200": { description: Session } } }
   /api/v1/sessions/{id}/exports:
     post: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Generate PDF/CSV export, requestBody: { content: { application/json: { schema: { type: object, properties: { format: { enum: [pdf, csv] } } } } } }, responses: { "201": { description: Signed URL (TTL) } } }
 
@@ -283,7 +283,7 @@ paths:
         "429": { description: rate_limited with Retry-After }
         "502": { description: provider_unavailable, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/requests/{id}/confirm-delivery:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Customer confirms delivery; releases payout (quote − 10% fee, A-1), responses: { "200": { description: Request } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Customer confirms delivery; releases payout (quote − 10% fee, A-1)", responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/dispute:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Open dispute (freezes payout), requestBody: { content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { enum: [not_received, not_as_described, size_wrong, other] }, detail: { type: string } } } } } }, responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/messages:
@@ -291,11 +291,22 @@ paths:
     get: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], summary: Thread, responses: { "200": { description: Page } } }
 
   /api/v1/requests/{id}/attachments/tickets:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Reserve a thread attachment upload (parties only), responses: { "201": { description: Media batch with an upload ticket } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Reserve a thread attachment upload (parties only), responses: { "201": { description: Media batch with an upload ticket }, "429": { description: "rate_limited | uploads_paused (five refusals in an hour pause uploads for an hour; Retry-After)" } } }
   /api/v1/media/tickets:
-    post: { tags: [social], summary: Reserve a composer upload (designers), requestBody: { content: { application/json: { schema: { type: object, required: [count], properties: { count: { type: integer, minimum: 1, maximum: 10 } } } } } }, responses: { "201": { description: Media batch with an upload ticket } } }
+    post: { tags: [social], summary: Reserve a composer upload (designers), requestBody: { content: { application/json: { schema: { type: object, required: [count], properties: { count: { type: integer, minimum: 1, maximum: 10 } } } } } }, responses: { "201": { description: Media batch with an upload ticket }, "429": { description: "rate_limited | uploads_paused (five refusals in an hour pause uploads for an hour; Retry-After)" } } }
   /api/v1/media/batches/{id}:
-    get: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Poll a media batch: awaiting_upload | ready, with item ids and preview URLs", responses: { "200": { description: Media batch } } }
+    get: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Poll a media batch: awaiting_upload | in_review | ready | refused, with item ids and preview URLs; a refused batch carries moderation (BatchModeration)", responses: { "200": { description: Media batch } } }
+  /api/v1/media/appeals:
+    post:
+      tags: [social]
+      summary: "Ask for Review: send a photo the upload gate was unsure about to staff (docs/flows/upload-gate.md); once per refusal, only by the account that was refused"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [appeal_token], properties: { appeal_token: { type: string, maxLength: 128, description: "From the refused_unsure 422's details.appeal_token" } } } } } }
+      responses:
+        "200": { description: "In review; asking again while in review answers the same", content: { application/json: { schema: { $ref: "#/components/schemas/Appeal" } } } }
+        "404": { description: "appeal_not_found (unknown token, another account's, or a refusal that cannot be appealed)" }
+        "409": { description: "appeal_closed (staff already answered) | appeal_unavailable (the batch was replaced)" }
+        "410": { description: appeal_expired }
+        "429": { description: rate_limited (10 per hour) }
   /api/v1/me/devices:
     post: { tags: [notifications], summary: Register an FCM device token, requestBody: { content: { application/json: { schema: { type: object, required: [token, platform], properties: { token: { type: string }, platform: { enum: [android, ios, web] } } } } } }, responses: { "204": { description: Registered } } }
 
@@ -317,7 +328,7 @@ paths:
   /api/v1/moderation/queue:
     get: { tags: [safety], summary: Open reports (moderator only), responses: { "200": { description: Queue }, "403": { description: forbidden } } }
   /api/v1/moderation/reports/{id}/action:
-    post: { tags: [safety], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Act on a report, requestBody: { content: { application/json: { schema: { type: object, required: [action], properties: { action: { enum: [hide_post, suspend_account, dismiss] } } } } } }, responses: { "200": { description: Actioned } } }
+    post: { tags: [safety], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Act on a report, requestBody: { content: { application/json: { schema: { type: object, required: [action], properties: { action: { enum: [hide_post, suspend_account, approve_upload, dismiss], description: "approve_upload applies only to an appeal (subject_kind upload): it releases the held photos into the batch; dismiss refuses them" } } } } } }, responses: { "200": { description: Actioned } } }
 
   /api/v1/notifications:
     get: { tags: [notifications], summary: Activity list (90d retention), parameters: [{ $ref: "#/components/parameters/Cursor" }], responses: { "200": { description: Page } } }
@@ -352,6 +363,22 @@ components:
     Unauthenticated: { description: "unauthenticated | token_expired (client refreshes and retries once)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     NotFound: { description: "not_found (also returned for cross-tenant access; never 403)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   schemas:
+    Appeal:
+      type: object
+      required: [batch_id, status, message]
+      properties:
+        batch_id: { type: string, description: The media batch the refused photos belong to }
+        status: { const: in_review }
+        message: { type: string }
+    BatchModeration:
+      type: object
+      description: "The upload gate's last word on a refused batch, on GET /media/batches/{id}"
+      required: [outcome, message, appeal, can_appeal]
+      properties:
+        outcome: { enum: [refused_not_fashion, refused_unsure, refused_unsafe] }
+        message: { type: [string, "null"] }
+        appeal: { enum: [available, in_review, approved, dismissed, expired, null], description: null when the refusal cannot be appealed }
+        can_appeal: { type: boolean }
     Error:
       type: object
       required: [error]

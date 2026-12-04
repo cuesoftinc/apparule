@@ -32,3 +32,4 @@
 - [Measurement Vault](flows/vault.md)
 - [Commission Request](flows/request.md)
 - [Designer Side](flows/designer.md)
+- [The Upload Gate](flows/upload-gate.md)

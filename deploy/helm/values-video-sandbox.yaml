@@ -1,0 +1,19 @@
+# Overlay for the uploads video sandbox: helm install ... -f values.yaml -f values-video-sandbox.yaml
+# Add it only when the gateway has a video route; until then nothing calls the sandbox.
+# The pod gets its own user namespace (hostUsers: false, Kubernetes 1.30 or later) and
+# the chart refuses to render without it. The container runs under a Localhost seccomp
+# profile that is Docker's default plus clone, unshare, mount, pivot_root and umount2
+# (the five bubblewrap needs), with every capability dropped, no privilege gain and the
+# masked system paths left as they are. See `seccomp` in values.yaml for how the profile
+# reaches the nodes.
+services:
+  uploads:
+    needsUserNamespaces: true
+    hostUsers: false
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+      seccompProfile:
+        type: Localhost
+        localhostProfile: apparule/uploads-bwrap.json # under the kubelet's seccomp directory

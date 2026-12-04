@@ -1,11 +1,9 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { googleIdToken } from "../auth/id-token";
 import { CONFIG, type Config } from "../config/config";
 
 /** The upload waits at most this long; common's captures job finishes the rest. */
 const SETTLE_TIMEOUT_MS = 30_000;
-
-const METADATA_IDENTITY =
-  "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity";
 
 /**
  * Settles api/common after an upload event is sent (scale to zero,
@@ -34,7 +32,7 @@ export class WakeService {
     try {
       const headers: Record<string, string> = {};
       if (this.onCloudRun) {
-        headers.Authorization = `Bearer ${await this.idToken()}`;
+        headers.Authorization = `Bearer ${await googleIdToken(this.base)}`;
       }
       const res = await fetch(`${this.base}/internal/settle`, {
         method: "POST",
@@ -61,18 +59,5 @@ export class WakeService {
         error: (error as Error).message,
       });
     }
-  }
-
-  /** The service account's ID token for common's URL, which Cloud Run checks. */
-  private async idToken(): Promise<string> {
-    const res = await fetch(
-      `${METADATA_IDENTITY}?audience=${encodeURIComponent(this.base)}`,
-      {
-        headers: { "Metadata-Flavor": "Google" },
-        signal: AbortSignal.timeout(5_000),
-      },
-    );
-    if (!res.ok) throw new Error(`id token: status ${res.status}`);
-    return (await res.text()).trim();
   }
 }

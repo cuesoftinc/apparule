@@ -1,0 +1,16 @@
+# Development only. Add with: docker compose -f docker-compose.yml -f docker-compose.video-sandbox.yml up
+# Only for a gateway that has a video route. The video sandbox (bubblewrap, api/uploads/src/video/sandbox.ts)
+# needs user namespaces: the profile is Docker's default plus clone, unshare, mount,
+# pivot_root and umount2 (scripts/seccomp-profile.py); every capability is dropped,
+# privilege gain is off and the masked system paths stay masked. On a Linux host with
+# AppArmor, Docker's default AppArmor profile also denies the mounts: start with
+# UPLOADS_APPARMOR=unconfined. Without all this every video re-encode answers 503
+# (make check-video-sandbox proves it).
+services:
+  uploads:
+    security_opt:
+      - seccomp=./deploy/helm/files/seccomp/apparule-uploads-bwrap.json
+      - no-new-privileges:true
+      - apparmor=${UPLOADS_APPARMOR:-docker-default}
+    cap_drop:
+      - ALL

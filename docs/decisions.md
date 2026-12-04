@@ -71,7 +71,7 @@ a later re-architecture decision made with real demand data.
 **Recommendation ⭐:** report post/user, block user, designer-verification
 badge, and a minimal admin moderation queue (hide post, suspend account) are
 **launch-blocking for the social phase** — UGC without them doesn't go public.
-Automated media moderation deferred.
+Automated media moderation was deferred here and is now the upload gate (A-12).
 
 ☑ Ratified
 
@@ -138,6 +138,22 @@ make-me-this-style requests. Body data NEVER rides a share by default:
 the post option is a deliberate per-share choice, unchecked every time.
 
 ☑ Ratified 2026-07-31
+
+## A-12 · Upload gate: nothing is stored before it is checked
+
+**Recommendation ⭐:** every post photo or video and every thread attachment
+is judged before it is stored: fashion and safety for posts, products, shows
+and videos, safety only for avatars and attachments; the two measurement
+photos are skipped. A refusal is a plain reason, never a silent drop; an
+**unsure** photo (never a clear refusal) can be sent to staff with **Ask for
+Review**, once, within 7 days, and staff approve or dismiss it in the existing
+moderation queue. The gate fails closed (a slow or absent gate is a 503, never
+an allow). It is a separate Python service (`api/moderation`) with the model
+behind one seam; the model is SigLIP2 with Falconsai and SigLIP2 safety
+checks, calibrated on a held-out set ([flows/upload-gate.md §7](flows/upload-gate.md#7-the-model)).
+[flows/upload-gate.md](flows/upload-gate.md)
+
+☑ Ratified as ruling C25 (3 Dec 2026)
 
 ## System design (S-1 … S-15)
 

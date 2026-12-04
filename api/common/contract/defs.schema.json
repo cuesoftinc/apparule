@@ -50,6 +50,43 @@
         "height": { "type": "integer", "minimum": 1 }
       }
     },
+    "gate_kind": {
+      "enum": ["post", "video", "show", "product", "avatar", "attachment"],
+      "description": "What an upload is for; it decides which checks run (docs/flows/upload-gate.md). The two measurement photos never reach the gate."
+    },
+    "gate_outcome": { "enum": ["allowed", "refused_not_fashion", "refused_unsure", "refused_unsafe"] },
+    "gate_reason": {
+      "enum": ["not_fashion", "unsure", "nudity_sexual", "gore_violence", "hate_symbols"],
+      "description": "Why an upload was refused. Audit only: the person sees the message, never the category of a safety refusal."
+    },
+    "score": { "type": "number", "minimum": 0, "maximum": 1 },
+    "gate_item": {
+      "type": "object",
+      "description": "One uploaded file's result. A video is one item whose frames were sampled.",
+      "required": ["index", "media", "frames", "outcome", "fashion_score", "unsafe_scores"],
+      "additionalProperties": false,
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "media": { "enum": ["image", "video"] },
+        "frames": { "type": "integer", "minimum": 1, "description": "1 for an image; the sampled frames for a video." },
+        "outcome": { "$ref": "#/$defs/gate_outcome" },
+        "fashion_score": {
+          "anyOf": [{ "$ref": "#/$defs/score" }, { "type": "null" }],
+          "description": "Mean over frames; null when the fashion check did not run (avatar, attachment)."
+        },
+        "unsafe_scores": {
+          "type": "object",
+          "description": "Highest over frames.",
+          "required": ["nudity_sexual", "gore_violence", "hate_symbols"],
+          "additionalProperties": false,
+          "properties": {
+            "nudity_sexual": { "$ref": "#/$defs/score" },
+            "gore_violence": { "$ref": "#/$defs/score" },
+            "hate_symbols": { "$ref": "#/$defs/score" }
+          }
+        }
+      }
+    },
     "measure_spec": {
       "type": "object",
       "description": "One measure of a template, with its advisory range in cm.",

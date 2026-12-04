@@ -5,6 +5,7 @@ import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
+import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
 import 'package:apparule/src/features/feed/domain/report_reason.dart';
@@ -54,6 +55,15 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   /// (`EarningsRepositoryFake.resolveDelay` precedent — zero in tests
   /// that drive real async).
   final Duration uploadDelay;
+
+  /// The upload gate's TEST_MODE stand-in (docs/flows/upload-gate.md): a
+  /// media url mapped to a refusal is refused by [createPost] after the
+  /// upload beat, like the gateway's 422 — every refusal walks without a
+  /// model. A refusal with an appeal token can be sent through
+  /// [askForReview]; the tokens sent so far are in [reviewRequests].
+  final Map<String, MediaRefusal> gateRefusals = <String, MediaRefusal>{};
+  final Set<String> _reviewRequests = <String>{};
+  Set<String> get reviewRequests => Set<String>.unmodifiable(_reviewRequests);
 
   /// The one in-flight load — concurrent first callers (two providers
   /// watching one keepAlive fake) must all await the SAME parse instead
@@ -672,6 +682,14 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     if (uploadDelay > Duration.zero) {
       await Future<void>.delayed(uploadDelay);
     }
+    // The gate asks before anything is published, first refused photo
+    // wins (the gateway's `details.index`).
+    for (final (index, item) in media.indexed) {
+      final refusal = gateRefusals[item.url];
+      if (refusal != null) {
+        throw MediaRefusedException(index: index, refusal: refusal);
+      }
+    }
     // The signed-in viewer authors composer posts. Designer gating lives
     // at the chooser (M-11) — this fake cannot see the earnings side's
     // session-enabled designer flag (the recorded designer-status seam
@@ -696,5 +714,17 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     );
     _posts.insert(0, post);
     return _view(post);
+  }
+
+  @override
+  Future<void> askForReview(String appealToken) async {
+    maybeFailNext();
+    final known = gateRefusals.values.any(
+      (refusal) => refusal.appealToken == appealToken,
+    );
+    if (!known) {
+      throw StateError('No upload is waiting on that appeal token');
+    }
+    _reviewRequests.add(appealToken);
   }
 }

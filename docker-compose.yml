@@ -181,17 +181,52 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # The upload gate's classifier (ruling C25). Locally it runs the
+  # deterministic fake (TEST_MODE) in a light image; `make up-moderation-model`
+  # builds the image with the real model (CLASSIFIER=classifier.siglip:create,
+  # MODERATION_TEST_MODE=false, MODERATION_WITH_MODEL=true).
+  moderation:
+    build:
+      context: .
+      dockerfile: api/moderation/Dockerfile
+      args:
+        WITH_MODEL: ${MODERATION_WITH_MODEL:-false}
+    image: cuesoft/apparule-api-moderation:latest
+    ports:
+      - "8084:8084"
+    environment:
+      PORT: "8084"
+      CLASSIFIER: ${CLASSIFIER:-fake}
+      TEST_MODE: ${MODERATION_TEST_MODE:-true}
+      FASHION_ALLOW_MIN: ${FASHION_ALLOW_MIN:-0.70}
+      FASHION_REFUSE_MAX: ${FASHION_REFUSE_MAX:-0.30}
+      UNSAFE_REFUSE_MIN: ${UNSAFE_REFUSE_MIN:-0.35}
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8084/ready').status==200 else 1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
   uploads:
     build:
       context: .
       dockerfile: api/uploads/Dockerfile
     image: cuesoft/apparule-api-uploads:latest
+    # No video route exists in this gateway yet, so nothing needs the video sandbox
+    # (bubblewrap, api/uploads/src/video/sandbox.ts) and the container keeps Docker's
+    # defaults. Add docker-compose.video-sandbox.yml with `-f` once a route is added.
     ports:
       - "8082:8082"
     environment:
       PORT: "8082"
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       UPLOAD_TICKET_PUBLIC_KEYS: ${UPLOAD_TICKET_PUBLIC_KEYS:?set UPLOAD_TICKET_PUBLIC_KEYS in .env}
+      MODERATION_URL: ${MODERATION_URL:-http://moderation:8084}
+      MODERATION_TIMEOUT_MS: ${MODERATION_TIMEOUT_MS:-10000}
+      MODERATION_VIDEO_TIMEOUT_MS: ${MODERATION_VIDEO_TIMEOUT_MS:-105000}
+      REVIEW_RETENTION_HOURS: ${REVIEW_RETENTION_HOURS:-168}
       KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
       KAFKA_USERNAME: ${KAFKA_USERNAME:-}
       KAFKA_PASSWORD: ${KAFKA_PASSWORD:-}
@@ -205,6 +240,8 @@ services:
       STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
     depends_on:
       common:
+        condition: service_healthy
+      moderation:
         condition: service_healthy
     restart: unless-stopped
 

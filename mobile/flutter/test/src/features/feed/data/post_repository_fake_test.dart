@@ -1,5 +1,7 @@
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/media_refusal.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -416,6 +418,90 @@ void main() {
       expect(await repository.homeFeed(), hasLength(7));
     });
   });
+  group('upload gate (docs/flows/upload-gate.md)', () {
+    const media = <PostMedia>[
+      PostMedia(url: '/demo/outfit-w16.jpg', altText: 'a'),
+      PostMedia(url: '/demo/outfit-w17.jpg', altText: 'b'),
+      PostMedia(url: '/demo/outfit-w18.jpg', altText: 'c'),
+    ];
+
+    test('createPost refuses the first refused photo, names its index and '
+        'publishes nothing', () async {
+      final repository = fake()
+        ..gateRefusals['/demo/outfit-w18.jpg'] = const MediaRefusal(
+          code: 'refused_unsafe',
+          message: 'No.',
+        )
+        ..gateRefusals['/demo/outfit-w17.jpg'] = const MediaRefusal(
+          code: 'refused_not_fashion',
+          message: 'Not fashion.',
+        );
+      final before = (await repository.homeFeed()).length;
+
+      await expectLater(
+        repository.createPost(caption: 'x', media: media),
+        throwsA(
+          isA<MediaRefusedException>()
+              .having((e) => e.index, 'index', 1)
+              .having((e) => e.refusal.code, 'code', 'refused_not_fashion'),
+        ),
+      );
+      expect(await repository.homeFeed(), hasLength(before));
+    });
+
+    test('an unrefused post still publishes', () async {
+      final repository = fake()
+        ..gateRefusals['/demo/outfit-w99.jpg'] = const MediaRefusal(
+          code: 'refused_unsafe',
+          message: 'No.',
+        );
+      final post = await repository.createPost(caption: 'ok', media: media);
+      expect(post.caption, 'ok');
+    });
+
+    test('only an unsure refusal carries a token to ask for review', () {
+      const unsure = MediaRefusal(
+        code: 'refused_unsure',
+        message: 'Not sure.',
+        appealToken: 'tok',
+      );
+      const notFashion = MediaRefusal(
+        code: 'refused_not_fashion',
+        message: 'No.',
+      );
+      expect(unsure.canAskForReview, isTrue);
+      expect(notFashion.canAskForReview, isFalse);
+    });
+
+    test('askForReview records the token once; asking again is not an '
+        'error; an unknown token throws', () async {
+      final repository = fake()
+        ..gateRefusals['/demo/outfit-w17.jpg'] = const MediaRefusal(
+          code: 'refused_unsure',
+          message: 'Not sure.',
+          appealToken: 'tok',
+        );
+
+      await repository.askForReview('tok');
+      await repository.askForReview('tok');
+      expect(repository.reviewRequests, <String>{'tok'});
+      await expectLater(repository.askForReview('nope'), throwsStateError);
+      expect(repository.reviewRequests, <String>{'tok'});
+    });
+
+    test('askForReview honours the failNext seam', () async {
+      final repository = fake()
+        ..gateRefusals['/demo/outfit-w17.jpg'] = const MediaRefusal(
+          code: 'refused_unsure',
+          message: 'Not sure.',
+          appealToken: 'tok',
+        );
+      repository.failNext = Exception('down');
+      await expectLater(repository.askForReview('tok'), throwsException);
+      expect(repository.reviewRequests, isEmpty);
+    });
+  });
+
 }
 
 /// Simulates a prod bundle: every seed lookup is a missing asset.

@@ -43,6 +43,7 @@ skip, without validating, anything that isn't an Apparule event they handle.
 | ---------------------------------------------------------------------- | ------------------ | --------------------- | ------------------------------ |
 | [capture.uploaded](capture.uploaded.schema.json)                       | `cuelabs.uploads`  | session id            | uploads → common               |
 | [media.uploaded](media.uploaded.schema.json)                           | `cuelabs.uploads`  | target id             | uploads → common               |
+| [moderation.decided](moderation.decided.schema.json)                   | `cuelabs.uploads`  | target id             | uploads → common               |
 | [capture.ready](capture.ready.schema.json)                             | `cuelabs.requests` | session id            | common (outbox) → segmentation |
 | [orders.transition](orders.transition.schema.json)                     | `cuelabs.requests` | request id            | common (outbox) → commerce     |
 | [payments.provider_event](payments.provider_event.schema.json)         | `cuelabs.requests` | provider event id     | common (outbox) → commerce     |
@@ -62,7 +63,10 @@ Shared types (ids, poses, QC codes, money, object refs, ledger lines) are in
 units (kobo) with its currency.
 
 The upload ticket the gateway verifies is specified in
-[upload-ticket.md](upload-ticket.md).
+[upload-ticket.md](upload-ticket.md). The upload gate's HTTP answer (not an
+event: `api/uploads` waits for it before it stores anything) is
+[moderation.verdict.schema.json](moderation.verdict.schema.json); the decision
+it becomes is `moderation.decided`.
 
 ## Changing a schema
 

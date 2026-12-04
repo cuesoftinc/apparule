@@ -1,5 +1,6 @@
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
+import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
 import 'package:apparule/src/features/feed/domain/report_reason.dart';
@@ -98,12 +99,20 @@ abstract class PostRepository {
   /// own-profile grid. [media] carries 1–10 items (the caller validated
   /// type/size; the repository re-asserts the count like the web store's
   /// `validation_failed`); [snapshotSessionId] is the vault's frozen
-  /// measurement-snapshot ref when the attach toggle is ON.
+  /// measurement-snapshot ref when the attach toggle is ON. Throws
+  /// [MediaRefusedException] when the upload gate refuses a photo
+  /// (docs/flows/upload-gate.md): nothing is published.
   Future<Post> createPost({
     required String caption,
     required List<PostMedia> media,
     String? snapshotSessionId,
   });
+
+  /// Ask our team to look at a photo the gate was unsure about
+  /// (`POST /media/appeals`); [appealToken] is the refusal's own. Sent
+  /// once: asking again for the same photo is not an error. Throws when
+  /// the token is unknown, expired or already answered.
+  Future<void> askForReview(String appealToken);
 }
 
 /// Overridden per entrypoint (di.dart) — no default implementation exists

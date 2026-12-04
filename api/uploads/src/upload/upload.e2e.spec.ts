@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -6,8 +7,11 @@ import request from "supertest";
 import { AppModule } from "../app.module";
 import { CONFIG, type Config } from "../config/config";
 import { ContractService } from "../contract/contract.service";
+import { ApiError } from "../errors/api-error";
 import { ErrorFilter } from "../errors/error.filter";
 import { KafkaProducerService } from "../kafka/kafka-producer.service";
+import { ModerationClient } from "../moderation/moderation.client";
+import type { GateKind, GateOutcome, Verdict } from "../moderation/verdict";
 import { StorageService, type StoredObject } from "../storage/storage.service";
 import { ACCOUNT_ID, makeSigner, SESSION_ID } from "../testing/tickets";
 
@@ -40,7 +44,50 @@ const config: Config = {
   contractDir: CONTRACT_DIR,
   wakeCommonUrl: "",
   onCloudRun: false,
+  moderation: {
+    url: "http://moderation.test",
+    timeoutMs: 1000,
+    videoTimeoutMs: 105_000,
+    reviewRetentionHours: 168,
+  },
 };
+
+const MESSAGES: Record<string, string> = {
+  refused_not_fashion: "This doesn't look like a fashion photo.",
+  refused_unsure: "We couldn't tell if this is a fashion photo.",
+  refused_unsafe: "This photo can't be shared on Apparule.",
+};
+
+/** What api/moderation would answer: `outcome` for the image at `index`, allowed for the rest. */
+const verdictOf = (
+  outcome: GateOutcome,
+  kind: GateKind,
+  count: number,
+  index = 0,
+): Verdict => ({
+  decision_id: randomUUID(),
+  outcome,
+  reason: {
+    allowed: null,
+    refused_not_fashion: "not_fashion",
+    refused_unsure: "unsure",
+    refused_unsafe: "nudity_sexual",
+  }[outcome],
+  message: MESSAGES[outcome] ?? null,
+  gate_kind: kind,
+  checks: kind === "post" ? ["fashion", "safety"] : ["safety"],
+  model_version: "fake-1",
+  policy_version: "gate-test",
+  index: outcome === "allowed" ? null : index,
+  items: Array.from({ length: count }, (_, i) => ({
+    index: i,
+    media: "image" as const,
+    frames: 1,
+    outcome: i === index ? outcome : "allowed",
+    fashion_score: kind === "post" ? 0.5 : null,
+    unsafe_scores: { nudity_sexual: 0, gore_violence: 0, hate_symbols: 0 },
+  })),
+});
 
 /** A small JPEG carrying EXIF (camera make and a GPS-bearing IFD). */
 const photo = (width = 600, height = 900) =>
@@ -57,6 +104,14 @@ describe("POST /api/v1/uploads", () => {
   const stored: Array<{ key: string; data: Buffer; contentType: string }> = [];
   const sent: Array<{ topic: string; key: string; data: Sent }> = [];
   let failKafka = false;
+  let failStorageUnder: string | null = null;
+  const asked: Array<{ kind: GateKind; files: number }> = [];
+  // What the gate answers next, and whether it is reachable at all.
+  let gate: { outcome: GateOutcome; index: number; down: boolean } = {
+    outcome: "allowed",
+    index: 0,
+    down: false,
+  };
 
   beforeAll(async () => {
     const contract = new ContractService(config);
@@ -67,12 +122,20 @@ describe("POST /api/v1/uploads", () => {
       .useValue({
         tmpKey: (kind: string, target: string, ticket: string, name: string) =>
           `apparule/test/tmp/${kind}/${target}/${ticket}/${name}.jpg`,
+        reviewKey: (
+          kind: string,
+          target: string,
+          decision: string,
+          index: number,
+        ) => `apparule/test/review/${kind}/${target}/${decision}/${index}.jpg`,
         store: async (
           key: string,
           data: Buffer,
           contentType: string,
           sha256: string,
         ): Promise<StoredObject> => {
+          if (failStorageUnder && key.includes(failStorageUnder))
+            throw new Error("disk full");
           stored.push({ key, data, contentType });
           return {
             bucket: "b",
@@ -98,6 +161,26 @@ describe("POST /api/v1/uploads", () => {
           sent.push({ topic, key, data: data as unknown as Sent });
         },
       })
+      .overrideProvider(ModerationClient)
+      .useValue({
+        // Answers as api/moderation would, and holds itself to the same schema.
+        check: async (kind: GateKind, files: Buffer[]) => {
+          asked.push({ kind, files: files.length });
+          if (gate.down)
+            throw new ApiError(503, "service_unavailable", "away", {
+              reason: "moderation_unavailable",
+              retry_after: 30,
+            });
+          const verdict = verdictOf(
+            gate.outcome,
+            kind,
+            files.length,
+            gate.index,
+          );
+          contract.validateData("apparule.moderation.verdict", verdict);
+          return verdict;
+        },
+      })
       .compile();
     app = moduleRef.createNestApplication({ bodyParser: false, logger: false });
     app.useGlobalFilters(new ErrorFilter());
@@ -108,7 +191,10 @@ describe("POST /api/v1/uploads", () => {
   beforeEach(() => {
     stored.length = 0;
     sent.length = 0;
+    asked.length = 0;
     failKafka = false;
+    failStorageUnder = null;
+    gate = { outcome: "allowed", index: 0, down: false };
   });
 
   it("stores both poses in tmp/ and publishes a valid capture.uploaded", async () => {
@@ -203,8 +289,8 @@ describe("POST /api/v1/uploads", () => {
       status: "received",
       count: 2,
     });
-    expect(sent[0].topic).toBe("apparule.media.uploaded");
-    expect(sent[0].data.images).toHaveLength(2);
+    const media = sent.find((e) => e.topic === "apparule.media.uploaded");
+    expect(media?.data.images).toHaveLength(2);
   });
 
   it("401s without a ticket, before touching storage", async () => {
@@ -277,6 +363,206 @@ describe("POST /api/v1/uploads", () => {
       .attach("image_side", await photo(), "b.jpg")
       .expect(503);
     expect(res.body.error.code).toBe("service_unavailable");
+  });
+
+  describe("upload gate (ruling C25)", () => {
+    const postTicket = (overrides = {}) =>
+      signer.issue({
+        target: { kind: "post_media", id: POST_ID },
+        poses: undefined,
+        max_files: 10,
+        ...overrides,
+      });
+    const decidedEvents = () =>
+      sent.filter((e) => e.topic === "apparule.moderation.decided");
+
+    it("asks before it stores and records the decision before the media", async () => {
+      await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", postTicket())
+        .attach("images", await photo(), "look.jpg")
+        .expect(202);
+      expect(asked).toEqual([{ kind: "post", files: 1 }]);
+      expect(sent.map((e) => e.topic)).toEqual([
+        "apparule.moderation.decided",
+        "apparule.media.uploaded",
+      ]);
+      expect(sent[0].data).toMatchObject({
+        outcome: "allowed",
+        gate_kind: "post",
+        model_version: "fake-1",
+        target: { kind: "post_media", id: POST_ID },
+      });
+      expect(sent[0].data).not.toHaveProperty("appeal");
+    });
+
+    it("never asks about the two measurement photos", async () => {
+      gate.down = true; // would fail them if it were consulted
+      await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", signer.issue())
+        .attach("image_front", await photo(), "a.jpg")
+        .attach("image_side", await photo(), "b.jpg")
+        .expect(202);
+      expect(asked).toEqual([]);
+      expect(decidedEvents()).toHaveLength(0);
+    });
+
+    it("gives a thread attachment the safety-only route", async () => {
+      await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set(
+          "Upload-Ticket",
+          postTicket({
+            target: { kind: "attachment", id: POST_ID },
+            max_files: 1,
+          }),
+        )
+        .attach("images", await photo(), "ref.jpg")
+        .expect(202);
+      expect(asked).toEqual([{ kind: "attachment", files: 1 }]);
+    });
+
+    it("refuses clear non-fashion with the reason, stores nothing and records it", async () => {
+      gate.outcome = "refused_not_fashion";
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", postTicket())
+        .attach("images", await photo(), "cat.jpg")
+        .expect(422);
+      expect(res.body.error).toMatchObject({
+        code: "refused_not_fashion",
+        message: MESSAGES.refused_not_fashion,
+        details: { outcome: "refused_not_fashion", index: 0 },
+      });
+      expect(res.body.error.details).not.toHaveProperty("appeal_token");
+      expect(stored).toHaveLength(0);
+      expect(sent.map((e) => e.topic)).toEqual(["apparule.moderation.decided"]);
+      expect(sent[0].data).toMatchObject({
+        outcome: "refused_not_fashion",
+        reason: "not_fashion",
+        message: MESSAGES.refused_not_fashion,
+      });
+    });
+
+    it("refuses an unsafe image with no appeal and no stored copy", async () => {
+      gate.outcome = "refused_unsafe";
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", postTicket())
+        .attach("images", await photo(), "x.jpg")
+        .expect(422);
+      expect(res.body.error.code).toBe("refused_unsafe");
+      expect(res.body.error.details).not.toHaveProperty("appeal_token");
+      expect(stored).toHaveLength(0);
+      expect(sent[0].data).not.toHaveProperty("appeal");
+    });
+
+    it("holds an unsure upload for review and hands back an appeal token that matches the recorded hash", async () => {
+      gate.outcome = "refused_unsure";
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", postTicket())
+        .attach("images", await photo(), "a.jpg")
+        .attach("images", await photo(800, 800), "b.jpg")
+        .expect(422);
+      const { appeal_token: token, decision_id: decision } =
+        res.body.error.details;
+      expect(res.body.error.code).toBe("refused_unsure");
+      expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+      // Both images held under review/, none under tmp/.
+      expect(stored.map((s) => s.key)).toEqual([
+        `apparule/test/review/post_media/${POST_ID}/${decision}/0.jpg`,
+        `apparule/test/review/post_media/${POST_ID}/${decision}/1.jpg`,
+      ]);
+      expect(sent.map((e) => e.topic)).toEqual(["apparule.moderation.decided"]);
+      const appeal = (
+        sent[0].data as unknown as {
+          appeal: {
+            token_sha256: string;
+            images: unknown[];
+            expires_at: string;
+          };
+        }
+      ).appeal;
+      expect(appeal.token_sha256).toBe(
+        createHash("sha256").update(token).digest("hex"),
+      );
+      expect(appeal.images).toHaveLength(2);
+      const hours = (Date.parse(appeal.expires_at) - Date.now()) / 3_600_000;
+      expect(hours).toBeGreaterThan(167);
+      expect(hours).toBeLessThanOrEqual(168);
+    });
+
+    it("judges a batch by its worst image and names it", async () => {
+      gate.outcome = "refused_not_fashion";
+      gate.index = 2;
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", postTicket())
+        .attach("images", await photo(), "1.jpg")
+        .attach("images", await photo(), "2.jpg")
+        .attach("images", await photo(), "3.jpg")
+        .expect(422);
+      expect(res.body.error.details.index).toBe(2);
+      expect(stored).toHaveLength(0);
+    });
+
+    it("fails closed when the gate is away: 503, nothing stored or published", async () => {
+      gate.down = true;
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", postTicket())
+        .attach("images", await photo(), "a.jpg")
+        .expect(503);
+      expect(res.body.error.details.reason).toBe("moderation_unavailable");
+      expect(res.headers["retry-after"]).toBe("30");
+      expect(stored).toHaveLength(0);
+      expect(sent).toHaveLength(0);
+    });
+
+    it("cannot promise an appeal it cannot keep: 503 when the review copies or the record fail", async () => {
+      gate.outcome = "refused_unsure";
+      failStorageUnder = "/review/";
+      await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", postTicket())
+        .attach("images", await photo(), "a.jpg")
+        .expect(503);
+      failStorageUnder = null;
+      failKafka = true;
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", postTicket())
+        .attach("images", await photo(), "a.jpg")
+        .expect(503);
+      expect(res.body.error.code).toBe("service_unavailable");
+    });
+
+    it("still checks the file before it asks the gate", async () => {
+      await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", postTicket())
+        .attach("images", Buffer.from("%PDF-1.7\n"), "x.pdf")
+        .expect(415);
+      expect(asked).toEqual([]);
+    });
+
+    it("turns a video away before the gate: only a clip run through normaliseVideo may be sent there", async () => {
+      const mp4 = Buffer.concat([
+        Buffer.from("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00", "latin1"),
+        Buffer.alloc(64),
+      ]);
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", postTicket())
+        .attach("images", mp4, "clip.mp4")
+        .expect(415);
+      expect(res.body.error.code).toBe("unsupported_type");
+      expect(asked).toEqual([]);
+      expect(stored).toEqual([]);
+    });
   });
 
   it("answers health and readiness", async () => {

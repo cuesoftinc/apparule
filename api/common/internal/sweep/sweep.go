@@ -262,6 +262,13 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 				return err
 			}
 		}
+		// Held copies of unsure uploads leave as soon as their appeal can't be answered.
+		held, err := repository.ExpireAppeals(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("appeals: %w", err)
+		}
+		keys = append(keys, held...)
+		counts["appeal_copies"] = int64(len(held))
 		for name, prune := range map[string]func() (int64, error){
 			"threads":       func() (int64, error) { return repository.PruneThreads(ctx, tx, 30*24*time.Hour) },
 			"notifications": func() (int64, error) { return repository.PruneNotifications(ctx, tx, 90*24*time.Hour) },
@@ -400,6 +407,10 @@ func (s *Sweeper) sweepStore(ctx context.Context, keys []string, counts map[stri
 // be before the sweep removes it.
 const objectGrace = 24 * time.Hour
 
+// reviewGrace is how old a review/ object must be before the sweep removes it
+// whatever its row says: the longest an appeal may be held, with a day to spare.
+const reviewGrace = 15 * 24 * time.Hour
+
 // objectTally counts one pass of object deletions. A deletion counts as
 // deleted only once the store accepted it, as absent when the object was
 // already gone, and as failed otherwise; oldest is the creation time of the
@@ -459,9 +470,12 @@ func (s *Sweeper) sweepObjects(ctx context.Context, keys []string, now time.Time
 	for _, k := range keys {
 		rowObjects.delete(ctx, s.Store, k, time.Time{})
 	}
-	cutoff := now.Add(-objectGrace)
 	var listFailed int64
-	for _, prefix := range []string{storage.ComputePrefix(s.Store), storage.TmpPrefix(s.Store)} {
+	for _, prefix := range []string{storage.ComputePrefix(s.Store), storage.TmpPrefix(s.Store), storage.ReviewPrefix(s.Store)} {
+		cutoff := now.Add(-objectGrace)
+		if prefix == storage.ReviewPrefix(s.Store) {
+			cutoff = now.Add(-reviewGrace)
+		}
 		objects, err := s.Store.List(ctx, prefix)
 		if err != nil {
 			listFailed++

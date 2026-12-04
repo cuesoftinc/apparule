@@ -21,6 +21,23 @@ spec:
         {{- include "chart.selectorLabels" (dict "name" $name "root" $) | nindent 8 }}
         {{- include "chart.labels" $ | nindent 8 }}
     spec:
+      {{- if $svc.needsUserNamespaces }}
+      {{- if not (and (hasKey $svc "hostUsers") (eq (toString $svc.hostUsers) "false")) }}
+      {{- fail (printf "services.%s needs user namespaces: set hostUsers: false (Kubernetes 1.30 or later); the chart will not render it in the host's user namespace" $name) }}
+      {{- end }}
+      {{- $ctx := $svc.containerSecurityContext | default dict }}
+      {{- if or (ne (toString $ctx.allowPrivilegeEscalation) "false") (not (hasKey ($ctx.capabilities | default dict) "drop")) }}
+      {{- fail (printf "services.%s needs user namespaces: set containerSecurityContext allowPrivilegeEscalation: false and capabilities.drop: [ALL]" $name) }}
+      {{- end }}
+      {{- end }}
+      {{- with $svc.containerSecurityContext }}
+      {{- if or (eq (toString (default dict .seccompProfile).type) "Unconfined") (eq (toString .procMount) "Unmasked") }}
+      {{- fail (printf "services.%s: seccomp Unconfined and procMount Unmasked are not allowed; use the Localhost profile in files/seccomp" $name) }}
+      {{- end }}
+      {{- end }}
+      {{- if hasKey $svc "hostUsers" }}
+      hostUsers: {{ $svc.hostUsers }}
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         # Numeric UID so kubelet can verify non-root (named users fail validation).
@@ -36,6 +53,10 @@ spec:
             - name: {{ .name }}
               containerPort: {{ .port }}
             {{- end }}
+          {{- with $svc.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- with $svc.env }}
           env:
             {{- range $k, $v := . }}

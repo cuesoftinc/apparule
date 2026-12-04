@@ -188,6 +188,25 @@
       }
     }
   },
+  "composerNotAccepted": "Not accepted",
+  "@composerNotAccepted": {
+    "description": "C15 per-tile strip on a photo the upload gate refused (docs/flows/upload-gate.md) — web composer copy verbatim."
+  },
+  "composerRefusedPhoto": "Photo {position}",
+  "@composerRefusedPhoto": {
+    "description": "C15 refusal card heading: which photo the upload gate refused; the gateway's sentence follows it.",
+    "placeholders": {
+      "position": {
+        "type": "int"
+      }
+    }
+  },
+  "composerAskForReview": "Ask for Review",
+  "@composerAskForReview": {
+    "description": "C15 action on an unsure photo: sends it to the trust and safety queue (POST /media/appeals) — web composer copy verbatim."
+  },
+  "composerReviewSent": "Sent for review. Remove this photo to carry on.",
+  "composerReviewFailed": "Couldn't send it. Try again.",
   "composerRejectedType": "Images must be JPEG, PNG, or WebP",
   "@composerRejectedType": {
     "description": "C15 pick rejection — web B5 composer copy verbatim."

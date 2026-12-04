@@ -30,6 +30,7 @@ flowchart LR
     subgraph server["GCP Cloud Run (scale to zero)"]
         AC[api/common, Go<br/>CRUD]
         UP[api/uploads, Node<br/>upload gateway]
+        MD[api/moderation, Python<br/>fashion-only upload gate]
         SG[api/segmentation, Python<br/>pose QC · measurements]
         CM[api/commerce, Python<br/>payments · notifications]
     end
@@ -47,6 +48,7 @@ flowchart LR
     MOB --> UP
     AC --> PG
     AC --> RD
+    UP --> MD
     UP --> CS
     UP --> K
     AC <--> K
@@ -60,6 +62,7 @@ flowchart LR
 | -------------- | --------------------------------------------------- |
 | Backend API    | Go 1.26, Postgres with row-level security (`api/common`) |
 | Upload gateway | Node 24, NestJS, sharp (`api/uploads`)              |
+| Upload gate    | Python 3.12, OpenCV, an open model (`api/moderation`) |
 | Measurement    | Python 3.12, MediaPipe, OpenCV (`api/segmentation`) |
 | Payments       | Python 3.12, Paystack, FCM, Brevo (`api/commerce`)  |
 | Messaging      | Kafka (a shared managed Kafka service)            |
@@ -74,6 +77,7 @@ flowchart LR
 api/
   common/        Go, the product API, the only Postgres client; Kafka contract
   uploads/       Node, ticketed upload gateway
+  moderation/    Python, the fashion-only upload gate's classifier service
   segmentation/  Python, pose QC and body measurements
   commerce/      Python, payment decisions, push and email
 web/           Next.js marketing site + user dashboard
@@ -106,7 +110,7 @@ function (never by its language).
 ```bash
 cp .env.example .env
 make up      # build + start the stack: web (:3000), common (:8080), segmentation (:8081),
-             # uploads (:8082), commerce (:8083), plus Postgres, Kafka, Redis, S3
+             # uploads (:8082), commerce (:8083), moderation (:8084), plus Postgres, Kafka, Redis, S3
 make logs    # follow logs
 make down    # stop
 ```

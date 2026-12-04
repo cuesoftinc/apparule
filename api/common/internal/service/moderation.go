@@ -60,13 +60,30 @@ func (s *Services) ModerationQueue(ctx context.Context, p *Principal, pg Paging)
 }
 
 // ActOnReport hides a post or comment, suspends an account, or dismisses
-// the report; the row keeps who did it and when (A-6 audit).
+// the report; on an upload held for appeal it approves or refuses the upload.
+// The row keeps who did it and when (A-6 audit).
 func (s *Services) ActOnReport(ctx context.Context, p *Principal, id, action string) (*model.Report, error) {
 	if err := requireStaff(p); err != nil {
 		return nil, err
 	}
-	if action != "hide_post" && action != "suspend_account" && action != "dismiss" {
-		return nil, invalid("action must be hide_post, suspend_account or dismiss")
+	if action != "hide_post" && action != "suspend_account" && action != "dismiss" && action != "approve_upload" {
+		return nil, invalid("action must be hide_post, suspend_account, approve_upload or dismiss")
+	}
+	var kind string
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		r, err := repository.GetReport(ctx, tx, id)
+		if err == nil {
+			kind = r.SubjectKind
+		}
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	if kind == "upload" {
+		return s.actOnUpload(ctx, p, id, action)
+	}
+	if action == "approve_upload" {
+		return nil, invalid("approve_upload only applies to an upload held for review")
 	}
 	var out *model.Report
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
