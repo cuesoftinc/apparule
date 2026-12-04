@@ -95,12 +95,14 @@ type EmailCode struct {
 	CodeHash string
 }
 
-// CountEmailFailures is how many wrong guesses the address's codes took since
-// the cutoff: a guess counts once for every live code it was tried on.
-func CountEmailFailures(ctx context.Context, tx pgx.Tx, email string, since time.Time) (int, error) {
+// CountEmailFailures is how many wrong guesses the codes of one binding took
+// since the cutoff: a guess counts once for every live code it was tried on.
+// It reads only the binding's own codes, since a guess can be tried only with
+// the binding, so what another client does never uses up this client's tries.
+func CountEmailFailures(ctx context.Context, tx pgx.Tx, email, bindingHash string, since time.Time) (int, error) {
 	var n int
 	err := tx.QueryRow(ctx, `SELECT COALESCE(sum(attempts), 0)::int FROM email_login_code
-		WHERE email = $1 AND created_at > $2`, email, since).Scan(&n)
+		WHERE email = $1 AND binding_hash = $2 AND created_at > $3`, email, bindingHash, since).Scan(&n)
 	return n, err
 }
 

@@ -1,9 +1,11 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -533,5 +535,47 @@ func TestSignClientAddressMatchesTheWebAppsSignature(t *testing.T) {
 	r.Header.Set(ClientAddressHeader, want)
 	if ip, ok := signedClientIP(r, secret, at); !ok || ip != "203.0.113.50" {
 		t.Fatalf("signedClientIP = %q %v", ip, ok)
+	}
+}
+
+// A web app signing with another secret is the one honest sender whose header
+// does not verify: it is said once a minute, and a good header says nothing.
+func TestUnverifiedClientAddressIsWarnedAboutOncePerMinute(t *testing.T) {
+	const secret = "0123456789abcdef0123456789abcdef"
+	var logged bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	lastUnverifiedAddressLog.Store(0)
+	t.Cleanup(func() { slog.SetDefault(prev); lastUnverifiedAddressLog.Store(0) })
+
+	h := testAuthHandler(&fakeAuthService{})
+	h.cfg.Auth.TrustedProxyHops = 1
+	h.cfg.Auth.ClientAddressSecret = secret
+	call := func(header string) {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.RemoteAddr = "10.0.0.1:1"
+		req.Header.Set("X-Forwarded-For", "198.51.100.77")
+		if header != "" {
+			req.Header.Set(ClientAddressHeader, header)
+		}
+		h.sourceHash(req)
+	}
+	now := time.Now()
+	call("")
+	call(SignClientAddress(secret, "203.0.113.50", now))
+	if logged.Len() != 0 {
+		t.Fatalf("no header or a good one was warned about: %s", logged.String())
+	}
+	bad := SignClientAddress("another-secret-another-secret-0000", "203.0.113.50", now)
+	call(bad)
+	call(bad)
+	call(bad)
+	if n := strings.Count(logged.String(), "client address not verified"); n != 1 {
+		t.Fatalf("%d warnings for three bad headers in a row, want 1:\n%s", n, logged.String())
+	}
+	lastUnverifiedAddressLog.Store(now.Add(-2 * time.Minute).UnixNano())
+	call(bad)
+	if n := strings.Count(logged.String(), "client address not verified"); n != 2 {
+		t.Fatalf("%d warnings after the minute passed, want 2", n)
 	}
 }

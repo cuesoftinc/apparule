@@ -476,8 +476,12 @@ func (h *AuthHandler) startError(w http.ResponseWriter, r *http.Request, status 
 // TRUSTED_PROXY_HOPS reads from X-Forwarded-For, so a direct caller can never
 // choose its own.
 func (h *AuthHandler) sourceHash(r *http.Request) string {
-	ip, ok := signedClientIP(r, h.cfg.Auth.ClientAddressSecret, time.Now())
+	now := time.Now()
+	ip, ok := signedClientIP(r, h.cfg.Auth.ClientAddressSecret, now)
 	if !ok {
+		if r.Header.Get(ClientAddressHeader) != "" {
+			warnUnverifiedClientAddress(r.Context(), now)
+		}
 		ip, ok = sourceIP(r, h.cfg.Auth.TrustedProxyHops)
 	}
 	if !ok {

@@ -1,12 +1,15 @@
 package handler
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -58,4 +61,25 @@ func signedClientIP(r *http.Request, secret string, now time.Time) (string, bool
 		return "", false
 	}
 	return ip.String(), true
+}
+
+// unverifiedAddressLogGap is the least time between two warnings that a call
+// carried an address that did not verify.
+const unverifiedAddressLogGap = time.Minute
+
+// lastUnverifiedAddressLog is when the last such warning was written, in Unix
+// nanoseconds.
+var lastUnverifiedAddressLog atomic.Int64
+
+// warnUnverifiedClientAddress says that a call carried ClientAddressHeader but
+// its value did not verify, at most once a minute so a flood of forged headers
+// cannot fill the log. The web app is the only honest sender, so this is what a
+// secret that differs from the web app's, or a clock too far off, shows as.
+func warnUnverifiedClientAddress(ctx context.Context, now time.Time) {
+	last := lastUnverifiedAddressLog.Load()
+	if now.UnixNano()-last < int64(unverifiedAddressLogGap) || !lastUnverifiedAddressLog.CompareAndSwap(last, now.UnixNano()) {
+		return
+	}
+	slog.WarnContext(ctx, "client address not verified: the web app's CLIENT_ADDRESS_SECRET must equal common's and the two clocks must agree within "+
+		clientAddressSkew.String()+"; every web caller shares one sign-in source until they do")
 }

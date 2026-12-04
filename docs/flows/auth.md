@@ -115,18 +115,20 @@
   expired or used: `401 code_invalid`. A wrong guess with the right binding is
   tried on every live code of that binding and counts against each (a code is
   spent after `EMAIL_CODE_MAX_ATTEMPTS`, so a resend does not multiply the
-  guesses). Over a day an address also takes at most
-  `EMAIL_CODE_DAILY_FAILURE_LIMIT` wrong guesses, counted across every binding
-  and source; after that only a code that has taken none is tried, so the person
-  who has just asked still gets their first try, but a second try after a typo
-  waits for a new code or the day to pass. A guesser cannot stop the first try
-  of the right code, and a flood of wrong codes from other sources does not stop
-  the person (see the verify limits below). Together the two caps bound an
-  address at `EMAIL_CODE_DAILY_FAILURE_LIMIT` plus `EMAIL_CODE_EMAIL_DAILY_LIMIT`
-  guesses a day (20 + 30 = 50 by default, against a million codes), and at
-  `EMAIL_CODE_EMAIL_DAILY_LIMIT` emails to its owner, however many sources and
-  bindings ask; a code is never told to the guesser. The count and the guess are
-  made under the address lock, so parallel calls cannot slip past the cap.
+  guesses). Over a day a binding also takes at most
+  `EMAIL_CODE_DAILY_FAILURE_LIMIT` wrong guesses, counted across its own codes;
+  after that only a code that has taken none is tried, so the person who has
+  just asked still gets their first try, but a second try after a typo waits for
+  a new code or the day to pass. Only the binding's own guesses count: nobody
+  else can try its codes, so another client's guesses, from however many
+  sources and bindings, never cost the person a try, and a flood of wrong codes
+  from other sources does not stop them (see the verify limits below). The
+  per-code cap and the request limits bound an address however many sources and
+  bindings ask: at most `EMAIL_CODE_EMAIL_DAILY_LIMIT` codes and emails to its
+  owner a day, so at most that times `EMAIL_CODE_MAX_ATTEMPTS` guesses (30 x 5 =
+  150 by default, against a million codes), all on the guesser's own codes; a
+  code is never told to the guesser. The count and the guess are made under the
+  address lock, so parallel calls cannot slip past the cap.
 - Verify calls are metered before the database, in Redis (in process without
   it), and fail closed. A source that has sent
   `EMAIL_VERIFY_SOURCE_HOURLY_LIMIT` wrong codes (60) this clock hour is refused
@@ -155,11 +157,15 @@
   holding the address's 30 a day needs at least 8 independent sources asking all
   the time (measured with a simulated attacker over 72 hours: 7 sources still
   leave the person 4 tries in 48, 8 leave none; the service tests keep that
-  run). The address's owner is also sent up to 30 emails a day while it lasts.
+  run). The address's owner is also sent up to 30 emails a day while it lasts,
+  and a code from one of those emails typed into the owner's own client is
+  answered `401` and counts as a wrong guess on the owner's own live codes, since the
+  service cannot tell a code asked by someone else from a typo without telling
+  a guesser which codes exist.
   The fix is a proof the caller is a person (a challenge or app attestation),
   which is a product decision. Rotating IPv6 sources, or enough sources of any
   kind, can also reach the overall request limit, which is the cap on mail sent,
-  and a targeted guesser keeps the 50 a day above.
+  and a targeted guesser keeps the 150 a day above, on codes of its own.
 - The request answers, stores, limits and sends the same way for every
   address, whether it has no account, an active, suspended or deleting one.
 - Per-source limits need the client address, and a caller reaches common in
@@ -181,7 +187,13 @@
   source. On Cloud Run common refuses to start without `TRUSTED_PROXY_HOPS` and
   a `CLIENT_ADDRESS_SECRET` of 32 characters or more; elsewhere it logs a
   warning when `TRUSTED_PROXY_HOPS` is unset, and the Helm chart refuses to
-  render without it. In the Helm chart the web app reaches common over the
+  render without it. The web app logs an error at start on Cloud Run when its
+  `TRUSTED_PROXY_HOPS` is below 1 or its secret is shorter than 32 characters,
+  and common logs a `client address not verified` warning (at most one a
+  minute) when a call carries an `X-Apparule-Client` value it cannot verify,
+  which is what a secret that differs between the two shows as. Until fixed,
+  every web caller shares the web app's own source, so one attacker can reach
+  the per-source limits for the whole site: a site-wide `429`, not a bypass. In the Helm chart the web app reaches common over the
   cluster with no proxy in between and forwards the ingress's
   `X-Forwarded-For` unchanged, so `TRUSTED_PROXY_HOPS` 1 reads the person on both
   paths and the secret is optional.

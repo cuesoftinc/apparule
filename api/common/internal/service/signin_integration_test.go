@@ -631,10 +631,10 @@ func TestEmailCodeTheRightCodeWorksWhateverElseIsGuessed(t *testing.T) {
 	}
 }
 
-// An address takes only so many wrong guesses a day, however many codes are
+// A binding takes only so many wrong guesses a day, however many codes are
 // asked for: once at the limit, a code that has taken a wrong guess is not tried
 // again, so a guesser who keeps asking gains nothing more, and the person who
-// has just asked still gets the first try of their code.
+// has just asked, with a binding of their own, still gets the first try.
 func TestEmailCodeAddressDailyFailureLimit(t *testing.T) {
 	e := signinSetup(t)
 	e.s.Config.Auth.EmailCodeDailyFailures = 8
@@ -678,15 +678,15 @@ func TestEmailCodeAddressDailyFailureLimit(t *testing.T) {
 	}
 }
 
-// Past the daily limit a typo spends the owner's only try, so the next code
-// is asked for; a day later the address tries every code again.
+// Past the daily limit a typo spends the binding's only try on a code, so the
+// next code is asked for; a day later every code is tried again.
 func TestEmailCodeAfterTheDailyLimitATypoCostsTheCode(t *testing.T) {
 	e := signinSetup(t)
 	e.s.Config.Auth.EmailCodeDailyFailures = 2
 	e.requestCode(t, "v@example.com")
 	spent := e.mail.lastCode(t)
 	e.guess(t, "v@example.com", spent, owner)
-	e.guess(t, "v@example.com", spent, owner) // the address is at its limit
+	e.guess(t, "v@example.com", spent, owner) // the binding is at its limit
 	e.clock.advance(time.Minute)
 	e.requestCode(t, "v@example.com")
 	fresh := e.mail.lastCode(t)
@@ -697,7 +697,7 @@ func TestEmailCodeAfterTheDailyLimitATypoCostsTheCode(t *testing.T) {
 	e.clock.advance(25 * time.Hour)
 	e.requestCode(t, "v@example.com")
 	if _, err := e.verify("v@example.com", e.mail.lastCode(t), owner); err != nil {
-		t.Fatalf("a day later the address still refuses: %v", err)
+		t.Fatalf("a day later the binding still refuses: %v", err)
 	}
 }
 
@@ -914,7 +914,7 @@ func TestEmailCodeRateLimits(t *testing.T) {
 		}
 		e.clock.advance(2 * time.Hour) // all five are over a day old
 		if err := e.request("a@example.com", owner, "s102"); err != nil {
-			t.Fatalf("a day later the address still refuses: %v", err)
+			t.Fatalf("a day later the binding still refuses: %v", err)
 		}
 	})
 	t.Run("overall per hour", func(t *testing.T) {
@@ -976,6 +976,33 @@ func TestEmailCodeSendFailureLeavesNoUsableCode(t *testing.T) {
 	// The failed send does not count against the resend gap.
 	e.mail.err = nil
 	e.requestCode(t, "a@example.com")
+}
+
+// cancelling is a mailer that fails because the request was cancelled under it.
+type cancellingMailer struct{ cancel context.CancelFunc }
+
+func (m cancellingMailer) Send(ctx context.Context, _ mail.Message) error {
+	m.cancel()
+	return ctx.Err()
+}
+
+// A send that fails because the request was cancelled still removes the code
+// it stored, so no unsent row counts against the address's request limits.
+func TestEmailCodeCancelledSendLeavesNoCodeRow(t *testing.T) {
+	e := signinSetup(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	e.s.Mailer = cancellingMailer{cancel: cancel}
+	if err := e.s.RequestEmailCode(ctx, "a@example.com", owner, "src1"); err == nil {
+		t.Fatal("a cancelled send was reported as sent")
+	}
+	var n int
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*) FROM email_login_code`).Scan(&n)
+	})
+	if n != 0 {
+		t.Fatalf("%d unsent codes left after a cancelled send", n)
+	}
 }
 
 func TestEmailCodeWithNoMailerIsUnavailable(t *testing.T) {
@@ -1400,19 +1427,17 @@ func mustClaims(t *testing.T, e *signinEnv, accountID string) *auth.Claims {
 }
 
 // Whoever asks, from however many sources and with however many bindings, an
-// address takes at most EmailCodeDailyFailures plus EmailCodePerEmailDay wrong
-// guesses a day: the daily failure count adds up every binding's guesses, and
-// past it a code gets one try only. Asking for more codes is itself capped.
-func TestEmailCodeAddressGuessesAreBoundedAcrossEveryBinding(t *testing.T) {
+// address takes at most EmailCodePerEmailDay codes a day, each tried only with
+// its own binding, and a binding takes at most EmailCodeDailyFailures wrong
+// guesses a day over its codes. Asking for more codes is itself capped.
+func TestEmailCodeGuessesAreBoundedPerBindingAndByTheRequestCap(t *testing.T) {
 	e := signinSetup(t)
 	const failures, requests = 4, 6
 	e.s.Config.Auth.EmailCodeDailyFailures = failures
 	e.s.Config.Auth.EmailCodePerEmailDay = requests
 	const addr = "v@example.com"
-	var bindings []string
 	for i := 0; i < requests; i++ { // six guessers, each with a source and a binding of their own
 		b := bind(fmt.Sprintf("guesser-%d", i))
-		bindings = append(bindings, b)
 		if err := e.request(addr, b, fmt.Sprintf("src-%d", i)); err != nil {
 			t.Fatalf("request %d: %v", i, err)
 		}
@@ -1422,13 +1447,16 @@ func TestEmailCodeAddressGuessesAreBoundedAcrossEveryBinding(t *testing.T) {
 			e.guess(t, addr, code, b)
 		}
 	}
+	// Each binding stops at the daily figure on its one code: 6 x 4 guesses.
 	total := 0
 	for _, n := range e.attempts(t, addr) {
+		if n != failures {
+			t.Fatalf("a code took %d wrong guesses, want %d", n, failures)
+		}
 		total += n
 	}
-	// The first code takes the daily figure; every later one only its first try.
-	if want := failures + requests - 1; total != want {
-		t.Fatalf("%d wrong guesses taken over %d bindings, want %d: the daily count is per address, across bindings", total, len(bindings), want)
+	if want := failures * requests; total != want {
+		t.Fatalf("%d wrong guesses taken over %d bindings, want %d", total, requests, want)
 	}
 	var apiErr *service.Error
 	if err := e.request(addr, bind("guesser-more"), "src-more"); !errors.As(err, &apiErr) || apiErr.Status != 429 {
@@ -1436,31 +1464,63 @@ func TestEmailCodeAddressGuessesAreBoundedAcrossEveryBinding(t *testing.T) {
 	}
 }
 
-// The daily failure count is the sum of every code's wrong guesses, so many
-// codes each taking a few guesses reach the limit together although none of
-// them is near its own per-code cap.
-func TestEmailCodeDailyFailuresAddUpAcrossEveryCode(t *testing.T) {
+// Other clients' wrong guesses never cost a client its tries: however many
+// guesses the address has taken with other bindings, the owner's binding is
+// counted on its own codes, so a typo still leaves the code to try again.
+func TestEmailCodeOtherBindingsGuessesNeverCostTheOwnersTries(t *testing.T) {
 	e := signinSetup(t)
-	e.s.Config.Auth.EmailCodeDailyFailures = 4
-	const addr = "sum@example.com"
-	for i := 0; i < 4; i++ {
-		b := bind(fmt.Sprintf("summer-%d", i))
-		if err := e.request(addr, b, fmt.Sprintf("src-%d", i)); err != nil {
-			t.Fatalf("request %d: %v", i, err)
+	e.s.Config.Auth.EmailCodeDailyFailures = 2
+	const addr = "v@example.com"
+	for i := 0; i < 4; i++ { // four other clients take the address far past the daily figure
+		b := bind(fmt.Sprintf("other-%d", i))
+		if err := e.request(addr, b, fmt.Sprintf("other-src-%d", i)); err != nil {
+			t.Fatal(err)
 		}
 		code := e.mail.lastCode(t)
 		e.clock.advance(time.Minute)
-		for j := 0; j < 2; j++ { // two guesses each, under the per-code cap of five
+		for j := 0; j < 5; j++ {
 			e.guess(t, addr, code, b)
 		}
 	}
-	total := 0
-	for _, n := range e.attempts(t, addr) {
-		total += n
+	e.requestCode(t, addr)
+	code := e.mail.lastCode(t)
+	e.guess(t, addr, code, owner) // a typo
+	if _, err := e.verify(addr, code, owner); err != nil {
+		t.Fatalf("the owner's second try was refused after other clients' guesses: %v", err)
 	}
-	// Two codes take both guesses (4 in all); the other two only their first try.
-	if want := 6; total != want {
-		t.Fatalf("%d wrong guesses taken, want %d: the daily failure count must add up every code's guesses", total, want)
+}
+
+// The daily failure count is the sum of every code's wrong guesses over one
+// binding's codes, so many codes each taking a few guesses reach the limit
+// together although none of them is near its own per-code cap.
+func TestEmailCodeDailyFailuresAddUpAcrossABindingsCodes(t *testing.T) {
+	e := signinSetup(t)
+	e.s.Config.Auth.EmailCodeDailyFailures = 4
+	const addr = "sum@example.com"
+	b := bind("summer")
+	for i := 0; i < 4; i++ {
+		if err := e.request(addr, b, fmt.Sprintf("src-%d", i)); err != nil {
+			t.Fatalf("request %d: %v", i, err)
+		}
+		e.clock.advance(time.Minute)
+		code := e.mail.lastCode(t)
+		for j := 0; j < 2; j++ { // two guesses, each counted on every live code of the binding
+			e.guess(t, addr, code, b)
+		}
+	}
+	got := e.attempts(t, addr) // newest first
+	// Round 1: code 1 takes both guesses (2). Round 2: the first guess lands on
+	// codes 2 and 1 (1 and 3), which brings the binding to 4 failures, so the
+	// second is not tried. Rounds 3 and 4: only the new code, which has taken
+	// none, gets its first guess; codes 1 and 2 stay put.
+	want := []int{1, 1, 1, 3}
+	if len(got) != len(want) {
+		t.Fatalf("attempts = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("attempts = %v, want %v", got, want)
+		}
 	}
 }
 

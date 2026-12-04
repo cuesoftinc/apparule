@@ -273,7 +273,8 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 	})
 	if sendErr != nil {
 		slog.ErrorContext(ctx, "email code not sent", "error", sendErr)
-		_ = s.DB.AsSystem(context.WithoutCancel(ctx), func(tx pgx.Tx) error { return repository.DiscardEmailCode(ctx, tx, email, hash) })
+		detached := context.WithoutCancel(ctx) // a cancelled request still removes the code it could not send
+		_ = s.DB.AsSystem(detached, func(tx pgx.Tx) error { return repository.DiscardEmailCode(detached, tx, email, hash) })
 		return newErr(http.StatusServiceUnavailable, "email_unavailable", "We couldn't send the code. Please try again")
 	}
 	return nil
@@ -283,15 +284,15 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 // the session token. The code is tried only with the binding of the request it
 // came from: a call without that binding learns nothing, writes nothing and
 // cannot spend anyone's attempts, so nobody else's guesses ever block the
-// person who holds the code. A wrong guess
-// counts against every live code of that binding (a code is spent after
-// EmailCodeMaxAttempts of them, so guessing is bounded per code however many
-// are asked for); a correct one spends all the address's live codes. Wrong
-// guesses are also bounded per address over a day, across every binding: once
-// the address has taken EmailCodeDailyFailures of them, only a code that has
-// taken none is tried, so an address takes at most EmailCodeDailyFailures plus
-// EmailCodePerEmailDay guesses a day however many clients ask, and the person
-// who just asked still gets their first try. The address lock serializes the
+// person who holds the code. A wrong guess counts against every live code of
+// that binding (a code is spent after EmailCodeMaxAttempts of them, so guessing
+// is bounded per code however many are asked for); a correct one spends all
+// the address's live codes. Wrong guesses are also bounded per binding over a
+// day: once the codes of a binding have taken EmailCodeDailyFailures of them,
+// only a code that has taken none is tried, so a client takes at most
+// EmailCodeDailyFailures plus one guess per code asked a day. The count reads
+// the binding's own codes only, so a flood of guesses with other bindings never
+// costs the person who holds this one a try. The address lock serializes the
 // count and the guess, so parallel calls cannot slip past it. A first sign-in
 // creates the account.
 func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding string) (string, error) {
@@ -307,7 +308,7 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 		if err := repository.LockEmailCodes(ctx, tx, email); err != nil {
 			return err
 		}
-		failures, err := repository.CountEmailFailures(ctx, tx, email, now.Add(-24*time.Hour))
+		failures, err := repository.CountEmailFailures(ctx, tx, email, bindingHash, now.Add(-24*time.Hour))
 		if err != nil {
 			return err
 		}
