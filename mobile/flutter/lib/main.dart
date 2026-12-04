@@ -27,11 +27,13 @@ Future<void> main() => bootstrap(
   flavor: AppFlavor.prod,
   // The real C6 viewfinder and the real C15 photo picker (hardware and
   // the photo library aren't env-gated the way `*Remote` repositories
-  // are); measurements and posts still ride the fake set until the API
-  // wave.
+  // are); measurements ride the fake set until the API wave;
+  // posts go to the API when API_URL is set.
   overrides: fakeRepositoryOverrides(
     // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
     apiAuth: const String.fromEnvironment('API_URL') != '',
+    // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
+    apiPosts: const String.fromEnvironment('API_URL') != '',
     cameraService: CameraServiceLive(),
     mediaPickerService: MediaPickerServiceLive(),
   ),

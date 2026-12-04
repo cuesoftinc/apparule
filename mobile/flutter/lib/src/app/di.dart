@@ -9,6 +9,7 @@ import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dar
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/feed/data/post_repository_api.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
@@ -50,6 +51,11 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 /// [apiAuth] swaps the default auth fake for the API implementation (the
 /// entrypoints pass it when `API_URL` is defined).
 ///
+/// [apiPosts] swaps the default post fake for [PostRepositoryApi], which
+/// calls the API for feed, explore, posts, likes, saves, follows, comments
+/// and reports and keeps the fake (same persistence seam) for what the API
+/// has no endpoint for.
+///
 /// [persistenceService] swaps the persistence seam — tests pass an
 /// in-memory service (secure storage has no plugin in widget tests);
 /// the default is the real service, so entrypoints persist for real.
@@ -70,6 +76,7 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 List<Override> fakeRepositoryOverrides({
   AuthRepository? authRepository,
   bool apiAuth = false,
+  bool apiPosts = false,
   PersistenceService? persistenceService,
   CameraService? cameraService,
   MediaPickerService? mediaPickerService,
@@ -105,11 +112,15 @@ List<Override> fakeRepositoryOverrides({
     // The default fake binds the persistence seam: the viewer's like/save
     // sets and follow list survive a relaunch (D01's restart half —
     // engagement truth stays repository-owned, storage just carries it).
-    (ref) =>
-        postRepository ??
-        PostRepositoryFake(
-          persistence: ref.watch(persistenceServiceProvider),
-        ),
+    (ref) {
+      if (postRepository != null) return postRepository;
+      final fake = PostRepositoryFake(
+        persistence: ref.watch(persistenceServiceProvider),
+      );
+      return apiPosts
+          ? PostRepositoryApi(dio: ref.watch(apiClientProvider), fallback: fake)
+          : fake;
+    },
   ),
   measurementRepositoryProvider.overrideWith(
     (ref) => measurementRepository ?? MeasurementRepositoryFake(),
