@@ -265,3 +265,9 @@ def test_hair_lining_is_a_solid_dark_surface_without_the_strand_texture(exported
     assert "baseColorTexture" in materials["hair"]["pbrMetallicRoughness"]
     lining = materials["hair_lining"]["pbrMetallicRoughness"]
     assert "baseColorTexture" not in lining and len(lining["baseColorFactor"]) == 4  # gaps in the shells show hair, never the sky
+
+
+def test_skin_luminance_is_exported_and_splits_deep_from_light_skin_at_the_viewers_threshold(exported):
+    lum = {n: exported[n]["info"]["skin_luminance"] for n in NAMES}
+    assert all(0.0 < v < 1.0 for v in lum.values())  # the viewer picks its backdrop from this number
+    assert lum["amara"] < lum["chidi"] < 0.2 < lum["mei"] < lum["tom"]  # 0.2 is the viewer's deep-skin threshold

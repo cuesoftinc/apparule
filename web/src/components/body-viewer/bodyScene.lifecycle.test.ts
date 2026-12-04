@@ -5,7 +5,11 @@ const renderers: {
   dispose: ReturnType<typeof vi.fn>;
   forceContextLoss: ReturnType<typeof vi.fn>;
 }[] = [];
-const loaderHook = { beforeGltf: () => {} };
+const loaderHook: {
+  beforeGltf: () => void;
+  decorate: (group: import("three").Group) => void;
+  model: import("three").Group | null;
+} = { beforeGltf: () => {}, decorate: () => {}, model: null };
 
 vi.mock("three", async (importOriginal) => {
   const actual = await importOriginal<typeof import("three")>();
@@ -43,6 +47,8 @@ vi.mock("three/examples/jsm/loaders/GLTFLoader.js", async () => {
             new three.MeshStandardMaterial(),
           ),
         );
+        loaderHook.decorate(scene);
+        loaderHook.model = scene;
         onLoad({ scene });
       }
     },
@@ -59,7 +65,18 @@ vi.mock("three/examples/jsm/loaders/HDRLoader.js", async () => {
   };
 });
 
-import { createBodyScene } from "./bodyScene";
+import {
+  DirectionalLight,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  ShadowMaterial,
+  BoxGeometry,
+  type Material,
+  type MeshPhysicalMaterial,
+  type Object3D,
+} from "three";
+import { createBodyScene, THEME_LOOK } from "./bodyScene";
 
 const fetchMock = vi.fn();
 
@@ -80,6 +97,8 @@ describe("createBodyScene lifecycle", () => {
   beforeEach(() => {
     renderers.length = 0;
     loaderHook.beforeGltf = () => {};
+    loaderHook.decorate = () => {};
+    loaderHook.model = null;
     fetchMock.mockReset();
     fetchMock.mockImplementation(() =>
       Promise.resolve({
@@ -172,5 +191,140 @@ describe("createBodyScene lifecycle", () => {
     expect(onError).toHaveBeenCalledWith(
       expect.objectContaining({ message: "WebGL context lost" }),
     );
+  });
+});
+
+function stage() {
+  const root = loaderHook.model?.parent as Object3D;
+  const all: Object3D[] = [];
+  root.traverse((o) => all.push(o));
+  const meshes = all.filter((o): o is Mesh => (o as Mesh).isMesh);
+  const material = (m: Mesh) => m.material as Material;
+  return {
+    floor: meshes.find((m) => material(m) instanceof ShadowMaterial)
+      ?.material as ShadowMaterial,
+    contact: meshes.find(
+      (m) => material(m) instanceof MeshBasicMaterial && !m.castShadow,
+    )?.material as MeshBasicMaterial,
+    rim: all.find(
+      (o): o is DirectionalLight =>
+        (o as DirectionalLight).isDirectionalLight &&
+        (o as DirectionalLight).color.getHex() === 0xdfe8ff,
+    ),
+  };
+}
+
+describe("createBodyScene look", () => {
+  beforeEach(() => {
+    renderers.length = 0;
+    loaderHook.beforeGltf = () => {};
+    loaderHook.decorate = () => {};
+    loaderHook.model = null;
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(() =>
+      Promise.resolve({
+        ok: true,
+        blob: () => Promise.resolve(new Blob(["x"])),
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    URL.createObjectURL = vi.fn(() => "blob:model");
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    document.documentElement.removeAttribute("data-theme");
+    document.body.innerHTML = "";
+  });
+
+  it("softens the hair edge with alpha-to-coverage only where the hair is alpha-cut", async () => {
+    let cut: Mesh | undefined;
+    let solid: Mesh | undefined;
+    loaderHook.decorate = (group) => {
+      cut = new Mesh(
+        new BoxGeometry(0.1, 0.1, 0.1),
+        new MeshStandardMaterial({ name: "hair", alphaTest: 0.4 }),
+      );
+      solid = new Mesh(
+        new BoxGeometry(0.1, 0.1, 0.1),
+        new MeshStandardMaterial({ name: "hair_lining" }),
+      );
+      group.add(cut, solid);
+    };
+    const built = await open().scene;
+    expect((cut?.material as MeshPhysicalMaterial).alphaToCoverage).toBe(true);
+    expect((solid?.material as MeshPhysicalMaterial).alphaToCoverage).toBe(
+      false,
+    );
+    built.dispose();
+  });
+
+  it("reports the figure tone from the exported skin luminance", async () => {
+    loaderHook.decorate = (group) => {
+      group.userData = { apparule: { skin_luminance: 0.05 } };
+    };
+    const deep = await open().scene;
+    expect(deep.tone).toBe("deep");
+    deep.dispose();
+    loaderHook.decorate = (group) => {
+      group.userData = { apparule: { skin_luminance: 0.45 } };
+    };
+    const light = await open().scene;
+    expect(light.tone).toBe("light");
+    light.dispose();
+  });
+
+  it("lights the stage from the colour scheme and follows a theme switch", async () => {
+    const style = vi.spyOn(window, "getComputedStyle");
+    style.mockReturnValue({ colorScheme: "dark" } as CSSStyleDeclaration);
+    loaderHook.decorate = (group) => {
+      group.userData = { apparule: { skin_luminance: 0.45 } };
+    };
+    const built = await open().scene;
+    let { floor, contact, rim } = stage();
+    expect(floor.opacity).toBe(THEME_LOOK.dark.shadow);
+    expect(contact.opacity).toBe(THEME_LOOK.dark.contact);
+    expect(rim?.intensity).toBe(THEME_LOOK.dark.rim);
+    style.mockReturnValue({ colorScheme: "light" } as CSSStyleDeclaration);
+    document.documentElement.setAttribute("data-theme", "light");
+    await new Promise((r) => setTimeout(r, 0));
+    ({ floor, contact, rim } = stage());
+    expect(floor.opacity).toBe(THEME_LOOK.light.shadow);
+    expect(contact.opacity).toBe(THEME_LOOK.light.contact);
+    expect(rim?.intensity).toBe(THEME_LOOK.light.rim);
+    built.dispose();
+  });
+
+  it("keeps the rim off deep skin on a dark card", async () => {
+    vi.spyOn(window, "getComputedStyle").mockReturnValue({
+      colorScheme: "dark",
+    } as CSSStyleDeclaration);
+    loaderHook.decorate = (group) => {
+      group.userData = { apparule: { skin_luminance: 0.05 } };
+    };
+    const built = await open().scene;
+    expect(stage().rim?.intensity).toBe(THEME_LOOK.dark.rimDeep);
+    built.dispose();
+  });
+
+  it("stops watching the theme once disposed", async () => {
+    const style = vi.spyOn(window, "getComputedStyle");
+    style.mockReturnValue({ colorScheme: "light" } as CSSStyleDeclaration);
+    const built = await open().scene;
+    const { floor } = stage();
+    built.dispose();
+    style.mockReturnValue({ colorScheme: "dark" } as CSSStyleDeclaration);
+    document.documentElement.setAttribute("data-theme", "dark");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(floor.opacity).toBe(THEME_LOOK.light.shadow);
   });
 });

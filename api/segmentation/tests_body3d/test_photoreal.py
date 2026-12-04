@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from scipy.spatial import cKDTree
 
 from body3d.garments import clip_mesh, conform, knit_tile, subdivide
 from body3d.hair import STYLES, HeadFrame, Strands
@@ -83,12 +84,10 @@ def test_hair_texture_is_a_seamless_mostly_solid_clump_pattern_in_the_hair_colou
     tile = hair_texture(kind, (30, 20, 10))
     assert tile.dtype == np.uint8 and tile.shape == (TILE, TILE, 4)
     alpha = tile[..., 3].astype(float) / 255.0
-    # thin fibres would vanish in the mip levels; the cut-off must leave most of the tile standing
-    standing = (alpha > ALPHA_CUTOFF).mean()
-    if kind == "afro":
-        assert standing == 1.0  # the frizz is in the tone: a hole in every layer at a grazing angle shows the background through the hair
-    else:
-        assert 0.5 < standing < 0.999
+    # the frizz is in the tone and never a hole: a hole in a layer at a grazing angle is a ragged shard, and the vertex alpha alone shapes the edge
+    assert (alpha > ALPHA_CUTOFF).mean() == 1.0
+    assert alpha.min() > 0.6  # alpha-to-coverage and mip levels pinhole a layer that sits near the cut-off, and the pinholes show the sky
+    assert tile[..., :3].astype(float).std() > 3.0  # the clumps still read as tone
     assert 0.55 < alpha.mean() < 0.95
     rgb = tile[..., :3].astype(float).mean(axis=(0, 1))
     assert rgb[0] >= rgb[2]
@@ -121,7 +120,8 @@ def test_shells_wrap_the_strand_cloud_as_outward_layers_with_a_dark_inward_linin
         assert part["indices"].max() < len(part["positions"]) and len(part["indices"]) % 3 == 0 and len(part["indices"]) > 3000
         assert part["colours"].dtype == np.uint8 and part["colours"].shape[1] == 4
     radius = np.linalg.norm(shells["positions"] - centre, axis=1)
-    assert 0.09 < radius.min() and radius.max() < 0.17  # between the roots and the tips, never a spike beyond them
+    seen = shells["colours"][:, 3] > 127
+    assert 0.09 < radius[seen].min() and radius.max() < 0.17  # visible hair is between the roots and the tips, never a spike beyond them
     outward = np.einsum("ij,ij->i", shells["normals"], shells["positions"] - centre)
     assert (outward > 0).all()
     tri = shells["positions"][shells["indices"].reshape(-1, 3)]
@@ -139,6 +139,31 @@ def test_shells_leave_the_face_open() -> None:
     p = shells["positions"]
     face = (np.abs(p[:, 0] - centre[0]) < 0.06) & (p[:, 2] > centre[2] + 0.02) & (p[:, 1] < 1.62)
     assert not face.any()
+
+
+@pytest.mark.parametrize("name", ["afro01", "short02", "bob01", "short01"])
+def test_shell_edge_is_a_smooth_alpha_ramp_never_a_staircase_of_cells(name: str) -> None:
+    strands, centre = synthetic_strands()
+    shells, _ = build_shells(strands, STYLES[name], synthetic_frame(centre))
+    alpha = shells["colours"][:, 3] / 255.0
+    ramp = ((alpha > 0.1) & (alpha < 0.9)).sum() / (alpha > 0.1).sum()
+    assert ramp > 0.04  # a binary alpha is a stair-stepped hairline once the cut-off thresholds it
+    assert (alpha[alpha > 0.1] > 0.5).mean() > 0.8  # and most of the hair is still opaque
+
+
+@pytest.mark.parametrize("name", ["afro01", "short02", "bob01", "short01"])
+def test_shell_edges_close_onto_the_lining_so_no_dark_void_opens_between_hair_and_head(name: str) -> None:
+    strands, centre = synthetic_strands()
+    shells, lining = build_shells(strands, STYLES[name], synthetic_frame(centre))
+    alpha = shells["colours"][:, 3] / 255.0
+    edge = (alpha > 0.05) & (alpha < 0.5)
+    assert edge.sum() > 500
+    gap, _ = cKDTree(lining["positions"]).query(shells["positions"][edge])
+    assert np.percentile(gap, 95) < 0.012  # the layers sink or roll into the lining at every edge; a flared edge stands 3 cm or more off it
+
+
+def test_the_hanging_styles_taper_wider_than_the_short_ones() -> None:
+    assert STYLES["afro01"].taper_deg > STYLES["bob01"].taper_deg > STYLES["short02"].taper_deg > 0
 
 
 def test_conform_closes_the_cracks_a_refined_patch_leaves_in_a_coarse_mesh() -> None:

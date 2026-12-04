@@ -42,7 +42,7 @@ Skin (`skin_model.py`, `textures.py`):
 - occlusion, roughness, metal in one ORM image: cavity occlusion, replaced by a real ambient occlusion bake (`tools/bake_ao.py`, Cycles on the CPU, body, underwear and eyes occluding each other) when `--ao` is given, as `tools/review.sh` does, sebum-shiny T-zone, matte elsewhere
 - `KHR_materials_sheen` (the soft edge), `KHR_materials_clearcoat` (faint), `KHR_materials_ior`; the Blender renders add random-walk subsurface scattering at real depths
 
-Hair (`hair.py`, `hair_shells.py`): four styles (`afro01`, `short02` crop, `bob01`, `short01` side part) grown as 46 000 to 70 000 strands that collide with the scalp, with coils, clumps, flyaway strands and a softened hairline (a bob keeps clear of the eyes, a crop fades into the skin at the sides). The `.glb` carries shell layers (offset copies of the scalp surface, alpha-cut by a procedural strand texture, compact uint8 colours); `--hair-npz` also writes the strands, which the Blender renders turn into hair curves with the Principled Hair BSDF.
+Hair (`hair.py`, `hair_shells.py`): four styles (`afro01`, `short02` crop, `bob01`, `short01` side part) grown as 46 000 to 70 000 strands that collide with the scalp, with coils, clumps, flyaway strands and a softened hairline (a bob keeps clear of the eyes, a crop fades into the skin at the sides). The `.glb` carries shell layers (offset copies of the scalp surface on one grid over azimuth and elevation, with the strand texture in the tone only; a smooth coverage field is the vertex alpha, so an edge is a contour and never a staircase; layers sink onto the scalp at the hairline and roll into the lining at a hem, so no edge opens onto a dark void; compact uint8 colours); `--hair-npz` also writes the strands, which the Blender renders turn into hair curves with the Principled Hair BSDF.
 
 Vellus (`vellus.py`): 260 000 pale fuzz strands over the whole body (thinner on palms, absent on lips, nails and lids) and, on men, darker longer hair on legs, forearms, chest and abdomen. Written into the hair npz and rendered as 3-point curves, so rim light catches them. They are not in the `.glb`.
 
@@ -86,7 +86,8 @@ Renders (`tools/pr_scene.py`, `tools/pr_materials.py`, `tools/render_blender.py`
 
 ## Not done
 
-- Web asset size: the dev sample (amara, 1024 px textures, rings, baked occlusion) is 4.9 MB. Hair is 2.4 MB of it.
+- Web asset size: the dev sample (amara, 1024 px textures, rings, baked occlusion) is 5.2 MB. Hair is 2.3 MB of it.
+- The web viewer reads `extras.apparule.skin_luminance` and the colour scheme: in Dark, deep skin stands in a lit backdrop (the text token fading into the card) and lighter skin gets a rim light and a lit patch of floor; pale skin on the white Light card stays under 3:1 against it.
 - Not yet mistaken for a photograph. The renders read as high-end CG: faces come from Anny's phenotype and local changes with no scanned or sculpted detail, skin has pores, tone variation and vellus but no real subsurface in the viewers, and brows and lashes are still alpha cards.
 - The `.glb` hair is shell layers, not strands, so web and phone show less hair detail than the Cycles strand render, and the strand fuzz and flyaways exist only in the renders.
 - The hip is the fullest tape girth between the crotch and the waist; a tailor's seat girth that wraps both thighs below the crotch is larger (amara 112.6 cm against 103.5 cm here).
