@@ -315,7 +315,7 @@ sequenceDiagram
 - **Validation stays synchronous.** The gateway still answers `422`
   immediately for `undecodable_image`, unsupported type and oversize files,
   naming the pose. Everything that needs the model (`no_body`,
-  `partial_body`, `not_frontal`, …) arrives as `failed_qc`.
+  `partial_body`, `not_frontal`, `not_measurable`, …) arrives as `failed_qc`.
 - **Timeouts.** A session still `awaiting_upload` after its ticket
   expires is deleted by the sweep. A session still `processing` after 60 s
   is marked `failed` with `pipeline_busy`, and the client offers a retry

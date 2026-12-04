@@ -242,39 +242,63 @@ topology; SMPL and SMPL-X are never loaded). The contract's `method` enum lists 
   by `benchmark/body_truth.py`, the same tape that measures the truth. A measure is the direct prediction, the tape, or their
   mean, whichever scored lowest on captures held out from training. `CaptureFit.write_body` writes `body.obj`, `body.glb` and the
   parameters (`fit.json`).
-- **Refusal**: a capture the model has not seen the like of is refused, never answered. Three checks, in order:
-  `LOW_CONFIDENCE` when the ensemble's members disagree (capture agreement below the floor, the 1st percentile of held-out
-  agreement, 0.769), `BODY_UNREADABLE` when the tape cannot read any restart's body, `POOR_FIT` when the refinement residual is
-  above the ceiling (the 99th percentile of held-out residual, 11.39). Both limits are written into `meta.json`; a model
-  without them does not load. The pipeline reports a refusal as a QC failure, code `no_body` on the front pose, until the
-  owner rules on a dedicated code; for `anny_fit_v1` a QC failure on the benchmark is therefore a refusal. The demo photo
-  (`demo/input/image_test2.jpeg`, a real photo) is refused with `low_confidence` (agreement 0.27 against the floor 0.77); it no
-  longer returns a 143 cm bust.
+- **Refusal**: a capture the model has not seen the like of is refused, never answered. Five checks, in order:
+  `ARMS_OUT_OF_RANGE` when the front photo's arm angle, read from the shoulder and wrist landmarks, lies outside the trained
+  range (12.3 to 86.4 degrees, the 0.1th and 99.9th percentiles of the training captures); `UNFAMILIAR_VIEW` when either photo's
+  features are far from the training photos of that view (distance in 40 principal components, or what they cannot reproduce;
+  the 99.9th percentile of held-out captures, per view); `LOW_CONFIDENCE` when the ensemble's members disagree (capture
+  agreement below the floor, the 1st percentile of held-out agreement, 0.776); `BODY_UNREADABLE` when the tape cannot read any
+  restart's body; `POOR_FIT` when the refinement residual is above the ceiling (the 99th percentile of held-out residual, 11.90).
+  The first two read one photo at a time (`anny_fit/envelope.py`, numpy only), so a mismatched pair, which the agreement floor
+  cannot catch, is still refused when either photo is out of range. All limits are written into `meta.json`; a model without
+  them does not load. The pipeline reports a refusal as the QC failure `not_measurable` ("We couldn't read your measurements, retake in
+  fitted clothes, arms slightly away, plain background") with both poses marked failed, so either can be retaken; for
+  `anny_fit_v1` a QC failure on the benchmark that is not a photo check is therefore a refusal, and the benchmark report lists the
+  estimator's own reason beside the coverage.
+  - Why the floor stays at 0.776: pairing the front of one held-out capture with the side of another of the same sex, the floor
+    refuses 13.2% of those mismatched pairs and 1.1% of matched ones. Raising it to 0.80, 0.83 or 0.85 refuses 22%, 41% or 56% of
+    mismatched pairs, and 3.2%, 10.7% or 21.6% of good captures. The agreement cannot separate a wrong pair from a good capture,
+    so the per-photo checks carry the refusal.
+  - What the evidence shows. `demo/input/image_test2.jpeg` is a photo of unknown origin with no tape measure: it is unscored and
+    proves nothing about accuracy. Its arms are held about 87 degrees from the body, past the trained 86.4, so it is refused
+    `arms_out_of_range` whatever side photo it is paired with: 64 of 64 pairings with the `v2-heldout` sides and 16 of 16 with
+    the `arms_low` sides, through the real pipeline. The margin is 0.7 degrees: the refusal says arms beyond the trained range,
+    not that real photos are out of distribution as a class. Two photos with no body in them (a landscape and a cropped
+    desktop picture), as front, as side and as both views, never reach the estimator: the existing checks stop them (`no_body`,
+    `blurry`). No real photo has been scored.
+  - Synthetic arms raised beyond the range (`arms_t`, 16 subjects, T-pose arms) are refused 16 of 16: 15 `arms_out_of_range`, 1
+    `low_confidence`.
 - **Training data** (`make benchmark-synth ARGS="--profile train --seed <S>"`, then `make anny-fit-features`): synthetic
   Anny captures with wider bodies, cameras, lights and clothes than the benchmark sets, front arms 15 to 85 degrees, drawn
-  from a seed range no benchmark set uses: 7,530 captures used (6,000 and 2,452; 23 had no person detected) and 837 held out
-  to choose the routes and the two limits. Everything it learns is SYNTHETIC; no real photo has been scored (ruling C20).
-  `v2-heldout` is never trained or tuned on.
-- **Measured (SYNTHETIC)**: trained in 396 s on CPU for 5 members of 100 epochs. Scored on `v2-heldout` (64 subjects, seeds no
-  training capture uses), whose bodies the model has never seen but whose renderer it has, and on two arm sets of 16 subjects;
-  these are not scores on real people.
+  from seed ranges no benchmark set uses: 12,339 captures used of 12,452 generated (6,000, 2,452 and 4,000); 113 were dropped
+  because no person was detected (62, 23 and 28 from the three sets; the earlier text counted 85, the first two sets only);
+  of the 12,339, 11,105 trained the model and 1,234 were held out to choose the routes, the limits and the floors. The third set (4,000
+  captures, seed 27182818, arms 15 to 85) was added because about 70% of the first two never showed arms below 30 degrees. Everything it
+  learns is SYNTHETIC; no real photo has been scored (ruling C20). `v2-heldout` and the arm sets are never trained or tuned on,
+  but they informed design choices: which refusal checks to add, the arm range and the choice to generate more captures were all
+  made after reading their scores. Their numbers are therefore a development check, not an untouched test.
+- **Measured (SYNTHETIC)**: trained on CPU for 5 members of 100 epochs. Scored on `v2-heldout` (64 subjects, seeds no
+  training capture uses), whose bodies the model has never seen but whose renderer it has, and on three arm sets of 16 subjects;
+  these are not scores on real people. Coverage is the share of subjects the model answered; the rest were refused and are not
+  in the error figures.
 
-  | v2-heldout, SYNTHETIC | Height | Circumferences within target | Lengths within target | Median MAE circumferences | Median MAE lengths |
-  | --------------------- | ------ | ---------------------------: | --------------------: | ------------------------: | -----------------: |
-  | `mediapipe_2d_v2`     | exact  |                      0 of 10 |               2 of 14 |                   7.30 cm |            2.48 cm |
-  | `mediapipe_2d_v2`     | typed  |                      0 of 10 |               2 of 14 |                   7.38 cm |            2.48 cm |
-  | `anny_fit_v1`         | exact  |                     10 of 10 |              14 of 14 |                   0.66 cm |            0.37 cm |
-  | `anny_fit_v1`         | typed  |                     10 of 10 |              14 of 14 |                   0.70 cm |            0.52 cm |
+  | v2-heldout, SYNTHETIC | Height | Coverage | Circumferences within target | Lengths within target | Median MAE circumferences | Median MAE lengths |
+  | --------------------- | ------ | -------: | ---------------------------: | --------------------: | ------------------------: | -----------------: |
+  | `mediapipe_2d_v2`     | exact  |     100% |                      0 of 10 |               2 of 14 |                   7.30 cm |            2.48 cm |
+  | `mediapipe_2d_v2`     | typed  |     100% |                      0 of 10 |               2 of 14 |                   7.38 cm |            2.48 cm |
+  | `anny_fit_v1`         | exact  | 98.4% (63 of 64) |                     10 of 10 |              14 of 14 |                   0.66 cm |            0.37 cm |
+  | `anny_fit_v1`         | typed  | 98.4% (63 of 64) |                     10 of 10 |              14 of 14 |                   0.71 cm |            0.56 cm |
 
-  | Arm sets, SYNTHETIC, exact height | Arms                           | Circumferences within target | Lengths within target | Median MAE circumferences | Median MAE lengths |
-  | --------------------------------- | ------------------------------ | ---------------------------: | --------------------: | ------------------------: | -----------------: |
-  | `anny_fit_v1`                     | 15 to 25 degrees (16 subjects) |                      9 of 10 |              12 of 14 |                   0.97 cm |            0.54 cm |
-  | `anny_fit_v1`                     | 65 to 75 degrees (16 subjects) |                     10 of 10 |              14 of 14 |                   0.86 cm |            0.49 cm |
+  | Arm sets, SYNTHETIC, exact height | Arms                           | Coverage | Circumferences within target | Lengths within target | Median MAE circumferences | Median MAE lengths |
+  | --------------------------------- | ------------------------------ | -------: | ---------------------------: | --------------------: | ------------------------: | -----------------: |
+  | `anny_fit_v1`                     | 15 to 25 degrees (16 subjects) |     100% |                       9 of 10 |              12 of 14 |                   0.82 cm |            0.33 cm |
+  | `anny_fit_v1`                     | 65 to 75 degrees (16 subjects) |     100% |                      10 of 10 |              14 of 14 |                   0.71 cm |            0.46 cm |
+  | `anny_fit_v1`                     | T-pose, beyond the trained range (16 subjects) |  0% (0 of 16) |                   none scored |            none scored |                         none |               none |
 
   `anny_fit_v1` scores 63 of the 64 `v2-heldout` subjects: `subject_048_men` (196 cm, heavy) is refused, `body_unreadable`
-  (the tape cannot read the fitted body). The weakest measures are `under_bust` (1.44 cm exact and typed, target 2.0) and, with
-  arms down at 15 to 25 degrees, `under_bust` (2.73 cm), `shoulder_to_under_bust` (2.67 cm, target 1.5) and `top_length`
-  (2.22 cm, target 1.5). A capture takes a median 2.9 s through the whole pipeline on a loaded machine (the refinement is most of it).
+  (the tape cannot read the fitted body). On the arm sets the 15 to 25 degree misses are `under_bust` (2.56 cm), `shoulder_to_under_bust`
+  (2.38 cm, target 1.5) and `top_length` (1.78 cm, target 1.5). A capture takes a median 2.6 to 3.1 s through the whole pipeline on a loaded
+  machine (the refinement is most of it).
 
 ## 4. Per-measurement confidence (2-D method)
 
