@@ -433,7 +433,7 @@ func (c *Config) RequireAuth() error {
 	if c.Mail.BrevoAPIKey != "" && c.Mail.BrevoFromEmail == "" {
 		missing = append(missing, "BREVO_FROM_EMAIL (needed with BREVO_API_KEY)")
 	}
-	missing = append(missing, c.HumanProof.validate(c.OnCloudRun)...)
+	missing = append(missing, c.HumanProof.validate(c.OnCloudRun, c.Redis.Host != "")...)
 	if len(missing) > 0 {
 		return fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))
 	}

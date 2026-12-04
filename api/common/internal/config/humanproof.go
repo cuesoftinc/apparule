@@ -94,13 +94,33 @@ func (h *HumanProof) settle(onCloudRun bool) {
 	}
 }
 
-// Any reports whether some platform is checked at all.
+// Any reports whether some platform is checked at all. An unset mode counts as
+// off: off Cloud Run it settles to off, and on it the server does not start.
 func (h HumanProof) Any() bool {
-	return h.TurnstileMode != ProofOff || h.PlayIntegrityMode != ProofOff || h.AppAttestMode != ProofOff
+	for _, m := range []string{h.TurnstileMode, h.PlayIntegrityMode, h.AppAttestMode} {
+		if m != "" && m != ProofOff {
+			return true
+		}
+	}
+	return false
+}
+
+// enforces reports whether some platform is in enforce mode. A mode that is not
+// one of the three runs as enforce, so it counts.
+func (h HumanProof) enforces() bool {
+	for _, m := range []string{h.TurnstileMode, h.PlayIntegrityMode, h.AppAttestMode} {
+		switch m {
+		case "", ProofOff, ProofMonitor:
+		default:
+			return true
+		}
+	}
+	return false
 }
 
 // validate returns what is wrong with the proof settings, one entry each.
-func (h HumanProof) validate(onCloudRun bool) []string {
+// redisConfigured is whether REDIS_HOST is set.
+func (h HumanProof) validate(onCloudRun, redisConfigured bool) []string {
 	var problems []string
 	check := func(name, mode string, need map[string]string) {
 		switch mode {
@@ -140,6 +160,9 @@ func (h HumanProof) validate(onCloudRun bool) []string {
 	}
 	if onCloudRun && h.TurnstileVerifyURL != "" {
 		problems = append(problems, "TURNSTILE_VERIFY_URL (must be unset on Cloud Run: a token checked anywhere but Cloudflare proves nothing)")
+	}
+	if onCloudRun && !redisConfigured && h.enforces() {
+		problems = append(problems, "REDIS_HOST (needed on Cloud Run when a platform is enforce: the in-process guard is one instance's memory, so the per-source cap and the spent-proof memory would not hold across instances)")
 	}
 	if h.TurnstileMode != ProofOff && h.TurnstileMode != "" && len(h.TurnstileHostnames) == 0 {
 		problems = append(problems, "TURNSTILE_HOSTNAMES (at least one host: the web app's own is read from WEB_URL when it is a URL)")

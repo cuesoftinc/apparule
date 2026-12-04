@@ -20,7 +20,12 @@ func proofEnv(t *testing.T, kv map[string]string) HumanProof {
 
 func problems(h HumanProof, cloudRun bool) string {
 	h.settle(cloudRun)
-	return strings.Join(h.validate(cloudRun), "; ")
+	return strings.Join(h.validate(cloudRun, true), "; ")
+}
+
+func problemsWithoutRedis(h HumanProof, cloudRun bool) string {
+	h.settle(cloudRun)
+	return strings.Join(h.validate(cloudRun, false), "; ")
 }
 
 func TestUnsetModesAreOffOffCloudRunAndRefusedOnIt(t *testing.T) {
@@ -136,5 +141,52 @@ func TestEnforcingOnePlatformWhileAnotherIsWeakerWarns(t *testing.T) {
 	none := proofEnv(t, map[string]string{"TURNSTILE_MODE": "monitor", "PLAY_INTEGRITY_MODE": "off", "APP_ATTEST_MODE": "off"})
 	if w := none.warnings(); len(w) != 0 {
 		t.Fatalf("no enforce warns: %v", w)
+	}
+}
+
+func TestEnforceOnCloudRunNeedsRedis(t *testing.T) {
+	complete := func(mode string) HumanProof {
+		return proofEnv(t, map[string]string{
+			"TURNSTILE_MODE": mode, "TURNSTILE_SECRET_KEY": "s",
+			"PLAY_INTEGRITY_MODE": "monitor", "PLAY_INTEGRITY_SERVICE_ACCOUNT": "v@play-project.iam.gserviceaccount.com",
+			"APP_ATTEST_MODE": "off",
+		})
+	}
+	for _, mode := range []string{"enforce", "Enforce"} {
+		if got := problemsWithoutRedis(complete(mode), true); !strings.Contains(got, "REDIS_HOST") {
+			t.Fatalf("%q on Cloud Run without Redis is not refused: %q", mode, got)
+		}
+		if got := problems(complete(mode), true); got != "" {
+			t.Fatalf("%q on Cloud Run with Redis is refused: %q", mode, got)
+		}
+	}
+	for _, one := range []string{"TURNSTILE_MODE", "PLAY_INTEGRITY_MODE", "APP_ATTEST_MODE"} {
+		h := proofEnv(t, map[string]string{
+			"TURNSTILE_MODE": "monitor", "TURNSTILE_SECRET_KEY": "s",
+			"PLAY_INTEGRITY_MODE": "monitor", "PLAY_INTEGRITY_SERVICE_ACCOUNT": "v@play-project.iam.gserviceaccount.com",
+			"APP_ATTEST_MODE": "monitor", "APP_ATTEST_APP_ID": "ABCDE12345.io.cuesoft.apparule",
+			one: "enforce",
+		})
+		if got := problemsWithoutRedis(h, true); !strings.Contains(got, "REDIS_HOST") {
+			t.Fatalf("%s enforce without Redis on Cloud Run: %q", one, got)
+		}
+	}
+}
+
+func TestMonitorAndOffOnCloudRunNeedNoRedis(t *testing.T) {
+	h := proofEnv(t, map[string]string{
+		"TURNSTILE_MODE": "monitor", "TURNSTILE_SECRET_KEY": "s",
+		"PLAY_INTEGRITY_MODE": "monitor", "PLAY_INTEGRITY_SERVICE_ACCOUNT": "v@play-project.iam.gserviceaccount.com",
+		"APP_ATTEST_MODE": "off",
+	})
+	if got := problemsWithoutRedis(h, true); got != "" {
+		t.Fatalf("monitor and off without Redis: %q", got)
+	}
+}
+
+func TestEnforceOffCloudRunNeedsNoRedis(t *testing.T) {
+	h := proofEnv(t, map[string]string{"TURNSTILE_MODE": "enforce", "TURNSTILE_SECRET_KEY": "s"})
+	if got := problemsWithoutRedis(h, false); strings.Contains(got, "REDIS_HOST") {
+		t.Fatalf("a local run without Redis is refused: %q", got)
 	}
 }
