@@ -267,7 +267,11 @@ def build_glb(
         lining_mat = gltf.add_material(
             {
                 "name": "hair_lining",
-                "pbrMetallicRoughness": {"baseColorTexture": {"index": tex}, "metallicFactor": 0.0, "roughnessFactor": 1.0},
+                "pbrMetallicRoughness": {
+                    "baseColorFactor": [*srgb_to_linear(np.array(HAIR_COLOURS[params.hair_colour], dtype=np.float32) / 255.0).tolist(), 1.0],
+                    "metallicFactor": 0.0,
+                    "roughnessFactor": 1.0,
+                },
                 "extensions": {"KHR_materials_specular": {"specularFactor": 0.0}},
                 "alphaMode": "MASK",
                 "alphaCutoff": ALPHA_CUTOFF,

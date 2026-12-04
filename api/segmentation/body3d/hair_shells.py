@@ -18,7 +18,7 @@ TILE = 512
 AZIMUTH_CELLS, ELEVATION_CELLS = 120, 80
 ELEVATION_RANGE = (np.radians(-70.0), np.radians(89.0))
 LAYER_SHADE = (1.0, 0.85, 0.72, 0.62, 0.55)
-LINING_SHADE = 0.14
+LINING_SHADE = 0.28
 KEYS = ("positions", "normals", "uv", "colours", "indices")
 ALPHA_CUTOFF = 0.4
 
@@ -31,7 +31,7 @@ def hair_texture(kind: str, colour_srgb: tuple[int, int, int], seed: int = 5) ->
         coarse = ndimage.gaussian_filter(rng.normal(size=(TILE, TILE)), 7.0, mode="wrap")
         fine = ndimage.gaussian_filter(rng.normal(size=(TILE, TILE)), 1.6, mode="wrap")
         field = 0.75 * coarse / coarse.std() + 0.65 * fine / fine.std()
-        alpha = smoothstep(-0.9, 0.9, field) * 0.66 + 0.3
+        alpha = smoothstep(-0.9, 0.9, field) * 0.5 + 0.46  # never under the cut-off, so no layer has holes to look through
         tone = 0.6 + 0.95 * smoothstep(-1.2, 1.6, field + 0.5 * rng.normal(size=field.shape))
     else:
         columns = rng.normal(size=(1, TILE))
@@ -45,7 +45,7 @@ def hair_texture(kind: str, colour_srgb: tuple[int, int, int], seed: int = 5) ->
         alpha = smoothstep(-2.3, 0.2, wander) * 0.62 + 0.32
         band = ndimage.gaussian_filter1d(rng.normal(size=(1, TILE)), 14.0, axis=1, mode="wrap")[0]
         band /= band.std()
-        tone = 0.6 + 0.8 * smoothstep(-1.8, 1.8, wander + 0.5 * clump[None, :] + 0.35 * band[None, :])
+        tone = 0.62 + 0.8 * smoothstep(-1.8, 1.8, wander + 0.5 * clump[None, :] + 0.12 * band[None, :])
     streak = 0.85 + 0.15 * np.sin(np.linspace(0, 2 * np.pi, TILE, endpoint=False))[:, None]
     rgb = np.clip(base[None, None, :] * (tone * streak)[..., None] * 1.25, 0.0, 1.0)
     out = np.dstack([rgb, alpha])
@@ -115,7 +115,7 @@ def build_shells(strands: Strands, style: HairStyle, frame: HeadFrame) -> tuple[
     else:
         reach = _blur(outer, has_hair, 1.4)
     scalp = _blur(np.where(has_root > 0, roots, 0.0), has_root, 6.0)
-    cover = ndimage.gaussian_filter(has_hair, 1.3, mode=("wrap", "nearest"))
+    cover = ndimage.gaussian_filter(has_hair, 2.0, mode=("wrap", "nearest"))
     drawn = cover > 0.12
     depth = np.clip(reach - scalp, 0.004, style.shell_depth_cm * 1e-2)
 
@@ -123,7 +123,7 @@ def build_shells(strands: Strands, style: HairStyle, frame: HeadFrame) -> tuple[
         [np.cos(el)[None, :] * np.sin(az_mid)[:, None], np.broadcast_to(np.sin(el)[None, :], (AZIMUTH_CELLS + 1, ELEVATION_CELLS)), np.cos(el)[None, :] * np.cos(az_mid)[:, None]],
         axis=-1,
     )
-    fade = smoothstep(0.12, 0.6, cover)[wrap]
+    fade = smoothstep(0.12, 0.85, cover)[wrap]
     mean_reach = float(reach[drawn].mean()) if drawn.any() else 0.1
     tile_cm = 9.0 if style.kind == "afro" else 5.0
     reps_u = max(1, round(2 * np.pi * mean_reach / (tile_cm * 1e-2)))

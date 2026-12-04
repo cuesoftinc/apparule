@@ -84,7 +84,11 @@ def test_hair_texture_is_a_seamless_mostly_solid_clump_pattern_in_the_hair_colou
     assert tile.dtype == np.uint8 and tile.shape == (TILE, TILE, 4)
     alpha = tile[..., 3].astype(float) / 255.0
     # thin fibres would vanish in the mip levels; the cut-off must leave most of the tile standing
-    assert 0.5 < (alpha > ALPHA_CUTOFF).mean() < 0.999
+    standing = (alpha > ALPHA_CUTOFF).mean()
+    if kind == "afro":
+        assert standing == 1.0  # the frizz is in the tone: a hole in every layer at a grazing angle shows the background through the hair
+    else:
+        assert 0.5 < standing < 0.999
     assert 0.55 < alpha.mean() < 0.95
     rgb = tile[..., :3].astype(float).mean(axis=(0, 1))
     assert rgb[0] >= rgb[2]

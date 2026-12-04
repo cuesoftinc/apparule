@@ -256,3 +256,12 @@ def test_underwear_stays_at_the_pelvis_and_leaves_the_hands_bare(exported, name)
         if garment == "briefs":
             assert np.abs(pts[:, 0]).max() < hip_half_width + 0.08
             assert pts[:, 1].max() < body[:, 1].max() * 0.62  # and nothing climbs above the waist
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_hair_lining_is_a_solid_dark_surface_without_the_strand_texture(exported, name):
+    doc = exported[name]["doc"]
+    materials = {m["name"]: m for m in doc["materials"]}
+    assert "baseColorTexture" in materials["hair"]["pbrMetallicRoughness"]
+    lining = materials["hair_lining"]["pbrMetallicRoughness"]
+    assert "baseColorTexture" not in lining and len(lining["baseColorFactor"]) == 4  # gaps in the shells show hair, never the sky
