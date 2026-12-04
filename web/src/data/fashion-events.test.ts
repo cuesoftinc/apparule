@@ -6,14 +6,18 @@ import {
   FEATURED_NAMES,
   MONTH_NAMES,
   collapsedGroups,
+  dateLine,
   eventLinkName,
   eventLocation,
   featuredEvents,
+  formatEdition,
   groupByMonth,
   monthOf,
+  todayIso,
+  type FashionEvent,
 } from "./fashion-events";
 
-const TODAY = new Date(2026, 11, 4);
+const TODAY = "2026-12-04";
 const START = monthOf(TODAY);
 const COPY_BANS = /partner|official|endorsed|sponsor/i;
 const HELD_BACK =
@@ -29,13 +33,13 @@ function copyOf(event: (typeof FASHION_EVENTS)[number]): string {
     event.kind,
     eventLocation(event),
     event.linkLabel,
-    event.dateLine,
+    dateLine(event, TODAY),
   ].join(" ");
 }
 
 describe("fashion events data", () => {
-  it("holds the 27 confirmed events", () => {
-    expect(FASHION_EVENTS).toHaveLength(27);
+  it("holds the 26 confirmed events", () => {
+    expect(FASHION_EVENTS).toHaveLength(26);
   });
 
   it("gives every event an https link and a valid typical month", () => {
@@ -63,25 +67,28 @@ describe("fashion events data", () => {
         event.region,
         event.country,
         event.kind,
-        event.dateLine,
+        dateLine(event, TODAY),
       ]) {
         expect(value.trim(), event.name).not.toBe("");
       }
     }
   });
 
-  it("keeps each date line short and in one of the three forms", () => {
-    for (const event of FASHION_EVENTS) {
-      expect(event.dateLine.length, event.name).toBeLessThanOrEqual(36);
-      expect(event.dateLine, event.name).toMatch(
-        /^(Next edition|Latest edition|Typically) /,
-      );
+  it("keeps each date line short and in one of the four forms", () => {
+    for (const today of ["2026-12-04", "2026-06-15", "2027-04-22"]) {
+      for (const event of FASHION_EVENTS) {
+        const line = dateLine(event, today);
+        expect(line.length, event.name).toBeLessThanOrEqual(36);
+        expect(line, event.name).toMatch(
+          /^(On now|Next edition|Latest edition|Typically) /,
+        );
+      }
     }
   });
 
   it("puts no brackets in a date line or a heading", () => {
     for (const event of FASHION_EVENTS) {
-      expect(event.dateLine, event.name).not.toMatch(/[()[\]]/);
+      expect(dateLine(event, TODAY), event.name).not.toMatch(/[()[\]]/);
       expect(event.name, event.name).not.toMatch(/[()[\]]/);
     }
   });
@@ -98,7 +105,7 @@ describe("fashion events data", () => {
     }
     const kafart = FASHION_EVENTS.find((e) => e.name === "KAFART")!;
     expect(eventLinkName(kafart)).toBe(
-      "KAFART (Kaduna Fashion and Art Festival)",
+      "Kaduna Fashion and Art Festival (KAFART)",
     );
   });
 
@@ -135,7 +142,7 @@ describe("fashion events data", () => {
   });
 
   it("counts months from the current month and wraps", () => {
-    const months = (today: Date) =>
+    const months = (today: string) =>
       groupByMonth(FASHION_EVENTS, monthOf(today)).map((g) => g.month);
     expect(months(TODAY)).toEqual([12, 3, 4, 5, 6, 8, 9, 10, 11]);
     expect(collapsedGroups(groupByMonth(FASHION_EVENTS, START))).toHaveLength(
@@ -144,13 +151,11 @@ describe("fashion events data", () => {
     expect(
       collapsedGroups(groupByMonth(FASHION_EVENTS, START)).map((g) => g.month),
     ).toEqual([12, 3, 4, 5]);
-    expect(months(new Date(2026, 5, 15))).toEqual([
-      6, 8, 9, 10, 11, 12, 3, 4, 5,
-    ]);
+    expect(months("2026-06-15")).toEqual([6, 8, 9, 10, 11, 12, 3, 4, 5]);
     expect(
-      collapsedGroups(
-        groupByMonth(FASHION_EVENTS, monthOf(new Date(2026, 0, 10))),
-      ).map((g) => g.month),
+      collapsedGroups(groupByMonth(FASHION_EVENTS, monthOf("2026-01-10"))).map(
+        (g) => g.month,
+      ),
     ).toEqual([3, 4, 5, 6]);
   });
 
@@ -164,5 +169,116 @@ describe("fashion events data", () => {
       const order = group.events.map((e) => FASHION_EVENTS.indexOf(e));
       expect(order).toEqual([...order].sort((a, b) => a - b));
     }
+  });
+  it("stores structured editions and no stored date line", () => {
+    const iso = /^\d{4}-\d{2}(-\d{2})?$/;
+    for (const event of FASHION_EVENTS) {
+      expect("dateLine" in event, event.name).toBe(false);
+      for (const edition of [event.next, event.latest]) {
+        if (!edition) continue;
+        expect(edition.start, event.name).toMatch(iso);
+        expect(edition.end, event.name).toMatch(iso);
+        expect(edition.start.length, event.name).toBe(edition.end.length);
+        expect(edition.end >= edition.start, event.name).toBe(true);
+      }
+    }
+  });
+
+  it("drops Carnival Calabar and keeps Edo Carnival", () => {
+    const names = FASHION_EVENTS.map((e) => e.name);
+    expect(names).not.toContain("Carnival Calabar");
+    expect(names).toContain("Edo Carnival");
+  });
+});
+
+const find = (name: string): FashionEvent =>
+  FASHION_EVENTS.find((e) => e.name === name)!;
+
+describe("formatEdition", () => {
+  it("writes each range form", () => {
+    expect(formatEdition({ start: "2026-03-28", end: "2026-03-28" })).toBe(
+      "28 Mar 2026",
+    );
+    expect(formatEdition({ start: "2026-04-09", end: "2026-04-12" })).toBe(
+      "9 to 12 Apr 2026",
+    );
+    expect(formatEdition({ start: "2026-10-28", end: "2026-11-01" })).toBe(
+      "28 Oct to 1 Nov 2026",
+    );
+    expect(formatEdition({ start: "2026-12-28", end: "2027-01-02" })).toBe(
+      "28 Dec 2026 to 2 Jan 2027",
+    );
+    expect(formatEdition({ start: "2025-04", end: "2025-04" })).toBe(
+      "Apr 2025",
+    );
+    expect(formatEdition({ start: "2026-12", end: "2027-01" })).toBe(
+      "Dec 2026 to Jan 2027",
+    );
+  });
+});
+
+describe("dateLine", () => {
+  it("reads the three cases on 4 Dec 2026", () => {
+    expect(dateLine(find("Dakar Fashion Week"), TODAY)).toBe(
+      "On now 1 to 6 Dec 2026",
+    );
+    expect(dateLine(find("African Fashion Week Miami"), TODAY)).toBe(
+      "Next edition 6 Dec 2026",
+    );
+    expect(dateLine(find("Africa Fashion Week Nigeria"), TODAY)).toBe(
+      "Next edition 12 to 13 Dec 2026",
+    );
+    expect(dateLine(find("Edo Carnival"), TODAY)).toBe(
+      "Next edition 13 to 26 Dec 2026",
+    );
+    expect(dateLine(find("Lagos Fashion Week"), TODAY)).toBe(
+      "Latest edition 28 Oct to 1 Nov 2026",
+    );
+    expect(dateLine(find("Accra Fashion Week"), TODAY)).toBe(
+      "Latest edition 16 to 21 Dec 2025",
+    );
+    expect(dateLine(find("Uyo Fashion Week"), TODAY)).toBe(
+      "Latest edition May 2026",
+    );
+  });
+
+  it("flips from Next to On now to Latest as the dates cross", () => {
+    const dakar = find("Dakar Fashion Week");
+    expect(dateLine(dakar, "2026-11-30")).toBe("Next edition 1 to 6 Dec 2026");
+    expect(dateLine(dakar, "2026-12-01")).toBe("On now 1 to 6 Dec 2026");
+    expect(dateLine(dakar, "2026-12-06")).toBe("On now 1 to 6 Dec 2026");
+    expect(dateLine(dakar, "2026-12-07")).toBe(
+      "Latest edition 1 to 6 Dec 2026",
+    );
+  });
+
+  it("crosses a month-only edition at the end of its month", () => {
+    const uyo = find("Uyo Fashion Week");
+    expect(dateLine(uyo, "2026-04-30")).toBe("Next edition May 2026");
+    expect(dateLine(uyo, "2026-05-31")).toBe("On now May 2026");
+    expect(dateLine(uyo, "2026-06-01")).toBe("Latest edition May 2026");
+  });
+
+  it("prefers the current or upcoming edition over the latest", () => {
+    const sa = find("The Week of Fashion South Africa");
+    expect(dateLine(sa, TODAY)).toBe("Next edition 21 to 24 Apr 2027");
+    expect(dateLine(sa, "2027-04-22")).toBe("On now 21 to 24 Apr 2027");
+    expect(dateLine(sa, "2027-04-25")).toBe("Latest edition 21 to 24 Apr 2027");
+    expect(dateLine(sa, "2026-04-10")).toBe("On now Apr 2026");
+  });
+
+  it("falls back to the typical month when no edition is confirmed", () => {
+    expect(dateLine(find("MAFEST"), TODAY)).toBe("Typically September");
+    expect(dateLine(find("Coal City Fashion Experience"), TODAY)).toBe(
+      "Typically June",
+    );
+  });
+});
+
+describe("todayIso", () => {
+  it("reads the calendar date in Lagos", () => {
+    expect(todayIso(new Date("2026-12-04T12:00:00Z"))).toBe("2026-12-04");
+    expect(todayIso(new Date("2026-12-04T23:30:00Z"))).toBe("2026-12-05");
+    expect(todayIso(new Date("2026-12-04T22:59:00Z"))).toBe("2026-12-04");
   });
 });

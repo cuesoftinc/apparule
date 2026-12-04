@@ -10,6 +10,7 @@ import { ComparisonSection } from "@/components/home/ComparisonSection";
 import { DesignersSection } from "@/components/home/DesignersSection";
 import { DevelopersSection } from "@/components/home/DevelopersSection";
 import { FashionCalendar } from "@/components/home/FashionCalendar";
+import { todayIso } from "@/data/fashion-events";
 import { FaqSection } from "@/components/home/FaqSection";
 import { FeatureDeepDives } from "@/components/home/FeatureDeepDives";
 import { FinalCtaBand } from "@/components/home/FinalCtaBand";
@@ -42,6 +43,9 @@ export const metadata: Metadata = {
   },
 };
 
+// The calendar starts at the month of the request date, so the page renders per request.
+export const dynamic = "force-dynamic";
+
 export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col bg-bg text-text">
@@ -54,7 +58,7 @@ export default function HomePage() {
         <FeatureDeepDives />
         <SmplSection />
         <DesignersSection />
-        <FashionCalendar />
+        <FashionCalendar today={todayIso()} />
         <DevelopersSection />
         <SelfHostSection />
         <ComparisonSection />

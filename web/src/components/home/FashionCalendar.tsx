@@ -3,8 +3,9 @@
 // Fashion Weeks and Runways (Figma file A, section 266:2747 desktop and
 // 267:2920 phone): featured strip, month-by-month calendar, expand control.
 // Every row comes from data/fashion-events.ts; the section implies no
-// organiser relationship, links open the event's own page.
-import { useState, useSyncExternalStore } from "react";
+// organiser relationship, links open the event's own page. `today` comes from
+// the server render, so the first paint and hydration share one month order.
+import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -12,6 +13,7 @@ import {
   FASHION_EVENTS,
   MONTH_ABBREVIATIONS,
   collapsedGroups,
+  dateLine,
   eventLinkName,
   eventLocation,
   featuredEvents,
@@ -23,18 +25,6 @@ import {
 } from "@/data/fashion-events";
 
 const MONTHS_ID = "fashion-months";
-const noSubscription = () => () => {};
-const FIRST_RENDER_START: EventMonth = 1;
-
-// January until hydration, then the current month; a test can inject the date.
-function useStartMonth(today?: Date): EventMonth {
-  return useSyncExternalStore(
-    noSubscription,
-    () => monthOf(today ?? new Date()),
-    () => (today ? monthOf(today) : FIRST_RENDER_START),
-  );
-}
-
 function monthAnchor(month: EventMonth): string {
   return `fashion-month-${month}`;
 }
@@ -69,7 +59,13 @@ function OrganiserLink({
   );
 }
 
-function FeaturedCard({ event }: { event: FashionEvent }) {
+function FeaturedCard({
+  event,
+  today,
+}: {
+  event: FashionEvent;
+  today: string;
+}) {
   return (
     <li
       data-testid="featured-event"
@@ -87,7 +83,7 @@ function FeaturedCard({ event }: { event: FashionEvent }) {
           <p className="text-body font-semibold text-text-2">
             {eventLocation(event)}
           </p>
-          <p className="text-micro text-text-2">{event.dateLine}</p>
+          <p className="text-micro text-text-2">{dateLine(event, today)}</p>
         </div>
         <OrganiserLink event={event} className="text-body" />
       </div>
@@ -115,7 +111,7 @@ function AboutDates({ className }: { className: string }) {
   );
 }
 
-function EventRow({ event }: { event: FashionEvent }) {
+function EventRow({ event, today }: { event: FashionEvent; today: string }) {
   return (
     <li
       data-testid="calendar-event"
@@ -123,17 +119,17 @@ function EventRow({ event }: { event: FashionEvent }) {
     >
       <h5 className="text-body font-semibold text-text">{event.name}</h5>
       <p className="text-micro text-text-2">
-        {eventLocation(event)} · {event.dateLine}
+        {eventLocation(event)} · {dateLine(event, today)}
       </p>
       <OrganiserLink event={event} className="self-start text-micro" />
     </li>
   );
 }
 
-export function FashionCalendar({ today }: { today?: Date }) {
+export function FashionCalendar({ today }: { today: string }) {
   const [expanded, setExpanded] = useState(false);
   const [chosenMonth, setChosenMonth] = useState<EventMonth | null>(null);
-  const startMonth = useStartMonth(today);
+  const startMonth = monthOf(today);
   const allGroups = groupByMonth(FASHION_EVENTS, startMonth);
   const groups = expanded ? allGroups : collapsedGroups(allGroups);
   const activeMonth = chosenMonth ?? groups[0]?.month ?? null;
@@ -169,7 +165,7 @@ export function FashionCalendar({ today }: { today?: Date }) {
           className="-mx-6 flex snap-x gap-4 overflow-x-auto px-6 pb-2 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-4"
         >
           {featured.map((event) => (
-            <FeaturedCard key={event.name} event={event} />
+            <FeaturedCard key={event.name} event={event} today={today} />
           ))}
           <li className="hidden md:block">
             <AboutDates className="h-full" />
@@ -225,7 +221,7 @@ export function FashionCalendar({ today }: { today?: Date }) {
               </div>
               <ul className="grid flex-1 gap-1 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
                 {group.events.map((event) => (
-                  <EventRow key={event.name} event={event} />
+                  <EventRow key={event.name} event={event} today={today} />
                 ))}
               </ul>
             </li>

@@ -1,18 +1,21 @@
 // FashionCalendar — featured strip, month groups, expand control, organiser
 // links, and the no-relationship copy rule.
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import {
   FASHION_EVENTS,
   collapsedGroups,
+  dateLine,
   featuredEvents,
   groupByMonth,
   monthOf,
 } from "@/data/fashion-events";
 import { FashionCalendar } from "./FashionCalendar";
 
-const TODAY = new Date(2026, 11, 4);
+const TODAY = "2026-12-04";
 const START = monthOf(TODAY);
 const allGroups = groupByMonth(FASHION_EVENTS, START);
 const previewGroups = collapsedGroups(allGroups);
@@ -74,7 +77,7 @@ describe("FashionCalendar", () => {
     const names = () =>
       screen
         .getAllByTestId("month-group")
-        .map((g) => within(g).getByRole("heading").textContent);
+        .map((g) => within(g).getByRole("heading", { level: 4 }).textContent);
     expect(names()).toEqual(["December", "March", "April", "May"]);
     await user.click(screen.getByRole("button", { name: "Show All Events" }));
     expect(names()).toEqual([
@@ -91,11 +94,11 @@ describe("FashionCalendar", () => {
   });
 
   it("starts the calendar at the injected month", () => {
-    render(<FashionCalendar today={new Date(2026, 5, 15)} />);
+    render(<FashionCalendar today="2026-06-15" />);
     expect(
       screen
         .getAllByTestId("month-group")
-        .map((g) => within(g).getByRole("heading").textContent),
+        .map((g) => within(g).getByRole("heading", { level: 4 }).textContent),
     ).toEqual(["June", "August", "September", "October"]);
   });
 
@@ -165,11 +168,11 @@ describe("FashionCalendar", () => {
     await user.click(screen.getByRole("button", { name: "Show All Events" }));
     const text = container.textContent ?? "";
     for (const event of FASHION_EVENTS) {
-      expect(text, event.name).toContain(event.dateLine);
+      expect(text, event.name).toContain(dateLine(event, TODAY));
     }
     const lines = container.querySelectorAll("p");
     const dateLines = [...lines].filter((p) =>
-      /^(Next edition|Latest edition|Typically) /.test(
+      /^(On now|Next edition|Latest edition|Typically) /.test(
         (p.textContent ?? "").split(" · ").pop() ?? "",
       ),
     );
@@ -196,6 +199,27 @@ describe("FashionCalendar", () => {
     expect(
       screen.getAllByText("Typical Months, Latest Editions").length,
     ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("reads On now, Next edition, Latest edition and Typically from today", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FashionCalendar today={TODAY} />);
+    await user.click(screen.getByRole("button", { name: "Show All Events" }));
+    const text = container.textContent ?? "";
+    expect(text).toContain("On now 1 to 6 Dec 2026");
+    expect(text).toContain("Next edition 6 Dec 2026");
+    expect(text).toContain("Typically September");
+    expect(text).toContain("Typically June");
+    expect(text).toContain("Latest edition 28 Oct to 1 Nov 2026");
+    expect(text).not.toContain("Carnival Calabar");
+  });
+
+  it("flips Dakar to Latest the day after it ends", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FashionCalendar today="2026-12-07" />);
+    await user.click(screen.getByRole("button", { name: "Show All Events" }));
+    expect(container.textContent).toContain("Latest edition 1 to 6 Dec 2026");
+    expect(container.textContent).not.toContain("On now");
   });
 
   it("never implies a relationship with an organiser", async () => {
@@ -246,5 +270,50 @@ describe("FashionCalendar", () => {
       "true",
     );
     expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+});
+
+describe("FashionCalendar first render", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    document.body.innerHTML = "";
+  });
+
+  const months = (root: ParentNode) =>
+    [...root.querySelectorAll('[data-testid="month-group"] h4')].map(
+      (h) => h.textContent,
+    );
+
+  it("renders the server month order from the prop, whatever the client clock says", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 5, 15));
+    render(<FashionCalendar today={TODAY} />);
+    expect(
+      screen
+        .getAllByTestId("month-group")
+        .map((g) => within(g).getByRole("heading", { level: 4 }).textContent),
+    ).toEqual(["December", "March", "April", "May"]);
+  });
+
+  it("hydrates the server markup with no mismatch and no month jump", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 5, 15));
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const view = renderToString(<FashionCalendar today={TODAY} />);
+    const container = document.createElement("div");
+    container.innerHTML = view;
+    document.body.append(container);
+    const serverMonths = months(container);
+    const serverText = container.textContent;
+    expect(serverMonths).toEqual(["December", "March", "April", "May"]);
+
+    await act(async () => {
+      hydrateRoot(container, <FashionCalendar today={TODAY} />);
+    });
+
+    expect(months(container)).toEqual(serverMonths);
+    expect(container.textContent).toBe(serverText);
+    expect(errors).not.toHaveBeenCalled();
   });
 });
