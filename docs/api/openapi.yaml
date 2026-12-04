@@ -91,7 +91,7 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, code, binding], properties: { email: { type: string, format: email }, code: { type: string, pattern: "^[0-9]{6}$" }, binding: { type: string, pattern: "^[A-Za-z0-9_-]{43}$", description: "the binding sent with the request for the code; any other binding is code_invalid" } } } } } }
       responses:
         "200": { description: Session, content: { application/json: { schema: { type: object, properties: { access_token: { type: string }, expires_in: { type: integer } } } } } }
-        "401": { description: "code_invalid (wrong, expired, used, or sent with another binding; a wrong guess with the right binding counts against the code)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { description: "code_invalid (wrong, expired, used, or sent with another binding; a wrong guess with the right binding counts against the code; a live code asked with another binding counts for nothing)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "400": { description: invalid_body, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "403": { description: "account_disabled | csrf_rejected", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "rate_limited: this source sent too many wrong codes this hour, or the service took too many verify calls (right or wrong) this hour; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
