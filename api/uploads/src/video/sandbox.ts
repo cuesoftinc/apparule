@@ -1,11 +1,15 @@
 /**
  * ffmpeg runs inside bubblewrap: no network, a read-only view of only the
  * system libraries and binaries it needs (no /etc beyond the loader cache and
- * library alternatives, no /home, /var, the service's code or its credentials), and write access to nothing but its own temporary
+ * library alternatives, no /home, /var, no /proc, the service's code or its
+ * credentials), and write access to nothing but its own temporary
  * directory. A crafted clip that gets past the demuxer checks still has no
- * network to reach and no secret to read. Needs user namespaces (Cloud Run
- * second generation, or a container with them enabled); where bubblewrap
- * cannot start, the run fails and the clip is refused: it never runs bare.
+ * network to reach and no secret to read. Needs user namespaces and the five
+ * calls the seccomp profile in deploy/helm/files/seccomp adds (clone, unshare,
+ * mount, pivot_root, umount2); where bubblewrap cannot start, the run fails and
+ * the clip is refused: it never runs bare. No procfs is mounted inside: a new
+ * one cannot be mounted while the container's own /proc is masked, and ffmpeg
+ * does not need one, so the container keeps its masked paths.
  * Inside it ffmpeg runs under prlimit: no more address space or CPU time than
  * the job is given, so a clip that asks for more is killed, not the service.
  */
@@ -71,8 +75,6 @@ export const sandboxed = (
       "/etc/alternatives",
       "/etc/alternatives",
       ...(outside ? ["--ro-bind", binDir, binDir] : []),
-      "--proc",
-      "/proc",
       "--dev",
       "/dev",
       "--bind",

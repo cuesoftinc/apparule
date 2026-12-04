@@ -39,6 +39,9 @@ jobs:
               - '.github/workflows/build-and-test.yml'
             video_sandbox:
               - 'api/uploads/**'
+              - 'deploy/helm/**'
+              - 'docker-compose.yml'
+              - 'scripts/seccomp-profile.py'
               - 'Makefile'
               - '.github/workflows/build-and-test.yml'
 
@@ -128,8 +131,31 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: The seccomp profile is the pinned Docker default plus the five calls
+        run: make check-seccomp-profile
+
+      - name: The chart refuses the sandbox without user namespaces
+        run: make check-helm
+
+      # Ubuntu 24.04 runners restrict unprivileged user namespaces through
+      # AppArmor (kernel.apparmor_restrict_unprivileged_userns); this is the
+      # documented switch. If namespaces still cannot be made the job fails
+      # here with the reason, it never skips the sandbox check.
+      - name: Allow unprivileged user namespaces
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          if ! unshare --user --map-root-user true; then
+            echo "::error::This runner cannot create user namespaces, so the video sandbox cannot be checked"
+            exit 1
+          fi
+
+      # Docker's default AppArmor profile denies the mounts bubblewrap makes,
+      # so the container runs without it (SANDBOX_APPARMOR); its seccomp
+      # profile, dropped capabilities and masked paths are the ones shipped.
       - name: Build the image and run the sandbox checks in it
-        run: make check-video-sandbox
+        run: make check-video-sandbox SANDBOX_APPARMOR=unconfined
 
   segmentation:
     name: api/segmentation · lint + test

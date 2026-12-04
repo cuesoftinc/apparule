@@ -69,19 +69,29 @@ services:
     image: cuesoft/apparule-api-uploads:latest
     port: 8082
     runAsUser: 1000 # node user in the image
-    # bubblewrap (the video sandbox) needs user namespaces: an unconfined
-    # seccomp profile and an unmasked /proc, which Kubernetes allows only in a
-    # user namespace of its own (hostUsers: false, Kubernetes 1.30 or later).
-    # Without them every video re-encode answers 503 (see make check-video-sandbox).
+    # The video sandbox (bubblewrap, api/uploads/src/video/sandbox.ts) needs
+    # user namespaces. The pod gets one of its own (hostUsers: false,
+    # Kubernetes 1.30 or later) and the chart refuses to render without it; the
+    # container runs under a Localhost seccomp profile that is Docker's default
+    # plus clone, unshare, mount, pivot_root and umount2 (the five bubblewrap
+    # needs), with every capability dropped, no privilege gain and the masked
+    # system paths left as they are. See `seccomp` below for how the profile
+    # reaches the nodes. Without it every video re-encode answers 503.
+    needsUserNamespaces: true
     hostUsers: false
     containerSecurityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
       seccompProfile:
-        type: Unconfined
-      procMount: Unmasked
+        type: Localhost
+        localhostProfile: apparule/uploads-bwrap.json # under the kubelet's seccomp directory
     healthPath: /health
     readyPath: /ready
     env:
       MODERATION_URL: http://moderation:8084
+      # Longer than the gate's CLASSIFY_QUEUE_SECONDS plus REQUEST_DEADLINE_SECONDS (8 + 90 s) so a long clip is never cut off.
+      MODERATION_VIDEO_TIMEOUT_MS: "105000"
       STORAGE_DRIVER: s3
       STORAGE_BUCKET: apparule
       STORAGE_PREFIX: apparule/selfhost
@@ -139,6 +149,22 @@ services:
       PORT: "3000"
       API_URL: http://common:8080
       UPLOADS_URL: http://uploads:8082
+
+# How the uploads pod's Localhost seccomp profile
+# (files/seccomp/apparule-uploads-bwrap.json) reaches the nodes. The kubelet
+# reads it from <kubelet root>/seccomp (/var/lib/kubelet/seccomp by default)
+# and a pod whose profile is missing does not start. Either place the file at
+# <seccomp directory>/apparule/uploads-bwrap.json on every node that can run
+# uploads yourself (a node image, a bootstrap script, or the Security Profiles
+# Operator), or set `install: true` to have the chart copy it there with a
+# DaemonSet. The installer writes to the node's disk as root: allow it in the
+# namespace's Pod Security level (privileged, because of the hostPath) or
+# deliver the file another way.
+seccomp:
+  install: false
+  hostDir: /var/lib/kubelet/seccomp
+  nodeSelector: {}
+  tolerations: []
 
 # Sweeps (§6.7), run as CronJobs from the common image.
 jobs:

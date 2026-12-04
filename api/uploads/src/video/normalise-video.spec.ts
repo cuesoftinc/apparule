@@ -282,6 +282,8 @@ describe("normaliseVideo", () => {
           ]),
         );
         expect(args.join(" ")).toContain("--ro-bind /usr /usr");
+        // No procfs: a new one cannot be mounted under the container's masked /proc, and ffmpeg does not need one.
+        expect(args).not.toContain("--proc");
         // The only writable mount is the job's own directory, and it is where ffmpeg starts.
         const writable = args.flatMap((a, i) =>
           a === "--bind" ? [args.slice(i + 1, i + 3)] : [],

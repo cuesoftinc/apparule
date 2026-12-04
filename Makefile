@@ -7,7 +7,7 @@ KEY_ID ?= $(shell date +%Y-%m)
 JOB    ?= captures
 .PHONY: help up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model run-segmentation run-commerce run-web run-mobile \
-        test-common-short verify verify-common verify-uploads check-video-sandbox verify-moderation verify-segmentation verify-commerce verify-web
+        test-common-short verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-web
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -96,10 +96,27 @@ test-common-short: ## Run only api/common's unit tests
 verify-uploads: ## Test, lint and typecheck api/uploads
 	cd api/uploads && npm test && npm run lint && npm run typecheck
 
-# bubblewrap needs the kernel's user namespaces: Docker's default seccomp profile and masked /proc stop it, so the check relaxes both (the same is needed wherever the image runs).
-check-video-sandbox: ## Build the api/uploads image and run a real sandboxed video re-encode and the confinement checks in it
-	docker build --target runner -f api/uploads/Dockerfile -t apparule-uploads-sandbox-check .
-	docker run --rm --security-opt seccomp=unconfined --security-opt systempaths=unconfined -v "$(CURDIR)/api/uploads/scripts:/check:ro" apparule-uploads-sandbox-check node /check/video-sandbox-check.mjs
+# The video sandbox (bubblewrap) runs in a container that has Docker's default seccomp profile plus five calls, all capabilities dropped,
+# no privilege gain and its system paths masked. On a Linux host with AppArmor, Docker's default AppArmor profile also denies the
+# mounts bubblewrap makes: pass SANDBOX_APPARMOR=unconfined there (CI does).
+SANDBOX_PROFILE  := deploy/helm/files/seccomp/apparule-uploads-bwrap.json
+SANDBOX_APPARMOR ?= docker-default
+SANDBOX_IMAGE    := apparule-uploads-sandbox-check
+SANDBOX_RUN      := docker run --rm --cap-drop ALL --security-opt no-new-privileges --security-opt apparmor=$(SANDBOX_APPARMOR) -v "$(CURDIR)/api/uploads/scripts:/check:ro"
+
+check-video-sandbox: ## Build the api/uploads image; run a real sandboxed re-encode and the confinement checks under the custom seccomp profile, and show Docker's default profile fails closed
+	docker build --target runner -f api/uploads/Dockerfile -t $(SANDBOX_IMAGE) .
+	$(SANDBOX_RUN) --security-opt seccomp=$(SANDBOX_PROFILE) $(SANDBOX_IMAGE) node /check/video-sandbox-check.mjs
+	$(SANDBOX_RUN) $(SANDBOX_IMAGE) node /check/video-sandbox-check.mjs --expect-unavailable
+
+seccomp-profile: ## Rebuild the uploads seccomp profile from the pinned Docker default profile
+	python3 scripts/seccomp-profile.py write $(SANDBOX_PROFILE)
+
+check-seccomp-profile: ## Fail unless the committed uploads seccomp profile is the pinned Docker default plus the five calls
+	python3 scripts/seccomp-profile.py check $(SANDBOX_PROFILE)
+
+check-helm: ## Render the chart and prove it refuses to render the uploads sandbox without user namespaces
+	sh deploy/helm/check.sh
 
 run-moderation-model: api/moderation/.env ## Run api/moderation natively with the real fashion classifier (downloads about 2 GB of weights on first start)
 	cd api/moderation && pip install -r requirements-dev.txt -r requirements-model.txt && CLASSIFIER=classifier.siglip:create TEST_MODE=false uvicorn app.main:app --port 8084

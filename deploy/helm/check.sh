@@ -1,0 +1,56 @@
+#!/bin/sh
+# Renders the chart and proves the uploads sandbox guards: the pod renders only
+# with its own user namespace, the Localhost seccomp profile, no privilege gain
+# and every capability dropped; anything looser is refused. Run: make check-helm
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+passed=0
+failed=0
+
+ok() { passed=$((passed + 1)); echo "ok   $1"; }
+bad() { failed=$((failed + 1)); echo "FAIL $1"; }
+
+renders() { # name, args...
+  name=$1; shift
+  if helm template apparule "$here" "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name"; helm template apparule "$here" "$@" 2>&1 | tail -3; fi
+}
+refuses() { # name, expected message, args...
+  name=$1; want=$2; shift 2
+  out=$(helm template apparule "$here" "$@" 2>&1)
+  case $? in 0) bad "$name (rendered)" ;; *) case $out in *"$want"*) ok "$name" ;; *) bad "$name (wrong error: $out)" ;; esac ;; esac
+}
+
+renders "the chart renders" 
+helm lint "$here" >/dev/null 2>&1 && ok "helm lint" || bad "helm lint"
+
+pod=$(helm template apparule "$here" -s templates/deployment.yaml 2>&1)
+has() { # name, text
+  case $pod in *"$2"*) ok "$1" ;; *) bad "$1" ;; esac
+}
+lacks() {
+  case $pod in *"$2"*) bad "$1" ;; *) ok "$1" ;; esac
+}
+has "uploads gets its own user namespace" "hostUsers: false"
+has "uploads runs under the Localhost seccomp profile" "type: Localhost"
+has "the profile is the one the chart documents" "localhostProfile: apparule/uploads-bwrap.json"
+has "privilege gain is off" "allowPrivilegeEscalation: false"
+has "every capability is dropped" "- ALL"
+lacks "no Unconfined profile" "Unconfined"
+lacks "no Unmasked /proc" "Unmasked"
+
+refuses "refused without user namespaces (hostUsers true)" "needs user namespaces" --set services.uploads.hostUsers=true
+refuses "refused without user namespaces (hostUsers unset)" "needs user namespaces" --set services.uploads.hostUsers=null
+refuses "refused when privilege gain is allowed" "allowPrivilegeEscalation: false" --set services.uploads.containerSecurityContext.allowPrivilegeEscalation=true
+refuses "refused when capabilities are kept" "capabilities.drop" --set services.uploads.containerSecurityContext.capabilities=null
+refuses "refused with an Unconfined seccomp profile" "not allowed" --set services.uploads.containerSecurityContext.seccompProfile.type=Unconfined
+refuses "refused with an Unmasked /proc" "not allowed" --set services.uploads.containerSecurityContext.procMount=Unmasked
+
+installer=$(helm template apparule "$here" -s templates/seccomp-profile.yaml --set seccomp.install=true 2>&1)
+case $installer in *"kind: DaemonSet"*"hostPath"*) ok "the installer renders when asked" ;; *) bad "the installer renders when asked" ;; esac
+case $installer in *"pivot_root"*) ok "the installer carries the profile" ;; *) bad "the installer carries the profile" ;; esac
+quiet=$(helm template apparule "$here" -s templates/seccomp-profile.yaml 2>&1)
+case $quiet in *"could not find template"*|"") ok "no installer by default" ;; *) bad "no installer by default" ;; esac
+
+echo "helm checks: $passed passed, $failed failed"
+[ "$((passed + failed))" -gt 0 ] || exit 1
+[ "$failed" -eq 0 ] || exit 3

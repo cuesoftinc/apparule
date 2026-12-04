@@ -64,6 +64,37 @@ const refusal = async (promise) =>
   );
 
 try {
+  // With --expect-unavailable the container has NOT been given what bubblewrap needs
+  // (Docker's default seccomp profile): the sandbox must fail closed, never run bare.
+  if (process.argv.includes("--expect-unavailable")) {
+    const closed = await refusal(normaliseVideo(mp4));
+    check(
+      "without the namespaces the clip is refused with 503, never run bare",
+      closed?.status === 503 && closed.code === "service_unavailable",
+      JSON.stringify(closed),
+    );
+    say(
+      failures === 0
+        ? "video sandbox: fails closed"
+        : `video sandbox: ${failures} check(s) failed`,
+    );
+    process.exit(failures === 0 ? 0 : 1);
+  }
+
+  // 0. The container itself: no capabilities, no privilege gain, a seccomp filter, system paths still masked.
+  const status = readFileSync("/proc/self/status", "utf8");
+  const mounts = readFileSync("/proc/self/mountinfo", "utf8");
+  check("the container holds no capabilities", /^CapEff:\s*0+$/m.test(status));
+  check(
+    "the container cannot gain privileges",
+    /^NoNewPrivs:\s*1$/m.test(status),
+  );
+  check("a seccomp filter is on", /^Seccomp:\s*2$/m.test(status));
+  check(
+    "system paths stay masked",
+    / \/proc\/kcore /.test(mounts) && / \/proc\/sys /.test(mounts),
+  );
+
   // 1. Real normalisation, under the sandbox, of both containers.
   for (const [name, clip] of [
     ["MP4", mp4],
@@ -140,36 +171,33 @@ try {
   );
   const write = inside("/usr/bin/touch", ["/usr/escape"]);
   check("the system is read-only", write.status !== 0, write.stderr.trim());
-  // A new network namespace still lists the kernel's unconfigured tunnel
-  // devices; no real interface may be there and a connection must fail.
-  const net = inside("/usr/bin/cat", ["/proc/net/dev"]);
-  const interfaces = net.stdout
-    .split("\n")
-    .slice(2)
-    .map((l) => l.split(":")[0].trim())
-    .filter(Boolean);
+  // No procfs is mounted: the container's /proc stays masked and ffmpeg does not need one.
+  const proc = inside("/usr/bin/ls", ["/proc"]);
+  check("there is no /proc", proc.status !== 0, proc.stderr.trim());
+  // No interface but a loopback in a new network namespace, so a connection must fail.
   const reach = inside("/usr/bin/bash", ["-c", "exec 3<>/dev/tcp/1.1.1.1/80"]);
   check(
     "there is no network",
-    net.status === 0 &&
-      !interfaces.some((i) => /^(eth|en|wl|ww|veth)/.test(i)) &&
-      reach.status !== 0 &&
-      /unreachable|No route/i.test(reach.stderr),
-    `${interfaces.join(",")}; connect exit ${reach.status}: ${reach.stderr.trim()}`,
+    reach.status !== 0 && /unreachable|No route/i.test(reach.stderr),
+    `connect exit ${reach.status}: ${reach.stderr.trim()}`,
   );
-  const limits = inside("/usr/bin/cat", ["/proc/self/limits"]);
+  // prlimit lists its own limits, which are the ones it set for the program it runs.
+  const limits = inside("/usr/bin/prlimit", [
+    "--noheadings",
+    "--output=RESOURCE,SOFT,HARD",
+  ]);
   check(
     "memory and CPU time are capped",
     new RegExp(
-      `Max address space\\s+${DEFAULT_VIDEO_LIMITS.caps.memoryBytes}\\s+${DEFAULT_VIDEO_LIMITS.caps.memoryBytes}`,
+      `AS\\s+${DEFAULT_VIDEO_LIMITS.caps.memoryBytes}\\s+${DEFAULT_VIDEO_LIMITS.caps.memoryBytes}`,
     ).test(limits.stdout) &&
       new RegExp(
-        `Max cpu time\\s+${DEFAULT_VIDEO_LIMITS.caps.cpuSeconds}\\s+${DEFAULT_VIDEO_LIMITS.caps.cpuSeconds}`,
+        `CPU\\s+${DEFAULT_VIDEO_LIMITS.caps.cpuSeconds}\\s+${DEFAULT_VIDEO_LIMITS.caps.cpuSeconds}`,
       ).test(limits.stdout),
     limits.stdout
       .split("\n")
-      .filter((l) => /address space|cpu time/.test(l))
-      .join(" | "),
+      .filter((l) => /^(AS|CPU)\s/.test(l))
+      .join(" | ") || limits.stderr.trim(),
   );
 } finally {
   rmSync(work, { recursive: true, force: true });
