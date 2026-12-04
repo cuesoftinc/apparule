@@ -32,7 +32,8 @@ An auction is revisited when a placement shows 20 or more concurrent campaigns i
 | --- | --- | --- | --- | --- |
 | Feed | 2,500 | 2.00 | 1.60 | 1.90 |
 | Story | 3,000 | 2.40 | 1.90 | 2.30 |
-| Minimum budget (5,000 impressions at the dearer chosen placement) | 15,000 | 12.00 | 9.50 | 11.50 |
+| Minimum budget, feed only (5,000 impressions) | 12,500 | 10.00 | 8.00 | 9.50 |
+| Minimum budget, story, or feed and story (the dearer placement) | 15,000 | 12.00 | 9.50 | 11.50 |
 
 - Any other currency (C37) is derived from the daily exchange rate and rounded up to the currency's smallest unit; the rate card stores a row per currency with `region_tier: all` (the column is there for a later regional price).
 - A campaign runs 1 to 30 days; `starts_at` is at least one hour after submit. `daily_cap_minor` is optional and never above the budget.
