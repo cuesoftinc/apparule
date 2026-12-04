@@ -21,6 +21,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
+	"github.com/cuesoftinc/apparule/api/common/internal/proof"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 )
 
@@ -82,6 +83,7 @@ type AuthHandler struct {
 	store  ratelimit.SSOStore
 	google GoogleClient
 	apple  AppleClient
+	proof  *proof.Verifier
 }
 
 func NewAuthHandler(cfg *config.Config, svc AuthService, store ratelimit.SSOStore, google GoogleClient) *AuthHandler {

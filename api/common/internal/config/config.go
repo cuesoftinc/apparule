@@ -32,6 +32,7 @@ type Config struct {
 	// AppReturnURLs are the exact mobile return URLs sign-in may hand back to.
 	AppReturnURLs []string
 	Auth          Auth
+	HumanProof    HumanProof
 	Mail          Mail
 
 	Ticket Ticket
@@ -328,6 +329,8 @@ func Load() (*Config, error) {
 		EmailVerifyGlobalHour:     atoi(os.Getenv("EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT"), 30000),
 		ClientAddressSecret:       strings.TrimSpace(os.Getenv("CLIENT_ADDRESS_SECRET")),
 	}
+	cfg.HumanProof = loadHumanProof(cfg.WebURL)
+	cfg.HumanProof.settle(cfg.OnCloudRun)
 	cfg.Mail = Mail{
 		BrevoAPIKey:    strings.TrimSpace(os.Getenv("BREVO_API_KEY")),
 		BrevoFromEmail: strings.TrimSpace(os.Getenv("BREVO_FROM_EMAIL")),
@@ -430,6 +433,7 @@ func (c *Config) RequireAuth() error {
 	if c.Mail.BrevoAPIKey != "" && c.Mail.BrevoFromEmail == "" {
 		missing = append(missing, "BREVO_FROM_EMAIL (needed with BREVO_API_KEY)")
 	}
+	missing = append(missing, c.HumanProof.validate(c.OnCloudRun)...)
 	if len(missing) > 0 {
 		return fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))
 	}
@@ -520,7 +524,7 @@ func (c *Config) AuthWarnings() []string {
 		out = append(out, "TRUSTED_PROXY_HOPS is not set, so it is 0 and the peer address is the caller: behind a proxy or ingress "+
 			"every caller shares one source (one limit for all of them); set it to the number of proxies in front, or to 0 to say there are none")
 	}
-	return out
+	return append(out, c.HumanProof.warnings()...)
 }
 
 func trustedProxyHopsSet() bool {

@@ -18,11 +18,16 @@ import (
 // verifyWindow is the span the verify call limits count over.
 const verifyWindow = time.Hour
 
+// maxEmailBody bounds a sign-in body; an iPhone's first code request carries a
+// base64 App Attest attestation of about 8 KB.
+const maxEmailBody = 16 << 10
+
 // Binding is a secret the client makes for the code it asks for and sends again
 // to use it: nobody else can try that code.
 type emailCodeRequest struct {
-	Email   string `json:"email"`
-	Binding string `json:"binding"`
+	Email   string      `json:"email"`
+	Binding string      `json:"binding"`
+	Proof   *humanProof `json:"proof"`
 }
 
 type emailVerifyRequest struct {
@@ -43,7 +48,7 @@ func (h *AuthHandler) readJSONBody(w http.ResponseWriter, r *http.Request, dst a
 		writeError(w, http.StatusForbidden, "csrf_rejected", "The sign-in request is not allowed.", nil)
 		return false
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxEmailBody))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_body", descInvalidRequest, nil)
 		return false
@@ -62,10 +67,15 @@ func (h *AuthHandler) readJSONBody(w http.ResponseWriter, r *http.Request, dst a
 }
 
 // EmailCodeRequest sends a one-time sign-in code: POST /api/v1/auth/email/code
-// with {email, binding}. It answers 202 whether or not the address has an account.
+// with {email, binding, proof}. The proof is checked first, as the platform's
+// mode says (flows/auth.md). It answers 202 whether or not the address has an
+// account.
 func (h *AuthHandler) EmailCodeRequest(w http.ResponseWriter, r *http.Request) {
 	var req emailCodeRequest
 	if !h.readJSONBody(w, r, &req) {
+		return
+	}
+	if !h.checkProof(w, r, req.Proof, req.Binding) {
 		return
 	}
 	if err := h.svc.RequestEmailCode(r.Context(), req.Email, req.Binding, h.sourceHash(r)); err != nil {
