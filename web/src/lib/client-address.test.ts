@@ -1,8 +1,9 @@
 // @vitest-environment node
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   callerAddress,
+  checkSigningWithCommon,
   clientAddressHeader,
   signClientAddress,
 } from "./client-address";
@@ -37,6 +38,64 @@ describe("client address for api/common", () => {
     expect(clientAddressHeader("203.0.113.7", 0, SECRET)).toBeNull();
     expect(clientAddressHeader("203.0.113.7", 1, SECRET)).toMatch(
       /^203\.0\.113\.7;\d+;[0-9a-f]{64}$/,
+    );
+  });
+});
+
+describe("start-up check with common", () => {
+  const reply = (status: number, body: unknown) =>
+    new Response(typeof body === "string" ? body : JSON.stringify(body), {
+      status,
+    });
+  const check = (
+    fetchImpl: typeof fetch,
+    apiUrl: string | undefined = "http://c",
+  ) => checkSigningWithCommon(apiUrl, SECRET, { fetchImpl, gapMs: 0 });
+
+  it("reads common's answer", async () => {
+    expect(await check(async () => reply(200, { verified: true }))).toBe(
+      "verified",
+    );
+    expect(await check(async () => reply(200, { verified: false }))).toBe(
+      "rejected",
+    );
+  });
+
+  it("is unknown when common cannot say", async () => {
+    expect(await check(async () => reply(404, {}))).toBe("unknown");
+    expect(await check(async () => reply(500, {}))).toBe("unknown");
+    expect(await check(async () => reply(200, "not json"))).toBe("unknown");
+    expect(await check(async () => reply(200, { verified: "yes" }))).toBe(
+      "unknown",
+    );
+    expect(
+      await check(async () => {
+        throw new Error("connect ECONNREFUSED");
+      }),
+    ).toBe("unknown");
+    expect(await check(async () => reply(200, {}), undefined)).toBe("unknown");
+  });
+
+  it("asks again before giving up, and takes a later answer", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("starting"))
+      .mockResolvedValueOnce(reply(200, { verified: false }));
+    expect(await check(fetchImpl)).toBe("rejected");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("signs the probe with the secret and a documentation address", async () => {
+    const fetchImpl = vi.fn(async () => reply(200, { verified: true }));
+    await check(fetchImpl as unknown as typeof fetch);
+    const init = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    const value = (init[1].headers as Record<string, string>)[
+      "x-apparule-client"
+    ];
+    const [ip, seconds] = value.split(";");
+    expect(ip).toBe("192.0.2.1");
+    expect(value).toBe(
+      signClientAddress(SECRET, ip, new Date(Number(seconds) * 1000)),
     );
   });
 });
