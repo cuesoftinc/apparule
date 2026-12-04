@@ -8,12 +8,15 @@ and tools, no service: nothing here is deployed.
 | --- | --- |
 | `tryon/measure.py` | Reads every vault measure back from a body mesh, tape style: a girth is the convex-hull perimeter of a horizontal section, a length is a drop from the high point of the shoulder. |
 | `tryon/draft.py` | Garment drafts from the measures alone: fitted mermaid dress (women), long kaftan and straight trousers (men). A draft is a list of knots (girth or ease at a drop). |
-| `tryon/loft.py`, `garment.py`, `mesh.py` | Lofts each draft over the body as a closed-ring shell, adds folds where the fabric is longer than the silhouette (mermaid flare), lifts every vertex at least 0.4 cm off the skin by exact signed distance (`clearance.py`), builds the triangle mesh. The drape is approximated from the draft, not simulated. |
+| `tryon/loft.py`, `garment.py`, `mesh.py` | Lofts each draft over the body as a closed-ring shell, adds folds where the fabric is longer than the silhouette (mermaid flare), lifts every vertex at least 0.4 cm off the skin by exact signed distance (`clearance.py`), builds the triangle mesh. The draft's shape is approximate; `tools/drape.py` settles it under gravity. |
 | `tryon/pattern.py` | Flattens the same shell into 2D pieces with seam allowance (1.5 cm sides and top, 4 cm hem), notches, grain line, fabric length, as an SVG sheet. |
 | `tryon/clearance.py` | Exact signed distance from cloth to skin (closest point on every triangle, angle-weighted pseudonormal sign), the clearance read over vertices and face interiors, and the exposure test that finds skin nothing covers. |
 | `tryon/fit.py` | Fit read-out per zone: ease in cm (garment girth minus body girth at that height), the smallest clearance, a label, plus a length check. A zone the cloth does not reach reads `not covered`. |
 | `tryon/materials.py`, `export.py` | Procedural Ankara print and tonal damask over CC0 ambientCG weave maps, PBR with cloth sheen; body and garments as one `.glb`. |
 | `tools/render_review.py`, `render_all.py` | Blender Cycles review renders (front, side, back). |
+| `tools/persona.py`, `photoreal.py` | Six review people: the try-on Anny phenotype with the 3D body exporter's (`api/segmentation/body3d`, or `TRYON_BODY3D`) face, melanin skin, strand hair and eyes, posed like the try-on body, plus their outfit as a `.glb` with the print laid out edge to edge across the seams. |
+| `tools/drape.py` | Blender cloth: trousers settle first, then the kaftan over them; pinned at the waist, yoke and sleeve roots, body and floor as colliders, one fabric preset per garment; writes the settled vertices. |
+| `tools/render_look.py` | Cycles portrait of a person in their draped garments: skin, hair, eyes, cloth sheen, 85 mm, AgX, denoised, CC0 studio HDRI. |
 
 ## Run
 
@@ -24,6 +27,9 @@ make bodies        # six Anny bodies (needs requirements-anny.txt)
 make review        # .glb, SVG pattern sheets and JSON fit read-outs for every outfit
 make render        # Blender renders (needs bpy)
 make test-anny     # the same checks on real Anny bodies
+make looks         # photoreal people (needs the body3d package, anny, torch)
+make drape         # cloth simulation of each person's garments (needs bpy)
+make look          # Cycles front, side and back of each draped person
 ```
 
 `make fit-table` turns the JSON read-outs into one page.
