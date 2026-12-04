@@ -56,6 +56,65 @@ describe("/api/v1 proxy (system-design.md §7.1)", () => {
     expect(response.headers.get("set-cookie")).toBe("x=1");
   });
 
+  it("tells common the caller's address, signed, and never takes one from the browser", async () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+    vi.stubEnv("CLIENT_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
+    try {
+      await POST(
+        new Request("http://web.local/api/v1/auth/email/code", {
+          method: "POST",
+          headers: {
+            "X-Forwarded-For": "198.51.100.9, 203.0.113.7",
+            "X-Apparule-Client": "198.51.100.200;1;forged",
+          },
+          body: "{}",
+        }),
+        params(["auth", "email", "code"]),
+      );
+      const sent = calls[0].init.headers as Headers;
+      expect(sent.get("x-apparule-client")).toMatch(
+        /^203\.0\.113\.7;\d+;[0-9a-f]{64}$/,
+      );
+      expect(sent.get("x-forwarded-for")).toBe("198.51.100.9, 203.0.113.7");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("forwards no address when none is configured, and none to uploads", async () => {
+    await POST(
+      new Request("http://web.local/api/v1/auth/email/code", {
+        method: "POST",
+        headers: {
+          "X-Forwarded-For": "203.0.113.7",
+          "X-Apparule-Client": "198.51.100.200;1;forged",
+        },
+        body: "{}",
+      }),
+      params(["auth", "email", "code"]),
+    );
+    expect((calls[0].init.headers as Headers).has("x-apparule-client")).toBe(
+      false,
+    );
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+    vi.stubEnv("CLIENT_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
+    try {
+      await POST(
+        new Request("http://web.local/api/v1/uploads", {
+          method: "POST",
+          headers: { "X-Forwarded-For": "203.0.113.7" },
+          body: "f",
+        }),
+        params(["uploads"]),
+      );
+      expect((calls[1].init.headers as Headers).has("x-apparule-client")).toBe(
+        false,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("answers 502 without calling out when production has no API URL", async () => {
     delete process.env.API_URL;
     vi.stubEnv("NODE_ENV", "production");

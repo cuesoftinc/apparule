@@ -32,4 +32,13 @@ const localDefault = (url: string) =>
 export const serverEnv = () => ({
   apiUrl: process.env.API_URL ?? localDefault("http://localhost:8080"),
   uploadsUrl: process.env.UPLOADS_URL ?? localDefault("http://localhost:8082"),
+  /**
+   * How many proxies sit in front of this server, so the caller's address is
+   * read that many entries from the right of X-Forwarded-For. 0 (unset) reads
+   * none and the proxy forwards no address.
+   */
+  trustedProxyHops:
+    Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "", 10) || 0,
+  /** Shared with api/common (CLIENT_ADDRESS_SECRET): signs the address forwarded. */
+  clientAddressSecret: process.env.CLIENT_ADDRESS_SECRET?.trim() ?? "",
 });
