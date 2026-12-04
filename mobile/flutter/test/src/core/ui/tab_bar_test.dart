@@ -12,13 +12,13 @@ void main() {
         Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: <Widget>[
-            AppTabBar(active: AppTab.home, onSelect: selected.add),
+            AppTabBar(active: AppTab.feed, onSelect: selected.add),
           ],
         ),
       );
 
       for (final tab in AppTab.values) {
-        await tester.tap(find.bySemanticsLabel(tab.semanticLabel));
+        await tester.tap(find.bySemanticsLabel(tab.label));
         await tester.pump();
       }
 
@@ -30,11 +30,7 @@ void main() {
         Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: <Widget>[
-            AppTabBar(
-              active: AppTab.home,
-              ordersBadge: 3,
-              onSelect: (_) {},
-            ),
+            AppTabBar(active: AppTab.feed, ordersBadge: 3, onSelect: (_) {}),
           ],
         ),
       );
@@ -46,9 +42,7 @@ void main() {
       await tester.pumpApp(
         Column(
           mainAxisAlignment: MainAxisAlignment.end,
-          children: <Widget>[
-            AppTabBar(active: AppTab.home, onSelect: (_) {}),
-          ],
+          children: <Widget>[AppTabBar(active: AppTab.feed, onSelect: (_) {})],
         ),
       );
 

@@ -109,7 +109,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
     primitive: SpringBadge,
     pump: (tester) async {
       await tester.pumpApp(
-        AppTabBar(active: AppTab.home, onSelect: (_) {}, ordersBadge: 3),
+        AppTabBar(active: AppTab.feed, onSelect: (_) {}, ordersBadge: 3),
       );
     },
   ),

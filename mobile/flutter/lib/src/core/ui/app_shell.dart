@@ -2,10 +2,9 @@ import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The persistent five-tab shell — Home · Explore · ➕ · Orders · Profile
-/// (pages.md Part C; design.md §3) — hosting the StatefulShellRoute's
-/// branch navigators over the C-series AppTabBar module (49:384; the
-/// design wave's replacement for the Material-icon stand-in).
+/// The persistent five-tab shell — Feed · Discover · Try On · Orders ·
+/// Profile (Figma `Tab Bar`) — hosting the StatefulShellRoute's branch
+/// navigators over [AppTabBar].
 class AppShell extends StatelessWidget {
   const AppShell({
     required this.navigationShell,
@@ -14,23 +13,20 @@ class AppShell extends StatelessWidget {
     super.key,
   });
 
-  /// Branch order ↔ tab mapping: ➕ is an entry GESTURE with no branch
-  /// behind it (the `/create` placeholder was dropped: no pages.md
-  /// spec, no canvas frame), so the four
-  /// shell branches skip [AppTab.create] while the bar keeps its five
-  /// canvas slots.
+  /// Branch order ↔ tab mapping: Try On is an entry GESTURE with no branch
+  /// behind it, so the four shell branches skip [AppTab.tryOn] while the
+  /// bar keeps its five slots.
   static const List<AppTab> _branchTabs = <AppTab>[
-    AppTab.home,
-    AppTab.explore,
+    AppTab.feed,
+    AppTab.discover,
     AppTab.orders,
     AppTab.profile,
   ];
 
   final StatefulNavigationShell navigationShell;
 
-  /// ➕ tab gesture (pages.md Part C: the customer branch pushes the
-  /// full-screen C6 capture flow over the shell; the designer composer
-  /// arrives with its own canvas frames).
+  /// Try On tab gesture (the customer branch pushes the full-screen capture
+  /// flow over the shell; the designer composer arrives with its own frames).
   final VoidCallback onCreate;
 
   /// MI-16 Orders-tab badge count (pass-through to the AppTabBar axis).
@@ -44,7 +40,7 @@ class AppShell extends StatelessWidget {
         active: _branchTabs[navigationShell.currentIndex],
         ordersBadge: ordersBadge,
         onSelect: (tab) {
-          if (tab == AppTab.create) {
+          if (tab == AppTab.tryOn) {
             onCreate();
             return;
           }
