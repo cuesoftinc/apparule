@@ -103,8 +103,12 @@ def make_outfit(
         if without:
             basis += f" No {', '.join(without)} measure, so it is estimated."
     garments, fits, sheets, rows = [], {}, {}, []
-    for draft, build in draft_for(body, measures, ease):
-        g = build(draft, body)
+    drafted = draft_for(body, measures, ease)
+    worn = {}
+    for draft, build in sorted(drafted, key=lambda d: d[0].kind != "trousers"):  # trousers first: the kaftan is built over them
+        worn[draft.kind] = build(draft, body, worn["trousers"]) if draft.kind == "kaftan" and "trousers" in worn else build(draft, body)
+    for draft, _ in drafted:
+        g = worn[draft.kind]
         fit = as_dicts(fit_report(g, body))
         svg, pieces = garment_sheet(g, body, f"{draft.kind.title()} pattern")
         garments.append(g)

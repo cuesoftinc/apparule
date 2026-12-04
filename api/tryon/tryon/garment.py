@@ -96,6 +96,7 @@ def _gap_patch(body: Body, mesh: GarmentMesh, region: np.ndarray) -> int:
     base = len(mesh.vertices)
     mesh.vertices = np.concatenate([mesh.vertices, v])
     mesh.uv_cm = np.concatenate([mesh.uv_cm, v[:, [0, 2]]])
+    mesh.print_uv = np.concatenate([mesh.print_uv, np.stack([v[:, 0], -v[:, 2]], 1)])
     mesh.part = np.concatenate([mesh.part, np.zeros(len(v), int)])
     mesh.welded = np.concatenate([mesh.welded, mesh.welded.max() + 1 + np.arange(len(v))])
     mesh.faces = np.concatenate([mesh.faces, base + inv.reshape(-1, 3)])
@@ -132,10 +133,38 @@ def small_islands(faces: np.ndarray, min_faces: int = ISLAND_FACES) -> np.ndarra
     return size[lab[faces[:, 0]]] < min_faces
 
 
-def finalize(draft: Draft, body: Body, shells: list[Shell], lm: Landmarks, extra: dict | None = None, cover: np.ndarray | None = None) -> Garment:
-    """Cut cloth that runs through another limb, fill bare skin in `cover`, move the cloth clear of the skin, read the exact clearance."""
+@dataclass
+class Layers:
+    """The body with a garment worn under the one being built, as one surface to clear. Not closed: only the body's skin is read for fit."""
+
+    vertices: np.ndarray
+    faces: np.ndarray
+
+
+class LayeredSurface(BodySurface):
+    """`BodySurface` over body and `under`; open rims of `under` give points beyond LIMB_DEPTH a false inside sign, so those read outside."""
+
+    def signed(self, p: np.ndarray) -> np.ndarray:
+        s = super().signed(p)
+        return np.where(s < -LIMB_DEPTH, -s, s)
+
+
+def layered(body: Body, under: Garment) -> Layers:
+    """Body plus the faces of `under` that remain after its cuts (trousers beneath a kaftan)."""
+    faces = under.mesh.faces
+    used, inv = np.unique(faces, return_inverse=True)
+    n = len(body.vertices)
+    return Layers(np.concatenate([body.vertices, under.mesh.vertices[used]]), np.concatenate([body.faces, n + inv.reshape(-1, 3)]))
+
+
+def finalize(draft: Draft, body: Body, shells: list[Shell], lm: Landmarks, extra: dict | None = None, cover: np.ndarray | None = None, under: Garment | None = None) -> Garment:
+    """Cut cloth that runs through another limb, fill bare skin in `cover`, move the cloth clear of the skin, read the exact clearance.
+
+    `under` is a garment worn beneath this one: the cloth is also kept off it.
+    """
     mesh = build_mesh(shells)
     surface = BodySurface(body)
+    push_surface = LayeredSurface(layered(body, under)) if under is not None else surface
     sd = surface.signed(mesh.vertices)
     inside, deep = sd < -0.3, sd < -1.5
     trim = np.array([bool(sh.meta.get("trim")) for sh in shells])[mesh.face_part]
@@ -158,7 +187,7 @@ def finalize(draft: Draft, body: Body, shells: list[Shell], lm: Landmarks, extra
             patched += added
             is_patch = np.concatenate([is_patch, np.ones(added, bool)])
             before = np.concatenate([before, mesh.vertices[known:]])
-        mesh.vertices, moved, _ = push_clear(surface, mesh.vertices, mesh.faces, max_move=MAX_PUSH)
+        mesh.vertices, moved, _ = push_clear(push_surface, mesh.vertices, mesh.faces, max_move=MAX_PUSH)
         gone = stuck_faces(surface, mesh.vertices, mesh.faces)
         gone[~is_patch & ~gone] = small_islands(mesh.faces[~is_patch & ~gone])  # scraps the cuts left floating
         mesh.faces, mesh.face_part, is_patch = mesh.faces[~gone], mesh.face_part[~gone], is_patch[~gone]
@@ -281,7 +310,7 @@ def build_trousers(draft: Draft, body: Body) -> Garment:
     return finalize(draft, body, shells, lm, {"z_top": z_top, "z_hem": z_hem})
 
 
-def build_kaftan(draft: Draft, body: Body) -> Garment:
+def build_kaftan(draft: Draft, body: Body, under: Garment | None = None) -> Garment:
     from .body import ARM, HAND, HEAD
     from .loft import obstacle_cap
 
@@ -330,7 +359,7 @@ def build_kaftan(draft: Draft, body: Body) -> Garment:
         panels = [Panel(f"Sleeve {side}", 0, K - 1)]
         sh = Shell(f"sleeve_{side}", sbr, SP, t, np.zeros(K), np.full(K, float(len(sa) - 1)), panels, 64, sclamp, env, env, {"vertical": False, "trim": True})
         shells.append(sh)
-    return finalize(draft, body, shells, lm, {"z_top": z_top, "z_hem": z_hem}, kaftan_cover(body, lm))
+    return finalize(draft, body, shells, lm, {"z_top": z_top, "z_hem": z_hem}, kaftan_cover(body, lm), under)
 
 
 def _at_inc(xs: np.ndarray, arr: np.ndarray, x: float) -> float:

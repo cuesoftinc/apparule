@@ -97,3 +97,29 @@ def test_dress_flares_into_folds(dress, woman):
     low = v[(v[:, 2] < -60.0)]
     mid = v[(v[:, 2] > 8.0) & (v[:, 2] < 12.0)]
     assert np.abs(low[:, 0]).max() > np.abs(mid[:, 0]).max()
+
+
+def test_print_runs_on_across_every_seam_but_the_closing_one(kaftan):
+    mesh = kaftan.mesh
+    assert mesh.print_uv.shape == mesh.uv_cm.shape
+    body = mesh.part_names.index("body")
+    across = down = rows = 0
+    for w in np.unique(mesh.welded):
+        idx = np.where(mesh.welded == w)[0]
+        if len(idx) != 2 or mesh.part[idx[0]] != body:
+            continue
+        rows += 1
+        d = np.abs(mesh.print_uv[idx[0]] - mesh.print_uv[idx[1]])
+        across += d[0] > 1e-3
+        down += d[1] > 1e-3
+    assert rows > 100 and down == 0
+    assert across <= 0.55 * rows
+
+
+def test_print_layout_is_edge_to_edge_and_starts_at_centre_front():
+    from tryon.mesh import print_layout
+
+    across = [np.array([[0.0, 10.0, 20.0]] * 2), np.array([[0.0, 10.0]] * 2), np.array([[0.0, 5.0, 10.0]] * 2)]
+    xs = print_layout(across, [[0, 1, 2], [3, 4], [5, 6, 7]], 8)
+    assert np.allclose([xs[0][0, 0], xs[1][0, 0], xs[2][0, 0]], [0.0, -20.0, -10.0])
+    assert np.allclose(xs[1][0, -1], xs[2][0, 0]) and np.allclose(xs[2][0, -1], xs[0][0, 0])
