@@ -36,7 +36,7 @@ enum EmptyStateKind {
   notifications(
     LucideIcons.bell,
     "You're all caught up",
-    'Back to feed',
+    'Back to Feed',
     ButtonKind.quiet,
   ),
   cameraPermission(
