@@ -1,40 +1,44 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/brand_wordmark.dart';
-import 'package:apparule/src/core/ui/google_auth_button.dart';
+import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/fit_readout.dart';
+import 'package:apparule/src/core/ui/photo_slot.dart';
+import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/provider_auth_button.dart';
-import 'package:apparule/src/features/auth/domain/auth_exception.dart';
-import 'package:apparule/src/features/auth/presentation/email_code_form.dart';
+import 'package:apparule/src/features/auth/presentation/auth_error_copy.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_view_model.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
+import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// C1 — the auth screen (flows/auth.md §5, pages.md C1; canvas 167:13):
-/// gradient wordmark + tagline, Google, Apple (iOS and web) and the emailed
-/// code (X-1: never a password), and the legal links — the same structure
-/// and copy as web's `/signin`.
+/// The Welcome screen (Figma `Welcome`, iOS 68:586 and Android 69:632, Light
+/// and Dark): the wordmark, the hero photo with its Fit Read-out, the
+/// promise, then Apple, Google and Email (iOS order) or Google, Apple and
+/// Email (Android order), and the legal links. Google and Apple go through
+/// the system browser tab; Email pushes the emailed-code request (X-1:
+/// never a password).
 class SignInScreen extends ConsumerStatefulWidget {
-  const SignInScreen({this.showApple, super.key});
+  const SignInScreen({this.platform, super.key});
 
-  /// Shows the Apple CTA; null follows the platform (iOS and web).
-  final bool? showApple;
+  /// Override the platform drawing; the theme platform when null.
+  final AppPlatform? platform;
 
   @override
   ConsumerState<SignInScreen> createState() => _SignInScreenState();
 }
 
-/// Which provider CTA was tapped, so only its button shows the spinner.
+/// Which provider button was tapped, so only it shows the spinner.
 enum _Active { google, apple }
 
 class _SignInScreenState extends ConsumerState<SignInScreen> {
-  _Active? _active;
+  static const String _heroAsset = 'assets/images/welcome_hero.jpg';
 
-  bool get _showApple =>
-      widget.showApple ??
-      (kIsWeb || defaultTargetPlatform == TargetPlatform.iOS);
+  _Active? _active;
 
   Future<void> _run(_Active which, Future<void> Function() action) async {
     setState(() => _active = which);
@@ -47,160 +51,179 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final spacing = theme.extension<AppSpacing>()!;
     final typography = theme.extension<AppTypography>()!;
+    final platform = AppPlatform.resolve(context, widget.platform);
     final state = ref.watch(signInViewModelProvider);
-    final notice = state.hasError ? _noticeCopy(l10n, state.error) : null;
+    final notice = state.hasError ? authErrorCopy(l10n, state.error) : null;
+    final viewModel = ref.read(signInViewModelProvider.notifier);
+
+    final apple = ProviderAuthButton(
+      label: l10n.signInContinueWithApple,
+      provider: AppAuthProvider.apple,
+      platform: platform,
+      loading: state.isLoading && _active == _Active.apple,
+      onPressed: () => _run(_Active.apple, viewModel.continueWithApple),
+    );
+    final google = ProviderAuthButton(
+      label: l10n.signInContinueWithGoogle,
+      provider: AppAuthProvider.google,
+      platform: platform,
+      loading: state.isLoading && _active == _Active.google,
+      onPressed: () => _run(_Active.google, viewModel.continueWithGoogle),
+    );
+    final email = Button(
+      label: l10n.signInContinueWithEmail,
+      kind: ButtonKind.secondary,
+      icon: AppIcons.mail,
+      expand: true,
+      platform: platform,
+      onPressed: () => const EmailRequestRoute().push<void>(context),
+    );
+
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: spacing.s6),
-          child: Column(
-            children: <Widget>[
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 400),
+        child: CustomScrollView(
+          slivers: <Widget>[
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s12,
+                      AppSpaceTokens.s20,
+                      0,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: BrandWordmark(height: 32),
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpaceTokens.s20,
+                        AppSpaceTokens.s16,
+                        AppSpaceTokens.s20,
+                        0,
+                      ),
+                      // The slot grows with the screen but reports a 180 px
+                      // intrinsic height, so a short screen scrolls instead
+                      // of sizing the hero to the photo's full height.
+                      child: SizedOverflowBox(
+                        size: const Size(0, 180),
+                        child: AppPhotoSlot(
+                          image: const AssetImage(_heroAsset),
+                          height: null,
+                          radius: theme.extension<AppRadii>()!.xl,
+                          semanticLabel: l10n.welcomeHeroLabel,
+                          child: Positioned(
+                            left: AppSpaceTokens.s16,
+                            bottom: AppSpaceTokens.s16,
+                            child: AppFitReadout(
+                              title: l10n.welcomeFitTitle,
+                              detail: l10n.welcomeFitDetail,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s16,
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s12,
+                    ),
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        // The Story wordmark (design.md §2) — one word, the
-                        // mark in place of the leading letter; no separate
-                        // logo above it.
-                        const Center(child: BrandWordmark(height: 44)),
-                        SizedBox(height: spacing.s2),
                         Text(
-                          l10n.signInTagline,
-                          style: typography.body16.copyWith(
-                            color: colors.text2,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        SizedBox(height: spacing.s8),
-                        GoogleAuthButton(
-                          label: l10n.signInContinueWithGoogle,
-                          loading: state.isLoading && _active == _Active.google,
-                          onPressed: () => _run(
-                            _Active.google,
-                            ref
-                                .read(signInViewModelProvider.notifier)
-                                .continueWithGoogle,
+                          l10n.welcomeHeading,
+                          style: typography.display.copyWith(
+                            color: colors.textPrimary,
                           ),
                         ),
-                        if (_showApple) ...<Widget>[
-                          SizedBox(height: spacing.s3),
-                          AppleAuthButton(
-                            label: l10n.signInContinueWithApple,
-                            loading:
-                                state.isLoading && _active == _Active.apple,
-                            onPressed: () => _run(
-                              _Active.apple,
-                              ref
-                                  .read(signInViewModelProvider.notifier)
-                                  .continueWithApple,
-                            ),
+                        const SizedBox(height: AppSpaceTokens.s8),
+                        Text(
+                          l10n.welcomePromise,
+                          style: typography.body.copyWith(
+                            color: colors.textSecondary,
                           ),
-                        ],
-                        SizedBox(height: spacing.s4),
-                        Row(
-                          children: <Widget>[
-                            Expanded(child: Divider(color: colors.border)),
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: spacing.s3,
-                              ),
-                              child: Text(
-                                l10n.signInOr,
-                                style: typography.micro12.copyWith(
-                                  color: colors.text2,
-                                ),
-                              ),
-                            ),
-                            Expanded(child: Divider(color: colors.border)),
-                          ],
                         ),
-                        SizedBox(height: spacing.s4),
-                        const EmailCodeForm(),
-                        if (notice != null) ...<Widget>[
-                          SizedBox(height: spacing.s2),
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              notice,
-                              style: typography.caption13.copyWith(
-                                color: colors.text2,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
-                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s8,
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s4,
+                    ),
+                    child: Column(
+                      spacing: AppSpaceTokens.s12,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        if (platform.isIos) ...<Widget>[
+                          apple,
+                          google,
+                        ] else ...<Widget>[google, apple],
+                        email,
+                      ],
+                    ),
+                  ),
+                  if (notice != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpaceTokens.s20,
+                        AppSpaceTokens.s8,
+                        AppSpaceTokens.s20,
+                        0,
+                      ),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          notice,
+                          textAlign: TextAlign.center,
+                          style: typography.caption.copyWith(
+                            color: colors.stateDanger,
+                          ),
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s4,
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s8,
+                    ),
+                    child: _LegalBlock(platform: platform),
+                  ),
+                ],
               ),
-              Padding(
-                padding: EdgeInsets.only(bottom: spacing.s6),
-                child: const _LegalLinks(),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
-
-  /// flows/auth.md §4 → copy. Under-CTA notice, matching web's
-  /// GoogleAuthButton status line; the CTA itself is the retry.
-  String _noticeCopy(AppLocalizations l10n, Object? error) {
-    final code = error is AuthException ? error.code : AuthErrorCode.unknown;
-    return switch (code) {
-      AuthErrorCode.network => l10n.signInErrorNetwork,
-      AuthErrorCode.userDisabled => l10n.signInErrorDisabled,
-      AuthErrorCode.accountConflict => l10n.signInErrorAccountConflict,
-      AuthErrorCode.codeInvalid => l10n.signInErrorCodeInvalid,
-      AuthErrorCode.rateLimited => l10n.signInErrorRateLimited,
-      AuthErrorCode.invalidEmail => l10n.signInErrorEmailFormat,
-      // canceled never reaches state (silent return); unknown falls back.
-      AuthErrorCode.canceled ||
-      AuthErrorCode.unknown => l10n.signInErrorGeneric,
-    };
-  }
 }
 
-/// Legal footer per the legal-link canon: inline links carry a persistent
-/// underline (color alone can't distinguish them — WCAG 1.4.1, the same
-/// rule web's `/signin` footer follows) and point at the canonical
-/// Cuesoft policies.
-class _LegalLinks extends StatefulWidget {
-  const _LegalLinks();
+/// The legal block: the caption line, then the Terms of service and Privacy
+/// policy links, each a 36 px accent text control opening the canonical
+/// Cuesoft policy in the browser.
+class _LegalBlock extends StatelessWidget {
+  const _LegalBlock({required this.platform});
 
-  @override
-  State<_LegalLinks> createState() => _LegalLinksState();
-}
+  final AppPlatform platform;
 
-class _LegalLinksState extends State<_LegalLinks> {
   static final Uri _termsUri = Uri.parse('https://terms.cuesoft.io');
   static final Uri _privacyUri = Uri.parse('https://privacy.cuesoft.io');
-
-  late final TapGestureRecognizer _termsRecognizer;
-  late final TapGestureRecognizer _privacyRecognizer;
-
-  @override
-  void initState() {
-    super.initState();
-    _termsRecognizer = TapGestureRecognizer()..onTap = () => _open(_termsUri);
-    _privacyRecognizer = TapGestureRecognizer()
-      ..onTap = () => _open(_privacyUri);
-  }
-
-  @override
-  void dispose() {
-    _termsRecognizer.dispose();
-    _privacyRecognizer.dispose();
-    super.dispose();
-  }
 
   Future<void> _open(Uri uri) =>
       launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -211,31 +234,81 @@ class _LegalLinksState extends State<_LegalLinks> {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
-    final linkStyle = typography.micro12.copyWith(
-      color: colors.link,
-      decoration: TextDecoration.underline,
-      decorationColor: colors.link,
+    return Column(
+      children: <Widget>[
+        Text(
+          l10n.welcomeLegalPrefix,
+          textAlign: TextAlign.center,
+          style: typography.caption.copyWith(color: colors.textSecondary),
+        ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          children: <Widget>[
+            _LegalLink(
+              label: l10n.welcomeLegalTerms,
+              platform: platform,
+              onPressed: () => _open(_termsUri),
+            ),
+            _LegalLink(
+              label: l10n.welcomeLegalPrivacy,
+              platform: platform,
+              onPressed: () => _open(_privacyUri),
+            ),
+          ],
+        ),
+      ],
     );
-    return Text.rich(
-      TextSpan(
-        style: typography.micro12.copyWith(color: colors.text2),
-        children: <InlineSpan>[
-          TextSpan(text: l10n.signInLegalPrefix),
-          TextSpan(
-            text: l10n.signInLegalTerms,
-            style: linkStyle,
-            recognizer: _termsRecognizer,
-          ),
-          TextSpan(text: l10n.signInLegalAnd),
-          TextSpan(
-            text: l10n.signInLegalPrivacy,
-            style: linkStyle,
-            recognizer: _privacyRecognizer,
-          ),
-          TextSpan(text: l10n.signInLegalSuffix),
-        ],
+  }
+}
+
+/// One Figma legal link (68:634): a 36 px control with 8 px sides and the
+/// platform radius, in accent-pressed text (iOS Button type, Android Body
+/// Strong). The shared ghost `Button` has no 36 px iOS drawing at the Button
+/// type, so this composes the shared press primitive instead.
+class _LegalLink extends StatelessWidget {
+  const _LegalLink({
+    required this.label,
+    required this.platform,
+    required this.onPressed,
+  });
+
+  final String label;
+  final AppPlatform platform;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final radii = theme.extension<AppRadii>()!;
+    final typography = theme.extension<AppTypography>()!;
+    final ios = platform.isIos;
+    final radius = BorderRadius.circular(ios ? radii.md : radii.full);
+    return AppPressable(
+      onPressed: onPressed,
+      builder: (context, state) => SizedBox(
+        height: 36,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s8,
+              ),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: (ios ? typography.button : typography.bodyStrong)
+                      .copyWith(color: colors.accentPressed),
+                ),
+              ),
+            ),
+            ...appControlOverlays(context, state, radius: radius),
+          ],
+        ),
       ),
-      textAlign: TextAlign.center,
     );
   }
 }
