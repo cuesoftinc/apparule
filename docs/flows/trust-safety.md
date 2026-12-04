@@ -1,0 +1,108 @@
+# Flow: Trust and Safety for the Social Set
+
+> Additions to the baseline in [engineering.md](../engineering.md) §2 and
+> [data-model.md](../data-model.md) §6.2 (report, block, moderation queue) for
+> stories, Reels, messages, live, events and ads. Rules: D72, D81, D85, D86;
+> ruling C25 for uploads. Ships inside each phase, never after (D64).
+> **[Specified 2026-12-04, not built]**: the code has the post, comment and
+> account reports and silent blocks; it has no age field, no story, message,
+> live, event or ad report subject.
+
+## 1. Reporting
+
+Every card, viewer and screen of the social set has a ⋯ menu with **Report**; the sheet takes a reason and an optional note (500 characters) and answers
+`201`. Reporting is allowed on anything the reporter can see; it never tells the reported account who reported.
+
+| Subject (`subject_kind`) | Reported from | Staff see |
+| --- | --- | --- |
+| `post` (a Reel or replay is a post) | card, Reel player | the post and its media, the author, the report count |
+| `story` | Story Viewer | the story media, its text and look tag, the author |
+| `live` | Live Viewer | a live frame now and the stream's last three frames the gate scored, the host; staff may cut |
+| `event` | Event page | the event page |
+| `message` | a message's long press | the held evidence (§2): that message and the 20 around it |
+| `conversation` | Chat or Group Info | the same evidence for the conversation's last 20 messages |
+| `account` | a profile | the profile and its recent reported items |
+| `ad` | the ad menu | the creative, the campaign's audience and the advertiser |
+| `comment` (existing) | a comment | unchanged |
+
+Reasons: `spam`, `inappropriate`, `counterfeit`, `harassment`, `other` (existing) plus `minor_safety`, `scam`, `impersonation`,
+`misleading_ad` (ads only) and `intellectual_property`.
+
+- Five distinct reporters hide a story, a live chat message or an ad **pending review** (D81); the owner of the item sees it as "Under review".
+- The staff queue (`GET /moderation/queue`) sorts by the targets of D86 (`minor_safety` within 1 hour, `scam`, `impersonation` and unsafe within 4, the rest within 24) and then by report count.
+- Staff actions: `hide_post`, `hide_story`, `cut_live`, `pause_ad`, `restrict_messaging` (7 or 30 days), `suspend_account`, `dismiss`, `approve_upload`; each stores `actioned_by` and the time.
+
+## 2. The evidence hold
+
+Stories expire in a day and messages can be deleted, so a report copies what it needs before anything goes: `EVIDENCE_HOLD` (data-model.md §7.8)
+holds the reported item's media (a copy under `evidence/`) and, for a message or conversation, the reported message and the 20 around it. It is the **only** place staff read message text;
+there is no staff browse of conversations. It is deleted after 30 days or when the report is dismissed, whichever is first. A reported live stream's recording is kept the same way
+(§5); it is otherwise deleted.
+
+## 3. Blocking and minors
+
+**Blocks** (extending data-model.md §6.2; still silent and still never notified): a blocked account sees none of the blocker's stories, Reels, live streams, events or ads
+(the ads side is the serving rule in flows/ads.md §6), cannot follow, comment, request, join live, react, or message the blocker, and gets `messaging_unavailable`
+for every messaging attempt so a block is never revealed. A direct conversation between the pair disappears for the blocker and is locked for the other; a group
+survives (the blocker may leave and the blocked account cannot be added). **Existing orders survive a block** and their threads lock to order-essential messages, as before.
+
+**Minors** (D72; an account of 13 to 17, or one with no `age_band` yet, is held to these rules; the band comes from the Age and Parent Consent screen and parent consent is not re-asked per feature):
+
+| Feature | Rule for a `13_17` or unknown-age account |
+| --- | --- |
+| Ads | never served; cannot run a campaign |
+| Stories | audience is followers only; `everyone` is refused |
+| Messages | a message from an account they do not follow reaches Requests only if the sender is also 13 to 17, otherwise `messaging_unavailable`; no group add by an account they do not follow; Requests show no links or images until accepted |
+| Live | may watch; cannot host |
+| Events and stories | no location on anything they create (`venue` is refused) |
+| Discovery | not in suggested designers; not found by name in message search by an adult |
+| Reels | may watch and react; creating a Reel needs a designer profile (D65) |
+| Reporting | `minor_safety` reports sort first (1 hour) |
+
+The age band is read once per request by one middleware (FX-9), so no handler decides it. Until the Age and Parent Consent screen has an API behind it, every account is
+held to these rules, which means no ads, followers-only stories and restricted messaging for everyone: the safe side.
+
+## 4. Direct message abuse
+
+| Control | Rule |
+| --- | --- |
+| Requests folder | a first message to someone who does not follow the sender goes to the recipient's Requests: no push, no link and no image rendered until accepted, one message until it is accepted (`409 request_pending` after), a visible "Keep payments in Apparule" safety tip (orders are protected only inside the app) |
+| Decline | hides it and mutes that sender for 30 days; Delete and Block are on the same card |
+| Rate limits | 20 new conversations a day and 10 an hour to accounts that do not follow the sender; 30 messages a minute (api.md §3) |
+| Fan-out | one sender sending the same message to more than 10 non-followers in an hour is throttled (`429 rate_limited`); more than 25 puts the account in the review queue with `restrict_messaging` available |
+| Images | one image per message through the `attachment` gate kind (safety only); an unsafe image is refused `422 refused_unsafe` and nothing is stored |
+| Unsend | the sender may delete for everyone (a tombstone); a reported message is already in the evidence hold |
+| Groups | 2 to 32 members; the owner adds and removes; anyone may leave; a report on the conversation sends the same evidence |
+| One code for every refusal | blocked, the minors rule, a restriction: all `409 messaging_unavailable`; a block is never revealed |
+| Not encrypted end to end | messages are encrypted in transit and at rest, so a report can carry them (D71); never in logs (engineering.md §5) |
+
+## 5. Live
+
+A live stream cannot be gated before it airs, so it is gated while it airs and fails closed (D73):
+
+1. Only a designer of 18 and over with no open strike and no live suspension may host (D85).
+2. `api/media` takes a frame every 10 seconds from the output to `api/moderation`; a frame refused unsafe cuts the stream at once (then the record changes), a gate that cannot answer for 60 seconds cuts it too, and staff can cut from the queue.
+3. A cut records a strike, suspends hosting for 7 days, and a second within 90 days sends the account to staff review (D85); the recording is deleted unless a report holds it.
+4. Viewers can report the stream or a chat message; five distinct reporters hide a chat message pending review. The host has slow mode (0 to 30 seconds, default 3), pin, and remove-and-block on a viewer; chat has a text filter for slurs and links to off-platform payment.
+5. A blocked account cannot join or comment; a minor may watch and comment but cannot host.
+
+## 6. Ads
+
+The ad pipeline is in flows/ads.md §4. Trust and safety adds: a report on an ad is a `misleading_ad` or any reason and goes to the same queue (subject `ad`); five distinct reporters pause it
+pending review; `pause_ad` stops delivery at once and the advertiser is told why; a refused creative cannot be resubmitted unchanged; repeated `misleading` rejections (3 in 90 days) put the
+advertiser's campaigns on manual review first; ads are never served to minors, and the Sponsored label cannot be hidden.
+
+## 7. Error codes added
+
+`messaging_unavailable`, `request_pending`, `conversation_full`, `forbidden` with `details.reason` (`age_band`, `designer_required`, `strike`), `story_expired`, `live_ended`
+(api.md §2.5); the upload codes (`refused_*`, `video_too_long`) are unchanged (flows/upload-gate.md).
+
+## 8. Acceptance
+
+- [ ] a blocked account gets the same `messaging_unavailable` as a restricted one, in every endpoint of the messaging group
+- [ ] no staff endpoint reads a message outside an evidence hold
+- [ ] a reported story's media is readable by staff after its purge, and gone after 30 days
+- [ ] a `13_17` or unknown-age account never receives an ad, `everyone` stories, or a request from an adult
+- [ ] an unsafe live frame stops the channel before the next frame is scored
+- [ ] a fan-out of 11 non-followers in an hour throttles, of 26 reaches the queue
+- [ ] every new report subject appears in the queue with its evidence
