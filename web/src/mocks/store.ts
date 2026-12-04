@@ -122,6 +122,11 @@ export const QC_ORDER_FRONT: [code: string, guidance: string][] = [
   ["camera_tilt", "Hold the phone upright"],
   ["arms_position", "Keep arms slightly away from your body"],
   ["too_far", "Move closer — fill more of the frame"],
+  // The estimator's own refusal comes after every pose row.
+  [
+    "not_measurable",
+    "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background",
+  ],
 ];
 
 export const QC_ORDER_SIDE: [code: string, guidance: string][] = [
@@ -135,6 +140,11 @@ export const QC_ORDER_SIDE: [code: string, guidance: string][] = [
   // Arms-relaxed replaces the front pose's arms-clearance rule, same slot.
   ["arms_position", "Let your arms hang relaxed at your sides"],
   ["too_far", "Move closer — fill more of the frame"],
+  // The estimator's own refusal comes after every pose row.
+  [
+    "not_measurable",
+    "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background",
+  ],
 ];
 
 /** Notification kind → the pref that gates it (pages.md B7 Notifications). */

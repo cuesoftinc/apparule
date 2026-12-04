@@ -56,6 +56,8 @@ func qcCopy(code, pose string) string {
 		return "Move closer — fill more of the frame"
 	case "not_side_profile":
 		return "Turn your right side to the camera"
+	case "not_measurable":
+		return "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background"
 	case "pipeline_busy":
 		return "Measuring took too long — try again"
 	}

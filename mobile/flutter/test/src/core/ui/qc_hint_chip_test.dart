@@ -16,6 +16,17 @@ void main() {
       expect(find.text('Face the camera straight on'), findsOneWidget);
     });
 
+    testWidgets('renders the refusal copy for not_measurable', (tester) async {
+      await tester.pumpApp(const QCHintChip(code: QcFailCode.notMeasurable));
+      expect(
+        find.text(
+          "We couldn't read your measurements — retake in fitted clothes, "
+          'arms slightly away, plain background',
+        ),
+        findsOneWidget,
+      );
+    });
+
     test('wire codes round-trip through fromWireName', () {
       expect(
         QcFailCode.fromWireName('not_frontal'),

@@ -5,11 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 /// The Figma `QCHintChip` set's `code` axis (62:634) — 1:1 with the
 /// capture-qc.md §1–2 fail codes, `not_side_profile` included (M-10
-/// side-pose QC). Each value carries its canonical guidance copy
-/// (flows/vault.md QC-failures row, verbatim — the same strings the 422
-/// envelope carries) and the glyph naming the failure family;
-/// `arms_position` copy is pose-contextual (front clearance vs side
-/// relaxed) via [guidanceFor].
+/// side-pose QC) and `not_measurable`, the estimator's own refusal. Each
+/// value carries its canonical guidance copy (flows/vault.md QC-failures
+/// row, verbatim — the same strings the 422 envelope carries) and the glyph
+/// naming the failure family; `arms_position` copy is pose-contextual
+/// (front clearance vs side relaxed) via [guidanceFor].
 enum QcFailCode {
   noBody('no_body', 'Make sure your whole body is visible', LucideIcons.user),
   multipleBodies(
@@ -54,6 +54,12 @@ enum QcFailCode {
     'not_side_profile',
     'Turn your right side to the camera',
     LucideIcons.user,
+  ),
+  notMeasurable(
+    'not_measurable',
+    "We couldn't read your measurements — retake in fitted clothes, arms "
+        'slightly away, plain background',
+    LucideIcons.camera,
   );
 
   const QcFailCode(this.wireName, this.guidance, this.icon);

@@ -470,7 +470,7 @@ The pose progress renders as a centered over-media bar title ("Pose 1 of
 - **QC fail codes**: **per pose, first-failure-only** (capture-qc.md
   §1/§2). The front pose surfaces `undecodable_image`, `low_resolution`,
   `poor_lighting`, `blurry`, `no_body`, `multiple_bodies`, `partial_body`,
-  `not_frontal`, `camera_tilt`, `arms_position`, `too_far`; the side pose
+  `not_frontal`, `camera_tilt`, `arms_position`, `too_far`, and `not_measurable` when the estimator refuses a capture that passed QC; the side pose
   adds `not_side_profile` and swaps `arms_position` to the arms-relaxed
   rule with its side-pose copy. A failing pose re-enters its own camera, an accepted pose is never discarded, and a retry never advances the pose
   counter. One actionable retake instruction, never a stacked list.
