@@ -64,10 +64,12 @@ func (p *PlayIntegrity) Check(ctx context.Context, r Request, now time.Time) (st
 	verdict, err := p.decode(ctx, r.Token)
 	if err != nil {
 		if errors.Is(err, ErrTokenRejected) {
+			noteError(ctx, err)
 			return ReasonTokenRejected, nil
 		}
 		return "", fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
+	noteVerdict(ctx, verdict, now)
 	if reason := verdictProblem(verdict, p.Package, RequestHash(Purpose, r.Binding), now); reason != "" {
 		return reason, nil
 	}

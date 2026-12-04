@@ -28,14 +28,18 @@ type Google struct {
 // looked up on the first decode, so a machine with none still starts.
 func NewGoogle(serviceAccount, pkg string) *Google {
 	return &Google{pkg: pkg, build: func(ctx context.Context) (*pi.Service, error) {
-		source, err := impersonate.CredentialsTokenSource(ctx, impersonate.CredentialsConfig{
-			TargetPrincipal: serviceAccount, Scopes: []string{pi.PlayintegrityScope},
-		})
+		source, err := impersonate.CredentialsTokenSource(ctx, impersonation(serviceAccount))
 		if err != nil {
 			return nil, err
 		}
 		return pi.NewService(ctx, option.WithTokenSource(source))
 	}}
+}
+
+// impersonation is the identity the decoder takes: the verifier service
+// account, with the one scope the decode call needs.
+func impersonation(serviceAccount string) impersonate.CredentialsConfig {
+	return impersonate.CredentialsConfig{TargetPrincipal: serviceAccount, Scopes: []string{pi.PlayintegrityScope}}
 }
 
 // WithEndpoint points the decoder at another API host through client, for tests.

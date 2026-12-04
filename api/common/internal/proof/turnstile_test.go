@@ -213,3 +213,46 @@ func TestTurnstileDoesNotSpendAFailedTokenAsUsed(t *testing.T) {
 		t.Fatalf("a token that failed once is not used up: %q", reason)
 	}
 }
+
+func TestTurnstileRefusesAChallengeFromTheFuture(t *testing.T) {
+	for _, ahead := range []time.Duration{6 * time.Minute, time.Hour} {
+		s := newSiteverify(t, func(string) (int, siteverify) {
+			status, v := goodAnswer("")
+			v.ChallengeTS = fixedNow.Add(ahead).Format(time.RFC3339)
+			return status, v
+		})
+		if reason, _ := runCheck(t, turnstileFor(s), Request{Token: "tok"}); reason != ReasonTimestampStale {
+			t.Fatalf("a challenge %v ahead: %q", ahead, reason)
+		}
+	}
+	s := newSiteverify(t, func(string) (int, siteverify) {
+		status, v := goodAnswer("")
+		v.ChallengeTS = fixedNow.Add(4 * time.Minute).Format(time.RFC3339)
+		return status, v
+	})
+	if reason, _ := runCheck(t, turnstileFor(s), Request{Token: "tok"}); reason != "" {
+		t.Fatalf("a little clock skew is refused: %q", reason)
+	}
+}
+
+func TestTurnstileWithItsClaimStoreDownIsAnOutageNotAPass(t *testing.T) {
+	s := newSiteverify(t, goodAnswer)
+	ts := turnstileFor(s)
+	ts.Guard = brokenGuard{}
+	if reason, err := runCheck(t, ts, Request{Token: "tok"}); reason != "" || !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("%q %v", reason, err)
+	}
+}
+
+func TestTurnstileSendsTheSecretAndTheTokenTrimmed(t *testing.T) {
+	s := newSiteverify(t, goodAnswer)
+	if reason, _ := runCheck(t, turnstileFor(s), Request{Token: "  tok \n"}); reason != "" {
+		t.Fatalf("%q", reason)
+	}
+	if len(s.secrets) != 1 || s.secrets[0] != "the-secret" {
+		t.Fatalf("secrets sent %v", s.secrets)
+	}
+	if reason, _ := runCheck(t, turnstileFor(s), Request{Token: "   "}); reason != ReasonTokenMissing {
+		t.Fatalf("a blank token: %q", reason)
+	}
+}

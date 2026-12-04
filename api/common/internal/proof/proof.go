@@ -13,11 +13,13 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 )
 
@@ -170,23 +172,57 @@ type Verifier struct {
 // runs as enforce; a platform in monitor or enforce with no checker is an
 // outage of that platform's check.
 func New(o Options) *Verifier {
-	norm := func(m string) string {
-		switch m {
-		case ModeOff, ModeMonitor, ModeEnforce:
-			return m
-		}
-		return ModeEnforce
-	}
 	log := o.Log
 	if log == nil {
 		log = slog.Default()
 	}
 	return &Verifier{
-		modes:    map[string]string{Web: norm(o.WebMode), Android: norm(o.AndroidMode), IOS: norm(o.IOSMode)},
+		modes:    map[string]string{Web: normMode(o.WebMode), Android: normMode(o.AndroidMode), IOS: normMode(o.IOSMode)},
 		checkers: map[string]Checker{Web: o.Web, Android: o.Android, IOS: o.IOS},
 		guard:    o.Guard, chal: o.Challenges, perHour: o.SourceHourly, log: log,
 		now: func() time.Time { return time.Now().UTC() },
 	}
+}
+
+// normMode is the mode a setting runs as: one that is not off, monitor or
+// enforce runs as enforce.
+func normMode(m string) string {
+	switch m {
+	case ModeOff, ModeMonitor, ModeEnforce:
+		return m
+	}
+	return ModeEnforce
+}
+
+// Ready is nil when v is the verifier c describes: built, each platform in the
+// mode c names, a checker for every platform that is not off, and the guard and
+// challenge store the checks need. The server refuses to start otherwise, so a
+// lost wiring cannot leave the check silently off.
+func (v *Verifier) Ready(c config.HumanProof) error {
+	if v == nil {
+		return errors.New("proof: the verifier is not wired")
+	}
+	var problems []error
+	want := map[string]string{Web: c.TurnstileMode, Android: c.PlayIntegrityMode, IOS: c.AppAttestMode}
+	for _, platform := range []string{Web, Android, IOS} {
+		if got, mode := v.modes[platform], normMode(want[platform]); got != mode {
+			problems = append(problems, fmt.Errorf("%s runs in %s, the settings say %s", platform, got, mode))
+		}
+		if v.modes[platform] != ModeOff && v.checkers[platform] == nil {
+			problems = append(problems, fmt.Errorf("%s is %s with no checker", platform, v.modes[platform]))
+		}
+	}
+	anyOn := v.modes[Web] != ModeOff || v.modes[Android] != ModeOff || v.modes[IOS] != ModeOff
+	if anyOn && v.guard == nil {
+		problems = append(problems, errors.New("no proof guard"))
+	}
+	if v.modes[IOS] != ModeOff && v.chal == nil {
+		problems = append(problems, errors.New("iOS is checked with no challenge store"))
+	}
+	if v.perHour != c.SourceHourly {
+		problems = append(problems, fmt.Errorf("the hourly cap per source is %d, the settings say %d", v.perHour, c.SourceHourly))
+	}
+	return errors.Join(problems...)
 }
 
 // Mode is the mode platform runs in.
@@ -250,8 +286,39 @@ func platformOf(raw string) string {
 }
 
 type check struct {
-	mode, platform, status, decision, reason, clientError string
-	err                                                   error
+	mode, purpose, platform, status, decision, reason, clientError string
+	err                                                            error
+	// verdict and ageMS are a decoded Play Integrity verdict and how old its
+	// request timestamp was, noted by the Android check for the log line.
+	verdict *Verdict
+	ageMS   int64
+}
+
+type notesKey struct{}
+
+// withNotes lets a checker add what it learned to the log line of the check
+// that called it.
+func withNotes(ctx context.Context, c *check) context.Context {
+	return context.WithValue(ctx, notesKey{}, c)
+}
+
+// noteVerdict records a decoded Play Integrity verdict, whether it passed or not.
+func noteVerdict(ctx context.Context, v *Verdict, now time.Time) {
+	c, _ := ctx.Value(notesKey{}).(*check)
+	if c == nil || v == nil {
+		return
+	}
+	c.verdict = v
+	if v.TimestampMillis > 0 {
+		c.ageMS = now.UnixMilli() - v.TimestampMillis
+	}
+}
+
+// noteError records the error behind a reason that carries none of its own.
+func noteError(ctx context.Context, err error) {
+	if c, _ := ctx.Value(notesKey{}).(*check); c != nil && c.err == nil {
+		c.err = err
+	}
 }
 
 // Check runs the check for r. Off checks nothing and monitor never refuses.
@@ -259,10 +326,11 @@ type check struct {
 // human_proof_required, one that could not be judged with 503
 // human_proof_unavailable, and a source over its hourly cap with 429. A
 // request naming no known platform is judged by the strictest mode of the
-// three. A nil verifier checks nothing.
+// three. A nil verifier is a check that was never wired, so it refuses with 503
+// human_proof_unavailable and is logged at error level.
 func (v *Verifier) Check(ctx context.Context, r Request) (Outcome, error) {
 	if v == nil {
-		return Outcome{Status: StatusNotChecked}, nil
+		return unwired(ctx)
 	}
 	platform := platformOf(r.Platform)
 	mode := v.strictest()
@@ -273,10 +341,11 @@ func (v *Verifier) Check(ctx context.Context, r Request) (Outcome, error) {
 		return Outcome{Status: StatusNotChecked}, nil
 	}
 	now := v.now()
-	c := check{mode: mode, platform: platform, clientError: cleanClientError(r.ClientError)}
+	c := check{mode: mode, purpose: Purpose, platform: platform, clientError: cleanClientError(r.ClientError)}
 	if c.platform == "" {
 		c.platform = "none"
 	}
+	ctx = withNotes(ctx, &c)
 	out, err := v.judge(ctx, r, platform, now, &c, func(ch Checker) (string, error) { return ch.Check(ctx, r, now) })
 	out.CheckedAt = &now
 	c.status, c.decision = out.Status, "allowed"
@@ -312,10 +381,7 @@ func (v *Verifier) judge(ctx context.Context, r Request, platform string, now ti
 		if !ok {
 			c.reason = "source_limit"
 			if enforce {
-				return Outcome{Status: StatusUnverified}, &Refusal{
-					Status: http.StatusTooManyRequests, Code: CodeRateLimited,
-					Message: "Too many requests. Try again later.", RetryAfter: time.Hour,
-				}
+				return Outcome{Status: StatusUnverified}, refusedRateLimited(now)
 			}
 			return Outcome{Status: StatusUnverified}, nil
 		}
@@ -343,13 +409,18 @@ func (v *Verifier) judge(ctx context.Context, r Request, platform string, now ti
 
 // Attest registers an iPhone's App Attest key from its attestation, as the iOS
 // mode says: off registers nothing, monitor registers and never refuses, enforce
-// refuses an attestation that does not verify with 403 human_proof_required.
+// refuses an attestation that does not verify with 403 human_proof_required. A
+// nil verifier refuses with 503 as Check does.
 func (v *Verifier) Attest(ctx context.Context, r Request) (Outcome, error) {
-	if v == nil || v.modes[IOS] == ModeOff {
+	if v == nil {
+		return unwired(ctx)
+	}
+	if v.modes[IOS] == ModeOff {
 		return Outcome{Status: StatusNotChecked}, nil
 	}
 	now := v.now()
-	c := check{mode: v.modes[IOS], platform: IOS + "_attest"}
+	c := check{mode: v.modes[IOS], purpose: AttestPurpose, platform: IOS + "_attest"}
+	ctx = withNotes(ctx, &c)
 	out, err := v.judge(ctx, r, IOS, now, &c, func(ch Checker) (string, error) {
 		reg, ok := ch.(Registrar)
 		if !ok {
@@ -364,6 +435,13 @@ func (v *Verifier) Attest(ctx context.Context, r Request) (Outcome, error) {
 	}
 	v.emit(ctx, c)
 	return out, err
+}
+
+// unwired is the answer of a verifier that was never built.
+func unwired(ctx context.Context) (Outcome, error) {
+	slog.ErrorContext(ctx, "human proof check", "event", "human_proof.checked", "outcome", StatusUnverified,
+		"decision", "rejected", "reason", ReasonVerifierSetup, "error", "the proof verifier is not wired")
+	return Outcome{Status: StatusUnverified}, refusedUnavailable()
 }
 
 func sourceOf(s string) string {
@@ -384,6 +462,15 @@ func refusedRequired(reason string) *Refusal {
 		r.Details = map[string]any{"reason": reason}
 	}
 	return r
+}
+
+// refusedRateLimited is the 429 for a source over its hourly cap: the cap is
+// counted in fixed clock hours, so the wait is what is left of this one.
+func refusedRateLimited(now time.Time) *Refusal {
+	return &Refusal{
+		Status: http.StatusTooManyRequests, Code: CodeRateLimited,
+		Message: "Too many requests. Try again later.", RetryAfter: time.Hour - time.Duration(now.UnixNano())%time.Hour,
+	}
 }
 
 func refusedUnavailable() *Refusal {
@@ -417,8 +504,7 @@ func (v *Verifier) IssueChallenge(ctx context.Context, source string) (Challenge
 			return Challenge{}, refusedUnavailable()
 		}
 		if !ok {
-			return Challenge{}, &Refusal{Status: http.StatusTooManyRequests, Code: CodeRateLimited,
-				Message: "Too many requests. Try again later.", RetryAfter: time.Hour}
+			return Challenge{}, refusedRateLimited(v.now())
 		}
 	}
 	buf := make([]byte, 32)
@@ -467,6 +553,8 @@ func cleanClientError(raw string) string {
 }
 
 // emit writes the check's one log line; a token or attestation is never logged.
+// An Android check also logs the decoded verdict field for field as Cueprise's
+// Play Integrity check does, so a monitor period shows what enforce would refuse.
 func (v *Verifier) emit(ctx context.Context, c check) {
 	level := slog.LevelInfo
 	switch {
@@ -475,12 +563,27 @@ func (v *Verifier) emit(ctx context.Context, c check) {
 	case c.status != StatusPassed:
 		level = slog.LevelWarn
 	}
-	attrs := []any{"event", "human_proof.checked", "mode", c.mode, "platform", c.platform, "outcome", c.status, "decision", c.decision}
+	attrs := []any{
+		"event", "human_proof.checked", "mode", c.mode, "purpose", c.purpose, "platform", c.platform,
+		"outcome", c.status, "decision", c.decision,
+	}
 	if c.reason != "" {
 		attrs = append(attrs, "reason", c.reason)
 	}
 	if c.clientError != "" {
-		attrs = append(attrs, "client_error", c.clientError)
+		attrs = append(attrs, "token_error", c.clientError)
+	}
+	if verdict := c.verdict; verdict != nil {
+		attrs = append(attrs,
+			"app_recognition_verdict", verdict.AppRecognition,
+			"device_recognition_verdict", strings.Join(verdict.DeviceRecognition, ","),
+			"app_licensing_verdict", verdict.AppLicensing,
+			"request_package_name", verdict.RequestPackageName,
+			"token_age_ms", c.ageMS,
+		)
+		if verdict.TestingResponse {
+			attrs = append(attrs, "testing_response", true)
+		}
 	}
 	if c.err != nil {
 		attrs = append(attrs, "error", c.err.Error())

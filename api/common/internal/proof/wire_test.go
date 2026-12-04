@@ -59,3 +59,82 @@ func TestFromConfigWiresAndroidAndIOSWhenAsked(t *testing.T) {
 		t.Fatal("modes not carried")
 	}
 }
+
+func TestFromConfigCarriesEverySettingIntoItsCheck(t *testing.T) {
+	guard, chal := ratelimit.NewMemoryProofGuard(), ratelimit.NewSSOStore(nil)
+	v := FromConfig(config.HumanProof{
+		TurnstileMode: config.ProofEnforce, TurnstileSecret: "sec", TurnstileHostnames: []string{"app.example.com", "www.example.com"}, TurnstileVerifyURL: "http://127.0.0.1:1/x",
+		PlayIntegrityMode: config.ProofMonitor, PlayIntegrityServiceAccount: "v@p.iam.gserviceaccount.com", PlayIntegrityPackage: "io.cuesoft.other",
+		AppAttestMode: config.ProofEnforce, AppAttestAppID: "TEAM123456.io.cuesoft.other", AppAttestEnvironment: config.AppAttestDevelopment,
+		SourceHourly: 77,
+	}, nil, chal, guard)
+	web, ok := v.checkers[Web].(*Turnstile)
+	if !ok || web.Secret != "sec" || web.URL != "http://127.0.0.1:1/x" || web.Guard != ratelimit.ProofGuard(guard) ||
+		len(web.Hostnames) != 2 || web.Hostnames[0] != "app.example.com" || web.Hostnames[1] != "www.example.com" {
+		t.Fatalf("turnstile %+v", web)
+	}
+	android, ok := v.checkers[Android].(*PlayIntegrity)
+	if !ok || android.Package != "io.cuesoft.other" || android.Guard != ratelimit.ProofGuard(guard) {
+		t.Fatalf("play %+v", android)
+	}
+	g, ok := android.Decoder.(*Google)
+	if !ok || g.pkg != "io.cuesoft.other" {
+		t.Fatalf("the decoder %+v", android.Decoder)
+	}
+	ios, ok := v.checkers[IOS].(*AppAttest)
+	if !ok || ios.AppID != "TEAM123456.io.cuesoft.other" || ios.Environment != config.AppAttestDevelopment || ios.Challenges != Challenges(chal) {
+		t.Fatalf("app attest %+v", ios)
+	}
+	if v.perHour != 77 || v.guard != ratelimit.ProofGuard(guard) || v.chal != Challenges(chal) {
+		t.Fatalf("verifier %d %v %v", v.perHour, v.guard, v.chal)
+	}
+}
+
+func TestFromConfigTurnstileRefusesAHostOutsideItsList(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(siteverify{Success: true, ChallengeTS: time.Now().UTC().Format(time.RFC3339), Hostname: "app.example.com", Action: TurnstileAction})
+	}))
+	defer srv.Close()
+	mk := func(hosts ...string) *Verifier {
+		return FromConfig(config.HumanProof{TurnstileMode: config.ProofEnforce, TurnstileSecret: "s", TurnstileHostnames: hosts, TurnstileVerifyURL: srv.URL,
+			PlayIntegrityMode: config.ProofOff, AppAttestMode: config.ProofOff, SourceHourly: 5}, nil, ratelimit.NewSSOStore(nil), ratelimit.NewMemoryProofGuard())
+	}
+	if _, err := mk("app.example.com").Check(context.Background(), Request{Platform: Web, Token: "t1", Source: "s"}); err != nil {
+		t.Fatalf("its own host: %v", err)
+	}
+	if _, err := mk("other.example.com").Check(context.Background(), Request{Platform: Web, Token: "t2", Source: "s"}); err == nil {
+		t.Fatal("a host outside the list passed")
+	}
+	if _, err := mk().Check(context.Background(), Request{Platform: Web, Token: "t3", Source: "s"}); err == nil {
+		t.Fatal("an empty host list passed")
+	}
+}
+
+func TestFromConfigSpendsATurnstileTokenOnce(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(siteverify{Success: true, ChallengeTS: time.Now().UTC().Format(time.RFC3339), Hostname: "app.example.com", Action: TurnstileAction})
+	}))
+	defer srv.Close()
+	v := FromConfig(config.HumanProof{TurnstileMode: config.ProofEnforce, TurnstileSecret: "s", TurnstileHostnames: []string{"app.example.com"}, TurnstileVerifyURL: srv.URL,
+		PlayIntegrityMode: config.ProofOff, AppAttestMode: config.ProofOff, SourceHourly: 5}, nil, ratelimit.NewSSOStore(nil), ratelimit.NewMemoryProofGuard())
+	if _, err := v.Check(context.Background(), Request{Platform: Web, Token: "same", Source: "s"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Check(context.Background(), Request{Platform: Web, Token: "same", Source: "s"}); err == nil {
+		t.Fatal("a token was spent twice: the guard is not wired into the check")
+	}
+}
+
+func TestFromConfigCapsASourceAtItsHourlyLimit(t *testing.T) {
+	v := FromConfig(config.HumanProof{TurnstileMode: config.ProofOff, PlayIntegrityMode: config.ProofOff, AppAttestMode: config.ProofEnforce,
+		AppAttestAppID: "T.b", AppAttestEnvironment: config.AppAttestProduction, SourceHourly: 2}, nil, ratelimit.NewSSOStore(nil), ratelimit.NewMemoryProofGuard())
+	// challenges count toward the cap: the third in the hour is refused
+	for i := 0; i < 2; i++ {
+		if _, err := v.IssueChallenge(context.Background(), "s"); err != nil {
+			t.Fatalf("challenge %d: %v", i, err)
+		}
+	}
+	if _, err := v.IssueChallenge(context.Background(), "s"); err == nil {
+		t.Fatal("the hourly cap in the settings is not carried into the verifier")
+	}
+}

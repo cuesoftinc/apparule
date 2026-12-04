@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	pi "google.golang.org/api/playintegrity/v1"
+
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 )
 
@@ -213,5 +215,84 @@ func TestGoogleDecodesTheAPIsPayload(t *testing.T) {
 	}
 	if _, err := g.Decode(context.Background(), "boom-token"); err == nil || errors.Is(err, ErrTokenRejected) {
 		t.Fatalf("a 500 is an outage, not the token being refused: %v", err)
+	}
+}
+
+func TestPlayTimestampOfZeroIsNeverFreshEvenWhenTheClockIsNearTheEpoch(t *testing.T) {
+	if fresh(0, time.UnixMilli(1000)) || fresh(-1, time.UnixMilli(0)) {
+		t.Fatal("a missing timestamp counted as fresh")
+	}
+	now := fixedNow
+	for ms, want := range map[int64]bool{
+		now.UnixMilli():                                 true,
+		now.Add(-MaxTokenAge).UnixMilli():               true,
+		now.Add(-MaxTokenAge - time.Second).UnixMilli(): false,
+		now.Add(MaxTokenAge).UnixMilli():                true,
+		now.Add(MaxTokenAge + time.Second).UnixMilli():  false,
+	} {
+		if got := fresh(ms, now); got != want {
+			t.Fatalf("timestamp %d: fresh=%v, want %v", ms, got, want)
+		}
+	}
+}
+
+func TestPlayAcceptsATokenOfExactlyItsCapAndRefusesOneByteMore(t *testing.T) {
+	d := &fakeDecoder{verdict: goodVerdict()}
+	if reason, err := runCheck(t, playFor(d), Request{Token: strings.Repeat("a", maxPlayToken), Binding: testBinding}); reason != "" || err != nil {
+		t.Fatalf("a 16 KiB token: %q %v", reason, err)
+	}
+	if maxPlayToken != 16<<10 {
+		t.Fatalf("the cap is %d", maxPlayToken)
+	}
+}
+
+func TestPlayWithItsClaimStoreDownIsAnOutageNotAPass(t *testing.T) {
+	p := playFor(&fakeDecoder{verdict: goodVerdict()})
+	p.Guard = brokenGuard{}
+	if reason, err := runCheck(t, p, Request{Token: "tok", Binding: testBinding}); reason != "" || !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("%q %v", reason, err)
+	}
+}
+
+func TestVerdictOfNothingIsAnEmptyVerdictNotAPanic(t *testing.T) {
+	v := verdictOf(nil)
+	if v == nil || v.AppRecognition != "" || len(v.DeviceRecognition) != 0 || v.TimestampMillis != 0 {
+		t.Fatalf("%+v", v)
+	}
+	if reason := verdictProblem(v, testPackage, RequestHash(Purpose, testBinding), fixedNow); reason == "" {
+		t.Fatal("an empty verdict passed")
+	}
+}
+
+func TestGoogleImpersonatesTheVerifierAccountWithThePlayIntegrityScope(t *testing.T) {
+	cfg := impersonation("verifier@play-project.iam.gserviceaccount.com")
+	if cfg.TargetPrincipal != "verifier@play-project.iam.gserviceaccount.com" || len(cfg.Scopes) != 1 || cfg.Scopes[0] != "https://www.googleapis.com/auth/playintegrity" {
+		t.Fatalf("%+v", cfg)
+	}
+}
+
+func TestGoogleBuildsItsServiceOnceAndNotOnTheRequestsContext(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`{}`)) }))
+	t.Cleanup(srv.Close)
+	g := NewGoogle("verifier@play-project.iam.gserviceaccount.com", testPackage).WithEndpoint(srv.URL, srv.Client())
+	build, builds := g.build, 0
+	var buildErr error
+	g.build = func(ctx context.Context) (*pi.Service, error) {
+		builds++
+		buildErr = ctx.Err()
+		return build(ctx)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := g.service(ctx); err != nil || buildErr != nil {
+		t.Fatalf("a request that gave up poisoned the credentials: %v %v", err, buildErr)
+	}
+	if _, err := g.service(context.Background()); err != nil || builds != 1 {
+		t.Fatalf("the service was built %d times: %v", builds, err)
+	}
+	g2 := NewGoogle("v@p.iam.gserviceaccount.com", testPackage)
+	g2.build = func(context.Context) (*pi.Service, error) { return nil, errors.New("no credentials") }
+	if _, err := g2.Decode(context.Background(), "t"); err == nil || errors.Is(err, ErrTokenRejected) {
+		t.Fatalf("missing credentials are an outage: %v", err)
 	}
 }

@@ -37,6 +37,11 @@ type emailCodeSent struct {
 	ResendAfter int `json:"resend_after"`
 }
 
+// maxCodeRequestBody bounds a code request: the proof it carries may hold a
+// Play Integrity token of up to 16 KiB (the proof package's own cap), which a
+// default body would refuse in every mode.
+const maxCodeRequestBody = 32 << 10
+
 // readJSONBody reads a small JSON body for a sign-in call from an allowed origin.
 func (h *AuthHandler) readJSONBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return h.readJSONBodyLimit(w, r, dst, 4096)
@@ -73,7 +78,7 @@ func (h *AuthHandler) readJSONBodyLimit(w http.ResponseWriter, r *http.Request, 
 // account.
 func (h *AuthHandler) EmailCodeRequest(w http.ResponseWriter, r *http.Request) {
 	var req emailCodeRequest
-	if !h.readJSONBody(w, r, &req) {
+	if !h.readJSONBodyLimit(w, r, &req, maxCodeRequestBody) {
 		return
 	}
 	if !h.checkProof(w, r, req.Proof, req.Binding) {

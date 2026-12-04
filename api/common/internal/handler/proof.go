@@ -10,8 +10,10 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/proof"
 )
 
-// WithProof turns the email sign-in code request's proof on; without it the
-// request is not checked.
+// WithProof sets the verifier of the email sign-in code request's proof. With
+// none set the request is checked by no one, which is only right while every
+// platform's mode is off: any other mode refuses the request with 503, so a
+// verifier lost in the wiring fails closed.
 func (h *AuthHandler) WithProof(v *proof.Verifier) *AuthHandler {
 	h.proof = v
 	return h
@@ -35,7 +37,14 @@ type humanProof struct {
 // when it does not pass.
 func (h *AuthHandler) checkProof(w http.ResponseWriter, r *http.Request, p *humanProof, binding string) bool {
 	if h.proof == nil {
-		return true
+		if !h.cfg.HumanProof.Any() {
+			return true
+		}
+		slog.ErrorContext(r.Context(), "human proof check", "event", "human_proof.checked", "outcome", proof.StatusUnverified,
+			"decision", "rejected", "reason", proof.ReasonVerifierSetup, "error", "the proof verifier is not wired")
+		writeRefusal(w, r, &proof.Refusal{Status: http.StatusServiceUnavailable, Code: proof.CodeUnavailable,
+			Message: "We can't check this request right now. Try again in a few minutes."})
+		return false
 	}
 	req := proof.Request{Binding: binding, Source: h.sourceHash(r)}
 	if p != nil {
@@ -104,7 +113,7 @@ func writeRefusal(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	if refusal.RetryAfter > 0 {
-		w.Header().Set("Retry-After", strconv.Itoa(int(refusal.RetryAfter/time.Second)))
+		w.Header().Set("Retry-After", strconv.Itoa(int((refusal.RetryAfter+time.Second-1)/time.Second)))
 	}
 	writeError(w, refusal.Status, refusal.Code, refusal.Message, refusal.Details)
 }

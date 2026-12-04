@@ -113,6 +113,10 @@ func (a *AppAttest) Check(ctx context.Context, r Request, _ time.Time) (string, 
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
+	if key.Environment != a.Environment {
+		// registered when the server took another App Attest environment
+		return ReasonKeyUnknown, nil
+	}
 	counter, reason := a.verifyAssertion(raw, key, ClientDataHash(Purpose, r.Binding, r.Challenge))
 	if reason != "" {
 		return reason, nil

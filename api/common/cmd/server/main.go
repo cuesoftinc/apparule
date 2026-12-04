@@ -29,7 +29,6 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/logging"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/outbox"
-	"github.com/cuesoftinc/apparule/api/common/internal/proof"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/router"
 	"github.com/cuesoftinc/apparule/api/common/internal/wake"
@@ -121,8 +120,10 @@ func run() error {
 	}
 
 	ssoStore := ratelimit.NewSSOStore(a.Limiter)
-	sso := handler.NewAuthHandler(cfg, s, ssoStore, auth.NewGoogleSSO(cfg.Auth.GoogleClientID, cfg.Auth.GoogleClientSecret)).
-		WithProof(proof.FromConfig(cfg.HumanProof, a.DB, ssoStore, ratelimit.NewProofGuard(a.Limiter)))
+	sso, err := newAuthHandler(cfg, s, ssoStore, auth.NewGoogleSSO(cfg.Auth.GoogleClientID, cfg.Auth.GoogleClientSecret), a.DB, a.Limiter)
+	if err != nil {
+		return err
+	}
 	if a.Apple != nil {
 		sso.WithApple(a.Apple)
 	}

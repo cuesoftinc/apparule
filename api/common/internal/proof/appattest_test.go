@@ -618,3 +618,77 @@ func TestCBORDecoderRefusesWhatItShouldNot(t *testing.T) {
 		t.Fatalf("a plain map did not decode: %v %v", m, err)
 	}
 }
+
+func TestAnAssertionSpendsItsChallengeWhateverTheOutcome(t *testing.T) {
+	e := newAttestEnv(t)
+	e.run(t, e.attestRequest(t, attestOpts{}))
+	good := e.assertRequest(t, 1)
+	if reason, _ := e.run(t, good); reason != "" {
+		t.Fatalf("first: %q", reason)
+	}
+	again := good
+	if reason, err := e.run(t, again); reason != ReasonChallengeStale || err != nil {
+		t.Fatalf("the same challenge again: %q %v", reason, err)
+	}
+	bad := e.assertRequest(t, 2)
+	bad.Binding = "another-binding-another-binding-another-1"
+	if reason, _ := e.run(t, bad); reason != ReasonAssertionBad {
+		t.Fatalf("a bad assertion: %q", reason)
+	}
+	bad.Binding = testBinding
+	if reason, _ := e.run(t, bad); reason != ReasonChallengeStale {
+		t.Fatalf("a failed assertion left its challenge usable: %q", reason)
+	}
+}
+
+func TestAnAssertionIsRefusedWhenItsKeyWasRegisteredInAnotherEnvironment(t *testing.T) {
+	e := newAttestEnv(t)
+	e.run(t, e.attestRequest(t, attestOpts{}))
+	e.check.Environment = config.AppAttestDevelopment
+	if reason, err := e.run(t, e.assertRequest(t, 1)); reason != ReasonKeyUnknown || err != nil {
+		t.Fatalf("a production key under a development server: %q %v", reason, err)
+	}
+	e.check.Environment = config.AppAttestProduction
+	if reason, _ := e.run(t, e.assertRequest(t, 1)); reason != "" {
+		t.Fatalf("the same key under its own environment: %q", reason)
+	}
+	if k, _ := e.keys.Get(context.Background(), e.dev.id); k.Counter != 1 {
+		t.Fatalf("the refused assertion moved the counter: %d", k.Counter)
+	}
+}
+
+func TestAnAssertionWithTooLittleAuthenticatorDataIsRefusedNotAPanic(t *testing.T) {
+	e := newAttestEnv(t)
+	e.run(t, e.attestRequest(t, attestOpts{}))
+	for _, n := range []int{0, 1, 31, 32, 33, 36} {
+		ch := e.challenge(t)
+		short := authData(testAppID, 0x40, 1, nil)[:n]
+		raw := cborMap(cborText("signature"), cborBytes([]byte{1, 2, 3}), cborText("authenticatorData"), cborBytes(short))
+		r := Request{Platform: IOS, KeyID: e.dev.id, Challenge: ch, Binding: testBinding, Assertion: base64.StdEncoding.EncodeToString(raw)}
+		if reason, err := e.run(t, r); reason != ReasonAssertionBad || err != nil {
+			t.Fatalf("%d bytes of authenticator data: %q %v", n, reason, err)
+		}
+	}
+	ch := e.challenge(t)
+	ad := authData(testAppID, 0x40, 1, nil)
+	raw := cborMap(cborText("signature"), cborBytes(nil), cborText("authenticatorData"), cborBytes(ad))
+	r := Request{Platform: IOS, KeyID: e.dev.id, Challenge: ch, Binding: testBinding, Assertion: base64.StdEncoding.EncodeToString(raw)}
+	if reason, _ := e.run(t, r); reason != ReasonAssertionBad {
+		t.Fatalf("an empty signature: %q", reason)
+	}
+}
+
+func TestAnAttestationOverTheWireIsBoundToItsChallengeByAFixedPurpose(t *testing.T) {
+	e := newAttestEnv(t)
+	r := e.attestRequest(t, attestOpts{})
+	// made under the assertion's hash instead of the attestation's
+	ch := e.challenge(t)
+	wrong := base64.StdEncoding.EncodeToString(e.pki.attestation(t, e.dev, ClientDataHash(Purpose, "", ch), attestOpts{}))
+	r2 := Request{Platform: IOS, KeyID: e.dev.id, Challenge: ch, Attestation: wrong}
+	if reason, _ := e.run(t, r2); reason != ReasonAttestationBad {
+		t.Fatalf("an attestation under another purpose: %q", reason)
+	}
+	if reason, _ := e.run(t, r); reason != "" {
+		t.Fatalf("the right one: %q", reason)
+	}
+}

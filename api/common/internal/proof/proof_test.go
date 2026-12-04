@@ -189,13 +189,6 @@ func TestAnUnknownModeRunsAsEnforce(t *testing.T) {
 	}
 }
 
-func TestANilVerifierChecksNothing(t *testing.T) {
-	var v *Verifier
-	if out, err := v.Check(context.Background(), Request{}); err != nil || out.Status != StatusNotChecked {
-		t.Fatalf("%+v %v", out, err)
-	}
-}
-
 func TestRequestHashIsThePurposeAndSecretHash(t *testing.T) {
 	// base64url without padding of SHA-256("apparule-email-code\nsecret"), from openssl
 	const want = "AZOB2WvZT96N1VfiTc-ih4MRiLyC3s85U60qHhAF6dc"

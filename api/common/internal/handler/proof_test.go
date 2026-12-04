@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -108,7 +110,8 @@ func TestCodeRequestAnswersAnOutageWith503AndASpentSourceWith429(t *testing.T) {
 	body := codeBody + `,"proof":{"platform":"web","token":"t"}}`
 	emailPost(h, h.EmailCodeRequest, body, testWeb)
 	rec = emailPost(h, h.EmailCodeRequest, body, testWeb)
-	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") != "3600" {
+	wait, _ := strconv.Atoi(rec.Header().Get("Retry-After"))
+	if rec.Code != http.StatusTooManyRequests || wait < 1 || wait > 3600 {
 		t.Fatalf("%d retry-after %q: %s", rec.Code, rec.Header().Get("Retry-After"), rec.Body)
 	}
 }
@@ -172,5 +175,121 @@ func TestAttestEndpointDoesNothingWhileTheIOSCheckIsOffAndNeverRefusesInMonitor(
 	monitor := proofHandler(&fakeAuthService{}, "monitor", c, 100)
 	if rec := emailPost(monitor, monitor.ProofAttest, body, testWeb); rec.Code != http.StatusNoContent || len(c.attests) != 1 {
 		t.Fatalf("monitor: %d, %d attests", rec.Code, len(c.attests))
+	}
+}
+
+type fixedDecoder struct{ verdict *proof.Verdict }
+
+func (d fixedDecoder) Decode(context.Context, string) (*proof.Verdict, error) { return d.verdict, nil }
+
+func androidHandler(svc *fakeAuthService) *AuthHandler {
+	verdict := &proof.Verdict{
+		RequestPackageName: "io.cuesoft.apparule", RequestHash: proof.RequestHash(proof.Purpose, testBinding),
+		TimestampMillis: time.Now().UnixMilli(), AppRecognition: "PLAY_RECOGNIZED", DeviceRecognition: []string{"MEETS_DEVICE_INTEGRITY"},
+	}
+	guard := ratelimit.NewMemoryProofGuard()
+	v := proof.New(proof.Options{
+		WebMode: "off", AndroidMode: "enforce", IOSMode: "off", Guard: guard, SourceHourly: 100,
+		Android: &proof.PlayIntegrity{Decoder: fixedDecoder{verdict}, Package: "io.cuesoft.apparule", Guard: guard},
+	})
+	return testAuthHandler(svc).WithProof(v)
+}
+
+func TestCodeRequestTakesAPlayTokenOfSixteenKiBInTheBody(t *testing.T) {
+	svc := &fakeAuthService{}
+	h := androidHandler(svc)
+	for name, size := range map[string]int{"a 3600 byte token": 3600, "a 4000 byte token": 4000, "a 12000 byte token": 12000, "a 16 KiB token": 16 << 10} {
+		body := codeBody + `,"proof":{"platform":"android","token":"` + strings.Repeat("a", size-1) + name[2:3] + `"}}`
+		rec := emailPost(h, h.EmailCodeRequest, body, testWeb)
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+	if len(svc.codeRequests) != 4 {
+		t.Fatalf("%d codes requested", len(svc.codeRequests))
+	}
+}
+
+func TestCodeRequestWithATokenOverItsCapIsTheProofsRefusalNotABodyError(t *testing.T) {
+	svc := &fakeAuthService{}
+	h := androidHandler(svc)
+	body := codeBody + `,"proof":{"platform":"android","token":"` + strings.Repeat("a", 16<<10+1) + `"}}`
+	rec := emailPost(h, h.EmailCodeRequest, body, testWeb)
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "human_proof_required") || len(svc.codeRequests) != 0 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestCodeRequestBodyIsStillBounded(t *testing.T) {
+	svc := &fakeAuthService{}
+	h := androidHandler(svc)
+	body := codeBody + `,"proof":{"platform":"android","token":"` + strings.Repeat("a", maxCodeRequestBody) + `"}}`
+	if rec := emailPost(h, h.EmailCodeRequest, body, testWeb); rec.Code != http.StatusBadRequest || len(svc.codeRequests) != 0 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if maxCodeRequestBody < 16<<10+1024 {
+		t.Fatalf("the body cap %d does not fit a 16 KiB token", maxCodeRequestBody)
+	}
+}
+
+func TestVerifyKeepsItsSmallBody(t *testing.T) {
+	h := testAuthHandler(&fakeAuthService{})
+	body := `{"email":"a@example.com","code":"123456","binding":"` + testBinding + `","pad":"` + strings.Repeat("a", 5000) + `"}`
+	if rec := emailPost(h, h.EmailCodeVerify, body, testWeb); rec.Code != http.StatusBadRequest {
+		t.Fatalf("%d", rec.Code)
+	}
+}
+
+func TestCodeRequestWithNoVerifierIsAnOutageWheneverAModeIsOn(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		modes [3]string
+		want  int
+	}{
+		{"all off", [3]string{"off", "off", "off"}, http.StatusAccepted},
+		{"unset", [3]string{"", "", ""}, http.StatusAccepted},
+		{"web monitor", [3]string{"monitor", "off", "off"}, http.StatusServiceUnavailable},
+		{"android enforce", [3]string{"off", "enforce", "off"}, http.StatusServiceUnavailable},
+		{"ios monitor", [3]string{"off", "off", "monitor"}, http.StatusServiceUnavailable},
+		{"a mistyped mode", [3]string{"enfroce", "off", "off"}, http.StatusServiceUnavailable},
+	} {
+		svc := &fakeAuthService{}
+		h := testAuthHandler(svc)
+		h.cfg.HumanProof.TurnstileMode, h.cfg.HumanProof.PlayIntegrityMode, h.cfg.HumanProof.AppAttestMode = tc.modes[0], tc.modes[1], tc.modes[2]
+		rec := emailPost(h, h.EmailCodeRequest, codeBody+`}`, testWeb)
+		if rec.Code != tc.want || (tc.want != http.StatusAccepted) != (len(svc.codeRequests) == 0) {
+			t.Fatalf("%s: %d %s, %d codes", tc.name, rec.Code, rec.Body, len(svc.codeRequests))
+		}
+		if tc.want == http.StatusServiceUnavailable && !strings.Contains(rec.Body.String(), "human_proof_unavailable") {
+			t.Fatalf("%s: %s", tc.name, rec.Body)
+		}
+	}
+}
+
+func TestAVerifierLostByWithProofNilFailsClosed(t *testing.T) {
+	svc := &fakeAuthService{}
+	h := proofHandler(svc, "enforce", &recordingChecker{}, 100).WithProof(nil)
+	h.cfg.HumanProof.TurnstileMode = "enforce"
+	if rec := emailPost(h, h.EmailCodeRequest, codeBody+`,"proof":{"platform":"web","token":"t"}}`, testWeb); rec.Code != http.StatusServiceUnavailable || len(svc.codeRequests) != 0 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	attest := emailPost(h, h.ProofAttest, `{"key_id":"k","challenge":"c","attestation":"AAAA"}`, testWeb)
+	if attest.Code != http.StatusServiceUnavailable {
+		t.Fatalf("attest with no verifier: %d", attest.Code)
+	}
+}
+
+func TestRefusalsRoundTheWaitUpToWholeSeconds(t *testing.T) {
+	for wait, want := range map[time.Duration]string{time.Hour: "3600", 1500 * time.Millisecond: "2", time.Millisecond: "1", 2 * time.Second: "2"} {
+		rec := httptest.NewRecorder()
+		writeRefusal(rec, httptest.NewRequest(http.MethodPost, "/x", nil), &proof.Refusal{Status: http.StatusTooManyRequests, Code: "rate_limited", Message: "m", RetryAfter: wait})
+		if got := rec.Header().Get("Retry-After"); got != want {
+			t.Fatalf("%v: Retry-After %q, want %q", wait, got, want)
+		}
+	}
+	rec := httptest.NewRecorder()
+	writeRefusal(rec, httptest.NewRequest(http.MethodPost, "/x", nil), &proof.Refusal{Status: http.StatusForbidden, Code: "c", Message: "m"})
+	if rec.Header().Get("Retry-After") != "" {
+		t.Fatal("a refusal with no wait sent Retry-After")
 	}
 }
