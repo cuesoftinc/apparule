@@ -13,9 +13,9 @@
  *   icon_adaptive_bg.png       1024 solid Violet (adaptive background)
  *   icon_adaptive_fg.png       1024 white mark inside the 66 of 108 dp safe circle
  *   icon_adaptive_mono.png     same geometry (Android 13+ themed icons)
- *   splash_tile.png            512 mark, Violet, transparent (Light splash)
+ *   splash_tile.png            512 px = 128 dp, mark 112 dp wide, Violet, transparent
  *   splash_tile_dark.png       512 mark, Violet Dark
- *   splash_android12.png       1152 mark inside the 768 px Android 12 circle
+ *   splash_android12.png       1152 px = 288 dp, mark 112 dp wide, inside the 768 px circle
  *   splash_android12_dark.png  Dark variant
  *
  * Run from mobile/flutter/ (assets are committed, not built):
@@ -60,6 +60,7 @@ const MAX_INK = 251;
 const IOS_RING = 0.78; // ring diameter as a share of the tile
 const SAFE_DP = 66; // Android adaptive safe circle diameter
 const ADAPTIVE_DP = 108; // Android adaptive canvas
+const SPLASH_MARK_DP = 112; // the splash mark's width in the Figma Splash frames
 
 /** The ring and the a, as two path strings, from a source mark SVG. */
 function markPaths(file) {
@@ -141,15 +142,20 @@ async function main() {
     doc(1024, centred(1024, adaptiveScale, light, INK)),
   );
 
-  // Splash: the mark inside the middle 2/3 of the canvas, so the Android 12
-  // circle crop (2/3 of the 1152 canvas) never clips ink.
-  const half = Math.ceil(MAX_INK * 1.5) + 2;
-  const splash = (size, p) =>
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${-half} ${-half} ${2 * half} ${2 * half}">${markInner(p, p.fill)}</svg>`;
-  await shoot("splash_tile", 512, splash(512, light));
-  await shoot("splash_tile_dark", 512, splash(512, dark));
-  await shoot("splash_android12", 1152, splash(1152, light));
-  await shoot("splash_android12_dark", 1152, splash(1152, dark));
+  // Splash: the mark source viewBox (512 units) is drawn 112 dp wide, the
+  // size of the Figma Splash Logo (234:970, 235:2224) and of the in-app
+  // BootScreen mark, so the native launch image and the first Flutter frame
+  // agree. The iOS and pre-12 tile is 128 dp; the Android 12 canvas is 288 dp,
+  // whose 192 dp circle crop (2/3) clips no ink.
+  const unitsFor = (canvasDp) => (canvasDp * 512) / SPLASH_MARK_DP / 2;
+  const splash = (size, dp, p) => {
+    const half = unitsFor(dp);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${-half} ${-half} ${2 * half} ${2 * half}">${markInner(p, p.fill)}</svg>`;
+  };
+  await shoot("splash_tile", 512, splash(512, 128, light));
+  await shoot("splash_tile_dark", 512, splash(512, 128, dark));
+  await shoot("splash_android12", 1152, splash(1152, 288, light));
+  await shoot("splash_android12_dark", 1152, splash(1152, 288, dark));
 
   await browser.close();
 
@@ -221,9 +227,10 @@ async function main() {
   for (const name of ["splash_tile", "splash_tile_dark"]) {
     const { max, count } = inkRadius(await raw(name));
     check(count > 0, `${name} has ink`);
+    const inkDp = (2 * max * 128) / 512;
     check(
-      max <= 512 / 3 + 1,
-      `${name} ink radius ${max.toFixed(1)} within 2/3 of the canvas`,
+      inkDp >= SPLASH_MARK_DP - 4 && inkDp <= SPLASH_MARK_DP,
+      `${name} ink ${inkDp.toFixed(1)} dp wide, the ${SPLASH_MARK_DP} dp Figma splash mark`,
     );
   }
   const bg = await raw("icon_adaptive_bg");
