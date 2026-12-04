@@ -126,3 +126,32 @@ asynchronous capture), **P3** (social, trust & safety) and **P4** (commerce
 on Paystack, sandbox) have their backend; the web runs against it. Remaining:
 the Flutter `*Remote` repositories (blocked on the API wave), the
 two-view measurement benchmark (capture-qc.md §3), and **P5** (SMPL).
+
+---
+
+## Revision, the social set (2026-12-04, ruling C38) **[Specified, not built]**
+
+Apparule is primarily a social media app (C28, C38), so the plan carries stories, short video, direct messages, live and events and self-serve
+ads in the same product. **Placement (consistent with C18):** nothing here starts before the new-design apps run on the owner's iPhone and Samsung
+(C35) and the measurement lanes (C18 priorities 1 to 3) close; each phase is built on the phone first and the web follows in the same phase once the phone
+row is accepted (C18 priority 5). Trust and safety ships inside each phase, never after (D64).
+
+| Phase | Holds | Wave (05-WAVES) | Needs first | Exit criteria |
+| --- | --- | --- | --- | --- |
+| **6 Media pipeline and Reels** | video upload route, `api/media`, HLS transcode, signed playback, Reel posts, Reels feed, view counters | 7 Video and For You | phones (C35); Google Transcoder API and Cloud CDN key in the IaC | upload → gate → transcode → plays in the feed and the Reels tab on both phones and the web; a refused or failed video never reaches a feed |
+| **7 Stories** | story tables and purge, create, tray, viewer, viewers list, creator | follows 7 | 6 (video) | a story posts, shows in the tray, is seen, and is gone within an hour of its 24 hours; viewers visible to the author only |
+| **8 Messages** | conversations, Requests, groups, `api/realtime`, Inbox union with order threads, attachments, pushes, abuse controls | follows 7 | 7 (story replies), FX-9 | two phones chat in real time over a socket and by polling when the socket is down; a stranger's message waits in Requests; a block reveals nothing |
+| **9 Live and events** | live lifecycle, playback, chat and hearts, frame moderation, replays, events, RSVPs, fashion weeks | follows 7 and 8 | 6 (`api/media`), 8 (realtime) | a designer of 18 and over goes live from the phone, viewers watch and chat, an unsafe frame cuts the stream, the replay publishes; an event reminds its RSVPs |
+| **10 Ads and the ads manager** | rate card, campaigns, review, targeting, payment, serving, impressions, spend, reports, receipts, Sponsored UI | 10 Promoted posts, after 9 Public launch | L22 (a currency on every amount), Stripe keys for Stripe-only currencies (owner), 7 (story ads) | a designer pays a budget in NGN, USD, GBP or EUR, the ad paces in the feed and stories with its label and caps, the report and the ledger agree, and the unspent remainder refunds |
+
+Not in these phases (decided, D64 to D86): story highlights and an archive, a music library, paid event tickets, an ad auction, ads to anyone under 18, end-to-end encrypted messages.
+
+New dependencies:
+
+| ID | Dependency | Owner | Blocks |
+| --- | --- | --- | --- |
+| D4 | Google Transcoder API, Live Stream API and a Cloud CDN signed-URL key in `cuesoft-iac` (applied only on the owner's go, C17) | engineering | Phases 6 and 9 in the cloud (compose runs ffmpeg and MediaMTX meanwhile) |
+| D5 | Stripe keys (C37) | the owner | Phase 10 for Stripe-only currencies |
+| D6 | The fashion-weeks research | research | filling `FASHION_WEEK`; nothing else |
+| D7 | An age and parent-consent API behind the existing screen | the auth lane | exact minors rules; until then every account is held to them |
+| D8 | L22, multi-currency prices | commerce lane | the money fields of Phase 10 |
