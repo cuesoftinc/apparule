@@ -142,10 +142,12 @@ flutter:
     # tool inputs and never bundled.
     - assets/brand/src/wordmark-light.svg
     - assets/brand/src/wordmark-dark.svg
-    # The standalone mark (BrandMark) on the boot frame and the five
-    # first-run onboarding photos (C36).
+    # The standalone mark (BrandMark), its ring and a layers (SplashMark) on
+    # the boot frame, and the five first-run onboarding photos (C36).
     - assets/brand/src/mark.svg
     - assets/brand/src/mark-dark.svg
+    - assets/brand/src/mark-ring.svg
+    - assets/brand/src/mark-a.svg
     - assets/onboarding/
     # §6 seed narrative + the fake camera's sample frame — dev-flavor
     # scoped so seed data never ships in prod bundles (`flutter test`
