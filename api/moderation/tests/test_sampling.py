@@ -13,6 +13,7 @@ LIMITS = {
     "max_frames": 240,
     "sample_fps": 2.0,
     "max_cuts": 120,
+    "max_lookalikes": 120,
     "cut_threshold": 8.0,
     "cut_distinct": 3.0,
     "frame_edge": 512,
@@ -149,3 +150,31 @@ def test_an_unsafe_frame_built_to_match_a_safe_one_at_16_by_16_is_scored(monkeyp
     assert any(np.array_equal(f, built) for f in scored), "the built frame was never scored"
     assert facts["cut_frames"] == 2  # `other` and `built`; the repeat of `safe` is the same picture and is not scored again
     assert sum(np.array_equal(f, safe) for f in scored) == 1
+
+
+def _checkers(count):
+    shades = [(200 + 16 * n, 40 - 8 * n, 40 - 8 * n) for n in range(count)]
+    out = []
+    for hot in shades:
+        cool = tuple(240 - c for c in hot)
+        pic = np.empty((64, 96, 3), np.uint8)
+        pic[:] = cool
+        pic[(np.indices((64, 96)).sum(axis=0) % 2) == 0] = hot
+        out.append(pic)
+    return out
+
+
+def test_lookalikes_past_their_limit_refuse_the_clip_and_within_it_are_all_scored(monkeypatch):
+    safe = np.full((64, 96, 3), 120, np.uint8)
+    other = np.full((64, 96, 3), 10, np.uint8)
+    lookalikes = _checkers(3)
+    pixels = [safe]
+    for pic in lookalikes:
+        pixels += [other, pic]  # each lookalike follows something else, so it is a cut on the thumbnail
+    monkeypatch.setitem(LIMITS, "max_lookalikes", 3)
+    frames, facts = _decode_pictures(monkeypatch, pixels)
+    assert all(any(np.array_equal(f, pic) for f in frames) for pic in lookalikes)
+    monkeypatch.setitem(LIMITS, "max_lookalikes", 2)
+    with pytest.raises(decode_worker.Refused) as caught:
+        _decode_pictures(monkeypatch, pixels)
+    assert caught.value.error == "too_many_cuts"

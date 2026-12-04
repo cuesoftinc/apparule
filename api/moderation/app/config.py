@@ -53,12 +53,14 @@ class Settings(BaseSettings):
     max_video_bytes: int = 100 * 1024 * 1024
     # A clip is scored at one random time in every 1/video_sample_fps seconds
     # (at most video_max_frames of them, so every 0.5 s of a 120 s clip) and at
-    # every cut to a picture not yet scored, up to video_max_cuts; more cuts
-    # than that refuse the clip. A cut is a 16 x 16 thumbnail that differs from
-    # the last frame's by video_cut_threshold (mean of 0 to 255) and is not the
-    # same picture as a scored frame: within video_cut_distinct of its thumbnail
-    # and the same as the classifier sees it (gate/decode_worker.py). Frames are scored at no more than
-    # video_frame_edge pixels on the long side (the model takes 384), and one
+    # every cut. A cut is a 16 x 16 thumbnail that differs from the last frame's
+    # by video_cut_threshold (mean of 0 to 255). One new on the thumbnail (more
+    # than video_cut_distinct from every scored frame) counts against
+    # video_max_cuts; one that matches a scored thumbnail is left out only when it
+    # is the same picture at the size the classifier sees (gate/decode_worker.py),
+    # else it is scored against what is left of max_request_frames. More cuts than
+    # either budget refuse the clip. Frames are scored at no more than
+    # video_frame_edge pixels on the long side (the model takes 256), and one
     # request may score no more than max_request_frames in all.
     video_max_frames: int = 240
     video_sample_fps: float = 2.0

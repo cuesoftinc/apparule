@@ -48,18 +48,21 @@ nothing the header says is believed:
   holds a scored frame; one of half a second is scored in at least three runs
   in four;
 - it is also scored at every cut, for safety only: each frame whose 16 x 16
-  colour thumbnail differs from the last frame's by `VIDEO_CUT_THRESHOLD`, unless
-  it is the same picture as one already scored. The same picture is judged first
-  on the thumbnail (within `VIDEO_CUT_DISTINCT` of a scored frame's) and then on
-  the frame as the classifier sees it (shrunk to about 256 px, mean difference
-  under 6 of 255 and no patch of over 0.5% of the pixels moved by over 32), so a
-  frame built to match a safe one at 16 x 16 is scored, and grain or a
-  re-encode does not make a repeat look new. A stretch of one
-  frame that starts with a cut is found wherever the clock falls, and a decoy
-  flash repeated is one cut. More than `VIDEO_MAX_CUTS` different cuts refuse
-  the clip (`422 video_too_large`, `details.reason` `cuts`) rather than
-  checking part of it. Only a stretch that fades in, is shorter than a slice
-  and changes no thumbnail by the threshold can fall between the scored frames;
+  colour thumbnail differs from the last frame's by `VIDEO_CUT_THRESHOLD`. A cut
+  new on the thumbnail (it differs from every scored frame's by
+  `VIDEO_CUT_DISTINCT`) is scored and counts against `VIDEO_MAX_CUTS`. A cut that
+  matches a scored frame on the thumbnail is compared with the nearest few at the
+  size the classifier sees (shrunk to about 256 px, mean difference under 6 of
+  255 and no patch of over 0.5% of the pixels moved by over 32): if it is the
+  same picture it is left out, so grain or a re-encode does not make a repeat look
+  new; if it is not, it is a lookalike (a model who has moved, or a frame built
+  to match a safe one at 16 x 16) and is scored too, against a budget of its own,
+  `MAX_REQUEST_FRAMES` less `VIDEO_MAX_FRAMES` less `VIDEO_MAX_CUTS` (120 by
+  default). A stretch of one frame that starts with a cut is found wherever the
+  clock falls, and a decoy flash repeated is one cut. More than either budget
+  refuses the clip (`422 video_too_large`, `details.reason` `cuts`) rather than
+  checking part of it. Only a stretch that fades in, is shorter than a slice and
+  changes no thumbnail by the threshold can fall between the scored frames;
 - frames are scored at no more than `VIDEO_FRAME_EDGE` pixels on the long side,
   and one request may score no more than `MAX_REQUEST_FRAMES` in all
   (`422 video_too_large`, `details.reason` `frames`); frames are classified in

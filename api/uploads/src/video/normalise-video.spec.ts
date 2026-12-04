@@ -149,6 +149,18 @@ describe("normaliseVideo", () => {
     ).resolves.toEqual({ status: 422, code: "video_too_long" });
   });
 
+  it("refuses an output whose decode runs past the limit before it ends", async () => {
+    await expect(
+      refusal(
+        normaliseVideo(
+          CLIP,
+          DEFAULT_VIDEO_LIMITS,
+          fake(ok(), ok({ stopped: "limit", outTimeUs: 120_000_001 })),
+        ),
+      ),
+    ).resolves.toEqual({ status: 422, code: "video_too_long" });
+  });
+
   it.each([
     ["a non-zero exit", ok({ exitCode: 1 })],
     ["a decode error on stderr", ok({ stderr: "Invalid data found" })],

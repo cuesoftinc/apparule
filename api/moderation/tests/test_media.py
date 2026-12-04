@@ -26,6 +26,7 @@ def asdict_limits() -> dict:
         "max_frames": 240,
         "sample_fps": 2.0,
         "max_cuts": 120,
+        "max_lookalikes": 120,
         "cut_threshold": 8.0,
         "cut_distinct": 3.0,
         "frame_edge": 512,
@@ -568,18 +569,18 @@ def see(cuts: decode_worker.Cuts, thumb: np.ndarray, picture: np.ndarray, by_clo
 
 
 def test_a_cut_that_matches_a_kept_frame_only_on_the_thumbnail_is_a_new_picture():
-    cuts = decode_worker.Cuts(8.0, 3.0, 5, 1)
+    cuts = decode_worker.Cuts(8.0, 3.0, 5, 1, 5)
     safe = np.full((64, 96, 3), 120, np.uint8)
     # A red and cyan checkerboard averages to the same grey, so its 16 x 16 thumbnail is the safe frame's.
     built = checker((200, 40, 40), (40, 200, 200))
     assert not see(cuts, level(120), safe, by_clock=True)
     assert see(cuts, level(0), np.full((64, 96, 3), 10, np.uint8))  # something else between them
     assert see(cuts, level(120), built)  # the thumbnail matches the kept safe frame; the picture does not
-    assert cuts.cuts == 2
+    assert (cuts.cuts, cuts.lookalikes) == (1, 1)
 
 
 def test_a_cut_that_is_the_same_picture_as_one_kept_is_still_left_out():
-    cuts = decode_worker.Cuts(8.0, 3.0, 5, 1)
+    cuts = decode_worker.Cuts(8.0, 3.0, 5, 1, 5)
     safe = np.full((64, 96, 3), 120, np.uint8)
     noisy = np.clip(safe.astype(np.int16) + np.random.default_rng(0).integers(-3, 4, safe.shape), 0, 255).astype(np.uint8)  # a re-encode
     assert not see(cuts, level(120), safe, by_clock=True)
@@ -589,7 +590,7 @@ def test_a_cut_that_is_the_same_picture_as_one_kept_is_still_left_out():
 
 
 def test_a_small_change_to_a_kept_frame_that_keeps_the_mean_close_is_still_scored():
-    cuts = decode_worker.Cuts(8.0, 3.0, 5, 1)
+    cuts = decode_worker.Cuts(8.0, 3.0, 5, 1, 5)
     safe = np.full((64, 96, 3), 120, np.uint8)
     patched = safe.copy()
     patched[:8, :12] = (250, 30, 30)  # 96 of 6144 pixels (1.6%): the mean moves about 1.6, far under SAME_MEAN
@@ -600,7 +601,7 @@ def test_a_small_change_to_a_kept_frame_that_keeps_the_mean_close_is_still_score
 
 
 def test_a_cut_is_compared_only_with_the_nearest_kept_frames(monkeypatch):
-    cuts = decode_worker.Cuts(8.0, 3.0, 50, 20)
+    cuts = decode_worker.Cuts(8.0, 3.0, 50, 20, 50)
     for i in range(20):  # twenty kept frames within 3 of each other on the thumbnail, each a different picture
         see(cuts, level(100 + i // 10), np.full((64, 96, 3), 100 + i * 12 % 90, np.uint8), by_clock=True)
     see(cuts, level(0), np.zeros((64, 96, 3), np.uint8))
@@ -612,7 +613,7 @@ def test_a_cut_is_compared_only_with_the_nearest_kept_frames(monkeypatch):
 
 
 def test_a_fine_low_contrast_pattern_over_a_kept_frame_is_scored():
-    cuts = decode_worker.Cuts(8.0, 3.0, 5, 1)
+    cuts = decode_worker.Cuts(8.0, 3.0, 5, 1, 5)
     safe = np.full((64, 96, 3), 120, np.uint8)
     pattern = checker((130, 130, 130), (110, 110, 110))  # no pixel moves over 10, but the mean moves 10 everywhere
     assert float(np.abs(decode_worker._thumb(_Pic(pattern)) - decode_worker._thumb(_Pic(safe))).mean()) < 3.0
@@ -655,13 +656,43 @@ def test_a_repeat_of_a_large_frame_with_fresh_grain_is_left_out_and_a_different_
     picture = rng.integers(0, 256, (36, 64, 3)).repeat(8, axis=0).repeat(8, axis=1)  # 288 x 512, blocks of 8
     grainy = lambda: np.clip(picture + rng.normal(0, 8, picture.shape), 0, 255).astype(np.uint8)  # noqa: E731
     thumb = np.full((16, 16, 3), 100, np.int16)
-    cuts = decode_worker.Cuts(8.0, 3.0, 5, 1)
+    cuts = decode_worker.Cuts(8.0, 3.0, 5, 1, 5)
     assert not see(cuts, thumb, grainy(), by_clock=True)
     assert see(cuts, thumb + 50, np.full((288, 512, 3), 30, np.uint8))  # something else between them
     assert not see(cuts, thumb, grainy())  # the picture again, with its own grain
     assert not see(cuts, thumb + 50, np.full((288, 512, 3), 30, np.uint8))  # and away again, to a picture kept
     assert see(cuts, thumb, np.roll(grainy(), 200, axis=1))  # back to the same thumbnail, another picture
-    assert cuts.cuts == 2
+    assert (cuts.cuts, cuts.lookalikes) == (1, 1)
+
+
+def test_lookalikes_have_a_budget_of_their_own_and_cost_no_cut():
+    cuts = decode_worker.Cuts(8.0, 3.0, 2, 1, 2)
+    safe = np.full((64, 96, 3), 120, np.uint8)
+    dark = np.full((64, 96, 3), 10, np.uint8)
+    assert not see(cuts, level(120), safe, by_clock=True)
+    assert see(cuts, level(0), dark)  # one cut of the two allowed
+    # Checkerboards that average to the safe frame's grey: the thumbnail matches, the pictures differ from it and each other.
+    assert see(cuts, level(120), checker((200, 40, 40), (40, 200, 200)))
+    assert see(cuts, level(0), dark) is False  # back to a picture already kept
+    assert see(cuts, level(120), checker((240, 0, 0), (0, 240, 240)))
+    assert (cuts.cuts, cuts.lookalikes) == (1, 2)
+    assert see(cuts, level(60), np.full((64, 96, 3), 60, np.uint8))  # the cut budget is still not spent
+    assert (cuts.cuts, cuts.lookalikes) == (2, 2)
+
+
+def test_more_lookalikes_than_their_budget_refuse_the_clip():
+    cuts = decode_worker.Cuts(8.0, 3.0, 5, 1, 1)
+    safe = np.full((64, 96, 3), 120, np.uint8)
+    dark = np.full((64, 96, 3), 10, np.uint8)
+    assert not see(cuts, level(120), safe, by_clock=True)
+    assert see(cuts, level(0), dark)
+    assert see(cuts, level(120), checker((200, 40, 40), (40, 200, 200)))
+    assert see(cuts, level(0), dark) is False
+    assert see(cuts, level(120), checker((200, 40, 40), (40, 200, 200))) is False  # a repeat of a picture kept costs nothing
+    assert see(cuts, level(0), dark) is False
+    with pytest.raises(decode_worker.Refused) as caught:
+        see(cuts, level(120), checker((240, 0, 0), (0, 240, 240)))
+    assert caught.value.error == "too_many_cuts"
 
 
 def test_a_frame_the_clock_took_is_kept_but_costs_no_cut():
@@ -814,3 +845,17 @@ def refused_image(data: bytes, **overrides) -> GateError:
     with pytest.raises(GateError) as caught:
         gate_for(**overrides).moderate("post", [data])
     return caught.value
+
+
+def test_the_lookalike_budget_is_the_request_headroom_over_the_clock_frames_and_cuts(monkeypatch):
+    seen = {}
+    real = media.subprocess.run
+
+    def spy(command, *args, **kwargs):
+        seen.update(json.loads(command[-1]))
+        return real(command, *args, **kwargs)
+
+    monkeypatch.setattr(media.subprocess, "run", spy)
+    policy = policy_of(Settings(video_max_frames=10, video_max_cuts=7, max_request_frames=40))
+    media.decode_video(video(["fashion"] * 3), policy, sample_phase=0.0)
+    assert seen["max_lookalikes"] == 23

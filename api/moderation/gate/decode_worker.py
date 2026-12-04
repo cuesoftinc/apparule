@@ -16,8 +16,10 @@ length, and every frame where the picture cuts to something not yet kept (a
 frame that the clock misses is still the first frame after a cut. A cut is left
 out only when it is the same picture as one already kept, and that is judged at
 the resolution the classifier sees, never on the thumbnail alone: a frame
-built to match a safe one at 16 x 16 is a new picture and is scored. More cuts
-than `max_cuts` refuse the clip: the gate never judges part of one. The timestamps the decoder produces must be the ones
+built to match a safe one at 16 x 16 is scored too. More than `max_cuts` cuts
+to pictures new on the thumbnail, or more than `max_lookalikes` cuts to
+pictures that match a kept one on the thumbnail and differ beyond it, refuse
+the clip: the gate never judges part of one. The timestamps the decoder produces must be the ones
 the packets carried. The child holds no secret and may use no more than
 `max_memory_bytes` of address space, so a frame size the header never named
 cannot take the service down.
@@ -110,16 +112,16 @@ def view(picture: np.ndarray) -> np.ndarray:
     h, w = picture.shape[:2]
     k = max(1, round(max(h, w) / SAME_EDGE))
     if k == 1:
-        return picture.astype(np.int16)
+        return picture
     h, w = h // k * k, w // k * k
-    return picture[:h, :w].reshape(h // k, k, w // k, k, -1).mean(axis=(1, 3)).astype(np.int16)
+    return picture[:h, :w].reshape(h // k, k, w // k, k, -1).mean(axis=(1, 3)).astype(np.uint8)
 
 
 def same_picture(a: np.ndarray, b: np.ndarray) -> bool:
     """Whether two views (see `view`) show the same picture."""
     if a.shape != b.shape:
         return False
-    delta = np.abs(a - b)
+    delta = np.abs(a.astype(np.int16) - b)
     return float(delta.mean()) < SAME_MEAN and float((delta.max(axis=2) > SAME_DELTA).mean()) <= SAME_SHARE
 
 
@@ -138,20 +140,23 @@ class Lazy:
 class Cuts:
     """Which frames are cuts: the thumbnail (a 16 x 16 colour picture, mean of 0
     to 255) differs from the last frame's by at least `threshold`, and the frame
-    is not the same picture as one kept so far. Whether it is the same picture
-    is asked of the thumbnail first (a thumbnail that differs from every kept
-    one by `distinct` or more is a new picture) and then of the frames at the
-    resolution the classifier sees (`same_picture`), because a frame can match
-    another at 16 x 16 and show something else. So the same flash repeated is one cut, and a frame built to match a
-    safe one is not. Frames the clock already took count as kept but not against
-    the budget; a cut past `budget` raises Refused."""
+    is not the same picture as one kept so far. The same flash repeated is one
+    cut, not many. A frame is asked first whether it is new on the thumbnail (it
+    differs from every kept thumbnail by `distinct` or more: counted against
+    `budget`), and if not, whether it is still the same picture at the
+    resolution the classifier sees (`same_picture`): if it is not, it is a
+    lookalike, scored and counted against `lookalikes`, because a frame can match
+    another at 16 x 16 and show something else (a model who has moved, or a
+    frame built to match). Frames the clock already took count as kept but
+    against neither; a cut past its budget raises Refused."""
 
-    def __init__(self, threshold: float, distinct: float, budget: int, room: int):
-        self.threshold, self.distinct, self.budget = threshold, distinct, budget
-        self.kept = np.empty((room + budget + 1, THUMB, THUMB, 3), np.int16)
+    def __init__(self, threshold: float, distinct: float, budget: int, room: int, lookalikes: int = 0):
+        self.threshold, self.distinct, self.budget, self.lookalike_budget = threshold, distinct, budget, lookalikes
+        self.kept = np.empty((room + budget + lookalikes + 1, THUMB, THUMB, 3), np.int16)
         self.views: list[np.ndarray] = []  # each kept frame as the classifier sees it, beside its thumbnail
         self.count = 0
         self.cuts = 0
+        self.lookalikes = 0
         self.previous: np.ndarray | None = None
 
     def see(self, thumb: np.ndarray, picture: Lazy, by_clock: bool) -> bool:
@@ -161,24 +166,29 @@ class Cuts:
         if by_clock:
             self._keep(thumb, picture())
             return False
-        if not is_cut or self._seen(thumb, picture):
+        if not is_cut:
             return False
-        if self.cuts >= self.budget:
-            raise Refused("too_many_cuts", f"video cuts to more than {self.budget} different pictures")
-        self.cuts += 1
+        near = self._near(thumb)
+        if near:
+            seen = view(picture())
+            if any(same_picture(seen, self.views[i]) for i in near):
+                return False
+            if self.lookalikes >= self.lookalike_budget:
+                raise Refused("too_many_cuts", f"video cuts to more than {self.lookalike_budget} pictures that look like ones already scored")
+            self.lookalikes += 1
+        else:
+            if self.cuts >= self.budget:
+                raise Refused("too_many_cuts", f"video cuts to more than {self.budget} different pictures")
+            self.cuts += 1
         self._keep(thumb, picture())
         return True
 
-    def _seen(self, thumb: np.ndarray, picture: Lazy) -> bool:
-        """Whether the frame is the same picture as one kept: close on the thumbnail, then the same as the classifier sees it."""
+    def _near(self, thumb: np.ndarray) -> list[int]:
+        """The kept frames whose thumbnail is within `distinct` of this one, the nearest few."""
         if not self.count:
-            return False
+            return []
         gaps = np.abs(self.kept[: self.count] - thumb).mean(axis=(1, 2, 3))
-        near = [int(i) for i in np.argsort(gaps)[:NEAREST] if gaps[i] < self.distinct]
-        if not near:
-            return False
-        seen = view(picture())
-        return any(same_picture(seen, self.views[i]) for i in near)
+        return [int(i) for i in np.argsort(gaps)[:NEAREST] if gaps[i] < self.distinct]
 
     def _keep(self, thumb: np.ndarray, picture: np.ndarray) -> None:
         self.kept[self.count] = thumb
@@ -309,7 +319,7 @@ def _decode(path: str, container: str, limits: dict, timeline: list[float], end_
         width, height = stream.codec_context.width, stream.codec_context.height
         seconds = measure(timeline, limits)
         chosen = frames_at(timeline, sample_times(seconds, len(timeline), limits))
-        cuts = Cuts(limits["cut_threshold"], limits["cut_distinct"], limits["max_cuts"], len(chosen))
+        cuts = Cuts(limits["cut_threshold"], limits["cut_distinct"], limits["max_cuts"], len(chosen), limits["max_lookalikes"])
         picked: list[np.ndarray] = []
         cut_frames: list[np.ndarray] = []
         times: list[float] = []
