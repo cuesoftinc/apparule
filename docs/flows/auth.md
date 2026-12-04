@@ -40,7 +40,10 @@
 - API calls send `Authorization: Bearer <JWT>` (HS256, `JWT_SECRET`, lifetime
   `JWT_ACCESS_TTL`) or the session cookie. Cookie requests must come from
   `WEB_URL` (Origin and Fetch Metadata check).
-- `POST /api/v1/auth/logout` clears the cookie and ends the session; the web
+- `POST /api/v1/auth/logout` clears the cookie and ends the session (the
+  account's session epoch moves on, only if the token's epoch is still the
+  account's: a token an earlier logout already ended clears the cookie and
+  changes nothing, so it cannot sign the person out of a newer session); the web
   client then purges local caches. Unsaved capture drafts warn.
 - **Session restore [Decided 2026-07-22, platform-neutral]**: restore
   resolves **before either surface routes**: web calls `GET /api/v1/me` with
@@ -200,8 +203,10 @@
   `X-Forwarded-For`, so a direct caller can never choose its source, and a
   browser cannot send the header through the proxy because the proxy copies only
   its allowed headers. An address that cannot be read shares the unattributed
-  source. On Cloud Run common refuses to start without `TRUSTED_PROXY_HOPS` and
-  a `CLIENT_ADDRESS_SECRET` of 32 characters or more; elsewhere it logs a
+  source. On Cloud Run common refuses to start without `TRUSTED_PROXY_HOPS`, a
+  `CLIENT_ADDRESS_SECRET` of 32 characters or more, and a `JWT_SECRET` and a
+  `SESSION_SECRET` that are each 32 characters or more and differ from each
+  other; elsewhere it logs a
   warning when `TRUSTED_PROXY_HOPS` is unset, and the Helm chart refuses to
   render without it. The web app does the same for its half on Cloud Run (where
   it runs on Firebase App Hosting): it refuses to start when its

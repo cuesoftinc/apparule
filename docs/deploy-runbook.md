@@ -138,6 +138,11 @@ the keys `apparule:*` only: `REDIS_HOST`, `REDIS_PORT`, `REDIS_USERNAME`,
 default). Only `common` uses it, for rate
 limits and the upload quota; if it is unreachable the limits fail open.
 
+Without `REDIS_HOST` (compose, a local run) the per-source emailed-code verify
+limit (`EMAIL_VERIFY_SOURCE_HOURLY_LIMIT`, 60 an hour) is counted in each
+instance's own memory, so it is per instance: N instances admit up to N times
+the limit from one source. Cloud Run needs Redis for it to be one limit.
+
 ### 3.4 Human proof for the emailed code
 
 The code request carries a proof that the caller is a person or our own app
@@ -217,7 +222,7 @@ make ticketkey KEY_ID=2026-10
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` 🔒                                                     | ✓                      |         |              |               |
 | `GOOGLE_REDIRECT_URI` (the web origin plus `/api/v1/auth/sso/google/callback`)                    | ✓                      |         |              |               |
 | `WEB_URL` (the website origin)                                                                    | ✓                      |         |              |               |
-| `JWT_SECRET` 🔒, `SESSION_SECRET` 🔒                                                              | ✓                      |         |              |               |
+| `JWT_SECRET` 🔒, `SESSION_SECRET` 🔒 (each 32+ characters and different from each other; common refuses to start on Cloud Run otherwise) | ✓                      |         |              |               |
 | `JWT_ACCESS_TTL`, `SESSION_COOKIE_NAME`, `OAUTH_STATE_COOKIE` (optional)                          | ✓                      |         |              |               |
 | `UPLOAD_TICKET_PRIVATE_KEY` 🔒                                                                    | ✓                      |         |              |               |
 | `UPLOAD_TICKET_PUBLIC_KEYS`                                                                       |                        | ✓       |              |               |
@@ -262,6 +267,11 @@ cannot ship email sign-in until the apply lands. The web app asks common at
 start (`GET /api/v1/auth/client-address`) whether it accepts the signature, so a
 secret that differs between the two stops the web rollout; a common that does not
 answer (an older release) only draws a warning.
+
+A wrong `TRUSTED_PROXY_HOPS` on the web app turns every web caller into one
+source (too low), so one flood of wrong codes, 60 an hour, answers every web
+person's email verify `429` until the hour ends (a lockout, not a bypass). Read
+the value as described below before setting it, and check it after each change.
 
 The two services read a caller differently. A direct caller (an app) is read
 from `X-Forwarded-For`: too low a hop count makes every caller share one limit,
@@ -418,7 +428,7 @@ On `cuesoftinc/apparule`:
 
 | Task                            | How                                                                                                                                                                                                                                                       |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Roll back                       | Redeploy the previous image digest (it is in the earlier release run) with `gcloud run services update <name> --image docker.io/cuesoft/apparule-api-<svc>@sha256:…`                                                                                      |
+| Roll back                       | Redeploy the previous image digest (it is in the earlier release run) with `gcloud run services update <name> --image docker.io/cuesoft/apparule-api-<svc>@sha256:…`. **Not once an Apple-only or email-code account exists**: migrations 0008 and 0009 drop `NOT NULL` on `account.google_sub` and `account.email`, and a common image from before them fails to scan those rows (`500` on `/me`). From then on restore a database backup (losing every sign-up and write since it) or ship a forward fix |
 | Rotate the ticket key           | Generate a new pair with a new kid; **add** its public key to `UPLOAD_TICKET_PUBLIC_KEYS` (comma-separated) and deploy uploads; switch `UPLOAD_TICKET_PRIVATE_KEY` and deploy common; after 5 minutes, drop the old public key                            |
 | Run migrations alone            | `make jobs JOB=migrate` by hand (common also runs them on start); the HTTP sweeps exclude it                                                                                                                                                              |
 | A capture stuck in "processing" | The `captures` sweep re-sends it after 60 s and fails it with `pipeline_busy` after 180 s; check segmentation's logs and the `settle` lines for `settle failed`                                                                                               |
