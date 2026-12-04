@@ -143,6 +143,15 @@ type Mail struct {
 // AppleEnabled reports whether Sign in with Apple is configured.
 func (a Auth) AppleEnabled() bool { return a.AppleClientID != "" }
 
+// GoogleEnabled reports whether Google sign-in is configured.
+func (a Auth) GoogleEnabled() bool { return a.GoogleClientID != "" && a.GoogleClientSecret != "" }
+
+// CanSend reports whether the mailer can send a sign-in code: Brevo's key, or
+// the logging stub on a local run.
+func (m Mail) CanSend(onCloudRun bool) bool {
+	return m.BrevoAPIKey != "" || (m.LogOnly && !onCloudRun)
+}
+
 type Kafka struct {
 	Brokers  []string
 	Username string

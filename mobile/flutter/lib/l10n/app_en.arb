@@ -49,6 +49,10 @@
   "@signInContinueWithEmail": {
     "description": "Welcome screen: opens the emailed-code request."
   },
+  "signInUnavailable": "Sign-in is not available right now.",
+  "@signInUnavailable": {
+    "description": "Welcome screen, design-silent: shown only when the server has no sign-in method configured."
+  },
   "welcomeLegalPrefix": "By continuing, you agree to our",
   "@welcomeLegalPrefix": {
     "description": "Welcome screen legal block, the line above the two links."

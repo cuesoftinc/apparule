@@ -1,11 +1,13 @@
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:apparule/src/core/ui/provider_auth_button.dart';
+import 'package:apparule/src/features/auth/data/auth_providers.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/domain/auth_exception.dart';
 import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -234,6 +236,48 @@ void main() {
         });
       }
     }
+  });
+
+  group('providers the server has not configured stay hidden', () {
+    Future<void> pumpWith(WidgetTester tester, AuthProviders providers) async {
+      await tester.pumpApp(
+        const SignInScreen(),
+        overrides: <Override>[
+          authProvidersProvider.overrideWith((ref) async => providers),
+        ],
+      );
+      // The server's answer lands a frame after the first build.
+      expect(find.text('Continue with Email'), findsNothing);
+      await tester.pump();
+    }
+
+    testWidgets('Apple and Google off leaves only Email', (tester) async {
+      await pumpWith(tester, AuthProviders.emailOnly);
+      expect(find.text('Continue with Apple'), findsNothing);
+      expect(find.text('Continue with Google'), findsNothing);
+      expect(find.text('Continue with Email'), findsOneWidget);
+      expect(find.text('Sign-in is not available right now.'), findsNothing);
+    });
+
+    testWidgets('only Google on shows Google and Email', (tester) async {
+      await pumpWith(
+        tester,
+        const AuthProviders(google: true, apple: false, email: true),
+      );
+      expect(find.text('Continue with Apple'), findsNothing);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text('Continue with Email'), findsOneWidget);
+    });
+
+    testWidgets('no method at all says so and draws no button', (tester) async {
+      await pumpWith(
+        tester,
+        const AuthProviders(google: false, apple: false, email: false),
+      );
+      expect(find.byType(ProviderAuthButton), findsNothing);
+      expect(find.text('Continue with Email'), findsNothing);
+      expect(find.text('Sign-in is not available right now.'), findsOneWidget);
+    });
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (

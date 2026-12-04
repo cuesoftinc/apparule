@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/photo_slot.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/provider_auth_button.dart';
+import 'package:apparule/src/features/auth/data/auth_providers.dart';
 import 'package:apparule/src/features/auth/presentation/auth_error_copy.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -56,6 +57,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final state = ref.watch(signInViewModelProvider);
     final notice = state.hasError ? authErrorCopy(l10n, state.error) : null;
     final viewModel = ref.read(signInViewModelProvider.notifier);
+    // Until the server answers, no method is offered: a button that may
+    // lead to an error is never drawn.
+    final providers = ref.watch(authProvidersProvider).value;
 
     final apple = ProviderAuthButton(
       label: l10n.signInContinueWithApple,
@@ -168,11 +172,24 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       spacing: AppSpaceTokens.s12,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        if (platform.isIos) ...<Widget>[
-                          apple,
-                          google,
-                        ] else ...<Widget>[google, apple],
-                        email,
+                        if (providers != null) ...<Widget>[
+                          if (platform.isIos) ...<Widget>[
+                            if (providers.apple) apple,
+                            if (providers.google) google,
+                          ] else ...<Widget>[
+                            if (providers.google) google,
+                            if (providers.apple) apple,
+                          ],
+                          if (providers.email) email,
+                          if (!providers.any)
+                            Text(
+                              l10n.signInUnavailable,
+                              textAlign: TextAlign.center,
+                              style: typography.caption.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                        ],
                       ],
                     ),
                   ),
