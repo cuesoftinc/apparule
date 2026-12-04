@@ -14,6 +14,7 @@ from app.config import CALIBRATION, QC, Calibration, QCThresholds
 from measurement.estimate import Estimator, View
 from pose.detector import PoseAnalyzer
 from qc import image as image_qc
+from qc import person as person_qc
 from qc import pose as pose_qc
 from storage import ObjectMissing, ObjectStore
 
@@ -94,11 +95,12 @@ class CapturePipeline:
         first_failure: tuple[str, str] | None = None
         for pose in POSES:
             # Table order (capture-qc.md §1-§2): decode and resolution, then
-            # lighting and blur judged on the person, then the pose rows.
+            # a pose that is no person counts as nobody found, then lighting and
+            # blur judged on the person, then the pose rows.
             pre = image_qc.precheck(images[pose], self._qc)
             code = pre.code
             if code is None:
-                detection = self._analyzer.analyze(pre.image)
+                detection = person_qc.only_a_figure(self._analyzer.analyze(pre.image), self._qc)
                 quality = image_qc.quality(pre.image, detection.mask, self._qc)
                 code = quality.code or pose_qc.check(detection, pose, self._qc)
                 if code is None:

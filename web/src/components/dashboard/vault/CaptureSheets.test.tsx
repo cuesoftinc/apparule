@@ -81,6 +81,7 @@ describe("ManualEntrySheet (MI-13, A-10)", () => {
       "shoulder",
       "waist",
       "thigh",
+      "hip",
       "knee",
       "waist_to_knee",
       "trouser_length",
