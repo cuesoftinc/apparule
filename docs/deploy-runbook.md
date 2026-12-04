@@ -149,19 +149,19 @@ platform has a mode and its own release gate; the stack sets all three modes
 | --- | --- | --- | --- |
 | Web | a Cloudflare Turnstile widget for `apparule.cuesoft.io` | created by the cloudflare stack; its secret key and site key are written to the Doppler `apparule` stg config by the doppler stack as `TURNSTILE_SECRET_KEY` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`; the web build inlines the site key at build time (a Docker build argument, or the App Hosting build environment) | `TURNSTILE_MODE` |
 | Android | the app `io.cuesoft.apparule` linked to the Google Cloud project `cuesoft-website` (the Play-linked project Cueprise already uses) in the Play Console | common impersonates `play-integrity-verifier@cuesoft-website.iam.gserviceaccount.com` as `apparule-common@sandbox-e306a.iam.gserviceaccount.com`; the app is built with `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER=761227574628` in `env/prod.json` | `PLAY_INTEGRITY_MODE` |
-| iPhone | the App Attest capability on the App ID `io.cuesoft.apparule` | `APP_ATTEST_APP_ID` (`<team id>.io.cuesoft.apparule`) in the Doppler `apparule` stg config; the prod target signs with `ios/Runner/Runner.entitlements` | `APP_ATTEST_MODE` |
+| iPhone | the App Attest capability on the App ID `io.cuesoft.apparule` | `APP_ATTEST_APP_ID` (`<team id>.io.cuesoft.apparule`) declared in the doppler stack's `apparule` stg config; the prod target signs with `ios/Runner/Runner.entitlements` | `APP_ATTEST_MODE` |
 
 Release order (each step is a deploy of the stack or a client release; none needs a code change to roll back, set the mode to `monitor` or `off` in the stack):
 
-1. Ship common with all three modes at `monitor` (App Attest at `off` until its App ID is in Doppler and an iOS build with App Attest is out). Monitor checks and logs and refuses nothing, so clients that send no proof still sign in.
-2. Ship the clients: the web build with the site key, the Android and iOS builds with their checks.
+1. Apply the cloudflare stack, then the doppler stack, then deploy common with all three modes at `monitor`. The doppler stack writes `APP_ATTEST_APP_ID` (`<team id>.io.cuesoft.apparule`, declared in the doppler stack's apparule stg config) and the Turnstile keys. Monitor checks and logs and refuses nothing, so clients that send no proof still sign in.
+2. Ship the clients, only once the API from step 1 is live: the web build with the site key (the Turnstile site key reaches web only after this API rollout; start no web build or release between the doppler apply and the API going live), the Android build with `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER` in `env/prod.json`, and the iOS build with App Attest.
 3. Read `event:human_proof.checked` in Datadog by `platform`, `outcome` and `reason`: a platform's real traffic should be passing before it enforces; every `failed` and `unverified` has a reason (`token_missing` is a client that sends no proof, an old build).
-4. Move one platform at a time to `enforce`, only after the client version that sends its proof is the one in users' hands (an older build sends none and is then refused `403 human_proof_required`, with Google and Apple sign-in still available to it). Because the platform is the caller's own claim, the proof protects sign-in only once all three enforce; common warns at start while they differ.
+4. Move all three platforms to `enforce` together, only after the client version that sends each proof is the one in users' hands (the email code flow has never shipped, so there is no older client; a build that sends no proof is refused `403 human_proof_required`, with Google and Apple sign-in still available to it). The platform is the caller's own claim, so enforcing one platform alone protects nothing; common warns at start while the modes differ. Until launch every mode stays at `monitor`. A platform in `enforce` on Cloud Run needs `REDIS_HOST`; common refuses to start without it.
 
 Facts to know before enforcing:
 
 - Google's Play Integrity decode quota belongs to the project, which is `cuesoft-website`, shared with Cueprise's apps; `HUMAN_PROOF_SOURCE_HOURLY_LIMIT` caps what one source can spend of it.
-- Turnstile tokens, Play tokens and App Attest challenges are single use and remembered in Redis (in process without it); if Redis is configured but unreachable, a check cannot be recorded and answers `503 human_proof_unavailable` instead of passing (this guard fails closed, unlike the rate limits above).
+- Turnstile tokens, Play tokens and App Attest challenges are single use and remembered in Redis (in process without it, capped at 10,000 entries, and common refuses to start on Cloud Run with any platform in `enforce` and no `REDIS_HOST`); if Redis is configured but unreachable, a check cannot be recorded and answers `503 human_proof_unavailable` instead of passing (this guard fails closed, unlike the rate limits above).
 - Google or Cloudflare being unreachable is `503 human_proof_unavailable` under `enforce` and a logged pass under `monitor`.
 - Apple's attestation root is embedded in the image (valid until 15 Mar 2045).
 - A person on a rooted phone, or with no Play services, is refused under `enforce` on Android and can use Google or Apple sign-in instead.
@@ -235,7 +235,7 @@ make ticketkey KEY_ID=2026-10
 | `PAYSTACK_PUBLIC_KEY`                                                                             | ✓ (checkout)           |         |              |               |
 | `BREVO_API_KEY` 🔒, `BREVO_FROM_EMAIL`, `BREVO_FROM_NAME`                                         | ✓ (sign-in codes)      |         |              | ✓             |
 | `TRUSTED_PROXY_HOPS` (common: `1`, Cloud Run's own front end; web app: read first, below), `CLIENT_ADDRESS_SECRET` 🔒 (32+ characters)  | ✓                      |         |              |               |
-| `TURNSTILE_MODE`, `PLAY_INTEGRITY_MODE`, `APP_ATTEST_MODE` (`off`, `monitor` or `enforce`; none may be unset on Cloud Run; §3.4) | ✓ | | | |
+| `TURNSTILE_MODE`, `PLAY_INTEGRITY_MODE`, `APP_ATTEST_MODE` (`off`, `monitor` or `enforce`; none may be unset on Cloud Run; all three `monitor` until launch, then `enforce` together, which needs `REDIS_HOST`; §3.4) | ✓ | | | |
 | `TURNSTILE_SECRET_KEY` 🔒, `TURNSTILE_HOSTNAMES` | ✓ | | | |
 | `PLAY_INTEGRITY_SERVICE_ACCOUNT`, `PLAY_INTEGRITY_PACKAGE_NAME` | ✓ | | | |
 | `APP_ATTEST_APP_ID` (`<team id>.<bundle id>`), `APP_ATTEST_ENVIRONMENT` (`production`) | ✓ | | | |

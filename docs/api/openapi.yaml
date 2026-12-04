@@ -82,7 +82,7 @@ paths:
         "403": { description: "csrf_rejected (origin not allowed) | human_proof_required (the proof is missing or did not pass, where the platform's mode is enforce; for an iPhone details.reason is key_unknown or challenge_expired when it should register its key or ask for a new challenge)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: validation_failed (malformed address), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "rate_limited: per address and source, per address (hour or day), per source or overall, or this source used its hourly proof checks; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "503": { description: "email_unavailable (the mailer is down or not configured) | human_proof_unavailable (the proof could not be checked: Cloudflare or Google unreachable, or the check misconfigured; retry later)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "email_unavailable (the mailer is down or not configured) | human_proof_unavailable (the proof could not be checked: Cloudflare, Google or the proof guard's Redis unreachable, or the check misconfigured; the attempt still counts against the hourly cap; retry later)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/proof/challenge:
     post:
       tags: [auth]

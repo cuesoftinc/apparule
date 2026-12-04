@@ -292,29 +292,57 @@ and `APP_ATTEST_MODE`:
 | Mode | Behaviour |
 | --- | --- |
 | `off` | nothing is checked or logged; a token is not read |
-| `monitor` | the proof is checked and the verdict logged (`human_proof.checked` with `mode`, `platform`, `outcome`, `decision` and `reason`); nothing is refused |
+| `monitor` | the proof is checked and the verdict logged (`human_proof.checked`, below); nothing is refused |
 | `enforce` | a request whose proof is missing or fails is refused; one whose check could not be run is `503` |
 
 A mode left unset is `off` off Cloud Run and stops the server from starting on
 it, so a deployment never runs without deciding. `monitor` and `enforce` need
 their settings (the Turnstile secret key; the Play verifier account; the App
 Attest app id), and `TURNSTILE_VERIFY_URL` (for runs against Cloudflare's dummy
-keys) is refused on Cloud Run.
+keys) is refused on Cloud Run. A platform in `enforce` on Cloud Run also needs
+`REDIS_HOST`: the single-use and hourly counters must be shared by every
+instance, so the server refuses to start without it. The server also refuses to
+start when the proof verifier is not wired to the configured modes, and a
+handler with no verifier answers `503 human_proof_unavailable` whenever any
+platform is on.
+
+Every check writes one `human_proof.checked` line with `mode`, `purpose`
+(`email-code` or `attest`), `platform`, `outcome`, `decision`, `reason` and the
+client's own `token_error`. A Play check adds `app_recognition_verdict`,
+`device_recognition_verdict`, `app_licensing_verdict`, `request_package_name`,
+`token_age_ms` and, when set, `testing_response`; Cloudflare and Apple failures
+carry their own error.
 
 Refusals: `403 human_proof_required` (no proof, a wrong or reused one, or a
 platform that is not named: a request that names no known platform is judged by
 the strictest of the three modes), `503 human_proof_unavailable` (Google,
-Cloudflare or our own credentials could not be read; never the caller's fault,
-so nothing is spent), and `429 rate_limited` with `Retry-After` when a source
-spends more than `HUMAN_PROOF_SOURCE_HOURLY_LIMIT` (120) checks and challenges
-an hour, so a flood cannot use up Google's decode quota. The check runs before
-the address is looked at or an email is sent, so a refused request costs the
-address nothing.
+Cloudflare, Redis or our own credentials could not be read; never the caller's
+fault, yet it is not free: the attempt counts against the source's hourly cap,
+an iPhone's challenge is spent before its key is looked up, and a Turnstile token
+is already consumed at Cloudflare, so the client asks for a new one), and `429
+rate_limited` with `Retry-After` when a source spends more than
+`HUMAN_PROOF_SOURCE_HOURLY_LIMIT` (120) checks and challenges an hour, so a
+flood cannot use up Google's decode quota. `Retry-After` is the whole seconds
+left in the source's current hour (1 to 3600). The challenge call can answer
+`429` or `503` in any mode other than `off`, since it spends the same hourly
+count. The check runs before the address is looked at or an email is sent, so a
+refused request costs the address nothing. The code request body may be up to
+32 KiB so that a 16 KiB Play token fits; every other auth body keeps its small
+cap.
+
+Without Redis the counters live in the process, capped at 10,000 entries.
+When the table is full of live entries a new caller is let through uncounted
+(and a `proof_guard.full` warning is logged at most once a minute) rather than
+refused, so a flood cannot lock out new callers or reset an existing count; the
+proof check itself still gates every request. A full table of single-use
+claims can be replayed only with 10,000 valid proofs. Redis is required in
+`enforce` on Cloud Run for this reason.
 
 What the proof does not do. The platform is the caller's own claim, so a
-caller can name a platform whose mode is weaker; the proof protects sign-in
-only when all three platforms are in `enforce` (the server logs a warning at
-start when some enforce and others do not). A Turnstile token is not tied to
+caller can name a platform whose mode is weaker. The three platforms are
+therefore enforced together at launch, and until then every mode stays at
+`monitor`; the server logs a warning at start when some enforce and others do
+not. A Turnstile token is not tied to
 the address. Play Integrity and App Attest prove the app and device, not the
 person. A person on a rooted phone or with no Play services gets
 `403 human_proof_required` under `enforce` and can still use Google or Apple
