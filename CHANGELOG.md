@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Landing page adds a fashion weeks calendar linking to event pages.
 - Upload gate refuses non-fashion and unsafe photos and videos before storing them.
 - Video check scores every 0.5 seconds and every cut to a new picture.
 - Five refused uploads in an hour pause that account's uploads for an hour.

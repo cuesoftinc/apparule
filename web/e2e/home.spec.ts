@@ -4,8 +4,54 @@
 // Runs in TEST_MODE: the A7b star badge deterministically keeps its
 // neutral "Star" label (no third-party fetch in CI).
 import { expect, test } from "@playwright/test";
+import {
+  FASHION_EVENTS,
+  collapsedGroups,
+  groupByMonth,
+  monthOf,
+  todayIso,
+} from "../src/data/fashion-events";
 
 test.describe("Marketing site — home page", () => {
+  test("fashion calendar shows four months then expands, with safe event links", async ({
+    page,
+  }) => {
+    // The server renders the month order from the request date.
+    const groupsNow = groupByMonth(FASHION_EVENTS, monthOf(todayIso()));
+    await page.goto("/");
+    const calendar = page.locator("#fashion-weeks");
+    await calendar.scrollIntoViewIfNeeded();
+    const rows = calendar.getByTestId("calendar-event");
+    const groups = calendar.getByTestId("month-group");
+    await expect(groups.locator("h4")).toHaveText(
+      collapsedGroups(groupsNow).map((group) => group.name),
+    );
+    const rowsBefore = await rows.count();
+    await calendar.getByRole("button", { name: "Show All Events" }).click();
+    await expect(
+      calendar.getByRole("button", { name: "Show Fewer Events" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    await expect(rows).toHaveCount(FASHION_EVENTS.length);
+    await expect(groups).toHaveCount(groupsNow.length);
+    expect(rowsBefore).toBeLessThan(FASHION_EVENTS.length);
+    await expect(
+      calendar.getByText(/source textile|nigeriatex|canex/i),
+    ).toHaveCount(0);
+    const links = calendar.getByRole("link", {
+      name: /^(Organiser Site|Organiser Profile|Event Page)/,
+    });
+    const count = await links.count();
+    expect(count).toBe(
+      FASHION_EVENTS.length +
+        (await calendar.getByTestId("featured-event").count()),
+    );
+    for (let i = 0; i < count; i++) {
+      await expect(links.nth(i)).toHaveAttribute("target", "_blank");
+      await expect(links.nth(i)).toHaveAttribute("rel", /noreferrer/);
+      await expect(links.nth(i)).toHaveAttribute("href", /^https:\/\//);
+    }
+  });
+
   test("all Part A sections render top to bottom", async ({ page }) => {
     await page.goto("/");
 
@@ -48,6 +94,13 @@ test.describe("Marketing site — home page", () => {
         name: "Post outfits, get commissioned, get paid",
       }),
     ).toBeVisible();
+
+    // Fashion Weeks and Runways (C40): featured strip + month calendar
+    await expect(
+      page.getByRole("heading", { name: "Fashion Weeks and Runways" }),
+    ).toBeVisible();
+    expect(await page.getByTestId("featured-event").count()).toBeGreaterThan(0);
+    expect(await page.getByTestId("month-group").count()).toBeGreaterThan(0);
 
     // A7b developers
     await expect(

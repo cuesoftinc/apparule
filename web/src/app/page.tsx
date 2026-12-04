@@ -9,6 +9,8 @@ import { CommunitySection } from "@/components/home/CommunitySection";
 import { ComparisonSection } from "@/components/home/ComparisonSection";
 import { DesignersSection } from "@/components/home/DesignersSection";
 import { DevelopersSection } from "@/components/home/DevelopersSection";
+import { FashionCalendar } from "@/components/home/FashionCalendar";
+import { todayIso } from "@/data/fashion-events";
 import { FaqSection } from "@/components/home/FaqSection";
 import { FeatureDeepDives } from "@/components/home/FeatureDeepDives";
 import { FinalCtaBand } from "@/components/home/FinalCtaBand";
@@ -41,6 +43,9 @@ export const metadata: Metadata = {
   },
 };
 
+// Regenerated at most hourly; the calendar's Lagos date is set at each regeneration.
+export const revalidate = 3600;
+
 export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col bg-bg text-text">
@@ -53,6 +58,7 @@ export default function HomePage() {
         <FeatureDeepDives />
         <SmplSection />
         <DesignersSection />
+        <FashionCalendar today={todayIso()} />
         <DevelopersSection />
         <SelfHostSection />
         <ComparisonSection />

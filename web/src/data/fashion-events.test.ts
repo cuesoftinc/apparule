@@ -1,0 +1,299 @@
+import { describe, expect, it } from "vitest";
+import {
+  ALL_MONTHS,
+  COLLAPSED_MONTH_COUNT,
+  FASHION_EVENTS,
+  FEATURED_NAMES,
+  MONTH_NAMES,
+  collapsedGroups,
+  dateLine,
+  eventLinkName,
+  eventLocation,
+  featuredEvents,
+  formatEdition,
+  groupByMonth,
+  monthOf,
+  todayIso,
+  type FashionEvent,
+} from "./fashion-events";
+
+const TODAY = "2026-12-04";
+const START = monthOf(TODAY);
+const COPY_BANS = /partner|official|endorsed|sponsor/i;
+const HELD_BACK =
+  /canex|noir fashion week|african fashion week ottawa|source textile|nigeriatex/i;
+const LINK_LABELS = ["Organiser Site", "Organiser Profile", "Event Page"];
+
+function copyOf(event: (typeof FASHION_EVENTS)[number]): string {
+  return [
+    event.name,
+    event.city,
+    event.region,
+    event.country,
+    event.kind,
+    eventLocation(event),
+    event.linkLabel,
+    dateLine(event, TODAY),
+  ].join(" ");
+}
+
+describe("fashion events data", () => {
+  it("holds the 26 confirmed events", () => {
+    expect(FASHION_EVENTS).toHaveLength(26);
+  });
+
+  it("gives every event an https link and a valid typical month", () => {
+    for (const event of FASHION_EVENTS) {
+      const url = new URL(event.linkUrl);
+      expect(url.protocol, event.name).toBe("https:");
+      expect(url.hostname, event.name).toContain(".");
+      expect(ALL_MONTHS, event.name).toContain(event.month);
+    }
+    expect(MONTH_NAMES).toHaveLength(12);
+  });
+
+  it("has no duplicate names or links", () => {
+    const names = FASHION_EVENTS.map((event) => event.name.toLowerCase());
+    expect(new Set(names).size).toBe(names.length);
+    const urls = FASHION_EVENTS.map((event) => event.linkUrl);
+    expect(new Set(urls).size).toBe(urls.length);
+  });
+
+  it("keeps every field filled", () => {
+    for (const event of FASHION_EVENTS) {
+      for (const value of [
+        event.name,
+        event.city,
+        event.region,
+        event.country,
+        event.kind,
+        dateLine(event, TODAY),
+      ]) {
+        expect(value.trim(), event.name).not.toBe("");
+      }
+    }
+  });
+
+  it("keeps each date line short and in one of the four forms", () => {
+    for (const today of ["2026-12-04", "2026-06-15", "2027-04-22"]) {
+      for (const event of FASHION_EVENTS) {
+        const line = dateLine(event, today);
+        expect(line.length, event.name).toBeLessThanOrEqual(36);
+        expect(line, event.name).toMatch(
+          /^(On now|Next edition|Latest edition|Typically) /,
+        );
+      }
+    }
+  });
+
+  it("puts no brackets in a date line or a heading", () => {
+    for (const event of FASHION_EVENTS) {
+      expect(dateLine(event, TODAY), event.name).not.toMatch(/[()[\]]/);
+      expect(event.name, event.name).not.toMatch(/[()[\]]/);
+    }
+  });
+
+  it("uses only the three link labels", () => {
+    for (const event of FASHION_EVENTS) {
+      expect(LINK_LABELS, event.name).toContain(event.linkLabel);
+    }
+  });
+
+  it("reads the long name only as the link's accessible name", () => {
+    for (const event of FASHION_EVENTS) {
+      expect(eventLinkName(event)).toBe(event.accessibleName ?? event.name);
+    }
+    const kafart = FASHION_EVENTS.find((e) => e.name === "KAFART")!;
+    expect(eventLinkName(kafart)).toBe(
+      "Kaduna Fashion and Art Festival (KAFART)",
+    );
+  });
+
+  it("never says partner, official, endorsed or sponsor in shown copy", () => {
+    for (const event of FASHION_EVENTS) {
+      expect(copyOf(event), event.name).not.toMatch(COPY_BANS);
+    }
+  });
+
+  it("lists no trade fairs, awards nights or held-back events", () => {
+    for (const event of FASHION_EVENTS) {
+      expect(event.kind as string, event.name).not.toMatch(
+        /trade|awards|conference/i,
+      );
+      expect(event.name, event.name).not.toMatch(HELD_BACK);
+    }
+  });
+
+  it("features the flagged events in the set order", () => {
+    const featured = featuredEvents();
+    expect(featured).toHaveLength(7);
+    expect(featured.map((e) => e.name)).toEqual([...FEATURED_NAMES]);
+    expect(FASHION_EVENTS.filter((e) => e.featured)).toHaveLength(7);
+  });
+
+  it("names the country outside Nigeria", () => {
+    const find = (name: string) => FASHION_EVENTS.find((e) => e.name === name)!;
+    expect(eventLocation(find("Africa Fashion Week London"))).toBe(
+      "London, United Kingdom",
+    );
+    expect(eventLocation(find("Dakar Fashion Week"))).toBe("Dakar, Senegal");
+    expect(eventLocation(find("Accra Fashion Week"))).toBe("Accra, Ghana");
+    expect(eventLocation(find("Lagos Fashion Week"))).toBe("Lagos");
+  });
+
+  it("counts months from the current month and wraps", () => {
+    const months = (today: string) =>
+      groupByMonth(FASHION_EVENTS, monthOf(today)).map((g) => g.month);
+    expect(months(TODAY)).toEqual([12, 3, 4, 5, 6, 8, 9, 10, 11]);
+    expect(collapsedGroups(groupByMonth(FASHION_EVENTS, START))).toHaveLength(
+      COLLAPSED_MONTH_COUNT,
+    );
+    expect(
+      collapsedGroups(groupByMonth(FASHION_EVENTS, START)).map((g) => g.month),
+    ).toEqual([12, 3, 4, 5]);
+    expect(months("2026-06-15")).toEqual([6, 8, 9, 10, 11, 12, 3, 4, 5]);
+    expect(
+      collapsedGroups(groupByMonth(FASHION_EVENTS, monthOf("2026-01-10"))).map(
+        (g) => g.month,
+      ),
+    ).toEqual([3, 4, 5, 6]);
+  });
+
+  it("keeps every event once and row order inside a month", () => {
+    const groups = groupByMonth(FASHION_EVENTS, START);
+    expect(groups.reduce((n, g) => n + g.events.length, 0)).toBe(
+      FASHION_EVENTS.length,
+    );
+    for (const group of groups) {
+      expect(group.name).toBe(MONTH_NAMES[group.month - 1]);
+      const order = group.events.map((e) => FASHION_EVENTS.indexOf(e));
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+    }
+  });
+  it("stores structured editions and no stored date line", () => {
+    const iso = /^\d{4}-\d{2}(-\d{2})?$/;
+    for (const event of FASHION_EVENTS) {
+      expect("dateLine" in event, event.name).toBe(false);
+      for (const edition of [event.next, event.latest]) {
+        if (!edition) continue;
+        expect(edition.start, event.name).toMatch(iso);
+        expect(edition.end, event.name).toMatch(iso);
+        expect(edition.start.length, event.name).toBe(edition.end.length);
+        expect(edition.end >= edition.start, event.name).toBe(true);
+      }
+    }
+  });
+
+  it("drops Carnival Calabar and keeps Edo Carnival", () => {
+    const names = FASHION_EVENTS.map((e) => e.name);
+    expect(names).not.toContain("Carnival Calabar");
+    expect(names).toContain("Edo Carnival");
+  });
+});
+
+const find = (name: string): FashionEvent =>
+  FASHION_EVENTS.find((e) => e.name === name)!;
+
+describe("formatEdition", () => {
+  it("writes each range form", () => {
+    expect(formatEdition({ start: "2026-03-28", end: "2026-03-28" })).toBe(
+      "28 Mar 2026",
+    );
+    expect(formatEdition({ start: "2026-04-09", end: "2026-04-12" })).toBe(
+      "9 to 12 Apr 2026",
+    );
+    expect(formatEdition({ start: "2026-10-28", end: "2026-11-01" })).toBe(
+      "28 Oct to 1 Nov 2026",
+    );
+    expect(formatEdition({ start: "2026-12-28", end: "2027-01-02" })).toBe(
+      "28 Dec 2026 to 2 Jan 2027",
+    );
+    expect(formatEdition({ start: "2025-04", end: "2025-04" })).toBe(
+      "Apr 2025",
+    );
+    expect(formatEdition({ start: "2026-12", end: "2027-01" })).toBe(
+      "Dec 2026 to Jan 2027",
+    );
+  });
+});
+
+describe("dateLine", () => {
+  it("reads the three cases on 4 Dec 2026", () => {
+    expect(dateLine(find("Dakar Fashion Week"), TODAY)).toBe(
+      "On now 1 to 6 Dec 2026",
+    );
+    expect(dateLine(find("African Fashion Week Miami"), TODAY)).toBe(
+      "Next edition 6 Dec 2026",
+    );
+    expect(dateLine(find("Africa Fashion Week Nigeria"), TODAY)).toBe(
+      "Next edition 12 to 13 Dec 2026",
+    );
+    expect(dateLine(find("Edo Carnival"), TODAY)).toBe(
+      "Next edition 13 to 26 Dec 2026",
+    );
+    expect(dateLine(find("Lagos Fashion Week"), TODAY)).toBe(
+      "Latest edition 28 Oct to 1 Nov 2026",
+    );
+    expect(dateLine(find("Accra Fashion Week"), TODAY)).toBe(
+      "Latest edition 16 to 21 Dec 2025",
+    );
+    expect(dateLine(find("Uyo Fashion Week"), TODAY)).toBe(
+      "Latest edition May 2026",
+    );
+  });
+
+  it("flips from Next to On now to Latest as the dates cross", () => {
+    const dakar = find("Dakar Fashion Week");
+    expect(dateLine(dakar, "2026-11-30")).toBe("Next edition 1 to 6 Dec 2026");
+    expect(dateLine(dakar, "2026-12-01")).toBe("On now 1 to 6 Dec 2026");
+    expect(dateLine(dakar, "2026-12-06")).toBe("On now 1 to 6 Dec 2026");
+    expect(dateLine(dakar, "2026-12-07")).toBe(
+      "Latest edition 1 to 6 Dec 2026",
+    );
+  });
+
+  it("crosses a month-only edition at the end of its month", () => {
+    const uyo = find("Uyo Fashion Week");
+    expect(dateLine(uyo, "2026-04-30")).toBe("Next edition May 2026");
+    expect(dateLine(uyo, "2026-05-31")).toBe("On now May 2026");
+    expect(dateLine(uyo, "2026-06-01")).toBe("Latest edition May 2026");
+  });
+
+  it("prefers the current or upcoming edition over the latest", () => {
+    const sa = find("The Week of Fashion South Africa");
+    expect(dateLine(sa, TODAY)).toBe("Next edition 21 to 24 Apr 2027");
+    expect(dateLine(sa, "2027-04-22")).toBe("On now 21 to 24 Apr 2027");
+    expect(dateLine(sa, "2027-04-25")).toBe("Latest edition 21 to 24 Apr 2027");
+    expect(dateLine(sa, "2026-04-10")).toBe("On now Apr 2026");
+  });
+
+  it("falls back to the typical month when no edition is confirmed", () => {
+    expect(dateLine(find("Coal City Fashion Experience"), TODAY)).toBe(
+      "Typically June",
+    );
+  });
+});
+
+describe("MAFEST", () => {
+  it("shows May, Asaba and the latest edition only", () => {
+    const mafest = find("MAFEST");
+    expect(mafest.month).toBe(5);
+    expect(mafest.city).toBe("Asaba");
+    expect(mafest.latest).toEqual({ start: "2025-05", end: "2025-05" });
+    expect(mafest.next).toBeNull();
+    expect(dateLine(mafest, TODAY)).toBe("Latest edition May 2025");
+    expect(
+      groupByMonth(FASHION_EVENTS, START)
+        .find((g) => g.month === 5)!
+        .events.map((e) => e.name),
+    ).toEqual(["Epic Fashion Week", "Uyo Fashion Week", "MAFEST"]);
+  });
+});
+
+describe("todayIso", () => {
+  it("reads the calendar date in Lagos", () => {
+    expect(todayIso(new Date("2026-12-04T12:00:00Z"))).toBe("2026-12-04");
+    expect(todayIso(new Date("2026-12-04T23:30:00Z"))).toBe("2026-12-05");
+    expect(todayIso(new Date("2026-12-04T22:59:00Z"))).toBe("2026-12-04");
+  });
+});
