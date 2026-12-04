@@ -3,11 +3,15 @@
 // Try Cloud / Sign in CTA handoff into /signin, and the theme toggle.
 // Runs in TEST_MODE: the A7b star badge deterministically keeps its
 // neutral "Star" label (no third-party fetch in CI).
-import { expect, test } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { soleAt } from "../src/components/home/walker-paint";
+import { WALKER_SOLE_Y } from "../src/data/walker-feet";
 import {
   FASHION_EVENTS,
+  eventSlug,
   slideshowEvents,
   todayIso,
+  walkerAnchor,
 } from "../src/data/fashion-events";
 
 test.describe("Marketing site — home page", () => {
@@ -51,7 +55,7 @@ test.describe("Marketing site — home page", () => {
     await expect
       .poll(() => section.locator("video source").count())
       .toBeGreaterThan(0);
-    expect(clipRequests.length).toBeGreaterThan(0);
+    await expect.poll(() => clipRequests.length).toBeGreaterThan(0);
     await page.evaluate(() => {
       const track = document.querySelector<HTMLElement>(
         '[data-testid="fashion-track"]',
@@ -59,7 +63,14 @@ test.describe("Marketing site — home page", () => {
       const stageHeight = track.querySelector<HTMLElement>(
         '[data-testid="fashion-stage"]',
       )!.offsetHeight;
-      window.scrollTo(0, track.offsetTop + 3 * stageHeight);
+      // the stage pins 64 px under the top, so slide 3 starts 3 stage heights in
+      window.scrollTo(
+        0,
+        track.getBoundingClientRect().top +
+          window.scrollY -
+          64 +
+          3 * stageHeight,
+      );
     });
     await expect(section.getByTestId("fashion-progress")).toHaveText(
       `04 / ${FASHION_EVENTS.length}`,
@@ -73,11 +84,8 @@ test.describe("Marketing site — home page", () => {
       const track = document.querySelector<HTMLElement>(
         '[data-testid="fashion-track"]',
       )!;
-      for (
-        let y = track.offsetTop;
-        y < track.offsetTop + track.offsetHeight;
-        y += 240
-      ) {
+      const top = track.getBoundingClientRect().top + window.scrollY;
+      for (let y = top; y < top + track.offsetHeight; y += 240) {
         window.scrollTo(0, y);
         await new Promise((resolve) => setTimeout(resolve, 16));
       }
@@ -141,6 +149,491 @@ test.describe("Marketing site — home page", () => {
       expect(Math.round(phone.width)).toBe(300);
       expect(Math.round(phone.height)).toBe(460);
     });
+  });
+
+  // Fashion weeks, round 5: grounding on the sole line, the caption scrim, the
+  // poster from the first paint, the caption window and the phone date line.
+  test.describe("Fashion weeks stage details", () => {
+    const WIDTHS = [
+      { name: "phone 390", width: 390, height: 844, touch: true },
+      { name: "iPad 744", width: 744, height: 1133, touch: true },
+      { name: "iPad 834", width: 834, height: 1194, touch: true },
+      { name: "desktop 1440", width: 1440, height: 900, touch: false },
+    ];
+    const GLARE_FLOORS = [
+      "runway-coterie",
+      "kafart",
+      "affest",
+      "dakar-fashion-week",
+    ];
+
+    async function open(
+      browser: Browser,
+      baseURL: string | undefined,
+      view: { width: number; height: number; touch: boolean },
+      scheme: "light" | "dark" = "light",
+    ) {
+      const context = await browser.newContext({
+        baseURL,
+        viewport: { width: view.width, height: view.height },
+        deviceScaleFactor: 1,
+        hasTouch: view.touch,
+        isMobile: view.touch,
+        colorScheme: scheme,
+      });
+      await context.addInitScript((theme) => {
+        try {
+          localStorage.setItem("apparule.theme", theme);
+        } catch {
+          // storage blocked: the colour scheme still applies
+        }
+      }, scheme);
+      const page = await context.newPage();
+      await page.goto("/");
+      await page.getByTestId("fashion-track").waitFor();
+      // the clip's sources are attached once the client has hydrated and confirmed motion
+      await page.locator("video source").first().waitFor({ state: "attached" });
+      return { context, page };
+    }
+
+    // Scrolls the pinned stage to `t` slides and waits for the frame that applies
+    // it; pictures above the stage load lazily and move it, so it re-aims until
+    // the stage sits where `t` says.
+    async function scrollToStep(page: Page, t: number) {
+      await page.evaluate(async (at) => {
+        const track = document.querySelector<HTMLElement>(
+          '[data-testid="fashion-track"]',
+        )!;
+        const height = track.querySelector<HTMLElement>(
+          '[data-testid="fashion-stage"]',
+        )!.offsetHeight;
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+          const wanted = at * height;
+          const now = 64 - track.getBoundingClientRect().top;
+          if (attempt > 0 && Math.abs(now - wanted) < 0.5) break;
+          window.scrollTo(0, window.scrollY + wanted - now);
+          await new Promise((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(done)),
+          );
+        }
+      }, t);
+    }
+
+    // Rects of the active slide's walker, ground shadow and caption, in viewport px.
+    async function geometry(page: Page, index: number) {
+      return page.evaluate((i) => {
+        const rect = (node: Element) => {
+          const r = node.getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+        };
+        const caption = document.querySelectorAll(
+          '[data-testid="fashion-track"] [data-testid="fashion-caption"]',
+        )[i]!;
+        return {
+          stage: rect(document.querySelector('[data-testid="fashion-stage"]')!),
+          walker: rect(
+            document.querySelector('[data-testid="fashion-walker"]')!,
+          ),
+          shadow: rect(
+            document.querySelector('[data-testid="fashion-shadow"]')!,
+          ),
+          contact: rect(
+            document.querySelector('[data-testid="fashion-shadow-contact"]')!,
+          ),
+          caption: rect(caption),
+          scrim: rect(caption.querySelector('[data-testid="fashion-scrim"]')!),
+        };
+      }, index);
+    }
+
+    test("poster frame is in the server HTML and painted before the clip, and Reduce Motion never fetches it", async ({
+      page,
+      request,
+      browser,
+      baseURL,
+    }) => {
+      const html = await (await request.get("/")).text();
+      expect(html).toContain('data-testid="fashion-walker-poster"');
+      expect(html).toContain("walker-poster.webp");
+      const posterRequests: string[] = [];
+      page.on("request", (r) => {
+        if (/walker-poster\.webp/.test(r.url())) posterRequests.push(r.url());
+      });
+      await page.goto("/");
+      const poster = page.getByTestId("fashion-walker-poster");
+      await expect(poster).toBeAttached();
+      expect(
+        await poster.evaluate((n) => getComputedStyle(n).backgroundImage),
+      ).toContain("walker-poster.webp");
+      expect(posterRequests.length).toBeGreaterThan(0);
+
+      const reduced = await browser.newContext({
+        baseURL,
+        reducedMotion: "reduce",
+        viewport: { width: 1440, height: 900 },
+      });
+      const still = await reduced.newPage();
+      const stillRequests: string[] = [];
+      still.on("request", (r) => {
+        if (/walker(-poster)?\.(webm|mov|webp)/.test(r.url())) {
+          stillRequests.push(r.url());
+        }
+      });
+      await still.goto("/");
+      await still.waitForTimeout(1500);
+      expect(stillRequests).toEqual([]);
+      await reduced.close();
+    });
+
+    for (const view of WIDTHS) {
+      test(`${view.name}: shadow top edge sits on the sole line for every event and frame`, async ({
+        browser,
+        baseURL,
+      }) => {
+        const { context, page } = await open(browser, baseURL, view);
+        const order = slideshowEvents(todayIso());
+        for (let i = 0; i < order.length; i += 1) {
+          for (const frac of [0, 0.3, 0.62]) {
+            // the last slide holds, so it has no fraction to scrub
+            if (frac > 0 && (i % 5 !== 0 || i === order.length - 1)) continue;
+            await scrollToStep(page, i + frac);
+            const g = await geometry(page, i);
+            const height = g.walker.bottom - g.walker.top;
+            const sole = g.walker.top + (soleAt(frac) / 100) * height;
+            const centre = (g.shadow.top + g.shadow.bottom) / 2;
+            const label = `${order[i].name} +${frac}`;
+            expect(Math.abs(centre - sole), `${label} centre`).toBeLessThan(
+              1.5,
+            );
+            expect(g.shadow.top, `${label} soft top`).toBeLessThanOrEqual(
+              sole + 0.5,
+            );
+            expect(g.contact.top, `${label} contact top`).toBeLessThanOrEqual(
+              sole + 0.5,
+            );
+            expect(
+              sole - g.contact.top,
+              `${label} contact is tight`,
+            ).toBeLessThan(0.02 * height);
+            expect(g.contact.bottom, `${label} contact shows`).toBeGreaterThan(
+              sole + 1,
+            );
+          }
+        }
+        await context.close();
+      });
+    }
+
+    test("desktop 1440: the sole line is each event's own feet line", async ({
+      browser,
+      baseURL,
+    }) => {
+      const { context, page } = await open(browser, baseURL, WIDTHS[3]);
+      const order = slideshowEvents(todayIso());
+      for (let i = 0; i < order.length; i += 1) {
+        await scrollToStep(page, i);
+        const g = await geometry(page, i);
+        const stageH = g.stage.bottom - g.stage.top;
+        const stageW = g.stage.right - g.stage.left;
+        const coverY = Math.max(1, stageW / (16 / 9) / stageH);
+        const feet = walkerAnchor(order[i].name).feetY;
+        const wanted = Math.min(96, Math.max(4, 50 + (feet - 50) * coverY));
+        const height = g.walker.bottom - g.walker.top;
+        // her mean sole line lands on the event's feet line
+        const sole = g.walker.top + (WALKER_SOLE_Y / 100) * height;
+        expect(
+          Math.abs(sole - (g.stage.top + (wanted / 100) * stageH)),
+          order[i].name,
+        ).toBeLessThan(1.5);
+      }
+      await context.close();
+    });
+
+    for (const view of WIDTHS) {
+      test(`${view.name}: caption scrim stays inside its block and out of her feet zone`, async ({
+        browser,
+        baseURL,
+      }) => {
+        const { context, page } = await open(browser, baseURL, view);
+        const order = slideshowEvents(todayIso());
+        for (let i = 0; i < order.length; i += 1) {
+          await scrollToStep(page, i);
+          const g = await geometry(page, i);
+          const label = order[i].name;
+          expect(
+            g.caption.top - g.scrim.top,
+            `${label} starts`,
+          ).toBeLessThanOrEqual(20.5);
+          expect(
+            g.scrim.bottom,
+            `${label} reaches the floor edge`,
+          ).toBeGreaterThanOrEqual(g.stage.bottom - 0.5);
+          expect(g.scrim.left, `${label} left`).toBeLessThanOrEqual(
+            g.stage.left + 0.5,
+          );
+          if (view.width < 1024) {
+            // below lg her shoes stand 24 px clear of the caption, so the scrim never reaches them
+            const sole =
+              g.walker.top +
+              (soleAt(0) / 100) * (g.walker.bottom - g.walker.top);
+            expect(
+              g.scrim.top - sole,
+              `${label} feet zone`,
+            ).toBeGreaterThanOrEqual(3);
+          }
+        }
+        const style = await page
+          .getByTestId("fashion-scrim")
+          .first()
+          .evaluate((node) => {
+            const css = getComputedStyle(node);
+            const before = getComputedStyle(node.parentElement!, "::before");
+            return {
+              mask: css.maskImage,
+              bg: css.backgroundColor,
+              beforeContent: before.content,
+            };
+          });
+        expect(style.mask).toContain("linear-gradient");
+        expect(style.beforeContent).toMatch(/^(none|normal)$/);
+        await context.close();
+      });
+    }
+
+    for (const scheme of ["light", "dark"] as const) {
+      test(`white text holds 4.5 to 1 on the worst 2% of pixels over the brightest floors, ${scheme}`, async ({
+        browser,
+        baseURL,
+      }) => {
+        test.setTimeout(180_000);
+        for (const view of WIDTHS) {
+          const { context, page } = await open(browser, baseURL, view, scheme);
+          const order = slideshowEvents(todayIso());
+          for (const slug of GLARE_FLOORS) {
+            const i = order.findIndex((e) => eventSlug(e.name) === slug);
+            expect(i, slug).toBeGreaterThanOrEqual(0);
+            await scrollToStep(page, i);
+            await page.waitForFunction((n) => {
+              const img = document.querySelectorAll<HTMLImageElement>(
+                '[data-testid="fashion-track"] [data-testid="fashion-picture"] img',
+              )[n];
+              return !!img && img.complete && img.naturalWidth > 0;
+            }, i);
+            await page.waitForTimeout(300);
+            const rects = await page.evaluate((n) => {
+              const caption = document.querySelectorAll(
+                '[data-testid="fashion-track"] [data-testid="fashion-caption"]',
+              )[n]!;
+              const out: {
+                x: number;
+                y: number;
+                w: number;
+                h: number;
+                a: number;
+              }[] = [];
+              for (const el of caption.querySelectorAll(
+                'h3, [data-testid="fashion-dateline"] > span',
+              )) {
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                for (const q of range.getClientRects()) {
+                  out.push({
+                    x: q.left,
+                    y: q.top,
+                    w: q.width,
+                    h: q.height,
+                    a: el.tagName === "H3" ? 1 : 0.88,
+                  });
+                }
+              }
+              return out;
+            }, i);
+            const withText = (await page.screenshot({ type: "png" })).toString(
+              "base64",
+            );
+            const hide = await page.addStyleTag({
+              content:
+                '[data-testid="fashion-caption"] h3,[data-testid="fashion-dateline"]{visibility:hidden !important}',
+            });
+            const without = (await page.screenshot({ type: "png" })).toString(
+              "base64",
+            );
+            await hide.evaluate((node) => (node as HTMLElement).remove());
+            const worst = await page.evaluate(
+              async ({ a, b, boxes }) => {
+                const decode = async (data: string) => {
+                  const blob = await (
+                    await fetch(`data:image/png;base64,${data}`)
+                  ).blob();
+                  const bitmap = await createImageBitmap(blob);
+                  const canvas = document.createElement("canvas");
+                  canvas.width = bitmap.width;
+                  canvas.height = bitmap.height;
+                  const ctx = canvas.getContext("2d")!;
+                  ctx.drawImage(bitmap, 0, 0);
+                  return ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+                };
+                const [shown, clear] = [await decode(a), await decode(b)];
+                const lum = (r: number, g: number, bl: number) => {
+                  const f = (v: number) => {
+                    const c = v / 255;
+                    return c <= 0.03928
+                      ? c / 12.92
+                      : ((c + 0.055) / 1.055) ** 2.4;
+                  };
+                  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(bl);
+                };
+                const ratios: number[] = [];
+                for (const box of boxes) {
+                  for (
+                    let y = Math.max(0, Math.floor(box.y));
+                    y < Math.min(clear.height, Math.ceil(box.y + box.h));
+                    y++
+                  ) {
+                    for (
+                      let x = Math.max(0, Math.floor(box.x));
+                      x < Math.min(clear.width, Math.ceil(box.x + box.w));
+                      x++
+                    ) {
+                      const k = (y * clear.width + x) * 4;
+                      const diff = Math.max(
+                        Math.abs(shown.data[k] - clear.data[k]),
+                        Math.abs(shown.data[k + 1] - clear.data[k + 1]),
+                        Math.abs(shown.data[k + 2] - clear.data[k + 2]),
+                      );
+                      if (diff < 40) continue;
+                      const [r, g, bl] = [
+                        clear.data[k],
+                        clear.data[k + 1],
+                        clear.data[k + 2],
+                      ];
+                      const white = (v: number) =>
+                        255 * box.a + v * (1 - box.a);
+                      ratios.push(
+                        (lum(white(r), white(g), white(bl)) + 0.05) /
+                          (lum(r, g, bl) + 0.05),
+                      );
+                    }
+                  }
+                }
+                ratios.sort((p, q) => p - q);
+                return {
+                  pixels: ratios.length,
+                  worst: ratios[Math.floor(ratios.length * 0.02)],
+                };
+              },
+              { a: withText, b: without, boxes: rects },
+            );
+            expect(
+              worst.pixels,
+              `${slug} ${view.name} text pixels`,
+            ).toBeGreaterThan(300);
+            expect(
+              worst.worst,
+              `${slug} ${view.name} ${scheme}`,
+            ).toBeGreaterThanOrEqual(4.5);
+          }
+          await context.close();
+        }
+      });
+    }
+
+    test("one caption at a time, with at most a tenth of every scroll step empty", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/");
+      await page.getByTestId("fashion-track").waitFor();
+      await page.locator("video source").first().waitFor({ state: "attached" });
+      for (const slide of [2, 11]) {
+        let empty = 0;
+        const steps = 50;
+        for (let k = 0; k < steps; k += 1) {
+          await scrollToStep(page, slide + k / steps);
+          const opacities = await page.evaluate(() =>
+            [
+              ...document.querySelectorAll<HTMLElement>(
+                '[data-testid="fashion-track"] [data-testid="fashion-caption"]',
+              ),
+            ].map((node) => Number(node.style.opacity)),
+          );
+          const shown = opacities.filter((value) => value > 0.01);
+          expect(shown.length, `${slide} + ${k}/${steps}`).toBeLessThanOrEqual(
+            1,
+          );
+          if (shown.length === 0) empty += 1;
+        }
+        expect(empty / steps, `slide ${slide}`).toBeLessThanOrEqual(0.1);
+      }
+    });
+
+    for (const view of [
+      { name: "phone 390", width: 390, height: 844 },
+      { name: "phone 402", width: 402, height: 874 },
+    ]) {
+      test(`${view.name}: the date line is never clipped at the right nor under the dev badge`, async ({
+        browser,
+        baseURL,
+      }) => {
+        const { context, page } = await open(browser, baseURL, {
+          ...view,
+          touch: true,
+        });
+        const order = slideshowEvents(todayIso());
+        for (let i = 0; i < order.length; i += 1) {
+          await scrollToStep(page, i);
+          const read = await page.evaluate((n) => {
+            const caption = document.querySelectorAll(
+              '[data-testid="fashion-track"] [data-testid="fashion-caption"]',
+            )[n]!;
+            const line = caption.querySelector<HTMLElement>(
+              '[data-testid="fashion-dateline"]',
+            )!;
+            let right = 0;
+            let top = Infinity;
+            let bottom = 0;
+            for (const span of line.querySelectorAll("span")) {
+              const range = document.createRange();
+              range.selectNodeContents(span);
+              for (const q of range.getClientRects()) {
+                right = Math.max(right, q.right);
+                top = Math.min(top, q.top);
+                bottom = Math.max(bottom, q.bottom);
+              }
+            }
+            const badge = document
+              .querySelector("nextjs-portal")
+              ?.shadowRoot?.querySelector("button")
+              ?.getBoundingClientRect();
+            return {
+              right,
+              top,
+              bottom,
+              clipped: line.scrollWidth - line.clientWidth,
+              page: document.documentElement.scrollWidth,
+              badge: badge
+                ? { left: badge.left, top: badge.top, bottom: badge.bottom }
+                : null,
+            };
+          }, i);
+          const label = order[i].name;
+          expect(read.clipped, `${label} clipped`).toBeLessThanOrEqual(0);
+          expect(read.page, `${label} page scroll`).toBeLessThanOrEqual(
+            view.width,
+          );
+          // 20 px gutter, then the 44 px the Next dev badge occupies at the bottom right
+          expect(read.right, `${label} right edge`).toBeLessThanOrEqual(
+            view.width - 20 - 44 + 0.5,
+          );
+          if (read.badge && read.bottom > read.badge.top) {
+            expect(read.right, `${label} under the badge`).toBeLessThanOrEqual(
+              read.badge.left,
+            );
+          }
+        }
+        await context.close();
+      });
+    }
   });
 
   test("all Part A sections render top to bottom", async ({ page }) => {
