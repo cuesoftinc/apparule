@@ -97,6 +97,8 @@ Social set (ruling C38, build order D64): starts after the phones carry the new 
 | F6-8 | Reels UI (phone) | Reels tab player, Reel Card in the feed, Reel Creator, profile Reels tab | pages.md D-3 | F6-5, F6-6 |
 | F6-9 | Reels UI (web) | `/app/reels`, inline Reel Card, composer | pages.md D-3 | F6-8 |
 | F6-10 | Reel trust and safety | reel reports, 30-day evidence hold, minors rules, upload-gate frames | flows/trust-safety.md §1, §3 | F3-7, F6-5 |
+| F6-11 | Repost | `REPOST` table, `POST/DELETE /posts/{id}/repost`, `repost_count` in the post's transaction, attribution in the Following feed and `GET /reels/following`, `GET /profiles/{username}/reposts`; never for sponsored, stories, messages or live | data-model.md §7.9, api.md §2.3, pages.md D-3b, C43 | F6-5, F3-3 |
+| F6-12 | Repost UI (phone and web) | Repost Control in the post action row and Reels rail, Reposted attribution row, Reposts profile tab, Undo toasts | pages.md D-3b | F6-11, F6-8 |
 
 ## Phase 7 — Stories **[Specified 2026-12-04, not built]**
 
