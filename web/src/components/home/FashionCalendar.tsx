@@ -11,17 +11,20 @@ import { Chip } from "@/components/ui/Chip";
 import {
   FASHION_EVENTS,
   MONTH_ABBREVIATIONS,
-  eventDateLine,
+  PREVIEW_MONTH_COUNT,
+  eventDateLines,
   eventLocation,
+  eventTitle,
   featuredEvents,
   groupByMonth,
-  isPreviewEvent,
+  organiserLinkLabel,
   type EventMonth,
   type FashionEvent,
 } from "@/data/fashion-events";
 
 const MONTHS_ID = "fashion-months";
-const PREVIEW_EVENTS = FASHION_EVENTS.filter(isPreviewEvent);
+const ALL_GROUPS = groupByMonth(FASHION_EVENTS);
+const PREVIEW_GROUPS = ALL_GROUPS.slice(0, PREVIEW_MONTH_COUNT);
 
 function monthAnchor(month: EventMonth): string {
   return `fashion-month-${month}`;
@@ -45,13 +48,13 @@ function OrganiserLink({
 }) {
   return (
     <a
-      href={event.organiserUrl}
+      href={event.url}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`Organiser Site, ${event.name} (opens in a new tab)`}
+      aria-label={`${organiserLinkLabel(event)}, ${eventTitle(event)} (opens in a new tab)`}
       className={`inline-flex cursor-pointer items-center gap-1 rounded-sm py-1 font-semibold text-brand-mark underline-offset-2 transition-opacity duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none ${className}`}
     >
-      Organiser Site
+      {organiserLinkLabel(event)}
       <ArrowRight size={16} aria-hidden="true" />
     </a>
   );
@@ -71,11 +74,17 @@ function FeaturedCard({ event }: { event: FashionEvent }) {
           {MONTH_ABBREVIATIONS[event.month - 1]}
         </span>
         <div className="flex min-h-[88px] flex-col gap-1">
-          <h4 className="text-body-lg font-semibold text-text">{event.name}</h4>
+          <h4 className="text-body-lg font-semibold text-text">
+            {eventTitle(event)}
+          </h4>
           <p className="text-body font-semibold text-text-2">
             {eventLocation(event)}
           </p>
-          <p className="text-micro text-text-2">{eventDateLine(event)}</p>
+          {eventDateLines(event).map((line) => (
+            <p key={line} className="text-micro text-text-2">
+              {line}
+            </p>
+          ))}
         </div>
         <OrganiserLink event={event} className="text-body" />
       </div>
@@ -97,22 +106,28 @@ function AboutDates({ className }: { className: string }) {
       <p className="text-body text-text-2">
         Months are each event&apos;s typical month and dates are its latest
         confirmed edition. Listed for information only; each link opens the
-        organiser&apos;s own site.
+        organiser&apos;s own page.
       </p>
     </div>
   );
 }
 
 function EventRow({ event }: { event: FashionEvent }) {
+  const [first, ...rest] = eventDateLines(event);
   return (
     <li
       data-testid="calendar-event"
       className="flex flex-col gap-1.5 rounded-xl p-3"
     >
-      <h5 className="text-body font-semibold text-text">{event.name}</h5>
+      <h5 className="text-body font-semibold text-text">{eventTitle(event)}</h5>
       <p className="text-micro text-text-2">
-        {eventLocation(event)} · {eventDateLine(event)}
+        {eventLocation(event)} · {first}
       </p>
+      {rest.map((line) => (
+        <p key={line} className="text-micro text-text-2">
+          {line}
+        </p>
+      ))}
       <OrganiserLink event={event} className="self-start text-micro" />
     </li>
   );
@@ -121,9 +136,9 @@ function EventRow({ event }: { event: FashionEvent }) {
 export function FashionCalendar() {
   const [expanded, setExpanded] = useState(false);
   const [activeMonth, setActiveMonth] = useState<EventMonth | null>(
-    () => groupByMonth(PREVIEW_EVENTS)[0]?.month ?? null,
+    () => PREVIEW_GROUPS[0]?.month ?? null,
   );
-  const groups = groupByMonth(expanded ? FASHION_EVENTS : PREVIEW_EVENTS);
+  const groups = expanded ? ALL_GROUPS : PREVIEW_GROUPS;
   const featured = featuredEvents();
 
   return (
