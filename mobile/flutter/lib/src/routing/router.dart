@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/auth/data/age_gate.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/first_action_flag.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -26,8 +27,16 @@ GoRouter router(Ref ref) {
     // Prime the C1b flag at boot (SharedPreferences read) so the
     // synchronous redirect below has a resolved value by the time a
     // sign-in lands — the redirect itself must not await.
-    ..listen(firstActionFlagProvider, (previous, next) {});
+    ..listen(firstActionFlagProvider, (previous, next) {})
+    ..listen(ageGateProvider, (previous, next) {});
   final signInLocation = const SignInRoute().location;
+  // The sign-in steps (Welcome, address, code) are one flow for the redirect.
+  final signInLocations = <String>{
+    signInLocation,
+    const EmailRequestRoute().location,
+    const EmailCodeRoute().location,
+  };
+  final ageLocation = const AgeConsentRoute().location;
   final homeLocation = const HomeRoute().location;
   final firstActionLocation = const FirstActionRoute().location;
   return GoRouter(
@@ -40,14 +49,17 @@ GoRouter router(Ref ref) {
       // value is settled by the first evaluation here; null is a real
       // signed-out answer, never an in-flight read.
       final signedIn = ref.read(authSessionProvider).value != null;
-      final signingIn = state.matchedLocation == signInLocation;
+      final signingIn = signInLocations.contains(state.matchedLocation);
       if (!signedIn) return signingIn ? null : signInLocation;
       if (signingIn) {
         // First sign-in hands off to the C1b interstitial (pages.md
         // C1b); an unresolved flag reads as seen — never strand a
         // sign-in on an extra screen it may already have dismissed.
         final firstActionSeen = ref.read(firstActionFlagProvider).value ?? true;
-        return firstActionSeen ? homeLocation : firstActionLocation;
+        if (firstActionSeen) return homeLocation;
+        // A first sign-in answers the age step before the interstitial.
+        final ageDone = ref.read(ageGateProvider).value ?? true;
+        return ageDone ? firstActionLocation : ageLocation;
       }
       return null;
     },

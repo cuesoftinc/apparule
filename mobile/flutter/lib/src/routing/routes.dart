@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/ui/app_shell.dart';
+import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
+import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
+import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
 import 'package:apparule/src/features/auth/presentation/first_action_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_screen.dart';
@@ -168,6 +171,37 @@ class SignInRoute extends GoRouteData with $SignInRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const SignInScreen();
+}
+
+/// C1 step 1 — the emailed-code address, pushed from the Welcome screen.
+@TypedGoRoute<EmailRequestRoute>(path: '/signin/email')
+class EmailRequestRoute extends GoRouteData with $EmailRequestRoute {
+  const EmailRequestRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const EmailRequestScreen();
+}
+
+/// C1 step 2 — the six-digit code, pushed from the address step.
+@TypedGoRoute<EmailCodeRoute>(path: '/signin/code')
+class EmailCodeRoute extends GoRouteData with $EmailCodeRoute {
+  const EmailCodeRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const EmailCodeScreen();
+}
+
+/// The age step: a FIRST sign-in redirects here before the C1b interstitial
+/// (13 or older, a parent's consent under 18).
+@TypedGoRoute<AgeConsentRoute>(path: '/onboarding/age')
+class AgeConsentRoute extends GoRouteData with $AgeConsentRoute {
+  const AgeConsentRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const AgeConsentScreen();
 }
 
 /// C1b — the post-signup interstitial (pages.md C1b; §5 route map):

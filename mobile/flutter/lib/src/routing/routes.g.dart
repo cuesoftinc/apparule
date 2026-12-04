@@ -9,6 +9,9 @@ part of 'routes.dart';
 List<RouteBase> get $appRoutes => [
   $appShellRoute,
   $signInRoute,
+  $emailRequestRoute,
+  $emailCodeRoute,
+  $ageConsentRoute,
   $firstActionRoute,
   $captureRoute,
   $captureGuideRoute,
@@ -164,6 +167,87 @@ mixin $SignInRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/signin');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $emailRequestRoute => GoRouteData.$route(
+  path: '/signin/email',
+  hasOverriddenOnExit: false,
+  factory: $EmailRequestRoute._fromState,
+);
+
+mixin $EmailRequestRoute on GoRouteData {
+  static EmailRequestRoute _fromState(GoRouterState state) =>
+      const EmailRequestRoute();
+
+  @override
+  String get location => GoRouteData.$location('/signin/email');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $emailCodeRoute => GoRouteData.$route(
+  path: '/signin/code',
+  hasOverriddenOnExit: false,
+  factory: $EmailCodeRoute._fromState,
+);
+
+mixin $EmailCodeRoute on GoRouteData {
+  static EmailCodeRoute _fromState(GoRouterState state) =>
+      const EmailCodeRoute();
+
+  @override
+  String get location => GoRouteData.$location('/signin/code');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $ageConsentRoute => GoRouteData.$route(
+  path: '/onboarding/age',
+  hasOverriddenOnExit: false,
+  factory: $AgeConsentRoute._fromState,
+);
+
+mixin $AgeConsentRoute on GoRouteData {
+  static AgeConsentRoute _fromState(GoRouterState state) =>
+      const AgeConsentRoute();
+
+  @override
+  String get location => GoRouteData.$location('/onboarding/age');
 
   @override
   void go(BuildContext context) => context.go(location);
