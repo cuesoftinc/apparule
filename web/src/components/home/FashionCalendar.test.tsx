@@ -34,8 +34,11 @@ describe("FashionCalendar", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Runway Calendar")).toBeInTheDocument();
     expect(
-      screen.getByText(/each with a link to its organiser/),
+      screen.getByText(
+        "The Nigerian and African fashion events we follow, by typical month, each with a link to the event's own page.",
+      ),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/yearly|its organiser/i)).not.toBeInTheDocument();
   });
 
   it("renders the featured strip from the data file", () => {
@@ -197,8 +200,9 @@ describe("FashionCalendar", () => {
       screen.getAllByText(/each link opens the event's own page/).length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("Typical Months, Latest Editions").length,
+      screen.getAllByText("Typical Months and Dates").length,
     ).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText("Typical Months, Latest Editions")).toBeNull();
   });
 
   it("reads On now, Next edition, Latest edition and Typically from today", async () => {

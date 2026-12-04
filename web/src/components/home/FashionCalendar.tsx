@@ -100,7 +100,7 @@ function AboutDates({ className }: { className: string }) {
         About the Dates
       </p>
       <p className="text-body-lg font-medium text-text">
-        Typical Months, Latest Editions
+        Typical Months and Dates
       </p>
       <p className="text-body text-text-2">
         Months are each event&apos;s typical month and dates are its next or
@@ -153,8 +153,8 @@ export function FashionCalendar({ today }: { today: string }) {
           Fashion Weeks and Runways
         </h2>
         <p className="text-body text-text-2 md:text-body-lg">
-          The yearly Nigerian and African fashion events we follow, by typical
-          month, each with a link to its organiser.
+          The Nigerian and African fashion events we follow, by typical month,
+          each with a link to the event&apos;s own page.
         </p>
       </div>
 
