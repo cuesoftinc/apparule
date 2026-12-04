@@ -481,7 +481,7 @@
   "@manualEntryUseCamera": {
     "description": "Manual-entry escape hatch back to the C6 camera (canvas 267:2)."
   },
-  "earningsTitle": "Earnings & payouts",
+  "earningsTitle": "Earnings & Payouts",
   "placeholderBody": "Placeholder screen — the real surface lands with its feature wave.",
   "@placeholderBody": {
     "description": "Body copy shown on every skeleton-wave placeholder screen."
@@ -632,7 +632,7 @@
   "@notificationsClearLabel": {
     "description": "C10 swipe-to-clear semantics label."
   },
-  "requestStepTitle": "New request · {step} of {total}",
+  "requestStepTitle": "New Request · {step} of {total}",
   "@requestStepTitle": {
     "description": "C5 stepper top-bar title.",
     "placeholders": {
@@ -644,7 +644,7 @@
       }
     }
   },
-  "requestStep1Heading": "Pick a measurement snapshot",
+  "requestStep1Heading": "Pick a Measurement Snapshot",
   "requestSnapshotMeta": "{count} measurements · {preview}",
   "@requestSnapshotMeta": {
     "description": "C5 snapshot-row meta line, e.g. '2 measurements · shoulder 42.5 · hip 36.8'.",
@@ -670,26 +670,26 @@
     "description": "C5 step-1 empty-vault line; the CTA routes into C6."
   },
   "requestContinue": "Continue",
-  "requestNotesLabel": "Notes for the designer",
+  "requestNotesLabel": "Notes for the Designer",
   "requestNotesHint": "Notes for the designer...",
   "requestBudgetLabel": "Budget",
-  "requestNeedByLabel": "Need it by",
+  "requestNeedByLabel": "Need It By",
   "requestNeedByHint": "Optional",
-  "requestDeliveryHeading": "Delivery — pre-filled from your last order",
+  "requestDeliveryHeading": "Delivery — Pre-Filled from Your Last Order",
   "@requestDeliveryHeading": {
     "description": "C5 step-2 delivery section (data-model.md §6.3: no saved address book in v1)."
   },
-  "requestAddressLine1": "Address line 1",
+  "requestAddressLine1": "Address Line 1",
   "requestCity": "City",
   "requestState": "State",
   "requestCountry": "Country",
   "requestPhone": "Phone",
   "requestDeliveryFooter": "Saved with this order — address changes never touch past orders.",
-  "requestStep3Heading": "Review your request",
+  "requestStep3Heading": "Review Your Request",
   "requestReviewOutfit": "Outfit",
   "requestReviewSnapshot": "Snapshot",
   "requestReviewDelivery": "Delivery",
-  "requestReviewNeedBy": "Need by",
+  "requestReviewNeedBy": "Need By",
   "requestReviewNotes": "Notes",
   "requestReviewBudget": "Budget · {amount}",
   "@requestReviewBudget": {
@@ -727,8 +727,8 @@
       }
     }
   },
-  "requestSubmit": "Submit request",
-  "requestSuccessTitle": "Request sent",
+  "requestSubmit": "Submit Request",
+  "requestSuccessTitle": "Request Sent",
   "requestSuccessBody": "{designer} usually replies with a quote within a day. We'll notify you the moment it lands.",
   "@requestSuccessBody": {
     "placeholders": {
@@ -737,10 +737,16 @@
       }
     }
   },
-  "requestViewOrder": "View order",
-  "requestBackToFeed": "Back to feed",
-  "ordersAsCustomer": "As customer",
-  "ordersAsDesigner": "As designer",
+  "requestViewOrder": "View Order",
+  "requestBackToFeed": "Back to Feed",
+  "ordersAsCustomer": "As Customer",
+  "ordersAsDesigner": "As Designer",
+  "screenBackLabel": "Back",
+  "screenLoadFailed": "We couldn't load this. Try again.",
+  "screenRetry": "Retry",
+  "dateSheetConfirm": "Select Date",
+  "dateSheetPreviousMonth": "Previous Month",
+  "dateSheetNextMonth": "Next Month",
   "ordersDesignerLine": "Designer · {name}",
   "@ordersDesignerLine": {
     "placeholders": {
@@ -765,11 +771,11 @@
       }
     }
   },
-  "ordersConfirmDelivery": "Confirm delivery",
-  "ordersViewOrder": "View order",
-  "ordersViewUpdates": "View updates",
-  "ordersSendQuote": "Send quote",
-  "orderSnapshotHeading": "Measurement snapshot",
+  "ordersConfirmDelivery": "Confirm Delivery",
+  "ordersViewOrder": "View Order",
+  "ordersViewUpdates": "View Updates",
+  "ordersSendQuote": "Send Quote",
+  "orderSnapshotHeading": "Measurement Snapshot",
   "orderSnapshotFrozen": "Frozen {date} — vault changes never modify an order.",
   "@orderSnapshotFrozen": {
     "placeholders": {
@@ -778,16 +784,16 @@
       }
     }
   },
-  "orderSomethingWrong": "Something wrong?",
+  "orderSomethingWrong": "Something Wrong?",
   "@orderSomethingWrong": {
     "description": "C8 dispute entry link (paid/in_progress/shipped, order-lifecycle.md §1 dispute window)."
   },
-  "orderWithdraw": "Withdraw request",
+  "orderWithdraw": "Withdraw Request",
   "@orderWithdraw": {
     "description": "Customer cancel action (requested/quoted) — quiet-danger rung of the danger ladder."
   },
-  "orderStartWork": "Start work",
-  "orderMarkShipped": "Mark shipped",
+  "orderStartWork": "Start Work",
+  "orderMarkShipped": "Mark Shipped",
   "orderThreadHint": "Message {username}...",
   "@orderThreadHint": {
     "placeholders": {
@@ -827,9 +833,9 @@
   "timelineRefunded": "Refunded",
   "timelineCancelled": "Cancelled",
   "timelinePending": "Pending",
-  "disputeTitle": "Something wrong?",
-  "disputeReasonLabel": "What happened?",
-  "disputeDetailLabel": "Tell us more",
+  "disputeTitle": "Something Wrong?",
+  "disputeReasonLabel": "What Happened?",
+  "disputeDetailLabel": "Tell Us More",
   "disputeDetailHint": "The shoulders came out tighter than the snapshot values I sent...",
   "@disputeDetailHint": {
     "description": "Dispute detail textarea placeholder (canvas 205:6725 verbatim)."
@@ -842,30 +848,30 @@
       }
     }
   },
-  "disputeEvidenceLabel": "Evidence (photos)",
+  "disputeEvidenceLabel": "Evidence (Photos)",
   "disputeEvidenceDrop": "Drag photos here or browse",
   "disputeEvidenceMeta": "Up to 10 photos · JPEG/PNG/WebP · 10 MB each",
-  "disputeSubmit": "Open dispute",
+  "disputeSubmit": "Open Dispute",
   "disputeFooter": "Payout is frozen while we review. For size disputes, the measurement snapshot from this order is attached automatically.",
   "disputeReasonNotReceived": "Never arrived",
   "disputeReasonNotAsDescribed": "Not as described",
   "disputeReasonSizeWrong": "Size doesn't fit",
   "disputeReasonOther": "Something else",
-  "declineTitle": "Decline this request",
+  "declineTitle": "Decline This Request",
   "declineReasonLabel": "Reason",
-  "declineNoteLabel": "Add a note (optional)",
+  "declineNoteLabel": "Add a Note (Optional)",
   "declineNoteHint": "Thanks for the interest — I can't take this on before your date.",
-  "declineSubmit": "Decline request",
+  "declineSubmit": "Decline Request",
   "declineFooter": "The customer is notified right away, and their measurement snapshot is removed from your view.",
   "declineReasonWorkload": "Fully booked this month",
   "declineReasonOutOfSpecialty": "Outside my specialty",
   "declineReasonBudgetTooLow": "Budget too low",
   "declineReasonTimelineTooTight": "Timeline too tight",
   "declineReasonOther": "Something else",
-  "quoteSheetTitle": "Send a quote",
+  "quoteSheetTitle": "Send a Quote",
   "quotePriceLabel": "Price (NGN)",
-  "quoteDueLabel": "Delivery date",
-  "quoteSubmit": "Send quote",
+  "quoteDueLabel": "Delivery Date",
+  "quoteSubmit": "Send Quote",
   "quoteFooter": "You receive the quote minus the 10% platform fee once the customer confirms delivery.",
   "declineReasonPlaceholder": "Why are you declining?",
   "@declineReasonPlaceholder": {
@@ -875,12 +881,12 @@
   "@disputeReasonPlaceholder": {
     "description": "D11 unpicked-reason placeholder — the dispute sheet is born disarmed (web DisputeSheet parity)."
   },
-  "shipSheetTitle": "Mark shipped",
-  "shipTrackingLabel": "Tracking number (optional)",
-  "shipSubmit": "Mark shipped",
+  "shipSheetTitle": "Mark Shipped",
+  "shipTrackingLabel": "Tracking Number (Optional)",
+  "shipSubmit": "Mark Shipped",
   "shipFooter": "The customer is notified and can confirm delivery once the order arrives.",
   "sheetCancel": "Cancel",
-  "confirmDeliveryTitle": "Confirm delivery?",
+  "confirmDeliveryTitle": "Confirm Delivery?",
   "confirmDeliveryBody": "This releases the payout to {designer}. Only confirm once you have the order in hand.",
   "@confirmDeliveryBody": {
     "description": "D08 armed-sheet copy (web ConfirmSheet parity) — the release is irreversible.",
@@ -890,10 +896,10 @@
       }
     }
   },
-  "withdrawSheetTitle": "Withdraw this request?",
+  "withdrawSheetTitle": "Withdraw This Request?",
   "withdrawSheetBody": "The designer will be notified and your snapshot deleted after 30 days.",
-  "orderRejectQuote": "Reject quote",
-  "rejectQuoteSheetTitle": "Reject this quote?",
+  "orderRejectQuote": "Reject Quote",
+  "rejectQuoteSheetTitle": "Reject This Quote?",
   "rejectQuoteSheetBody": "The order will be cancelled and the designer notified.",
   "payFailedToast": "Payment failed — try again.",
   "orderDeclinedReason": "Declined: {reason}",
@@ -925,7 +931,7 @@
   "@threadFailedRetry": {
     "description": "D40/MI-18 — the failed bubble's retry affordance; the text survives in the bubble."
   },
-  "requestRecipientName": "Recipient name",
+  "requestRecipientName": "Recipient Name",
   "@requestRecipientName": {
     "description": "D15 — part of the six-field REQUIRED_DELIVERY set (web AddressFieldset parity)."
   },
@@ -944,7 +950,7 @@
   "@requestDuplicateFailed": {
     "description": "D38 — flows/request.md §1 409 duplicate_request; the banner offers View orders."
   },
-  "requestViewOrders": "View orders",
+  "requestViewOrders": "View Orders",
   "requestSnapshotValues": "Snapshot · {count} values",
   "@requestSnapshotValues": {
     "description": "D65 — the expandable review section header listing every value about to freeze.",
@@ -1159,7 +1165,7 @@
     "description": "The export escape hatch inside the delete sheet — rights-first (data-model.md §4)."
   },
   "deleteSheetCancel": "Cancel",
-  "designerOnboardingTitle": "Become a designer",
+  "designerOnboardingTitle": "Become a Designer",
   "designerOnboardingHeadline": "Post outfits. Get commissioned. Get paid.",
   "designerOnboardingBulletFeed": "Your work in a feed customers browse daily",
   "designerOnboardingBulletRequests": "Requests arrive with measurements attached",
@@ -1173,25 +1179,25 @@
       }
     }
   },
-  "designerOnboardingDisplayName": "Display name",
+  "designerOnboardingDisplayName": "Display Name",
   "designerOnboardingDisplayNameHelper": "Shown on your posts and profile",
   "designerOnboardingBio": "Bio",
   "designerOnboardingBioHint": "Ankara & aso-oke, made to measure",
   "designerOnboardingBioHelper": "A line about what you sew",
-  "designerOnboardingCreate": "Create designer profile",
+  "designerOnboardingCreate": "Create Designer Profile",
   "designerOnboardingFooter": "Post right away — add banking details when you're ready to accept requests.",
-  "payoutTitle": "Payout account",
+  "payoutTitle": "Payout Account",
   "payoutIntro": "Requests pay out to this account. We confirm it with your bank through Paystack.",
   "payoutBankLabel": "Bank",
   "payoutBankHint": "Select your bank",
-  "payoutAccountNumberLabel": "Account number",
+  "payoutAccountNumberLabel": "Account Number",
   "payoutAccountNumberHint": "0123456789",
   "payoutResolving": "Checking with your bank…",
   "payoutResolvedHelper": "Account name matches your profile",
-  "payoutSave": "Save payout account",
+  "payoutSave": "Save Payout Account",
   "payoutFailedTitle": "We couldn't verify that account",
   "payoutFailedHelper": "Check the bank and account number, then try again.",
-  "payoutRetry": "Retry verification",
+  "payoutRetry": "Retry Verification",
   "payoutContactSupport": "Still stuck after a few tries? Contact support",
   "payoutFooter": "Verification is handled by Paystack. Apparule never stores your BVN.",
   "payoutSavedToast": "Payout account saved",
@@ -1202,22 +1208,22 @@
   "@kycLapsedBanner": {
     "description": "The C13 KYC-lapse banner (canvas 205:6614 verbatim): posts stop accepting requests, payouts queue until re-verification."
   },
-  "kycLapsedReverify": "Re-verify",
+  "kycLapsedReverify": "Re-Verify",
   "earningsExplainer": "Balance is released payouts. Pending is escrow held on open orders — it releases when delivery is confirmed.",
   "@earningsExplainer": {
     "description": "Web EarningsView explainer, verbatim."
   },
-  "earningsRecentActivity": "Recent activity",
+  "earningsRecentActivity": "Recent Activity",
   "earningsBecomeDesignerLine": "Earnings are for designer profiles — become a designer to start earning.",
   "earningsChangeAccount": "Change →",
-  "earningsAddAccount": "Add account →",
+  "earningsAddAccount": "Add Account →",
   "earningsNoAccount": "No payout account yet — requests stay locked until one is verified.",
   "earningsEmptyLedger": "Payouts and escrow holds will itemize here — publish outfits to get commissioned.",
   "earningsProcessing": "Processing",
   "@earningsProcessing": {
     "description": "Ledger meta for a just-requested payout — pending until the provider settles."
   },
-  "earningsRequestPayoutTitle": "Request payout",
+  "earningsRequestPayoutTitle": "Request Payout",
   "earningsRequestPayoutBody": "Move {amount} to your bank account now? Standard payouts release automatically when deliveries confirm.",
   "@earningsRequestPayoutBody": {
     "placeholders": {
@@ -1226,6 +1232,6 @@
       }
     }
   },
-  "earningsRequestPayoutConfirm": "Request payout",
+  "earningsRequestPayoutConfirm": "Request Payout",
   "earningsRequestPayoutCancel": "Cancel"
 }

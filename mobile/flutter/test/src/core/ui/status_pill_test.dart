@@ -9,7 +9,7 @@ void main() {
       await tester.pumpApp(
         const StatusPill(status: StatusPillValue.inProgress),
       );
-      expect(find.text('In progress'), findsOneWidget);
+      expect(find.text('In Progress'), findsOneWidget);
 
       await tester.pumpApp(
         const StatusPill(status: StatusPillValue.requested),

@@ -8,13 +8,15 @@ class AppInfoRow extends StatelessWidget {
   const AppInfoRow({
     required this.icon,
     required this.title,
-    required this.detail,
+    this.detail,
     super.key,
   });
 
   final IconData icon;
   final String title;
-  final String detail;
+
+  /// The secondary line; hidden when null.
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
@@ -48,10 +50,13 @@ class AppInfoRow extends StatelessWidget {
                   color: colors.textPrimary,
                 ),
               ),
-              Text(
-                detail,
-                style: typography.caption.copyWith(color: colors.textSecondary),
-              ),
+              if (detail != null)
+                Text(
+                  detail!,
+                  style: typography.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
             ],
           ),
         ),
