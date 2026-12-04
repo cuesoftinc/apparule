@@ -53,6 +53,14 @@ The web reaches the API through its `/api/v1` proxy, so the browser only
 ever talks to :3000. `NEXT_PUBLIC_*` values are inlined into the web image at
 build time, so `make up` rebuilds the web image when they change.
 
+`make seed-local` fills the running stack with synthetic designers, posts in
+several currencies, follows, orders in every state and notifications, for the
+`owner-walk@apparule.test` user and for any other account already signed in
+(the sign-in code is in `docker compose logs common | grep 'mail stub'`). It
+refuses any target but the local stack and is safe to rerun. Phones load
+images from presigned URLs, so set `STORAGE_ENDPOINT=<this machine's LAN
+address>:8333` in `.env` first (the target warns when it is not).
+
 For the web alone on fixtures (no backend), build with
 `NEXT_PUBLIC_TEST_MODE=true`: the app runs on its in-app mock server.
 
