@@ -559,3 +559,78 @@ export const WALKER_GRADES: Readonly<Record<string, string>> = {
 export function walkerGrade(name: string): string {
   return WALKER_GRADES[eventSlug(name)] ?? NEUTRAL_GRADE;
 }
+
+/** Where the walker stands in each picture: the runway axis at her feet, in percent of the picture width, and the floor luminance (0 to 255) there. */
+export interface WalkerAnchor {
+  x: number;
+  floorLuma: number;
+}
+
+/** Per-event walker anchor (v2/walker-anchor.json), so she stands on each runway's own axis and her shadow reads on that floor. */
+export const WALKER_ANCHORS: Readonly<Record<string, WalkerAnchor>> = {
+  egbaliganza: { x: 54.9, floorLuma: 33 },
+  "woven-threads": { x: 54.8, floorLuma: 42 },
+  "ibadan-urban-fashion-week": { x: 49.9, floorLuma: 117 },
+  "the-week-of-fashion-south-africa": { x: 52.3, floorLuma: 41 },
+  "epic-fashion-week": { x: 51.3, floorLuma: 18 },
+  "uyo-fashion-week": { x: 52.6, floorLuma: 58 },
+  mafest: { x: 51.6, floorLuma: 155 },
+  "coal-city-fashion-experience": { x: 49.0, floorLuma: 178 },
+  "africa-fashion-up": { x: 47.2, floorLuma: 63 },
+  "africa-fashion-week-london": { x: 56.5, floorLuma: 120 },
+  "african-fashion-week-toronto": { x: 49.3, floorLuma: 92 },
+  "the-lagos-bridal-show": { x: 50.1, floorLuma: 139 },
+  "lagos-fashion-week": { x: 50.7, floorLuma: 74 },
+  "nigeria-fashion-week": { x: 48.7, floorLuma: 170 },
+  "fashion-fables-runway-africa": { x: 46.5, floorLuma: 59 },
+  "south-african-fashion-week": { x: 49.1, floorLuma: 125 },
+  "gtco-fashion-weekend": { x: 52.7, floorLuma: 153 },
+  "runway-coterie": { x: 55.9, floorLuma: 220 },
+  affest: { x: 49.5, floorLuma: 73 },
+  kafart: { x: 43.8, floorLuma: 158 },
+  "soweto-fashion-week": { x: 50.4, floorLuma: 32 },
+  "africa-fashion-week-nigeria": { x: 44.0, floorLuma: 87 },
+  "edo-carnival": { x: 47.2, floorLuma: 109 },
+  "dakar-fashion-week": { x: 48.2, floorLuma: 128 },
+  "accra-fashion-week": { x: 56.8, floorLuma: 112 },
+  "african-fashion-week-miami": { x: 50.5, floorLuma: 105 },
+};
+
+/** Fallback anchor: the picture's centre line on a mid-grey floor. */
+export const NEUTRAL_ANCHOR: WalkerAnchor = { x: 50, floorLuma: 128 };
+
+export function walkerAnchor(name: string): WalkerAnchor {
+  return WALKER_ANCHORS[eventSlug(name)] ?? NEUTRAL_ANCHOR;
+}
+
+export const SHADOW_OPACITY_DARK = 0.62;
+export const SHADOW_OPACITY_LIGHT = 0.16;
+
+/** Ground shadow opacity for a floor: strongest on a dark floor, where a faint shadow vanishes, and gentle on a light one. */
+export function shadowOpacity(floorLuma: number): number {
+  const t = Math.min(255, Math.max(0, floorLuma)) / 255;
+  return (
+    Math.round(
+      (SHADOW_OPACITY_DARK - (SHADOW_OPACITY_DARK - SHADOW_OPACITY_LIGHT) * t) *
+        1000,
+    ) / 1000
+  );
+}
+
+/** Walker position at scroll position `t` (in slides): the neighbouring anchors blend while their pictures cross-fade, so she never jumps. */
+export function blendAnchors(
+  t: number,
+  anchors: readonly WalkerAnchor[],
+): WalkerAnchor {
+  if (anchors.length === 0) return NEUTRAL_ANCHOR;
+  if (anchors.length === 1) return anchors[0];
+  const from = Math.min(Math.max(Math.floor(t), 0), anchors.length - 2);
+  const frac = Math.min(1, Math.max(0, t - from));
+  const weight = Math.min(1, Math.max(0, (frac - 0.35) / 0.3));
+  const a = anchors[from];
+  const b = anchors[from + 1];
+  return {
+    x: a.x + (b.x - a.x) * weight,
+    floorLuma: a.floorLuma + (b.floorLuma - a.floorLuma) * weight,
+  };
+}

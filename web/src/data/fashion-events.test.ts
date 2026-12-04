@@ -3,16 +3,23 @@ import {
   ALL_MONTHS,
   FASHION_EVENTS,
   MONTH_NAMES,
+  NEUTRAL_ANCHOR,
   NEUTRAL_GRADE,
+  SHADOW_OPACITY_DARK,
+  SHADOW_OPACITY_LIGHT,
+  WALKER_ANCHORS,
   WALKER_GRADES,
   dateLine,
   eventLocation,
   formatEdition,
   groupByMonth,
   eventSlug,
+  blendAnchors,
   monthOf,
+  shadowOpacity,
   slideshowEvents,
   todayIso,
+  walkerAnchor,
   walkerGrade,
   type FashionEvent,
 } from "./fashion-events";
@@ -314,6 +321,62 @@ describe("walker grades", () => {
       WALKER_GRADES["nigeria-fashion-week"],
     );
     expect(walkerGrade("Unknown Week")).toBe(NEUTRAL_GRADE);
+  });
+});
+
+describe("walker anchors", () => {
+  it("gives every event one anchor and no anchor without an event", () => {
+    const slugs = FASHION_EVENTS.map((e) => eventSlug(e.name)).sort();
+    expect(Object.keys(WALKER_ANCHORS).sort()).toEqual(slugs);
+  });
+
+  it("keeps each axis inside the picture's middle and each floor luminance in range", () => {
+    for (const [slug, { x, floorLuma }] of Object.entries(WALKER_ANCHORS)) {
+      expect(x, slug).toBeGreaterThan(35);
+      expect(x, slug).toBeLessThan(65);
+      expect(floorLuma, slug).toBeGreaterThanOrEqual(0);
+      expect(floorLuma, slug).toBeLessThanOrEqual(255);
+    }
+    expect(
+      new Set(Object.values(WALKER_ANCHORS).map((a) => a.x)).size,
+    ).toBeGreaterThan(15);
+  });
+
+  it("looks an anchor up by event name and falls back to the centre line", () => {
+    expect(walkerAnchor("Africa Fashion Up")).toEqual(
+      WALKER_ANCHORS["africa-fashion-up"],
+    );
+    expect(walkerAnchor("Unknown Week")).toEqual(NEUTRAL_ANCHOR);
+  });
+
+  it("makes the shadow strongest on dark floors and gentle on light ones", () => {
+    expect(shadowOpacity(0)).toBe(SHADOW_OPACITY_DARK);
+    expect(shadowOpacity(255)).toBe(SHADOW_OPACITY_LIGHT);
+    expect(shadowOpacity(-40)).toBe(SHADOW_OPACITY_DARK);
+    expect(shadowOpacity(300)).toBe(SHADOW_OPACITY_LIGHT);
+    expect(shadowOpacity(18)).toBeGreaterThan(shadowOpacity(120));
+    expect(shadowOpacity(120)).toBeGreaterThan(shadowOpacity(220));
+    expect(shadowOpacity(18)).toBeGreaterThan(0.5);
+    expect(shadowOpacity(220)).toBeLessThan(0.3);
+  });
+
+  it("blends neighbouring anchors only while their pictures cross-fade", () => {
+    const anchors = [
+      { x: 40, floorLuma: 20 },
+      { x: 60, floorLuma: 220 },
+      { x: 50, floorLuma: 100 },
+    ];
+    expect(blendAnchors(0, anchors)).toEqual(anchors[0]);
+    expect(blendAnchors(0.35, anchors)).toEqual(anchors[0]);
+    const mid = blendAnchors(0.5, anchors);
+    expect(mid.x).toBeCloseTo(50, 6);
+    expect(mid.floorLuma).toBeCloseTo(120, 6);
+    expect(blendAnchors(0.65, anchors)).toEqual(anchors[1]);
+    expect(blendAnchors(1, anchors)).toEqual(anchors[1]);
+    expect(blendAnchors(2, anchors)).toEqual(anchors[2]);
+    expect(blendAnchors(-1, anchors)).toEqual(anchors[0]);
+    expect(blendAnchors(9, anchors)).toEqual(anchors[2]);
+    expect(blendAnchors(0.5, [])).toEqual(NEUTRAL_ANCHOR);
   });
 });
 

@@ -45,6 +45,53 @@ test.describe("Marketing site — home page", () => {
     ).toBeVisible();
   });
 
+  test.describe("Reduce Motion", () => {
+    test.use({ reducedMotion: "reduce" });
+
+    test("fashion weeks shows the Figma gallery with no walker and a progress indicator", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/");
+      const section = page.locator("#fashion-weeks");
+      await section.scrollIntoViewIfNeeded();
+      const gallery = section.getByTestId("fashion-gallery");
+      await expect(gallery).toBeVisible();
+      await expect(section.getByTestId("fashion-stage")).toHaveCount(0);
+      await expect(section.locator("video")).toHaveCount(0);
+      await expect(section.getByTestId("fashion-slide")).toHaveCount(
+        FASHION_EVENTS.length,
+      );
+      const card = section.getByTestId("fashion-slide").first();
+      const box = (await card.boundingBox())!;
+      expect(Math.round(box.width)).toBe(960);
+      expect(Math.round(box.height)).toBe(540);
+      const counter = (await card
+        .getByText("01 /", { exact: false })
+        .boundingBox())!;
+      const pill = (await card.getByText("Illustration").boundingBox())!;
+      expect(counter.x - box.x).toBeCloseTo(40, 0);
+      expect(box.x + box.width - (pill.x + pill.width)).toBeCloseTo(40, 0);
+      const indicator = (await section
+        .getByTestId("fashion-gallery-indicator")
+        .boundingBox())!;
+      expect(indicator.y).toBeGreaterThan(box.y + box.height);
+      const thumb = section.getByTestId("fashion-gallery-thumb");
+      const before = (await thumb.boundingBox())!.x;
+      await gallery.evaluate((node) =>
+        node.scrollTo({ left: node.scrollWidth }),
+      );
+      await expect
+        .poll(async () => (await thumb.boundingBox())!.x)
+        .toBeGreaterThan(before + 100);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      const phone = (await card.boundingBox())!;
+      expect(Math.round(phone.width)).toBe(300);
+      expect(Math.round(phone.height)).toBe(460);
+    });
+  });
+
   test("all Part A sections render top to bottom", async ({ page }) => {
     await page.goto("/");
 
