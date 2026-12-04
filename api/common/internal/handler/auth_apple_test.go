@@ -593,3 +593,38 @@ func TestUnverifiedClientAddressIsWarnedAboutOncePerMinute(t *testing.T) {
 		t.Fatalf("%d warnings after the minute passed, want 2", n)
 	}
 }
+
+// The web app's start-up check: a fresh value signed with common's secret is
+// verified, and none, another secret, a stale time or an empty configured
+// secret is not.
+func TestClientAddressCheckSaysWhetherTheSignatureVerifies(t *testing.T) {
+	const secret = "0123456789abcdef0123456789abcdef"
+	h := testAuthHandler(&fakeAuthService{})
+	h.cfg.Auth.ClientAddressSecret = secret
+	now := time.Now()
+	ask := func(header string) (int, string) {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/client-address", nil)
+		if header != "" {
+			req.Header.Set(ClientAddressHeader, header)
+		}
+		rec := httptest.NewRecorder()
+		h.ClientAddressCheck(rec, req)
+		return rec.Code, strings.TrimSpace(rec.Body.String())
+	}
+	if code, body := ask(SignClientAddress(secret, "192.0.2.1", now)); code != http.StatusOK || body != `{"verified":true}` {
+		t.Fatalf("a good signature = %d %s", code, body)
+	}
+	for name, header := range map[string]string{
+		"no header":    "",
+		"wrong secret": SignClientAddress("another-secret-another-secret-0000", "192.0.2.1", now),
+		"stale":        SignClientAddress(secret, "192.0.2.1", now.Add(-time.Hour)),
+	} {
+		if code, body := ask(header); code != http.StatusOK || body != `{"verified":false}` {
+			t.Errorf("%s = %d %s, want verified false", name, code, body)
+		}
+	}
+	h.cfg.Auth.ClientAddressSecret = ""
+	if _, body := ask(SignClientAddress("", "192.0.2.1", now)); body != `{"verified":false}` {
+		t.Errorf("with no secret configured = %s", body)
+	}
+}

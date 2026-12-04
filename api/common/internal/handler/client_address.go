@@ -83,3 +83,18 @@ func warnUnverifiedClientAddress(ctx context.Context, now time.Time) {
 	slog.WarnContext(ctx, "client address not verified: the web app's CLIENT_ADDRESS_SECRET must equal common's and the two clocks must agree within "+
 		clientAddressSkew.String()+"; every web caller shares one sign-in source until they do")
 }
+
+// ClientAddressCheck says whether the caller's ClientAddressHeader verifies:
+// GET /api/v1/auth/client-address answers {"verified": true} for a fresh value
+// signed with common's CLIENT_ADDRESS_SECRET and {"verified": false} for none
+// or any other. The web app asks once at start with an address of its own, so a
+// secret that differs from common's stops the web app instead of leaving every
+// web caller on one shared source. It reads no state and learns the caller one
+// bit about one value they wrote.
+func (h *AuthHandler) ClientAddressCheck(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	_, ok := signedClientIP(r, h.cfg.Auth.ClientAddressSecret, time.Now())
+	writeJSON(w, http.StatusOK, struct {
+		Verified bool `json:"verified"`
+	}{ok})
+}
