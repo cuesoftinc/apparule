@@ -3,28 +3,37 @@
 // Fashion Weeks and Runways (Figma file A, section 266:2747 desktop and
 // 267:2920 phone): featured strip, month-by-month calendar, expand control.
 // Every row comes from data/fashion-events.ts; the section implies no
-// organiser relationship, links open the organiser's own page.
-import { useState } from "react";
+// organiser relationship, links open the event's own page.
+import { useState, useSyncExternalStore } from "react";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import {
   FASHION_EVENTS,
   MONTH_ABBREVIATIONS,
-  PREVIEW_MONTH_COUNT,
-  eventDateLines,
+  collapsedGroups,
+  eventLinkName,
   eventLocation,
-  eventTitle,
   featuredEvents,
   groupByMonth,
-  organiserLinkLabel,
+  monthOf,
+  monthsFrom,
   type EventMonth,
   type FashionEvent,
 } from "@/data/fashion-events";
 
 const MONTHS_ID = "fashion-months";
-const ALL_GROUPS = groupByMonth(FASHION_EVENTS);
-const PREVIEW_GROUPS = ALL_GROUPS.slice(0, PREVIEW_MONTH_COUNT);
+const noSubscription = () => () => {};
+const FIRST_RENDER_START: EventMonth = 1;
+
+// January until hydration, then the current month; a test can inject the date.
+function useStartMonth(today?: Date): EventMonth {
+  return useSyncExternalStore(
+    noSubscription,
+    () => monthOf(today ?? new Date()),
+    () => (today ? monthOf(today) : FIRST_RENDER_START),
+  );
+}
 
 function monthAnchor(month: EventMonth): string {
   return `fashion-month-${month}`;
@@ -48,13 +57,13 @@ function OrganiserLink({
 }) {
   return (
     <a
-      href={event.url}
+      href={event.linkUrl}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`${organiserLinkLabel(event)}, ${eventTitle(event)} (opens in a new tab)`}
+      aria-label={`${event.linkLabel}, ${eventLinkName(event)} (opens in a new tab)`}
       className={`inline-flex cursor-pointer items-center gap-1 rounded-sm py-1 font-semibold text-brand-mark underline-offset-2 transition-opacity duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none ${className}`}
     >
-      {organiserLinkLabel(event)}
+      {event.linkLabel}
       <ArrowRight size={16} aria-hidden="true" />
     </a>
   );
@@ -74,17 +83,11 @@ function FeaturedCard({ event }: { event: FashionEvent }) {
           {MONTH_ABBREVIATIONS[event.month - 1]}
         </span>
         <div className="flex min-h-[88px] flex-col gap-1">
-          <h4 className="text-body-lg font-semibold text-text">
-            {eventTitle(event)}
-          </h4>
+          <h4 className="text-body-lg font-semibold text-text">{event.name}</h4>
           <p className="text-body font-semibold text-text-2">
             {eventLocation(event)}
           </p>
-          {eventDateLines(event).map((line) => (
-            <p key={line} className="text-micro text-text-2">
-              {line}
-            </p>
-          ))}
+          <p className="text-micro text-text-2">{event.dateLine}</p>
         </div>
         <OrganiserLink event={event} className="text-body" />
       </div>
@@ -104,41 +107,37 @@ function AboutDates({ className }: { className: string }) {
         Typical Months, Latest Editions
       </p>
       <p className="text-body text-text-2">
-        Months are each event&apos;s typical month and dates are its latest
-        confirmed edition. Listed for information only; each link opens the
-        organiser&apos;s own page.
+        Months are each event&apos;s typical month and dates are its next or
+        latest confirmed edition. Listed for information only; each link opens
+        the event&apos;s own page.
       </p>
     </div>
   );
 }
 
 function EventRow({ event }: { event: FashionEvent }) {
-  const [first, ...rest] = eventDateLines(event);
   return (
     <li
       data-testid="calendar-event"
       className="flex flex-col gap-1.5 rounded-xl p-3"
     >
-      <h5 className="text-body font-semibold text-text">{eventTitle(event)}</h5>
+      <h5 className="text-body font-semibold text-text">{event.name}</h5>
       <p className="text-micro text-text-2">
-        {eventLocation(event)} · {first}
+        {eventLocation(event)} · {event.dateLine}
       </p>
-      {rest.map((line) => (
-        <p key={line} className="text-micro text-text-2">
-          {line}
-        </p>
-      ))}
       <OrganiserLink event={event} className="self-start text-micro" />
     </li>
   );
 }
 
-export function FashionCalendar() {
+export function FashionCalendar({ today }: { today?: Date }) {
   const [expanded, setExpanded] = useState(false);
-  const [activeMonth, setActiveMonth] = useState<EventMonth | null>(
-    () => PREVIEW_GROUPS[0]?.month ?? null,
-  );
-  const groups = expanded ? ALL_GROUPS : PREVIEW_GROUPS;
+  const [chosenMonth, setChosenMonth] = useState<EventMonth | null>(null);
+  const startMonth = useStartMonth(today);
+  const allGroups = groupByMonth(FASHION_EVENTS, startMonth);
+  const groups = expanded ? allGroups : collapsedGroups(allGroups);
+  const activeMonth = chosenMonth ?? groups[0]?.month ?? null;
+  const chipMonths = monthsFrom(startMonth);
   const featured = featuredEvents();
 
   return (
@@ -184,8 +183,8 @@ export function FashionCalendar() {
           aria-label="Jump to month"
           className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 md:hidden"
         >
-          {MONTH_ABBREVIATIONS.map((abbreviation, index) => {
-            const month = (index + 1) as EventMonth;
+          {chipMonths.map((month) => {
+            const abbreviation = MONTH_ABBREVIATIONS[month - 1];
             const enabled = groups.some((group) => group.month === month);
             const selected = enabled && activeMonth === month;
             return (
@@ -200,7 +199,7 @@ export function FashionCalendar() {
                     : "shrink-0 enabled:hover:border-text-2 enabled:active:bg-text-2/10"
                 }
                 onClick={() => {
-                  setActiveMonth(month);
+                  setChosenMonth(month);
                   scrollToMonth(month);
                 }}
               />

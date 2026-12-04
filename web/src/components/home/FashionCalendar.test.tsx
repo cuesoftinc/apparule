@@ -5,16 +5,19 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   FASHION_EVENTS,
-  PREVIEW_MONTH_COUNT,
-  eventTitle,
+  collapsedGroups,
   featuredEvents,
   groupByMonth,
+  monthOf,
 } from "@/data/fashion-events";
 import { FashionCalendar } from "./FashionCalendar";
 
-const allGroups = groupByMonth(FASHION_EVENTS);
-const previewGroups = allGroups.slice(0, PREVIEW_MONTH_COUNT);
+const TODAY = new Date(2026, 11, 4);
+const START = monthOf(TODAY);
+const allGroups = groupByMonth(FASHION_EVENTS, START);
+const previewGroups = collapsedGroups(allGroups);
 const preview = previewGroups.flatMap((group) => group.events);
+const LINK_NAME = /^(Organiser Site|Organiser Profile|Event Page)/;
 
 beforeEach(() => {
   window.HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -22,7 +25,7 @@ beforeEach(() => {
 
 describe("FashionCalendar", () => {
   it("renders the section heading and lead", () => {
-    render(<FashionCalendar />);
+    render(<FashionCalendar today={TODAY} />);
     expect(
       screen.getByRole("heading", { name: "Fashion Weeks and Runways" }),
     ).toBeInTheDocument();
@@ -33,7 +36,7 @@ describe("FashionCalendar", () => {
   });
 
   it("renders the featured strip from the data file", () => {
-    render(<FashionCalendar />);
+    render(<FashionCalendar today={TODAY} />);
     const cards = screen.getAllByTestId("featured-event");
     expect(cards).toHaveLength(featuredEvents().length);
     expect(
@@ -42,14 +45,14 @@ describe("FashionCalendar", () => {
     for (const event of featuredEvents()) {
       expect(
         within(screen.getByTestId("featured-strip")).getByRole("heading", {
-          name: eventTitle(event),
+          name: event.name,
         }),
       ).toBeInTheDocument();
     }
   });
 
   it("groups the collapsed calendar by month with event counts", () => {
-    render(<FashionCalendar />);
+    render(<FashionCalendar today={TODAY} />);
     const groups = screen.getAllByTestId("month-group");
     const expected = previewGroups;
     expect(groups).toHaveLength(expected.length);
@@ -65,9 +68,40 @@ describe("FashionCalendar", () => {
     );
   });
 
+  it("shows Dec, Mar, Apr and May collapsed and nine months expanded on 4 Dec 2026", async () => {
+    const user = userEvent.setup();
+    render(<FashionCalendar today={TODAY} />);
+    const names = () =>
+      screen
+        .getAllByTestId("month-group")
+        .map((g) => within(g).getByRole("heading").textContent);
+    expect(names()).toEqual(["December", "March", "April", "May"]);
+    await user.click(screen.getByRole("button", { name: "Show All Events" }));
+    expect(names()).toEqual([
+      "December",
+      "March",
+      "April",
+      "May",
+      "June",
+      "August",
+      "September",
+      "October",
+      "November",
+    ]);
+  });
+
+  it("starts the calendar at the injected month", () => {
+    render(<FashionCalendar today={new Date(2026, 5, 15)} />);
+    expect(
+      screen
+        .getAllByTestId("month-group")
+        .map((g) => within(g).getByRole("heading").textContent),
+    ).toEqual(["June", "August", "September", "October"]);
+  });
+
   it("expands to every event and collapses again", async () => {
     const user = userEvent.setup();
-    render(<FashionCalendar />);
+    render(<FashionCalendar today={TODAY} />);
     const toggle = screen.getByRole("button", { name: "Show All Events" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveAttribute("aria-controls", "fashion-months");
@@ -88,11 +122,9 @@ describe("FashionCalendar", () => {
 
   it("opens every organiser page in a new tab with rel noreferrer", async () => {
     const user = userEvent.setup();
-    render(<FashionCalendar />);
+    render(<FashionCalendar today={TODAY} />);
     await user.click(screen.getByRole("button", { name: "Show All Events" }));
-    const links = screen.getAllByRole("link", {
-      name: /^Organiser (Site|Profile)/,
-    });
+    const links = screen.getAllByRole("link", { name: LINK_NAME });
     // one link per featured card plus one per calendar row
     expect(links).toHaveLength(featuredEvents().length + FASHION_EVENTS.length);
     for (const link of links) {
@@ -100,7 +132,7 @@ describe("FashionCalendar", () => {
       expect(link.getAttribute("rel")).toContain("noreferrer");
       expect(link.getAttribute("href")).toMatch(/^https:\/\//);
     }
-    const urls = new Set(FASHION_EVENTS.map((e) => e.url));
+    const urls = new Set(FASHION_EVENTS.map((e) => e.linkUrl));
     for (const link of links) {
       expect(urls.has(link.getAttribute("href") ?? "")).toBe(true);
     }
@@ -108,7 +140,7 @@ describe("FashionCalendar", () => {
 
   it("names each link by its event and link kind", async () => {
     const user = userEvent.setup();
-    render(<FashionCalendar />);
+    render(<FashionCalendar today={TODAY} />);
     expect(
       screen.getAllByRole("link", {
         name: "Organiser Site, Lagos Fashion Week (opens in a new tab)",
@@ -122,42 +154,44 @@ describe("FashionCalendar", () => {
     ).toHaveLength(2);
     expect(
       screen.getAllByRole("link", {
-        name: "Organiser Profile, African Fashion Week Ottawa (opens in a new tab)",
+        name: "Event Page, Egbaliganza (Lisabi Festival grand finale) (opens in a new tab)",
       }),
     ).toHaveLength(1);
   });
 
-  it("shows a date label only for events with a latest edition", async () => {
+  it("shows each event's date line verbatim and nothing else", async () => {
     const user = userEvent.setup();
-    const { container } = render(<FashionCalendar />);
+    const { container } = render(<FashionCalendar today={TODAY} />);
     await user.click(screen.getByRole("button", { name: "Show All Events" }));
     const text = container.textContent ?? "";
-    const dated = FASHION_EVENTS.filter((e) => e.latest !== "");
-    const typical = FASHION_EVENTS.filter((e) => e.latest === "");
-    for (const event of dated) {
-      expect(text, event.name).toContain(`Latest edition ${event.latest}`);
+    for (const event of FASHION_EVENTS) {
+      expect(text, event.name).toContain(event.dateLine);
     }
-    expect(text.match(/Latest edition/g)).toHaveLength(
-      dated.length + dated.filter((e) => featuredEvents().includes(e)).length,
+    const lines = container.querySelectorAll("p");
+    const dateLines = [...lines].filter((p) =>
+      /^(Next edition|Latest edition|Typically) /.test(
+        (p.textContent ?? "").split(" · ").pop() ?? "",
+      ),
     );
-    for (const event of typical) {
-      expect(text, event.name).toContain("Typically");
-    }
+    expect(dateLines).toHaveLength(
+      FASHION_EVENTS.length + featuredEvents().length,
+    );
+    expect(text).not.toMatch(/upcoming/i);
   });
 
-  it("lists no trade fairs", async () => {
+  it("lists no trade fairs or awards nights", async () => {
     const user = userEvent.setup();
-    const { container } = render(<FashionCalendar />);
+    const { container } = render(<FashionCalendar today={TODAY} />);
     await user.click(screen.getByRole("button", { name: "Show All Events" }));
     expect(container.textContent ?? "").not.toMatch(
-      /source textile|nigeriatex|trade fair/i,
+      /source textile|nigeriatex|canex|trade fair|awards/i,
     );
   });
 
   it("states the typical-month and latest-edition rule", () => {
-    render(<FashionCalendar />);
+    render(<FashionCalendar today={TODAY} />);
     expect(
-      screen.getAllByText(/each link opens the organiser's own page/).length,
+      screen.getAllByText(/each link opens the event's own page/).length,
     ).toBeGreaterThanOrEqual(1);
     expect(
       screen.getAllByText("Typical Months, Latest Editions").length,
@@ -166,7 +200,7 @@ describe("FashionCalendar", () => {
 
   it("never implies a relationship with an organiser", async () => {
     const user = userEvent.setup();
-    const { container } = render(<FashionCalendar />);
+    const { container } = render(<FashionCalendar today={TODAY} />);
     await user.click(screen.getByRole("button", { name: "Show All Events" }));
     expect(container.textContent ?? "").not.toMatch(
       /partner|official|endorse|sponsor|collaborat/i,
@@ -175,24 +209,39 @@ describe("FashionCalendar", () => {
   });
 
   it("enables month chips only for months that have events", () => {
-    render(<FashionCalendar />);
+    render(<FashionCalendar today={TODAY} />);
     const nav = screen.getByRole("navigation", { name: "Jump to month" });
     const chips = within(nav).getAllByRole("button");
     expect(chips).toHaveLength(12);
-    const withEvents = new Set<number>(previewGroups.map((g) => g.month));
-    chips.forEach((chip, index) => {
-      expect(chip.hasAttribute("disabled")).toBe(!withEvents.has(index + 1));
-    });
-    const first = previewGroups[0].month;
-    expect(chips[first - 1]).toHaveAttribute("aria-pressed", "true");
+    expect(chips.map((chip) => chip.textContent)).toEqual([
+      "Dec",
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+    ]);
+    const withEvents = new Set<string>(["Dec", "Mar", "Apr", "May"]);
+    for (const chip of chips) {
+      expect(chip.hasAttribute("disabled")).toBe(
+        !withEvents.has(chip.textContent ?? ""),
+      );
+    }
+    expect(chips[0]).toHaveAttribute("aria-pressed", "true");
   });
 
   it("scrolls to a month and marks its chip selected", async () => {
     const user = userEvent.setup();
-    render(<FashionCalendar />);
+    render(<FashionCalendar today={TODAY} />);
     const nav = screen.getByRole("navigation", { name: "Jump to month" });
-    await user.click(within(nav).getByRole("button", { name: "Jun" }));
-    expect(within(nav).getByRole("button", { name: "Jun" })).toHaveAttribute(
+    await user.click(within(nav).getByRole("button", { name: "May" }));
+    expect(within(nav).getByRole("button", { name: "May" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );

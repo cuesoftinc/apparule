@@ -6,32 +6,38 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Marketing site — home page", () => {
-  test("fashion calendar expands to every event and links to organisers safely", async ({
+  test("fashion calendar shows four months then expands, with safe event links", async ({
     page,
   }) => {
+    await page.clock.install({ time: new Date(2026, 11, 4, 12) });
     await page.goto("/");
     const calendar = page.locator("#fashion-weeks");
     await calendar.scrollIntoViewIfNeeded();
     const rows = calendar.getByTestId("calendar-event");
     const groups = calendar.getByTestId("month-group");
+    await expect(groups.locator("h4")).toHaveText([
+      "December",
+      "March",
+      "April",
+      "May",
+    ]);
     const rowsBefore = await rows.count();
-    const groupsBefore = await groups.count();
     await calendar.getByRole("button", { name: "Show All Events" }).click();
     await expect(
       calendar.getByRole("button", { name: "Show Fewer Events" }),
     ).toHaveAttribute("aria-expanded", "true");
-    await expect(rows).toHaveCount(33);
-    expect(await groups.count()).toBeGreaterThan(groupsBefore);
-    expect(rowsBefore).toBeLessThan(33);
-    await expect(calendar.getByText(/source textile|nigeriatex/i)).toHaveCount(
-      0,
-    );
+    await expect(rows).toHaveCount(27);
+    await expect(groups).toHaveCount(9);
+    expect(rowsBefore).toBeLessThan(27);
+    await expect(
+      calendar.getByText(/source textile|nigeriatex|canex/i),
+    ).toHaveCount(0);
     const links = calendar.getByRole("link", {
-      name: /^Organiser (Site|Profile)/,
+      name: /^(Organiser Site|Organiser Profile|Event Page)/,
     });
     const count = await links.count();
     expect(count).toBe(
-      33 + (await calendar.getByTestId("featured-event").count()),
+      27 + (await calendar.getByTestId("featured-event").count()),
     );
     for (let i = 0; i < count; i++) {
       await expect(links.nth(i)).toHaveAttribute("target", "_blank");
