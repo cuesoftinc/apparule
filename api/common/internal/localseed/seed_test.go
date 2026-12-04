@@ -251,16 +251,16 @@ func TestRunIsIdempotent(t *testing.T) {
 		t.Fatalf("%d posts have counters that disagree with their rows", n)
 	}
 	var avatars int
-	for _, k := range []string{"tunde.o", "eniola.stitches", "zuri.atelier"} {
+	for _, k := range []string{"amara.designs", "tunde.o", "maisonbisi", "eniola.stitches", "zuri.atelier"} {
 		if _, ok := store.objects[fmt.Sprintf("apparule/test/media/seed/avatars/%s.jpg", k)]; ok {
 			avatars++
 		}
 	}
-	if avatars != 3 {
-		t.Fatalf("stored %d avatars, want 3", avatars)
+	if avatars != 5 {
+		t.Fatalf("stored %d avatars, want 5", avatars)
 	}
-	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url LIKE 'http://192.168.100.30:8333/test/%'`); n != 3 {
-		t.Fatalf("%d accounts carry a public avatar URL, want 3", n)
+	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url LIKE 'http://192.168.100.30:8333/test/%'`); n != 5 {
+		t.Fatalf("%d accounts carry a public avatar URL, want 5", n)
 	}
 	// A store that does not serve avatars leaves them unset, and a later run sets them.
 	o.Reachable = func(string) bool { return false }
@@ -268,15 +268,15 @@ func TestRunIsIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if skipped.AvatarsSkipped != 3 || count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`) != 0 {
+	if skipped.AvatarsSkipped != 5 || count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`) != 0 {
 		t.Fatalf("unreachable avatars were stored: skipped %d", skipped.AvatarsSkipped)
 	}
 	o.Reachable = func(string) bool { return true }
 	if _, err := Run(ctx, db, store, o); err != nil {
 		t.Fatal(err)
 	}
-	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`); n != 3 {
-		t.Fatalf("%d avatars after the store began serving them, want 3", n)
+	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`); n != 5 {
+		t.Fatalf("%d avatars after the store began serving them, want 5", n)
 	}
 }
 
