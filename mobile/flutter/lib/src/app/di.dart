@@ -1,6 +1,8 @@
 import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
+import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
+import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -95,6 +97,11 @@ List<Override> fakeRepositoryOverrides({
                 persistenceService: ref.watch(persistenceServiceProvider),
               )),
   ),
+  // The API has no parental-consent endpoint, so the age step stays on its
+  // fake in every flavor.
+  ageConsentRepositoryProvider.overrideWith(
+    (ref) => AgeConsentRepositoryFake(),
+  ),
   cameraServiceProvider.overrideWith(
     (ref) => cameraService ?? CameraServiceFake(),
   ),
@@ -107,9 +114,7 @@ List<Override> fakeRepositoryOverrides({
     // engagement truth stays repository-owned, storage just carries it).
     (ref) =>
         postRepository ??
-        PostRepositoryFake(
-          persistence: ref.watch(persistenceServiceProvider),
-        ),
+        PostRepositoryFake(persistence: ref.watch(persistenceServiceProvider)),
   ),
   measurementRepositoryProvider.overrideWith(
     (ref) => measurementRepository ?? MeasurementRepositoryFake(),

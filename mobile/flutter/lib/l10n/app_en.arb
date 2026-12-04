@@ -9,84 +9,108 @@
   "tabExplore": "Explore",
   "tabOrders": "Orders",
   "tabProfile": "Profile",
-  "signInTitle": "Sign in",
-  "signInTagline": "Precision measurement meets social fashion",
-  "@signInTagline": {
-    "description": "C1 tagline under the wordmark — web /signin copy parity."
+  "signInTitle": "Sign In",
+  "@signInTitle": {
+    "description": "Sign-in screens: the iOS bar title on the email and code steps."
+  },
+  "signInBack": "Back",
+  "@signInBack": {
+    "description": "Back button name on the email, code and age steps."
+  },
+  "welcomeHeading": "Made to Fit You",
+  "@welcomeHeading": {
+    "description": "Welcome screen: the Display heading under the hero."
+  },
+  "welcomePromise": "Share two photos and get your measurements. Order from Nigerian designers who sew to them, priced in naira.",
+  "@welcomePromise": {
+    "description": "Welcome screen: the promise paragraph under the heading."
+  },
+  "welcomeHeroLabel": "A smiling woman in a coral gele and a red beaded necklace",
+  "@welcomeHeroLabel": {
+    "description": "Welcome screen: accessible description of the hero photo."
+  },
+  "welcomeFitTitle": "Fits You",
+  "@welcomeFitTitle": {
+    "description": "Welcome screen: the hero Fit Read-out title."
+  },
+  "welcomeFitDetail": "Bust 36.5 in · Shoulder 15.0 in",
+  "@welcomeFitDetail": {
+    "description": "Welcome screen: the hero Fit Read-out detail."
   },
   "signInContinueWithGoogle": "Continue with Google",
   "@signInContinueWithGoogle": {
-    "description": "The single auth CTA (X-1, flows/auth.md §1)."
+    "description": "Welcome screen: Google provider button (X-1, flows/auth.md §1)."
   },
   "signInContinueWithApple": "Continue with Apple",
   "@signInContinueWithApple": {
-    "description": "Apple CTA on C1 (iOS and web); web /signin copy parity."
-  },
-  "signInOr": "or",
-  "@signInOr": {
-    "description": "C1 divider between the provider CTAs and the emailed code."
-  },
-  "signInEmailLabel": "Email address",
-  "@signInEmailLabel": {
-    "description": "C1 emailed-code address field label and semantics."
-  },
-  "signInEmailHint": "you@example.com",
-  "@signInEmailHint": {
-    "description": "C1 emailed-code address field placeholder."
+    "description": "Welcome screen: Apple provider button, on iOS and Android."
   },
   "signInContinueWithEmail": "Continue with Email",
   "@signInContinueWithEmail": {
-    "description": "C1 emailed-code step one: send the code."
+    "description": "Welcome screen: opens the emailed-code request."
   },
-  "signInCodeSentTo": "We sent a six-digit code to {email}.",
-  "@signInCodeSentTo": {
-    "description": "C1 emailed-code step two intro; the API answers the same for any address.",
+  "welcomeLegalPrefix": "By continuing, you agree to our",
+  "@welcomeLegalPrefix": {
+    "description": "Welcome screen legal block, the line above the two links."
+  },
+  "welcomeLegalTerms": "Terms of service",
+  "@welcomeLegalTerms": {
+    "description": "Welcome screen legal link → https://terms.cuesoft.io."
+  },
+  "welcomeLegalPrivacy": "Privacy policy",
+  "@welcomeLegalPrivacy": {
+    "description": "Welcome screen legal link → https://privacy.cuesoft.io."
+  },
+  "signInLegalTerms": "Terms",
+  "@signInLegalTerms": {
+    "description": "Legal footer link text → https://terms.cuesoft.io."
+  },
+  "signInLegalPrivacy": "Privacy Policy",
+  "@signInLegalPrivacy": {
+    "description": "Legal footer link text → https://privacy.cuesoft.io."
+  },
+  "emailRequestEyebrow": "Step 1 of 2",
+  "emailRequestHeading": "What’s Your Email?",
+  "emailRequestSubtitle": "We will send you a 6-digit code. No password needed.",
+  "emailRequestLabel": "Email Address",
+  "emailRequestHint": "you@example.com",
+  "emailRequestHelper": "We will email you a 6-digit code.",
+  "emailRequestSend": "Send Code",
+  "emailCodeEyebrow": "Step 2 of 2",
+  "emailCodeHeading": "Enter Your Code",
+  "emailCodeSubtitle": "We sent a 6-digit code to {email}. It expires in {minutes, plural, =1{1 minute} other{{minutes} minutes}}.",
+  "@emailCodeSubtitle": {
+    "description": "Code step subtitle; the API answers the same for any address.",
     "placeholders": {
       "email": {
         "type": "String"
-      }
-    }
-  },
-  "signInCodeLabel": "Six-digit code",
-  "@signInCodeLabel": {
-    "description": "C1 emailed-code field label and semantics."
-  },
-  "signInCodeHint": "123456",
-  "@signInCodeHint": {
-    "description": "C1 emailed-code field placeholder."
-  },
-  "signInVerifyCode": "Sign In",
-  "@signInVerifyCode": {
-    "description": "C1 emailed-code step two: redeem the code."
-  },
-  "signInUseDifferentEmail": "Use a Different Email",
-  "@signInUseDifferentEmail": {
-    "description": "C1 emailed-code step two: back to the address field."
-  },
-  "signInSendNewCode": "Send a New Code",
-  "@signInSendNewCode": {
-    "description": "C1 emailed-code step two: ask for another code."
-  },
-  "signInSendNewCodeIn": "Send a New Code ({seconds}s)",
-  "@signInSendNewCodeIn": {
-    "description": "C1 emailed-code resend control while the wait runs.",
-    "placeholders": {
-      "seconds": {
+      },
+      "minutes": {
         "type": "int"
       }
     }
   },
+  "emailCodeLabel": "Verification Code",
+  "emailCodeHelper": "Check your spam folder if it does not arrive.",
+  "emailCodeError": "That code is not right. Check your email and try again.",
+  "@emailCodeError": {
+    "description": "API 401 on the emailed-code verify: wrong, expired or already used."
+  },
+  "emailCodeResendPrompt": "Didn’t get a code?",
+  "emailCodeResendCountdown": "Resend in {time}",
+  "@emailCodeResendCountdown": {
+    "description": "Resend row while the wait runs; time is m:ss.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "emailCodeResend": "Resend Code",
+  "emailCodeVerify": "Verify Code",
   "signInErrorEmailFormat": "Enter a valid email address.",
   "@signInErrorEmailFormat": {
-    "description": "C1 emailed-code address failed the shape check."
-  },
-  "signInErrorCodeFormat": "Enter the six-digit code from the email.",
-  "@signInErrorCodeFormat": {
-    "description": "C1 emailed-code failed the shape check."
-  },
-  "signInErrorCodeInvalid": "That code is wrong or has expired. Request a new one.",
-  "@signInErrorCodeInvalid": {
-    "description": "API 401 on the emailed-code verify."
+    "description": "An address failed the shape check (sign-in email or the parent's email)."
   },
   "signInErrorRateLimited": "Too many tries. Wait a little and try again.",
   "@signInErrorRateLimited": {
@@ -108,25 +132,22 @@
   "@signInErrorGeneric": {
     "description": "Fallback sign-in failure copy; the CTA is the retry."
   },
-  "signInLegalPrefix": "By continuing you agree to our ",
-  "@signInLegalPrefix": {
-    "description": "Legal footer, segment before the Terms link."
-  },
-  "signInLegalTerms": "Terms",
-  "@signInLegalTerms": {
-    "description": "Legal footer link text → https://terms.cuesoft.io."
-  },
-  "signInLegalAnd": " and ",
-  "@signInLegalAnd": {
-    "description": "Legal footer, segment between the two links."
-  },
-  "signInLegalPrivacy": "Privacy Policy",
-  "@signInLegalPrivacy": {
-    "description": "Legal footer link text → https://privacy.cuesoft.io."
-  },
-  "signInLegalSuffix": ".",
-  "@signInLegalSuffix": {
-    "description": "Legal footer, closing punctuation after the links."
+  "ageTitle": "Your Age",
+  "ageEyebrow": "One Last Step",
+  "ageHeading": "How Old Are You?",
+  "ageSubtitle": "Apparule is for people 13 and over. Under 18? A parent or guardian must agree first.",
+  "ageAdult": "I am 18 or older",
+  "ageAdultDetail": "You agree to the terms for yourself.",
+  "ageTeen": "I am 13 to 17",
+  "ageTeenDetail": "A parent or guardian must agree before you continue.",
+  "ageParentEmailLabel": "Parent or Guardian Email",
+  "ageParentEmailHint": "parent@example.com",
+  "ageParentEmailHelper": "We will email them a link to approve your account.",
+  "ageAskedParent": "I have asked my parent or guardian",
+  "ageSendConsent": "Send Consent Request",
+  "ageContinue": "Continue",
+  "@ageContinue": {
+    "description": "Age step button before a band is chosen and for 18 or older (Figma draws only the teen label)."
   },
   "firstActionTitle": "Welcome, {name} 👋",
   "@firstActionTitle": {
