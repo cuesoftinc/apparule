@@ -364,7 +364,9 @@ second it expires; the sweep `stories_purge` (every 10 minutes) deletes rows,
 views and the object in `media/stories/` older than `expires_at + 1 h`. There is no archive.
 The ring state is derived at read time (unseen = an unexpired item with no
 `STORY_VIEW` for the viewer), never stored. A reported item is copied to the
-evidence hold (§7.8) before the purge. Cap: 30 items per author in any rolling
+evidence hold (§7.8) before the purge. The author's viewer list is `STORY_VIEW`
+newest first, each row joined at read time to that viewer's `story_reply` messages (§7.3)
+for the reaction and the replied flag; nothing more is stored, and the list ends with the story. Cap: 30 items per author in any rolling
 24 hours, counted in Redis and checked again in Postgres.
 
 ### 7.2 Reels and media jobs

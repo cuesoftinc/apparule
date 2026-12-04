@@ -143,7 +143,7 @@ New error codes of the social set (each is added to the catalog in the flow doc 
 | `GET /stories/tray?cursor` | the ring row: followed accounts with an unexpired story, unseen first, then newest (an `everyone` story of an account the caller does not follow shows on that profile, not in the tray); each item `{account, unseen, latest_at, has_live}`; own entry first |
 | `GET /profiles/{username}/stories` | that account's unexpired stories in order, each with `seen`, `media` (signed URL), `look` (the tagged post, price in its own currency), `expires_at`; `404 not_found` when none or not allowed (blocked, followers only and not following, minor rules) |
 | `POST /stories/views` | `{ids: [...]}` (at most 50): marks seen; idempotent; counted for the author only once per viewer |
-| `GET /stories/{id}/viewers?cursor` | author only: `{items: [{account, viewed_at}], next_cursor}`; `404` for anyone else |
+| `GET /stories/{id}/viewers?cursor` | author only: `{items: [{account, viewed_at, reaction?, replied}], next_cursor}`, newest view first; `reaction` is the quick reaction the viewer sent and `replied` is true when they sent a reply (read from the story-reply messages, which open from the row); `404` for anyone else, and for an expired story |
 | `DELETE /stories/{id}` | author; removes it at once and starts the purge |
 | `POST /stories/{id}/reply` | `{body? , reaction?}` (a reply or one of 6 quick reactions) → a message in the direct conversation with the author (`kind: story_reply`, `shared_ref.type: story`); the same `messaging_unavailable` and Requests rules as §2.8; `410 story_expired` |
 
