@@ -47,7 +47,10 @@ describe("EmailCodeForm", () => {
   it("moves to the code step and names the address", async () => {
     render(<EmailCodeForm />);
     await sendCodeTo("grace@example.com");
-    expect(requestEmailCode).toHaveBeenCalledWith("grace@example.com");
+    expect(requestEmailCode).toHaveBeenCalledWith(
+      "grace@example.com",
+      undefined,
+    );
     expect(await screen.findByLabelText("Six-digit code")).toBeInTheDocument();
     expect(screen.getByText("grace@example.com")).toBeInTheDocument();
     expect(

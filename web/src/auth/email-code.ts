@@ -4,6 +4,7 @@
 // again with the code: the API lets only that binding try the code, so nobody
 // else can guess it or use up its attempts.
 import { apiFetch } from "@/lib/api";
+import type { HumanProof } from "./types";
 
 export interface EmailCodeSent {
   expires_in: number;
@@ -56,12 +57,15 @@ function dropBinding(email: string): void {
 }
 
 /** Asks for a code. A resend for the same address keeps its binding, so an earlier email still works. */
-export function postEmailCode(email: string): Promise<EmailCodeSent> {
+export function postEmailCode(
+  email: string,
+  proof?: HumanProof,
+): Promise<EmailCodeSent> {
   const binding = readBinding(email) || newBinding();
   keepBinding(email, binding);
   return apiFetch<EmailCodeSent>("/v1/auth/email/code", {
     method: "POST",
-    json: { email, binding },
+    json: proof ? { email, binding, proof } : { email, binding },
     credentials: "include",
   });
 }

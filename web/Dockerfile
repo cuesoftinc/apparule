@@ -22,6 +22,10 @@ COPY docs/api/openapi.yaml /app/docs/api/openapi.yaml
 # by default, so production images are byte-identical to before.
 ARG NEXT_PUBLIC_TEST_MODE
 ENV NEXT_PUBLIC_TEST_MODE=$NEXT_PUBLIC_TEST_MODE
+# Cloudflare Turnstile site key (public), inlined the same way; unset shows no
+# human check on the email code form.
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
+ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY
 RUN mkdir -p public
 RUN npm run build
 

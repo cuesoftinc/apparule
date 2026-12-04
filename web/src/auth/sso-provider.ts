@@ -10,6 +10,7 @@ import type {
   AuthProviderAdapter,
   AuthSession,
   EmailCodeRequestResult,
+  HumanProof,
   SignInResult,
 } from "./types";
 
@@ -48,9 +49,12 @@ export class SsoAuthProvider implements AuthProviderAdapter {
     return { ok: false, code: "redirecting", message: "Continuing to Apple…" };
   }
 
-  async requestEmailCode(email: string): Promise<EmailCodeRequestResult> {
+  async requestEmailCode(
+    email: string,
+    proof?: HumanProof,
+  ): Promise<EmailCodeRequestResult> {
     try {
-      const sent = await postEmailCode(email);
+      const sent = await postEmailCode(email, proof);
       return {
         ok: true,
         expiresIn: sent.expires_in,
@@ -59,6 +63,23 @@ export class SsoAuthProvider implements AuthProviderAdapter {
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) {
         return { ok: false, code: "rate_limited", message: error.message };
+      }
+      if (error instanceof ApiError && error.code === "human_proof_required") {
+        return {
+          ok: false,
+          code: "human_proof_required",
+          message: error.message,
+        };
+      }
+      if (
+        error instanceof ApiError &&
+        error.code === "human_proof_unavailable"
+      ) {
+        return {
+          ok: false,
+          code: "human_proof_unavailable",
+          message: error.message,
+        };
       }
       if (
         error instanceof ApiError &&

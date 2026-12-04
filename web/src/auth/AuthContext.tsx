@@ -17,6 +17,7 @@ import type { Account } from "@/models";
 import type {
   AuthProviderAdapter,
   EmailCodeRequestResult,
+  HumanProof,
   SignInResult,
 } from "./types";
 import { TestModeAuthProvider } from "./test-mode-provider";
@@ -30,7 +31,10 @@ interface AuthContextValue {
   providerName: AuthProviderAdapter["name"];
   signInWithGoogle: () => Promise<SignInResult>;
   signInWithApple: () => Promise<SignInResult>;
-  requestEmailCode: (email: string) => Promise<EmailCodeRequestResult>;
+  requestEmailCode: (
+    email: string,
+    proof?: HumanProof,
+  ) => Promise<EmailCodeRequestResult>;
   verifyEmailCode: (email: string, code: string) => Promise<SignInResult>;
   /** Finish a redirect sign-in with the token from the handoff exchange. */
   completeSignIn: (token: string) => Promise<SignInResult>;
@@ -96,7 +100,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [provider]);
 
   const requestEmailCode = useCallback(
-    (email: string) => provider.requestEmailCode(email),
+    (email: string, proof?: HumanProof) =>
+      provider.requestEmailCode(email, proof),
     [provider],
   );
 
