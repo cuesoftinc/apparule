@@ -1,4 +1,4 @@
-// Fashion Weeks and Runways rows: a typed copy of research/fashion-events.json (4 Dec 2026).
+// Fashion Weeks and Runways slideshow rows: a typed copy of research/fashion-events.json (4 Dec 2026).
 // Edition dates are stored, never the line shown: dateLine() derives it from today.
 export type FashionEventKind =
   | "fashion week"
@@ -20,8 +20,6 @@ export interface EditionDates {
 export interface FashionEvent {
   /** Short public name, shown as the heading. */
   name: string;
-  /** Long form used only as the link's accessible label. */
-  accessibleName?: string;
   kind: FashionEventKind;
   city: string;
   region: string;
@@ -34,7 +32,6 @@ export interface FashionEvent {
   next: EditionDates | null;
   /** Latest confirmed edition, or null. */
   latest: EditionDates | null;
-  featured: boolean;
 }
 
 export const MONTH_NAMES = [
@@ -75,7 +72,6 @@ export const ALL_MONTHS: readonly EventMonth[] = [
 export const FASHION_EVENTS: readonly FashionEvent[] = [
   {
     name: "Egbaliganza",
-    accessibleName: "Egbaliganza (Lisabi Festival grand finale)",
     kind: "designer showcase",
     city: "Abeokuta",
     region: "Ogun",
@@ -85,11 +81,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Event Page",
     next: null,
     latest: { start: "2026-03-28", end: "2026-03-28" },
-    featured: false,
   },
   {
     name: "Woven Threads",
-    accessibleName: "Woven Threads (Lagos Fashion Week programme)",
     kind: "other",
     city: "Lagos",
     region: "Lagos",
@@ -99,12 +93,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-04-09", end: "2026-04-12" },
-    featured: false,
   },
   {
     name: "Ibadan Urban Fashion Week",
-    accessibleName:
-      "Ibadan Urban Fashion Week (IUFW, listed on the organiser page as Ibadan Urban Fashion WKND)",
     kind: "fashion week",
     city: "Ibadan",
     region: "Oyo",
@@ -114,12 +105,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2025-04", end: "2025-04" },
-    featured: false,
   },
   {
     name: "The Week of Fashion South Africa",
-    accessibleName:
-      "The Week of Fashion South Africa (formerly SA Menswear Week)",
     kind: "fashion week",
     city: "Cape Town",
     region: "Western Cape",
@@ -129,11 +117,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: { start: "2027-04-21", end: "2027-04-24" },
     latest: { start: "2026-04", end: "2026-04" },
-    featured: false,
   },
   {
     name: "Epic Fashion Week",
-    accessibleName: "Epic Fashion Week (formerly Epic Show)",
     kind: "fashion week",
     city: "Lagos",
     region: "Lagos",
@@ -143,11 +129,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-05-23", end: "2026-05-24" },
-    featured: true,
   },
   {
     name: "Uyo Fashion Week",
-    accessibleName: "Uyo Fashion Week",
     kind: "fashion week",
     city: "Uyo",
     region: "Akwa Ibom",
@@ -157,11 +141,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-05", end: "2026-05" },
-    featured: true,
   },
   {
     name: "MAFEST",
-    accessibleName: "Meet Africa Fashion Festival (MAFEST)",
     kind: "festival with fashion parade",
     city: "Asaba",
     region: "Delta",
@@ -171,11 +153,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2025-05", end: "2025-05" },
-    featured: false,
   },
   {
     name: "Coal City Fashion Experience",
-    accessibleName: "Coal City Fashion Experience",
     kind: "fashion week",
     city: "Enugu",
     region: "Enugu",
@@ -185,11 +165,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: null,
-    featured: false,
   },
   {
     name: "Africa Fashion Up",
-    accessibleName: "Africa Fashion Up",
     kind: "runway show",
     city: "Paris",
     region: "Ile-de-France",
@@ -199,11 +177,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-06-26", end: "2026-06-26" },
-    featured: false,
   },
   {
     name: "Africa Fashion Week London",
-    accessibleName: "Africa Fashion Week London (AFWL)",
     kind: "fashion week",
     city: "London",
     region: "England",
@@ -214,11 +190,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-08-17", end: "2026-08-23" },
-    featured: true,
   },
   {
     name: "African Fashion Week Toronto",
-    accessibleName: "African Fashion Week Toronto (AFWT)",
     kind: "fashion week",
     city: "Toronto",
     region: "Ontario",
@@ -228,11 +202,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-08-20", end: "2026-08-23" },
-    featured: false,
   },
   {
     name: "The Lagos Bridal Show",
-    accessibleName: "The Lagos Bridal Show",
     kind: "runway show",
     city: "Lagos",
     region: "Lagos",
@@ -242,11 +214,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-09-24", end: "2026-09-25" },
-    featured: false,
   },
   {
     name: "Lagos Fashion Week",
-    accessibleName: "Lagos Fashion Week",
     kind: "fashion week",
     city: "Lagos",
     region: "Lagos",
@@ -256,11 +226,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-10-28", end: "2026-11-01" },
-    featured: true,
   },
   {
     name: "Nigeria Fashion Week",
-    accessibleName: "Nigeria Fashion Week (with Nigeria Fashion Awards)",
     kind: "fashion week",
     city: "Abuja",
     region: "FCT",
@@ -270,11 +238,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-10-02", end: "2026-10-04" },
-    featured: true,
   },
   {
     name: "Fashion Fables Runway Africa",
-    accessibleName: "Fashion Fables Runway Africa (FFRA)",
     kind: "runway show",
     city: "Abuja",
     region: "FCT",
@@ -284,11 +250,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-10-18", end: "2026-10-18" },
-    featured: false,
   },
   {
     name: "South African Fashion Week",
-    accessibleName: "South African Fashion Week (SAFW)",
     kind: "fashion week",
     city: "Johannesburg",
     region: "Gauteng",
@@ -298,11 +262,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-10", end: "2026-10" },
-    featured: false,
   },
   {
     name: "GTCO Fashion Weekend",
-    accessibleName: "GTCO Fashion Weekend (GTCO Fashion Collective)",
     kind: "other",
     city: "Lagos",
     region: "Lagos",
@@ -312,11 +274,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-11-07", end: "2026-11-08" },
-    featured: true,
   },
   {
     name: "Runway Coterie",
-    accessibleName: "Runway Coterie at Entertainment Week Africa",
     kind: "designer showcase",
     city: "Lagos",
     region: "Lagos",
@@ -326,11 +286,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Event Page",
     next: null,
     latest: { start: "2026-11-19", end: "2026-11-19" },
-    featured: false,
   },
   {
     name: "AFFEST",
-    accessibleName: "Arewa Fashion and Food Festival (AFFEST)",
     kind: "festival with fashion parade",
     city: "Kaduna",
     region: "Kaduna",
@@ -340,11 +298,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-11-06", end: "2026-11-07" },
-    featured: false,
   },
   {
     name: "KAFART",
-    accessibleName: "Kaduna Fashion and Art Festival (KAFART)",
     kind: "designer showcase",
     city: "Kaduna",
     region: "Kaduna",
@@ -354,11 +310,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-11-19", end: "2026-11-22" },
-    featured: false,
   },
   {
     name: "Soweto Fashion Week",
-    accessibleName: "Soweto Fashion Week",
     kind: "fashion week",
     city: "Soweto",
     region: "Gauteng",
@@ -368,11 +322,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2026-11-05", end: "2026-11-07" },
-    featured: false,
   },
   {
     name: "Africa Fashion Week Nigeria",
-    accessibleName: "Africa Fashion Week Nigeria (AFWN)",
     kind: "fashion week",
     city: "Lagos",
     region: "Lagos",
@@ -382,11 +334,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: { start: "2026-12-12", end: "2026-12-13" },
     latest: null,
-    featured: true,
   },
   {
     name: "Edo Carnival",
-    accessibleName: "Edo Carnival",
     kind: "festival with fashion parade",
     city: "Benin City",
     region: "Edo",
@@ -396,11 +346,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: { start: "2026-12-13", end: "2026-12-26" },
     latest: null,
-    featured: false,
   },
   {
     name: "Dakar Fashion Week",
-    accessibleName: "Dakar Fashion Week",
     kind: "fashion week",
     city: "Dakar",
     region: "Dakar",
@@ -410,11 +358,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: { start: "2026-12-01", end: "2026-12-06" },
     latest: null,
-    featured: false,
   },
   {
     name: "Accra Fashion Week",
-    accessibleName: "Accra Fashion Week",
     kind: "fashion week",
     city: "Accra",
     region: "Greater Accra",
@@ -424,11 +370,9 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: null,
     latest: { start: "2025-12-16", end: "2025-12-21" },
-    featured: false,
   },
   {
     name: "African Fashion Week Miami",
-    accessibleName: "African Fashion Week Miami (AfriKin)",
     kind: "runway show",
     city: "North Miami",
     region: "Florida",
@@ -438,23 +382,8 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     linkLabel: "Organiser Site",
     next: { start: "2026-12-06", end: "2026-12-06" },
     latest: null,
-    featured: false,
   },
 ];
-
-// Display order of the featured strip; the featured flag in the data decides membership.
-export const FEATURED_NAMES: readonly string[] = [
-  "Lagos Fashion Week",
-  "Nigeria Fashion Week",
-  "GTCO Fashion Weekend",
-  "Africa Fashion Week Nigeria",
-  "Epic Fashion Week",
-  "Uyo Fashion Week",
-  "Africa Fashion Week London",
-];
-
-// Months the collapsed calendar shows, counted from the current month.
-export const COLLAPSED_MONTH_COUNT = 4;
 
 export interface MonthGroup {
   month: EventMonth;
@@ -462,24 +391,10 @@ export interface MonthGroup {
   events: FashionEvent[];
 }
 
-export function featuredEvents(
-  events: readonly FashionEvent[] = FASHION_EVENTS,
-): FashionEvent[] {
-  return FEATURED_NAMES.flatMap((name) => {
-    const found = events.find((event) => event.name === name && event.featured);
-    return found ? [found] : [];
-  });
-}
-
 export function eventLocation(event: FashionEvent): string {
   return event.country === "Nigeria"
     ? event.city
     : `${event.city}, ${event.country}`;
-}
-
-/** Name read out by the organiser link: the long form when the data holds one. */
-export function eventLinkName(event: FashionEvent): string {
-  return event.accessibleName ?? event.name;
 }
 
 const CALENDAR_ZONE = "Africa/Lagos";
@@ -591,7 +506,18 @@ export function groupByMonth(
   });
 }
 
-/** The groups the collapsed calendar shows: the first four months that have events. */
-export function collapsedGroups(groups: readonly MonthGroup[]): MonthGroup[] {
-  return groups.slice(0, COLLAPSED_MONTH_COUNT);
+/** Asset name of an event's picture: public/landing/fashion-weeks/<slug>.webp. */
+export function eventSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+/** Slideshow order: typical months counted from today's month, rows keeping array order. */
+export function slideshowEvents(
+  today: string,
+  events: readonly FashionEvent[] = FASHION_EVENTS,
+): FashionEvent[] {
+  return groupByMonth(events, monthOf(today)).flatMap((group) => group.events);
 }

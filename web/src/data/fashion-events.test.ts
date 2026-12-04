@@ -1,18 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   ALL_MONTHS,
-  COLLAPSED_MONTH_COUNT,
   FASHION_EVENTS,
-  FEATURED_NAMES,
   MONTH_NAMES,
-  collapsedGroups,
   dateLine,
-  eventLinkName,
   eventLocation,
-  featuredEvents,
   formatEdition,
   groupByMonth,
+  eventSlug,
   monthOf,
+  slideshowEvents,
   todayIso,
   type FashionEvent,
 } from "./fashion-events";
@@ -99,16 +96,6 @@ describe("fashion events data", () => {
     }
   });
 
-  it("reads the long name only as the link's accessible name", () => {
-    for (const event of FASHION_EVENTS) {
-      expect(eventLinkName(event)).toBe(event.accessibleName ?? event.name);
-    }
-    const kafart = FASHION_EVENTS.find((e) => e.name === "KAFART")!;
-    expect(eventLinkName(kafart)).toBe(
-      "Kaduna Fashion and Art Festival (KAFART)",
-    );
-  });
-
   it("never says partner, official, endorsed or sponsor in shown copy", () => {
     for (const event of FASHION_EVENTS) {
       expect(copyOf(event), event.name).not.toMatch(COPY_BANS);
@@ -122,13 +109,6 @@ describe("fashion events data", () => {
       );
       expect(event.name, event.name).not.toMatch(HELD_BACK);
     }
-  });
-
-  it("features the flagged events in the set order", () => {
-    const featured = featuredEvents();
-    expect(featured).toHaveLength(7);
-    expect(featured.map((e) => e.name)).toEqual([...FEATURED_NAMES]);
-    expect(FASHION_EVENTS.filter((e) => e.featured)).toHaveLength(7);
   });
 
   it("names the country outside Nigeria", () => {
@@ -145,18 +125,7 @@ describe("fashion events data", () => {
     const months = (today: string) =>
       groupByMonth(FASHION_EVENTS, monthOf(today)).map((g) => g.month);
     expect(months(TODAY)).toEqual([12, 3, 4, 5, 6, 8, 9, 10, 11]);
-    expect(collapsedGroups(groupByMonth(FASHION_EVENTS, START))).toHaveLength(
-      COLLAPSED_MONTH_COUNT,
-    );
-    expect(
-      collapsedGroups(groupByMonth(FASHION_EVENTS, START)).map((g) => g.month),
-    ).toEqual([12, 3, 4, 5]);
     expect(months("2026-06-15")).toEqual([6, 8, 9, 10, 11, 12, 3, 4, 5]);
-    expect(
-      collapsedGroups(groupByMonth(FASHION_EVENTS, monthOf("2026-01-10"))).map(
-        (g) => g.month,
-      ),
-    ).toEqual([3, 4, 5, 6]);
   });
 
   it("keeps every event once and row order inside a month", () => {
@@ -287,6 +256,29 @@ describe("MAFEST", () => {
         .find((g) => g.month === 5)!
         .events.map((e) => e.name),
     ).toEqual(["Epic Fashion Week", "Uyo Fashion Week", "MAFEST"]);
+  });
+});
+
+describe("slideshow order and asset names", () => {
+  it("starts at today's month, keeps every event once and wraps", () => {
+    const order = slideshowEvents(TODAY);
+    expect(order).toHaveLength(FASHION_EVENTS.length);
+    expect(new Set(order).size).toBe(order.length);
+    expect(order.map((e) => e.month)).toEqual(
+      [...order.map((e) => e.month)].sort(
+        (a, b) => ((a - START + 12) % 12) - ((b - START + 12) % 12),
+      ),
+    );
+    expect(order[0].month).toBe(12);
+    expect(slideshowEvents("2026-06-15")[0].month).toBe(6);
+  });
+
+  it("names pictures by a lowercase hyphen slug", () => {
+    expect(eventSlug("The Week of Fashion South Africa")).toBe(
+      "the-week-of-fashion-south-africa",
+    );
+    expect(eventSlug("AFFEST")).toBe("affest");
+    expect(eventSlug("GTCO Fashion Weekend")).toBe("gtco-fashion-weekend");
   });
 });
 

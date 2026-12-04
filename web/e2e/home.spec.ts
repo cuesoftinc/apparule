@@ -6,50 +6,43 @@
 import { expect, test } from "@playwright/test";
 import {
   FASHION_EVENTS,
-  collapsedGroups,
-  groupByMonth,
-  monthOf,
+  slideshowEvents,
   todayIso,
 } from "../src/data/fashion-events";
 
 test.describe("Marketing site — home page", () => {
-  test("fashion calendar shows four months then expands, with safe event links", async ({
+  test("fashion weeks slideshow pins, scrolls through every event and carries dates only", async ({
     page,
   }) => {
-    // The server renders the month order from the request date.
-    const groupsNow = groupByMonth(FASHION_EVENTS, monthOf(todayIso()));
+    // The server renders the order from the request date.
+    const order = slideshowEvents(todayIso());
     await page.goto("/");
-    const calendar = page.locator("#fashion-weeks");
-    await calendar.scrollIntoViewIfNeeded();
-    const rows = calendar.getByTestId("calendar-event");
-    const groups = calendar.getByTestId("month-group");
-    await expect(groups.locator("h4")).toHaveText(
-      collapsedGroups(groupsNow).map((group) => group.name),
+    const section = page.locator("#fashion-weeks");
+    await section.scrollIntoViewIfNeeded();
+    const stage = section.getByTestId("fashion-stage");
+    await expect(stage).toBeVisible();
+    await expect(section.getByTestId("fashion-slide")).toHaveCount(
+      FASHION_EVENTS.length,
     );
-    const rowsBefore = await rows.count();
-    await calendar.getByRole("button", { name: "Show All Events" }).click();
-    await expect(
-      calendar.getByRole("button", { name: "Show Fewer Events" }),
-    ).toHaveAttribute("aria-expanded", "true");
-    await expect(rows).toHaveCount(FASHION_EVENTS.length);
-    await expect(groups).toHaveCount(groupsNow.length);
-    expect(rowsBefore).toBeLessThan(FASHION_EVENTS.length);
-    await expect(
-      calendar.getByText(/source textile|nigeriatex|canex/i),
-    ).toHaveCount(0);
-    const links = calendar.getByRole("link", {
-      name: /^(Organiser Site|Organiser Profile|Event Page)/,
+    await expect(section.getByTestId("fashion-progress")).toHaveText(
+      `01 / ${FASHION_EVENTS.length}`,
+    );
+    await expect(section.getByRole("link")).toHaveCount(0);
+    await page.evaluate(() => {
+      const track = document.querySelector<HTMLElement>(
+        '[data-testid="fashion-track"]',
+      )!;
+      const stageHeight = track.querySelector<HTMLElement>(
+        '[data-testid="fashion-stage"]',
+      )!.offsetHeight;
+      window.scrollTo(0, track.offsetTop + 3 * stageHeight);
     });
-    const count = await links.count();
-    expect(count).toBe(
-      FASHION_EVENTS.length +
-        (await calendar.getByTestId("featured-event").count()),
+    await expect(section.getByTestId("fashion-progress")).toHaveText(
+      `04 / ${FASHION_EVENTS.length}`,
     );
-    for (let i = 0; i < count; i++) {
-      await expect(links.nth(i)).toHaveAttribute("target", "_blank");
-      await expect(links.nth(i)).toHaveAttribute("rel", /noreferrer/);
-      await expect(links.nth(i)).toHaveAttribute("href", /^https:\/\//);
-    }
+    await expect(
+      section.getByRole("heading", { level: 3, name: order[3].name }),
+    ).toBeVisible();
   });
 
   test("all Part A sections render top to bottom", async ({ page }) => {
@@ -95,12 +88,13 @@ test.describe("Marketing site — home page", () => {
       }),
     ).toBeVisible();
 
-    // Fashion Weeks and Runways (C40): featured strip + month calendar
+    // Fashion Weeks and Runways (C46): pinned picture slideshow
     await expect(
       page.getByRole("heading", { name: "Fashion Weeks and Runways" }),
-    ).toBeVisible();
-    expect(await page.getByTestId("featured-event").count()).toBeGreaterThan(0);
-    expect(await page.getByTestId("month-group").count()).toBeGreaterThan(0);
+    ).toBeAttached();
+    expect(await page.getByTestId("fashion-slide").count()).toBe(
+      FASHION_EVENTS.length,
+    );
 
     // A7b developers
     await expect(

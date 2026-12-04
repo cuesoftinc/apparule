@@ -1,246 +1,387 @@
 "use client";
 
-// Fashion Weeks and Runways (Figma file A, section 266:2747 desktop and
-// 267:2920 phone): featured strip, month-by-month calendar, expand control.
-// Every row comes from data/fashion-events.ts; the section implies no
-// organiser relationship, links open the event's own page. `today` comes from
-// the server render, so the first paint and hydration share one month order.
-import { useState } from "react";
-import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/Button";
-import { Chip } from "@/components/ui/Chip";
+// Fashion Weeks and Runways (C46): a picture slideshow. The section pins and
+// scrolling moves through one full-bleed picture per event; only the event's
+// name, city and dates sit on it, and the walking model's clip is scrubbed by
+// the same scroll progress. Reduce Motion, and the first paint before
+// hydration, show a swipeable gallery of the same pictures. Rows come from
+// data/fashion-events.ts; every picture is a labelled illustration.
 import {
-  FASHION_EVENTS,
-  MONTH_ABBREVIATIONS,
-  collapsedGroups,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Ref,
+} from "react";
+import {
   dateLine,
-  eventLinkName,
   eventLocation,
-  featuredEvents,
-  groupByMonth,
-  monthOf,
-  monthsFrom,
-  type EventMonth,
+  eventSlug,
+  slideshowEvents,
   type FashionEvent,
 } from "@/data/fashion-events";
 
-const MONTHS_ID = "fashion-months";
-function monthAnchor(month: EventMonth): string {
-  return `fashion-month-${month}`;
+const ASSET_DIR = "/landing/fashion-weeks";
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+const EAGER_COUNT = 2;
+// Slides within this many places of the active one hold a picture in the DOM.
+const PICTURE_WINDOW = 2;
+// Stage height and the sticky offset leave the marketing nav (h-16) in view.
+const STAGE_HEIGHT = "calc(100svh - 4rem)";
+const NAV_FALLBACK_PX = 64;
+// Scroll units are slides: a picture is full at |d| <= 0.35 and gone at 0.65.
+const FADE_START = 0.65;
+const FADE_SPAN = 0.3;
+const TEXT_START = 0.38;
+const TEXT_SPAN = 0.14;
+const WALKER_EDGE = 0.12;
+
+// Layout shared by the pinned stage and the gallery cards: on phones the
+// text sits top and the model bottom right; from md the text sits bottom left.
+const TEXT_BOX =
+  "absolute inset-x-5 top-5 z-30 flex max-w-[calc(100%-2.5rem)] flex-col gap-1 text-white md:inset-x-auto md:bottom-24 md:left-12 md:top-auto md:max-w-[min(480px,38vw)]";
+const META_ROW =
+  "absolute bottom-5 left-5 z-30 flex items-center gap-3 text-micro text-white/80 md:bottom-10 md:left-12";
+const WALKER_BOX =
+  "pointer-events-none absolute -right-[6%] bottom-0 z-20 aspect-[9/16] h-[72%] md:right-[6%] md:h-[86%]";
+const SCRIM_TOP =
+  "pointer-events-none absolute inset-x-0 top-0 z-10 h-1/3 bg-gradient-to-b from-black/50 to-transparent";
+const SCRIM_BOTTOM =
+  "pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1/2 bg-gradient-to-t from-black/60 to-transparent";
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }
 
-function scrollToMonth(month: EventMonth): void {
-  const reduce =
+function pad(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function subscribeReduced(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== "function") return () => {};
+  const query = window.matchMedia(REDUCE_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function reducedSnapshot(): boolean {
+  return (
     typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  document
-    .getElementById(monthAnchor(month))
-    ?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    window.matchMedia(REDUCE_QUERY).matches
+  );
 }
 
-function OrganiserLink({
+// The server and the hydration pass render the gallery; the pinned slideshow
+// takes over once the client knows motion is allowed.
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(subscribeReduced, reducedSnapshot, () => true);
+}
+
+function Picture({
   event,
+  index,
   className,
 }: {
   event: FashionEvent;
-  className: string;
+  index: number;
+  className?: string;
 }) {
+  const slug = eventSlug(event.name);
+  const eager = index < EAGER_COUNT;
   return (
-    <a
-      href={event.linkUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`${event.linkLabel}, ${eventLinkName(event)} (opens in a new tab)`}
-      className={`inline-flex cursor-pointer items-center gap-1 rounded-sm py-1 font-semibold text-brand-mark underline-offset-2 transition-opacity duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none ${className}`}
-    >
-      {event.linkLabel}
-      <ArrowRight size={16} aria-hidden="true" />
-    </a>
+    // eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP variants served as static files; the image optimizer is off on the live deploy
+    <img
+      src={`${ASSET_DIR}/${slug}-1280.webp`}
+      srcSet={`${ASSET_DIR}/${slug}-1280.webp 1280w, ${ASSET_DIR}/${slug}.webp 2048w`}
+      sizes="100vw"
+      width={1280}
+      height={720}
+      alt={`Illustration for ${event.name}`}
+      loading={eager ? "eager" : "lazy"}
+      fetchPriority={eager ? "low" : undefined}
+      decoding="async"
+      draggable={false}
+      className={`absolute inset-0 size-full object-cover ${className ?? ""}`}
+    />
   );
 }
 
-function FeaturedCard({
+function EventText({
   event,
   today,
+  textRef,
 }: {
   event: FashionEvent;
   today: string;
+  textRef?: Ref<HTMLDivElement>;
 }) {
   return (
-    <li
-      data-testid="featured-event"
-      className="w-[280px] shrink-0 snap-start md:w-auto"
-    >
-      <div className="flex h-full flex-col gap-4 rounded-[20px] border border-border bg-bg-elev p-6">
-        <span
-          aria-hidden="true"
-          className="grid size-12 place-items-center rounded-xl bg-brand-mark/5 text-body-lg font-medium text-brand-mark ring-1 ring-brand-mark/20"
-        >
-          {MONTH_ABBREVIATIONS[event.month - 1]}
-        </span>
-        <div className="flex min-h-[88px] flex-col gap-1">
-          <h4 className="text-body-lg font-semibold text-text">{event.name}</h4>
-          <p className="text-body font-semibold text-text-2">
-            {eventLocation(event)}
-          </p>
-          <p className="text-micro text-text-2">{dateLine(event, today)}</p>
-        </div>
-        <OrganiserLink event={event} className="text-body" />
-      </div>
-    </li>
-  );
-}
-
-function AboutDates({ className }: { className: string }) {
-  return (
-    <div
-      className={`flex flex-col gap-3 rounded-[20px] border border-border bg-bg-elev p-6 ${className}`}
-    >
-      <p className="text-micro font-semibold text-brand-mark">
-        About the Dates
-      </p>
-      <p className="text-body-lg font-medium text-text">
-        Typical Months and Dates
-      </p>
-      <p className="text-body text-text-2">
-        Months are each event’s typical month and dates are its current, next or
-        latest confirmed edition. Listed for information only; each link opens
-        the event’s own page.
-      </p>
+    <div ref={textRef} className={TEXT_BOX}>
+      <h3 className="text-title font-medium md:text-title-lg">{event.name}</h3>
+      <p className="text-body text-white/85">{eventLocation(event)}</p>
+      <p className="text-body text-white/70">{dateLine(event, today)}</p>
     </div>
   );
 }
 
-function EventRow({ event, today }: { event: FashionEvent; today: string }) {
+function IllustrationLabel() {
   return (
-    <li
-      data-testid="calendar-event"
-      className="flex flex-col gap-1.5 rounded-xl p-3"
+    <span className="rounded-pill border border-white/30 px-2 py-0.5">
+      Illustration
+    </span>
+  );
+}
+
+function Gallery({ events, today }: { events: FashionEvent[]; today: string }) {
+  return (
+    <div
+      role="region"
+      aria-label="Fashion weeks gallery"
+      tabIndex={0}
+      data-testid="fashion-gallery"
+      className="snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-4 py-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-mark md:px-8"
     >
-      <h5 className="text-body font-semibold text-text">{event.name}</h5>
-      <p className="text-micro text-text-2">
-        {eventLocation(event)} · {dateLine(event, today)}
-      </p>
-      <OrganiserLink event={event} className="self-start text-micro" />
-    </li>
+      <ul className="flex w-max gap-3">
+        {events.map((event, index) => (
+          <li
+            key={event.name}
+            data-testid="fashion-slide"
+            className="relative h-[min(72svh,640px)] w-[82vw] max-w-[960px] shrink-0 snap-center overflow-hidden rounded-card bg-black md:w-[min(86vw,960px)]"
+          >
+            <Picture event={event} index={index} />
+            <div aria-hidden="true" className={SCRIM_TOP} />
+            <div aria-hidden="true" className={SCRIM_BOTTOM} />
+            <div className={WALKER_BOX}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- decorative cut-out still of the walking model */}
+              <img
+                src={`${ASSET_DIR}/walker-poster.webp`}
+                alt=""
+                width={1080}
+                height={1920}
+                loading={index < EAGER_COUNT ? "eager" : "lazy"}
+                decoding="async"
+                draggable={false}
+                className="size-full object-contain"
+              />
+            </div>
+            <EventText event={event} today={today} />
+            <div className={META_ROW}>
+              <span className="tabular-nums">
+                {pad(index + 1)} / {events.length}
+              </span>
+              <IllustrationLabel />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
+  const total = events.length;
+  const trackRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const pictureRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const textRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const walkerRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    const stage = stageRef.current;
+    const video = videoRef.current;
+    if (!track || !stage) return;
+
+    let frame = 0;
+    let lastActive = 0;
+    let wanted = 0;
+    let pinTop = NAV_FALLBACK_PX;
+
+    const seek = () => {
+      if (!video || !Number.isFinite(video.duration)) return;
+      if (Math.abs(video.currentTime - wanted) > 0.02) {
+        video.currentTime = wanted;
+      }
+    };
+
+    const apply = () => {
+      frame = 0;
+      const range = track.offsetHeight - stage.offsetHeight;
+      if (range <= 0) return;
+      const progress = clamp(
+        (pinTop - track.getBoundingClientRect().top) / range,
+        0,
+        1,
+      );
+      const t = progress * (total - 1);
+
+      for (let i = 0; i < total; i++) {
+        const d = t - i;
+        const distance = Math.abs(d);
+        const picture = pictureRefs.current[i];
+        const text = textRefs.current[i];
+        if (picture) {
+          const opacity = clamp((FADE_START - distance) / FADE_SPAN, 0, 1);
+          picture.style.opacity = String(opacity);
+          if (opacity > 0) {
+            const scale = 1.05 + (0.04 * (d + FADE_START)) / (2 * FADE_START);
+            picture.style.transform = `translate3d(0, ${(-d * 4).toFixed(2)}%, 0) scale(${scale.toFixed(4)})`;
+          }
+        }
+        if (text) {
+          const opacity = clamp((TEXT_START - distance) / TEXT_SPAN, 0, 1);
+          text.style.opacity = String(opacity);
+          text.style.transform = `translate3d(0, ${(-d * 40).toFixed(1)}px, 0)`;
+        }
+      }
+
+      const phase = (t + 0.5) % 1;
+      if (walkerRef.current) {
+        walkerRef.current.style.opacity = String(
+          clamp(Math.min(phase, 1 - phase) / WALKER_EDGE, 0, 1),
+        );
+      }
+      if (video && Number.isFinite(video.duration)) {
+        wanted = phase * video.duration;
+        if (!video.seeking) seek();
+      }
+      if (barRef.current) {
+        barRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
+      }
+
+      const next = Math.round(t);
+      if (next !== lastActive) {
+        lastActive = next;
+        setActive(next);
+      }
+    };
+
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    const measure = () => {
+      const top = parseFloat(getComputedStyle(stage).top);
+      pinTop = Number.isFinite(top) ? top : NAV_FALLBACK_PX;
+      schedule();
+    };
+
+    measure();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", measure);
+    video?.addEventListener("loadedmetadata", schedule);
+    video?.addEventListener("seeked", seek);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", measure);
+      video?.removeEventListener("loadedmetadata", schedule);
+      video?.removeEventListener("seeked", seek);
+    };
+  }, [total]);
+
+  return (
+    <div
+      ref={trackRef}
+      data-testid="fashion-track"
+      style={{ height: `calc(${total} * ${STAGE_HEIGHT})` }}
+    >
+      <div
+        ref={stageRef}
+        data-testid="fashion-stage"
+        style={{ height: STAGE_HEIGHT }}
+        className="sticky top-16 isolate overflow-hidden bg-black"
+      >
+        <ol className="absolute inset-0 m-0 list-none p-0">
+          {events.map((event, index) => (
+            <li
+              key={event.name}
+              data-testid="fashion-slide"
+              className="absolute inset-0"
+            >
+              <div
+                data-testid="fashion-picture"
+                ref={(node) => {
+                  pictureRefs.current[index] = node;
+                }}
+                className={`absolute inset-0 z-0 will-change-[opacity,transform] ${
+                  Math.abs(index - active) > PICTURE_WINDOW ? "hidden" : ""
+                } ${index === 0 ? "opacity-100" : "opacity-0"}`}
+              >
+                <Picture event={event} index={index} />
+              </div>
+              <EventText
+                event={event}
+                today={today}
+                textRef={(node) => {
+                  textRefs.current[index] = node;
+                }}
+              />
+            </li>
+          ))}
+        </ol>
+        <div aria-hidden="true" className={SCRIM_TOP} />
+        <div aria-hidden="true" className={SCRIM_BOTTOM} />
+        <div ref={walkerRef} className={WALKER_BOX}>
+          <video
+            ref={videoRef}
+            aria-hidden="true"
+            tabIndex={-1}
+            muted
+            playsInline
+            preload="auto"
+            disablePictureInPicture
+            disableRemotePlayback
+            poster={`${ASSET_DIR}/walker-poster.webp`}
+            className="size-full object-contain"
+          >
+            <source
+              src={`${ASSET_DIR}/walker.mov`}
+              type='video/quicktime; codecs="hvc1"'
+            />
+            <source src={`${ASSET_DIR}/walker.webm`} type="video/webm" />
+          </video>
+        </div>
+        <div aria-hidden="true" className={META_ROW}>
+          <span className="tabular-nums" data-testid="fashion-progress">
+            {pad(active + 1)} / {total}
+          </span>
+          <IllustrationLabel />
+        </div>
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 z-30 h-0.5 bg-white/20"
+        >
+          <div
+            ref={barRef}
+            className="h-full origin-left scale-x-0 bg-white/80"
+          />
+        </div>
+      </div>
+    </div>
   );
 }
 
 export function FashionCalendar({ today }: { today: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const [chosenMonth, setChosenMonth] = useState<EventMonth | null>(null);
-  const startMonth = monthOf(today);
-  const allGroups = groupByMonth(FASHION_EVENTS, startMonth);
-  const groups = expanded ? allGroups : collapsedGroups(allGroups);
-  const activeMonth = chosenMonth ?? groups[0]?.month ?? null;
-  const chipMonths = monthsFrom(startMonth);
-  const featured = featuredEvents();
+  const events = slideshowEvents(today);
+  const reduced = usePrefersReducedMotion();
 
   return (
     <section
       id="fashion-weeks"
       aria-labelledby="fashion-weeks-heading"
-      className="mx-auto w-full max-w-[1128px] scroll-mt-20 px-6 py-12"
+      className="relative w-full scroll-mt-16"
     >
-      <div className="flex max-w-[720px] flex-col gap-2 md:gap-3">
-        <p className="text-micro font-semibold text-brand-mark">
-          Runway Calendar
-        </p>
-        <h2
-          id="fashion-weeks-heading"
-          className="text-title-lg font-bold text-text md:text-display"
-        >
-          Fashion Weeks and Runways
-        </h2>
-        <p className="text-body text-text-2 md:text-body-lg">
-          The Nigerian and African fashion events we follow, by typical month,
-          each with a link to the event’s own page.
-        </p>
-      </div>
-
-      <div className="mt-10 flex flex-col gap-4">
-        <h3 className="text-title-lg font-bold text-text">Featured Events</h3>
-        <ul
-          data-testid="featured-strip"
-          className="-mx-6 flex snap-x gap-4 overflow-x-auto px-6 pb-2 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-4"
-        >
-          {featured.map((event) => (
-            <FeaturedCard key={event.name} event={event} today={today} />
-          ))}
-          <li className="hidden md:block">
-            <AboutDates className="h-full" />
-          </li>
-        </ul>
-      </div>
-
-      <div className="mt-10 flex flex-col gap-4">
-        <h3 className="text-title-lg font-bold text-text">Month by Month</h3>
-        <nav
-          aria-label="Jump to month"
-          className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 md:hidden"
-        >
-          {chipMonths.map((month) => {
-            const abbreviation = MONTH_ABBREVIATIONS[month - 1];
-            const enabled = groups.some((group) => group.month === month);
-            const selected = enabled && activeMonth === month;
-            return (
-              <Chip
-                key={abbreviation}
-                label={abbreviation}
-                kind={selected ? "selected" : "default"}
-                disabled={!enabled}
-                className={
-                  selected
-                    ? "shrink-0"
-                    : "shrink-0 enabled:hover:border-text-2 enabled:active:bg-text-2/10"
-                }
-                onClick={() => {
-                  setChosenMonth(month);
-                  scrollToMonth(month);
-                }}
-              />
-            );
-          })}
-        </nav>
-        <ol id={MONTHS_ID} className="flex flex-col gap-4">
-          {groups.map((group) => (
-            <li
-              key={group.month}
-              id={monthAnchor(group.month)}
-              data-testid="month-group"
-              className="flex scroll-mt-24 flex-col gap-3 rounded-[20px] border border-border bg-bg-elev p-4 md:flex-row md:gap-6 md:p-6"
-            >
-              <div className="flex items-center justify-between md:w-40 md:shrink-0 md:flex-col md:items-start md:justify-start md:gap-2">
-                <h4 className="text-title-lg font-bold text-text">
-                  {group.name}
-                </h4>
-                <span className="rounded-pill bg-text-2/10 px-3 py-1.5 text-micro font-semibold text-text">
-                  {group.events.length}{" "}
-                  {group.events.length === 1 ? "Event" : "Events"}
-                </span>
-              </div>
-              <ul className="grid flex-1 gap-1 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
-                {group.events.map((event) => (
-                  <EventRow key={event.name} event={event} today={today} />
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
-        <div className="flex justify-center">
-          <Button
-            kind="quiet"
-            className="w-full md:w-[280px]"
-            aria-expanded={expanded}
-            aria-controls={MONTHS_ID}
-            onClick={() => setExpanded((open) => !open)}
-          >
-            {expanded ? "Show Fewer Events" : "Show All Events"}
-          </Button>
-        </div>
-      </div>
-
-      <AboutDates className="mt-10 md:hidden" />
+      <h2 id="fashion-weeks-heading" className="sr-only">
+        Fashion Weeks and Runways
+      </h2>
+      {reduced ? (
+        <Gallery events={events} today={today} />
+      ) : (
+        <Pinned events={events} today={today} />
+      )}
     </section>
   );
 }
