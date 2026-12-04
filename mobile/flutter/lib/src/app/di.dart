@@ -47,6 +47,9 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 /// launch boots to C1, a sign-in persists across relaunches, sign-out
 /// purges it — web TEST_MODE parity.
 ///
+/// [apiAuth] swaps the default auth fake for the API implementation (the
+/// entrypoints pass it when `API_URL` is defined).
+///
 /// [persistenceService] swaps the persistence seam — tests pass an
 /// in-memory service (secure storage has no plugin in widget tests);
 /// the default is the real service, so entrypoints persist for real.
@@ -66,6 +69,7 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 /// role (the feed/orders wave's seams).
 List<Override> fakeRepositoryOverrides({
   AuthRepository? authRepository,
+  bool apiAuth = false,
   PersistenceService? persistenceService,
   CameraService? cameraService,
   MediaPickerService? mediaPickerService,
@@ -82,9 +86,14 @@ List<Override> fakeRepositoryOverrides({
   authRepositoryProvider.overrideWith(
     (ref) =>
         authRepository ??
-        AuthRepositoryFake(
-          persistenceService: ref.watch(persistenceServiceProvider),
-        ),
+        (apiAuth
+            ? AuthRepositoryApi(
+                dio: ref.watch(apiClientProvider),
+                persistenceService: ref.watch(persistenceServiceProvider),
+              )
+            : AuthRepositoryFake(
+                persistenceService: ref.watch(persistenceServiceProvider),
+              )),
   ),
   cameraServiceProvider.overrideWith(
     (ref) => cameraService ?? CameraServiceFake(),

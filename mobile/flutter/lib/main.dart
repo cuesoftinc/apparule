@@ -30,6 +30,7 @@ Future<void> main() => bootstrap(
   // are); measurements and posts still ride the fake set until the API
   // wave.
   overrides: fakeRepositoryOverrides(
+    apiAuth: const String.fromEnvironment('API_URL') != '',
     cameraService: CameraServiceLive(),
     mediaPickerService: MediaPickerServiceLive(),
   ),

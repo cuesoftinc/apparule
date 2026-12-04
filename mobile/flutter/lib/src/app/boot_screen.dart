@@ -10,12 +10,16 @@ import 'package:material_ui/material_ui.dart';
 /// milliseconds, so the spinner is a slow-network Firebase contingency).
 const Duration kBootSpinnerDelay = Duration(milliseconds: 300);
 
+/// The native splash ground (flutter_native_splash.yaml): Mist in Light,
+/// #1B2130 in Dark.
+const Color kBootGroundLight = Color(0xFFEEF1F6);
+const Color kBootGroundDark = Color(0xFF1B2130);
+
 /// The in-app boot state — the frame between the native splash and the
 /// router while the silent session restore runs (mobile-implementation.md
 /// §9). A minimal branded surface: the
-/// wordmark centered on the token background — the same brand
-/// construction as the native splash and C1, so cold start reads as one
-/// continuous surface and a signed-out boot never flashes C1 chrome.
+/// wordmark centered on the native splash ground, so cold start reads as
+/// one continuous surface and a signed-out boot never flashes C1 chrome.
 class BootScreen extends StatefulWidget {
   const BootScreen({super.key});
 
@@ -47,6 +51,9 @@ class _BootScreenState extends State<BootScreen> {
     final colors = theme.extension<AppColors>()!;
     final spacing = theme.extension<AppSpacing>()!;
     return Scaffold(
+      backgroundColor: theme.brightness == Brightness.dark
+          ? kBootGroundDark
+          : kBootGroundLight,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
