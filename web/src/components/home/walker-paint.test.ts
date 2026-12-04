@@ -1,13 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 import { NEUTRAL_LOOK, WALKER_LOOKS } from "@/data/fashion-events";
-import { WALKER_FEET } from "@/data/walker-feet";
+import { WALKER_FEET, WALKER_SOLES, WALKER_SOLE_Y } from "@/data/walker-feet";
 import {
   REFLECTION_MAX,
   WALKER_H,
   WALKER_W,
   createSurface,
+  CONTACT_FLOOR,
+  SHADOW_BOX,
+  SHADOW_CONTACT_BOX,
   feetAt,
   paintWalker,
+  plantedAt,
+  reflectionMask,
+  soleAt,
+  soleXAt,
   type WalkerSurface,
 } from "./walker-paint";
 
@@ -99,6 +106,78 @@ describe("feetAt", () => {
       expect(low).toBeGreaterThan(30);
       expect(low).toBeLessThan(70);
     }
+  });
+});
+
+describe("soleAt", () => {
+  const FRAMES = Array.from({ length: 65 }, (_, i) => (i + 0.5) / 65);
+
+  it("reads the sole table by loop fraction and has the clip's sole line as its mean", () => {
+    expect(WALKER_SOLES).toHaveLength(65);
+    expect(soleAt(0)).toBe(WALKER_SOLES[0][0]);
+    expect(soleAt(0.5)).toBe(WALKER_SOLES[32][0]);
+    expect(soleAt(-2)).toBe(WALKER_SOLES[0][0]);
+    expect(soleAt(5)).toBe(WALKER_SOLES[64][0]);
+    expect(soleXAt(0.5)).toBe(WALKER_SOLES[32][1]);
+    const mean = FRAMES.reduce((sum, f) => sum + soleAt(f), 0) / FRAMES.length;
+    expect(mean).toBeCloseTo(WALKER_SOLE_Y, 2);
+    expect(Math.max(...FRAMES.map(soleAt))).toBeGreaterThan(WALKER_SOLE_Y + 1);
+    expect(Math.min(...FRAMES.map(soleAt))).toBeLessThan(WALKER_SOLE_Y - 1);
+  });
+
+  it("sits at the lowest opaque pixel of the figure, within a pixel of the foot table", () => {
+    WALKER_SOLES.forEach(([y, x], i) => {
+      // the foot table is rounded to 0.1% and the sole is the 0.5 alpha crossing
+      expect(Math.abs(y - WALKER_FEET[i][0]), `frame ${i}`).toBeLessThan(0.3);
+      expect(x).toBeGreaterThan(30);
+      expect(x).toBeLessThan(70);
+    });
+  });
+});
+
+describe("plantedAt", () => {
+  it("is 1 mid-stance, 0 mid-swing and eased between", () => {
+    const planted = WALKER_SOLES.map((row) => row[2]);
+    expect(planted.filter(Boolean).length).toBeGreaterThan(30);
+    expect(planted.filter((flag) => !flag).length).toBeGreaterThan(15);
+    // mid-stance of the right foot (frames 14 to 33) and mid-swing (34 to 45)
+    expect(plantedAt(24.5 / 65)).toBeCloseTo(1, 6);
+    expect(plantedAt(39.5 / 65)).toBeCloseTo(0, 6);
+    for (let i = 0; i < 65; i += 1) {
+      const value = plantedAt((i + 0.5) / 65);
+      expect(value).toBeGreaterThanOrEqual(0);
+      expect(value).toBeLessThanOrEqual(1);
+    }
+    // a heel strike is eased in, not a step
+    const strike = [12, 13, 14, 15, 16].map((i) => plantedAt((i + 0.5) / 65));
+    for (let k = 1; k < strike.length; k++) {
+      expect(strike[k] - strike[k - 1]).toBeLessThanOrEqual(0.2 + 1e-9);
+    }
+    expect(CONTACT_FLOOR).toBeGreaterThan(0.4);
+    expect(CONTACT_FLOOR).toBeLessThan(1);
+  });
+});
+
+describe("ground shadow geometry", () => {
+  it("keeps the contact ellipse tight and inside the soft shadow, all centred on the sole line", () => {
+    const contactH = (SHADOW_BOX.h * SHADOW_CONTACT_BOX.h) / 100;
+    expect(contactH).toBeLessThan(2);
+    expect(contactH).toBeGreaterThan(0.5);
+    expect(SHADOW_CONTACT_BOX.w).toBeLessThan(100);
+    expect(SHADOW_CONTACT_BOX.h).toBeLessThan(100);
+  });
+
+  it("opens the reflection mask from the knees to below the lowest sole of the loop, so the mirror always meets the soles", () => {
+    const stops = [...reflectionMask().matchAll(/(\d+(?:\.\d+)?)%/g)].map((m) =>
+      Number(m[1]),
+    );
+    expect(stops).toHaveLength(3);
+    const lowestSole = Math.max(
+      ...Array.from({ length: 65 }, (_, i) => soleAt((i + 0.5) / 65)),
+    );
+    expect(stops[0]).toBe(62);
+    expect(stops[1]).toBeGreaterThanOrEqual(lowestSole - 0.01);
+    expect(stops[2]).toBeGreaterThan(stops[1]);
   });
 });
 

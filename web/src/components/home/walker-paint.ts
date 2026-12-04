@@ -5,7 +5,7 @@
 // the scrubbed time, and the key light and rim are drawn source-atop so they
 // only ever land on the walker.
 import type { Rgb, WalkerLook } from "@/data/fashion-events";
-import { WALKER_FEET } from "@/data/walker-feet";
+import { WALKER_FEET, WALKER_SOLES } from "@/data/walker-feet";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -29,6 +29,57 @@ export function feetAt(frac: number): { y: number; x: number; lowX: number } {
   );
   const [y, x, lowX] = WALKER_FEET[index];
   return { y, x, lowX };
+}
+
+/** Ground shadow sizes, percent of the walker box (`w` of its width, `h` of its height) for the shadow as a whole, and percent of the shadow for the contact and occlusion ellipses; all are centred on the sole line. */
+export const SHADOW_BOX = { w: 36, h: 4.6 } as const;
+export const SHADOW_CONTACT_BOX = { w: 48, h: 36 } as const;
+export const SHADOW_OCCLUSION_BOX = { w: 30, h: 22 } as const;
+/** Contact ellipse opacity while her foot swings; it rises to 1 as the foot plants. */
+export const CONTACT_FLOOR = 0.62;
+
+/** Reflection mask, in the canvas's own (unmirrored) rows: it opens from the knees and holds to the lowest sole of the loop, so the mirror always meets the soles. */
+export function reflectionMask(): string {
+  const lowest = Math.max(...WALKER_SOLES.map((row) => row[0]));
+  return `linear-gradient(to bottom, transparent 62%, rgb(0 0 0 / 0.9) ${lowest.toFixed(2)}%, transparent ${(lowest + 0.3).toFixed(2)}%)`;
+}
+
+function soleRow(frac: number): (typeof WALKER_SOLES)[number] {
+  return WALKER_SOLES[
+    Math.min(
+      WALKER_SOLES.length - 1,
+      Math.max(0, Math.floor(frac * WALKER_SOLES.length)),
+    )
+  ];
+}
+
+/** Where her soles are at `frac` of a loop, as a percent of the clip height: the lowest sole pixel of that frame, measured on the clip's alpha. */
+export function soleAt(frac: number): number {
+  return soleRow(frac)[0];
+}
+
+/** Where the lowest sole is across the clip at `frac` of a loop, as a percent of the clip width. */
+export function soleXAt(frac: number): number {
+  return soleRow(frac)[1];
+}
+
+// A step is planted for about half the loop; the flag is blurred over 5 frames
+// (circular) so the contact ellipse firms up and eases off instead of jumping.
+const PLANT_BLUR = 2;
+const PLANTED = WALKER_SOLES.map((_, index) => {
+  let sum = 0;
+  for (let k = -PLANT_BLUR; k <= PLANT_BLUR; k++) {
+    const at = (index + k + WALKER_SOLES.length) % WALKER_SOLES.length;
+    sum += WALKER_SOLES[at][2];
+  }
+  return sum / (2 * PLANT_BLUR + 1);
+});
+
+/** How firmly a foot is planted at `frac` of a loop: 1 with a foot flat on the floor, 0 while she swings through, eased over 5 frames at each heel strike and toe off. */
+export function plantedAt(frac: number): number {
+  return PLANTED[
+    Math.min(PLANTED.length - 1, Math.max(0, Math.floor(frac * PLANTED.length)))
+  ];
 }
 
 export interface WalkerSurface {
