@@ -36,6 +36,7 @@ class Run:
     mode: str = "exact"
     records: list[scoring.Record] = field(default_factory=list)
     qc_failures: list[tuple[str, str, str]] = field(default_factory=list)  # subject, pose, code
+    refusals: dict[str, str] = field(default_factory=dict)  # subject -> why the estimator refused it (code not_measurable only)
     suspect_height: list[str] = field(default_factory=list)
     heights: dict[str, float] = field(default_factory=dict)  # the height each subject was scored with
     seconds: list[float] = field(default_factory=list)  # wall-clock time of each subject's estimate, QC included
@@ -76,6 +77,8 @@ def run_subjects(pipeline, subjects: list[Subject], mode: str = "exact") -> Run:
         if result["status"] != "measured":
             qc = result["qc"]
             run.qc_failures.append((s.id, qc["pose"], qc["code"]))
+            if qc["code"] == "not_measurable" and (why := getattr(getattr(pipeline, "last_fit", None), "refused", None)):
+                run.refusals[s.id] = why
             continue
         if result["meta"].get("height_suspect"):
             run.suspect_height.append(s.id)
@@ -112,8 +115,9 @@ def report(runs: list[Run], method: str, thresholds: str, data_name: str) -> str
         "- Heights: exact is the mesh's stature to 0.1 cm; typed is the stature off by up to 2 cm, rounded to the nearest cm or inch, as a user types it",
     ]
     for run in runs:
+        scored = f"subjects scored {run.scored_subjects} of {n} (coverage {run.scored_subjects / n:.1%})"
         lines.append(
-            f"- {run.mode.capitalize()} height: subjects scored {run.scored_subjects} of {n}; QC failures {len(run.qc_failures)}; height flagged suspect {len(run.suspect_height)}"
+            f"- {run.mode.capitalize()} height: {scored}; QC failures {len(run.qc_failures)}; height flagged suspect {len(run.suspect_height)}"
             + (f"; time per capture median {np.median(run.seconds):.2f} s, mean {np.mean(run.seconds):.2f} s" if run.seconds else "")
         )
     lines.append("")
@@ -122,7 +126,10 @@ def report(runs: list[Run], method: str, thresholds: str, data_name: str) -> str
             by_code = Counter((pose, code) for _, pose, code in run.qc_failures)
             lines += [f"## QC failures ({run.mode} height)", "", "| Pose | Code | Subjects |", "| --- | --- | ---: |"]
             lines += [f"| {pose} | {code} | {count} |" for (pose, code), count in sorted(by_code.items())]
-            lines += ["", "Failed subjects: " + ", ".join(sorted(s for s, _, _ in run.qc_failures)), ""]
+            lines += ["", "Failed subjects: " + ", ".join(sorted(s for s, _, _ in run.qc_failures))]
+            if run.refusals:
+                lines += ["", "Refused by the estimator: " + ", ".join(f"{s} ({why})" for s, why in sorted(run.refusals.items()))]
+            lines += [""]
     lines += ["## Summary (medians, so no broken measure dominates)", ""]
     for run in runs:
         lines += [f"**{run.mode.capitalize()} height**", "", scoring.pooled_table(scoring.pooled(run.records)), ""]

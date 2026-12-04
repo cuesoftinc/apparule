@@ -63,7 +63,7 @@ The benchmark's Anny ground-truth tests need `requirements-benchmark.txt`: `make
 
 ## Anny fit
 
-`anny_fit/` predicts the measures from the two photos by learned regression, refines the arms and cameras against the photos, fits the person's Anny body (`.obj`, `.glb`, shape parameters) and refuses a capture it cannot read (`low_confidence`, `body_unreadable`, `poor_fit`; the pipeline reports a refusal as QC code `no_body`). Weights live outside the repository (`ANNY_FIT_MODELS`). `make anny-fit-features` and `make anny-fit-train` build it from synthetic captures; `make benchmark METHOD=anny_fit_v1` scores it. Details: [docs/capture-qc.md §3](../../docs/capture-qc.md).
+`anny_fit/` predicts the measures from the two photos by learned regression, refines the arms and cameras against the photos, fits the person's Anny body (`.obj`, `.glb`, shape parameters) and refuses a capture it cannot read (`arms_out_of_range` and `unfamiliar_view` from one photo alone, `low_confidence`, `body_unreadable`, `poor_fit`; the pipeline reports a refusal as QC code `not_measurable` on both photos). `python -m anny_fit.probe` pairs one photo with synthetic views and prints what the real pipeline does with each pair. Weights live outside the repository (`ANNY_FIT_MODELS`). `make anny-fit-features` and `make anny-fit-train` build it from synthetic captures; `make benchmark METHOD=anny_fit_v1` scores it. Details: [docs/capture-qc.md §3](../../docs/capture-qc.md).
 
 ## Benchmark
 

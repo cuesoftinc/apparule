@@ -1,12 +1,13 @@
 """A contact sheet of the fitted bodies' outlines over the photos, front and side, for a few subjects of a set and optionally a photo of a real person.
 
-    python -m anny_fit.figure DATA_DIR OUT.png --pick 0 11 22 33 44 55 [--typed] [--photo PATH --photo-height 168]
+    python -m anny_fit.figure DATA_DIR OUT.png --pick 0 11 22 33 44 55 [--typed] [--photo PATH --photo-height 168 --photo-side 0]
+        [--also DIR:0,1 ...]
 
 Each subject is fitted from its two photos and its height only (the truth is read for the caption's errors, never to fit). The outline is the
 fitted body, posed with the refined arms and projected through the refined camera of that photo (anny_fit/overlay.py). A capture the fit
-refuses is shown without an outline and says why. `--photo` fits one photo of a real person as both views, as the judge's check did (it has
-no side view, so it is not a valid capture); it is shown only to see what the fit does with a photo unlike the training photos. The sheet is at
-most 1400 px wide.
+refuses is shown without an outline and says why. `--photo` is one photo of an unscored sample (origin unknown) used as the front view with the
+side photo of the subject at `--photo-side` of DATA_DIR, so the pair is two photos of two bodies; it is shown only to see what the fit does with
+a photo unlike the training photos. Each `--also DIR:POS,POS` adds subjects of another set (the arm sets). The sheet is at most 1400 px wide.
 """
 
 import argparse
@@ -57,7 +58,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("out", type=Path)
     ap.add_argument("--pick", type=int, nargs="*", default=[], help="positions in the set, 0-based")
     ap.add_argument("--typed", action="store_true", help="fit with the typed height instead of the exact stature")
-    ap.add_argument("--photo", type=Path, default=None, help="a photo of a real person, fitted as both views")
+    ap.add_argument("--photo", type=Path, default=None, help="an unscored sample photo, used as the front view")
+    ap.add_argument("--photo-side", type=int, default=0, help="the position in DATA_DIR of the subject whose side photo goes with --photo")
+    ap.add_argument("--also", nargs="*", default=[], metavar="DIR:POS,POS", help="subjects of other sets, shown after the picks of DATA_DIR")
     ap.add_argument("--photo-height", type=float, default=168.0)
     ap.add_argument("--photo-sex", default="women", choices=("women", "men"))
     ap.add_argument("--models", type=Path, default=None)
@@ -76,8 +79,13 @@ def main(argv: list[str] | None = None) -> int:
     _, analyzer = build_pipeline()
     try:
         panels = []  # (photos, title per view, caption per view)
-        for i in args.pick:
-            s = subjects[i]
+        picks = [(subjects, i) for i in args.pick]
+        for spec in args.also:
+            folder, _, positions = spec.rpartition(":")
+            other = load_dataset(Path(folder))
+            picks += [(other, int(i)) for i in positions.split(",")]
+        for pool, i in picks:
+            s = pool[i]
             h = height_for(s, "typed" if args.typed else "exact")
             dets = detect_subject(analyzer, s.path)
             result = fit_photos(fit, dets, s.sex, h)
@@ -97,11 +105,19 @@ def main(argv: list[str] | None = None) -> int:
             panels.append((images, titles, captions))
         if args.photo:
             photo = read(args.photo)
-            det = detect_subject_image(analyzer, photo)
-            result = fit_photos(fit, (det, det), args.photo_sex, args.photo_height)
-            images, ious = outlines(fit, result, [photo, photo], (det, det))
+            donor = subjects[args.photo_side]
+            side_photo = read(donor.path / "side.jpg")
+            dets = (detect_subject_image(analyzer, photo), detect_subject_image(analyzer, side_photo))
+            result = fit_photos(fit, dets, args.photo_sex, args.photo_height)
+            images, ious = outlines(fit, result, [photo, side_photo], dets)
             caption = f"REFUSED: {result.refused} (agreement {result.agreement:.2f}, floor {fit.meta['confidence_floor']:.2f})" if result.refused else "measured (not refused)"
-            panels.append((images, [f"REAL PHOTO (demo) as front, {args.photo_height:.0f} cm typed", "the same photo as side"], [caption, "no side view exists"]))
+            panels.append(
+                (
+                    images,
+                    [f"SAMPLE PHOTO (unscored, origin unknown) as front, {args.photo_height:.0f} cm typed", f"side of {donor.id.replace('subject_', '')} (another body)"],
+                    [caption, "synthetic"],
+                )
+            )
 
         cols = 4
         rows = int(np.ceil(len(panels) * 2 / cols))
@@ -117,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
                 ax.set_xlabel(captions[v], fontsize=7)
         for ax in axes.ravel()[len(panels) * 2 :]:
             ax.axis("off")
-        title = args.title or ("SYNTHETIC (the last two panels are one real photo)" if args.photo else "SYNTHETIC")
+        title = args.title or ("SYNTHETIC (the last two panels pair an unscored sample photo with a synthetic side)" if args.photo else "SYNTHETIC")
         fig.suptitle(f"{title}: the fitted Anny body (green) over each photo; errors in cm, estimate minus tape", fontsize=10)
         fig.tight_layout(rect=(0, 0, 1, 0.98))
         args.out.parent.mkdir(parents=True, exist_ok=True)

@@ -8,7 +8,7 @@ JOB    ?= captures
 .PHONY: help up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         deps-up ticketkey run-common jobs run-uploads run-segmentation run-commerce run-web run-mobile \
         test-common-short verify verify-common verify-uploads verify-segmentation verify-commerce verify-web \
-        benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure
+        benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -116,6 +116,9 @@ anny-fit-train: ## Train anny_fit_v1 (weights stay outside the repo): make anny-
 
 anny-fit-figure: ## Fitted-body outlines over photos: make anny-fit-figure DATA=~/work/apparule-ml/synth/v2-heldout OUT=overlays.png ARGS="--pick 0 11 22 33"
 	cd api/segmentation && $(BENCH_PY) -m anny_fit.figure $(DATA) $(OUT) $(ARGS)
+
+anny-fit-probe: ## Does the refusal hold through the pipeline? make anny-fit-probe SIDES=~/work/apparule-ml/synth/v2-heldout ARGS="--photo PHOTO --height 168 --other IMAGE ..."
+	cd api/segmentation && $(BENCH_PY) -m anny_fit.probe --sides $(SIDES) $(ARGS)
 
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .

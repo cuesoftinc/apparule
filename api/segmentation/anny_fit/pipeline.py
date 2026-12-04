@@ -1,10 +1,10 @@
 """anny_fit_v1 behind the service's pipeline interface: the same CapturePipeline, with the fit answering for the measures.
 
 Pick it by name with `estimators.build_pipeline("anny_fit_v1")`. QC, the message and the result are the production pipeline's; only the
-estimator behind `_estimator` differs. A capture the fit refuses (a photo unlike the training photos, a body that cannot be taped, a poor
-fit) fails QC with `no_body` on the front pose, and the reason is logged and kept in `last_fit.refused`: until the owner rules on a
-dedicated code, the retake guidance is the same. The fitted body of the last capture is kept in `last_fit`, so a caller that wants the
-Anny parameters and the mesh files can take them (`CaptureFit.write_body`).
+estimator behind `_estimator` differs. A capture the fit refuses (a photo outside what the model was trained on, a body that cannot be
+taped, a poor fit) fails QC with `not_measurable` on both photos, so either can be retaken, and the reason is logged and kept in
+`last_fit.refused`. The fitted body of the last capture is kept in `last_fit`, so a caller that wants the Anny parameters and the mesh
+files can take them (`CaptureFit.write_body`).
 """
 
 import numpy as np
@@ -17,6 +17,8 @@ from benchmark.fields import TEMPLATES
 from measurement.estimate import Estimate, Estimator, View
 from pipeline import CapturePipeline, Refusal
 from qc.pose import shoulder_hip_ratio
+
+NOT_MEASURABLE = "not_measurable"
 
 
 def sex_of(msg: dict) -> str:
@@ -79,5 +81,5 @@ class AnnyFitPipeline(CapturePipeline):
         estimator = AnnyFitEstimator(views["front"], views["side"], float(msg["height_cm"]), sex_of(msg), self._fit, self._cal, self._qc, self._mesh)
         self.last_fit = result = estimator.result
         if result.refused:
-            raise Refusal("no_body", "front", f"{METHOD} refused the capture: {result.refused} (agreement {result.agreement:.2f}, residual {result.residual})")
+            raise Refusal(NOT_MEASURABLE, "both", f"{METHOD} refused the capture: {result.refused} (agreement {result.agreement:.2f}, residual {result.residual})")
         return estimator

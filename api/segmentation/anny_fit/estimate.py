@@ -6,9 +6,10 @@ reads both photos' features (anny_fit/features.py) and predicts every measure di
 (anny_fit/tape.py, the same tape that measures the truth). Each measure is taken from the direct prediction, from the tape, or their
 mean, whichever scored best on held-out training captures (never the benchmark sets).
 
-It fails closed. A capture is refused, with no measures, when the ensemble's members disagree more than they did on every held-out
-training capture (a photo unlike the training photos), when the body cannot be taped, or when the posed body does not explain the
-photos. The direct path needs only numpy; the body needs torch and anny.
+It fails closed. A capture is refused, with no measures, when one photo lies outside what the model was trained on whatever the other
+photo shows (anny_fit/envelope.py: arms beyond the trained angles, or a view unlike the training views), when the ensemble's members
+disagree more than they did on all but 1% of held-out training captures, when the body cannot be taped, or when the posed body does not
+explain the photos. The direct path and the envelope need only numpy; the body needs torch and anny.
 """
 
 import json
@@ -21,6 +22,7 @@ import numpy as np
 
 from anny_fit import METHOD
 from anny_fit.dataset import FITTED
+from anny_fit.envelope import ARMS_OUT_OF_RANGE, UNFAMILIAR_VIEW, Envelope
 from anny_fit.features import to_cm
 from anny_fit.regress import MLPEnsemble
 from benchmark.fields import ALL_NAMES, TEMPLATES, target_cm
@@ -30,6 +32,7 @@ if TYPE_CHECKING:
 
 SOURCES = ("direct", "mesh", "mean")
 LOW_CONFIDENCE, BODY_UNREADABLE, POOR_FIT = "low_confidence", "body_unreadable", "poor_fit"
+REFUSALS = (ARMS_OUT_OF_RANGE, UNFAMILIAR_VIEW, LOW_CONFIDENCE, BODY_UNREADABLE, POOR_FIT)
 
 
 def default_model_dir() -> Path:
@@ -52,7 +55,7 @@ class CaptureFit:
     mesh: dict[str, float] | None  # the tape on the fitted body; None when no body was fitted
     spread: dict[str, float]  # ensemble standard deviation of the direct prediction, cm
     agreement: float  # the capture's confidence from the ensemble alone (1: the members agree), compared with the floor
-    refused: str | None = None  # None, or why no measures were given: LOW_CONFIDENCE, BODY_UNREADABLE or POOR_FIT
+    refused: str | None = None  # None, or why no measures were given: one of REFUSALS
     shape: dict[str, float] | None = None  # every Anny phenotype parameter of the fitted body, the height included
     residual: float | None = None  # how far the posed body is from the photos (anny_fit/refine.py)
     refinement: object | None = field(default=None, repr=False)  # the Refinement: arm poses and cameras
@@ -96,9 +99,13 @@ class AnnyFit:
         if not meta_path.is_file() or not net_path.is_file():
             raise ModelMissing(f"{self.dir}: no trained model (meta.json, net.npz); train it with `make anny-fit-train`")
         self.meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        for key in ("confidence_floor", "residual_ceiling"):
+        for key in ("confidence_floor", "residual_ceiling", "envelope"):
             if key not in self.meta:
                 raise ModelMissing(f"{self.dir}/meta.json has no {key}: a model without its refusal limits is not used")
+        envelope_path = self.dir / "envelope.npz"
+        if not envelope_path.is_file():
+            raise ModelMissing(f"{self.dir}: no envelope.npz: a model without its envelope is not used")
+        self.envelope = Envelope.load(envelope_path, self.meta["envelope"])
         self.net = MLPEnsemble.load(net_path)
         self.outputs = self.meta["outputs"]
         self._model = model
@@ -150,6 +157,8 @@ class AnnyFit:
         names = TEMPLATES[sex]
         agreement = capture_agreement(spread, names)
         done = dict(sex=sex, height_cm=height_cm, direct=direct, spread=spread, agreement=agreement)
+        if outside := self.envelope.check(raw):
+            return CaptureFit(measures={}, confidence={}, source={}, mesh=None, refused=outside, **done)
         if agreement < self.meta["confidence_floor"]:
             return CaptureFit(measures={}, confidence={}, source={}, mesh=None, refused=LOW_CONFIDENCE, **done)
         body = ref = taped = shape = None

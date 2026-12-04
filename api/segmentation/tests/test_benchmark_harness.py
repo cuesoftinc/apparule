@@ -151,10 +151,32 @@ def test_the_exact_run_is_given_the_stature_and_the_typed_run_a_typed_height(est
 def test_the_report_is_labelled_synthetic_and_lists_every_measure_at_both_heights(estimator_runs):
     md = harness.report(estimator_runs, "mediapipe_2d_v2", "qc-test", "benchmark")
     assert md.startswith("# SYNTHETIC baseline")
-    assert "Exact height: subjects scored 3 of 3; QC failures 0" in md and "Typed height: subjects scored 3 of 3" in md
+    assert "Exact height: subjects scored 3 of 3 (coverage 100.0%); QC failures 0" in md and "Typed height: subjects scored 3 of 3" in md
     assert "## Per measure, exact against typed height" in md and "## Summary (medians" in md
     for name in ALL_NAMES:
         assert f"| {name} |" in md
+
+
+def test_a_refused_subject_is_listed_with_the_estimators_reason_and_the_coverage_drops(tmp_path):
+    from types import SimpleNamespace
+
+    write_subject(tmp_path, "a")
+    write_subject(tmp_path, "b")
+    subjects = load_dataset(tmp_path)
+
+    class Refuses:
+        method = "anny_fit_v1"
+        last_fit = SimpleNamespace(refused="arms_out_of_range")
+
+        def _measure(self, images, msg):
+            return {"status": "failed_qc", "poses": {"front": "failed", "side": "failed"}, "qc": {"code": "not_measurable", "pose": "front"}}
+
+    run = harness.run_subjects(Refuses(), subjects)
+    assert run.qc_failures == [("a", "front", "not_measurable"), ("b", "front", "not_measurable")]
+    assert run.refusals == {"a": "arms_out_of_range", "b": "arms_out_of_range"}
+    md = harness.report([run], "anny_fit_v1", "qc-test", "benchmark")
+    assert "subjects scored 0 of 2 (coverage 0.0%)" in md
+    assert "Refused by the estimator: a (arms_out_of_range), b (arms_out_of_range)" in md
 
 
 def test_main_writes_the_tables_and_every_csv(tmp_path, capsys):

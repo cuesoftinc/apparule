@@ -6,8 +6,9 @@ Each TRAIN.npz is `python -m anny_fit.dataset` on a training set (benchmark.synt
 uses), PHOTOS_DIR the folder it came from. Every training capture is shown at its exact stature and at two typed heights (the stature off by up
 to 2 cm, rounded to a cm or an inch), so the lengths do not lean on an exact stature. A tenth of the captures is held out: scored with typed
 heights, it picks per measure whether the direct prediction, the tape on the refined body or their mean is used, and it sets the two refusal
-limits (the ensemble agreement a capture must reach, and the residual the posed body may leave). The benchmark sets (v1, the held-out set and the
-arm sets) are never read here.
+limits (the ensemble agreement a capture must reach, and the residual the posed body may leave); the envelope (anny_fit/envelope.py: the
+trained arm angles and each view's distance from the training views) is fitted on the training part and its limits set on the held-out part.
+The benchmark sets (v1, the held-out set and the arm sets) are never read here.
 """
 
 import argparse
@@ -22,6 +23,7 @@ import numpy as np
 from anny_fit import METHOD
 from anny_fit import evaluate as ev
 from anny_fit.dataset import FITTED, SEXES, Arrays
+from anny_fit.envelope import Envelope
 from anny_fit.estimate import capture_agreement
 from anny_fit.regress import train_mlp
 from benchmark.fields import ALL_NAMES, TEMPLATES, target_cm
@@ -68,6 +70,21 @@ def choose_sources(direct: np.ndarray, mesh: np.ndarray, truth: np.ndarray) -> t
 def agreements(spread: np.ndarray, sexes: np.ndarray) -> np.ndarray:
     """Each capture's ensemble agreement over its sex's template (estimate.capture_agreement)."""
     return np.array([capture_agreement(dict(zip(ALL_NAMES, row, strict=True)), TEMPLATES[SEXES[int(s)]]) for row, s in zip(spread, sexes, strict=True)])
+
+
+def mismatched(arrays: Arrays, seed: int) -> Arrays:
+    """The same captures with the side view of another capture of the same sex: two photos that cannot be one person, the case the
+    ensemble agreement has to catch when a photo is not of the same body."""
+    from dataclasses import replace
+
+    from anny_fit.features import VIEW_DIM
+
+    rng = np.random.default_rng(seed)
+    raw = arrays.raw.copy()
+    for i in range(len(arrays)):
+        others = np.flatnonzero((arrays.sex == arrays.sex[i]) & (np.arange(len(arrays)) != i))
+        raw[i, VIEW_DIM:] = arrays.raw[rng.choice(others), VIEW_DIM:]
+    return replace(arrays, raw=raw)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -123,13 +140,24 @@ def main(argv: list[str] | None = None) -> int:
     ceiling = float(np.nanpercentile(residual, RESIDUAL_PERCENTILE))
     print(f"ensemble agreement on held-out captures: min {agree.min():.3f}, floor (1st percentile) {floor:.3f}; residual ceiling {ceiling:.4f}", file=sys.stderr)
 
+    agree_mismatched = agreements(ev.predict(net, mismatched(val, args.seed + 2), val_heights).spread, val.sex)
+    caught = float((agree_mismatched < floor).mean())
+    print(f"held-out captures refused by the floor: {float((agree < floor).mean()):.3f}; with another capture's side view: {caught:.3f}", file=sys.stderr)
+
+    envelope = Envelope.fit(train.raw, val.raw, arm_raw=arrays.raw)
+    outside = sum(envelope.check(row) is not None for row in val.raw)
+    shown = f"arm angles {envelope.limits['arm_deg']}, views {envelope.limits['front']} {envelope.limits['side']}"
+    print(f"envelope: {shown}; refuses {outside} of {len(val)} held-out captures", file=sys.stderr)
+
     args.out.mkdir(parents=True, exist_ok=True)
     net.save(args.out / "net.npz")
+    envelope.save(args.out / "envelope.npz")
     meta = {
         "method": METHOD,
         "label": "SYNTHETIC: trained on Anny captures only",
         "outputs": [*ALL_NAMES, *FITTED],
         "source": sources,
+        "envelope": {**envelope.limits, "heldout_refused": outside},
         "confidence_floor": round(floor, 4),
         "residual_ceiling": round(ceiling, 5),
         "refusal_limits": {
@@ -137,6 +165,8 @@ def main(argv: list[str] | None = None) -> int:
             "residual_percentile": RESIDUAL_PERCENTILE,
             "heldout_agreement_min": round(float(agree.min()), 4),
             "heldout_agreement_median": round(float(np.median(agree)), 4),
+            "heldout_refused_by_floor": round(float((agree < floor).mean()), 4),
+            "mismatched_pairs_refused_by_floor": round(caught, 4),
         },
         "heldout_mae_cm": {
             n: {

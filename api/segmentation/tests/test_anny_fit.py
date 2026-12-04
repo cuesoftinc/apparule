@@ -12,29 +12,41 @@ import pytest
 from anny_fit import METHOD
 from anny_fit import features as F
 from anny_fit.dataset import FITTED
+from anny_fit.envelope import ARMS_OUT_OF_RANGE, UNFAMILIAR_VIEW, Envelope, arm_angles, view_of
 from anny_fit.estimate import LOW_CONFIDENCE, AnnyFit, ModelMissing, capture_agreement, reliability
-from anny_fit.pipeline import AnnyFitPipeline, sex_of
+from anny_fit.pipeline import NOT_MEASURABLE, AnnyFitPipeline, sex_of
 from anny_fit.regress import MLPEnsemble
 from benchmark.fields import ALL_NAMES, MEN, TEMPLATES, WOMEN
 from estimators import METHODS, build_pipeline
 from pipeline import CapturePipeline
 from pose.detector import Detection
-from tests.conftest import FakeAnalyzer, example, person
+from tests.conftest import FakeAnalyzer, H, W, example, person
 from tests.test_pipeline import _ready
 
 OUTPUTS = [*ALL_NAMES, *FITTED]
 STUB_VALUE = {n: 40.0 + i for i, n in enumerate(ALL_NAMES)}
 
 
-def stub_model(folder, source=None, spread=0.0, limits=True) -> AnnyFit:
+def stub_envelope(arm_deg=None) -> Envelope:
+    """An envelope fitted on 60 jittered copies of the example capture, whose arms are inside `arm_deg` (default 0 to 90 degrees)."""
+    base = np.tile(raw_of(), (60, 1)) + np.random.default_rng(0).normal(0.0, 0.003, (60, 2 * F.VIEW_DIM))
+    envelope = Envelope.fit(base[:40], base[40:])
+    envelope.limits["arm_deg"] = list(arm_deg or (0.0, 90.0))
+    return envelope
+
+
+def stub_model(folder, source=None, spread=0.0, limits=True, envelope=True, arm_deg=None) -> AnnyFit:
     """A trained-model folder whose network ignores its input and returns STUB_VALUE (and mid-range shape parameters); its two members
-    differ by `spread` cm on every measure."""
+    differ by `spread` cm on every measure. Its envelope accepts the example capture."""
     inputs = F.FEATURE_DIM + 1
     y_mean = np.array([*(STUB_VALUE[n] for n in ALL_NAMES), 0.95, 0.5, 0.5, 1.0, 0.5, 0.5, 0.5, 0.33, 0.33])
     members = [[(np.zeros((inputs, len(OUTPUTS))), np.full(len(OUTPUTS), sign * spread))] for sign in (-1, 1)]
     net = MLPEnsemble(np.zeros(inputs), np.ones(inputs), y_mean, np.ones(len(OUTPUTS)), members)
     net.save(folder / "net.npz")
-    meta = {"outputs": OUTPUTS, "source": source or {}, **({"confidence_floor": 0.5, "residual_ceiling": 3.0} if limits else {})}
+    env = stub_envelope(arm_deg)
+    if envelope:
+        env.save(folder / "envelope.npz")
+    meta = {"outputs": OUTPUTS, "source": source or {}, **({"confidence_floor": 0.5, "residual_ceiling": 3.0, "envelope": env.limits} if limits else {})}
     (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     return AnnyFit(folder)
 
@@ -151,6 +163,48 @@ def test_a_model_without_its_refusal_limits_is_not_loaded(tmp_path):
         stub_model(tmp_path, limits=False)
 
 
+def test_a_model_without_its_envelope_is_not_loaded(tmp_path):
+    with pytest.raises(ModelMissing, match="envelope.npz"):
+        stub_model(tmp_path, envelope=False)
+
+
+def test_arm_angles_are_read_from_the_shoulder_and_wrist_landmarks():
+    front = view_of(raw_of(), 0)
+    left, right = arm_angles(front)[0]
+    # the example capture's wrists hang 0.09 of the width to the side of the shoulders and 0.28 of the height down
+    assert left == pytest.approx(np.degrees(np.arctan2(0.09 * W, 0.28 * H)), abs=0.5) and right == pytest.approx(left, abs=0.5)
+    out = view_of(raw_of(front=person("front", **{"15": (0.80, 0.25), "16": (0.20, 0.25)})), 0)
+    assert arm_angles(out)[0] == pytest.approx([90.0, 90.0], abs=0.5)  # a T pose is 90 degrees whatever the camera
+
+
+def test_the_envelope_answers_the_same_after_a_save_and_a_load(tmp_path):
+    rng = np.random.default_rng(3)
+    base = raw_of() + rng.normal(0.0, 0.003, (200, 2 * F.VIEW_DIM))
+    env = Envelope.fit(base[:150], base[150:], arm_raw=base)
+    assert env.limits["novelty_percentile"] == 99.9 and set(env.limits) >= {"front", "side", "arm_deg", "arm_percentiles"}
+    env.save(tmp_path / "e.npz")
+    again = Envelope.load(tmp_path / "e.npz", env.limits)
+    far = raw_of() + 0.3
+    assert again.check(far) == env.check(far) is not None
+    assert [again.check(row) for row in base] == [env.check(row) for row in base]
+
+
+def test_arms_outside_the_trained_angles_are_refused_whatever_the_other_view_shows(tmp_path):
+    t_pose = raw_of(front=person("front", **{"15": (0.80, 0.25), "16": (0.20, 0.25)}))
+    fit = stub_model(tmp_path, arm_deg=(5.0, 40.0))
+    assert fit.fit(raw_of(), 170.0, "women").refused is None  # the example's arms hang near 11 degrees
+    assert fit.fit(t_pose, 170.0, "women").refused == ARMS_OUT_OF_RANGE
+    assert stub_model(tmp_path, arm_deg=(15.0, 40.0)).fit(raw_of(), 170.0, "women").refused == ARMS_OUT_OF_RANGE  # too close to the body
+
+
+def test_a_view_unlike_the_training_views_is_refused_by_that_view_alone(fit):
+    assert fit.fit(raw_of(), 170.0, "women").refused is None
+    for view in (0, 1):
+        raw = raw_of()
+        raw[view * F.VIEW_DIM + 70 : view * F.VIEW_DIM + 200] += 0.4  # edges far from every training capture; the arms and the other view are untouched
+        assert fit.fit(raw, 170.0, "women").refused == UNFAMILIAR_VIEW
+
+
 def test_agreement_is_the_median_reliability_over_the_templates_measures():
     names = ("waist", "hip", "thigh")
     assert capture_agreement({n: 0.0 for n in names}, names) == 1.0
@@ -194,7 +248,8 @@ async def test_the_learned_pipeline_measures_the_template_through_the_same_qc(st
 async def test_the_pipeline_fails_a_refused_capture_closed_with_the_retake_code(store, tmp_path):
     pipe = AnnyFitPipeline(store, FakeAnalyzer(person("front"), person("side")), fit=stub_model(tmp_path, spread=20.0), mesh=False)
     result = await pipe.run(_ready(store))
-    assert result["status"] == "failed_qc" and result["qc"] == {"code": "no_body", "pose": "front"}
+    assert result["status"] == "failed_qc" and result["qc"] == {"code": NOT_MEASURABLE, "pose": "front"} == {"code": "not_measurable", "pose": "front"}
+    assert result["poses"] == {"front": "failed", "side": "failed"}  # either photo can be retaken
     assert "measurements" not in result and pipe.last_fit.refused == LOW_CONFIDENCE
 
 

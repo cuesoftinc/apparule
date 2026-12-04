@@ -24,7 +24,8 @@ POSES = ("front", "side")
 
 
 class Refusal(Exception):
-    """An estimator that will not answer for a capture it cannot read: the capture fails QC on `code` and `pose`, and `reason` is for the log."""
+    """An estimator that will not answer for a capture it cannot read: the capture fails QC on `code`, `pose` is "front", "side" or "both"
+    (both photos are then failed, so either can be retaken), and `reason` is for the log."""
 
     def __init__(self, code: str, pose: str, reason: str):
         super().__init__(reason)
@@ -114,7 +115,9 @@ class CapturePipeline:
             estimator = self._estimator(views, msg)
         except Refusal as e:
             log.warning("capture refused", extra={"step": "estimate", "reason": e.reason, "method": self.method})
-            return {"status": "failed_qc", "poses": verdicts, "qc": {"code": e.code, "pose": e.pose}}
+            failed = POSES if e.pose == "both" else (e.pose,)
+            verdicts = {p: "failed" if p in failed else v for p, v in verdicts.items()}
+            return {"status": "failed_qc", "poses": verdicts, "qc": {"code": e.code, "pose": failed[0]}}
         measurements = []
         for spec in msg["measures"]:
             name = spec["name"]
