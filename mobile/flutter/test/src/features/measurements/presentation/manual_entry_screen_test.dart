@@ -78,10 +78,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(VaultScreen), findsOneWidget);
-    // The shoulder card re-derives to the just-saved manual value.
-    expect(find.text('Measured today'), findsOneWidget);
+    // The shoulder row re-derives to the just-saved manual value, and the
+    // History sheet lists the manual session first.
+    expect(find.text('Measured Today'), findsOneWidget);
     expect(find.text('21.0 in'), findsOneWidget);
-    expect(find.text('Manual'), findsWidgets);
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Manual entry'), findsWidgets);
   });
 
   testWidgets('out-of-range values prompt a double-check, never a block', (

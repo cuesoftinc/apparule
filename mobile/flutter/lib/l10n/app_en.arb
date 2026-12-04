@@ -496,7 +496,7 @@
   "vaultHeading": "Your Measurements",
   "vaultHistory": "History",
   "vaultEyebrowToday": "Measured Today",
-  "vaultEyebrowDays": "Measured {days} Days Ago",
+  "vaultEyebrowDays": "{days, plural, =1{Measured 1 Day Ago} other{Measured {days} Days Ago}}",
   "@vaultEyebrowDays": {
     "placeholders": {
       "days": {
@@ -504,7 +504,7 @@
       }
     }
   },
-  "vaultReadoutDetail": "Last measured {days} days ago · {count} measurements",
+  "vaultReadoutDetail": "{days, plural, =1{Last measured 1 day ago} other{Last measured {days} days ago}} · {count} measurements",
   "@vaultReadoutDetail": {
     "placeholders": {
       "days": {

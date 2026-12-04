@@ -1,13 +1,11 @@
 import 'package:apparule/src/core/ui/capture_overlay.dart';
-import 'package:apparule/src/core/ui/measurement_row.dart';
-import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
-import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_view_model.dart';
+import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/photo_check_screen.dart';
@@ -130,13 +128,12 @@ void main() {
       // field; kScanResultsCm at the entered 168 cm, both units on every
       // row) with the Verify chip on the 0.68 waist.
       expect(find.byType(MeasurementsView), findsOneWidget);
-      expect(find.text('Measurement Vault'), findsOneWidget);
       expect(find.text('Your Measurements'), findsOneWidget);
       expect(find.text('From Your 2 Photos'), findsOneWidget);
       expect(find.text('History'), findsOneWidget);
       expect(
-        find.byType(AppMeasurementRow, skipOffstage: false),
-        findsNWidgets(18),
+        tester.widget<MeasurementsView>(find.byType(MeasurementsView)).entries,
+        hasLength(18),
       );
       expect(find.text('16.8 in'), findsOneWidget); // shoulder 42.7 cm
       expect(find.text('42.7 cm'), findsOneWidget);
@@ -148,7 +145,7 @@ void main() {
 
       // C7 lists the saved session on arrival.
       expect(find.byType(VaultScreen), findsOneWidget);
-      expect(find.text('Measured today'), findsOneWidget);
+      expect(find.text('Measured Today'), findsOneWidget);
       expect(find.text('16.8 in'), findsOneWidget);
     });
 

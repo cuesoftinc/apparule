@@ -26,11 +26,17 @@ Future<void> showMeasurementEditSheet(
   required String name,
   required double valueCm,
   required Future<void> Function(double valueCm) onSave,
+  List<double> history = const <double>[],
 }) {
   return Sheet.show<void>(
     context,
     title: context.l10n.resultsEdit(humanizeMeasureName(name)),
-    child: _EditBody(name: name, valueCm: valueCm, onSave: onSave),
+    child: _EditBody(
+      name: name,
+      valueCm: valueCm,
+      onSave: onSave,
+      history: history,
+    ),
   );
 }
 
@@ -39,11 +45,13 @@ class _EditBody extends StatefulWidget {
     required this.name,
     required this.valueCm,
     required this.onSave,
+    required this.history,
   });
 
   final String name;
   final double valueCm;
   final Future<void> Function(double valueCm) onSave;
+  final List<double> history;
 
   @override
   State<_EditBody> createState() => _EditBodyState();
@@ -83,6 +91,7 @@ class _EditBodyState extends State<_EditBody> {
             valueCm: _valueCm,
             min: range.min,
             max: range.max,
+            history: widget.history,
             unit: _unit,
             onChanged: (value) => setState(() => _valueCm = value),
             onUnitChanged: (unit) => setState(() => _unit = unit),
