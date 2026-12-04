@@ -6,6 +6,28 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Marketing site — home page", () => {
+  test("fashion calendar expands and links to organisers safely", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const calendar = page.locator("#fashion-weeks");
+    await calendar.scrollIntoViewIfNeeded();
+    const rows = calendar.getByTestId("calendar-event");
+    const before = await rows.count();
+    await calendar.getByRole("button", { name: "Show All Events" }).click();
+    await expect(
+      calendar.getByRole("button", { name: "Show Fewer Events" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(await rows.count()).toBeGreaterThan(before);
+    const links = calendar.getByRole("link", { name: /Organiser Site/ });
+    const count = await links.count();
+    for (let i = 0; i < count; i++) {
+      await expect(links.nth(i)).toHaveAttribute("target", "_blank");
+      await expect(links.nth(i)).toHaveAttribute("rel", /noreferrer/);
+      await expect(links.nth(i)).toHaveAttribute("href", /^https:\/\//);
+    }
+  });
+
   test("all Part A sections render top to bottom", async ({ page }) => {
     await page.goto("/");
 
@@ -48,6 +70,13 @@ test.describe("Marketing site — home page", () => {
         name: "Post outfits, get commissioned, get paid",
       }),
     ).toBeVisible();
+
+    // Fashion Weeks and Runways (C40): featured strip + month calendar
+    await expect(
+      page.getByRole("heading", { name: "Fashion Weeks and Runways" }),
+    ).toBeVisible();
+    expect(await page.getByTestId("featured-event").count()).toBeGreaterThan(0);
+    expect(await page.getByTestId("month-group").count()).toBeGreaterThan(0);
 
     // A7b developers
     await expect(
