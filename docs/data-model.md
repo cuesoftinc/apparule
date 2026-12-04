@@ -315,7 +315,7 @@ is the source of truth).
 
 ## 7. The social set: stories, Reels, messages, live, events, ads (2026-12-04) **[Specified, not built]**
 
-> Ruling C38; defaults D64 to D84 in the handoff rulings. The code has none of
+> Ruling C38; defaults D64 to D86 in the handoff rulings. The code has none of
 > these tables (migrations stop at `0009`). Every table is owned by `api/common`
 > (D3); `api/media` and `api/realtime` own no store (system-design.md §4). Money
 > is an integer in minor units with an ISO 4217 `currency` on every amount

@@ -144,14 +144,14 @@ row is accepted (C18 priority 5). Trust and safety ships inside each phase, neve
 | **9 Live and events** | live lifecycle, playback, chat and hearts, frame moderation, replays, events, RSVPs, fashion weeks | follows 7 and 8 | 6 (`api/media`), 8 (realtime) | a designer of 18 and over goes live from the phone, viewers watch and chat, an unsafe frame cuts the stream, the replay publishes; an event reminds its RSVPs |
 | **10 Ads and the ads manager** | rate card, campaigns, review, targeting, payment, serving, impressions, spend, reports, receipts, Sponsored UI | 10 Promoted posts, after 9 Public launch | L22 (a currency on every amount), Stripe keys for Stripe-only currencies (owner), 7 (story ads) | a designer pays a budget in NGN, USD, GBP or EUR, the ad paces in the feed and stories with its label and caps, the report and the ledger agree, and the unspent remainder refunds |
 
-Not in these phases (decided, D64 to D86): story highlights and an archive, a music library, paid event tickets, an ad auction, ads to anyone under 18, end-to-end encrypted messages.
+Not in these phases (decided, rulings D64 to D86 in the handoff rulings): story highlights and an archive, a music library, paid event tickets, an ad auction, ads to anyone under 18, end-to-end encrypted messages.
 
 New dependencies:
 
 | ID | Dependency | Owner | Blocks |
 | --- | --- | --- | --- |
-| D4 | Google Transcoder API, Live Stream API and a Cloud CDN signed-URL key in `cuesoft-iac` (applied only on the owner's go, C17) | engineering | Phases 6 and 9 in the cloud (compose runs ffmpeg and MediaMTX meanwhile) |
-| D5 | Stripe keys (C37) | the owner | Phase 10 for Stripe-only currencies |
-| D6 | The fashion-weeks research | research | filling `FASHION_WEEK`; nothing else |
-| D7 | An age and parent-consent API behind the existing screen | the auth lane | exact minors rules; until then every account is held to them |
-| D8 | L22, multi-currency prices | commerce lane | the money fields of Phase 10 |
+| R2 | Google Transcoder API, Live Stream API and a Cloud CDN signed-URL key in `cuesoft-iac` (applied only on the owner's go, C17) | engineering | Phases 6 and 9 in the cloud (compose runs ffmpeg and MediaMTX meanwhile) |
+| R3 | Stripe keys (C37) | the owner | Phase 10 for Stripe-only currencies |
+| R4 | The fashion-weeks research | research | filling `FASHION_WEEK`; nothing else |
+| R5 | An age and parent-consent API behind the existing screen | the auth lane | exact minors rules; until then every account is held to them |
+| R6 | L22, multi-currency prices | commerce lane | the money fields of Phase 10 |

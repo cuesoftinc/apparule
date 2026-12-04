@@ -193,7 +193,7 @@ pipeline draft's Postgres staging table.
 
 ### 4.1 The social set: stories, Reels, messages, live, ads **[Specified 2026-12-04, not built]**
 
-Ruling C38 and defaults D64 to D84 add the rest of a social app. The design reuses the services above and adds two,
+Ruling C38 and defaults D64 to D86 add the rest of a social app. The design reuses the services above and adds two,
 because two concerns have no owner yet. Nothing here is built; the code has no table, route or screen for any of it.
 
 | Concern | Lives in | Why there |
