@@ -60,6 +60,13 @@ def test_arms_are_posed_as_mirror_images(body):
         assert np.abs(np.array([left[0] + right[0], left[1] - right[1], left[2] - right[2]])).max() < 0.3
 
 
+def test_arm_rotations_are_small_and_the_same_on_both_sides(body):
+    p = body.pose
+    for bone in ("upperarm01", "lowerarm01"):
+        left, right = np.linalg.norm(p[f"{bone}.L"]), np.linalg.norm(p[f"{bone}.R"])
+        assert max(left, right) < 1.2 and abs(left - right) < 0.05
+
+
 def test_measures_are_plausible(body):
     m = measure_body(body)
     assert set(WOMEN if body.sex == "female" else MEN) == set(m)
@@ -94,6 +101,21 @@ def test_kaftan_covers_the_shoulders_and_armholes(body, outfit):
     assert region.sum() > 1000 and len(bare) == 0
     shoulders = (body.groups == TORSO) | (body.groups == ARM)
     assert shoulders[region].all()
+
+
+def test_the_kaftan_trunk_has_no_faces_turned_into_the_body(body, outfit):
+    if body.sex != "male":
+        pytest.skip("kaftan is a men's garment")
+    kaftan = next(g for g in outfit.garments if g.draft.kind == "kaftan")
+    v, f = kaftan.mesh.vertices, kaftan.mesh.faces
+    fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
+    c = v[f].mean(1)
+    axis = body.vertices[:, :2].mean(0)
+    radial = np.concatenate([c[:, :2] - axis, np.zeros((len(c), 1))], 1)
+    radial /= np.linalg.norm(radial, axis=1, keepdims=True) + 1e-9
+    trunk = (c[:, 2] > body.floor_z + 0.45 * body.height) & (c[:, 2] < body.floor_z + 0.62 * body.height) & (np.abs(c[:, 0] - axis[0]) < 10.0)
+    assert trunk.sum() > 500 and ((fn * radial).sum(1)[trunk] < -0.3).sum() == 0
 
 
 def test_kaftan_hem_is_mid_calf(body, outfit):

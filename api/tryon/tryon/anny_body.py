@@ -13,6 +13,7 @@ from .body import ARM, FOOT, HAND, HEAD, LEG, TORSO, Body
 
 POSE_TOLERANCE = 0.002  # m; the elbow and the wrist must land this close to where the pose puts them
 POSE_STARTS = 0.6  # rad; spread of the restart rotations when the rest pose is not near enough
+POSE_LIMIT = 1.2  # rad; the arms start from the rest pose, so a larger turn is a flipped solution
 POSE_PULL = 2e-4  # m per rad pulling the arm rotations towards the rest pose
 
 PHENOTYPES = ("gender", "age", "muscle", "weight", "height", "proportions")
@@ -59,8 +60,10 @@ def _fit_rotation(resid, label: str):
     starts = [np.zeros(3)] + sorted((np.array(c) * POSE_STARTS for c in itertools.product((-1.0, 0.0, 1.0), repeat=3) if any(c)), key=np.linalg.norm)
     best_err, best_x = np.inf, np.zeros(3)
     for x0 in starts:
-        sol = least_squares(lambda x: np.concatenate([resid(x), POSE_PULL * x]), x0, diff_step=1e-2, max_nfev=100, xtol=1e-12, ftol=1e-12, gtol=1e-12)
-        err = float(np.abs(resid(sol.x)).max())
+        sol = least_squares(
+            lambda x: np.concatenate([resid(x), POSE_PULL * x]), x0, diff_step=1e-2, bounds=(-POSE_LIMIT, POSE_LIMIT), max_nfev=100, xtol=1e-12, ftol=1e-12, gtol=1e-12
+        )
+        err = float(np.abs(resid(sol.x)).max()) if np.linalg.norm(sol.x) <= POSE_LIMIT else np.inf
         if err < best_err:
             best_err, best_x = err, sol.x
         if err < POSE_TOLERANCE / 4:
@@ -70,15 +73,27 @@ def _fit_rotation(resid, label: str):
     return best_x
 
 
-def build_anny_body(name: str, sex: str, params: dict[str, float], arm_angle_deg: float = 28.0) -> Body:
-    """Pose arms straight at `arm_angle_deg` from vertical and return the body in cm."""
+def build_anny_body(name: str, sex: str, params: dict[str, float], arm_angle_deg: float = 28.0, look: dict | None = None) -> Body:
+    """Pose arms straight at `arm_angle_deg` from vertical and return the body in cm.
+
+    `look` gives the body a person's face and morphology, the model the 3D body exporter uses:
+    {"phenotype": extra phenotype values (race weights), "local_changes_kwargs": face, "facial_actions": expression}.
+    Without it the body is the neutral, faceless one the measurements and fit tests run on.
+    """
     import torch
     from anny import Anny
 
-    model = Anny(topology="anny", phenotypes="default", local_changes="none").to(dtype=torch.float32)
+    if look is None:
+        model = Anny(topology="anny", phenotypes="default", local_changes="none").to(dtype=torch.float32)
+        extra: dict[str, dict[str, float]] = {}
+    else:
+        model = Anny(topology="anny", phenotypes="all", local_changes="default", facial_actions="all").to(dtype=torch.float32)
+        extra = {"local_changes_kwargs": dict(look.get("local_changes_kwargs", {})), "facial_actions": dict(look.get("facial_actions", {}))}
     labels = model.bone_labels
     idx = {k: labels.index(k) for k in labels}
     pheno = {k: float(params.get(k, 0.5)) for k in PHENOTYPES}
+    if look is not None:
+        pheno.update({"cupsize": 0.5, "firmness": 0.5, **look.get("phenotype", {})})
 
     def forward(arm_rot: dict[str, np.ndarray]):
         pose = torch.eye(4)[None, None].repeat(1, model.bone_count, 1, 1)
@@ -87,7 +102,7 @@ def build_anny_body(name: str, sex: str, params: dict[str, float], arm_angle_deg
             if ang > 1e-9:
                 pose[0, idx[bone], :3, :3] = torch.tensor(_rot(vec, ang), dtype=torch.float32)
         with torch.no_grad():
-            return model(pose_parameters=pose, phenotype_kwargs=pheno)
+            return model(pose_parameters=pose, phenotype_kwargs=pheno, **extra)
 
     def head(out, bone):
         return out["bone_poses"][0, idx[bone], :3, 3].numpy().astype(float)
@@ -117,7 +132,7 @@ def build_anny_body(name: str, sex: str, params: dict[str, float], arm_angle_deg
     dominant = model.vertex_bone_indices[np.arange(v.shape[0]), model.vertex_bone_weights.argmax(1)]
     groups = np.array([_group_of(labels[int(b)]) for b in dominant.numpy()])
     joints = {j: head(out, j) * 100.0 for j in _JOINTS}
-    return Body(name, v, model.faces.numpy().astype(np.int64), groups, joints, pheno, sex)
+    return Body(name, v, model.faces.numpy().astype(np.int64), groups, joints, pheno, sex, {b: r.copy() for b, r in rots.items()})
 
 
 # Three adult bodies per sex, deliberately different in height and build.
