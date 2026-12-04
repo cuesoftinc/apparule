@@ -49,18 +49,20 @@ describe("MarketingFooter (§8.2b marketing, parity canon 2026-07-19)", () => {
       "href",
       "https://status.cuesoft.io",
     );
-    // verbatim: © Cuesoft Inc. 2026. Apparule. CueLABS™ Division. MIT License.
+    // verbatim: © Cuesoft Inc. 2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.
     expect(screen.getByRole("link", { name: "Cuesoft Inc." })).toHaveAttribute(
       "href",
       "https://cuesoft.io",
     );
     expect(
-      screen.getByRole("link", { name: "CueLABS™ Division" }),
-    ).toHaveAttribute("href", "https://cuelabs.cuesoft.io");
-    expect(screen.getByRole("link", { name: "MIT License" })).toHaveAttribute(
-      "href",
-      "https://github.com/cuesoftinc/apparule/blob/main/LICENSE",
-    );
+      screen.getByText(
+        /© Cuesoft Inc\. 2026\. Apparule™ is a Product of Cuesoft Inc\. All Rights Reserved\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "MIT License" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/CueLABS™ Division/)).not.toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /Security policy/ }),
     ).toHaveAttribute(
@@ -84,7 +86,7 @@ describe("MarketingFooter (§8.2b marketing, parity canon 2026-07-19)", () => {
     );
     expect(cluster).toContainElement(screen.getByLabelText("Language"));
     expect(cluster).not.toContainElement(
-      screen.getByRole("link", { name: "MIT License" }),
+      screen.getByRole("link", { name: "Cuesoft Inc." }),
     );
   });
 });

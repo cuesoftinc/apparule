@@ -107,8 +107,8 @@ export function MarketingFooter({
           (Security affordance 328:8010 sits with the language selector).
           flex-wrap keeps the cluster flowing under the © line at 390. */}
       <div className="mx-auto mt-10 flex max-w-[1080px] flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border pt-6 text-caption text-text-2">
-        {/* Verbatim legal line (parity canon): © Cuesoft Inc. 2026.
-            Apparule. CueLABS™ Division. MIT License. */}
+        {/* Verbatim legal line (ruling C39): © Cuesoft Inc. 2026. Apparule™ is
+            a Product of Cuesoft Inc. All Rights Reserved. */}
         <span>
           ©{" "}
           <a
@@ -119,25 +119,7 @@ export function MarketingFooter({
           >
             Cuesoft Inc.
           </a>{" "}
-          2026. Apparule.{" "}
-          <a
-            href="https://cuelabs.cuesoft.io"
-            target="_blank"
-            rel="noreferrer"
-            className="hover:text-text"
-          >
-            CueLABS™ Division
-          </a>
-          .{" "}
-          <a
-            href="https://github.com/cuesoftinc/apparule/blob/main/LICENSE"
-            target="_blank"
-            rel="noreferrer"
-            className="hover:text-text"
-          >
-            MIT License
-          </a>
-          .
+          2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.
         </span>
         <div
           data-testid="legal-bar-utilities"

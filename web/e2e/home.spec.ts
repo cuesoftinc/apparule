@@ -396,10 +396,6 @@ test.describe("nav/footer parity canon", () => {
       ["Terms", "https://terms.cuesoft.io"],
       ["Status", "https://status.cuesoft.io"],
       ["Cuesoft Inc.", "https://cuesoft.io"],
-      [
-        "MIT License",
-        "https://github.com/cuesoftinc/apparule/blob/main/LICENSE",
-      ],
     ];
     for (const [name, href] of canon) {
       await expect(
@@ -414,11 +410,13 @@ test.describe("nav/footer parity canon", () => {
       "https://github.com/cuesoftinc/apparule/blob/main/SECURITY.md",
     );
     await expect(
-      footer.getByText(/© Cuesoft Inc\. 2026\. Apparule\. CueLABS™ Division\./),
+      footer.getByText(
+        /© Cuesoft Inc\. 2026\. Apparule™ is a Product of Cuesoft Inc\. All Rights Reserved\./,
+      ),
     ).toBeVisible();
-    await expect(
-      footer.getByRole("link", { name: "CueLABS™ Division" }),
-    ).toHaveAttribute("href", "https://cuelabs.cuesoft.io");
+    await expect(footer.getByRole("link", { name: "MIT License" })).toHaveCount(
+      0,
+    );
     await expect(footer.getByLabel("Language")).toBeVisible();
     await expect(footer.getByText("Contributing")).toHaveCount(0);
     await expect(footer.getByText("Good first issues")).toHaveCount(0);

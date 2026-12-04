@@ -47,25 +47,7 @@ export default function ApiReferencePage() {
             >
               Cuesoft Inc.
             </a>{" "}
-            2026. Apparule.{" "}
-            <a
-              href="https://cuelabs.cuesoft.io"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-text"
-            >
-              CueLABS™ Division
-            </a>
-            .{" "}
-            <a
-              href="https://github.com/cuesoftinc/apparule/blob/main/LICENSE"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-text"
-            >
-              MIT License
-            </a>
-            .
+            2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.
           </span>
         </div>
       </footer>
