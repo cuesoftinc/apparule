@@ -105,6 +105,21 @@
 - Story-ring gradient reserved for: designers with new outfits, and the
   user's own "measurement freshness" ring (see §4.6). **[Proposed]**
 
+### Platform direction: iOS glass, Android Material 3 **[Specified 2026-12-04, ruling C42, not built]**
+
+Each platform stays native (C42) and the social screens (C41) are drawn in each platform's own idiom, in Figma file A and in the Flutter app. Native means how the platform behaves and the materials it uses, never a stock look.
+
+| Part | iOS (Liquid Glass) | Android (Material 3 Expressive) |
+| --- | --- | --- |
+| Bottom bar (C43) | a floating glass pill about 358 x 58 pt, translucent and blurred over the content, inset from the sides and the bottom edge | the Expressive navigation bar, 64 dp tall, 56 x 32 dp indicator, gesture inset below, content stops above it |
+| Sheets and menus | glass surfaces at the medium detent, grabber, pull-down menus, action sheets with Cancel | modal bottom sheet with a drag handle, anchored menus |
+| Top bars | transparent over content, a circular glass back button, inline large titles | a back arrow in the centred top app bar that collapses on scroll |
+| Feedback and search | banner or bar toasts, system share | snackbar, Material 3 search view |
+| Wide screens (744 pt and up) | a glass left rail | the Material 3 navigation rail from 600 dp |
+
+Apparule keeps its own identity on both, so it never reads as a default iOS, Material 3, Instagram or TikTok app: its soft palette (Figma's variables, nothing darkened), type, shapes, iconography, motion and fashion parts (the Fits You badge, price, Made to Measure) are the same on both platforms; only the materials and platform behaviour differ.
+Every redesigned screen is judged next to the current Instagram and TikTok screens of its kind and must hold up in restraint, spacing, type, motion and polish (C45). Per-surface detail and measurements: the handoff pattern sheet (modern-social-ui.md §2).
+
 ### Shared foundations (ecosystem parity — identical across the three products)
 
 | Foundation       | Value                                                                                                                               |
@@ -187,7 +202,7 @@ Numbered so pages.md can reference them as `MI-n`.
 | ------------------- | ---------------------- | ----------------------------------------------------- |
 | Home (public)       | template stub          | §pages.md Part A                                      |
 | Dashboard (web app) | —                      | §pages.md Part B — same IA as mobile, desktop-adapted |
-| Mobile (Flutter)    | auth + capture screens | §pages.md Part C — the primary social surface         |
+| Mobile (Flutter)    | auth + capture screens | §pages.md Part C — the primary social surface; iOS glass and Android Material 3 per §2 Platform direction |
 
 Component naming is shared across web/Flutter (PostCard ⇄ `post_card.dart`)
 so design tokens and specs translate 1:1. **[Proposed]**
