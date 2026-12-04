@@ -23,6 +23,7 @@ class Body:
     joints: dict[str, np.ndarray]  # posed joint heads, cm
     params: dict[str, float] = field(default_factory=dict)
     sex: str = "female"
+    pose: dict[str, np.ndarray] = field(default_factory=dict)  # axis-angle rotation of each posed arm bone; not saved
 
     @property
     def height(self) -> float:

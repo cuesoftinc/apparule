@@ -24,3 +24,14 @@ def test_an_outfit_says_what_it_was_drafted_from_and_what_it_was_read_on(woman, 
     hip = {z["zone"]: z for z in dress["fit"]}["hip"]
     assert hip["note"] and hip["body_cm"] == o.measures["hip"]
     assert dress["min_clearance_cm"] > 0.0
+
+
+def test_the_kaftan_is_worn_over_the_trousers_not_through_them(man, measures_m, trousers):
+    from tryon.draft import draft_kaftan
+    from tryon.garment import LayeredSurface, build_kaftan, layered
+
+    kaftan = build_kaftan(draft_kaftan(measures_m), man, trousers)
+    under = LayeredSurface(layered(man, trousers))
+    legs = kaftan.mesh.vertices[np.unique(kaftan.mesh.faces)]
+    legs = legs[legs[:, 2] < man.vertices[:, 2].min() + 0.5 * (man.vertices[:, 2].max() - man.vertices[:, 2].min())]
+    assert len(legs) > 500 and under.signed(legs).min() > 0.0

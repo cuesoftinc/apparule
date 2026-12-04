@@ -60,3 +60,15 @@ def test_embedded_images_decode(glb, tmp_path):
         p = tmp_path / "x.img"
         p.write_bytes(blob[v.byteOffset : v.byteOffset + v.byteLength])
         assert Image.open(p).size == (128, 128)
+
+
+def test_garments_only_file_has_no_body_and_floor_at_zero(tmp_path, weave, dress, woman):  # noqa: F811
+    from tryon.export import export_garments_glb
+
+    fab = make_fabric("test_print", ankara_print(size=128), weave, "FabricFake", 2, 1.0, (0.5, 0.6, 0.7), 0.45)
+    out = tmp_path / "clothes.glb"
+    info = export_garments_glb(out, [("dress", dress.mesh, {n: fab for n in dress.mesh.part_names})], woman.floor_z, {"body": "f"})
+    g = GLTF2().load_binary(str(out))
+    assert [m.name for m in g.meshes] == ["dress_dress"] and info["bytes"] == out.stat().st_size
+    acc = g.accessors[g.meshes[0].primitives[0].attributes.POSITION]
+    assert abs(acc.min[1] - (dress.mesh.vertices[:, 2].min() - woman.floor_z) / 100.0) < 1e-4 and json.loads(g.asset.extras["meta"]) == {"body": "f"}

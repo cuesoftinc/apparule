@@ -128,6 +128,26 @@ class _Builder:
         self.g.save_binary(str(path))
 
 
+def _add_garments(b: _Builder, garments: list[tuple[str, GarmentMesh, dict[str, Fabric]]], floor_cm: float = 0.0) -> int:
+    """One mesh per garment part, UVs in fabric tiles; `floor_cm` is subtracted from the height. Returns the triangle count."""
+    n_tri = 0
+    mats: dict[str, int] = {}
+    for gname, mesh, fabrics in garments:
+        nrm = _dir(mesh.normals())
+        pos = to_gltf(mesh.vertices - np.array([0.0, 0.0, floor_cm]))
+        for pi, part in enumerate(mesh.part_names):
+            f = fabrics[part]
+            if f.name not in mats:
+                mats[f.name] = b.fabric_material(f)
+            sel = mesh.face_part == pi
+            faces = mesh.faces[sel]
+            used, inv = np.unique(faces, return_inverse=True)
+            uv = mesh.print_uv[used] / f.tile_cm
+            b.mesh(f"{gname}_{part}", pos[used], nrm[used], uv, inv.reshape(-1, 3), mats[f.name])
+            n_tri += len(faces)
+    return n_tri
+
+
 def export_glb(
     path: Path,
     body: Body,
@@ -138,21 +158,16 @@ def export_glb(
     """Body plus garments. `fabrics` maps a part name to its Fabric. Returns size and counts."""
     b = _Builder()
     b.mesh("body", to_gltf(body.vertices), _dir(body.normals()), None, body.faces, b.skin_material(skin_rgb))
-    n_tri = len(body.faces)
-    mats: dict[str, int] = {}
-    for gname, mesh, fabrics in garments:
-        nrm = _dir(mesh.normals())
-        pos = to_gltf(mesh.vertices)
-        for pi, part in enumerate(mesh.part_names):
-            f = fabrics[part]
-            if f.name not in mats:
-                mats[f.name] = b.fabric_material(f)
-            sel = mesh.face_part == pi
-            faces = mesh.faces[sel]
-            used, inv = np.unique(faces, return_inverse=True)
-            uv = mesh.uv_cm[used] / f.tile_cm
-            b.mesh(f"{gname}_{part}", pos[used], nrm[used], uv, inv.reshape(-1, 3), mats[f.name])
-            n_tri += len(faces)
+    n_tri = len(body.faces) + _add_garments(b, garments)
+    b.g.asset.extras = {"meta": json.dumps(meta or {})}
+    b.save(path)
+    return {"bytes": path.stat().st_size, "triangles": n_tri, "materials": len(b.g.materials)}
+
+
+def export_garments_glb(path: Path, garments: list[tuple[str, GarmentMesh, dict[str, Fabric]]], floor_cm: float = 0.0, meta: dict | None = None) -> dict:
+    """The garments alone, for a scene that brings its own body; `floor_cm` moves the floor to height 0."""
+    b = _Builder()
+    n_tri = _add_garments(b, garments, floor_cm)
     b.g.asset.extras = {"meta": json.dumps(meta or {})}
     b.save(path)
     return {"bytes": path.stat().st_size, "triangles": n_tri, "materials": len(b.g.materials)}
