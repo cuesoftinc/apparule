@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
@@ -8,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/notched.dart';
+import '../../../../helpers/pump_variant.dart';
 
 /// C9 edit profile (canvas 532:2): hydrates from the account, persists
 /// display fields + the optional location, pops back to the profile
@@ -37,9 +39,7 @@ void main() {
   }
 
   testWidgets('hydrates the form and persists edits through the '
-      'repository — no bio field for the non-designer viewer', (
-    tester,
-  ) async {
+      'repository — no bio field for the non-designer viewer', (tester) async {
     final repository = await bootToEdit(tester);
 
     expect(find.byType(EditProfileScreen), findsOneWidget);
@@ -101,5 +101,28 @@ void main() {
     routerOf(tester).go(const EditProfileRoute().location);
     await tester.pumpAndSettle();
     await expectContentClearOfTopInsets(tester);
+  });
+
+  group('Edit profile in every variant', () {
+    for (final variant in kScreenVariants) {
+      testWidgets(variant.name, (tester) async {
+        await tester.pumpVariant(
+          const EditProfileScreen(),
+          variant,
+          profileRepository: ProfileRepositoryFake(now: () => pinned),
+        );
+        final colors = variant.mode == ThemeMode.dark
+            ? AppColors.dark
+            : AppColors.light;
+
+        expect(
+          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+          colors.bgGround,
+        );
+        expect(find.text('Display name'), findsOneWidget);
+        expect(find.text('Save changes'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }
