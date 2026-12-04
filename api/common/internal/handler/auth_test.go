@@ -21,6 +21,7 @@ const testWeb = "https://app.example.com"
 type fakeAuthService struct {
 	handoffErr error
 	revoked    []string
+	epoch      int64 // the account's current session epoch
 	challenge  string
 
 	appleIdentity *auth.AppleIdentity
@@ -78,9 +79,13 @@ func (f *fakeAuthService) RedeemSSOHandoff(context.Context, string, string, stri
 	return "session-token", nil
 }
 
-func (f *fakeAuthService) RevokeSession(_ context.Context, id string) error {
+func (f *fakeAuthService) RevokeSession(_ context.Context, id string, epoch int64) (bool, error) {
+	if epoch != f.epoch {
+		return false, nil
+	}
 	f.revoked = append(f.revoked, id)
-	return nil
+	f.epoch++
+	return true, nil
 }
 
 type fakeGoogle struct{}
@@ -340,6 +345,35 @@ func TestLogout(t *testing.T) {
 	h.Logout(rec, cross)
 	if rec.Code != http.StatusForbidden || len(svc.revoked) != 1 {
 		t.Fatalf("cross-site logout: status = %d revoked = %v", rec.Code, svc.revoked)
+	}
+}
+
+func TestLogoutWithARevokedTokenLeavesTheNewerSessionAlone(t *testing.T) {
+	svc := &fakeAuthService{}
+	h := testAuthHandler(svc)
+	id := uuid.NewString()
+	logout := func(token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		h.Logout(rec, req)
+		return rec
+	}
+	old, _ := auth.IssueToken("secret", time.Hour, id, "a@example.com", 0, time.Now())
+	if rec := logout(old); rec.Code != http.StatusNoContent || len(svc.revoked) != 1 || svc.epoch != 1 {
+		t.Fatalf("first logout: status = %d revoked = %v epoch = %d", rec.Code, svc.revoked, svc.epoch)
+	}
+	newer, _ := auth.IssueToken("secret", time.Hour, id, "a@example.com", 1, time.Now())
+
+	rec := logout(old)
+	if rec.Code != http.StatusNoContent || svc.epoch != 1 || len(svc.revoked) != 1 {
+		t.Fatalf("stale token logout: status = %d revoked = %v epoch = %d, want the newer session kept", rec.Code, svc.revoked, svc.epoch)
+	}
+	if c := cookieNamed(rec, "sess"); c == nil || c.MaxAge >= 0 {
+		t.Fatalf("stale token logout left the session cookie: %+v", c)
+	}
+	if rec := logout(newer); rec.Code != http.StatusNoContent || svc.epoch != 2 {
+		t.Fatalf("newer token logout: status = %d epoch = %d", rec.Code, svc.epoch)
 	}
 }
 

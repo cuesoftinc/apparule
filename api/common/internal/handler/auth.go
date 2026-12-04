@@ -66,7 +66,7 @@ type AuthService interface {
 	DropAppleToken(ctx context.Context, token string)
 	CreateSSOHandoff(ctx context.Context, accountID, challenge string) (bodyCode, cookieCode string, err error)
 	RedeemSSOHandoff(ctx context.Context, code, channel, verifier string) (string, error)
-	RevokeSession(ctx context.Context, accountID string) error
+	RevokeSession(ctx context.Context, accountID string, epoch int64) (bool, error)
 }
 
 // GoogleClient is the Google side of the sign-in.
@@ -381,7 +381,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	if token != "" {
 		claims, err := auth.ParseToken(h.cfg.Auth.JWTSecret, token)
 		if err == nil {
-			if err := h.svc.RevokeSession(r.Context(), claims.Subject); err != nil {
+			if _, err := h.svc.RevokeSession(r.Context(), claims.Subject, claims.SessionEpoch); err != nil {
 				slog.ErrorContext(r.Context(), "logout: revoke session", "error", err)
 				writeError(w, http.StatusServiceUnavailable, "logout_unavailable", "Logout is temporarily unavailable.", nil)
 				return

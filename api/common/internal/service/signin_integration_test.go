@@ -1869,3 +1869,29 @@ func TestEmailCodeRequesterDailyLimit(t *testing.T) {
 		t.Fatalf("a day later the source is still held back: %v", err)
 	}
 }
+
+func TestRevokeSessionIgnoresATokenOfAnEarlierEpoch(t *testing.T) {
+	e := signinSetup(t)
+	ctx := context.Background()
+	accountID, err := e.s.SignInApple(ctx, e.appleIdentity(t, appletest.User{Sub: "rev-1", Email: "rev@example.com"}, "Rev"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, _ := e.s.IssueSession(ctx, accountID)
+	oldClaims, _ := auth.ParseToken("test-jwt-secret", first)
+	if ended, err := e.s.RevokeSession(ctx, accountID, oldClaims.SessionEpoch); err != nil || !ended {
+		t.Fatalf("logout with the current token = %v, %v", ended, err)
+	}
+
+	second, _ := e.s.IssueSession(ctx, accountID)
+	newClaims, _ := auth.ParseToken("test-jwt-secret", second)
+	if ended, err := e.s.RevokeSession(ctx, accountID, oldClaims.SessionEpoch); err != nil || ended {
+		t.Fatalf("logout with the revoked token = %v, %v, want nothing ended", ended, err)
+	}
+	if _, err := e.s.ResolveSession(ctx, newClaims); err != nil {
+		t.Fatalf("the newer session was ended: %v", err)
+	}
+	if _, err := e.s.ResolveSession(ctx, oldClaims); !errors.Is(err, auth.ErrSessionInvalid) {
+		t.Fatalf("the revoked session resolves: %v", err)
+	}
+}
