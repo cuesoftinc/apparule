@@ -92,6 +92,14 @@
   "@signInErrorRateLimited": {
     "description": "API 429 on the emailed-code request or verify."
   },
+  "signInErrorProofRequired": "We couldn't confirm this is the Apparule app. Update the app and try again.",
+  "@signInErrorProofRequired": {
+    "description": "API 403 human_proof_required on the emailed-code request."
+  },
+  "signInErrorProofUnavailable": "We can't check this right now. Try again in a few minutes.",
+  "@signInErrorProofUnavailable": {
+    "description": "API 503 human_proof_unavailable on the emailed-code request."
+  },
   "signInErrorAccountConflict": "This email already belongs to an Apparule account linked to a different Apple ID. Contact support to merge them.",
   "@signInErrorAccountConflict": {
     "description": "API account_conflict on Apple sign-in."

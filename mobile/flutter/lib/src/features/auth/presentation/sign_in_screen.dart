@@ -176,6 +176,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       AuthErrorCode.codeInvalid => l10n.signInErrorCodeInvalid,
       AuthErrorCode.rateLimited => l10n.signInErrorRateLimited,
       AuthErrorCode.invalidEmail => l10n.signInErrorEmailFormat,
+      AuthErrorCode.proofRequired => l10n.signInErrorProofRequired,
+      AuthErrorCode.proofUnavailable => l10n.signInErrorProofUnavailable,
       // canceled never reaches state (silent return); unknown falls back.
       AuthErrorCode.canceled ||
       AuthErrorCode.unknown => l10n.signInErrorGeneric,

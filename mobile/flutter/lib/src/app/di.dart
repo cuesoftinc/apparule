@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
+import 'package:apparule/src/features/auth/data/app_integrity_platform.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -124,12 +125,19 @@ List<Override> fakeRepositoryOverrides({
 
 /// The real auth override (§9): the API's Google SSO handoff in a
 /// browser tab, the session token at rest via the persistence seam and
-/// sent as a Bearer by the shared [apiClientProvider]. No entrypoint
+/// sent as a Bearer by the shared [apiClientProvider]. The emailed-code
+/// request carries the device check ([platformAppIntegrity]: Play
+/// Integrity on Android, App Attest on iPhone); the fake set sends none,
+/// like web's TEST_MODE. No entrypoint
 /// wires it until the flavors' `API_URL` and the API wave land; both
 /// flavors stay on the fake set.
 Override apiAuthRepositoryOverride() => authRepositoryProvider.overrideWith(
-  (ref) => AuthRepositoryApi(
-    dio: ref.watch(apiClientProvider),
-    persistenceService: ref.watch(persistenceServiceProvider),
-  ),
+  (ref) {
+    final dio = ref.watch(apiClientProvider);
+    return AuthRepositoryApi(
+      dio: dio,
+      persistenceService: ref.watch(persistenceServiceProvider),
+      integrity: platformAppIntegrity(dio),
+    );
+  },
 );
