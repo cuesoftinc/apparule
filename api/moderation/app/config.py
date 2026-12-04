@@ -51,8 +51,21 @@ class Settings(BaseSettings):
     # taller than this (the same bound api/uploads re-encodes under).
     image_max_pixels: int = 50_000_000
     max_video_bytes: int = 100 * 1024 * 1024
-    video_max_frames: int = 12
-    video_sample_fps: float = 1.0
+    # A clip is scored at one random time in every 1/video_sample_fps seconds
+    # (at most video_max_frames of them, so every 0.5 s of a 120 s clip) and at
+    # every cut to a picture not yet scored, up to video_max_cuts; more cuts
+    # than that refuse the clip. A cut is a 16 x 16 thumbnail that differs from
+    # the last frame's by video_cut_threshold and from every scored frame's by
+    # video_cut_distinct (mean of 0 to 255). Frames are scored at no more than
+    # video_frame_edge pixels on the long side (the model takes 384), and one
+    # request may score no more than max_request_frames in all.
+    video_max_frames: int = 240
+    video_sample_fps: float = 2.0
+    video_max_cuts: int = 120
+    video_cut_threshold: float = 8.0
+    video_cut_distinct: float = 3.0
+    video_frame_edge: int = 512
+    max_request_frames: int = 480
     video_max_seconds: int = 120
     # A clip is refused before decoding when a frame is over video_max_pixels
     # (width x height), by the decoder when a picture size in the stream is far
@@ -96,6 +109,10 @@ class Settings(BaseSettings):
             raise ValueError("MODEL_THREADS must be positive")
         if self.video_max_frames < 1 or self.video_sample_fps <= 0 or self.classify_concurrency < 1:
             raise ValueError("VIDEO_MAX_FRAMES, VIDEO_SAMPLE_FPS and CLASSIFY_CONCURRENCY must be positive")
+        if self.video_max_cuts < 0 or self.video_cut_threshold <= 0 or self.video_cut_distinct <= 0 or self.video_frame_edge < 64:
+            raise ValueError("VIDEO_MAX_CUTS must not be negative, VIDEO_CUT_THRESHOLD and VIDEO_CUT_DISTINCT must be positive, VIDEO_FRAME_EDGE at least 64")
+        if self.max_request_frames < self.video_max_frames + self.video_max_cuts:
+            raise ValueError("MAX_REQUEST_FRAMES must hold at least one clip: VIDEO_MAX_FRAMES plus VIDEO_MAX_CUTS")
         if self.video_max_pixels < 1 or self.video_max_decoded_pixels < 1 or self.video_decode_seconds <= 0 or self.image_max_pixels < 1:
             raise ValueError("IMAGE_MAX_PIXELS, VIDEO_MAX_PIXELS, VIDEO_MAX_DECODED_PIXELS and VIDEO_DECODE_SECONDS must be positive")
         if self.max_request_bytes < 1 or self.request_deadline_seconds <= 0:
@@ -123,6 +140,11 @@ class Policy:
     image_max_pixels: int
     video_max_frames: int
     video_sample_fps: float
+    video_max_cuts: int
+    video_cut_threshold: float
+    video_cut_distinct: float
+    video_frame_edge: int
+    max_request_frames: int
     video_max_seconds: int
     video_max_pixels: int
     video_max_decoded_pixels: int
@@ -144,6 +166,11 @@ def policy_of(settings: Settings) -> Policy:
         image_max_pixels=settings.image_max_pixels,
         video_max_frames=settings.video_max_frames,
         video_sample_fps=settings.video_sample_fps,
+        video_max_cuts=settings.video_max_cuts,
+        video_cut_threshold=settings.video_cut_threshold,
+        video_cut_distinct=settings.video_cut_distinct,
+        video_frame_edge=settings.video_frame_edge,
+        max_request_frames=settings.max_request_frames,
         video_max_seconds=settings.video_max_seconds,
         video_max_pixels=settings.video_max_pixels,
         video_max_decoded_pixels=settings.video_max_decoded_pixels,

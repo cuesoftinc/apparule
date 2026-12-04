@@ -92,9 +92,9 @@ def test_videos_only_for_video_and_show(gate):
 
 
 def test_video_samples_frames_and_refuses_when_most_are_not_fashion(gate):
-    # 6 s at 1 fps: 4 of 6 sampled frames are not fashion.
+    # 6 s at 2 samples a second: 8 of 12 sampled frames are not fashion.
     verdict = gate.moderate("video", [video(["fashion", "not_fashion", "not_fashion", "not_fashion", "not_fashion", "fashion"])])
-    assert (verdict["outcome"], verdict["items"][0]["frames"]) == ("refused_not_fashion", 6)
+    assert (verdict["outcome"], verdict["items"][0]["frames"]) == ("refused_not_fashion", 12)
     assert "video" in verdict["message"]
 
 
@@ -166,3 +166,34 @@ def test_a_broken_classifier_fails_the_request_never_allows_it(settings, breakag
     with pytest.raises(GateError) as caught:
         Gate(Broken(), policy_of(settings), settings).moderate("post", [image("fashion")])
     assert (caught.value.status, caught.value.code) == (503, "classifier_unavailable")
+
+
+class Slow:
+    version = "slow-1"
+
+    def __init__(self):
+        self.calls = []
+
+    def warm_up(self):
+        return None
+
+    def classify(self, frames):
+        import time
+
+        self.calls.append(len(frames))
+        time.sleep(0.3)
+        return FakeClassifier().classify(frames)
+
+
+def test_scoring_stops_between_chunks_when_the_request_deadline_has_passed():
+    files = [image("fashion")] * 10  # 10 frames: two chunks of at most 8
+    slow = Slow()
+    settings = Settings(request_deadline_seconds=0.2)
+    with pytest.raises(GateError) as caught:
+        Gate(slow, policy_of(settings), settings).moderate("post", files)
+    assert (caught.value.status, caught.value.code) == (503, "busy")
+    assert slow.calls == [8]  # the second chunk was never started
+    roomy = Slow()
+    settings = Settings(request_deadline_seconds=30)
+    assert Gate(roomy, policy_of(settings), settings).moderate("post", files)["outcome"] == "allowed"
+    assert roomy.calls == [8, 2]

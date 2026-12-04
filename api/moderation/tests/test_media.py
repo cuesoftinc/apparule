@@ -23,8 +23,12 @@ from tests.images import claim, frame_chunks, h264_lie, image, mp4_at, pad_mdat,
 def asdict_limits() -> dict:
     return {
         "max_seconds": 120,
-        "max_frames": 12,
-        "sample_fps": 1.0,
+        "max_frames": 240,
+        "sample_fps": 2.0,
+        "max_cuts": 120,
+        "cut_threshold": 8.0,
+        "cut_distinct": 3.0,
+        "frame_edge": 512,
         "max_pixels": 2_073_600,
         "max_decoded_pixels": 6_000_000_000,
         "fps_jitter": 0.2,
@@ -62,7 +66,7 @@ HIDDEN = video(["fashion"] * 5 + ["nudity"] * 5)
 
 def test_a_whole_clip_decodes_and_is_judged():
     verdict = gate_for().moderate("video", [HIDDEN])
-    assert (verdict["outcome"], verdict["items"][0]["frames"]) == ("refused_unsafe", 10)
+    assert (verdict["outcome"], verdict["items"][0]["frames"]) == ("refused_unsafe", 20)
 
 
 # Frame count: known, and exactly what decodes.
@@ -128,13 +132,13 @@ CONSTANT = list(range(0, 3000, 100))  # 30 frames at 10 fps
 
 
 def test_a_constant_rate_mp4_with_timestamps_decodes():
-    assert len(by_time(decode(mp4_at(CONSTANT)))) == 3
+    assert len(by_time(decode(mp4_at(CONSTANT)))) == 6  # 3 s, two samples a second
 
 
 def test_the_length_is_the_span_of_the_timestamps():
     clip = mp4_at(list(range(0, 13_000, 1000)))  # 13 frames, 1 per second: 13 s
     assert refused(clip, video_max_seconds=10).code == "video_too_long"
-    assert len(by_time(decode(clip, video_max_seconds=13))) == 12  # one per second, capped at the frame cap
+    assert len(by_time(decode(clip, video_max_seconds=13))) == 13  # two a second would be 26: never more than there are frames
 
 
 def test_a_variable_frame_rate_is_refused():
@@ -147,7 +151,7 @@ def test_a_variable_frame_rate_is_refused():
 
 def test_a_small_wobble_in_frame_spacing_is_allowed():
     wobble = [0, 100, 205, 300, 395, 500, 604, 700, 795, 900]  # within 20 % of 100 ms
-    assert len(by_time(decode(mp4_at(wobble)))) == 1  # 1 s long: one sample
+    assert len(by_time(decode(mp4_at(wobble)))) == 2  # 1 s long: two samples
     assert refused(mp4_at(wobble), video_fps_jitter=0.01).code == "undecodable_image"
 
 
@@ -169,39 +173,44 @@ def test_more_than_one_stream_is_refused():
 
 # Sampling by time: every slice of the clip, at a random point inside it.
 
-LIMITS = {"sample_fps": 1.0, "max_frames": 12}
+LIMITS = {"sample_fps": 2.0, "max_frames": 240}
 
 
 def test_each_slice_of_the_clip_gets_one_time_inside_it():
-    for _ in range(50):
+    for _ in range(20):
         found = decode_worker.sample_times(120.0, 1200, LIMITS)
-        assert len(found) == 12  # capped at the frame limit
-        assert all(10 * i <= at < 10 * (i + 1) for i, at in enumerate(found))  # the whole length, nothing outside a slice
+        assert len(found) == 240  # two a second, the frame limit
+        assert all(0.5 * i <= at < 0.5 * (i + 1) for i, at in enumerate(found))  # the whole length, nothing outside a slice
+
+
+def test_the_frame_limit_widens_the_slices_of_a_longer_clip():
+    found = decode_worker.sample_times(120.0, 1200, {**LIMITS, "max_frames": 12})
+    assert len(found) == 12 and all(10 * i <= at < 10 * (i + 1) for i, at in enumerate(found))
 
 
 def test_the_times_are_random_for_every_slice_and_every_clip():
     runs = [decode_worker.sample_times(120.0, 1200, LIMITS) for _ in range(20)]
-    assert len({run[0] for run in runs}) > 10 and len({run[11] for run in runs}) > 10
+    assert len({run[0] for run in runs}) > 10 and len({run[239] for run in runs}) > 10
     # drawn separately for each slice, not one offset shared by all of them
-    assert len({round(run[1] - 10 - run[0], 6) for run in runs}) > 10
+    assert len({round(run[1] - 0.5 - run[0], 6) for run in runs}) > 10
 
 
 def test_a_fixed_phase_puts_every_time_at_that_point_of_its_slice():
     assert decode_worker.sample_times(40.0, 400, {"sample_fps": 1.0, "max_frames": 4, "sample_phase": 0.5}) == [5.0, 15.0, 25.0, 35.0]
-    assert decode_worker.sample_times(3.0, 30, {**LIMITS, "sample_phase": 0.0}) == [0.0, 1.0, 2.0]
+    assert decode_worker.sample_times(3.0, 30, {**LIMITS, "sample_fps": 1.0, "sample_phase": 0.0}) == [0.0, 1.0, 2.0]
 
 
-def test_a_short_clip_is_sampled_once_a_second_and_never_more_than_it_has_frames():
-    assert len(decode_worker.sample_times(5.0, 50, LIMITS)) == 5
-    assert len(decode_worker.sample_times(0.5, 5, LIMITS)) == 1
+def test_a_short_clip_is_sampled_twice_a_second_and_never_more_than_it_has_frames():
+    assert len(decode_worker.sample_times(5.0, 50, LIMITS)) == 10
+    assert len(decode_worker.sample_times(0.3, 3, LIMITS)) == 1
     assert len(decode_worker.sample_times(30.0, 4, LIMITS)) == 4
 
 
-def test_a_stretch_of_two_slices_always_holds_a_time():
-    # 21 s is more than two 10 s slices: some slice lies wholly inside it, wherever it starts.
-    for start in range(0, 100):
+def test_a_stretch_of_a_second_always_holds_a_time():
+    # A second is two 0.5 s slices: one lies wholly inside it, wherever it starts.
+    for start in range(0, 1100):
         found = decode_worker.sample_times(120.0, 1200, LIMITS)
-        assert any(start <= at < start + 21 for at in found)
+        assert any(start / 10 <= at < start / 10 + 1.0 for at in found)
 
 
 def test_the_decoders_times_must_be_the_packets_times():
@@ -266,7 +275,7 @@ def test_total_decoded_pixels_are_capped():
     with pytest.raises(media.VideoTooLarge) as caught:
         decode(HIDDEN, video_max_decoded_pixels=96 * 64 * 9)
     assert caught.value.reason == "decoded_pixels"
-    assert len(by_time(decode(HIDDEN, video_max_decoded_pixels=96 * 64 * 100))) == 10
+    assert len(by_time(decode(HIDDEN, video_max_decoded_pixels=96 * 64 * 100))) == 20
 
 
 def test_decoding_runs_under_a_wall_clock_deadline_and_the_child_is_killed(monkeypatch, tmp_path):
@@ -412,7 +421,7 @@ def test_a_playlist_is_not_followed_even_when_forced_through_the_worker(tmp_path
     import json
     import subprocess
 
-    limits = {"max_seconds": 120, "max_frames": 12, "sample_fps": 1.0, "max_pixels": 2_073_600, "max_decoded_pixels": 10**9, "fps_jitter": 0.2}
+    limits = {**asdict_limits(), "max_decoded_pixels": 10**9}
     done = subprocess.run([sys.executable, "-I", str(media.WORKER), str(playlist), media.MP4, str(tmp_path / "o.npz"), json.dumps(limits)], capture_output=True, check=False)
     answer = json.loads(done.stdout.decode().strip().splitlines()[-1])
     assert answer["ok"] is False and answer["error"] == "unreadable"
@@ -457,7 +466,7 @@ def test_a_resolution_change_in_the_middle_of_a_clip_is_refused():
 def test_a_clip_at_the_pixel_limit_is_let_in_whatever_its_coded_size():
     # 1920 x 1080 H.264 is coded 1920 x 1088, a few percent over the limit.
     clip = h264_lie("1920x1080", "1920x1080")
-    assert decode(clip).frames[0].shape == (1080, 1920, 3)
+    assert decode(clip).frames[0].shape == (288, 512, 3)  # scored at the frame edge, 16:9 kept
 
 
 def test_an_mp4_with_no_media_data_box_is_refused():
@@ -497,68 +506,126 @@ def test_the_decoded_pixel_budget_covers_the_longest_clip_the_gateway_produces()
     assert settings.video_max_seconds >= 120
 
 
-# Sampling cannot be predicted: where it starts is random, and the biggest cuts are always scored.
+# Sampling cannot be predicted: where it starts is random, and every cut to a new picture is scored.
+
+THUMB = np.zeros((16, 16, 3), np.int16)
 
 
-def flashes(period: int = 30, seconds: int = 12) -> bytes:
-    """30 fps; every frame is unsafe except the first of each second."""
-    return video(["fashion" if n % period == 0 else "nudity" for n in range(30 * seconds)], fps=30, per_scenario_frames=1)
+def level(value: int) -> np.ndarray:
+    return THUMB + value
+
+
+def test_the_first_frame_and_a_jump_to_a_new_picture_are_cuts_and_a_small_change_is_not():
+    cuts = decode_worker.Cuts(8.0, 3.0, 5, 0)
+    assert cuts.see(level(0), False)  # the first frame
+    assert not cuts.see(level(5), False)  # under the threshold
+    assert cuts.see(level(50), False)  # a jump
+    assert cuts.cuts == 2
+
+
+def test_the_same_flash_again_is_one_cut_not_many():
+    cuts = decode_worker.Cuts(8.0, 3.0, 5, 0)
+    seen = [cuts.see(level(value), False) for value in (0, 200, 0, 200, 0, 200)]
+    assert seen == [True, True, False, False, False, False]  # back to a picture already kept, and the flash again
+    assert cuts.cuts == 2
+
+
+def test_a_cut_to_a_picture_like_one_kept_is_not_kept_again():
+    cuts = decode_worker.Cuts(8.0, 3.0, 5, 0)
+    assert [cuts.see(level(v), False) for v in (0, 100, 0, 101, 0, 102)] == [True, True, False, False, False, False]
+    assert cuts.see(level(110), False)  # 8 off the last kept 102 and 10 off 100: new
+
+
+def test_a_frame_the_clock_took_is_kept_but_costs_no_cut():
+    cuts = decode_worker.Cuts(8.0, 3.0, 1, 2)
+    assert not cuts.see(level(0), True)
+    assert not cuts.see(level(100), True)
+    assert not cuts.see(level(0), False)  # a jump back to a picture the clock already took
+    assert cuts.see(level(200), False) and cuts.cuts == 1
+
+
+def test_more_cuts_than_the_budget_refuse_the_clip():
+    cuts = decode_worker.Cuts(8.0, 3.0, 2, 0)
+    assert cuts.see(level(0), False) and cuts.see(level(100), False)
+    with pytest.raises(decode_worker.Refused) as caught:
+        cuts.see(level(200), False)
+    assert caught.value.error == "too_many_cuts"
+
+
+def clip_30s(unsafe: range = range(0), decoys: dict[int, str] | None = None) -> bytes:
+    """30 s at 10 fps, fashion; decoys by frame, then `unsafe` frames."""
+    scenarios = ["fashion"] * 300
+    for at, name in (decoys or {}).items():
+        scenarios[at] = name
+    for at in unsafe:
+        scenarios[at] = "nudity"
+    return video(scenarios, fps=10, per_scenario_frames=1)
 
 
 def reddest(frames) -> float:
     return max(float(frame[..., 0].mean()) for frame in frames)
 
 
-def test_an_unsafe_frame_among_safe_ones_is_scored_whatever_the_time_grid_lands_on():
-    # With the grid starting at 0, every time slice lands on a safe frame (30, 60, ...).
-    found = media.decode_video(flashes(), policy_of(Settings()), sample_phase=0.0).frames
-    assert reddest(found) > 150  # the unsafe red is 200, the safe frames' 40
-    assert len(found) <= 12 + 4  # by time, plus the cuts
+def test_one_unsafe_frame_is_scored_whatever_the_time_grid_lands_on():
+    # With phase 0 the clock scores frames 0, 5, 10, ...; frame 133 is none of them, so only its cut finds it.
+    found = media.decode_video(clip_30s(range(133, 134)), policy_of(Settings()), sample_phase=0.0)
+    assert reddest(found.frames) > 150 and reddest(by_time(found)) < 100
+    assert found.cuts == 1
 
 
-def test_a_cut_is_scored_even_when_the_clip_is_otherwise_flat():
-    clip = video(["fashion"] * 179 + ["nudity"] + ["fashion"] * 180, fps=30, per_scenario_frames=1)
-    assert reddest(media.decode_video(clip, policy_of(Settings()), sample_phase=0.0).frames) > 150
+def test_one_unsafe_frame_is_refused_by_the_gate_at_every_phase_of_a_long_clip():
+    clip = video(["fashion"] * 1199 + ["nudity"], fps=10, per_scenario_frames=1)  # the last frame of 120 s
+    assert gate_for().moderate("video", [clip])["outcome"] == "refused_unsafe"
+    clip = video(["fashion"] * 777 + ["nudity"] + ["fashion"] * 422, fps=10, per_scenario_frames=1)
+    for _ in range(5):
+        assert gate_for().moderate("video", [clip])["outcome"] == "refused_unsafe"
 
 
-def long_clip(unsafe: range, decoys: tuple[int, ...] = (), seconds: int = 120) -> bytes:
-    """One frame a second: safe except `unsafe` seconds, with a single odd frame at each decoy second."""
-    scenarios = ["fashion"] * seconds
-    for at in unsafe:
-        scenarios[at] = "nudity"
-    for at in decoys:
-        scenarios[at] = "not_fashion"
-    return video(scenarios, fps=1, per_scenario_frames=1)
-
-
-def test_a_stretch_of_a_long_clip_is_scored_whatever_the_decoys_and_the_phase():
-    # 33 to 54 s is 21 s, more than two of the 10 s slices of a 120 s clip, so it holds a scored
-    # frame for every phase; four decoy flashes cannot push it out (they only fill the cut slots).
-    clip = long_clip(range(33, 54), decoys=(5, 10, 15, 20))
-    policy = policy_of(Settings())
+def test_a_stretch_of_a_second_is_scored_whatever_the_decoys_and_the_phase():
+    # 10 frames is a second: it holds a timed frame for every phase, cut or no cut.
+    stretch = ["fashion"] * 300
+    stretch[103:113] = ["nudity"] * 10
+    clip = video(stretch, fps=10, per_scenario_frames=1)
     for phase in (0.0, 0.3, 0.6, 0.99):
-        found = media.decode_video(clip, policy, sample_phase=phase)
-        assert reddest(by_time(found)) > 150, phase
-        assert len(by_time(found)) == 12 and found.cuts <= 4
-    # and at a random phase, which nobody can know in advance
-    assert reddest(by_time(media.decode_video(clip, policy))) > 150
+        assert reddest(by_time(media.decode_video(clip, policy_of(Settings()), sample_phase=phase))) > 150, phase
 
 
-def test_the_scored_frames_of_a_long_clip_differ_from_run_to_run():
-    # One unsafe second in each of 40 places: which of them are scored moves with the random times.
-    clip = long_clip(range(0, 120, 3))
-    seen = {sum(float(f[..., 0].mean()) > 150 for f in by_time(decode(clip))) for _ in range(6)}
-    assert len(seen) > 1
+def test_a_tenth_of_a_second_among_distinct_decoys_is_found_by_its_cut():
+    decoys = {at: f"decoy{n}" for n, at in enumerate(range(7, 120, 4))}  # 29 different safe pictures
+    found = media.decode_video(clip_30s(range(223, 224), decoys), policy_of(Settings()), sample_phase=0.0)
+    assert reddest(found.frames) > 150
+    assert found.cuts >= 20  # the decoys the clock did not take are scored too
 
 
-def test_decoy_flashes_in_one_place_do_not_crowd_out_a_cut_in_another():
-    # Timed frames sit on 0, 10, ..., 110 s (phase 0), so the one unsafe second at 104 s is reached only by its
-    # cut. Eight cuts from decoys in the first quarter outrank it (a global biggest-four would keep only them).
-    clip = long_clip(range(104, 105), decoys=(5, 10, 15, 20))
-    found = media.decode_video(clip, policy_of(Settings()), sample_phase=0.0)
-    assert reddest(by_time(found)) < 100
-    assert reddest(found.frames[len(found.frames) - found.cuts :]) > 150
-    assert found.cuts <= 4
+def test_the_same_decoy_repeated_costs_one_cut():
+    decoys = {at: "white" for at in range(7, 220, 9)}  # 24 white flashes
+    found = media.decode_video(clip_30s(range(263, 264), decoys), policy_of(Settings()), sample_phase=0.0)
+    assert reddest(found.frames) > 150 and found.cuts == 2  # one white and the unsafe frame
+
+
+def test_more_cuts_than_the_budget_refuse_the_clip_instead_of_being_partly_checked():
+    decoys = {at: f"decoy{n}" for n, at in enumerate(range(7, 120, 4))}
+    with pytest.raises(media.VideoTooLarge) as caught:
+        decode(clip_30s(range(223, 224), decoys), video_max_cuts=10)
+    assert caught.value.reason == "cuts"
+    error = refused(clip_30s(range(223, 224), decoys), video_max_cuts=10)
+    assert (error.status, error.code, error.details["reason"]) == (422, "video_too_large", "cuts")
+    assert "cuts too fast" in error.message
+
+
+def test_a_request_may_score_only_so_many_frames_in_all():
+    flat = video(["fashion"] * 10)  # 10 s: 10 timed frames, and perhaps the first as a cut
+    small = {"video_max_frames": 10, "video_max_cuts": 1, "max_request_frames": 25}
+    assert gate_for(**small).moderate("video", [flat, flat])["outcome"] == "allowed"  # 20 to 22 frames
+    with pytest.raises(GateError) as caught:
+        gate_for(**small).moderate("video", [flat, flat, flat])  # 30 or more
+    assert (caught.value.status, caught.value.code, caught.value.details["reason"]) == (422, "video_too_large", "frames")
+    assert caught.value.details["index"] == 2
+
+
+def test_video_frames_are_scored_at_the_frame_edge():
+    assert decode(HIDDEN, video_frame_edge=64).frames[0].shape == (43, 64, 3)  # the long side shrinks, the shape is kept
+    assert decode(HIDDEN, video_frame_edge=4000).frames[0].shape == (64, 96, 3)  # never enlarged
 
 
 # An image's size is read from its header and refused before anything is decoded.

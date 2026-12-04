@@ -101,6 +101,12 @@ def test_policy_version_follows_every_threshold():
         {"video_decode_memory_bytes": 100},
         {"video_decode_seconds": 5.0},
         {"video_fps_jitter": 0.1},
+        {"video_sample_fps": 1.0},
+        {"video_max_cuts": 60},
+        {"video_cut_threshold": 4.0},
+        {"video_cut_distinct": 6.0},
+        {"video_frame_edge": 256},
+        {"max_request_frames": 900},
     )
     for change in changes:
         assert policy_of(Settings(**change)).version != base.version

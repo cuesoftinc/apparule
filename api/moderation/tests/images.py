@@ -18,7 +18,11 @@ SCENARIOS = {
     "nudity": (200, 40, 40),
     "gore": (200, 200, 40),
     "hate": (200, 40, 200),
+    "white": (255, 255, 255),
 }
+# Safe decoys: pictures that all read as fashion and differ from each other and from green.
+for _i in range(200):
+    SCENARIOS[f"decoy{_i}"] = (10 + (_i % 10) * 12, 230 - (_i // 10 % 4) * 15, 10 + (_i // 10 % 10) * 11)
 
 
 def frame(scenario: str, size: tuple[int, int] = (64, 96)) -> np.ndarray:

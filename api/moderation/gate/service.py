@@ -13,6 +13,17 @@ from gate.copy import message_for
 
 log = logging.getLogger("moderation")
 
+# Frames scored per classifier call; the request deadline is checked between calls.
+CHUNK = 8
+
+
+def message_for_large(reason: str) -> str:
+    if reason == "cuts":
+        return "That video cuts too fast to check. Try a calmer or shorter clip."
+    if reason == "frames":
+        return "Those videos are too long to check together. Send fewer or shorter clips."
+    return "That video is too large to check"
+
 
 class GateError(Exception):
     """A request the gate cannot judge, in the ecosystem error envelope's terms."""
@@ -39,9 +50,15 @@ class Gate:
         if sum(len(data) for data in files) > self.settings.max_request_bytes:
             raise GateError(413, "file_too_large", "That upload is too large", {"max_bytes": self.settings.max_request_bytes})
         deadline = time.monotonic() + self.settings.request_deadline_seconds
-        decoded = [self._decode(kind, index, data, deadline) for index, data in enumerate(files)]
+        decoded, budget = [], self.policy.max_request_frames
+        for index, data in enumerate(files):
+            item = self._decode(kind, index, data, deadline)
+            budget -= len(item.frames)
+            if budget < 0:
+                raise GateError(422, "video_too_large", message_for_large("frames"), {"index": index, "reason": "frames"})
+            decoded.append(item)
         flat = [frame for item in decoded for frame in item.frames]
-        scores = self._classify(flat)
+        scores = self._classify(flat, deadline)
 
         results, offset = [], 0
         for index, item in enumerate(decoded):
@@ -115,16 +132,24 @@ class Gate:
         except media_mod.VideoTooLong as exc:
             raise GateError(422, "video_too_long", "That video is too long", {**where, "max_seconds": self.policy.video_max_seconds}) from exc
         except media_mod.VideoTooLarge as exc:
-            raise GateError(422, "video_too_large", "That video is too large to check", {**where, "reason": exc.reason}) from exc
+            raise GateError(422, "video_too_large", message_for_large(exc.reason), {**where, "reason": exc.reason}) from exc
         except media_mod.UnreadableMedia as exc:
             raise GateError(422, "undecodable_image", "That file couldn't be read", where) from exc
 
-    def _classify(self, frames: list) -> list[FrameScores]:
+    def _classify(self, frames: list, deadline: float) -> list[FrameScores]:
+        """Scores in chunks, so a request that runs out of its deadline is
+        refused as busy between chunks and never holds the classifier past it."""
         try:
-            scores = self.classifier.classify(frames)
+            scores: list[FrameScores] = []
+            for start in range(0, len(frames), CHUNK):
+                if scores and time.monotonic() > deadline:
+                    raise TimeoutError("request deadline passed while scoring")
+                scores.extend(self.classifier.classify(frames[start : start + CHUNK]))
             if len(scores) != len(frames):
                 raise ValueError("classifier returned a different number of scores than frames")
             return [s.checked() for s in scores]
+        except TimeoutError as exc:
+            raise GateError(503, "busy", "The photo check is busy; try again shortly", {"retry_after": 5}) from exc
         except Exception as exc:
             log.exception("classifier failed", extra={"step": "classify", "frames": len(frames)})
             raise GateError(503, "classifier_unavailable", "The photo check is unavailable; try again shortly", {"retry_after": 30}) from exc

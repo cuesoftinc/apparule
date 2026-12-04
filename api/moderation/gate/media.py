@@ -11,13 +11,13 @@ reads every packet's timestamp without decoding, so the final length is known
 before a frame is picked; it then cuts that length into equal slices (one per
 1/VIDEO_SAMPLE_FPS seconds, or VIDEO_MAX_FRAMES slices when the clip is longer
 than that) and scores the frame at a random time inside each, drawn afresh for
-every slice and every clip. A third as many frames again are the biggest cuts
-in the picture, one per equal share of the clip, so decoy flashes in one place
-cannot crowd out a cut elsewhere. Every slice of the clip is therefore scored,
-but only one frame of it: a stretch shorter than a slice can fall between the
-scored frames, and where they fall cannot be known in advance. A clip that
-breaks any of these checks is refused outright: the gate never judges part of
-a clip.
+every slice and every clip. It also scores, for safety only, every frame where
+the picture cuts to something different from every frame already scored (up to
+VIDEO_MAX_CUTS; a clip with more is refused). A stretch of a second or more is
+therefore always scored, a shorter one that starts with a cut is scored
+wherever it falls, and only a shorter one that fades in can fall between the
+scored frames. A clip that breaks any of these checks is refused outright: the
+gate never judges part of a clip.
 """
 
 import json
@@ -56,7 +56,7 @@ class ImageTooLarge(ValueError):
 
 
 class VideoTooLarge(ValueError):
-    """The clip is over the pixel limit, the decode budget or the decode deadline."""
+    """The clip is over the pixel limit, the decode budget, the decode deadline, the cut limit or the request's frame budget."""
 
     def __init__(self, reason: str):
         super().__init__(reason)
@@ -204,6 +204,10 @@ def decode_video(data: bytes, policy: Policy, sample_phase: float | None = None,
             "max_seconds": policy.video_max_seconds,
             "max_frames": policy.video_max_frames,
             "sample_fps": policy.video_sample_fps,
+            "max_cuts": policy.video_max_cuts,
+            "cut_threshold": policy.video_cut_threshold,
+            "cut_distinct": policy.video_cut_distinct,
+            "frame_edge": policy.video_frame_edge,
             "max_pixels": policy.video_max_pixels,
             "max_decoded_pixels": policy.video_max_decoded_pixels,
             "max_memory_bytes": policy.video_decode_memory_bytes,
@@ -229,8 +233,8 @@ def decode_video(data: bytes, policy: Policy, sample_phase: float | None = None,
             error = answer.get("error")
             if error == "too_long":
                 raise VideoTooLong(answer.get("message", ""))
-            if error in ("too_many_pixels", "decode_budget"):
-                raise VideoTooLarge("pixels" if error == "too_many_pixels" else "decoded_pixels")
+            if error in ("too_many_pixels", "decode_budget", "too_many_cuts"):
+                raise VideoTooLarge({"too_many_pixels": "pixels", "decode_budget": "decoded_pixels", "too_many_cuts": "cuts"}[error])
             raise UnreadableMedia(answer.get("message", "video does not decode"))
         if answer["end_of_data"] != expected_end:
             raise UnreadableMedia("video data does not run to the end of its container")

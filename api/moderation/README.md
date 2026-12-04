@@ -40,15 +40,25 @@ nothing the header says is believed:
 - it is read twice: first without decoding, for the timestamp of every packet,
   so its final length is known before any frame is picked; then decoded end to
   end, and the timestamps the decoder produces must be the packets' own;
-- it is sampled by time over that final length: cut into equal slices (one per
-  `1 / VIDEO_SAMPLE_FPS` seconds, at most `VIDEO_MAX_FRAMES`), each slice scores
-  the frame at a random time inside it, drawn afresh for every slice and every
-  clip, so every part of the clip is covered and which frames are scored cannot
-  be known in advance. Only one frame of each slice is scored, so a stretch
-  shorter than a slice (10 s in a 120 s clip) can fall between them; a stretch
-  of two slices or more cannot. Up to a third as many more frames are the
-  biggest cuts in the picture, one per equal share of the clip (so decoys in
-  one place cannot crowd out a cut in another), scored for safety only;
+- it is scored by time over that final length: cut into equal slices (one per
+  `1 / VIDEO_SAMPLE_FPS` seconds, 0.5 s by default, at most `VIDEO_MAX_FRAMES`),
+  each slice scores the frame at a random time inside it, drawn afresh for every
+  slice and every clip, so every part of the clip is covered and which frames
+  are scored cannot be known in advance. A stretch of a second or more always
+  holds a scored frame; one of half a second is scored in at least three runs
+  in four;
+- it is also scored at every cut, for safety only: each frame whose 16 x 16
+  colour thumbnail differs from the last frame's by `VIDEO_CUT_THRESHOLD` and
+  from every frame already scored by `VIDEO_CUT_DISTINCT`. A stretch of one
+  frame that starts with a cut is found wherever the clock falls, and a decoy
+  flash repeated is one cut. More than `VIDEO_MAX_CUTS` different cuts refuse
+  the clip (`422 video_too_large`, `details.reason` `cuts`) rather than
+  checking part of it. Only a stretch that fades in, is shorter than a slice
+  and changes no thumbnail by the threshold can fall between the scored frames;
+- frames are scored at no more than `VIDEO_FRAME_EDGE` pixels on the long side,
+  and one request may score no more than `MAX_REQUEST_FRAMES` in all
+  (`422 video_too_large`, `details.reason` `frames`); frames are classified in
+  chunks of 8 and a request past `REQUEST_DEADLINE_SECONDS` is `503 busy`;
 - a frame over `VIDEO_MAX_PIXELS` (width x height) is refused before any
   decoding; the decoder itself refuses a picture size in the stream past twice
   that before it allocates the frame; the frames decoded so far are capped at
