@@ -146,3 +146,23 @@ def test_cli_params_override_the_preset(tmp_path: Path) -> None:
 def test_cli_params_reject_unknown_or_bad_values(overrides: str) -> None:
     with pytest.raises(ValueError):
         resolve_params("amara", overrides)
+
+
+def test_asset_download_refuses_a_file_that_differs_from_its_pin(tmp_path) -> None:
+    import hashlib
+
+    from body3d.fetch_assets import HDRI_SHA256, MAKEHUMAN_SHA256, _download
+
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"asset bytes")
+    url = source.as_uri()
+
+    good = tmp_path / "good.bin"
+    _download(url, good, hashlib.sha256(b"asset bytes").hexdigest())
+    assert good.read_bytes() == b"asset bytes"
+
+    bad = tmp_path / "bad.bin"
+    with pytest.raises(RuntimeError, match="pinned"):
+        _download(url, bad, MAKEHUMAN_SHA256)
+    assert not bad.exists()  # a refused file is not left behind
+    assert set(HDRI_SHA256) == {"1k", "4k"} and all(len(h) == 64 for h in HDRI_SHA256.values())
