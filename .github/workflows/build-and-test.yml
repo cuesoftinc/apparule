@@ -40,7 +40,7 @@ jobs:
             video_sandbox:
               - 'api/uploads/**'
               - 'deploy/helm/**'
-              - 'docker-compose.yml'
+              - 'docker-compose.video-sandbox.yml'
               - 'scripts/seccomp-profile.py'
               - 'Makefile'
               - '.github/workflows/build-and-test.yml'

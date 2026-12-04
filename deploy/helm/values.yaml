@@ -69,23 +69,11 @@ services:
     image: cuesoft/apparule-api-uploads:latest
     port: 8082
     runAsUser: 1000 # node user in the image
-    # The video sandbox (bubblewrap, api/uploads/src/video/sandbox.ts) needs
-    # user namespaces. The pod gets one of its own (hostUsers: false,
-    # Kubernetes 1.30 or later) and the chart refuses to render without it; the
-    # container runs under a Localhost seccomp profile that is Docker's default
-    # plus clone, unshare, mount, pivot_root and umount2 (the five bubblewrap
-    # needs), with every capability dropped, no privilege gain and the masked
-    # system paths left as they are. See `seccomp` below for how the profile
-    # reaches the nodes. Without it every video re-encode answers 503.
-    needsUserNamespaces: true
-    hostUsers: false
-    containerSecurityContext:
-      allowPrivilegeEscalation: false
-      capabilities:
-        drop: [ALL]
-      seccompProfile:
-        type: Localhost
-        localhostProfile: apparule/uploads-bwrap.json # under the kubelet's seccomp directory
+    # No video route exists in this gateway yet (it answers 415), so the pod
+    # runs with the default security context. The video sandbox (bubblewrap,
+    # api/uploads/src/video/sandbox.ts) needs user namespaces and a Localhost
+    # seccomp profile; turn both on with `-f values-video-sandbox.yaml` once a
+    # video route is added. Without them every video re-encode answers 503.
     healthPath: /health
     readyPath: /ready
     env:
@@ -150,7 +138,7 @@ services:
       API_URL: http://common:8080
       UPLOADS_URL: http://uploads:8082
 
-# How the uploads pod's Localhost seccomp profile
+# Used only with values-video-sandbox.yaml: how the uploads pod's Localhost seccomp profile
 # (files/seccomp/apparule-uploads-bwrap.json) reaches the nodes. The kubelet
 # reads it from <kubelet root>/seccomp (/var/lib/kubelet/seccomp by default)
 # and a pod whose profile is missing does not start. Either place the file at
