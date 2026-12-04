@@ -495,13 +495,12 @@ void main() {
           code: 'refused_unsure',
           message: 'Not sure.',
           appealToken: 'tok',
-        );
-      repository.failNext = Exception('down');
+        )
+        ..failNext = Exception('down');
       await expectLater(repository.askForReview('tok'), throwsException);
       expect(repository.reviewRequests, isEmpty);
     });
   });
-
 }
 
 /// Simulates a prod bundle: every seed lookup is a missing asset.

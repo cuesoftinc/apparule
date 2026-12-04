@@ -55,8 +55,9 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 /// purges it — web TEST_MODE parity.
 ///
 /// [apiAuth] swaps the default auth, profile and notification fakes for the
-/// API implementations (the entrypoints pass it when `API_URL` is defined). [apiOrders] and
-/// [apiEarnings] do the same for the orders and designer-money repositories.
+/// API implementations (the entrypoints pass it when `API_URL` is defined).
+/// [apiOrders] and [apiEarnings] do the same for the orders and
+/// designer-money repositories.
 ///
 /// [apiPosts] swaps the default post fake for [PostRepositoryApi], which
 /// calls the API for feed, explore, posts, likes, saves, follows, comments

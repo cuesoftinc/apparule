@@ -21,11 +21,11 @@ void main() {
             ),
           ),
         GoldenTestScenario(
-          name: 'active home · badge count (MI-16)',
+          name: 'active feed · badge count (MI-16)',
           child: SizedBox(
             width: 390,
             child: AppTabBar(
-              active: AppTab.home,
+              active: AppTab.feed,
               ordersBadge: 3,
               onSelect: (_) {},
             ),
