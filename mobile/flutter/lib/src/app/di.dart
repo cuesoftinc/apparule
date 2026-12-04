@@ -115,7 +115,11 @@ List<Override> fakeRepositoryOverrides({
   ),
   if (apiAuth)
     authProvidersProvider.overrideWith(
-      (ref) => fetchAuthProviders(ref.watch(apiClientProvider)),
+      (ref) => fetchAuthProviders(
+        ref.watch(apiClientProvider),
+        // ignore: avoid_redundant_argument_values, an unset define hides nothing.
+        hidden: const String.fromEnvironment('HIDE_SIGN_IN_PROVIDERS'),
+      ),
     ),
   // The API has no parental-consent endpoint, so the age step stays on its
   // fake in every flavor.

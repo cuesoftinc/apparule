@@ -43,7 +43,15 @@ class AuthProviders {
 FutureOr<AuthProviders> authProviders(Ref ref) => AuthProviders.all;
 
 /// Asks `GET /api/v1/auth/providers` which methods work on this server.
-Future<AuthProviders> fetchAuthProviders(Dio dio) async {
+///
+/// [hidden] is a comma list (`google,apple`) from the
+/// `HIDE_SIGN_IN_PROVIDERS` define, for a stack whose server holds placeholder
+/// credentials it cannot tell from real ones; those methods are never shown.
+Future<AuthProviders> fetchAuthProviders(Dio dio, {String hidden = ''}) async {
+  final off = hidden
+      .split(',')
+      .map((name) => name.trim().toLowerCase())
+      .toSet();
   try {
     final response = await dio.get<Map<String, dynamic>>(
       '/api/v1/auth/providers',
@@ -51,9 +59,9 @@ Future<AuthProviders> fetchAuthProviders(Dio dio) async {
     final data = response.data;
     if (data == null) return AuthProviders.emailOnly;
     return AuthProviders(
-      google: data['google'] == true,
-      apple: data['apple'] == true,
-      email: data['email'] == true,
+      google: data['google'] == true && !off.contains('google'),
+      apple: data['apple'] == true && !off.contains('apple'),
+      email: data['email'] == true && !off.contains('email'),
     );
   } on DioException {
     return AuthProviders.emailOnly;

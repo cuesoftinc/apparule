@@ -47,6 +47,24 @@ void main() {
     expect(providers.email, isTrue);
   });
 
+  test(
+    'a hidden method stays off even when the server reports it on',
+    () async {
+      final dio = Dio()
+        ..httpClientAdapter = _Adapter(
+          (_) => _json(<String, bool>{
+            'google': true,
+            'apple': true,
+            'email': true,
+          }),
+        );
+      final providers = await fetchAuthProviders(dio, hidden: 'Google, apple');
+      expect(providers.google, isFalse);
+      expect(providers.apple, isFalse);
+      expect(providers.email, isTrue);
+    },
+  );
+
   test('a server error leaves only the emailed code', () async {
     final dio = Dio()
       ..httpClientAdapter = _Adapter((_) => _json(<String, String>{}, 500));
