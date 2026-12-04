@@ -19,7 +19,8 @@ from anny_fit.pipeline import NO_SILHOUETTE, NOT_MEASURABLE, AnnyFitPipeline, se
 from anny_fit.regress import MLPEnsemble
 from benchmark.fields import ALL_NAMES, MEN, TEMPLATES, WOMEN
 from estimators import METHODS, build_pipeline
-from pipeline import CapturePipeline
+from measurement.estimate import View
+from pipeline import CapturePipeline, Refusal
 from pose.detector import Detection
 from tests.conftest import FakeAnalyzer, H, W, example, person
 from tests.test_pipeline import _ready
@@ -273,14 +274,26 @@ async def test_the_pipeline_fails_a_refused_capture_closed_with_the_retake_code(
     assert "measurements" not in result and pipe.last_fit.refused == LOW_CONFIDENCE == pipe.last_refusal
 
 
-async def test_a_capture_that_passes_qc_with_no_silhouette_is_refused_not_crashed(store, fit):
-    """Landmarks QC accepts but no body outline behind them: nothing to measure, so the retake code rather than a pipeline error."""
+async def test_a_pose_with_no_silhouette_is_stopped_by_qc_as_no_body(store, fit):
+    """Landmarks and no body outline behind them: not a person (qc/person.py), so the user is told no body was found, not partial_body or not_measurable."""
     nobody = replace(person("front"), mask=np.zeros((H, W), dtype=bool))
-    for views in ((nobody, person("side")), (person("front"), replace(person("side"), mask=None))):
+    for views, pose in (((nobody, person("side")), "front"), ((person("front"), replace(person("side"), mask=None)), "side")):
         pipe = AnnyFitPipeline(store, FakeAnalyzer(*views), fit=fit, mesh=False)
         result = await pipe.run(_ready(store))
-        assert result["status"] == "failed_qc" and result["qc"] == {"code": "not_measurable", "pose": "front"}
-        assert result["poses"] == {"front": "failed", "side": "failed"} and "measurements" not in result
+        assert result["status"] == "failed_qc" and result["qc"] == {"code": "no_body", "pose": pose}
+        assert pipe.last_fit is None and "measurements" not in result
+
+
+def test_the_estimator_still_refuses_a_silhouette_less_view_that_reaches_it(store, fit):
+    """The guard behind QC: a caller that builds views itself, without the person rule, gets a refusal and never an error."""
+    for views in (
+        {"front": View(replace(person("front"), mask=np.zeros((H, W), dtype=bool)), 200.0), "side": View(person("side"), 200.0)},
+        {"front": View(person("front"), 200.0), "side": View(replace(person("side"), mask=None), 200.0)},
+    ):
+        pipe = AnnyFitPipeline(store, FakeAnalyzer(), fit=fit, mesh=False)
+        with pytest.raises(Refusal) as refusal:
+            pipe._estimator(views, _ready(store))
+        assert (refusal.value.code, refusal.value.pose) == (NOT_MEASURABLE, "both")
         assert pipe.last_refusal == NO_SILHOUETTE and pipe.last_fit is None
 
 

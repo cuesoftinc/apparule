@@ -5,8 +5,9 @@ import pytest
 from app.config import QC
 from pose.detector import Detection
 from qc import image as image_qc
+from qc import person as person_qc
 from qc import pose as pose_qc
-from tests.conftest import person
+from tests.conftest import H, W, person
 
 
 def _jpeg(img: np.ndarray) -> bytes:
@@ -192,3 +193,61 @@ def test_real_models_mask_is_two_dimensional():
         assert image_qc.quality(img, d.mask, QC).code is None
     finally:
         analyzer.close()
+
+
+def _squashed(d: Detection, factor: float) -> Detection:
+    """The same figure with every landmark pulled toward the shoulder line, so it stands `factor` of its height."""
+    for lm in d.landmarks:
+        lm.y = 0.25 + (lm.y - 0.25) * factor
+    return d
+
+
+def test_a_standing_person_is_a_figure_in_both_poses():
+    for pose in ("front", "side"):
+        d = person(pose)
+        assert person_qc.is_figure(d, QC) and person_qc.only_a_figure(d, QC) is d
+
+
+@pytest.mark.parametrize("kept", ["legs_cut_off", "head_cut_off", "waist_up", "small_but_standing"])
+def test_a_cropped_or_distant_person_is_still_a_figure_so_partial_body_and_too_far_keep_their_copy(kept):
+    d = person("front")
+    if kept == "legs_cut_off":
+        d.landmarks[27].y = d.landmarks[28].y = 1.15  # guessed below the frame
+    elif kept == "head_cut_off":
+        d.landmarks[0].y = -0.05
+    elif kept == "waist_up":
+        for i in (23, 24, 25, 26, 27, 28):
+            d.landmarks[i].y = 1.2
+    else:
+        _squashed(d, 0.4)  # 0.32 of the frame: too_far, not nobody
+    assert person_qc.is_figure(d, QC)
+
+
+@pytest.mark.parametrize("case", ["no_silhouette", "speck_of_silhouette", "shoulders_off_the_silhouette", "lying_flat", "tiny_figure"])
+def test_a_pose_that_is_no_person_counts_as_nobody_found(case):
+    d = person("front")
+    if case == "no_silhouette":
+        d.mask = np.zeros((H, W), dtype=bool)
+    elif case == "speck_of_silhouette":
+        d.mask = np.zeros((H, W), dtype=bool)  # a few pixels under each shoulder and nothing else
+        for i in (11, 12):
+            x, y = int(d.landmarks[i].x * (W - 1)), int(d.landmarks[i].y * (H - 1))
+            d.mask[y : y + 4, x : x + 4] = True
+    elif case == "shoulders_off_the_silhouette":
+        d.landmarks[11].x, d.landmarks[12].x = 0.95, 0.05
+    elif case == "lying_flat":
+        _squashed(d, 0.1)  # nose and ankles level: a figure 8% of the frame tall
+    else:
+        _squashed(d, 0.2)
+    assert not person_qc.is_figure(d, QC)
+    nobody = person_qc.only_a_figure(d, QC)
+    assert (nobody.people, nobody.landmarks, nobody.mask) == (0, [], None) and (nobody.width, nobody.height) == (d.width, d.height)
+    assert pose_qc.check(nobody, "front", QC) == "no_body"
+
+
+def test_no_pose_and_several_poses_are_left_to_the_pose_rows():
+    empty = Detection(W, H, 0, [], None)
+    assert person_qc.only_a_figure(empty, QC) is empty
+    two = person("front")
+    two.people, two.mask = 2, np.zeros((H, W), dtype=bool)
+    assert person_qc.only_a_figure(two, QC) is two and pose_qc.check(two, "front", QC) == "multiple_bodies"
