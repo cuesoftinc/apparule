@@ -1,5 +1,7 @@
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -9,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/notched.dart';
+import '../../../../helpers/pump_app.dart';
 
 /// C3 over the seeded fake: browse grid, sectioned search results with
 /// the MI-7 follow morph, per-section empties. 390px canvas width.
@@ -162,4 +165,34 @@ void main() {
     await bootToExplore(tester);
     await expectContentClearOfTopInsets(tester);
   });
+
+  for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+    for (final platform in <TargetPlatform>[
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    ]) {
+      testWidgets('draws Discover in ${mode.name} on ${platform.name} '
+          'without overflow', (tester) async {
+        tester.view
+          ..physicalSize = const Size(393, 852)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpApp(
+          Builder(
+            builder: (context) => Theme(
+              data: Theme.of(context).copyWith(platform: platform),
+              child: const ExploreScreen(),
+            ),
+          ),
+          themeMode: mode,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppChip), findsAtLeastNWidgets(4));
+        expect(find.text('Near me'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }

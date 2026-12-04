@@ -4,10 +4,14 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
+import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/user_row.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -134,90 +138,108 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         _searchFocus.hasFocus && _recent.isNotEmpty && _search.text.isEmpty;
 
     return Scaffold(
+      backgroundColor: colors.bgGround,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s12,
+                AppSpaceTokens.s16,
+                0,
+              ),
               child: TextField(
                 controller: _search,
                 focusNode: _searchFocus,
                 onSubmitted: _submit,
                 textInputAction: TextInputAction.search,
-                style: typography.body14.copyWith(color: colors.text),
+                cursorColor: colors.accentDefault,
+                style: typography.body.copyWith(color: colors.textPrimary),
                 decoration: InputDecoration(
                   hintText: l10n.exploreSearchHint,
-                  hintStyle: typography.body14.copyWith(color: colors.text2),
+                  hintStyle: typography.body.copyWith(
+                    color: colors.textSecondary,
+                  ),
                   prefixIcon: Icon(
                     LucideIcons.search,
                     size: 20,
-                    color: colors.text2,
+                    color: colors.textSecondary,
                   ),
                   // In-field clear (D36) — the empty-state CTA is no
                   // longer the only escape from a submitted query.
                   suffixIcon: _search.text.isEmpty
                       ? null
-                      : Semantics(
-                          label: l10n.exploreClearSearch,
-                          button: true,
-                          child: InkResponse(
-                            onTap: _clear,
-                            radius: 18,
-                            child: Icon(
-                              LucideIcons.x,
-                              size: 18,
-                              color: colors.text2,
-                            ),
-                          ),
+                      : AppIconButton(
+                          icon: LucideIcons.x,
+                          plain: true,
+                          size: AppIconButtonSize.s,
+                          semanticLabel: l10n.exploreClearSearch,
+                          onPressed: _clear,
                         ),
                   isDense: true,
                   filled: true,
-                  fillColor: colors.bgElev,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(radii.card),
-                    borderSide: BorderSide(color: colors.border),
+                  fillColor: colors.bgSurface,
+                  contentPadding: const EdgeInsets.symmetric(
+                    vertical: AppSpaceTokens.s12,
                   ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(radii.card),
-                    borderSide: BorderSide(color: colors.border),
+                  border: _searchBorder(colors.lineHairline, radii.md),
+                  enabledBorder: _searchBorder(colors.lineHairline, radii.md),
+                  focusedBorder: _searchBorder(
+                    colors.accentDefault,
+                    radii.md,
+                    width: 2,
                   ),
                 ),
               ),
             ),
             if (showRecent)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s4,
+                  AppSpaceTokens.s16,
+                  0,
+                ),
                 child: Semantics(
                   container: true,
                   label: l10n.exploreRecentSearches,
-                  child: Container(
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: colors.bgElev,
-                      border: Border.all(color: colors.border),
-                      borderRadius: BorderRadius.circular(radii.card),
+                      color: colors.bgSurface,
+                      border: Border.all(color: colors.lineHairline),
+                      borderRadius: BorderRadius.circular(radii.md),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         for (final term in _recent)
-                          Semantics(
-                            button: true,
-                            child: InkWell(
-                              onTap: () => _submitRecent(term),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                child: Text(
-                                  term,
-                                  style: typography.body14.copyWith(
-                                    color: colors.text,
+                          AppPressable(
+                            onPressed: () => _submitRecent(term),
+                            semanticLabel: term,
+                            excludeSemantics: true,
+                            builder: (context, state) => Stack(
+                              clipBehavior: Clip.none,
+                              children: <Widget>[
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpaceTokens.s12,
+                                    vertical: AppSpaceTokens.s10,
+                                  ),
+                                  child: Text(
+                                    term,
+                                    style: typography.body.copyWith(
+                                      color: colors.textPrimary,
+                                    ),
                                   ),
                                 ),
-                              ),
+                                ...appControlOverlays(
+                                  context,
+                                  state,
+                                  radius: BorderRadius.circular(radii.md),
+                                ),
+                              ],
                             ),
                           ),
                       ],
@@ -230,21 +252,26 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
+                  horizontal: AppSpaceTokens.s16,
+                  vertical: AppSpaceTokens.s14,
                 ),
                 children: <Widget>[
-                  _FilterChip(
-                    label: l10n.exploreNearMe,
-                    active: _nearMe,
-                    onTap: () => setState(() => _nearMe = !_nearMe),
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpaceTokens.s8),
+                    child: AppChip(
+                      label: l10n.exploreNearMe,
+                      selected: _nearMe,
+                      onPressed: () => setState(() => _nearMe = !_nearMe),
+                    ),
                   ),
                   for (final tag in _tagChips)
-                    _FilterChip(
-                      label: humanizeMeasureName(tag),
-                      active: _tag == tag,
-                      onTap: () => setState(
-                        () => _tag = _tag == tag ? null : tag,
+                    Padding(
+                      padding: const EdgeInsets.only(right: AppSpaceTokens.s8),
+                      child: AppChip(
+                        label: humanizeMeasureName(tag),
+                        selected: _tag == tag,
+                        onPressed: () =>
+                            setState(() => _tag = _tag == tag ? null : tag),
                       ),
                     ),
                 ],
@@ -284,55 +311,21 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
+OutlineInputBorder _searchBorder(
+  Color color,
+  double radius, {
+  double width = 1,
+}) => OutlineInputBorder(
+  borderRadius: BorderRadius.circular(radius),
+  borderSide: BorderSide(color: color, width: width),
+);
 
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
-
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Semantics(
-        button: true,
-        selected: active,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            height: 32,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: active ? colors.text : colors.bgElev,
-              border: Border.all(
-                color: active ? colors.text : colors.border,
-              ),
-              borderRadius: BorderRadius.circular(radii.pill),
-            ),
-            child: Text(
-              label,
-              style: typography.caption13.copyWith(
-                fontWeight: FontWeight.w600,
-                color: active ? colors.bg : colors.text,
-              ),
-            ),
-          ),
-        ),
-      ),
+const SliverGridDelegateWithFixedCrossAxisCount _gridDelegate =
+    SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 3,
+      mainAxisSpacing: AppSpaceTokens.s4,
+      crossAxisSpacing: AppSpaceTokens.s4,
     );
-  }
-}
 
 /// The C3-explore-loading frame: a 3-col media-skeleton grid.
 class _ExploreSkeleton extends StatelessWidget {
@@ -342,11 +335,8 @@ class _ExploreSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return GridView.builder(
       physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 2,
-        crossAxisSpacing: 2,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+      gridDelegate: _gridDelegate,
       itemCount: 12,
       itemBuilder: (context, index) => const Skeleton(kind: SkeletonKind.media),
     );
@@ -375,7 +365,7 @@ class _ExploreResultsView extends ConsumerWidget {
     if (results.posts.isEmpty && results.designers.isEmpty) {
       return Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpaceTokens.s16),
           child: EmptyState(
             kind: EmptyStateKind.explore,
             line: searching
@@ -389,15 +379,14 @@ class _ExploreResultsView extends ConsumerWidget {
 
     // Top-edge overscroll drives the MI-5 spinner on both platforms.
     const physics = EdgeResistPhysics(parent: AlwaysScrollableScrollPhysics());
-    final grid = SliverGrid(
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 2,
-        crossAxisSpacing: 2,
-      ),
-      delegate: SliverChildBuilderDelegate(
-        childCount: results.posts.length,
-        (context, index) => _GridTile(post: results.posts[index]),
+    final grid = SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+      sliver: SliverGrid(
+        gridDelegate: _gridDelegate,
+        delegate: SliverChildBuilderDelegate(
+          childCount: results.posts.length,
+          (context, index) => _GridTile(post: results.posts[index]),
+        ),
       ),
     );
 
@@ -408,25 +397,37 @@ class _ExploreResultsView extends ConsumerWidget {
     // Search-results state (pages.md B2 [Specified 2026-07-18]):
     // Designers (UserRow + MI-7 Follow) above the Outfits grid, with
     // per-section empty copy.
-    final sectionHeader = typography.body16SemiBold.copyWith(
-      color: colors.text,
+    final sectionHeader = typography.bodyStrong.copyWith(
+      color: colors.textPrimary,
     );
     return CustomScrollView(
       physics: physics,
       slivers: <Widget>[
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s8,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s4,
+          ),
           sliver: SliverToBoxAdapter(
             child: Text(l10n.exploreDesignersSection, style: sectionHeader),
           ),
         ),
         if (results.designers.isEmpty)
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s4,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+            ),
             sliver: SliverToBoxAdapter(
               child: Text(
                 l10n.exploreNoDesigners(query),
-                style: typography.caption13.copyWith(color: colors.text2),
+                style: typography.caption.copyWith(
+                  color: colors.textSecondary,
+                ),
               ),
             ),
           )
@@ -439,7 +440,12 @@ class _ExploreResultsView extends ConsumerWidget {
             ),
           ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s8,
+          ),
           sliver: SliverToBoxAdapter(
             child: Text(
               l10n.exploreOutfitsSection(results.posts.length),
@@ -514,10 +520,11 @@ class _GridTile extends StatefulWidget {
 }
 
 class _GridTileState extends State<_GridTile> {
-  /// Long-press peek (pages.md C3: "scale 0.97 + dim, MI haptic light").
+  /// Long-press peek (pages.md C3: "scale 0.97 + dim, MI haptic light"):
+  /// held past the long-press timeout the tile scales and dims.
   bool _peeking = false;
 
-  void _setPeek(bool peeking) {
+  void _setPeek({required bool peeking}) {
     if (_peeking == peeking) return;
     setState(() => _peeking = peeking);
     if (peeking) AppHaptics.light();
@@ -525,35 +532,45 @@ class _GridTileState extends State<_GridTile> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppColors>()!;
     final post = widget.post;
-    return Semantics(
-      button: true,
-      label: post.media.first.altText,
-      child: GestureDetector(
-        onTap: () => PostDetailRoute(id: post.id).push<void>(context),
-        onLongPressStart: (_) => _setPeek(true),
-        onLongPressEnd: (_) => _setPeek(false),
-        onLongPressCancel: () => _setPeek(false),
-        child: AnimatedScale(
-          scale: _peeking ? 0.97 : 1,
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final radii = theme.extension<AppRadii>()!;
+    final radius = BorderRadius.circular(radii.md);
+    return GestureDetector(
+      onLongPressStart: (_) => _setPeek(peeking: true),
+      onLongPressEnd: (_) => _setPeek(peeking: false),
+      onLongPressCancel: () => _setPeek(peeking: false),
+      child: AppPressable(
+        onPressed: () => PostDetailRoute(id: post.id).push<void>(context),
+        semanticLabel: post.media.first.altText,
+        excludeSemantics: true,
+        builder: (context, state) => AnimatedScale(
+          scale: state.pressed || _peeking ? 0.97 : 1,
           duration: const Duration(milliseconds: 120),
-          child: ColoredBox(
-            color: colors.border.withValues(alpha: 0.3),
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                Image(
-                  image: seedMediaImage(post.media.first.url),
-                  fit: BoxFit.cover,
+          child: Stack(
+            clipBehavior: Clip.none,
+            fit: StackFit.expand,
+            children: <Widget>[
+              ClipRRect(
+                borderRadius: radius,
+                child: ColoredBox(
+                  color: colors.bgRaised,
+                  child: Image(
+                    image: seedMediaImage(post.media.first.url),
+                    fit: BoxFit.cover,
+                  ),
                 ),
-                AnimatedOpacity(
-                  opacity: _peeking ? 1 : 0,
-                  duration: const Duration(milliseconds: 120),
-                  child: const ColoredBox(color: Color(0x40000000)),
+              ),
+              if (state.pressed || _peeking)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.textPrimary.withValues(alpha: 0.25),
+                    borderRadius: radius,
+                  ),
                 ),
-              ],
-            ),
+              ...appControlOverlays(context, state, radius: radius),
+            ],
           ),
         ),
       ),
