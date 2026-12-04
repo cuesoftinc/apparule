@@ -49,6 +49,13 @@ services:
       # value in the apparule-common secret and the web env) is not needed
       # here: it is for Cloud Run, where the web app's egress adds a hop.
       TRUSTED_PROXY_HOPS: "1"
+      # Proof that a sign-in code request is from a person or the genuine app, one
+      # mode per platform: off, monitor or enforce (docs/setup.md). Off by default
+      # for a self-hosted chart. TURNSTILE_SECRET_KEY, PLAY_INTEGRITY_SERVICE_ACCOUNT
+      # and APP_ATTEST_APP_ID go in the apparule-common secret when a mode is on.
+      TURNSTILE_MODE: "off"
+      PLAY_INTEGRITY_MODE: "off"
+      APP_ATTEST_MODE: "off"
     envFrom:
       - secretRef: apparule-common
 

@@ -117,6 +117,14 @@ services:
       # in .env, or every caller shares one limit (the server warns at start when
       # it is unset). CLIENT_ADDRESS_SECRET is for Cloud Run and not set here.
       TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-0}
+      # Proof that a sign-in code request is from a person or the genuine app, off
+      # for this local stack (docs/setup.md has the modes).
+      TURNSTILE_MODE: ${TURNSTILE_MODE:-off}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      PLAY_INTEGRITY_MODE: ${PLAY_INTEGRITY_MODE:-off}
+      PLAY_INTEGRITY_SERVICE_ACCOUNT: ${PLAY_INTEGRITY_SERVICE_ACCOUNT:-}
+      APP_ATTEST_MODE: ${APP_ATTEST_MODE:-off}
+      APP_ATTEST_APP_ID: ${APP_ATTEST_APP_ID:-}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-24h}
@@ -268,6 +276,8 @@ services:
       # /docs/api); pruned by web/Dockerfile.dockerignore.
       context: .
       dockerfile: web/Dockerfile
+      args:
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
     ports:
       - "3000:3000"
     environment:
