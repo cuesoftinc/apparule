@@ -1,7 +1,9 @@
+import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import 'pump_app.dart';
 
@@ -38,6 +40,8 @@ extension PumpVariant on WidgetTester {
     ScreenVariant variant, {
     ProfileRepository? profileRepository,
     NotificationRepository? notificationRepository,
+    PostRepository? postRepository,
+    List<Override> overrides = const <Override>[],
     Size size = const Size(400, 900),
   }) async {
     view
@@ -54,6 +58,8 @@ extension PumpVariant on WidgetTester {
       themeMode: variant.mode,
       profileRepository: profileRepository,
       notificationRepository: notificationRepository,
+      postRepository: postRepository,
+      overrides: overrides,
     );
     await pumpAndSettle();
   }
