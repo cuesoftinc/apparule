@@ -1,8 +1,13 @@
 package localseed
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/jpeg"
 	"net"
 	"os"
 	"path/filepath"
@@ -14,19 +19,18 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
-
-const demoImages = "../../../../mobile/flutter/assets/seed/dev/demo"
 
 func localEnv() map[string]string {
 	return map[string]string{
 		"SEED_TARGET": "local", "DATABASE_URL": "postgres://apparule_app:apparule_app@localhost:5432/apparule?sslmode=disable",
 		"STORAGE_DRIVER": "s3", "STORAGE_BUCKET": "apparule-local", "STORAGE_PREFIX": "apparule/local",
 		"STORAGE_ENDPOINT": "localhost:8333", "STORAGE_ACCESS_KEY": "minioadmin", "STORAGE_SECRET_KEY": "minioadmin",
-		"SEED_IMAGES_DIR": "mobile/flutter/assets/seed/dev/demo", "SEED_MEDIA_BASE_URL": "http://192.168.100.30:8333",
+		"SEED_IMAGES_DIR": "dev/seed/images", "SEED_MEDIA_BASE_URL": "http://192.168.100.30:8333",
 	}
 }
 
@@ -86,14 +90,19 @@ func TestFromEnvRefusesAnythingElse(t *testing.T) {
 // memStore is the object store: it holds what Put wrote.
 type memStore struct{ objects map[string][]byte }
 
+func newStore() *memStore { return &memStore{objects: map[string][]byte{}} }
+
 func (m *memStore) Bucket() string { return "test" }
 func (m *memStore) Prefix() string { return "apparule/test" }
 func (m *memStore) Put(_ context.Context, k string, d []byte, _ string) error {
 	m.objects[k] = d
 	return nil
 }
-func (m *memStore) Get(context.Context, string) ([]byte, error)            { return nil, storage.ErrMissing }
-func (m *memStore) Delete(context.Context, string) error                   { return nil }
+func (m *memStore) Get(context.Context, string) ([]byte, error) { return nil, storage.ErrMissing }
+func (m *memStore) Delete(_ context.Context, k string) error {
+	delete(m.objects, k)
+	return nil
+}
 func (m *memStore) List(context.Context, string) ([]storage.Object, error) { return nil, nil }
 func (m *memStore) Copy(context.Context, string, string) error             { return nil }
 func (m *memStore) SignedURL(_ context.Context, k string, _ time.Duration) (string, error) {
@@ -163,21 +172,114 @@ func count(t *testing.T, db *repository.DB, sql string, args ...any) int {
 	return n
 }
 
-func TestRunIsIdempotent(t *testing.T) {
-	db := testDB(t)
-	ctx := context.Background()
-	store := &memStore{objects: map[string][]byte{}}
+// writeImages makes a small JPEG for every photograph the spec names, except
+// the posts in skip, so the tests need no real pictures.
+func writeImages(t *testing.T, spec *Spec, skip ...string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, sub := range []string{"posts", "avatars"} {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	skipped := map[string]bool{}
+	for _, k := range skip {
+		skipped[k] = true
+	}
+	write := func(rel string, w, h int) {
+		img := image.NewRGBA(image.Rect(0, 0, w, h))
+		draw.Draw(img, img.Bounds(), &image.Uniform{color.RGBA{uint8(len(rel) * 7), 90, 140, 255}}, image.Point{}, draw.Src)
+		var buf bytes.Buffer
+		if err := jpeg.Encode(&buf, img, nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, rel), buf.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range spec.Posts {
+		if p.Seedable() && !skipped[p.Key] {
+			write(postFile(p.Key), 32, 40)
+		}
+	}
+	for _, a := range spec.Accounts {
+		write(avatarFile(a.Username), 16, 16)
+	}
+	return dir
+}
 
-	// The account a phone is signed in with: not a seeded one.
-	var phone string
+// want is what a full run of the spec should hold, counted from the spec itself.
+type want struct{ posts, comments, likes, saves, follows, orders, measurements int }
+
+func expected(spec *Spec, skipped map[string]bool) want {
+	var w want
+	seeded := map[string]*SpecPost{}
+	for i, p := range spec.Posts {
+		if p.Seedable() && !skipped[p.Key] {
+			seeded[p.Key] = &spec.Posts[i]
+			w.posts++
+			w.comments += len(p.Comments)
+		}
+	}
+	for _, l := range spec.Likes {
+		if p := seeded[l.Post]; p != nil {
+			set := map[string]bool{}
+			for _, u := range l.Likers {
+				if u != *p.Designer {
+					set[u] = true
+				}
+			}
+			w.likes += len(set)
+		}
+	}
+	for _, s := range spec.Saves {
+		for _, k := range s.Posts {
+			if seeded[k] != nil {
+				w.saves++
+			}
+		}
+	}
+	w.follows = len(spec.Follows)
+	for _, o := range spec.Orders {
+		if seeded[o.Post] != nil {
+			w.orders++
+		}
+	}
+	for _, m := range spec.Measurements {
+		w.measurements += len(m.Values)
+	}
+	return w
+}
+
+func addAccount(t *testing.T, db *repository.DB, mail, username string) string {
+	t.Helper()
+	ctx := context.Background()
+	var id string
 	if err := db.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-		phone, err = repository.CreateAccount(ctx, tx, repository.NewAccount{Email: "phone.user@example.com", Username: "phone.user", DisplayName: "Phone User"})
+		id, err = repository.CreateAccount(ctx, tx, repository.NewAccount{Email: mail, Username: username, DisplayName: username})
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
+	return id
+}
 
-	o := Options{ImagesDir: demoImages, MediaBaseURL: "http://192.168.100.30:8333", DetectAccounts: true, Now: time.Now, Reachable: func(string) bool { return true }}
+func options(dir string, detect bool) Options {
+	return Options{ImagesDir: dir, MediaBaseURL: "http://192.168.100.30:8333", DetectAccounts: detect, Now: time.Now, Reachable: func(string) bool { return true }}
+}
+
+func TestRunIsIdempotent(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	store := newStore()
+	spec, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The account a phone is signed in with: not a seeded one.
+	phone := addAccount(t, db, "phone.user@example.com", "phone.user")
+
+	o := options(writeImages(t, spec), true)
 	first, err := Run(ctx, db, store, o)
 	if err != nil {
 		t.Fatal(err)
@@ -185,7 +287,7 @@ func TestRunIsIdempotent(t *testing.T) {
 	snapshot := func() []int {
 		var out []int
 		for _, q := range []string{"account", "designer_profile", "post", "post_media", "post_like", "post_save", "comment", "follow",
-			"request", "order_event", "thread_message", "payment", "notification", "measurement_session", "measurement", "consent_record", "payout"} {
+			"request", "order_event", "thread_message", "payment", "notification", "measurement_session", "measurement", "consent_record", "payout", "workspace"} {
 			out = append(out, count(t, db, "SELECT count(*) FROM "+q))
 		}
 		return out
@@ -198,48 +300,141 @@ func TestRunIsIdempotent(t *testing.T) {
 	if after := snapshot(); fmt.Sprint(before) != fmt.Sprint(after) {
 		t.Fatalf("a second run changed the row counts: before %v, after %v", before, after)
 	}
-	if second.Created != (Counts{}) {
-		t.Fatalf("a second run created rows: %+v", second.Created)
+	if second.Created != (Counts{}) || second.Retired != (Retired{}) {
+		t.Fatalf("a second run created or retired rows: %+v %+v", second.Created, second.Retired)
 	}
 	if first.Totals != second.Totals {
 		t.Fatalf("totals differ between runs: %+v vs %+v", first.Totals, second.Totals)
 	}
 
+	w := expected(spec, nil)
+	walkers := 2 // the test user and the phone's account
 	c := first.Created
-	if c.Designers != len(designers) || c.Posts != len(posts) || c.Orders != 2*len(orders) || c.Sessions != 1 {
-		t.Fatalf("first run created %+v", c)
+	exp := Counts{
+		Accounts: len(spec.Accounts) + 1, Designers: 15, Posts: 107, PostImages: 107, Comments: w.comments,
+		Likes: w.likes + walkers*len(walkerLikes), Saves: w.saves + walkers*len(walkerSaves), Follows: w.follows + walkers*len(walkerFollows),
+		Orders: w.orders + walkers*len(walkerOrderStatuses), Sessions: len(spec.Measurements) + 1,
+		Measurements: w.measurements + len(walkerMeasures),
 	}
-	if n := count(t, db, `SELECT count(DISTINCT currency) FROM post`); n < 4 {
-		t.Fatalf("posts use %d currencies, want at least 4", n)
+	if c.Notifications == 0 || c.Messages == 0 {
+		t.Fatalf("first run wrote no notifications or order messages: %+v", c)
 	}
-	if n := count(t, db, `SELECT count(DISTINCT currency) FROM request`); n < 3 {
-		t.Fatalf("orders use %d currencies, want at least 3", n)
+	c.Notifications, c.Messages = 0, 0
+	if c != exp {
+		t.Fatalf("first run created %+v, want %+v", c, exp)
 	}
-	// The phone's account follows the designers and sees a feed, orders in
+	if w.posts != 107 || len(spec.Accounts) != 40 || len(spec.Orders) != 24 {
+		t.Fatalf("spec holds %d posts, %d accounts, %d orders", w.posts, len(spec.Accounts), len(spec.Orders))
+	}
+
+	// Posts are priced in each designer's currency, in the currency's own minor units.
+	currencies := map[string]bool{}
+	for _, p := range spec.Posts {
+		if p.Seedable() {
+			currencies[*p.Currency] = true
+		}
+	}
+	if n := count(t, db, `SELECT count(DISTINCT currency) FROM post`); n != len(currencies) || n != 11 {
+		t.Fatalf("posts use %d currencies, want %d", n, len(currencies))
+	}
+	for _, check := range []struct {
+		key, cur string
+		minor    int64
+	}{{"aiko-haori", "JPY", 0}, {"jiwoo-coach-jacket", "KRW", 0}, {"awa-grand-boubou", "XOF", 0}, {"noor-evening-abaya", "AED", 0}} {
+		var p *SpecPost
+		for i := range spec.Posts {
+			if spec.Posts[i].Key == check.key {
+				p = &spec.Posts[i]
+			}
+		}
+		if p == nil || p.PriceMinor == nil {
+			t.Fatalf("post %s is not priced in the spec", check.key)
+		}
+		if n := count(t, db, `SELECT count(*) FROM post WHERE id = $1 AND currency = $2 AND base_price_cents = $3`,
+			seedID("post", check.key), check.cur, *p.PriceMinor); n != 1 {
+			t.Fatalf("post %s is not stored as %d %s", check.key, *p.PriceMinor, check.cur)
+		}
+	}
+	if n := count(t, db, `SELECT count(*) FROM post WHERE base_price_cents IS NULL`); n == 0 {
+		t.Fatal("no post is priced on request")
+	}
+	// Orders cover every state, in more than one currency, through both payment providers.
+	if n := count(t, db, `SELECT count(DISTINCT status) FROM request`); n != 10 {
+		t.Fatalf("orders cover %d states, want 10", n)
+	}
+	if n := count(t, db, `SELECT count(DISTINCT currency) FROM request`); n < 8 {
+		t.Fatalf("orders use %d currencies, want at least 8", n)
+	}
+	if n := count(t, db, `SELECT count(*) FROM payment WHERE (currency IN ('GBP', 'EUR', 'AED', 'KRW', 'JPY')) <> (provider = 'stripe')`); n != 0 {
+		t.Fatalf("%d payments use the wrong provider for their currency", n)
+	}
+	if n := count(t, db, `SELECT count(*) FROM payment WHERE provider = 'stripe'`); n == 0 {
+		t.Fatal("no payment goes through stripe")
+	}
+	if n := count(t, db, `SELECT count(*) FROM payment p JOIN request r ON r.id = p.request_id WHERE p.currency <> r.currency`); n != 0 {
+		t.Fatalf("%d payments are in another currency than their order", n)
+	}
+	for _, status := range []string{"refunded", "released", "held"} {
+		if n := count(t, db, `SELECT count(*) FROM payment WHERE state = $1`, status); n == 0 {
+			t.Fatalf("no payment is %s", status)
+		}
+	}
+	// Each shopper's order carries that shopper's own measurements, and each shopper has a complete vault.
+	if n := count(t, db, `SELECT count(*) FROM request r WHERE r.customer_account_id IN (SELECT id FROM account WHERE email LIKE '%@apparule.test')
+		AND jsonb_array_length(r.snapshot->'measurements') NOT IN (14, 18, 6)`); n != 0 {
+		t.Fatalf("%d orders hold a snapshot with an unexpected number of measurements", n)
+	}
+	for _, m := range spec.Measurements {
+		var acc string
+		for _, a := range spec.Accounts {
+			if a.Username == m.Account {
+				acc = a.Email
+			}
+		}
+		if n := count(t, db, `SELECT count(*) FROM measurement x JOIN measurement_session s ON s.id = x.session_id
+			JOIN customer c ON c.id = s.customer_id JOIN account a ON a.id = c.account_id
+			WHERE a.email = $1 AND s.template = $2 AND s.status = 'complete' AND s.input_height_cm = $3`, acc, m.Template, m.HeightCM); n != len(m.Values) {
+			t.Fatalf("%s holds %d %s measurements, want %d", m.Account, n, m.Template, len(m.Values))
+		}
+		if n := count(t, db, `SELECT count(*) FROM consent_record c JOIN account a ON a.id = c.account_id WHERE a.email = $1`, acc); n != 2 {
+			t.Fatalf("%s has %d consent records, want 2", m.Account, n)
+		}
+	}
+	// The phone's account follows the walker's designers and sees a feed, orders in
 	// every seeded state, and a non-empty activity sheet.
-	if n := count(t, db, `SELECT count(*) FROM follow WHERE follower_id = $1`, phone); n != len(followedByWalkers) {
-		t.Fatalf("phone account follows %d designers, want %d", n, len(followedByWalkers))
+	if n := count(t, db, `SELECT count(*) FROM follow WHERE follower_id = $1`, phone); n != len(walkerFollows) {
+		t.Fatalf("phone account follows %d designers, want %d", n, len(walkerFollows))
 	}
-	if n := count(t, db, `SELECT count(DISTINCT status) FROM request WHERE customer_account_id = $1`, phone); n != len(orders) {
-		t.Fatalf("phone account has %d order states, want %d", n, len(orders))
+	if n := count(t, db, `SELECT count(DISTINCT status) FROM request WHERE customer_account_id = $1`, phone); n != len(walkerOrderStatuses) {
+		t.Fatalf("phone account has %d order states, want %d", n, len(walkerOrderStatuses))
 	}
 	if n := count(t, db, `SELECT count(*) FROM notification WHERE account_id = $1`, phone); n == 0 {
 		t.Fatal("phone account has no notifications")
 	}
+	followed := map[string]bool{}
+	for _, d := range walkerFollows {
+		followed[d] = true
+	}
+	inFeed := 0
+	for _, p := range spec.Posts {
+		if p.Seedable() && followed[*p.Designer] {
+			inFeed++
+		}
+	}
 	if err := db.AsAccount(ctx, phone, func(tx pgx.Tx) error {
-		feed, err := repository.FeedIDs(ctx, tx, phone, 50)
+		feed, err := repository.FeedIDs(ctx, tx, phone, 500)
 		if err != nil {
 			return err
 		}
-		if len(feed) != len(posts)-1 { // zuri.atelier's post is left for Discover
-			t.Errorf("feed has %d posts, want %d", len(feed), len(posts)-1)
+		if len(feed) != inFeed {
+			t.Errorf("feed has %d posts, want %d", len(feed), inFeed)
 		}
 		list, err := repository.ListOrders(ctx, tx, phone, "customer", 0, 50)
 		if err != nil {
 			return err
 		}
-		if len(list) != len(orders) {
-			t.Errorf("order list has %d orders, want %d", len(list), len(orders))
+		if len(list) != len(walkerOrderStatuses) {
+			t.Errorf("order list has %d orders, want %d", len(list), len(walkerOrderStatuses))
 		}
 		return nil
 	}); err != nil {
@@ -250,17 +445,24 @@ func TestRunIsIdempotent(t *testing.T) {
 		OR comment_count <> (SELECT count(*) FROM comment c WHERE c.post_id = p.id)`); n != 0 {
 		t.Fatalf("%d posts have counters that disagree with their rows", n)
 	}
-	var avatars int
-	for _, k := range []string{"amara.designs", "tunde.o", "maisonbisi", "eniola.stitches", "zuri.atelier"} {
-		if _, ok := store.objects[fmt.Sprintf("apparule/test/media/seed/avatars/%s.jpg", k)]; ok {
+	// Every post has one stored picture and a row that points at it.
+	if n := count(t, db, `SELECT count(*) FROM post p WHERE (SELECT count(*) FROM post_media m WHERE m.post_id = p.id) <> 1`); n != 0 {
+		t.Fatalf("%d posts do not have exactly one picture", n)
+	}
+	var avatars, pictures int
+	for k := range store.objects {
+		switch {
+		case strings.HasPrefix(k, "apparule/test/media/seed/avatars/"):
 			avatars++
+		case strings.HasSuffix(k, "/0.jpg"):
+			pictures++
 		}
 	}
-	if avatars != 5 {
-		t.Fatalf("stored %d avatars, want 5", avatars)
+	if avatars != 40 || pictures != 107 {
+		t.Fatalf("stored %d avatars and %d post pictures, want 40 and 107", avatars, pictures)
 	}
-	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url LIKE 'http://192.168.100.30:8333/test/%'`); n != 5 {
-		t.Fatalf("%d accounts carry a public avatar URL, want 5", n)
+	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url LIKE 'http://192.168.100.30:8333/test/%'`); n != 40 {
+		t.Fatalf("%d accounts carry a public avatar URL, want 40", n)
 	}
 	// A store that does not serve avatars leaves them unset, and a later run sets them.
 	o.Reachable = func(string) bool { return false }
@@ -268,34 +470,222 @@ func TestRunIsIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if skipped.AvatarsSkipped != 5 || count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`) != 0 {
+	if skipped.AvatarsSkipped != 40 || count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`) != 0 {
 		t.Fatalf("unreachable avatars were stored: skipped %d", skipped.AvatarsSkipped)
 	}
 	o.Reachable = func(string) bool { return true }
 	if _, err := Run(ctx, db, store, o); err != nil {
 		t.Fatal(err)
 	}
-	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`); n != 5 {
-		t.Fatalf("%d avatars after the store began serving them, want 5", n)
+	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`); n != 40 {
+		t.Fatalf("%d avatars after the store began serving them, want 40", n)
 	}
 }
 
 func TestRunWithoutDetectionTouchesOnlyTheTestUser(t *testing.T) {
 	db := testDB(t)
 	ctx := context.Background()
-	var phone string
-	if err := db.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-		phone, err = repository.CreateAccount(ctx, tx, repository.NewAccount{Email: "phone.user@example.com", Username: "phone.user", DisplayName: "Phone User"})
-		return err
-	}); err != nil {
+	spec, err := Load()
+	if err != nil {
 		t.Fatal(err)
 	}
-	o := Options{ImagesDir: demoImages, MediaBaseURL: "http://192.168.100.30:8333", Now: time.Now, Reachable: func(string) bool { return true }}
-	if _, err := Run(ctx, db, &memStore{objects: map[string][]byte{}}, o); err != nil {
+	phone := addAccount(t, db, "phone.user@example.com", "phone.user")
+	if _, err := Run(ctx, db, newStore(), options(writeImages(t, spec), false)); err != nil {
 		t.Fatal(err)
 	}
 	if n := count(t, db, `SELECT count(*) FROM follow WHERE follower_id = $1`, phone) +
 		count(t, db, `SELECT count(*) FROM request WHERE customer_account_id = $1`, phone); n != 0 {
 		t.Fatalf("detection off, but the phone account got %d rows", n)
+	}
+}
+
+func TestRunSkipsPostsWithoutAPhotograph(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	spec, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A post with an order, and a post with saves and comments; neither is one of the walker's picks.
+	picked := map[string]bool{}
+	for _, k := range append(append([]string{}, walkerLikes...), walkerSaves...) {
+		picked[k] = true
+	}
+	var missing []string
+	for _, o := range spec.Orders {
+		if !picked[o.Post] {
+			missing = append(missing, o.Post)
+			break
+		}
+	}
+	for _, p := range spec.Saves[0].Posts {
+		if !picked[p] && p != missing[0] {
+			missing = append(missing, p)
+			break
+		}
+	}
+	if len(missing) != 2 {
+		t.Fatal("no post to leave out")
+	}
+	res, err := Run(ctx, db, newStore(), options(writeImages(t, spec, missing...), false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.PostsSkipped) != 2 || res.Created.Posts != 105 {
+		t.Fatalf("skipped %v and created %d posts, want 2 and 105", res.PostsSkipped, res.Created.Posts)
+	}
+	w := expected(spec, map[string]bool{missing[0]: true, missing[1]: true})
+	if res.Created.Comments != w.comments || res.Created.Orders != w.orders+len(walkerOrderStatuses) ||
+		res.Created.Saves != w.saves+len(walkerSaves) || res.Created.Likes != w.likes+len(walkerLikes) {
+		t.Fatalf("a skipped post left rows behind or took others with it: %+v, want %+v", res.Created, w)
+	}
+	for _, k := range missing {
+		if n := count(t, db, `SELECT count(*) FROM post WHERE id = $1`, seedID("post", k)); n != 0 {
+			t.Fatalf("post %s was written without a photograph", k)
+		}
+	}
+	// With no photographs at all the run stops, since the folder is wrong.
+	if _, err := Run(ctx, db, newStore(), options(t.TempDir(), false)); err == nil {
+		t.Fatal("a run with no photographs did not fail")
+	}
+}
+
+// legacy writes the rows the earlier seed made for one designer, one post, one
+// order from the given customer, its payment, payout, thread message and
+// notification, and the post's picture in the store.
+func legacy(t *testing.T, db *repository.DB, store *memStore, customer string) (designerAccount, post, request string) {
+	t.Helper()
+	ctx := context.Background()
+	designerAccount = addAccount(t, db, email("amara.designs"), "amara.designs")
+	post = seedID("post", "ankara-skirt")
+	key := fmt.Sprintf("apparule/test/media/%s/0.jpg", post)
+	store.objects[key] = []byte("old")
+	store.objects["apparule/test/media/seed/avatars/amara.designs.jpg"] = []byte("old")
+	price := int64(4_500_000)
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+		did, err := repository.EnableDesigner(ctx, tx, designerAccount, "Amara Designs", "Old seed.")
+		if err != nil {
+			return err
+		}
+		if _, err := repository.InsertPost(ctx, tx, repository.NewPost{ID: post, DesignerID: did, Caption: "Ankara maxi skirt", BasePriceCents: &price, TurnaroundDays: 14},
+			[]repository.NewPostMedia{{Key: key, AltText: "skirt", Width: 10, Height: 10}}); err != nil {
+			return err
+		}
+		request, err = repository.InsertOrder(ctx, tx, repository.NewOrder{PostID: post, PostCaption: "Ankara maxi skirt", PostThumbKey: key, CustomerAccountID: customer,
+			DesignerID: did, DesignerAccountID: designerAccount, Notes: "old", BudgetCents: &price,
+			Delivery: model.Delivery{RecipientName: "Old", Phone: "1", Line1: "1", City: "Lagos", State: "Lagos", Country: "NG"}, Snapshot: model.SnapshotValues{Method: "manual"}})
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE request SET snapshot_id = $2 WHERE id = $1`, request, seedID("order", customer, "quoted")); err != nil {
+			return err
+		}
+		if _, err := repository.StartPayment(ctx, tx, request, "legacy_ref", "NGN", price); err != nil {
+			return err
+		}
+		if err := repository.UpsertPayout(ctx, tx, request, did, "NGN", "pending", price, nil); err != nil {
+			return err
+		}
+		if _, _, err := repository.InsertMessage(ctx, tx, request, customer, false, "old message", nil); err != nil {
+			return err
+		}
+		_, _, err = repository.InsertNotification(ctx, tx, repository.NewNotification{AccountID: customer, Kind: "quote", PayloadRef: request, Text: "old quote"})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return designerAccount, post, request
+}
+
+func TestRunRemovesTheEarlierSeedAndNothingElse(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	store := newStore()
+	spec, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	phone := addAccount(t, db, "phone.user@example.com", "phone.user")
+	legacy(t, db, store, phone)
+	var bystander string
+	// A real designer with a post, which the seed must not touch.
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+		bystander = ""
+		id, err := repository.CreateAccount(ctx, tx, repository.NewAccount{Email: "real.designer@example.com", Username: "real.designer", DisplayName: "Real"})
+		if err != nil {
+			return err
+		}
+		bystander = id
+		did, err := repository.EnableDesigner(ctx, tx, id, "Real", "Mine.")
+		if err != nil {
+			return err
+		}
+		_, err = repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: did, Caption: "Real post", TurnaroundDays: 5},
+			[]repository.NewPostMedia{{Key: "apparule/test/media/real/0.jpg", AltText: "x", Width: 1, Height: 1}})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	store.objects["apparule/test/media/real/0.jpg"] = []byte("mine")
+
+	res, err := Run(ctx, db, store, options(writeImages(t, spec), true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Retired != (Retired{Accounts: 1, Posts: 1, Orders: 1}) {
+		t.Fatalf("retired %+v", res.Retired)
+	}
+	for q, what := range map[string]string{
+		`SELECT count(*) FROM account WHERE username = 'amara.designs'`:              "account",
+		`SELECT count(*) FROM designer_profile WHERE display_name = 'Amara Designs'`: "designer profile",
+		`SELECT count(*) FROM post WHERE caption = 'Ankara maxi skirt'`:              "post",
+		`SELECT count(*) FROM request WHERE notes = 'old'`:                           "order",
+		`SELECT count(*) FROM payment WHERE reference = 'legacy_ref'`:                "payment",
+		`SELECT count(*) FROM payment_attempt WHERE reference = 'legacy_ref'`:        "payment attempt",
+		`SELECT count(*) FROM thread_message WHERE body = 'old message'`:             "thread message",
+		`SELECT count(*) FROM notification WHERE text = 'old quote'`:                 "notification",
+		`SELECT count(*) FROM workspace WHERE name = 'amara.designs'`:                "workspace",
+		`SELECT count(*) FROM customer WHERE display_name = 'amara.designs'`:         "customer",
+	} {
+		if n := count(t, db, q); n != 0 {
+			t.Errorf("the earlier seed's %s is still there", what)
+		}
+	}
+	for k := range store.objects {
+		if strings.Contains(k, "amara.designs") || strings.Contains(k, seedID("post", "ankara-skirt")) {
+			t.Errorf("the earlier seed's object %s is still stored", k)
+		}
+	}
+	if string(store.objects["apparule/test/media/real/0.jpg"]) != "mine" {
+		t.Error("an object the seed did not make was removed")
+	}
+	if count(t, db, `SELECT count(*) FROM post WHERE caption = 'Real post'`) != 1 ||
+		count(t, db, `SELECT count(*) FROM account WHERE id = $1`, bystander) != 1 ||
+		count(t, db, `SELECT count(*) FROM account WHERE id = $1`, phone) != 1 {
+		t.Error("a row the seed did not make was removed")
+	}
+}
+
+func TestRunStopsOnAnOrderTheSeedDidNotWrite(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	store := newStore()
+	spec, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	phone := addAccount(t, db, "phone.user@example.com", "phone.user")
+	_, _, request := legacy(t, db, store, phone)
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE request SET snapshot_id = gen_random_uuid() WHERE id = $1`, request)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(ctx, db, store, options(writeImages(t, spec), true)); err == nil || !strings.Contains(err.Error(), "did not write") {
+		t.Fatalf("run did not stop on a real order: %v", err)
+	}
+	if count(t, db, `SELECT count(*) FROM request WHERE id = $1`, request) != 1 || count(t, db, `SELECT count(*) FROM account WHERE username = 'amara.designs'`) != 1 {
+		t.Fatal("a failed run removed rows")
 	}
 }

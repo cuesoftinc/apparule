@@ -43,7 +43,7 @@ func run(cfg *localseed.Config) error {
 	if err != nil {
 		return err
 	}
-	out, _ := json.MarshalIndent(map[string]any{"created_this_run": res.Created, "seed_totals": res.Totals, "walkers": res.Walkers, "avatars_skipped": res.AvatarsSkipped}, "", "  ")
+	out, _ := json.MarshalIndent(map[string]any{"created_this_run": res.Created, "seed_totals": res.Totals, "retired_earlier_seed": res.Retired, "walkers": res.Walkers, "avatars_skipped": res.AvatarsSkipped, "posts_skipped_no_photograph": res.PostsSkipped}, "", "  ")
 	fmt.Println(string(out))
 	return nil
 }
