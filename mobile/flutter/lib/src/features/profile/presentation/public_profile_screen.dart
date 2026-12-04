@@ -3,15 +3,14 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_bar.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
-import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -56,20 +55,7 @@ class PublicProfileScreen extends ConsumerWidget {
       body: switch (state) {
         AsyncValue(:final value?) => _PublicProfileBody(state: value),
         AsyncError() => Center(child: Text(l10n.profileNotFound(username))),
-        _ => ListView(
-          padding: const EdgeInsets.all(16),
-          children: const <Widget>[
-            Row(
-              children: <Widget>[
-                Skeleton(kind: SkeletonKind.avatar),
-                SizedBox(width: 16),
-                Expanded(child: Skeleton()),
-              ],
-            ),
-            SizedBox(height: 16),
-            Skeleton(kind: SkeletonKind.card),
-          ],
-        ),
+        _ => const ProfileHeaderSkeleton(),
       },
     );
   }
@@ -120,7 +106,12 @@ class _PublicProfileBody extends ConsumerWidget {
     return CustomScrollView(
       slivers: <Widget>[
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16,
+            0,
+          ),
           sliver: SliverToBoxAdapter(
             child: Row(
               children: <Widget>[
@@ -138,33 +129,33 @@ class _PublicProfileBody extends ConsumerWidget {
                       ? AvatarBadge.designerVerified
                       : AvatarBadge.none,
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: AppSpaceTokens.s16),
                 Expanded(
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: <Widget>[
                       Expanded(
-                        child: _StatColumn(
+                        child: ProfileStatColumn(
                           value: profile.postsCount,
                           label: l10n.profilePosts,
                         ),
                       ),
                       Expanded(
-                        child: _StatColumn(
+                        child: ProfileStatColumn(
                           value: profile.followersCount,
                           label: l10n.profileFollowers,
-                          onTap: () => FollowersRoute(
-                            username: profile.username,
-                          ).push<void>(context),
+                          onTap: () =>
+                              FollowersRoute(username: profile.username)
+                                  .push<void>(context),
                         ),
                       ),
                       Expanded(
-                        child: _StatColumn(
+                        child: ProfileStatColumn(
                           value: profile.followingCount,
                           label: l10n.profileFollowingLabel,
-                          onTap: () => FollowingRoute(
-                            username: profile.username,
-                          ).push<void>(context),
+                          onTap: () =>
+                              FollowingRoute(username: profile.username)
+                                  .push<void>(context),
                         ),
                       ),
                     ],
@@ -175,7 +166,12 @@ class _PublicProfileBody extends ConsumerWidget {
           ),
         ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s12,
+            AppSpaceTokens.s16,
+            0,
+          ),
           sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -186,35 +182,39 @@ class _PublicProfileBody extends ConsumerWidget {
                       profile.displayName,
                       profile.locality,
                     ].whereType<String>().join(' · '),
-                    style: typography.body16SemiBold.copyWith(
-                      color: colors.text,
+                    style: typography.bodyStrong.copyWith(
+                      color: colors.textPrimary,
                     ),
                   )
                 else
                   Text(
                     profile.displayName,
-                    style: typography.body16SemiBold.copyWith(
-                      color: colors.text,
+                    style: typography.bodyStrong.copyWith(
+                      color: colors.textPrimary,
                     ),
                   ),
                 if (profile.bio case final bio?) ...<Widget>[
-                  const SizedBox(height: 2),
+                  const SizedBox(height: AppSpaceTokens.s2),
                   Text(
                     bio,
-                    style: typography.body14.copyWith(color: colors.text),
+                    style: typography.body.copyWith(color: colors.textPrimary),
                   ),
                 ],
                 if (!profile.isDesigner) ...<Widget>[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpaceTokens.s4),
                   Row(
                     children: <Widget>[
-                      Icon(LucideIcons.lock, size: 12, color: colors.text2),
-                      const SizedBox(width: 4),
+                      Icon(
+                        LucideIcons.lock,
+                        size: 12,
+                        color: colors.textSecondary,
+                      ),
+                      const SizedBox(width: AppSpaceTokens.s4),
                       Expanded(
                         child: Text(
                           l10n.profileMeasurementsPrivate,
-                          style: typography.caption13.copyWith(
-                            color: colors.text2,
+                          style: typography.caption.copyWith(
+                            color: colors.textSecondary,
                           ),
                         ),
                       ),
@@ -227,7 +227,12 @@ class _PublicProfileBody extends ConsumerWidget {
         ),
         if (profile.isDesigner && !profile.viewerIsSelf)
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+            ),
             sliver: SliverToBoxAdapter(
               child: Row(
                 children: <Widget>[
@@ -249,7 +254,7 @@ class _PublicProfileBody extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpaceTokens.s12),
                   Expanded(
                     child: Button(
                       label: l10n.profileRequestOutfit,
@@ -257,9 +262,9 @@ class _PublicProfileBody extends ConsumerWidget {
                       expand: true,
                       onPressed: state.posts.isEmpty
                           ? null
-                          : () => RequestRoute(
-                              postId: state.posts.first.id,
-                            ).push<void>(context),
+                          : () =>
+                                RequestRoute(postId: state.posts.first.id)
+                                    .push<void>(context),
                     ),
                   ),
                 ],
@@ -268,87 +273,20 @@ class _PublicProfileBody extends ConsumerWidget {
           ),
         if (profile.isDesigner)
           SliverPadding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
             sliver: SliverGrid(
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 3,
-                mainAxisSpacing: 2,
-                crossAxisSpacing: 2,
+                mainAxisSpacing: AppSpaceTokens.s2,
+                crossAxisSpacing: AppSpaceTokens.s2,
               ),
               delegate: SliverChildBuilderDelegate(
                 childCount: state.posts.length,
-                (context, index) => _GridTile(post: state.posts[index]),
+                (context, index) => ProfileGridTile(post: state.posts[index]),
               ),
             ),
           ),
       ],
-    );
-  }
-}
-
-class _StatColumn extends StatelessWidget {
-  const _StatColumn({required this.value, required this.label, this.onTap});
-
-  final int value;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-
-    final column = Column(
-      children: <Widget>[
-        Text(
-          formatCount(value),
-          style: typography.body16SemiBold.copyWith(
-            color: colors.text,
-            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-          ),
-        ),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: typography.caption13.copyWith(color: colors.text2),
-        ),
-      ],
-    );
-    if (onTap == null) return column;
-    return Semantics(
-      button: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: column,
-      ),
-    );
-  }
-}
-
-class _GridTile extends StatelessWidget {
-  const _GridTile({required this.post});
-
-  final Post post;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppColors>()!;
-    return Semantics(
-      button: true,
-      label: post.media.first.altText,
-      child: GestureDetector(
-        onTap: () => PostDetailRoute(id: post.id).push<void>(context),
-        child: ColoredBox(
-          color: colors.border.withValues(alpha: 0.3),
-          child: Image(
-            image: seedMediaImage(post.media.first.url),
-            fit: BoxFit.cover,
-          ),
-        ),
-      ),
     );
   }
 }

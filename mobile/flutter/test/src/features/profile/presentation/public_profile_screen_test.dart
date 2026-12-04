@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
@@ -11,6 +12,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/pending_morph.dart';
 import '../../../../helpers/pump_app.dart';
+import '../../../../helpers/pump_variant.dart';
 
 /// C9 designer public profile: the B6 header off the graph, the MI-7
 /// morph with the unfollow confirm, the published grid.
@@ -156,6 +158,32 @@ void main() {
     applyNotchedView(tester);
     await pump(tester, 'amara.designs');
     await expectContentClearOfTopInsets(tester);
+  });
+
+  group('Public profile in every variant', () {
+    for (final variant in kScreenVariants) {
+      testWidgets(variant.name, (tester) async {
+        await tester.pumpVariant(
+          const PublicProfileScreen(username: 'tunde.o'),
+          variant,
+          postRepository: PostRepositoryFake(now: () => pinned),
+          overrides: <Override>[
+            clockProvider.overrideWith(
+              (ref) =>
+                  () => pinned,
+            ),
+          ],
+        );
+
+        expect(find.text('Follow'), findsOneWidget);
+        final colors = variant.mode == ThemeMode.dark
+            ? AppColors.dark
+            : AppColors.light;
+        final handle = tester.widget<Text>(find.text('tunde.o').first);
+        expect(handle.style?.color, colors.textPrimary);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }
 

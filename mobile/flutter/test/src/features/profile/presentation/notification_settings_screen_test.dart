@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/notification_settings_screen.dart';
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
+import '../../../../helpers/pump_variant.dart';
 
 /// B7 Notifications sub-screen: the seven canvas toggles (207:2),
 /// persisting through the account repository.
@@ -29,10 +31,7 @@ void main() {
     expect(find.text('New requests (designers)'), findsOneWidget);
     expect(find.text('Likes & comments'), findsOneWidget);
     expect(find.text('New followers'), findsOneWidget);
-    expect(
-      find.text('Fresh outfits from people you follow'),
-      findsOneWidget,
-    );
+    expect(find.text('Fresh outfits from people you follow'), findsOneWidget);
     expect(find.text('Measurement freshness reminders'), findsOneWidget);
     expect(find.text('Email digest'), findsOneWidget);
     expect(
@@ -55,6 +54,28 @@ void main() {
     await tester.tap(find.byType(AppSwitch).at(6));
     await tester.pumpAndSettle();
     expect((await repository.me())!.notificationPrefs.emailDigest, isTrue);
+  });
+
+  group('Notification settings in every variant', () {
+    for (final variant in kScreenVariants) {
+      testWidgets(variant.name, (tester) async {
+        await tester.pumpVariant(
+          const NotificationSettingsScreen(),
+          variant,
+          profileRepository: ProfileRepositoryFake(now: () => pinned),
+        );
+        final colors = variant.mode == ThemeMode.dark
+            ? AppColors.dark
+            : AppColors.light;
+
+        expect(
+          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+          colors.bgGround,
+        );
+        expect(find.byType(AppSwitch), findsNWidgets(7));
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (

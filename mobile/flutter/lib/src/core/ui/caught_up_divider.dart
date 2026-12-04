@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,34 +15,36 @@ class CaughtUpDivider extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
+    final hairline = Expanded(
+      child: Container(height: 1, color: colors.lineHairline),
+    );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s24),
       child: Row(
         children: <Widget>[
-          Expanded(child: Container(height: 1, color: colors.border)),
+          hairline,
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
             child: Row(
               mainAxisSize: MainAxisSize.min,
+              spacing: AppSpaceTokens.s8,
               children: <Widget>[
                 Icon(
                   LucideIcons.circleCheck,
                   size: 20,
-                  color: colors.accentStart,
+                  color: colors.accentDefault,
                 ),
-                const SizedBox(width: 8),
                 Text(
                   "You're all caught up",
-                  style: typography.body14.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colors.text,
+                  style: typography.bodyStrong.copyWith(
+                    color: colors.textPrimary,
                   ),
                 ),
               ],
             ),
           ),
-          Expanded(child: Container(height: 1, color: colors.border)),
+          hairline,
         ],
       ),
     );

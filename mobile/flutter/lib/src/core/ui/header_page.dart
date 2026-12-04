@@ -1,0 +1,79 @@
+import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// AppHeaderPage — the Figma page recipe of the Settings frames (68:870):
+/// ground colour, the large-title [AppHeader] under the status bar, a body
+/// that fills the middle and an optional [actions] stack pinned above the
+/// home indicator (20 px sides, 12 px gap).
+class AppHeaderPage extends StatelessWidget {
+  const AppHeaderPage({
+    required this.heading,
+    required this.backLabel,
+    required this.body,
+    this.title,
+    this.eyebrow,
+    this.subtitle,
+    this.onBack,
+    this.trailing,
+    this.actions = const <Widget>[],
+    super.key,
+  });
+
+  final String heading;
+
+  /// iOS: the small centred title between back and action.
+  final String? title;
+  final String? eyebrow;
+  final String? subtitle;
+  final VoidCallback? onBack;
+  final String backLabel;
+  final Widget? trailing;
+  final Widget body;
+
+  /// Buttons stacked at the foot of the page.
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+
+    return Scaffold(
+      backgroundColor: colors.bgGround,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            AppHeader(
+              style: AppHeaderStyle.largeTitle,
+              title: title,
+              eyebrow: eyebrow,
+              heading: heading,
+              subtitle: subtitle,
+              onBack: onBack,
+              backLabel: backLabel,
+              trailing: trailing,
+            ),
+            Expanded(child: body),
+            if (actions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s20,
+                  AppSpaceTokens.s8,
+                  AppSpaceTokens.s20,
+                  AppSpaceTokens.s4,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpaceTokens.s12,
+                  children: actions,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

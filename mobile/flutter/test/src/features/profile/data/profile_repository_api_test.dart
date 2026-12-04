@@ -1,0 +1,140 @@
+import 'dart:convert';
+
+import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
+import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../../helpers/recording_dio.dart';
+
+const Map<String, Object?> _account = <String, Object?>{
+  'id': 'acct-1',
+  'email': 'kiki.adeyemi@example.com',
+  'username': 'kiki.adeyemi',
+  'display_name': 'Kiki Adeyemi',
+  'avatar_url': null,
+  'profile_location': <String, String>{
+    'city': 'Lagos',
+    'state': 'Lagos',
+    'country': 'NG',
+  },
+  'deletion_state': 'active',
+  'measurement_template': 'women',
+  'notification_prefs': <String, bool>{
+    'quotes': true,
+    'order_status': false,
+    'social': true,
+    'payouts': true,
+  },
+  'consent': <Map<String, String>>[
+    <String, String>{
+      'document': 'terms',
+      'version': '2026-07',
+      'accepted_at': '2026-07-01T10:00:00Z',
+    },
+  ],
+};
+
+void main() {
+  test('me maps the account onto the profile', () async {
+    final rig = RecordingDio((options, body) => jsonReply(200, _account));
+    final profile = await ProfileRepositoryApi(dio: rig.dio).me();
+
+    expect(rig.requests.single.options.path, '/api/v1/me');
+    expect(profile?.username, 'kiki.adeyemi');
+    expect(profile?.location?.city, 'Lagos');
+    expect(profile?.measurementTemplate, MeasurementTemplate.women);
+    expect(profile?.consent.single.document, 'terms');
+    expect(profile?.deletionPending, isFalse);
+    // quotes on, order_status off: the combined switch reads off.
+    expect(profile?.notificationPrefs.quotesOrderStatus, isFalse);
+  });
+
+  test('a signed-out session reads as no profile', () async {
+    final rig = RecordingDio(
+      (options, body) => jsonReply(401, <String, String>{'code': 'unauth'}),
+    );
+
+    expect(await ProfileRepositoryApi(dio: rig.dio).me(), isNull);
+  });
+
+  test('updateMe patches the display name and location, keeps the bio '
+      'for the session', () async {
+    final rig = RecordingDio((options, body) => jsonReply(200, _account));
+    final repository = ProfileRepositoryApi(dio: rig.dio);
+
+    final profile = await repository.updateMe(
+      displayName: 'Kiki A.',
+      bio: 'bridal',
+      location: const ProfileLocation(
+        city: 'Abuja',
+        state: 'FCT',
+        country: 'NG',
+      ),
+    );
+
+    final request = rig.requests.single;
+    expect(request.options.method, 'PATCH');
+    expect(jsonDecode(request.body), <String, Object?>{
+      'display_name': 'Kiki A.',
+      'profile_location': <String, String>{
+        'city': 'Abuja',
+        'state': 'FCT',
+        'country': 'NG',
+      },
+    });
+    expect(profile.bio, 'bridal');
+  });
+
+  test('clearing the location sends null', () async {
+    final rig = RecordingDio((options, body) => jsonReply(200, _account));
+    await ProfileRepositoryApi(dio: rig.dio).updateMe(clearLocation: true);
+
+    expect(jsonDecode(rig.requests.single.body), <String, Object?>{
+      'profile_location': null,
+    });
+  });
+
+  test('the template and the notification flags go through PATCH', () async {
+    final rig = RecordingDio((options, body) => jsonReply(200, _account));
+    final repository = ProfileRepositoryApi(dio: rig.dio);
+
+    await repository.setMeasurementTemplate(MeasurementTemplate.men);
+    await repository.setNotificationPrefs(
+      const NotificationPrefs(likesComments: false),
+    );
+
+    expect(jsonDecode(rig.requests[0].body), <String, Object?>{
+      'measurement_template': 'men',
+    });
+    expect(jsonDecode(rig.requests[1].body), <String, Object?>{
+      'notification_prefs': <String, bool>{
+        'quotes': true,
+        'order_status': true,
+        'social': false,
+        'payouts': true,
+      },
+    });
+  });
+
+  test('deletion and export hit their endpoints', () async {
+    final rig = RecordingDio((options, body) {
+      if (options.path.endsWith('/export')) {
+        return jsonReply(200, <String, Object?>{'account': _account});
+      }
+      return jsonReply(200, <String, Object?>{
+        ..._account,
+        'deletion_state': 'deletion_pending',
+      });
+    });
+    final repository = ProfileRepositoryApi(dio: rig.dio);
+
+    final profile = await repository.requestDeletion();
+    final export = await repository.exportData();
+
+    expect(rig.requests[0].options.path, '/api/v1/me/deletion');
+    expect(rig.requests[0].options.method, 'POST');
+    expect(profile.deletionPending, isTrue);
+    expect(rig.requests[1].options.path, '/api/v1/me/export');
+    expect(export.keys, contains('account'));
+  });
+}

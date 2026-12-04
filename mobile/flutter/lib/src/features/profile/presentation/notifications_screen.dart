@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/caught_up_divider.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
+import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -21,6 +23,7 @@ import 'package:apparule/src/features/profile/presentation/unfollow_confirm_shee
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// C10 — the notifications sheet (pages.md: activity list grouped by
@@ -54,18 +57,16 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       });
     }
 
-    return Scaffold(
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: l10n.notificationsTitle,
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            const HomeRoute().go(context);
-          }
-        },
-      ),
+    return AppHeaderPage(
+      heading: l10n.notificationsTitle,
+      backLabel: l10n.settingsBack,
+      onBack: () {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          const HomeRoute().go(context);
+        }
+      },
       body: switch (state) {
         AsyncData(:final value) => _NotificationsBody(notifications: value),
         AsyncError(:final error) => Center(child: Text('$error')),
@@ -83,14 +84,17 @@ class _NotificationsSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView.builder(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s12,
+      ),
       itemCount: 6,
       itemBuilder: (context, index) => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 10),
+        padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
         child: Row(
           children: <Widget>[
             Skeleton(kind: SkeletonKind.avatar),
-            SizedBox(width: 16),
+            SizedBox(width: AppSpaceTokens.s12),
             Expanded(child: Skeleton()),
           ],
         ),
@@ -120,7 +124,7 @@ class _NotificationsBody extends ConsumerWidget {
     if (notifications.isEmpty) {
       return Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpaceTokens.s16),
           child: EmptyState(
             kind: EmptyStateKind.notifications,
             onCta: () {
@@ -162,12 +166,17 @@ class _GroupHeader extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Text(
-        label,
-        style: typography.body14.copyWith(
-          fontWeight: FontWeight.w600,
-          color: colors.text,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s8,
+      ),
+      child: Semantics(
+        header: true,
+        child: Text(
+          label,
+          style: typography.bodyStrong.copyWith(color: colors.textPrimary),
         ),
       ),
     );
@@ -200,6 +209,82 @@ class _NotificationRow extends ConsumerWidget {
     final leadsWithActor = text.startsWith(actor);
     final ago = formatAgo(notification.createdAt, now: now);
 
+    final dot = SizedBox(
+      width: AppSpaceTokens.s12,
+      child: notification.unread
+          ? Center(
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: colors.accentDefault,
+                  borderRadius: BorderRadius.circular(radii.full),
+                ),
+              ),
+            )
+          : null,
+    );
+
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s12,
+      ),
+      child: Row(
+        children: <Widget>[
+          dot,
+          const SizedBox(width: AppSpaceTokens.s4),
+          Avatar(
+            name: actor,
+            image: seedMediaImageOrNull(notification.actorAvatarUrl),
+          ),
+          const SizedBox(width: AppSpaceTokens.s12),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: <InlineSpan>[
+                  if (leadsWithActor) ...<InlineSpan>[
+                    TextSpan(
+                      text: actor,
+                      style: typography.bodyStrong.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    TextSpan(text: text.substring(actor.length)),
+                  ] else
+                    TextSpan(text: text),
+                  TextSpan(
+                    text: '  $ago',
+                    style: typography.caption.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              style: typography.body.copyWith(color: colors.textPrimary),
+            ),
+          ),
+          // Trailing per the NotificationRow contract (design.md §8.2b):
+          // Follow morph on follow kinds / post thumb / none.
+          if (notification.kind == NotificationKind.follow) ...<Widget>[
+            const SizedBox(width: AppSpaceTokens.s12),
+            _FollowBackButton(username: actor),
+          ] else if (notification.thumbUrl case final thumb?) ...<Widget>[
+            const SizedBox(width: AppSpaceTokens.s12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(radii.md),
+              child: Image(
+                image: seedMediaImage(thumb),
+                width: 44,
+                height: 44,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
     return Dismissible(
       key: ValueKey<String>(notification.id),
       direction: DismissDirection.endToStart,
@@ -207,96 +292,22 @@ class _NotificationRow extends ConsumerWidget {
           .read(notificationsViewModelProvider.notifier)
           .clear(notification.id),
       background: Container(
-        color: colors.error.withValues(alpha: 0.12),
+        color: colors.stateDanger.withValues(alpha: 0.12),
         alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 24),
-        child: Icon(Icons.delete_outline, color: colors.error),
+        padding: const EdgeInsets.only(right: AppSpaceTokens.s24),
+        child: Icon(LucideIcons.trash2, color: colors.stateDanger),
       ),
-      child: Semantics(
-        button: true,
-        label: '${notification.text}. ${l10n.notificationsClearLabel}',
-        child: GestureDetector(
-          onTap: () => _open(context),
-          child: ColoredBox(
-            color: notification.unread
-                ? colors.accentStart.withValues(alpha: 0.07)
-                : Colors.transparent,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 10,
-              ),
-              child: Row(
-                children: <Widget>[
-                  SizedBox(
-                    width: 12,
-                    child: notification.unread
-                        ? Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: colors.like,
-                              borderRadius: BorderRadius.circular(
-                                radii.pill,
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(width: 4),
-                  Avatar(
-                    name: actor,
-                    image: seedMediaImageOrNull(notification.actorAvatarUrl),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        children: <InlineSpan>[
-                          if (leadsWithActor) ...<InlineSpan>[
-                            TextSpan(
-                              text: actor,
-                              style: typography.body14.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: colors.text,
-                              ),
-                            ),
-                            TextSpan(text: text.substring(actor.length)),
-                          ] else
-                            TextSpan(text: text),
-                          TextSpan(
-                            text: '  $ago',
-                            style: typography.caption13.copyWith(
-                              color: colors.text2,
-                            ),
-                          ),
-                        ],
-                      ),
-                      style: typography.body14.copyWith(color: colors.text),
-                    ),
-                  ),
-                  // Trailing per the NotificationRow contract (design.md
-                  // §8.2b): Follow morph on follow kinds / post thumb /
-                  // none.
-                  if (notification.kind == NotificationKind.follow) ...<Widget>[
-                    const SizedBox(width: 12),
-                    _FollowBackButton(username: actor),
-                  ] else if (notification.thumbUrl
-                      case final thumb?) ...<Widget>[
-                    const SizedBox(width: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(radii.card),
-                      child: Image(
-                        image: seedMediaImage(thumb),
-                        width: 44,
-                        height: 44,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+      child: AppPressable(
+        onPressed: () => _open(context),
+        semanticLabel: '${notification.text}. ${l10n.notificationsClearLabel}',
+        builder: (context, state) => ColoredBox(
+          color: notification.unread ? colors.accentTint : Colors.transparent,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              content,
+              ...appControlOverlays(context, state, radius: BorderRadius.zero),
+            ],
           ),
         ),
       ),
