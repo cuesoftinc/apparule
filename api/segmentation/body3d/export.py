@@ -238,27 +238,42 @@ def build_glb(
         children.append(gltf.add_node("eyelashes", mesh=gltf.add_mesh("eyelashes", [_proxy_primitive(lash, pos, mat)])))
     if hair and params.hair:
         from . import hair as hair_mod
-        from .hair_cards import build_cards, fibre_atlas
+        from .hair_shells import ALPHA_CUTOFF, build_shells, hair_texture
 
         style = hair_mod.STYLES[params.hair]
         strands = hair_mod.generate(geom, style)
         if hair_npz:
             np.savez_compressed(hair_npz, points=strands.points, radius=strands.radius, clump=strands.clump)
-        cards = build_cards(strands, style, hair_mod.head_frame(geom).centre)
-        atlas = fibre_atlas(style.kind, HAIR_COLOURS[params.hair_colour])
+        shells, lining = build_shells(strands, style, hair_mod.head_frame(geom))
+        atlas = hair_texture(style.kind, HAIR_COLOURS[params.hair_colour])
         tex = gltf.add_texture(gltf.add_image(_png(Image.fromarray(atlas, "RGBA")), "image/png", f"hair_{params.hair}"))
         mat = gltf.add_material(
             {
                 "name": "hair",
-                "pbrMetallicRoughness": {"baseColorTexture": {"index": tex}, "metallicFactor": 0.0, "roughnessFactor": 0.5},
-                "extensions": {"KHR_materials_sheen": {"sheenColorFactor": [0.16, 0.13, 0.11], "sheenRoughnessFactor": 0.45}},
+                "pbrMetallicRoughness": {"baseColorTexture": {"index": tex}, "metallicFactor": 0.0, "roughnessFactor": 0.6},
+                "extensions": {"KHR_materials_specular": {"specularFactor": 0.35}, "KHR_materials_sheen": {"sheenColorFactor": [0.05, 0.04, 0.035], "sheenRoughnessFactor": 0.5}},
                 "alphaMode": "MASK",
-                "alphaCutoff": 0.45,
-                "doubleSided": True,
+                "alphaCutoff": ALPHA_CUTOFF,
+                "doubleSided": False,
             }
         )
-        prim = {"attributes": {"POSITION": cards["positions"], "NORMAL": cards["normals"], "TEXCOORD_0": cards["uv"]}, "indices": cards["indices"], "material": mat}
-        children.append(gltf.add_node("hair", mesh=gltf.add_mesh("hair", [prim])))
+        lining_mat = gltf.add_material(
+            {
+                "name": "hair_lining",
+                "pbrMetallicRoughness": {"baseColorTexture": {"index": tex}, "metallicFactor": 0.0, "roughnessFactor": 1.0},
+                "extensions": {"KHR_materials_specular": {"specularFactor": 0.0}},
+                "alphaMode": "MASK",
+                "alphaCutoff": ALPHA_CUTOFF,
+                "doubleSided": False,
+            }
+        )
+
+        def shell_primitive(part: dict, material: int) -> dict:
+            attributes = {"POSITION": part["positions"], "NORMAL": part["normals"], "TEXCOORD_0": part["uv"], "COLOR_0": part["colours"]}
+            return {"attributes": attributes, "indices": part["indices"], "material": material}
+
+        prims = [shell_primitive(shells, mat), shell_primitive(lining, lining_mat)]
+        children.append(gltf.add_node("hair", mesh=gltf.add_mesh("hair", prims)))
 
     # --- measurements and rings ---
     measurements = {"height_cm": round(geom.height_cm, 1), **{f"{k}_cm": round(r.circumference_cm, 1) for k, r in ring_map.items()}}

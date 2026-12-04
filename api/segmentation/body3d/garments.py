@@ -130,6 +130,43 @@ def subdivide(vertices: np.ndarray, faces: np.ndarray, normals: np.ndarray, roun
     return vertices, faces, normals
 
 
+def conform(vertices: np.ndarray, normals: np.ndarray, coarse: np.ndarray, refined: np.ndarray, rounds: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Split the coarse faces that touch a `subdivide`d edge so that every vertex on that edge is shared (no T-junction pinholes)."""
+    scale = 1e7
+    used = np.unique(refined)
+    lookup = {tuple(k): int(i) for k, i in zip(np.round(vertices[used] * scale).astype(np.int64), used, strict=True)}
+    steps = [k / 2**rounds for k in range(1, 2**rounds)]
+
+    def along(p: int, q: int) -> list[int]:
+        found = []
+        for t in steps:
+            hit = lookup.get(tuple(np.round((vertices[p] + (vertices[q] - vertices[p]) * t) * scale).astype(np.int64)))
+            if hit is not None:
+                found.append(hit)
+        return found
+
+    keep, extra = [], []
+    new_vertices, new_normals = [], []
+    for face in coarse:
+        a, b, c = (int(i) for i in face)
+        ring: list[int] = []
+        for p, q in ((a, b), (b, c), (c, a)):
+            ring.append(p)
+            ring.extend(along(p, q))
+        if len(ring) == 3:
+            keep.append(face)
+            continue
+        centre = len(vertices) + len(new_vertices)
+        new_vertices.append(vertices[[a, b, c]].mean(axis=0))
+        new_normals.append(normals[[a, b, c]].mean(axis=0))
+        extra.extend([centre, ring[i], ring[(i + 1) % len(ring)]] for i in range(len(ring)))
+    if new_vertices:
+        vertices = np.concatenate([vertices, np.array(new_vertices)])
+        normals = np.concatenate([normals, np.array(new_normals)])
+    faces = np.concatenate([refined, np.array(keep, dtype=refined.dtype).reshape(-1, 3), np.array(extra, dtype=refined.dtype).reshape(-1, 3)])
+    return vertices, faces, normals
+
+
 def build_garments(geom: BodyGeometry, rings: dict, params: BodyParams) -> list[Garment]:
     from .rings import _crotch_height
 
@@ -175,7 +212,7 @@ def build_garments(geom: BodyGeometry, rings: dict, params: BodyParams) -> list[
         f0 = field(verts)[faces]
         near = (f0.min(axis=1) < band) & (f0.max(axis=1) > -band)
         sv, sf_near, sn = subdivide(verts, faces[near], normals, rounds=2)
-        sf = np.concatenate([faces[~near], sf_near])
+        sv, sf, sn = conform(sv, sn, faces[~near], sf_near, rounds=2)
         cv, cf, attrs, ff = clip_mesh(sv, sf, field(sv), {"normal": sn})
         cv, cf, n, ff = _compact(cv, cf, attrs["normal"], ff)
         n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
@@ -184,7 +221,7 @@ def build_garments(geom: BodyGeometry, rings: dict, params: BodyParams) -> list[
         flip = np.einsum("ij,ij->i", fn, n[cf].mean(axis=1)) < 0
         cf[flip] = cf[flip][:, ::-1]
         edge = 1.0 - smoothstep(0.0, 0.012, ff)
-        lift = 0.0016 + 0.0008 * edge
+        lift = 0.0024 + 0.0008 * edge
         cv = cv + n * lift[:, None]
         g = _corner_mesh(cv, n, cf, centre_z)
         g.name = name

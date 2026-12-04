@@ -1,10 +1,11 @@
-"""body3d photoreal parts that need only numpy: melanin skin model, cellular noise, garment clipping, fibre and knit textures."""
+"""body3d photoreal parts (scipy, no Anny): melanin skin model, cellular noise, garment clipping, knit and hair textures, hair shells."""
 
 import numpy as np
 import pytest
 
-from body3d.garments import clip_mesh, knit_tile, subdivide
-from body3d.hair_cards import fibre_atlas
+from body3d.garments import clip_mesh, conform, knit_tile, subdivide
+from body3d.hair import STYLES, HeadFrame, Strands
+from body3d.hair_shells import ALPHA_CUTOFF, TILE, build_shells, hair_texture
 from body3d.noise import worley
 from body3d.params import SKIN_TONES
 from body3d.skin_model import MELANIN, albedo_linear
@@ -78,13 +79,80 @@ def test_knit_tile_is_seamless_and_has_relief() -> None:
 
 
 @pytest.mark.parametrize("kind", ["afro", "crop", "bob", "side"])
-def test_fibre_atlas_has_alpha_fibres_in_the_requested_colour(kind: str) -> None:
-    atlas = fibre_atlas(kind, (30, 20, 10))
-    assert atlas.dtype == np.uint8 and atlas.shape[-1] == 4
-    alpha = atlas[..., 3]
-    assert 0.1 < (alpha > 0).mean() < 0.95
-    rgb = atlas[..., :3][alpha > 200].astype(float).mean(axis=0)
+def test_hair_texture_is_a_seamless_mostly_solid_clump_pattern_in_the_hair_colour(kind: str) -> None:
+    tile = hair_texture(kind, (30, 20, 10))
+    assert tile.dtype == np.uint8 and tile.shape == (TILE, TILE, 4)
+    alpha = tile[..., 3].astype(float) / 255.0
+    # thin fibres would vanish in the mip levels; the cut-off must leave most of the tile standing
+    assert 0.5 < (alpha > ALPHA_CUTOFF).mean() < 0.999
+    assert 0.55 < alpha.mean() < 0.95
+    rgb = tile[..., :3].astype(float).mean(axis=(0, 1))
     assert rgb[0] >= rgb[2]
+    for a, b in ((tile[0], tile[-1]), (tile[:, 0], tile[:, -1])):
+        assert np.abs(a.astype(int) - b.astype(int)).mean() < 14.0
+
+
+def synthetic_strands(radius: float = 0.16, strands: int = 4000, points: int = 6, seed: int = 2) -> tuple[Strands, np.ndarray]:
+    """Radial strands over the upper sphere, rooted at 0.09 m: a stand-in for an afro."""
+    rng = np.random.default_rng(seed)
+    direction = rng.normal(size=(strands, 3))
+    direction[:, 1] = np.abs(direction[:, 1]) + 0.2
+    direction /= np.linalg.norm(direction, axis=1, keepdims=True)
+    reach = np.linspace(0.09, radius, points)[None, :, None]
+    pts = (np.array([0.0, 1.6, 0.0]) + direction[:, None, :] * reach).astype(np.float32)
+    return Strands(points=pts, radius=np.full(pts.shape[:2], 1e-4, np.float32), clump=np.zeros(strands, np.int32), root_normal=direction.astype(np.float32)), np.array(
+        [0.0, 1.6, 0.0]
+    )
+
+
+def synthetic_frame(centre: np.ndarray) -> HeadFrame:
+    return HeadFrame(centre=centre, eye_y=1.6, top_y=1.72, brow_y=1.63, chin_y=1.47, nose=centre + [0, -0.03, 0.1], scale=1.0, radii=np.array([0.075, 0.12, 0.09]))
+
+
+def test_shells_wrap_the_strand_cloud_as_outward_layers_with_a_dark_inward_lining() -> None:
+    strands, centre = synthetic_strands()
+    shells, lining = build_shells(strands, STYLES["afro01"], synthetic_frame(centre))
+    for part in (shells, lining):
+        assert len(part["positions"]) == len(part["normals"]) == len(part["uv"]) == len(part["colours"])
+        assert part["indices"].max() < len(part["positions"]) and len(part["indices"]) % 3 == 0 and len(part["indices"]) > 3000
+        assert part["colours"][:, 3].min() >= 0.0 and part["colours"][:, 3].max() <= 1.0
+    radius = np.linalg.norm(shells["positions"] - centre, axis=1)
+    assert 0.09 < radius.min() and radius.max() < 0.17  # between the roots and the tips, never a spike beyond them
+    outward = np.einsum("ij,ij->i", shells["normals"], shells["positions"] - centre)
+    assert (outward > 0).all()
+    tri = shells["positions"][shells["indices"].reshape(-1, 3)]
+    winding = np.einsum("ij,ij->i", np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), tri.mean(axis=1) - centre)
+    assert (winding > 0).mean() > 0.99  # front faces look outwards, so single-sided materials cull the far side
+    inner = lining["positions"][lining["indices"].reshape(-1, 3)]
+    inward = np.einsum("ij,ij->i", np.cross(inner[:, 1] - inner[:, 0], inner[:, 2] - inner[:, 0]), inner.mean(axis=1) - centre)
+    assert (inward < 0).mean() > 0.99
+    assert lining["colours"][:, :3].max() < shells["colours"][:, :3].min()
+
+
+def test_shells_leave_the_face_open() -> None:
+    strands, centre = synthetic_strands()
+    shells, _ = build_shells(strands, STYLES["afro01"], synthetic_frame(centre))
+    p = shells["positions"]
+    face = (np.abs(p[:, 0] - centre[0]) < 0.06) & (p[:, 2] > centre[2] + 0.02) & (p[:, 1] < 1.62)
+    assert not face.any()
+
+
+def test_conform_closes_the_cracks_a_refined_patch_leaves_in_a_coarse_mesh() -> None:
+    vertices, faces = grid(8)
+    normals = np.tile([0.0, 0.0, 1.0], (len(vertices), 1))
+    near = vertices[faces].mean(axis=1)[:, 0] < 0.0
+    sv, sf_near, sn = subdivide(vertices, faces[near], normals, rounds=2)
+
+    def open_edges(f: np.ndarray, v: np.ndarray) -> int:
+        e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1)
+        unique, count = np.unique(e, axis=0, return_counts=True)
+        mid = 0.5 * (v[unique[:, 0]] + v[unique[:, 1]])
+        inner = (np.abs(mid[:, 0]) < 0.999) & (np.abs(mid[:, 1]) < 0.999)
+        return int(((count == 1) & inner).sum())
+
+    assert open_edges(np.concatenate([faces[~near], sf_near]), sv) > 0  # the T-junctions a pinhole shows through
+    cv, cf, cn = conform(sv, sn, faces[~near], sf_near, rounds=2)
+    assert open_edges(cf, cv) == 0 and len(cn) == len(cv)
 
 
 def test_subdivide_keeps_the_surface_and_quadruples_the_faces() -> None:

@@ -2,8 +2,8 @@
 
 Strands are grown from roots on the scalp by a small integrator (a direction that relaxes towards a style
 field, collision against the head and shoulders), cut to a style length, resampled to a fixed point count and
-coiled. The Blender renderer turns the strands into hair curves (Principled Hair BSDF); the glTF writer turns a
-thinned set into alpha-textured ribbons.
+coiled. The Blender renderer turns the strands into hair curves (Principled Hair BSDF); the glTF writer turns them
+into textured shells.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ class Strands:
     radius: np.ndarray  # (N, K) metres
     clump: np.ndarray  # (N,) clump id
     root_normal: np.ndarray  # (N, 3)
-    guide: np.ndarray | None = None  # (N, K, 3) smooth centrelines before coiling, for cards
+    guide: np.ndarray | None = None  # (N, K, 3) smooth centrelines before coiling
     style: str = ""
     extras: dict = field(default_factory=dict)
 
@@ -54,9 +54,8 @@ class HairStyle:
     clumps: int = 0
     clump_pull: float = 0.0
     params: dict = field(default_factory=dict)
-    cards: int = 0
-    card_width_cm: float = 1.0
-    card_points: int = 8
+    shell_depth_cm: float = 1.0  # how far below the outermost strands the deepest shell sits, at most
+    shell_layers: int = 3
 
 
 # Hair styles by the name BodyParams.hair carries. The MakeHuman card meshes the old exporter used had these names.
@@ -72,9 +71,8 @@ STYLES: dict[str, HairStyle] = {
         clumps=2600,
         clump_pull=0.35,
         params={"semi": (0.150, 0.185, 0.165, 0.130), "jitter": 0.34},
-        cards=2300,
-        card_width_cm=1.7,
-        card_points=9,
+        shell_depth_cm=9.0,
+        shell_layers=5,
     ),
     "short02": HairStyle(
         "short02",
@@ -87,13 +85,12 @@ STYLES: dict[str, HairStyle] = {
         clumps=4000,
         clump_pull=0.2,
         params={"top_cm": 2.4, "side_cm": 0.35},
-        cards=1100,
-        card_width_cm=0.9,
-        card_points=4,
+        shell_depth_cm=1.6,
+        shell_layers=3,
     ),
-    "bob01": HairStyle("bob01", "bob", 52000, 26, 0.050, clumps=1800, clump_pull=0.55, params={"jaw_drop": 0.012}, cards=1500, card_width_cm=1.1, card_points=12),
+    "bob01": HairStyle("bob01", "bob", 52000, 26, 0.050, clumps=1800, clump_pull=0.55, params={"jaw_drop": 0.012}, shell_depth_cm=1.4, shell_layers=3),
     "short01": HairStyle(
-        "short01", "side", 60000, 14, 0.050, coil_amp_mm=0.0, clumps=3200, clump_pull=0.4, params={"top_cm": 4.6, "side_cm": 0.9}, cards=1200, card_width_cm=0.9, card_points=6
+        "short01", "side", 60000, 14, 0.050, coil_amp_mm=0.0, clumps=3200, clump_pull=0.4, params={"top_cm": 4.6, "side_cm": 0.9}, shell_depth_cm=2.2, shell_layers=3
     ),
 }
 

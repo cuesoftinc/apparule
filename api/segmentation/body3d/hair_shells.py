@@ -1,96 +1,160 @@
-"""Hair for real-time viewers: alpha-masked ribbons that follow the strand guides, with a procedural fibre texture.
+"""Hair for real-time viewers: a few thin shells grown over the strand cloud, textured with clumps and fibres.
 
-The Cycles renderer uses the full strands; glTF has no strand primitive, so the viewers get one ribbon per clump guide
-(a few thousand, 4 to 12 points each) textured with many fine fibres (coiled for afro hair, straight or wavy otherwise).
+The Cycles renderer uses the full strands; glTF has no strand primitive. Ribbons that follow the strands read as
+spikes from outside (a ribbon seen along its length is edge on), so the viewers get surfaces instead: the outermost
+extent of the strands in every direction from the head centre, repeated at a few depths below it. The texture carries
+the clumps and fibres; vertex colour darkens the deeper shells and frays the border.
 """
 
 from __future__ import annotations
 
 import numpy as np
+from scipy import ndimage
 
-from .hair import HairStyle, Strands
+from .hair import HairStyle, HeadFrame, Strands, hairline
+from .noise import smoothstep
 
-ATLAS_VARIANTS = 4
-TILE_W, TILE_H = 256, 512
+TILE = 512
+AZIMUTH_CELLS, ELEVATION_CELLS = 144, 96
+ELEVATION_RANGE = (np.radians(-70.0), np.radians(89.0))
+LAYER_SHADE = (1.0, 0.85, 0.72, 0.62, 0.55)
+LINING_SHADE = 0.14
+KEYS = ("positions", "normals", "uv", "colours", "indices")
+ALPHA_CUTOFF = 0.4
 
 
-def fibre_atlas(kind: str, colour_srgb: tuple[int, int, int], seed: int = 5) -> np.ndarray:
-    """(TILE_H, TILE_W * ATLAS_VARIANTS, 4) uint8 RGBA: fibres on a transparent ground, root (v = 0) at the top."""
+def hair_texture(kind: str, colour_srgb: tuple[int, int, int], seed: int = 5) -> np.ndarray:
+    """(TILE, TILE, 4) uint8 RGBA, seamless: clumps and fibres (coiled frizz for afro hair), fibres run down the image."""
     rng = np.random.default_rng(seed)
-    out = np.zeros((TILE_H, TILE_W * ATLAS_VARIANTS, 4), dtype=np.float32)
-    ys = np.arange(TILE_H, dtype=np.float32)[:, None]
     base = np.array(colour_srgb, dtype=np.float32) / 255.0
-    coil = kind == "afro"
-    for v in range(ATLAS_VARIANTS):
-        alpha = np.zeros((TILE_H, TILE_W), dtype=np.float32)
-        rgb = np.zeros((TILE_H, TILE_W, 3), dtype=np.float32)
-        xs = np.arange(TILE_W, dtype=np.float32)[None, :]
-        count = 110 if coil else 140
-        for _ in range(count):
-            x0 = rng.uniform(0.04, 0.96) * TILE_W
-            length = rng.uniform(0.62, 1.0) * TILE_H
-            if coil:
-                wave = rng.uniform(16.0, 30.0)
-                amp = rng.uniform(5.0, 11.0)
-                phase = rng.uniform(0, 2 * np.pi)
-                xf = x0 + amp * np.sin(2 * np.pi * ys / wave + phase) + 3.0 * np.sin(2 * np.pi * ys / 97.0 + phase * 1.7)
-                width = 1.5
-            else:
-                xf = x0 + rng.uniform(-14, 14) * (ys / TILE_H) + rng.uniform(1.0, 3.0) * np.sin(2 * np.pi * ys / rng.uniform(80, 200) + rng.uniform(0, 6.28))
-                width = 1.2
-            d = np.abs(xs - xf)
-            cover = np.clip(1.0 - (d - width * 0.5) / 0.8, 0.0, 1.0) * (ys < length) * np.clip((length - ys) / 40.0, 0.0, 1.0)
-            tone = rng.uniform(0.65, 1.25)
-            rgb = np.where(cover[..., None] > alpha[..., None], base[None, None, :] * tone, rgb)
-            alpha = np.maximum(alpha, cover)
-        shade = 0.55 + 0.45 * np.sqrt(ys / TILE_H)  # roots sit in shadow
-        out[:, v * TILE_W : (v + 1) * TILE_W, :3] = np.clip(rgb * shade[..., None], 0, 1)
-        out[:, v * TILE_W : (v + 1) * TILE_W, 3] = alpha
-    out[..., :3] = np.where(out[..., 3:4] > 0, out[..., :3], base[None, None, :] * 0.6)
-    return (out * 255.0 + 0.5).astype(np.uint8)
+    if kind == "afro":
+        coarse = ndimage.gaussian_filter(rng.normal(size=(TILE, TILE)), 7.0, mode="wrap")
+        fine = ndimage.gaussian_filter(rng.normal(size=(TILE, TILE)), 1.6, mode="wrap")
+        field = 0.75 * coarse / coarse.std() + 0.65 * fine / fine.std()
+        alpha = smoothstep(-0.9, 0.7, field) * 0.5 + 0.5
+        tone = 0.6 + 0.95 * smoothstep(-1.2, 1.6, field + 0.5 * rng.normal(size=field.shape))
+    else:
+        columns = rng.normal(size=(1, TILE))
+        clump = ndimage.gaussian_filter1d(columns, 5.0, axis=1, mode="wrap")[0]
+        clump /= clump.std()
+        fibre = ndimage.gaussian_filter1d(rng.normal(size=(1, TILE)), 0.8, axis=1, mode="wrap")[0]
+        fibre /= fibre.std()
+        drift = ndimage.gaussian_filter(rng.normal(size=(TILE, TILE)), (24.0, 1.0), mode="wrap")
+        drift /= drift.std()
+        wander = 0.55 * clump[None, :] + 0.65 * fibre[None, :] + 0.5 * drift
+        alpha = smoothstep(-2.3, 0.2, wander) * 0.4 + 0.6
+        band = ndimage.gaussian_filter1d(rng.normal(size=(1, TILE)), 14.0, axis=1, mode="wrap")[0]
+        band /= band.std()
+        tone = 0.6 + 0.8 * smoothstep(-1.8, 1.8, wander + 0.5 * clump[None, :] + 0.35 * band[None, :])
+    streak = 0.85 + 0.15 * np.sin(np.linspace(0, 2 * np.pi, TILE, endpoint=False))[:, None]
+    rgb = np.clip(base[None, None, :] * (tone * streak)[..., None] * 1.25, 0.0, 1.0)
+    out = np.dstack([rgb, alpha])
+    return (np.clip(out, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
 
 
-def build_cards(strands: Strands, style: HairStyle, head_centre: np.ndarray, seed: int = 11) -> dict[str, np.ndarray]:
-    """One ribbon per clump guide: positions, normals, uv, indices."""
-    rng = np.random.default_rng(seed)
-    if strands.guide is None or style.cards <= 0:
-        raise ValueError("strands carry no guides")
-    first = np.unique(strands.clump, return_index=True)[1] if strands.clump.max() > 0 else np.arange(len(strands.points))
-    pick = rng.permutation(first)[: style.cards]
-    guide = strands.guide[pick].astype(np.float64)
-    k = style.card_points
-    sel = np.linspace(0, guide.shape[1] - 1, k).round().astype(int)
-    g = guide[:, sel]
-    n, _, _ = g.shape
-    tangent = np.gradient(g, axis=1)
-    tangent /= np.maximum(np.linalg.norm(tangent, axis=-1, keepdims=True), 1e-9)
-    outward = g - head_centre
-    outward /= np.maximum(np.linalg.norm(outward, axis=-1, keepdims=True), 1e-9)
-    side = np.cross(tangent, outward)
-    side /= np.maximum(np.linalg.norm(side, axis=-1, keepdims=True), 1e-9)
-    normal = np.cross(side, tangent)
-    t = np.linspace(0, 1, k)[None, :, None]
-    half = 0.5 * style.card_width_cm * 1e-2 * (0.8 + 0.4 * rng.random((n, 1, 1))) * (1.0 - 0.45 * t**2)
-    left, right = g - side * half, g + side * half
-    pos = np.stack([left, right], axis=2).reshape(n, k * 2, 3)
-    nrm = np.repeat(normal, 2, axis=1)
-    v = np.repeat(np.linspace(0, 1, k)[None, :], n, axis=0)
-    variant = rng.integers(0, ATLAS_VARIANTS, size=n)
-    u0 = (variant / ATLAS_VARIANTS)[:, None]
-    u_left = np.repeat(u0, k, axis=1)
-    u_right = u_left + 1.0 / ATLAS_VARIANTS
-    uv = np.stack([np.stack([u_left, u_right], axis=2).reshape(n, k * 2), np.repeat(v, 2, axis=1)], axis=-1)
-    idx = []
-    for seg in range(k - 1):
-        a, b, c, d = 2 * seg, 2 * seg + 1, 2 * seg + 2, 2 * seg + 3
-        idx.append([a, b, c])
-        idx.append([b, d, c])
-    idx = np.array(idx)
-    offsets = (np.arange(n) * (2 * k))[:, None, None]
-    indices = (idx[None] + offsets).reshape(-1, 3)
-    return {
-        "positions": pos.reshape(-1, 3).astype(np.float32),
-        "normals": nrm.reshape(-1, 3).astype(np.float32),
-        "uv": uv.reshape(-1, 2).astype(np.float32),
-        "indices": indices.astype(np.uint32),
-    }
+def _cell_stats(points: np.ndarray, centre: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Per (azimuth, elevation) cell around `centre`: the largest radius, the point count and the smallest radius."""
+    d = points.reshape(-1, 3) - centre
+    r = np.linalg.norm(d, axis=1)
+    az = np.arctan2(d[:, 0], d[:, 2])
+    el = np.arcsin(np.clip(d[:, 1] / np.maximum(r, 1e-9), -1.0, 1.0))
+    lo, hi = ELEVATION_RANGE
+    ia = np.clip(((az + np.pi) / (2 * np.pi) * AZIMUTH_CELLS).astype(int), 0, AZIMUTH_CELLS - 1)
+    ie = np.clip(((el - lo) / (hi - lo) * ELEVATION_CELLS).astype(int), 0, ELEVATION_CELLS - 1)
+    flat = ia * ELEVATION_CELLS + ie
+    size = AZIMUTH_CELLS * ELEVATION_CELLS
+    outer = np.zeros(size)
+    inner = np.full(size, np.inf)
+    np.maximum.at(outer, flat, r)
+    np.minimum.at(inner, flat, r)
+    count = np.bincount(flat, minlength=size)
+    shape = (AZIMUTH_CELLS, ELEVATION_CELLS)
+    return outer.reshape(shape), count.reshape(shape), inner.reshape(shape)
+
+
+def _blur(field: np.ndarray, weight: np.ndarray, sigma: float) -> np.ndarray:
+    """Gaussian smoothing of `field` over the cells that carry weight; azimuth wraps."""
+    num = ndimage.gaussian_filter(field * weight, sigma, mode=("wrap", "nearest"))
+    den = ndimage.gaussian_filter(weight, sigma, mode=("wrap", "nearest"))
+    return num / np.maximum(den, 1e-9)
+
+
+def _fill(field: np.ndarray, known: np.ndarray) -> np.ndarray:
+    """`field` where `known`, smoothly continued into the rest."""
+    out = np.where(known > 0, field, 0.0)
+    for sigma in (3.0, 9.0, 27.0):
+        guess = _blur(out, (out > 0).astype(float), sigma)
+        out = np.where(out > 0, out, guess)
+    return out
+
+
+def build_shells(strands: Strands, style: HairStyle, frame: HeadFrame) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
+    """(shells, lining): positions, normals, uv, colours (rgba) and indices; the shells are the outward layers, the lining is one dark surface wound inwards."""
+    centre = frame.centre
+    layers = max(1, min(style.shell_layers, len(LAYER_SHADE)))
+    outer, count, _ = _cell_stats(strands.points, centre)
+    _, _, roots = _cell_stats(strands.points[:, :1], centre)
+    has_hair = (count >= 2).astype(float)
+    has_root = np.isfinite(roots).astype(float)
+    lo, hi = ELEVATION_RANGE
+    az = (np.arange(AZIMUTH_CELLS + 1) / AZIMUTH_CELLS) * 2 * np.pi - np.pi
+    el = lo + (np.arange(ELEVATION_CELLS) + 0.5) / ELEVATION_CELLS * (hi - lo)
+    az_mid = az + np.pi / AZIMUTH_CELLS
+    wrap = np.arange(AZIMUTH_CELLS + 1) % AZIMUTH_CELLS
+    cell_az = (np.arange(AZIMUTH_CELLS) + 0.5) / AZIMUTH_CELLS * 2 * np.pi - np.pi
+    if style.kind == "afro":
+        # Radial strands leave the front of the volume empty; it is hair all the way round the face.
+        front = smoothstep(np.radians(135.0), np.radians(105.0), np.abs(cell_az))[:, None] * smoothstep(np.radians(-36.0), np.radians(-14.0), el)[None, :]
+        has_hair = np.maximum(has_hair, front)
+        # the hem stops at the jaw round the sides and front; only the back hangs lower
+        cut = smoothstep(np.radians(-34.0), np.radians(-46.0), el)[None, :] * smoothstep(np.radians(155.0), np.radians(125.0), np.abs(cell_az))[:, None]
+        has_hair = has_hair * (1.0 - cut)
+        reach = _fill(_blur(outer, (count >= 2).astype(float), 1.4), (count >= 2).astype(float))
+    else:
+        reach = _blur(outer, has_hair, 1.4)
+    scalp = _blur(np.where(has_root > 0, roots, 0.0), has_root, 6.0)
+    cover = ndimage.gaussian_filter(has_hair, 1.3, mode=("wrap", "nearest"))
+    drawn = cover > 0.12
+    depth = np.clip(reach - scalp, 0.004, style.shell_depth_cm * 1e-2)
+
+    direction = np.stack(
+        [np.cos(el)[None, :] * np.sin(az_mid)[:, None], np.broadcast_to(np.sin(el)[None, :], (AZIMUTH_CELLS + 1, ELEVATION_CELLS)), np.cos(el)[None, :] * np.cos(az_mid)[:, None]],
+        axis=-1,
+    )
+    fade = smoothstep(0.12, 0.6, cover)[wrap]
+    mean_reach = float(reach[drawn].mean()) if drawn.any() else 0.1
+    tile_cm = 9.0 if style.kind == "afro" else 5.0
+    reps_u = max(1, round(2 * np.pi * mean_reach / (tile_cm * 1e-2)))
+    reps_v = max(1, round((hi - lo) * mean_reach / (tile_cm * 1e-2)))
+    hairline_y = hairline(frame, az_mid)[:, None]
+
+    parts: dict[bool, dict[str, list[np.ndarray]]] = {False: {k: [] for k in KEYS}, True: {k: [] for k in KEYS}}
+    verts_per_layer = (AZIMUTH_CELLS + 1) * ELEVATION_CELLS
+    ids = np.arange(verts_per_layer).reshape(AZIMUTH_CELLS + 1, ELEVATION_CELLS)
+    quad = np.stack([ids[:-1, :-1], ids[1:, :-1], ids[:-1, 1:], ids[1:, 1:]], axis=-1)
+    # one more surface under the deepest layer, wound inwards and dark: what shows through a gap is hair, not the sky
+    for k in range(layers + 1):
+        lining = k == layers
+        f = 0.95 if lining else (0.0 if layers == 1 else 0.9 * k / (layers - 1))
+        radius = (reach - depth * f)[wrap]
+        pos = centre + direction * radius[..., None]
+        ok = (cover > (0.12 if lining else 0.12 + 0.1 * k))[wrap]
+        if style.kind == "afro":
+            # the face stays open: inside the cranium's width, in front, below the hairline
+            ok = ok & ~((np.abs(pos[..., 0] - centre[0]) < frame.radii[0] * 0.92) & (pos[..., 2] > centre[2]) & (pos[..., 1] < hairline_y))
+        quad_ok = np.stack([ok[:-1, :-1], ok[1:, :-1], ok[:-1, 1:], ok[1:, 1:]], axis=-1).all(axis=-1)
+        q = quad[quad_ok]
+        tri = np.concatenate([q[:, [0, 1, 2]], q[:, [1, 3, 2]]])
+        u = (az + np.pi) / (2 * np.pi) * reps_u + 0.37 * k
+        v = (el - lo) / (hi - lo) * reps_v + 0.21 * k
+        shade = LINING_SHADE if lining else (LAYER_SHADE[k] if layers > 1 else 1.0)
+        part = parts[lining]
+        base = sum(len(a) for a in part["positions"])
+        part["positions"].append(pos.reshape(-1, 3))
+        part["normals"].append((-direction if lining else direction).reshape(-1, 3))
+        part["uv"].append(np.stack(np.broadcast_arrays(u[:, None], v[None, :]), axis=-1).reshape(-1, 2))
+        part["colours"].append(np.stack([np.full_like(fade, shade)] * 3 + [fade], axis=-1).reshape(-1, 4))
+        part["indices"].append((tri[:, ::-1] if lining else tri) + base)
+    return tuple(  # type: ignore[return-value]
+        {key: np.concatenate(part[key]).astype(np.uint32 if key == "indices" else np.float32) for key in KEYS} for part in (parts[False], parts[True])
+    )
