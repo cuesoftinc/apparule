@@ -1,0 +1,168 @@
+"""body3d modules that need only numpy: glTF writer, ring slicing, proxy fitting, parameters."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from body3d import PRESETS, BodyParams
+from body3d.__main__ import resolve_params
+from body3d.gltf import GltfBuilder, read_glb
+from body3d.params import SKIN_TONES
+from body3d.proxies import fit_proxy, load_proxy, parse_mhclo
+from body3d.rings import Ring, perimeter, ribbon_mesh, slice_loops, tape_loop
+
+
+def cylinder(radius: float = 0.1, height: float = 1.0, segments: int = 64):
+    angles = np.linspace(0, 2 * np.pi, segments, endpoint=False)
+    ring = np.stack([radius * np.cos(angles), np.zeros(segments), radius * np.sin(angles)], axis=1)
+    levels = np.linspace(0.0, height, 11)
+    vertices = np.concatenate([ring + [0, y, 0] for y in levels])
+    faces = []
+    for level in range(len(levels) - 1):
+        for i in range(segments):
+            a = level * segments + i
+            b = level * segments + (i + 1) % segments
+            c = a + segments
+            d = b + segments
+            faces += [[a, b, c], [b, d, c]]
+    return vertices, np.array(faces)
+
+
+def test_glb_round_trip(tmp_path: Path) -> None:
+    builder = GltfBuilder()
+    positions = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]], dtype=np.float32)
+    normals = np.tile([0.0, 0.0, 1.0], (3, 1))
+    uv = np.array([[0, 0], [1, 0], [0, 1]], dtype=np.float32)
+    primitive = {
+        "attributes": {"POSITION": positions, "NORMAL": normals, "TEXCOORD_0": uv},
+        "indices": np.array([0, 1, 2]),
+        "material": builder.add_material({"name": "m", "pbrMetallicRoughness": {"metallicFactor": 0.0}}),
+    }
+    mesh = builder.add_mesh("tri", [primitive])
+    node = builder.add_node("tri", mesh=mesh, extras={"label": "x"})
+    path = builder.write(tmp_path / "t.glb", [node])
+    document, binary = read_glb(path)
+    assert document["asset"]["version"] == "2.0"
+    assert document["nodes"][0]["extras"] == {"label": "x"}
+    accessor = document["accessors"][document["meshes"][0]["primitives"][0]["attributes"]["POSITION"]]
+    assert accessor["count"] == 3 and accessor["max"] == [1.0, 1.0, 0.0]
+    view = document["bufferViews"][accessor["bufferView"]]
+    read = np.frombuffer(binary, dtype=np.float32, count=9, offset=view["byteOffset"]).reshape(3, 3)
+    assert np.array_equal(read, positions)
+    json.dumps(document)
+
+
+def test_slice_loops_finds_the_cylinder_circumference() -> None:
+    vertices, faces = cylinder(radius=0.1)
+    loops = slice_loops(vertices, faces, np.array([0.0, 0.5, 0.0]), np.array([0.0, 1.0, 0.0]))
+    assert len(loops) == 1
+    expected = 2 * np.pi * 0.1
+    assert perimeter(loops[0]) == pytest.approx(expected, rel=0.01)
+
+
+def test_slice_loops_empty_when_plane_misses_the_mesh() -> None:
+    vertices, faces = cylinder()
+    assert slice_loops(vertices, faces, np.array([0.0, 5.0, 0.0]), np.array([0.0, 1.0, 0.0])) == []
+
+
+def test_ribbon_sits_outside_the_loop() -> None:
+    vertices, faces = cylinder(radius=0.1)
+    loop = slice_loops(vertices, faces, np.array([0.0, 0.5, 0.0]), np.array([0.0, 1.0, 0.0]))[0]
+    ring = Ring("waist", loop, np.array([0.0, 1.0, 0.0]), perimeter(loop))
+    assert ring.circumference_cm == pytest.approx(62.83, rel=0.01)
+    band, triangles = ribbon_mesh(ring)
+    radii = np.hypot(band[:, 0], band[:, 2])
+    assert radii.min() > 0.1 - 1e-6
+    assert len(triangles) == 2 * len(loop)
+    assert triangles.max() < len(band)
+
+
+def test_tape_bridges_hollows_like_a_tape_measure() -> None:
+    # A 20 cm square with a 5 cm deep notch in one side: the tape spans the notch.
+    square = [[0.0, 0.0, 0.0], [0.08, 0.0, 0.0], [0.1, 0.0, 0.05], [0.12, 0.0, 0.0], [0.2, 0.0, 0.0], [0.2, 0.0, 0.2], [0.0, 0.0, 0.2]]
+    loop = np.array(square)
+    assert perimeter(loop) > 0.8
+    tape = tape_loop(loop, np.array([0.0, 1.0, 0.0]))
+    assert perimeter(tape) == pytest.approx(0.8, abs=1e-9)
+    assert np.abs(tape[:, 1]).max() == 0.0
+
+
+def write_proxy(directory: Path) -> None:
+    (directory / "quad.obj").write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n")
+    (directory / "quad.mhclo").write_text(
+        "# test proxy\nname quad\nobj_file quad.obj\nx_scale 0 1 1.0\ny_scale 0 2 1.0\nz_scale 0 3 1.0\nverts 0\n0 1 2 1.0 0.0 0.0 0.5 0.0 0.0\n1\n0 1 2 0.5 0.5 0.0 0.0 0.1 0.0\n"
+    )
+
+
+def test_proxy_fit_applies_weights_and_scaled_offsets(tmp_path: Path) -> None:
+    write_proxy(tmp_path)
+    parsed = parse_mhclo(tmp_path / "quad.mhclo")
+    assert parsed["ref"].tolist() == [[0, 1, 2], [1, 1, 1], [0, 1, 2]]
+    proxy = load_proxy(tmp_path, "quad")
+    base = np.array([[0, 0, 0], [2, 0, 0], [0, 4, 0], [0, 0, 6]], dtype=np.float64)
+    fitted = fit_proxy(proxy, base)
+    # x_scale 2.0, y_scale 4.0: the first vertex is anchored at base[0] plus 0.5 * 2.0 along x.
+    assert fitted[0].tolist() == pytest.approx([1.0, 0.0, 0.0])
+    assert fitted[1].tolist() == pytest.approx([2.0, 0.0, 0.0])
+    assert fitted[2].tolist() == pytest.approx([1.0, 0.4, 0.0])
+
+
+def test_presets_are_valid_and_distinct() -> None:
+    assert set(PRESETS) == {"amara", "chidi", "mei", "tom"}
+    for preset in PRESETS.values():
+        preset.validate()
+    tones = {p.skin_tone for p in PRESETS.values()}
+    assert len(tones) >= 3
+    assert len({p.gender for p in PRESETS.values()}) == 2
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"height": 1.2}, {"gender": -0.1}, {"skin_tone": "purple"}, {"hair_colour": "green"}, {"eye_colour": "red"}, {"african": -1.0}],
+)
+def test_validate_rejects_bad_values(change: dict) -> None:
+    with pytest.raises(ValueError):
+        BodyParams(**change).validate()
+
+
+def test_skin_tones_cover_light_to_very_dark() -> None:
+    luminance = {k: 0.2126 * r + 0.7152 * g + 0.0722 * b for k, (r, g, b) in SKIN_TONES.items()}
+    assert luminance["very_light"] > 3 * luminance["ebony"]
+    assert len(SKIN_TONES) >= 8
+
+
+def test_cli_params_override_the_preset(tmp_path: Path) -> None:
+    params = resolve_params("tom", '{"weight": 0.3, "skin_tone": "deep", "name": "custom"}')
+    assert (params.weight, params.skin_tone, params.name, params.height) == (0.3, "deep", "custom", PRESETS["tom"].height)
+    file = tmp_path / "body.json"
+    file.write_text(json.dumps({"gender": 0.2, "african": 0.5, "asian": 0.5, "caucasian": 0.0}))
+    assert resolve_params("amara", str(file)).gender == 0.2
+    assert resolve_params("mei", None) is PRESETS["mei"]
+
+
+@pytest.mark.parametrize("overrides", ['{"wingspan": 1.0}', '{"weight": 1.5}', "[1, 2]"])
+def test_cli_params_reject_unknown_or_bad_values(overrides: str) -> None:
+    with pytest.raises(ValueError):
+        resolve_params("amara", overrides)
+
+
+def test_asset_download_refuses_a_file_that_differs_from_its_pin(tmp_path) -> None:
+    import hashlib
+
+    from body3d.fetch_assets import HDRI_SHA256, MAKEHUMAN_SHA256, _download
+
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"asset bytes")
+    url = source.as_uri()
+
+    good = tmp_path / "good.bin"
+    _download(url, good, hashlib.sha256(b"asset bytes").hexdigest())
+    assert good.read_bytes() == b"asset bytes"
+
+    bad = tmp_path / "bad.bin"
+    with pytest.raises(RuntimeError, match="pinned"):
+        _download(url, bad, MAKEHUMAN_SHA256)
+    assert not bad.exists()  # a refused file is not left behind
+    assert set(HDRI_SHA256) == {"1k", "4k"} and all(len(h) == 64 for h in HDRI_SHA256.values())

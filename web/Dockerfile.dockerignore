@@ -8,6 +8,7 @@
 # Never ship into the context even under web/ (mirrors web/.dockerignore).
 web/node_modules
 web/.next
+web/dev-assets
 web/out
 web/test-results
 web/playwright-report

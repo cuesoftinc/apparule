@@ -1,0 +1,9 @@
+# body3d exporter (api/segmentation/body3d): Anny plus image tooling, in a venv apart from the service.
+# Versions below are the ones the tests ran against.
+anny @ git+https://github.com/naver/anny.git@v0.6.2
+torch==2.15.0
+numpy==2.5.5
+scipy==1.18.1
+pillow==13.0.0
+opencv-python-headless==5.1.0.95
+pytest==9.2.0

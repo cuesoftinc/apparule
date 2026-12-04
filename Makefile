@@ -8,10 +8,11 @@ JOB    ?= captures
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         deps-up ticketkey run-common jobs run-uploads run-segmentation run-commerce run-web run-mobile \
         test-common-short verify verify-common verify-uploads verify-segmentation verify-commerce verify-web \
-        benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe
+        benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
+        body3d-assets body3d-export body3d-sample body3d-review verify-body3d
 
 help: ## List available targets
-	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
 up: ## Build and start the full stack (detached)
 	docker compose up --build -d
@@ -122,6 +123,30 @@ anny-fit-figure: ## Fitted-body outlines over photos: make anny-fit-figure DATA=
 
 anny-fit-probe: ## Does the refusal hold through the pipeline? make anny-fit-probe SIDES=~/work/apparule-ml/synth/v2-heldout ARGS="--photo PHOTO --height 168 --other IMAGE ..."
 	cd api/segmentation && $(BENCH_PY) -m anny_fit.probe --sides $(SIDES) $(ARGS)
+
+BODY3D_PY  ?= python
+BODY3D_BPY ?= python
+PRESET     ?= amara
+OUT        ?= $(CURDIR)/$(PRESET).glb
+TEXTURE    ?= 2048
+
+body3d-assets: ## Download the CC0 assets the 3D body export needs (MakeHuman pack, Poly Haven HDRI)
+	cd api/segmentation && $(BODY3D_PY) -m body3d.fetch_assets
+
+body3d-export: ## Export a body to .glb (PRESET=amara OUT=path TEXTURE=2048; RINGS=--rings; PARAMS=body.json overrides preset fields)
+	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset $(PRESET) --out $(OUT) --texture-size $(TEXTURE) $(RINGS) $(if $(PARAMS),--params $(PARAMS))
+
+body3d-sample: ## Rebuild the web dev sample body with a Cycles-baked occlusion map (BODY3D_PY, BODY3D_BPY set the interpreters)
+	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset amara --height-cm 172 --texture-size 1024 --rings --out $(CURDIR)/web/dev-assets/sample.glb
+	$(BODY3D_BPY) api/segmentation/body3d/tools/bake_ao.py $(CURDIR)/web/dev-assets/sample.glb $(CURDIR)/web/dev-assets/.sample-ao.png --size 1024 --samples 48
+	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset amara --height-cm 172 --texture-size 1024 --rings --ao $(CURDIR)/web/dev-assets/.sample-ao.png --out $(CURDIR)/web/dev-assets/sample.glb
+	rm -f web/dev-assets/.sample-ao.png
+
+body3d-review: ## Render the four review bodies with Blender Cycles (OUT=dir; BODY3D_PY, BODY3D_BPY set the interpreters)
+	PY_BODY3D=$(BODY3D_PY) PY_BPY=$(BODY3D_BPY) bash api/segmentation/body3d/tools/review.sh $(OUT)
+
+verify-body3d: ## Test the 3D body exporter against real Anny (needs requirements-body3d.txt and body3d-assets)
+	cd api/segmentation && $(BODY3D_PY) -m pytest -c tests_body3d/pytest.ini tests_body3d && ruff check body3d tests_body3d && ruff format --check body3d tests_body3d
 
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .

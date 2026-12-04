@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
-const nextConfig: NextConfig = {
+const baseConfig: NextConfig = {
   // Emit a minimal, self-contained production server (.next/standalone/server.js)
   // for a small production Docker image.
   output: "standalone",
@@ -24,4 +25,13 @@ const nextConfig: NextConfig = {
   devIndicators: { position: "bottom-right" },
 };
 
-export default nextConfig;
+// `*.dev.tsx` / `*.dev.ts` under src/app are routes only in `next dev`.
+export default function config(phase: string): NextConfig {
+  const pageExtensions = ["tsx", "ts", "jsx", "js"];
+  return phase === PHASE_DEVELOPMENT_SERVER
+    ? {
+        ...baseConfig,
+        pageExtensions: [...pageExtensions, "dev.tsx", "dev.ts"],
+      }
+    : { ...baseConfig, pageExtensions };
+}

@@ -1,0 +1,284 @@
+"""Body parameters: Anny's phenotype values plus the look (skin tone, hair, eyes)."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+from .skin_model import MELANIN, tone_srgb
+
+# Skin tones as 8-bit sRGB base colours for the albedo, light to deep, computed from melanin density (skin_model.py). Each
+# entry is the colour of well-lit, unblemished skin on the forearm. The deep tones are the range seen across Nigerian and
+# wider West African skin; the light tones cover the same scale up to very fair skin.
+SKIN_TONES: dict[str, tuple[int, int, int]] = {name: tone_srgb(name) for name in MELANIN}
+
+HAIR_COLOURS: dict[str, tuple[int, int, int]] = {
+    "black": (20, 16, 14),
+    "dark_brown": (46, 30, 22),
+    "brown": (78, 52, 34),
+    "auburn": (104, 48, 28),
+    "blonde": (176, 136, 82),
+    "grey": (150, 148, 146),
+}
+
+# Plain cotton jersey dyes (sRGB), chosen on BodyParams.underwear.
+UNDERWEAR_COLOURS: dict[str, tuple[int, int, int]] = {
+    "ivory": (214, 206, 192),
+    "black": (34, 33, 35),
+    "charcoal": (74, 76, 80),
+    "navy": (38, 50, 82),
+    "sage": (132, 148, 124),
+    "terracotta": (176, 98, 76),
+    "dusty_rose": (196, 146, 144),
+}
+
+EYE_COLOURS = ("brown", "brownlight", "green", "bluegreen", "blue", "grey")
+
+
+@dataclass
+class BodyParams:
+    """One body. Phenotype fields are Anny's own, each in [0, 1].
+
+    gender: 0 male, 1 female. age: 0.67 is a young adult, 1.0 is old.
+    height, weight, muscle, proportions: 0.5 is average. african, asian and caucasian are
+    shape weights (normalised to sum to 1) and shape the face and body morphology; they are
+    independent of the skin tone, which is chosen separately.
+    """
+
+    name: str = "body"
+    gender: float = 1.0
+    age: float = 0.67
+    height: float = 0.5
+    weight: float = 0.5
+    muscle: float = 0.5
+    proportions: float = 0.5
+    african: float = 1 / 3
+    asian: float = 1 / 3
+    caucasian: float = 1 / 3
+    skin_tone: str = "medium"
+    skin_variation: int = 1
+    hair: str | None = "short02"
+    hair_colour: str = "black"
+    eyebrows: str | None = "eyebrow001"
+    eyelashes: str | None = "eyelashes01"
+    eye_colour: str = "brown"
+    freckles: float = 0.0
+    underwear: str = "ivory"
+    face: dict[str, float] = field(default_factory=dict)
+    expression: dict[str, float] = field(default_factory=dict)
+    extras: dict[str, Any] = field(default_factory=dict)
+
+    def phenotype(self) -> dict[str, float]:
+        total = (self.african + self.asian + self.caucasian) or 1.0
+        return {
+            "gender": self.gender,
+            "age": self.age,
+            "muscle": self.muscle,
+            "weight": self.weight,
+            "height": self.height,
+            "proportions": self.proportions,
+            "african": self.african / total,
+            "asian": self.asian / total,
+            "caucasian": self.caucasian / total,
+        }
+
+    def validate(self) -> None:
+        for key in ("gender", "age", "height", "weight", "muscle", "proportions"):
+            value = getattr(self, key)
+            if not 0.0 <= value <= 1.0:
+                raise ValueError(f"{key} must be within [0, 1], got {value}")
+        for key in ("african", "asian", "caucasian"):
+            if getattr(self, key) < 0:
+                raise ValueError(f"{key} must not be negative")
+        if self.skin_tone not in SKIN_TONES:
+            raise ValueError(f"unknown skin tone {self.skin_tone!r}; choose from {sorted(SKIN_TONES)}")
+        for label, values, low in (("face", self.face, -1.0), ("expression", self.expression, 0.0)):
+            for key, value in values.items():
+                if not low <= value <= 1.0:
+                    raise ValueError(f"{label} value {key} must be within [{low}, 1], got {value}")
+        if self.underwear not in UNDERWEAR_COLOURS:
+            raise ValueError(f"unknown underwear colour {self.underwear!r}; choose from {sorted(UNDERWEAR_COLOURS)}")
+        if self.eye_colour not in EYE_COLOURS:
+            raise ValueError(f"unknown eye colour {self.eye_colour!r}; choose from {sorted(EYE_COLOURS)}")
+        if self.hair_colour not in HAIR_COLOURS:
+            raise ValueError(f"unknown hair colour {self.hair_colour!r}; choose from {sorted(HAIR_COLOURS)}")
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+# Four review bodies: varied sex, height, build and skin tone.
+PRESETS: dict[str, BodyParams] = {
+    "amara": BodyParams(
+        name="amara",
+        underwear="ivory",
+        face={
+            "nose-flaring-incr": 0.25,
+            "nose-nostrils-width-incr": 0.3,
+            "nose-width1-incr": 0.15,
+            "nose-point-width-incr": 0.1,
+            "mouth-upperlip-volume-incr": 0.2,
+            "mouth-lowerlip-volume-incr": 0.3,
+            "mouth-cupidsbow-incr": 0.3,
+            "l-cheek-bones-incr": 0.3,
+            "r-cheek-bones-incr": 0.3,
+            "chin-width-incr": -0.2,
+            "l-eye-scale-incr": 0.15,
+            "r-eye-scale-incr": 0.15,
+            "eyebrows-trans-up": 0.1,
+            "head-fat-incr": -0.2,
+        },
+        expression={
+            "mouthPressLeft": 0.22,
+            "mouthPressRight": 0.22,
+            "mouthSmileLeft": 0.12,
+            "mouthSmileRight": 0.12,
+            "browInnerUp": 0.22,
+            "browOuterUpLeft": 0.08,
+            "browOuterUpRight": 0.08,
+        },
+        gender=1.0,
+        age=0.67,
+        height=0.62,
+        weight=0.55,
+        muscle=0.45,
+        proportions=0.55,
+        african=1.0,
+        asian=0.0,
+        caucasian=0.0,
+        skin_tone="very_deep",
+        hair="afro01",
+        hair_colour="black",
+        eyebrows="eyebrow001",
+        eye_colour="brown",
+    ),
+    "chidi": BodyParams(
+        name="chidi",
+        underwear="charcoal",
+        face={
+            "chin-jaw-drop-incr": 0.1,
+            "chin-prominent-incr": 0.25,
+            "chin-width-incr": 0.2,
+            "head-fat-incr": -0.4,
+            "l-cheek-volume-incr": -0.3,
+            "r-cheek-volume-incr": -0.3,
+            "nose-width1-incr": 0.3,
+            "nose-flaring-incr": 0.2,
+            "nose-scale-vert-incr": 0.1,
+            "mouth-lowerlip-volume-incr": 0.15,
+            "mouth-scale-horiz-incr": 0.1,
+            "eyebrows-trans-up": 0.1,
+            "l-eye-height1-incr": -0.15,
+            "r-eye-height1-incr": -0.15,
+        },
+        expression={
+            "mouthPressLeft": 0.22,
+            "mouthPressRight": 0.22,
+            "mouthSmileLeft": 0.04,
+            "mouthSmileRight": 0.04,
+            "browInnerUp": 0.22,
+            "browOuterUpLeft": 0.08,
+            "browOuterUpRight": 0.08,
+        },
+        gender=0.0,
+        age=0.7,
+        height=0.82,
+        weight=0.42,
+        muscle=0.72,
+        proportions=0.5,
+        african=1.0,
+        asian=0.0,
+        caucasian=0.0,
+        skin_tone="deep",
+        hair="short02",
+        hair_colour="black",
+        eyebrows="eyebrow002",
+        eyelashes=None,
+        eye_colour="brown",
+    ),
+    "mei": BodyParams(
+        name="mei",
+        underwear="black",
+        face={
+            "l-eye-epicanthus-out": 0.5,
+            "r-eye-epicanthus-out": 0.5,
+            "l-eye-height1-incr": -0.1,
+            "r-eye-height1-incr": -0.1,
+            "l-eye-corner1-up": 0.15,
+            "r-eye-corner1-up": 0.15,
+            "nose-scale-vert-incr": -0.15,
+            "nose-point-up": 0.1,
+            "l-cheek-bones-incr": 0.3,
+            "r-cheek-bones-incr": 0.3,
+            "chin-prominent-incr": -0.2,
+            "head-fat-incr": -0.1,
+            "eyebrows-trans-up": 0.1,
+        },
+        expression={
+            "mouthPressLeft": 0.22,
+            "mouthPressRight": 0.22,
+            "mouthSmileLeft": 0.12,
+            "mouthSmileRight": 0.12,
+            "browInnerUp": 0.22,
+            "browOuterUpLeft": 0.08,
+            "browOuterUpRight": 0.08,
+        },
+        gender=1.0,
+        age=0.64,
+        height=0.22,
+        weight=0.32,
+        muscle=0.4,
+        proportions=0.6,
+        african=0.0,
+        asian=1.0,
+        caucasian=0.0,
+        skin_tone="light_medium",
+        hair="bob01",
+        hair_colour="black",
+        eyebrows="eyebrow004",
+        eye_colour="brown",
+    ),
+    "tom": BodyParams(
+        name="tom",
+        underwear="navy",
+        face={
+            "nose-hump-incr": 0.3,
+            "nose-scale-depth-incr": 0.2,
+            "nose-point-up": -0.1,
+            "eyebrows-trans-up": 0.2,
+            "l-eye-bag-incr": 0.3,
+            "r-eye-bag-incr": 0.3,
+            "neck-double-incr": 0.2,
+            "chin-cleft-incr": 0.25,
+            "chin-prominent-incr": 0.2,
+            "mouth-upperlip-volume-incr": -0.3,
+            "mouth-lowerlip-volume-incr": -0.2,
+            "head-fat-incr": 0.15,
+        },
+        expression={
+            "mouthPressLeft": 0.22,
+            "mouthPressRight": 0.22,
+            "mouthSmileLeft": 0.05,
+            "mouthSmileRight": 0.05,
+            "browInnerUp": 0.22,
+            "browOuterUpLeft": 0.08,
+            "browOuterUpRight": 0.08,
+        },
+        gender=0.0,
+        age=0.78,
+        height=0.45,
+        weight=0.82,
+        muscle=0.35,
+        proportions=0.4,
+        african=0.0,
+        asian=0.0,
+        caucasian=1.0,
+        skin_tone="light",
+        hair="short01",
+        hair_colour="auburn",
+        eyebrows="eyebrow003",
+        eyelashes=None,
+        eye_colour="blue",
+        freckles=0.5,
+    ),
+}
