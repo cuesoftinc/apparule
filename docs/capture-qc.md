@@ -16,14 +16,19 @@ and blur are judged **on the person** (the segmentation mask and its
 bounding box), not the whole frame: a person against a bright white wall
 is well lit, and a plain wall is not a blurry photo **[Revised 2026-10-21:
 the whole-frame rules failed well-lit, sharp photos taken against white
-walls]**. When no person is segmented, the whole frame is used.
+walls]**. When no person is segmented, brightness is judged on the whole
+frame and blur is **not judged**: there is nothing to be sharp or soft, so a
+frame with nobody in it (a landscape, a desktop picture, a gadget, a fabric)
+goes on to the pose rows and fails `no_body`, which says what is wrong
+**[Revised 2026-12-04: 161 of 204 non-body photos were told "Hold steady and
+retake"]**.
 
 | Check | Threshold | Fail code |
 | --- | --- | --- |
 | Decodable | cv2 decode succeeds | `undecodable_image` |
 | Resolution | short edge ≥ 480px | `low_resolution` (new code) |
 | Brightness | mean luma of the person's pixels in [40, 215] | `poor_lighting` (new code) |
-| Blur | Laplacian variance over the person's bounding box ≥ 60 | `blurry` (new code) |
+| Blur | Laplacian variance over the person's bounding box ≥ 60; not judged when no person is found | `blurry` (new code) |
 
 ## 2. Pose QC (after detection)
 
@@ -244,7 +249,10 @@ topology; SMPL and SMPL-X are never loaded). The contract's `method` enum lists 
   parameters (`fit.json`).
 - **Refusal**: a capture the model has not seen the like of is refused, never answered. Five checks, in order:
   `ARMS_OUT_OF_RANGE` when the front photo's arm angle, read from the shoulder and wrist landmarks, lies outside the trained
-  range (12.3 to 86.4 degrees, the 0.1th and 99.9th percentiles of the training captures); `UNFAMILIAR_VIEW` when either photo's
+  range (12.3 to 80 degrees: 12.3 is the 0.1th percentile of the training captures' arm angles read from the landmarks, the 99.9th
+  percentile is 86.4 and `ARM_CEILING_DEG` stops the range at 80, 6.5 degrees above the highest arms any benchmark set scores
+  (73.5) and 5.6 below the lowest T-pose (85.6), so no arm raised toward a T-pose is measured whatever percentile a model was fitted
+  with); `UNFAMILIAR_VIEW` when either photo's
   features are far from the training photos of that view (distance in 40 principal components, or what they cannot reproduce;
   the 99.9th percentile of held-out captures, per view); `LOW_CONFIDENCE` when the ensemble's members disagree (capture
   agreement below the floor, the 1st percentile of held-out agreement, 0.776); `BODY_UNREADABLE` when the tape cannot read any
@@ -252,7 +260,8 @@ topology; SMPL and SMPL-X are never loaded). The contract's `method` enum lists 
   The first two read one photo at a time (`anny_fit/envelope.py`, numpy only), so a mismatched pair, which the agreement floor
   cannot catch, is still refused when either photo is out of range. All limits are written into `meta.json`; a model without
   them does not load. The pipeline reports a refusal as the QC failure `not_measurable` ("We couldn't read your measurements, retake in
-  fitted clothes, arms slightly away, plain background") with both poses marked failed, so either can be retaken; for
+  fitted clothes, arms slightly away, plain background") with both poses marked failed. The app asks for both photos again (mobile restarts at Pose 1, web re-opens both dropzones and
+  starts a fresh capture); the API also takes a retake ticket for either one pose and keeps the other photo. For
   `anny_fit_v1` a QC failure on the benchmark that is not a photo check is therefore a refusal, and the benchmark report lists the
   estimator's own reason beside the coverage.
   - Why the floor stays at 0.776: pairing the front of one held-out capture with the side of another of the same sex, the floor
@@ -260,20 +269,25 @@ topology; SMPL and SMPL-X are never loaded). The contract's `method` enum lists 
     mismatched pairs, and 3.2%, 10.7% or 21.6% of good captures. The agreement cannot separate a wrong pair from a good capture,
     so the per-photo checks carry the refusal.
   - What the evidence shows. `demo/input/image_test2.jpeg` is a photo of unknown origin with no tape measure: it is unscored and
-    proves nothing about accuracy. Its arms are held about 87 degrees from the body, past the trained 86.4, so it is refused
-    `arms_out_of_range` whatever side photo it is paired with: 64 of 64 pairings with the `v2-heldout` sides and 16 of 16 with
-    the `arms_low` sides, through the real pipeline. The margin is 0.7 degrees: the refusal says arms beyond the trained range,
-    not that real photos are out of distribution as a class. Two photos with no body in them (a landscape and a cropped
+    proves nothing about accuracy. Its arms are held 87.1 and 86.2 degrees from the body (read from the landmarks), above the 80 degree
+    ceiling by 7.1 and 6.2, so it is refused `arms_out_of_range` whatever side photo it is paired with: 64 of 64 pairings with the
+    `v2-heldout` sides and 16 of 16 with the `arms_low` sides, through the real pipeline. Before the ceiling the limit was the trained
+    86.4 and the margin on that photo 0.7 degrees. The refusal says arms beyond the trained range, not that real photos are out of
+    distribution as a class: a real photo with arms at 70 degrees passes the envelope. Two photos with no body in them (a landscape and a cropped
     desktop picture), as front, as side and as both views, never reach the estimator: the existing checks stop them (`no_body`,
     `blurry`). No real photo has been scored.
   - Synthetic arms raised beyond the range (`arms_t`, 16 subjects, T-pose arms) are refused 16 of 16: 15 `arms_out_of_range`, 1
     `low_confidence`.
 - **Training data** (`make benchmark-synth ARGS="--profile train --seed <S>"`, then `make anny-fit-features`): synthetic
-  Anny captures with wider bodies, cameras, lights and clothes than the benchmark sets, front arms 15 to 85 degrees, drawn
+  Anny captures with wider bodies, cameras, lights and clothes than the benchmark sets, drawn
   from seed ranges no benchmark set uses: 12,339 captures used of 12,452 generated (6,000, 2,452 and 4,000); 113 were dropped
   because no person was detected (62, 23 and 28 from the three sets; the earlier text counted 85, the first two sets only);
-  of the 12,339, 11,105 trained the model and 1,234 were held out to choose the routes, the limits and the floors. The third set (4,000
-  captures, seed 27182818, arms 15 to 85) was added because about 70% of the first two never showed arms below 30 degrees. Everything it
+  of the 12,339, 11,105 trained the model and 1,234 were held out to choose the routes, the limits and the floors. The front arm
+  angle differs by set, read from each capture's truth file (`meta.arm_abduction_deg`): the first set (6,000) has front arms 30 to
+  60 degrees, none below 30; the second (2,452) and third (4,000, seed 27182818) have 15 to 85, with 499 and 863 captures below 30
+  and 508 and 860 at 70 or above. Across all three, 15 to 85 degrees, 10.9% below 30 (1,362 of 12,452; 5.9% of the first two sets),
+  and the side arm 0 to 20 (first set) or 3 to 15. An earlier text said every set ran 15 to 85 and that about 70% of the first two
+  never showed arms below 30; the measured share is 94.1% (7,953 of 8,452). Everything it
   learns is SYNTHETIC; no real photo has been scored (ruling C20). `v2-heldout` and the arm sets are never trained or tuned on,
   but they informed design choices: which refusal checks to add, the arm range and the choice to generate more captures were all
   made after reading their scores. Their numbers are therefore a development check, not an untouched test.
