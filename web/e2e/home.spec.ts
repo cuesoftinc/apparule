@@ -6,21 +6,33 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Marketing site — home page", () => {
-  test("fashion calendar expands and links to organisers safely", async ({
+  test("fashion calendar expands to every event and links to organisers safely", async ({
     page,
   }) => {
     await page.goto("/");
     const calendar = page.locator("#fashion-weeks");
     await calendar.scrollIntoViewIfNeeded();
     const rows = calendar.getByTestId("calendar-event");
-    const before = await rows.count();
+    const groups = calendar.getByTestId("month-group");
+    const rowsBefore = await rows.count();
+    const groupsBefore = await groups.count();
     await calendar.getByRole("button", { name: "Show All Events" }).click();
     await expect(
       calendar.getByRole("button", { name: "Show Fewer Events" }),
     ).toHaveAttribute("aria-expanded", "true");
-    expect(await rows.count()).toBeGreaterThan(before);
-    const links = calendar.getByRole("link", { name: /Organiser Site/ });
+    await expect(rows).toHaveCount(33);
+    expect(await groups.count()).toBeGreaterThan(groupsBefore);
+    expect(rowsBefore).toBeLessThan(33);
+    await expect(calendar.getByText(/source textile|nigeriatex/i)).toHaveCount(
+      0,
+    );
+    const links = calendar.getByRole("link", {
+      name: /^Organiser (Site|Profile)/,
+    });
     const count = await links.count();
+    expect(count).toBe(
+      33 + (await calendar.getByTestId("featured-event").count()),
+    );
     for (let i = 0; i < count; i++) {
       await expect(links.nth(i)).toHaveAttribute("target", "_blank");
       await expect(links.nth(i)).toHaveAttribute("rel", /noreferrer/);
