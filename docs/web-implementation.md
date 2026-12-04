@@ -157,9 +157,9 @@ A7b; TEST_MODE and failures keep the neutral "Star" label), + theme
 toggle + a **Sign in** text link + the **Try Cloud** gradient primary CTA
 (→ /signin); nav and hero/A9c/comparison CTAs fire `try_cloud_click`.
 Footer is brand block + Product/Docs/Community/**Legal** columns (4/4/4/3
-links) + the verbatim legal bar ("© Cuesoft Inc. 2026. Apparule. CueLABS™
-Division. MIT License." — Cuesoft Inc., CueLABS™ Division and MIT License
-are inline links) with the security-policy affordance and language
+links) + the verbatim legal bar ("© Cuesoft Inc. 2026. Apparule™ is a
+Product of Cuesoft Inc. All Rights Reserved." — Cuesoft Inc. is an inline
+link to cuesoft.io) with the security-policy affordance and language
 selector. All external URLs are the verified-200 canon targets
 (`cuesoft.gitbook.io/apparule/*`, `discord.gg/CDfZxxrxbb`,
 `cuelabs.cuesoft.io`, `privacy/terms/status.cuesoft.io`); Discord channel
