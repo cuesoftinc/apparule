@@ -47,11 +47,11 @@ var walker = accountSpec{"owner.walk", "Owner Walk", loc{"Lagos", "Lagos", "NG"}
 
 var designers = []designerSpec{
 	{accountSpec{"amara.designs", "Amara Designs", loc{"Lagos", "Lagos", "NG"}},
-		"Ankara & contemporary tailoring. Lagos. Made-to-measure only.", "", "Access Bank", "4821"},
+		"Ankara & contemporary tailoring. Lagos. Made-to-measure only.", "outfit-w01.jpg", "Access Bank", "4821"},
 	{accountSpec{"tunde.o", "Tunde Okonkwo", loc{"Lagos", "Lagos", "NG"}},
 		"Agbada, senator suits, and sharp menswear.", "outfit-w15.jpg", "GTBank", "7310"},
 	{accountSpec{"maisonbisi", "Maison Bisi", loc{"Lagos", "Lagos", "NG"}},
-		"Aso-oke ceremonial wear: weddings, chieftaincy, statement pieces. Ships worldwide.", "", "Zenith Bank", "2095"},
+		"Aso-oke ceremonial wear: weddings, chieftaincy, statement pieces. Ships worldwide.", "outfit-w13.jpg", "Zenith Bank", "2095"},
 	{accountSpec{"eniola.stitches", "Eniola Stitches", loc{"Abuja", "FCT", "NG"}},
 		"Bespoke womenswear from the Abuja atelier: corporate and occasion.", "outfit-w18.jpg", "First Bank", "6648"},
 	{accountSpec{"zuri.atelier", "Zuri Atelier", loc{"London", "England", "GB"}},
