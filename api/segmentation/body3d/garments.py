@@ -12,9 +12,9 @@ import numpy as np
 
 from .body import BodyGeometry, vertex_normals
 from .noise import smoothstep
-from .params import BodyParams
+from .params import UNDERWEAR_COLOURS, BodyParams
 
-FABRIC_SRGB = (200, 194, 186)
+FABRIC_SRGB = UNDERWEAR_COLOURS["ivory"]
 TILE_METRES = 0.02  # one knit tile covers 2 cm square
 
 
@@ -25,6 +25,7 @@ class Garment:
     normals: np.ndarray
     uv: np.ndarray
     faces: np.ndarray  # (F, 3)
+    hem: np.ndarray | None = None  # (V,) 1 on the open fabric, falling towards the cut edge (the folded hem)
 
 
 def clip_mesh(
@@ -99,7 +100,7 @@ def _compact(verts: np.ndarray, faces: np.ndarray, *arrays: np.ndarray):
     return (verts[used], remap[faces], *[a[used] for a in arrays])
 
 
-def _corner_mesh(p: np.ndarray, n: np.ndarray, faces: np.ndarray, centre_z: float) -> Garment:
+def _corner_mesh(p: np.ndarray, n: np.ndarray, faces: np.ndarray, centre_z: float, edge: np.ndarray) -> Garment:
     """One vertex per face corner with cylindrical knit UVs that stay continuous across the angle seam."""
     ang = np.arctan2(p[:, 0], p[:, 2] - centre_z)
     a = ang[faces]
@@ -111,8 +112,12 @@ def _corner_mesh(p: np.ndarray, n: np.ndarray, faces: np.ndarray, centre_z: floa
     pos = p[faces].reshape(-1, 3)
     nrm = n[faces].reshape(-1, 3)
     uv = np.stack([u.reshape(-1), v.reshape(-1)], axis=1)
-    idx = np.arange(len(pos)).reshape(-1, 3)
-    return Garment("", pos, nrm, uv, idx)
+    hem = 0.80 + 0.20 * smoothstep(0.0, 0.016, edge[faces].reshape(-1))
+    # weld corners that share a position and a UV: only the angle seam keeps its duplicates
+    key = np.concatenate([np.round(faces.reshape(-1, 1) * 1.0), np.round(uv * 1e3)], axis=1)
+    _, first, inverse = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    idx = inverse.reshape(-1, 3)
+    return Garment("", pos[first], nrm[first], uv[first], idx, hem[first].astype(np.float32))
 
 
 def subdivide(vertices: np.ndarray, faces: np.ndarray, normals: np.ndarray, rounds: int = 1) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -223,7 +228,7 @@ def build_garments(geom: BodyGeometry, rings: dict, params: BodyParams) -> list[
         edge = 1.0 - smoothstep(0.0, 0.012, ff)
         lift = 0.0024 + 0.0008 * edge
         cv = cv + n * lift[:, None]
-        g = _corner_mesh(cv, n, cf, centre_z)
+        g = _corner_mesh(cv, n, cf, centre_z, ff)
         g.name = name
         garments.append(g)
     return garments

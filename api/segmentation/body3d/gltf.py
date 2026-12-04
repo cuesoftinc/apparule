@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 
 FLOAT = 5126
+UNSIGNED_BYTE = 5121
 UNSIGNED_SHORT = 5123
 UNSIGNED_INT = 5125
 ARRAY_BUFFER = 34962
@@ -57,11 +58,15 @@ class GltfBuilder:
             array = array.astype(np.float32)
         if array.dtype == np.int64:
             array = array.astype(np.uint32)
-        if array.dtype not in (np.float32, np.uint32, np.uint16):
+        if array.dtype not in (np.float32, np.uint32, np.uint16, np.uint8):
             raise ValueError(f"unsupported accessor dtype {array.dtype}")
         comps = 1 if array.ndim == 1 else array.shape[1]
-        component = {np.dtype(np.float32): FLOAT, np.dtype(np.uint32): UNSIGNED_INT, np.dtype(np.uint16): UNSIGNED_SHORT}[array.dtype]
+        component = {np.dtype(np.float32): FLOAT, np.dtype(np.uint32): UNSIGNED_INT, np.dtype(np.uint16): UNSIGNED_SHORT, np.dtype(np.uint8): UNSIGNED_BYTE}[array.dtype]
         accessor: dict[str, Any] = {"bufferView": self._view(array.tobytes(), target), "componentType": component, "count": int(array.shape[0]), "type": _TYPES[comps]}
+        if array.dtype == np.uint8:
+            if comps != 4:
+                raise ValueError("uint8 vertex attributes must be 4 components so each element stays 4-byte aligned")
+            accessor["normalized"] = True
         if bounds:
             accessor["min"] = [float(x) for x in array.min(axis=0)]
             accessor["max"] = [float(x) for x in array.max(axis=0)]
