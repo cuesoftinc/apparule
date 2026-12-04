@@ -9,6 +9,7 @@ import { CommunitySection } from "@/components/home/CommunitySection";
 import { ComparisonSection } from "@/components/home/ComparisonSection";
 import { DesignersSection } from "@/components/home/DesignersSection";
 import { DevelopersSection } from "@/components/home/DevelopersSection";
+import { FashionCalendar } from "@/components/home/FashionCalendar";
 import { FaqSection } from "@/components/home/FaqSection";
 import { FeatureDeepDives } from "@/components/home/FeatureDeepDives";
 import { FinalCtaBand } from "@/components/home/FinalCtaBand";
@@ -53,6 +54,7 @@ export default function HomePage() {
         <FeatureDeepDives />
         <SmplSection />
         <DesignersSection />
+        <FashionCalendar />
         <DevelopersSection />
         <SelfHostSection />
         <ComparisonSection />
