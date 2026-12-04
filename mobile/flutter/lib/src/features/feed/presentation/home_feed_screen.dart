@@ -28,6 +28,7 @@ import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/post_labels.dart';
 import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
@@ -530,10 +531,6 @@ class _FeedPlateState extends ConsumerState<_FeedPlate> {
     final fitDetail = ref.watch(feedFitDetailProvider).value;
     final city =
         ref.watch(designerLocalityProvider(post.designer.username)).value ?? '';
-    final price = post.basePriceCents == null
-        ? l10n.feedPriceOnRequest
-        : formatNaira(post.basePriceCents!, currency: post.currency);
-
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -541,7 +538,7 @@ class _FeedPlateState extends ConsumerState<_FeedPlate> {
           designer: post.designer.displayName,
           city: city,
           caption: post.caption,
-          price: price,
+          price: postPriceLabel(l10n, post),
           madeLabel: l10n.feedMadeToMeasure,
           progress: (photo + 1) / post.media.length,
           image: seedMediaImage(media.url),

@@ -1,6 +1,7 @@
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
+import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -9,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/notched.dart';
+import '../../../../helpers/pump_app.dart';
 
 /// C4 over the seeded fake: full anatomy, like mutation shared with the
 /// repository, comments entry, pinned Request CTA → C5. 390px width.
@@ -37,6 +39,8 @@ void main() {
 
     expect(find.text('Post'), findsOneWidget);
     expect(find.text('tunde.o'), findsOneWidget);
+    expect(find.text('Made to Measure'), findsOneWidget);
+    expect(find.text('₦55,000'), findsOneWidget);
     expect(find.text('27 likes'), findsOneWidget);
     expect(find.text('View all 4 comments'), findsOneWidget);
     expect(find.text('Request this outfit'), findsOneWidget);
@@ -99,4 +103,62 @@ void main() {
     await bootToPost(tester);
     await expectContentClearOfTopInsets(tester);
   });
+
+  testWidgets('a double tap on the photo likes it (MI-1)', (tester) async {
+    final repository = PostRepositoryFake();
+    await bootToPost(tester, postRepository: repository);
+
+    await tester.tapAt(const Offset(120, 300));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(const Offset(120, 300));
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pumpAndSettle();
+
+    final post = await repository.post('post-agbada');
+    expect(post.liked, isTrue);
+  });
+
+  testWidgets('the top-bar ⋯ opens the post options sheet', (tester) async {
+    await bootToPost(tester);
+
+    await tester.tap(find.bySemanticsLabel('More options'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Post options'), findsOneWidget);
+  });
+
+  testWidgets('a look with several photos shows page dots', (tester) async {
+    await bootToPost(tester, postId: 'post-fabric-drop');
+
+    expect(find.bySemanticsLabel('1 / 2'), findsOneWidget);
+  });
+
+  for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+    for (final platform in <TargetPlatform>[
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    ]) {
+      testWidgets('draws the post in ${mode.name} on ${platform.name} '
+          'without overflow', (tester) async {
+        tester.view
+          ..physicalSize = const Size(393, 852)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpApp(
+          Builder(
+            builder: (context) => Theme(
+              data: Theme.of(context).copyWith(platform: platform),
+              child: const PostDetailScreen(postId: 'post-agbada'),
+            ),
+          ),
+          themeMode: mode,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Request this outfit'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }

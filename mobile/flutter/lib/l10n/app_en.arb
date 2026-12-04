@@ -1288,5 +1288,14 @@
   "feedEmptyCurated": "Nothing here yet",
   "@feedEmptyCurated": {
     "description": "Empty For You or Runways tab."
+  },
+  "postViewAllComments": "View all {count} comments",
+  "@postViewAllComments": {
+    "description": "Post detail: opens the comments sheet.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "postMoreOptions": "More options",
+  "@postMoreOptions": {
+    "description": "Post detail top bar: opens the post options sheet."
   }
 }
