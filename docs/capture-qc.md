@@ -276,8 +276,19 @@ topology; SMPL and SMPL-X are never loaded). The contract's `method` enum lists 
     distribution as a class: a real photo with arms at 70 degrees passes the envelope. Two photos with no body in them (a landscape and a cropped
     desktop picture), as front, as side and as both views, never reach the estimator: the existing checks stop them (`no_body`,
     `blurry`). No real photo has been scored.
-  - Synthetic arms raised beyond the range (`arms_t`, 16 subjects, T-pose arms) are refused 16 of 16: 15 `arms_out_of_range`, 1
-    `low_confidence`.
+  - Synthetic arms raised beyond the range (`arms_t`, 16 subjects, T-pose arms, truth 88.1 to 97.5 degrees) are refused 16 of 16, all
+    `arms_out_of_range` (before the 80 degree ceiling: 15, with 1 `low_confidence`).
+  - Photos with nobody in them (`python -m anny_fit.probe --sides <arms_low> --limit 1 --other <folder>`, through
+    `CapturePipeline._measure`, as both views, as front with a synthetic side and as side with a synthetic front): 204 images, each
+    resized to 960 by 1280 (136 macOS desktop pictures, 60 texture swatches, 2 scenes from scikit-learn, 2 Stage Manager wallpapers and
+    4 synthetic frames: a plain wall, noise, a phone and a laptop; the macOS images are not in the repository and the folder is
+    `~/work/apparule-ml/probe/nonbody`). Result for each of the three pairings: 179 `no_body` ("Make sure your whole body is
+    visible"), 22 `poor_lighting` (frames too dark or too bright: "Find better lighting, avoid strong backlight", the right
+    advice for those), 2 `partial_body` and 1 `blurry` (`Valley`, `iMac_Green`, `The_Beach_Light`: scenery in which the
+    detector finds a person-shaped figure, so the copy is wrong but the photo is stopped). None passed QC, so none reached the
+    estimator; before the blur rule 161 of the 204 were told "Hold steady and retake". Had a non-body photo passed, the
+    estimator's per-view novelty check and the agreement floor would refuse it, and an empty silhouette is refused `no_silhouette`;
+    no photo in the sweep exercised those, so that path is covered by the unit tests only.
 - **Training data** (`make benchmark-synth ARGS="--profile train --seed <S>"`, then `make anny-fit-features`): synthetic
   Anny captures with wider bodies, cameras, lights and clothes than the benchmark sets, drawn
   from seed ranges no benchmark set uses: 12,339 captures used of 12,452 generated (6,000, 2,452 and 4,000); 113 were dropped
@@ -307,7 +318,20 @@ topology; SMPL and SMPL-X are never loaded). The contract's `method` enum lists 
   | --------------------------------- | ------------------------------ | -------: | ---------------------------: | --------------------: | ------------------------: | -----------------: |
   | `anny_fit_v1`                     | 15 to 25 degrees (16 subjects) |     100% |                       9 of 10 |              12 of 14 |                   0.82 cm |            0.33 cm |
   | `anny_fit_v1`                     | 65 to 75 degrees (16 subjects) |     100% |                      10 of 10 |              14 of 14 |                   0.71 cm |            0.46 cm |
-  | `anny_fit_v1`                     | T-pose, beyond the trained range (16 subjects) |  0% (0 of 16) |                   none scored |            none scored |                         none |               none |
+  | `anny_fit_v1`                     | T-pose, 88 to 98 degrees, beyond the trained range (16 subjects) |  0% (0 of 16) |                   none scored |            none scored |                         none |               none |
+
+  The medians hide the tail. Every error beyond 2.0 cm is counted here (each subject and measure scored; exact height unless
+  noted; the report's Tail section and `tail.csv` carry the same figures):
+
+  | Set, SYNTHETIC | Errors scored | Share above 2.0 cm | 95th percentile | Maximum | Worst cases (cm) |
+  | -------------- | ------------: | -----------------: | --------------: | ------: | ---------------- |
+  | `v2-heldout`, exact | 1,010 | 2.7% | 1.45 cm | 7.77 cm | `top_length` +7.8 (subject_046_men) and -6.6 (subject_062_men), `under_bust` -4.8 (subject_057_women) |
+  | `v2-heldout`, typed | 1,010 | 2.5% | 1.69 cm | 10.46 cm | `under_bust` -10.5 and `shoulder_to_under_bust` +6.2 (subject_057_women), `top_length` +7.3 (subject_046_men) |
+  | arms 15 to 25 degrees | 256 | 3.9% | 1.78 cm | 14.14 cm | `shoulder_to_under_bust` -14.1 and `under_bust` +11.8 (subject_001_women), `top_length` -10.1 (subject_008_men) |
+  | arms 65 to 75 degrees | 256 | 5.1% | 2.00 cm | 4.03 cm | `under_bust` +4.0 (subject_011_women), `waist` -3.4 (subject_007_women) |
+
+  A subject's worst measure can be 5 to 14 cm out while the median stays under 1 cm; `under_bust`, `shoulder_to_under_bust` and
+  `top_length` carry the tail on every set.
 
   `anny_fit_v1` scores 63 of the 64 `v2-heldout` subjects: `subject_048_men` (196 cm, heavy) is refused, `body_unreadable`
   (the tape cannot read the fitted body). On the arm sets the 15 to 25 degree misses are `under_bust` (2.56 cm), `shoulder_to_under_bust`
