@@ -223,7 +223,7 @@ func TestCodeRequestWithATokenOverItsCapIsTheProofsRefusalNotABodyError(t *testi
 func TestCodeRequestBodyIsStillBounded(t *testing.T) {
 	svc := &fakeAuthService{}
 	h := androidHandler(svc)
-	body := codeBody + `,"proof":{"platform":"android","token":"` + strings.Repeat("a", maxCodeRequestBody) + `"}}`
+	body := codeBody + `,"proof":{"platform":"android","token":"` + strings.Repeat("a", 40<<10) + `"}}`
 	if rec := emailPost(h, h.EmailCodeRequest, body, testWeb); rec.Code != http.StatusBadRequest || len(svc.codeRequests) != 0 {
 		t.Fatalf("%d", rec.Code)
 	}

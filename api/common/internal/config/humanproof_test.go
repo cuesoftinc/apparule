@@ -45,6 +45,9 @@ func TestUnsetModesAreOffOffCloudRunAndRefusedOnIt(t *testing.T) {
 			t.Fatalf("Cloud Run with %s unset is not refused: %s", name, got)
 		}
 	}
+	if got := problemsWithoutRedis(h, true); strings.Contains(got, "REDIS_HOST") {
+		t.Fatalf("unset modes are not enforce, so they ask for no Redis: %s", got)
+	}
 }
 
 func TestEachModeNeedsItsOwnSettings(t *testing.T) {

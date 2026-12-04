@@ -142,6 +142,22 @@ func TestRequireAuthAppleAndEmailSettings(t *testing.T) {
 	}
 }
 
+func TestRequireAuthTellsTheProofSettingsWhetherRedisIsConfigured(t *testing.T) {
+	onCloudRun := func(redisHost string) *Config {
+		c := validAuth()
+		c.OnCloudRun, c.Auth.TrustedProxyHops, c.Auth.ClientAddressSecret = true, 1, strings.Repeat("s", MinClientAddressSecret)
+		c.HumanProof.TurnstileMode, c.HumanProof.TurnstileSecret, c.HumanProof.TurnstileHostnames = ProofEnforce, "s", []string{"app.example.com"}
+		c.Redis.Host = redisHost
+		return c
+	}
+	if err := onCloudRun("").RequireAuth(); err == nil || !strings.Contains(err.Error(), "REDIS_HOST") {
+		t.Fatalf("enforce on Cloud Run without Redis: %v", err)
+	}
+	if err := onCloudRun("redis.internal").RequireAuth(); err != nil {
+		t.Fatalf("enforce on Cloud Run with Redis: %v", err)
+	}
+}
+
 func TestAppleEnabledFollowsTheClientID(t *testing.T) {
 	c := validAuth()
 	if c.Auth.AppleEnabled() {

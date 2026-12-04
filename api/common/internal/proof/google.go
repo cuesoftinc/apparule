@@ -17,8 +17,9 @@ import (
 // account of the Play-linked project, impersonated from the server's own
 // Google identity; no key file is read.
 type Google struct {
-	pkg   string
-	build func(ctx context.Context) (*pi.Service, error)
+	pkg     string
+	account string
+	build   func(ctx context.Context) (*pi.Service, error)
 
 	mu  sync.Mutex
 	svc *pi.Service
@@ -27,7 +28,7 @@ type Google struct {
 // NewGoogle decodes tokens of package pkg as serviceAccount. Credentials are
 // looked up on the first decode, so a machine with none still starts.
 func NewGoogle(serviceAccount, pkg string) *Google {
-	return &Google{pkg: pkg, build: func(ctx context.Context) (*pi.Service, error) {
+	return &Google{pkg: pkg, account: serviceAccount, build: func(ctx context.Context) (*pi.Service, error) {
 		source, err := impersonate.CredentialsTokenSource(ctx, impersonation(serviceAccount))
 		if err != nil {
 			return nil, err

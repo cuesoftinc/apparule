@@ -10,6 +10,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
 func TestFromConfigBuildsOnlyTheChecksTheModesAsk(t *testing.T) {
@@ -62,12 +63,13 @@ func TestFromConfigWiresAndroidAndIOSWhenAsked(t *testing.T) {
 
 func TestFromConfigCarriesEverySettingIntoItsCheck(t *testing.T) {
 	guard, chal := ratelimit.NewMemoryProofGuard(), ratelimit.NewSSOStore(nil)
+	db := &repository.DB{}
 	v := FromConfig(config.HumanProof{
 		TurnstileMode: config.ProofEnforce, TurnstileSecret: "sec", TurnstileHostnames: []string{"app.example.com", "www.example.com"}, TurnstileVerifyURL: "http://127.0.0.1:1/x",
 		PlayIntegrityMode: config.ProofMonitor, PlayIntegrityServiceAccount: "v@p.iam.gserviceaccount.com", PlayIntegrityPackage: "io.cuesoft.other",
 		AppAttestMode: config.ProofEnforce, AppAttestAppID: "TEAM123456.io.cuesoft.other", AppAttestEnvironment: config.AppAttestDevelopment,
 		SourceHourly: 77,
-	}, nil, chal, guard)
+	}, db, chal, guard)
 	web, ok := v.checkers[Web].(*Turnstile)
 	if !ok || web.Secret != "sec" || web.URL != "http://127.0.0.1:1/x" || web.Guard != ratelimit.ProofGuard(guard) ||
 		len(web.Hostnames) != 2 || web.Hostnames[0] != "app.example.com" || web.Hostnames[1] != "www.example.com" {
@@ -78,12 +80,18 @@ func TestFromConfigCarriesEverySettingIntoItsCheck(t *testing.T) {
 		t.Fatalf("play %+v", android)
 	}
 	g, ok := android.Decoder.(*Google)
-	if !ok || g.pkg != "io.cuesoft.other" {
+	if !ok || g.pkg != "io.cuesoft.other" || g.account != "v@p.iam.gserviceaccount.com" {
 		t.Fatalf("the decoder %+v", android.Decoder)
 	}
 	ios, ok := v.checkers[IOS].(*AppAttest)
 	if !ok || ios.AppID != "TEAM123456.io.cuesoft.other" || ios.Environment != config.AppAttestDevelopment || ios.Challenges != Challenges(chal) {
 		t.Fatalf("app attest %+v", ios)
+	}
+	if v.Mode(Web) != ModeEnforce || v.Mode(Android) != ModeMonitor || v.Mode(IOS) != ModeEnforce {
+		t.Fatalf("modes %s %s %s", v.Mode(Web), v.Mode(Android), v.Mode(IOS))
+	}
+	if keys, ok := ios.Keys.(PostgresKeys); !ok || keys.DB != db {
+		t.Fatalf("app attest keys %+v", ios.Keys)
 	}
 	if v.perHour != 77 || v.guard != ratelimit.ProofGuard(guard) || v.chal != Challenges(chal) {
 		t.Fatalf("verifier %d %v %v", v.perHour, v.guard, v.chal)
@@ -136,5 +144,21 @@ func TestFromConfigCapsASourceAtItsHourlyLimit(t *testing.T) {
 	}
 	if _, err := v.IssueChallenge(context.Background(), "s"); err == nil {
 		t.Fatal("the hourly cap in the settings is not carried into the verifier")
+	}
+}
+
+func TestFromConfigCarriesEachPlatformsModeNotJustEnforce(t *testing.T) {
+	for _, mode := range []string{config.ProofMonitor, config.ProofOff} {
+		v := FromConfig(config.HumanProof{
+			TurnstileMode: mode, TurnstileSecret: "s", TurnstileHostnames: []string{"app.example.com"},
+			PlayIntegrityMode: mode, PlayIntegrityServiceAccount: "v@p.iam.gserviceaccount.com", PlayIntegrityPackage: "io.cuesoft.other",
+			AppAttestMode: mode, AppAttestAppID: "TEAM123456.io.cuesoft.other", AppAttestEnvironment: config.AppAttestProduction,
+			SourceHourly: 5,
+		}, nil, ratelimit.NewSSOStore(nil), ratelimit.NewMemoryProofGuard())
+		for _, platform := range []string{Web, Android, IOS} {
+			if got := v.Mode(platform); got != mode {
+				t.Fatalf("%s runs in %q, the settings say %q", platform, got, mode)
+			}
+		}
 	}
 }
