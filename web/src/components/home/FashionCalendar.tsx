@@ -19,6 +19,7 @@ import {
   type CSSProperties,
   type Ref,
 } from "react";
+import { captionScrimStrength } from "@/data/caption-scrim";
 import {
   blendAnchors,
   crossfadePair,
@@ -32,6 +33,12 @@ import {
   walkerLook,
   type FashionEvent,
 } from "@/data/fashion-events";
+import {
+  clamp,
+  driftAt,
+  pictureCover,
+  screenPoint,
+} from "@/data/stage-geometry";
 import { WALKER_SOLE_Y } from "@/data/walker-feet";
 import {
   CONTACT_FLOOR,
@@ -69,15 +76,10 @@ const LG_PX = 1024;
 // 0.46, so the next one takes over after an 8% gap and two are never up together.
 const TEXT_START = 0.46;
 const TEXT_SPAN = 0.12;
-// The picture drifts from 4% to 9% larger while it is on stage; across a
-// cross-fade the outgoing one pushes up to 3% further and the incoming one
-// settles from 3% smaller.
-const DRIFT_MIN = 1.04;
-const DRIFT_SPAN = 0.05;
-const DRIFT_HALF = 0.6;
+// Across a cross-fade the outgoing picture pushes up to 3% further and the
+// incoming one settles from 3% smaller (the drift itself is in
+// data/stage-geometry.ts).
 const PUSH = 0.03;
-// Pictures are 16:9; the walker's x and feet are percents of the picture.
-const PICTURE_RATIO = 16 / 9;
 // The walker box is laid out with her soles on this line of the stage; each
 // event's feet line moves her by transform from there.
 const BASE_FEET = 88;
@@ -91,21 +93,23 @@ const GALLERY_SIZES =
 
 // Layout spec: from lg the caption sits bottom left and the counter and the
 // pill bottom right; on phones and tablets the counter sits top left, the pill
-// top right and the caption at the bottom. Each caption carries its own soft
-// scrim gradient and the counter and the pill sit on filled pills, so white
-// text holds 4.5 to 1 on the brightest picture (data/fashion-legibility.ts).
+// top right and the caption at the bottom. Each slide carries a soft bottom
+// scrim on its picture (under the walker, so it never veils her) and the
+// counter and the pill sit on filled pills, so white text holds 4.5 to 1 on
+// every event's picture (data/caption-scrim.ts, data/fashion-legibility.ts).
 // On phones the date line keeps 44 px clear of the stage's bottom right corner
 // (the 36 px Next dev badge sits there on `next dev`, plus 8 px), so it wraps
 // rather than run under it.
 const CAPTION_BOX =
-  "isolate absolute inset-x-5 bottom-5 z-30 flex flex-col gap-1.5 text-white min-[744px]:gap-2 lg:inset-x-auto lg:bottom-10 lg:left-12 lg:max-w-[min(600px,44vw)]";
-// The scrim is a gradient on the caption's own block: it starts 20 px above
-// the name, which keeps it under the 24 px her shoes stand clear of it, runs
-// down to the stage's floor edge and bleeds off the stage's left edge; below
-// lg it spans the stage's width (the caption's width), and from lg, where the
-// caption sits at the side, it fades out 48 px past the caption's right edge.
+  "absolute inset-x-5 bottom-5 z-30 flex flex-col gap-1.5 text-white min-[744px]:gap-2 lg:inset-x-auto lg:bottom-10 lg:left-12 lg:max-w-[min(600px,44vw)]";
+// The scrim is a gradient on a layer of its own (utility `caption-scrim`,
+// generated from data/caption-scrim.ts): it holds full strength up to just
+// above the caption (`--scrim-p`, px above the stage's floor edge), eases out
+// over `--scrim-ramp` px (or to the stage's top) and, from lg, sideways
+// between `--scrim-x0` and `--scrim-x1`. It runs 40 px below the stage's floor
+// edge, so a caption riding up on the scroll never lifts its strong end off it.
 const CAPTION_SCRIM =
-  "pointer-events-none absolute -bottom-10 -left-5 -right-5 -top-5 -z-10 bg-scrim/75 caption-scrim-mask lg:-left-12 lg:-right-12";
+  "pointer-events-none absolute inset-x-0 -bottom-10 z-10 h-[min(calc(var(--scrim-p)_+_var(--scrim-ramp)_+_40px),calc(100%_+_40px))] [--scrim-p:142px] [--scrim-ramp:560px] [--scrim-x0:99999px] [--scrim-x1:99999px] min-[744px]:[--scrim-p:152px] lg:[--scrim-p:200px] lg:[--scrim-x0:660px] lg:[--scrim-x1:1250px] caption-scrim";
 const META_ROW =
   "absolute inset-x-5 top-5 z-30 flex items-center justify-between text-micro text-white lg:inset-x-auto lg:bottom-10 lg:right-12 lg:top-auto lg:justify-end lg:gap-4";
 const METER_PILL =
@@ -167,10 +171,6 @@ const CARD_META =
 const INDICATOR_TRACK_PX = 160;
 const INDICATOR_THUMB_PX = 32;
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
 function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
@@ -197,18 +197,6 @@ function useMotionAllowed(): boolean {
     motionAllowedSnapshot,
     () => false,
   );
-}
-
-// Screen position, in percent of the stage, of a point at `pictureValue`
-// percent of a picture that is `cover` times larger than the stage along that
-// axis (object-cover crops the picture about its centre).
-function screenPoint(
-  pictureValue: number,
-  cover: number,
-  min: number,
-  max: number,
-): number {
-  return clamp(50 + (pictureValue - 50) * cover, min, max);
 }
 
 function Picture({
@@ -257,13 +245,6 @@ function Caption({
       data-testid="fashion-caption"
       className={`${card ? CARD_CAPTION : CAPTION_BOX}${shown ? "" : " opacity-0"}`}
     >
-      {card ? null : (
-        <div
-          aria-hidden="true"
-          data-testid="fashion-scrim"
-          className={CAPTION_SCRIM}
-        />
-      )}
       <h3
         className={`${grotesk.className} font-bold ${
           card
@@ -416,6 +397,7 @@ function Pinned({
   const stageRef = useRef<HTMLDivElement>(null);
   const pictureRefs = useRef<(HTMLDivElement | null)[]>([]);
   const textRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const scrimRefs = useRef<(HTMLDivElement | null)[]>([]);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reflectionRef = useRef<HTMLCanvasElement>(null);
@@ -531,11 +513,19 @@ function Pinned({
           }
           picture.style.opacity = String(opacity);
           if (opacity > 0) {
-            const drift =
-              DRIFT_MIN +
-              DRIFT_SPAN * clamp((d + DRIFT_HALF) / (2 * DRIFT_HALF), 0, 1);
-            picture.style.transform = `scale(${(drift * push).toFixed(4)})`;
+            picture.style.transform = `scale(${(driftAt(d) * push).toFixed(4)})`;
           }
+        }
+        const scrim = scrimRefs.current[i];
+        if (scrim) {
+          // The scrim is part of the picture: it cross-fades with the pair
+          // (never two at once beyond the hand-over) and rides with its text.
+          let strength = 0;
+          if (pair.from === pair.to) strength = i === pair.from ? 1 : 0;
+          else if (i === pair.from) strength = 1 - pair.weight;
+          else if (i === pair.to) strength = pair.weight;
+          scrim.style.opacity = String(strength);
+          scrim.style.transform = `translate3d(0, ${(-d * 40).toFixed(1)}px, 0)`;
         }
         if (text) {
           const opacity = clamp((TEXT_START - distance) / TEXT_SPAN, 0, 1);
@@ -603,8 +593,7 @@ function Pinned({
       const width = stage.offsetWidth;
       const height = stage.offsetHeight;
       const sized = width > 0 && height > 0;
-      const coverX = sized ? Math.max(1, (height * PICTURE_RATIO) / width) : 1;
-      const coverY = sized ? Math.max(1, width / PICTURE_RATIO / height) : 1;
+      const { x: coverX, y: coverY } = pictureCover(width, height);
       const clearCaption = sized && width < LG_PX;
       poses = anchors.map((anchor, index) => {
         const x = screenPoint(anchor.x, coverX, 8, 92);
@@ -688,6 +677,19 @@ function Pinned({
               >
                 <Picture event={event} sizes={STAGE_SIZES} />
               </div>
+              <div
+                ref={(node) => {
+                  scrimRefs.current[index] = node;
+                }}
+                aria-hidden="true"
+                data-testid="fashion-scrim"
+                style={
+                  {
+                    "--scrim-a": captionScrimStrength(eventSlug(event.name)),
+                  } as CSSProperties
+                }
+                className={`${CAPTION_SCRIM}${index === 0 ? "" : " opacity-0"}`}
+              />
               <Caption
                 event={event}
                 today={today}
@@ -774,11 +776,13 @@ function Pinned({
             muted
             playsInline
             preload="none"
+            poster={motion ? `${ASSET_DIR}/walker-poster.webp` : undefined}
+            controlsList="nodownload nofullscreen noremoteplayback"
             disablePictureInPicture
             disableRemotePlayback
             data-grade={grade}
             style={{ filter: grade }}
-            className="relative size-full object-contain transition-[filter] duration-700 ease-out"
+            className="no-native-controls pointer-events-none relative size-full object-contain transition-[filter] duration-700 ease-out"
           >
             {motion ? (
               <>

@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { NEUTRAL_LOOK, WALKER_LOOKS } from "@/data/fashion-events";
+import {
+  NEUTRAL_LOOK,
+  WALKER_LOOKS,
+  type WalkerLook,
+} from "@/data/fashion-events";
 import { WALKER_FEET, WALKER_SOLES, WALKER_SOLE_Y } from "@/data/walker-feet";
 import {
   REFLECTION_MAX,
@@ -77,7 +81,12 @@ function harness(figure = true) {
   return { log, surface: surface as unknown as WalkerSurface, video };
 }
 
-const EPIC = WALKER_LOOKS["epic-fashion-week"];
+// No event sets a rim (data/fashion-events.test.ts), so the paint path is
+// proved on a look that does: a glossy venue with a two-sided rim.
+const EPIC: WalkerLook = {
+  ...WALKER_LOOKS["soweto-fashion-week"],
+  rim: { color: [255, 240, 214], strength: 0.3, sides: "both" },
+};
 const MATTE = WALKER_LOOKS["nigeria-fashion-week"];
 
 describe("feetAt", () => {
@@ -264,7 +273,7 @@ describe("paintWalker", () => {
     ).toHaveLength(0);
   });
 
-  it("rims the night and dusk venues at the rim's strength and no others", () => {
+  it("rims a look at the rim's strength and every look without one not at all", () => {
     for (const [slug, look] of Object.entries(WALKER_LOOKS)) {
       const { log, surface, video } = harness();
       paintWalker(surface, video, look, look, 0);

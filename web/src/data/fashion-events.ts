@@ -585,7 +585,7 @@ export const NEUTRAL_LOOK: WalkerLook = look(
   [0, 0, [255, 255, 255], [0, 0, 0]],
 );
 
-/** Per-event look, read by eye from each picture's light direction, floor and colour (brightness, contrast, saturation, warmth; key light; rim; gloss), so she reads as lit by the venue. */
+/** Per-event look, read by eye from each picture's light direction, floor and colour (brightness, contrast, saturation, warmth; key light; gloss), so she reads as lit by the venue. No picture has a side light strong enough to carry a rim, so none sets one: a rim at both sides read as a fringe round her. */
 export const WALKER_LOOKS: Readonly<Record<string, WalkerLook>> = {
   egbaliganza: look(
     [0.89, 1.04, 0.94, 0.01],
@@ -608,8 +608,6 @@ export const WALKER_LOOKS: Readonly<Record<string, WalkerLook>> = {
   "epic-fashion-week": look(
     [1.02, 1.07, 0.94, 0.02],
     [0, 0.2, [255, 244, 225], [8, 10, 14]],
-    [[255, 240, 214], 0.3, "both"],
-    0.6,
   ),
   "uyo-fashion-week": look(
     [0.99, 1.04, 0.94, 0.02],
@@ -650,8 +648,6 @@ export const WALKER_LOOKS: Readonly<Record<string, WalkerLook>> = {
   "fashion-fables-runway-africa": look(
     [0.92, 1.06, 0.94, 0.02],
     [0, 0.08, [255, 190, 110], [10, 10, 16]],
-    [[255, 184, 96], 0.32, "both"],
-    0.45,
   ),
   "south-african-fashion-week": look(
     [0.97, 1.0, 1.0, 0.05],
@@ -664,13 +660,10 @@ export const WALKER_LOOKS: Readonly<Record<string, WalkerLook>> = {
   "runway-coterie": look(
     [1.01, 1.06, 1.0, 0.07],
     [0, 0.18, [255, 248, 235], [8, 8, 10]],
-    [[255, 250, 238], 0.3, "both"],
-    0.55,
   ),
   affest: look(
     [1.04, 1.05, 1.0, 0.06],
     [0, 0.06, [255, 170, 150], [26, 12, 22]],
-    [[255, 150, 130], 0.34, "both"],
   ),
   kafart: look(
     [1.06, 0.98, 1.0, 0.05],
@@ -679,8 +672,8 @@ export const WALKER_LOOKS: Readonly<Record<string, WalkerLook>> = {
   "soweto-fashion-week": look(
     [0.88, 1.06, 1.0, 0.05],
     [0, 0.12, [255, 214, 170], [18, 10, 8]],
-    [[255, 196, 140], 0.3, "both"],
-    0.6,
+    null,
+    0.45,
   ),
   "africa-fashion-week-nigeria": look(
     [1.06, 0.97, 0.94, 0.02],

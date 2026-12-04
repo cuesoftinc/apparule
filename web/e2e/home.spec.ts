@@ -12,6 +12,7 @@ import {
   slideshowEvents,
   todayIso,
   walkerAnchor,
+  walkerLook,
 } from "../src/data/fashion-events";
 
 test.describe("Marketing site — home page", () => {
@@ -158,13 +159,8 @@ test.describe("Marketing site — home page", () => {
       { name: "phone 390", width: 390, height: 844, touch: true },
       { name: "iPad 744", width: 744, height: 1133, touch: true },
       { name: "iPad 834", width: 834, height: 1194, touch: true },
+      { name: "iPad Pro 1024", width: 1024, height: 1366, touch: true },
       { name: "desktop 1440", width: 1440, height: 900, touch: false },
-    ];
-    const GLARE_FLOORS = [
-      "runway-coterie",
-      "kafart",
-      "affest",
-      "dakar-fashion-week",
     ];
 
     async function open(
@@ -241,10 +237,101 @@ test.describe("Marketing site — home page", () => {
             document.querySelector('[data-testid="fashion-shadow-contact"]')!,
           ),
           caption: rect(caption),
-          scrim: rect(caption.querySelector('[data-testid="fashion-scrim"]')!),
+          scrim: rect(
+            caption.parentElement!.querySelector(
+              '[data-testid="fashion-scrim"]',
+            )!,
+          ),
         };
       }, index);
     }
+
+    test("the walker's video never shows a native control, with scripts off or on", async ({
+      browser,
+      baseURL,
+      request,
+    }) => {
+      const nojs = await browser.newContext({
+        baseURL,
+        javaScriptEnabled: false,
+        viewport: { width: 390, height: 844 },
+      });
+      const still = await nojs.newPage();
+      await still.goto("/");
+      for (const [label, page] of [["no script", still]] as const) {
+        const video = page.locator('[data-testid="fashion-walker"] video');
+        await expect(video, label).toBeAttached();
+        expect(
+          await video.evaluate((v: HTMLVideoElement) => ({
+            controls: v.controls,
+            attr: v.hasAttribute("controls"),
+            list: v.getAttribute("controlslist"),
+            pip: v.hasAttribute("disablepictureinpicture"),
+            inline: v.hasAttribute("playsinline"),
+            muted: v.hasAttribute("muted") || v.muted,
+            events: getComputedStyle(v).pointerEvents,
+          })),
+          label,
+        ).toEqual({
+          controls: false,
+          attr: false,
+          list: "nodownload nofullscreen noremoteplayback",
+          pip: true,
+          inline: true,
+          muted: true,
+          events: "none",
+        });
+        expect(
+          await page
+            .getByTestId("fashion-walker-poster")
+            .evaluate((n) => getComputedStyle(n).backgroundImage),
+          label,
+        ).toContain("walker-poster.webp");
+      }
+      await nojs.close();
+
+      const html = await (await request.get("/")).text();
+      const tag = /<video\b[^>]*>/.exec(html)![0];
+      expect(tag).not.toMatch(/\scontrols(=|\s|>)/i);
+      expect(tag).toMatch(
+        /controlslist="nodownload nofullscreen noremoteplayback"/i,
+      );
+
+      const { context, page } = await open(browser, baseURL, WIDTHS[0]);
+      const video = page.locator('[data-testid="fashion-walker"] video');
+      expect(
+        await video.evaluate((v: HTMLVideoElement) => ({
+          controls: v.controls,
+          poster: v.getAttribute("poster"),
+          events: getComputedStyle(v).pointerEvents,
+          hidden: getComputedStyle(v, "::-webkit-media-controls").display,
+        })),
+      ).toMatchObject({
+        controls: false,
+        poster: expect.stringContaining("walker-poster.webp"),
+        events: "none",
+      });
+      await context.close();
+    });
+
+    test("no ghost reflection: the mirror shows only on the glossy floors, faint", async ({
+      browser,
+      baseURL,
+    }) => {
+      const { context, page } = await open(browser, baseURL, WIDTHS[4]);
+      const order = slideshowEvents(todayIso());
+      for (const [i, event] of order.entries()) {
+        await scrollToStep(page, i);
+        await page.waitForTimeout(250);
+        const opacity = await page
+          .getByTestId("fashion-reflection")
+          .evaluate((n) => Number(getComputedStyle(n).opacity));
+        const gloss = walkerLook(event.name).gloss;
+        if (gloss === 0) expect(opacity, event.name).toBe(0);
+        else expect(opacity, event.name).toBeLessThanOrEqual(0.2);
+      }
+      await context.close();
+    });
 
     test("poster frame is in the server HTML and painted before the clip, and Reduce Motion never fetches it", async ({
       page,
@@ -328,7 +415,7 @@ test.describe("Marketing site — home page", () => {
       browser,
       baseURL,
     }) => {
-      const { context, page } = await open(browser, baseURL, WIDTHS[3]);
+      const { context, page } = await open(browser, baseURL, WIDTHS[4]);
       const order = slideshowEvents(todayIso());
       for (let i = 0; i < order.length; i += 1) {
         await scrollToStep(page, i);
@@ -350,7 +437,7 @@ test.describe("Marketing site — home page", () => {
     });
 
     for (const view of WIDTHS) {
-      test(`${view.name}: caption scrim stays inside its block and out of her feet zone`, async ({
+      test(`${view.name}: caption scrim is a soft gradient under her, down to the floor edge and clear of any plate`, async ({
         browser,
         baseURL,
       }) => {
@@ -361,57 +448,134 @@ test.describe("Marketing site — home page", () => {
           const g = await geometry(page, i);
           const label = order[i].name;
           expect(
-            g.caption.top - g.scrim.top,
-            `${label} starts`,
-          ).toBeLessThanOrEqual(20.5);
-          expect(
             g.scrim.bottom,
             `${label} reaches the floor edge`,
           ).toBeGreaterThanOrEqual(g.stage.bottom - 0.5);
           expect(g.scrim.left, `${label} left`).toBeLessThanOrEqual(
             g.stage.left + 0.5,
           );
-          if (view.width < 1024) {
-            // below lg her shoes stand 24 px clear of the caption, so the scrim never reaches them
-            const sole =
-              g.walker.top +
-              (soleAt(0) / 100) * (g.walker.bottom - g.walker.top);
-            expect(
-              g.scrim.top - sole,
-              `${label} feet zone`,
-            ).toBeGreaterThanOrEqual(3);
-          }
+          expect(g.scrim.right, `${label} right`).toBeGreaterThanOrEqual(
+            g.stage.right - 0.5,
+          );
+          // no taller than its ramp and the 40 px bleed, so it never reaches the picture's top
+          expect(
+            g.scrim.bottom - g.scrim.top,
+            `${label} height`,
+          ).toBeLessThanOrEqual(g.stage.bottom - g.stage.top + 40.5);
         }
         const style = await page
           .getByTestId("fashion-scrim")
           .first()
           .evaluate((node) => {
             const css = getComputedStyle(node);
-            const before = getComputedStyle(node.parentElement!, "::before");
+            const walker = getComputedStyle(
+              document.querySelector('[data-testid="fashion-walker"]')!,
+            );
             return {
               mask: css.maskImage,
-              bg: css.backgroundColor,
-              beforeContent: before.content,
+              image: css.backgroundImage,
+              color: css.backgroundColor,
+              z: Number(css.zIndex),
+              walkerZ: Number(walker.zIndex),
+              events: css.pointerEvents,
             };
           });
+        expect(style.image).toContain("linear-gradient");
         expect(style.mask).toContain("linear-gradient");
-        expect(style.beforeContent).toMatch(/^(none|normal)$/);
+        expect(style.color).toBe("rgba(0, 0, 0, 0)");
+        expect(style.z).toBeLessThan(style.walkerZ);
+        expect(style.events).toBe("none");
         await context.close();
       });
+
+      for (const scheme of ["light", "dark"] as const) {
+        test(`${view.name}: the scrim has no visible edge at ${scheme}: no step above 5 levels per 8 px over flat white, nothing left at the top`, async ({
+          browser,
+          baseURL,
+        }) => {
+          const { context, page } = await open(browser, baseURL, view, scheme);
+          await page.addStyleTag({
+            content:
+              '[data-testid="fashion-picture"],[data-testid="fashion-walker"],[data-testid="fashion-meta"],[data-testid="fashion-caption"],nextjs-portal{visibility:hidden !important}[data-testid="fashion-stage"]{background:#fff !important}[data-testid="fashion-scrim"]{--scrim-a:0.62 !important}',
+          });
+          const order = slideshowEvents(todayIso());
+          for (const i of [0, 12, order.length - 1]) {
+            await scrollToStep(page, i);
+            await page.waitForTimeout(200);
+            const g = await geometry(page, i);
+            const shot = (await page.screenshot({ type: "png" })).toString(
+              "base64",
+            );
+            const out = await page.evaluate(
+              async ({ data, stage }) => {
+                const blob = await (
+                  await fetch(`data:image/png;base64,${data}`)
+                ).blob();
+                const bitmap = await createImageBitmap(blob);
+                const canvas = document.createElement("canvas");
+                canvas.width = bitmap.width;
+                canvas.height = bitmap.height;
+                const ctx = canvas.getContext("2d")!;
+                ctx.drawImage(bitmap, 0, 0);
+                const px = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+                const lum = (x: number, y: number) => {
+                  const k = (y * px.width + x) * 4;
+                  return (
+                    0.2126 * px.data[k] +
+                    0.7152 * px.data[k + 1] +
+                    0.0722 * px.data[k + 2]
+                  );
+                };
+                const top = Math.round(stage.top);
+                const bottom = Math.round(stage.bottom) - 40;
+                const left = Math.round(stage.left);
+                const right = Math.round(stage.right);
+                let up = 0;
+                let across = 0;
+                let reads = 0;
+                for (const frac of [0.08, 0.3, 0.5]) {
+                  const x = Math.round(left + (right - left) * frac);
+                  for (let y = top + 8; y < bottom; y++) {
+                    up = Math.max(up, Math.abs(lum(x, y) - lum(x, y - 8)));
+                    reads += 1;
+                  }
+                }
+                for (const rise of [60, 120, 40]) {
+                  const y = Math.round(stage.bottom) - rise;
+                  for (let x = left + 8; x < right - 8; x++) {
+                    across = Math.max(
+                      across,
+                      Math.abs(lum(x, y) - lum(x - 8, y)),
+                    );
+                    reads += 1;
+                  }
+                }
+                return { up, across, reads, topLum: lum(left + 30, top + 2) };
+              },
+              { data: shot, stage: g.stage },
+            );
+            const label = `${order[i].name} ${view.name} ${scheme}`;
+            expect(out.reads, label).toBeGreaterThan(1000);
+            expect(out.up, `${label} up`).toBeLessThanOrEqual(5);
+            expect(out.across, `${label} across`).toBeLessThanOrEqual(5);
+            expect(out.topLum, `${label} top`).toBeGreaterThanOrEqual(254);
+          }
+          await context.close();
+        });
+      }
     }
 
     for (const scheme of ["light", "dark"] as const) {
-      test(`white text holds 4.5 to 1 on the worst 2% of pixels over the brightest floors, ${scheme}`, async ({
+      test(`white text holds 4.5 to 1 on the worst 2% of pixels for all 26 events, ${scheme}`, async ({
         browser,
         baseURL,
       }) => {
-        test.setTimeout(180_000);
+        test.setTimeout(900_000);
         for (const view of WIDTHS) {
           const { context, page } = await open(browser, baseURL, view, scheme);
           const order = slideshowEvents(todayIso());
-          for (const slug of GLARE_FLOORS) {
-            const i = order.findIndex((e) => eventSlug(e.name) === slug);
-            expect(i, slug).toBeGreaterThanOrEqual(0);
+          for (const [i, event] of order.entries()) {
+            const slug = eventSlug(event.name);
             await scrollToStep(page, i);
             await page.waitForFunction((n) => {
               const img = document.querySelectorAll<HTMLImageElement>(
@@ -484,6 +648,7 @@ test.describe("Marketing site — home page", () => {
                   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(bl);
                 };
                 const ratios: number[] = [];
+                const names: number[] = [];
                 for (const box of boxes) {
                   for (
                     let y = Math.max(0, Math.floor(box.y));
@@ -509,17 +674,21 @@ test.describe("Marketing site — home page", () => {
                       ];
                       const white = (v: number) =>
                         255 * box.a + v * (1 - box.a);
-                      ratios.push(
+                      const ratio =
                         (lum(white(r), white(g), white(bl)) + 0.05) /
-                          (lum(r, g, bl) + 0.05),
-                      );
+                        (lum(r, g, bl) + 0.05);
+                      ratios.push(ratio);
+                      if (box.a === 1) names.push(ratio);
                     }
                   }
                 }
                 ratios.sort((p, q) => p - q);
+                names.sort((p, q) => p - q);
                 return {
                   pixels: ratios.length,
                   worst: ratios[Math.floor(ratios.length * 0.02)],
+                  nameWorst: names[Math.floor(names.length * 0.02)],
+                  namePixels: names.length,
                 };
               },
               { a: withText, b: without, boxes: rects },
@@ -528,6 +697,14 @@ test.describe("Marketing site — home page", () => {
               worst.pixels,
               `${slug} ${view.name} text pixels`,
             ).toBeGreaterThan(300);
+            expect(
+              worst.namePixels,
+              `${slug} ${view.name} name pixels`,
+            ).toBeGreaterThan(100);
+            expect(
+              worst.nameWorst,
+              `${slug} ${view.name} ${scheme} name`,
+            ).toBeGreaterThanOrEqual(4.5);
             expect(
               worst.worst,
               `${slug} ${view.name} ${scheme}`,

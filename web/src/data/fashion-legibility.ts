@@ -1,8 +1,7 @@
-// White text on the slideshow's pictures: the overlay strengths the stage uses and the contrast they give on the brightest background.
+// White text on the slideshow's pictures: the pill strengths the stage uses and the contrast helpers (the caption scrim's own strengths are per event in caption-scrim.ts).
 import type { Rgb } from "./fashion-events";
 
-/** Strength (percent) of the scrim gradient behind each stage caption and of the filled pills behind the counter and the Illustration label. */
-export const CAPTION_SCRIM_PERCENT = 75;
+/** Strength (percent) of the filled pills behind the counter and the Illustration label. */
 export const META_PILL_PERCENT = 65;
 /** Sub-line (location and dates) white at 88%, the Figma value; the name is white at 100%. */
 export const SUBLINE_WHITE_ALPHA = 0.88;
@@ -41,7 +40,7 @@ export function contrastRatio(a: Rgb, b: Rgb): number {
 
 const WHITE: Rgb = [255, 255, 255];
 
-/** Contrast of white text at `textAlpha` over a picture pixel `background` that a scrim at `scrimAlpha` covers. */
+/** WCAG contrast of white text at `textAlpha` over the pixel the scrim at `scrimAlpha` leaves of `background`: the text colour is laid over that pixel, then the ratio of the two luminances is taken. */
 export function whiteTextContrast(
   background: Rgb,
   scrim: Rgb,

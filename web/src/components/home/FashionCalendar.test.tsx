@@ -25,6 +25,7 @@ import {
   walkerGrade,
 } from "@/data/fashion-events";
 import { FashionCalendar } from "./FashionCalendar";
+import { captionScrimStrength } from "@/data/caption-scrim";
 import { WALKER_SOLE_Y } from "@/data/walker-feet";
 import {
   CONTACT_FLOOR,
@@ -377,10 +378,46 @@ describe("FashionCalendar pinned slideshow", () => {
     );
   });
 
+  it("never gives the walker's video a native control, in the server HTML or once motion is on", () => {
+    const server = new DOMParser().parseFromString(
+      renderToString(<FashionCalendar today={TODAY} />),
+      "text/html",
+    );
+    const { container } = render(<FashionCalendar today={TODAY} />);
+    for (const video of [
+      server.querySelector("video")!,
+      container.querySelector("video")!,
+    ]) {
+      expect(video).not.toBeNull();
+      expect(video.hasAttribute("controls")).toBe(false);
+      expect(video.getAttribute("controlslist")).toBe(
+        "nodownload nofullscreen noremoteplayback",
+      );
+      expect(video.hasAttribute("disablepictureinpicture")).toBe(true);
+      expect(video.hasAttribute("disableremoteplayback")).toBe(true);
+      expect(video.hasAttribute("playsinline")).toBe(true);
+      expect(video.hasAttribute("autoplay")).toBe(false);
+      expect(video.getAttribute("preload")).toMatch(/^(none|auto)$/);
+      expect(video.getAttribute("tabindex")).toBe("-1");
+      expect(video.getAttribute("aria-hidden")).toBe("true");
+      expect(video.className).toContain("pointer-events-none");
+      expect(video.className).toContain("no-native-controls");
+    }
+    expect(server.querySelector("video")!.hasAttribute("muted")).toBe(true);
+    expect(container.querySelector("video")!.muted).toBe(true);
+    expect(container.querySelector("video")!.getAttribute("poster")).toContain(
+      "walker-poster.webp",
+    );
+    expect(server.body.innerHTML).toContain("walker-poster.webp");
+  });
+
   it("offers the HEVC clip to Safari first, then WebM, behind her poster frame, once motion is allowed", () => {
     const { container } = render(<FashionCalendar today={TODAY} />);
     const video = container.querySelector("video")!;
-    expect(video).not.toHaveAttribute("poster");
+    expect(video).toHaveAttribute(
+      "poster",
+      "/landing/fashion-weeks/walker-poster.webp",
+    );
     expect(poster().style.backgroundImage).toMatch(POSTER_URL);
     expect(video.muted).toBe(true);
     expect(video).not.toHaveAttribute("autoplay");
@@ -459,6 +496,36 @@ describe("FashionCalendar pinned slideshow", () => {
       node.classList.contains("hidden"),
     ).length;
     expect(hidden).toBe(26 - 5);
+  });
+
+  it("cross-fades the scrims with the venues, so they always sum to one and only the active pair has any", () => {
+    const rig = layout();
+    render(<FashionCalendar today={TODAY} />);
+    const scrims = () =>
+      screen
+        .getAllByTestId("fashion-scrim")
+        .map((node) => Number(node.style.opacity));
+    for (const t of [
+      0,
+      3,
+      5.2,
+      5 + CROSSFADE_START + CROSSFADE_SPAN / 2,
+      5.9,
+      25,
+    ]) {
+      rig.scrollTo(t);
+      const o = scrims();
+      expect(
+        o.reduce((a, b) => a + b, 0),
+        `t ${t}`,
+      ).toBeCloseTo(1, 5);
+      expect(o.filter((v) => v > 0).length, `t ${t}`).toBeLessThanOrEqual(2);
+    }
+    rig.scrollTo(5 + CROSSFADE_START + CROSSFADE_SPAN / 2);
+    expect(scrims()[5]).toBeCloseTo(0.5, 5);
+    expect(scrims()[6]).toBeCloseTo(0.5, 5);
+    rig.scrollTo(5.2);
+    expect(scrims()[5]).toBe(1);
   });
 
   it("holds the outgoing venue until the incoming one has covered it, so two venues never share the frame", () => {
@@ -704,7 +771,7 @@ describe("FashionCalendar pinned slideshow", () => {
     const reflection = screen.getByTestId("fashion-reflection");
     expect(canvas.style.opacity).toBe("");
     const glossy = ORDER.findIndex(
-      (e) => eventSlug(e.name) === "epic-fashion-week",
+      (e) => eventSlug(e.name) === "soweto-fashion-week",
     );
     const matte = ORDER.findIndex(
       (e) => eventSlug(e.name) === "nigeria-fashion-week",
@@ -713,7 +780,7 @@ describe("FashionCalendar pinned slideshow", () => {
     expect(canvas.style.opacity).toBe("1");
     expect(video.style.opacity).toBe("0");
     expect(Number(reflection.style.opacity)).toBeCloseTo(
-      WALKER_LOOKS["epic-fashion-week"].gloss * REFLECTION_MAX,
+      WALKER_LOOKS["soweto-fashion-week"].gloss * REFLECTION_MAX,
       3,
     );
     expect(contexts.length).toBeGreaterThan(2);
@@ -943,7 +1010,6 @@ describe("FashionCalendar layout spec", () => {
         "inset-x-5",
         "lg:bottom-10",
         "lg:left-12",
-        "isolate",
       ]),
     );
     expect(classes).not.toContain("top-5");
@@ -973,28 +1039,32 @@ describe("FashionCalendar layout spec", () => {
     }
   });
 
-  it("lays a gradient scrim on each stage caption's own block, behind its text, and filled pills behind the counter and the label", () => {
+  it("lays one gradient scrim on each slide's picture, under the walker and behind the caption, with its own strength, and filled pills behind the counter and the label", () => {
     render(<FashionCalendar today={TODAY} />);
     expect(captions()).toHaveLength(26);
-    for (const caption of captions()) {
-      const scrim = within(caption).getByTestId("fashion-scrim");
-      expect(scrim.parentElement).toBe(caption);
+    const scrims = screen.getAllByTestId("fashion-scrim");
+    expect(scrims).toHaveLength(26);
+    ORDER.forEach((event, index) => {
+      const scrim = scrims[index];
+      const slide = captions()[index].parentElement!;
+      expect(scrim.parentElement).toBe(slide);
       expect(scrim).toHaveAttribute("aria-hidden", "true");
       expect(classesOf(scrim)).toEqual(
         expect.arrayContaining([
-          "bg-scrim/75",
-          "caption-scrim-mask",
-          "-z-10",
-          "-top-5",
-          "-left-5",
-          "lg:-left-12",
-          "lg:-right-12",
+          "caption-scrim",
+          "z-10",
+          "-bottom-10",
+          "inset-x-0",
           "pointer-events-none",
         ]),
       );
-      expect(classesOf(scrim).join(" ")).not.toMatch(/-(inset|top)-(10|20)\b/);
-      expect(classesOf(caption).join(" ")).not.toContain("before:");
-    }
+      expect(classesOf(scrim).join(" ")).not.toMatch(/\bbg-scrim\//);
+      expect(scrim.style.getPropertyValue("--scrim-a")).toBe(
+        String(captionScrimStrength(eventSlug(event.name))),
+      );
+      expect(classesOf(scrim).includes("opacity-0")).toBe(index !== 0);
+      expect(classesOf(captions()[index]).join(" ")).not.toContain("before:");
+    });
     expect(
       classesOf(within(captions()[0]).getByTestId("fashion-dateline")),
     ).toContain("text-white/[.88]");
@@ -1314,7 +1384,9 @@ describe("FashionCalendar server render", () => {
     });
     const video = container.querySelector("video")!;
     expect(video.querySelectorAll("source")).toHaveLength(2);
-    expect(video.getAttribute("poster")).toBeNull();
+    expect(video.getAttribute("poster")).toBe(
+      "/landing/fashion-weeks/walker-poster.webp",
+    );
     expect(
       container.querySelector<HTMLElement>(
         '[data-testid="fashion-walker-poster"]',

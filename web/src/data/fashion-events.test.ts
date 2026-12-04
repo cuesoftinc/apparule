@@ -354,9 +354,26 @@ describe("walker anchors", () => {
     expect(
       new Set(Object.values(WALKER_ANCHORS).map((a) => a.x)).size,
     ).toBeGreaterThan(15);
+    // Measured on the stills (walker-anchor.json): 21 runways run off the
+    // bottom of the picture, so her feet stand on the default line; only these
+    // five end above it, so their line is their own. That is 5 distinct lines,
+    // the most the measurement supports, and the set is pinned.
+    const own = Object.entries(WALKER_ANCHORS)
+      .filter(([, a]) => a.feetY !== DEFAULT_FEET_Y)
+      .map(([slug]) => slug)
+      .sort();
+    expect(own).toEqual(
+      [
+        "accra-fashion-week",
+        "africa-fashion-up",
+        "african-fashion-week-toronto",
+        "edo-carnival",
+        "soweto-fashion-week",
+      ].sort(),
+    );
     expect(
-      new Set(Object.values(WALKER_ANCHORS).map((a) => a.feetY)).size,
-    ).toBeGreaterThan(3);
+      [...new Set(Object.values(WALKER_ANCHORS).map((a) => a.feetY))].sort(),
+    ).toEqual([86, 86.5, 87, 87.5, 88]);
   });
 
   it("looks an anchor up by event name and falls back to the centre line", () => {
@@ -453,25 +470,19 @@ describe("walker looks", () => {
     ).toBeGreaterThan(8);
   });
 
-  it("rims only the night and dusk venues", () => {
-    const rimmed = Object.entries(WALKER_LOOKS)
-      .filter(([, l]) => l.rim !== null)
-      .map(([slug]) => slug)
-      .sort();
-    expect(rimmed).toEqual(
-      [
-        "affest",
-        "epic-fashion-week",
-        "fashion-fables-runway-africa",
-        "runway-coterie",
-        "soweto-fashion-week",
-      ].sort(),
-    );
-    for (const slug of rimmed) {
-      const rim = WALKER_LOOKS[slug].rim!;
-      expect(rim.strength, slug).toBeGreaterThan(0.2);
-      expect(rim.strength, slug).toBeLessThanOrEqual(0.4);
+  it("sets no rim that could read as a fringe: a rim is one-sided, on the side the key light comes from, and faint", () => {
+    for (const [slug, { rim, light }] of Object.entries(WALKER_LOOKS)) {
+      if (rim === null) continue;
+      const lit = Math.sin((light.angle * Math.PI) / 180);
+      expect(rim.sides, slug).toBe(lit < 0 ? "left" : "right");
+      expect(Math.abs(lit), slug).toBeGreaterThan(0.5);
+      expect(rim.strength, slug).toBeLessThanOrEqual(0.15);
     }
+    expect(
+      Object.entries(WALKER_LOOKS)
+        .filter(([, l]) => l.rim !== null)
+        .map(([slug]) => slug),
+    ).toEqual([]);
   });
 
   it("reflects the walker only on the glossy runways", () => {
@@ -479,17 +490,9 @@ describe("walker looks", () => {
       .filter(([, l]) => l.gloss > 0)
       .map(([slug]) => slug)
       .sort();
-    expect(glossy).toEqual(
-      [
-        "egbaliganza",
-        "epic-fashion-week",
-        "fashion-fables-runway-africa",
-        "runway-coterie",
-        "soweto-fashion-week",
-      ].sort(),
-    );
+    expect(glossy).toEqual(["egbaliganza", "soweto-fashion-week"].sort());
     for (const slug of glossy) {
-      expect(WALKER_LOOKS[slug].gloss, slug).toBeLessThanOrEqual(1);
+      expect(WALKER_LOOKS[slug].gloss, slug).toBeLessThanOrEqual(0.5);
     }
   });
 });
