@@ -3,11 +3,14 @@
 // Fashion Weeks and Runways (C46): a picture slideshow. The section pins and
 // scrolling moves through one full-bleed empty-runway picture per event; only
 // the event's name, city and dates sit on it, and the walking model's clip is
-// scrubbed by the same scroll progress. The server and the first paint render
-// the pinned stage for everyone; Reduce Motion swaps in a swipeable gallery of
-// the same pictures with no walker (Figma Gallery Desktop and Phone). Rows,
-// walker anchors and grades come from data/fashion-events.ts; every picture is
-// a labelled illustration.
+// scrubbed by the same scroll progress. The server renders both the pinned
+// stage and the swipeable gallery and a prefers-reduced-motion media query
+// picks one, so the first paint is already right; the walker's clip is only
+// attached once the client confirms motion is allowed. Everything the scroll
+// drives is a transform or an opacity, so the page never shifts. Rows, walker
+// anchors, looks and legibility numbers come from data/fashion-events.ts and
+// data/fashion-legibility.ts; every picture is a labelled illustration.
+import { Space_Grotesk } from "next/font/google";
 import {
   useEffect,
   useRef,
@@ -18,6 +21,7 @@ import {
 } from "react";
 import {
   blendAnchors,
+  crossfadePair,
   dateLine,
   eventLocation,
   eventSlug,
@@ -25,48 +29,85 @@ import {
   slideshowEvents,
   walkerAnchor,
   walkerGrade,
+  walkerLook,
   type FashionEvent,
 } from "@/data/fashion-events";
+import {
+  REFLECTION_MAX,
+  WALKER_H,
+  WALKER_W,
+  createSurface,
+  feetAt,
+  paintWalker,
+  type WalkerSurface,
+} from "./walker-paint";
+
+const grotesk = Space_Grotesk({
+  subsets: ["latin"],
+  weight: "700",
+  display: "swap",
+});
 
 const ASSET_DIR = "/landing/fashion-weeks";
 const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
-const EAGER_COUNT = 2;
 // Slides within this many places of the active one hold a picture in the DOM.
 const PICTURE_WINDOW = 2;
 // Stage height and the sticky offset leave the marketing nav (h-16) in view.
 const STAGE_HEIGHT = "calc(100svh - 4rem)";
 const NAV_FALLBACK_PX = 64;
-// Scroll units are slides: a picture is full at |d| <= 0.35 and gone at 0.65.
-const FADE_START = 0.65;
-const FADE_SPAN = 0.3;
+const LG_PX = 1024;
 const TEXT_START = 0.38;
 const TEXT_SPAN = 0.14;
-// The picture drifts from 4% to 9% larger while it is on stage.
+// The picture drifts from 4% to 9% larger while it is on stage; across a
+// cross-fade the outgoing one pushes up to 3% further and the incoming one
+// settles from 3% smaller.
 const DRIFT_MIN = 1.04;
 const DRIFT_SPAN = 0.05;
-// Pictures are 16:9; the walker's x is a percent of the picture width.
+const DRIFT_HALF = 0.6;
+const PUSH = 0.03;
+// Pictures are 16:9; the walker's x and feet are percents of the picture.
 const PICTURE_RATIO = 16 / 9;
+// The walker box is laid out with her feet on this line of the stage; each
+// event's feet line moves her by transform from there.
+const BASE_FEET = 88;
+// The clip's feet anchor, percent of its height; the shadow is laid out on it.
+const FEET_LINE = 95.31;
+// Room kept between her shoes and the caption's top on phones and tablets.
+const CAPTION_CLEARANCE_PX = 24;
+// Sizes of a picture: the stage is cover-cropped 16:9, so when it is narrower
+// than 16:9 the picture is as wide as the stage is tall times 16/9.
+const STAGE_SIZES = "max(100vw, calc((100svh - 4rem) * 16 / 9))";
+const GALLERY_SIZES =
+  "(min-width: 1024px) 960px, (min-width: 640px) 480px, 300px";
 
 // Layout spec: from lg the caption sits bottom left and the counter and the
 // pill bottom right; on phones and tablets the counter sits top left, the pill
-// top right and the caption at the bottom.
+// top right and the caption at the bottom. Each caption carries its own soft
+// scrim halo and the counter and the pill sit on filled pills, so white text
+// holds 4.5 to 1 on the brightest picture (data/fashion-legibility.ts).
 const CAPTION_BOX =
-  "absolute inset-x-5 bottom-5 z-30 flex flex-col gap-1 text-white lg:inset-x-auto lg:bottom-10 lg:left-12 lg:max-w-[min(520px,40vw)]";
+  "isolate absolute inset-x-5 bottom-5 z-30 flex flex-col gap-1.5 text-white before:absolute before:-inset-x-20 before:-inset-y-20 before:-z-10 before:bg-scrim/70 before:halo-mask min-[744px]:max-w-[520px] min-[744px]:gap-2 lg:inset-x-auto lg:bottom-10 lg:left-12 lg:max-w-[min(600px,44vw)]";
 const META_ROW =
-  "absolute inset-x-5 top-5 z-30 flex items-center justify-between text-micro text-white/80 lg:inset-x-auto lg:bottom-10 lg:right-12 lg:top-auto lg:justify-end lg:gap-4";
-// Walker box is 9:16, centred on the runway axis of the active picture
-// (--walker-x, set per scroll position). The subject spans 88.5% of the clip
-// and her feet sit at 95.3% of it, so the box top and height put the feet at
-// 90% of the stage and her height at 60% on phones and tablets, and the feet at
-// 88% and her height at 68% from lg (--feet-y on the stage).
+  "absolute inset-x-5 top-5 z-30 flex items-center justify-between text-micro text-white lg:inset-x-auto lg:bottom-10 lg:right-12 lg:top-auto lg:justify-end lg:gap-4";
+const METER_PILL =
+  "flex items-center gap-3 rounded-pill bg-scrim/65 px-3 py-1.5";
+const LABEL_PILL = "rounded-pill bg-scrim/65 px-2.5 py-1";
+// Walker box is 9:16, centred on the runway axis of the active picture. The
+// subject spans 88.5% of the clip and her feet sit at 95.3% of it, so the box
+// top and height put her feet at 88% of the stage and her height at 60% on
+// phones and tablets and 68% from lg; the stage's --walker-x (percent of its
+// width) and --feet-dy (percent of its height) move her by transform.
 const WALKER_BOX =
-  "pointer-events-none absolute left-[var(--walker-x)] top-[25.37%] z-20 aspect-[9/16] h-[67.81%] -translate-x-1/2 lg:top-[14.76%] lg:h-[76.84%]";
+  "pointer-events-none absolute left-0 top-[23.37%] z-20 aspect-[9/16] h-[67.81%] will-change-transform lg:top-[14.76%] lg:h-[76.84%]";
+const WALKER_MOVE =
+  "translate3d(calc(var(--walker-x) * 1cqw - 50%), calc(var(--feet-dy) * 1cqh), 0)";
 const STAGE_BOX =
-  "sticky top-16 isolate overflow-hidden bg-black [--feet-y:90%] lg:[--feet-y:88%]";
+  "sticky top-16 isolate overflow-hidden bg-black [container-type:size]";
 // The picture scales about her feet, so the floor under them never slides.
-const PICTURE_ORIGIN = "origin-[var(--walker-x)_var(--feet-y)]";
-// Ground shadow on the feet line inside the walker box: a wide soft ellipse
-// and a tight contact ellipse in a dark warm tint; the box opacity is scaled
+const PICTURE_BOX = "absolute inset-0 z-0 will-change-[opacity,transform]";
+// Ground shadow on the feet line inside the walker box: a wide soft ellipse,
+// a tight contact ellipse and an ambient-occlusion ellipse that multiplies the
+// floor right under the shoes, in a dark warm tint; the box opacity is scaled
 // from the floor's luminance.
 const GROUND_SHADOW =
   "pointer-events-none absolute left-1/2 top-[95.31%] h-[4.6%] w-[36%] -translate-x-1/2 -translate-y-1/2";
@@ -74,10 +115,12 @@ const SHADOW_SOFT =
   "absolute inset-0 rounded-[50%] bg-[radial-gradient(closest-side,rgb(14_8_4/0.8),transparent)] blur-[8px]";
 const SHADOW_CONTACT =
   "absolute left-1/2 top-1/2 h-[36%] w-[48%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgb(14_8_4/1),transparent)] blur-[2px]";
-const SCRIM_TOP =
-  "pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-black/40 to-transparent lg:hidden";
-const SCRIM_BOTTOM =
-  "pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1/4 bg-gradient-to-t from-black/55 to-transparent lg:inset-x-auto lg:left-0 lg:h-2/5 lg:w-3/5 lg:bg-[radial-gradient(ellipse_at_bottom_left,rgb(0_0_0/0.55),transparent_70%)]";
+const SHADOW_OCCLUSION =
+  "absolute left-1/2 top-1/2 h-[22%] w-[30%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgb(6_3_2/1),transparent)] mix-blend-multiply blur-[1px]";
+// Reflection: the clip's canvas flipped about the feet line, fading from the
+// knees down so only a faint mirror of the legs shows on a glossy floor.
+const REFLECTION_CANVAS =
+  "pointer-events-none absolute inset-0 size-full origin-[50%_95.31%] scale-y-[-1] opacity-0 transition-[filter] duration-700 ease-out [mask-image:linear-gradient(to_bottom,transparent_62%,rgb(0_0_0/0.9)_95.3%,transparent_95.6%)]";
 
 // Reduce Motion gallery (Figma Gallery Desktop and Phone, Light and Dark):
 // cards are 960x540 from lg and 300x460 on phones; the counter with its
@@ -87,9 +130,9 @@ const SCRIM_BOTTOM =
 const CARD_BOX =
   "relative h-[460px] w-[300px] shrink-0 snap-start overflow-hidden rounded-3xl bg-black sm:w-[480px] lg:h-[540px] lg:w-[960px]";
 const CARD_SCRIM_BOTTOM =
-  "pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[230px] bg-gradient-to-b from-[#1e2433]/0 to-[#1e2433] opacity-72 lg:h-[297px]";
+  "pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[230px] bg-gradient-to-b from-scrim/0 to-scrim opacity-72 lg:h-[297px]";
 const CARD_SCRIM_TOP =
-  "pointer-events-none absolute inset-x-0 top-0 z-10 h-[138px] bg-gradient-to-b from-[#1e2433] via-[#1e2433] via-45% to-[#1e2433]/0 opacity-70 lg:h-[162px]";
+  "pointer-events-none absolute inset-x-0 top-0 z-10 h-[138px] bg-gradient-to-b from-scrim via-scrim via-45% to-scrim/0 opacity-70 lg:h-[162px]";
 const CARD_CAPTION =
   "absolute bottom-5 left-5 z-30 flex w-[260px] flex-col gap-1.5 text-white sm:w-[360px] lg:bottom-10 lg:left-10 lg:w-[520px] lg:gap-2";
 const CARD_META =
@@ -112,38 +155,45 @@ function subscribeReduced(onChange: () => void): () => void {
   return () => query.removeEventListener("change", onChange);
 }
 
-function reducedSnapshot(): boolean {
+function motionAllowedSnapshot(): boolean {
   return (
-    typeof window.matchMedia === "function" &&
-    window.matchMedia(REDUCE_QUERY).matches
+    typeof window.matchMedia !== "function" ||
+    !window.matchMedia(REDUCE_QUERY).matches
   );
 }
 
-// The server and the hydration pass render the pinned stage; the gallery
-// replaces it on the client only when Reduce Motion is set.
-function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(subscribeReduced, reducedSnapshot, () => false);
+// False on the server and during hydration, so nothing that costs bytes (the
+// walker's clip) is attached until the client has confirmed motion is allowed.
+function useMotionAllowed(): boolean {
+  return useSyncExternalStore(
+    subscribeReduced,
+    motionAllowedSnapshot,
+    () => false,
+  );
 }
 
-// Screen x of the runway axis, in percent of the stage, for a picture that is
-// `cover` times wider than the stage.
-function screenX(pictureX: number, cover: number): string {
-  return `${clamp(50 + (pictureX - 50) * cover, 8, 92).toFixed(2)}%`;
+// Screen position, in percent of the stage, of a point at `pictureValue`
+// percent of a picture that is `cover` times larger than the stage along that
+// axis (object-cover crops the picture about its centre).
+function screenPoint(
+  pictureValue: number,
+  cover: number,
+  min: number,
+  max: number,
+): number {
+  return clamp(50 + (pictureValue - 50) * cover, min, max);
 }
 
 function Picture({
   event,
-  index,
-  sizes = "100vw",
+  sizes,
   className,
 }: {
   event: FashionEvent;
-  index: number;
-  sizes?: string;
+  sizes: string;
   className?: string;
 }) {
   const slug = eventSlug(event.name);
-  const eager = index < EAGER_COUNT;
   return (
     // eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP variants served as static files; the image optimizer is off on the live deploy
     <img
@@ -153,8 +203,7 @@ function Picture({
       width={1280}
       height={720}
       alt={`Illustration for ${event.name}`}
-      loading={eager ? "eager" : "lazy"}
-      fetchPriority={eager ? "low" : undefined}
+      loading="lazy"
       decoding="async"
       draggable={false}
       className={`absolute inset-0 size-full object-cover ${className ?? ""}`}
@@ -167,36 +216,39 @@ function Caption({
   today,
   textRef,
   card,
+  shown = true,
 }: {
   event: FashionEvent;
   today: string;
   textRef?: Ref<HTMLDivElement>;
   card?: boolean;
+  shown?: boolean;
 }) {
   return (
     <div
       ref={textRef}
       data-testid="fashion-caption"
-      className={card ? CARD_CAPTION : CAPTION_BOX}
+      className={`${card ? CARD_CAPTION : CAPTION_BOX}${shown ? "" : " opacity-0"}`}
     >
       <h3
-        className={
+        className={`${grotesk.className} font-bold ${
           card
-            ? "text-[26px]/8 font-bold lg:text-[36px]/[42px]"
-            : "text-title font-medium lg:text-title-lg"
-        }
+            ? "text-[26px]/8 lg:text-[36px]/[42px]"
+            : "text-[26px]/8 min-[744px]:text-[36px]/[42px]"
+        }`}
       >
         {event.name}
       </h3>
       <p
-        className={`flex flex-wrap items-baseline gap-x-2 ${
+        data-testid="fashion-dateline"
+        className={`flex flex-wrap items-baseline gap-x-5 overflow-x-clip ${
           card
             ? "text-[14px]/[21px] text-white/90 lg:text-[18px]/7"
-            : "text-body text-white/80"
+            : "text-[14px]/[21px] text-white/[.88] min-[744px]:text-[18px]/7"
         }`}
       >
         <span>{eventLocation(event)}</span>
-        <span className="before:mr-2 before:text-white/50 before:content-['·']">
+        <span className="relative before:absolute before:-left-3 before:text-white/50 before:content-['·']">
           {dateLine(event, today)}
         </span>
       </p>
@@ -215,21 +267,18 @@ function Meta({
 }) {
   return (
     <div aria-hidden="true" data-testid="fashion-meta" className={META_ROW}>
-      <div className="flex items-center gap-3">
+      <div data-testid="fashion-meter" className={METER_PILL}>
         <span className="tabular-nums" data-testid="fashion-progress">
           {pad(position)} / {total}
         </span>
         <div
           data-testid="fashion-bar"
-          className="h-px w-16 bg-white/25 lg:w-28"
+          className="h-px w-16 bg-white/35 lg:w-28"
         >
-          <div
-            ref={barRef}
-            className="h-full origin-left scale-x-0 bg-white/80"
-          />
+          <div ref={barRef} className="h-full origin-left scale-x-0 bg-white" />
         </div>
       </div>
-      <span className="rounded-pill border border-white/30 px-2 py-0.5">
+      <span data-testid="fashion-label" className={LABEL_PILL}>
         Illustration
       </span>
     </div>
@@ -258,6 +307,8 @@ function CardMeta({ position, total }: { position: number; total: number }) {
   );
 }
 
+// Hidden by the reduced-motion media query's absence: shown only when the
+// user prefers reduced motion, so a person who does never sees the stage.
 function Gallery({ events, today }: { events: FashionEvent[]; today: string }) {
   const thumbRef = useRef<HTMLDivElement>(null);
 
@@ -276,7 +327,7 @@ function Gallery({ events, today }: { events: FashionEvent[]; today: string }) {
     <div
       data-testid="fashion-gallery-frame"
       style={{ minHeight: STAGE_HEIGHT }}
-      className="flex flex-col justify-center pb-12 pt-10 lg:pb-[88px] lg:pt-20"
+      className="hidden flex-col justify-center bg-ground pb-12 pt-10 motion-reduce:flex lg:pb-[88px] lg:pt-20"
     >
       <div
         role="region"
@@ -293,11 +344,7 @@ function Gallery({ events, today }: { events: FashionEvent[]; today: string }) {
               data-testid="fashion-slide"
               className={CARD_BOX}
             >
-              <Picture
-                event={event}
-                index={index}
-                sizes="(min-width: 1024px) 960px, (min-width: 640px) 480px, 300px"
-              />
+              <Picture event={event} sizes={GALLERY_SIZES} />
               <div aria-hidden="true" className={CARD_SCRIM_BOTTOM} />
               <div aria-hidden="true" className={CARD_SCRIM_TOP} />
               <Caption event={event} today={today} card />
@@ -321,37 +368,97 @@ function Gallery({ events, today }: { events: FashionEvent[]; today: string }) {
   );
 }
 
-function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
+function Pinned({
+  events,
+  today,
+  motion,
+}: {
+  events: FashionEvent[];
+  today: string;
+  motion: boolean;
+}) {
   const total = events.length;
   const trackRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const pictureRefs = useRef<(HTMLDivElement | null)[]>([]);
   const textRefs = useRef<(HTMLDivElement | null)[]>([]);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const reflectionRef = useRef<HTMLCanvasElement>(null);
+  const walkerRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
+  const occlusionRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const grade = walkerGrade(events[active]?.name ?? "");
   const anchors = events.map((event) => walkerAnchor(event.name));
 
+  // The clip is only fetched once motion is confirmed.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !motion) return;
+    video.preload = "auto";
+    video.load();
+  }, [motion]);
+
   useEffect(() => {
     const track = trackRef.current;
     const stage = stageRef.current;
     const video = videoRef.current;
-    if (!track || !stage) return;
+    if (!motion || !track || !stage) return;
 
+    const looks = events.map((event) => walkerLook(event.name));
     let frame = 0;
     let lastActive = 0;
     let wanted = 0;
     let pinTop = NAV_FALLBACK_PX;
-    // A picture is object-cover: when the stage is narrower than 16:9 the
-    // picture is wider than the stage and its axis moves out from the centre.
-    let cover = 1;
+    // Where she stands in each picture, in percent of the stage: a picture is
+    // object-cover, so when the stage is narrower (wider) than 16:9 the
+    // picture is wider (taller) than the stage and its axis (feet line) moves
+    // out from the centre; on phones and tablets the feet also stay clear of
+    // the caption.
+    let poses = anchors;
+    let surface: WalkerSurface | null = null;
+    let canvasLive = false;
+    let canvasBroken = false;
+    let pair = crossfadePair(0, total);
+    // Walker box size in px, to turn the clip's foot positions into transforms.
+    let boxW = 0;
+    let boxH = 0;
 
     const seek = () => {
       if (!video || !Number.isFinite(video.duration)) return;
       if (Math.abs(video.currentTime - wanted) > 0.02) {
         video.currentTime = wanted;
+      }
+    };
+
+    const paint = () => {
+      const canvas = canvasRef.current;
+      if (!video || !canvas || canvasBroken) return;
+      surface ??= createSurface(canvas, reflectionRef.current);
+      if (!surface) {
+        canvasBroken = true;
+        return;
+      }
+      const result = paintWalker(
+        surface,
+        video,
+        looks[pair.from],
+        looks[pair.to],
+        pair.weight,
+        canvas.width,
+        canvas.height,
+      );
+      if (result.drawn && !canvasLive) {
+        canvasLive = true;
+        canvas.style.opacity = "1";
+        video.style.opacity = "0";
+      }
+      if (reflectionRef.current) {
+        reflectionRef.current.style.opacity = String(
+          canvasLive ? (result.gloss * REFLECTION_MAX).toFixed(3) : 0,
+        );
       }
     };
 
@@ -365,6 +472,7 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
         1,
       );
       const t = progress * (total - 1);
+      pair = crossfadePair(t, total);
 
       for (let i = 0; i < total; i++) {
         const d = t - i;
@@ -372,12 +480,24 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
         const picture = pictureRefs.current[i];
         const text = textRefs.current[i];
         if (picture) {
-          const opacity = clamp((FADE_START - distance) / FADE_SPAN, 0, 1);
+          // The outgoing picture holds until the incoming one has covered it,
+          // so two venues never sit at half strength together.
+          let opacity = 0;
+          let push = 1;
+          if (pair.from === pair.to) opacity = 1;
+          else if (i === pair.from) {
+            opacity = pair.weight >= 1 ? 0 : 1;
+            push = 1 + PUSH * pair.weight;
+          } else if (i === pair.to) {
+            opacity = pair.weight;
+            push = 1 - PUSH + PUSH * pair.weight;
+          }
           picture.style.opacity = String(opacity);
           if (opacity > 0) {
             const drift =
-              DRIFT_MIN + (DRIFT_SPAN * (d + FADE_START)) / (2 * FADE_START);
-            picture.style.transform = `scale(${drift.toFixed(4)})`;
+              DRIFT_MIN +
+              DRIFT_SPAN * clamp((d + DRIFT_HALF) / (2 * DRIFT_HALF), 0, 1);
+            picture.style.transform = `scale(${(drift * push).toFixed(4)})`;
           }
         }
         if (text) {
@@ -387,16 +507,27 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
         }
       }
 
-      const pose = blendAnchors(t, anchors);
-      stage.style.setProperty("--walker-x", screenX(pose.x, cover));
+      const pose = blendAnchors(t, poses);
+      stage.style.setProperty("--walker-x", pose.x.toFixed(2));
+      stage.style.setProperty("--feet-dy", (pose.feetY - BASE_FEET).toFixed(2));
       if (shadowRef.current) {
         shadowRef.current.style.opacity = String(shadowOpacity(pose.floorLuma));
+        // The shadow follows her feet through the walk cycle: the soft
+        // ellipse sits under both feet and the occlusion under the lowest.
+        const feet = feetAt(t % 1);
+        const dx = ((feet.x - 50) * boxW) / 100;
+        const dy = ((feet.y - FEET_LINE) * boxH) / 100;
+        shadowRef.current.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+        if (occlusionRef.current) {
+          occlusionRef.current.style.transform = `translate3d(${(((feet.lowX - feet.x) * boxW) / 100).toFixed(1)}px, 0, 0)`;
+        }
       }
 
       if (video && Number.isFinite(video.duration)) {
         wanted = (t % 1) * video.duration;
         if (!video.seeking) seek();
       }
+      paint();
       if (barRef.current) {
         barRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
       }
@@ -414,12 +545,29 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
     const measure = () => {
       const top = parseFloat(getComputedStyle(stage).top);
       pinTop = Number.isFinite(top) ? top : NAV_FALLBACK_PX;
+      boxW = walkerRef.current?.offsetWidth ?? 0;
+      boxH = walkerRef.current?.offsetHeight ?? 0;
       const width = stage.offsetWidth;
       const height = stage.offsetHeight;
-      cover =
-        width > 0 && height > 0
-          ? Math.max(1, (height * PICTURE_RATIO) / width)
-          : 1;
+      const sized = width > 0 && height > 0;
+      const coverX = sized ? Math.max(1, (height * PICTURE_RATIO) / width) : 1;
+      const coverY = sized ? Math.max(1, width / PICTURE_RATIO / height) : 1;
+      const clearCaption = sized && width < LG_PX;
+      poses = anchors.map((anchor, index) => {
+        const x = screenPoint(anchor.x, coverX, 8, 92);
+        const feet = screenPoint(anchor.feetY, coverY, 4, 96);
+        let y = feet;
+        const text = textRefs.current[index];
+        if (clearCaption && text && text.offsetHeight > 0) {
+          y = Math.min(
+            y,
+            ((text.offsetTop - CAPTION_CLEARANCE_PX) / height) * 100,
+          );
+        }
+        const picture = pictureRefs.current[index];
+        if (picture) picture.style.transformOrigin = `${x}% ${feet}%`;
+        return { ...anchor, x, feetY: y };
+      });
       schedule();
     };
 
@@ -427,16 +575,21 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", measure);
     video?.addEventListener("loadedmetadata", schedule);
+    video?.addEventListener("loadeddata", schedule);
     video?.addEventListener("seeked", seek);
+    video?.addEventListener("seeked", paint);
+    void document.fonts?.ready.then(measure);
     return () => {
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", measure);
       video?.removeEventListener("loadedmetadata", schedule);
+      video?.removeEventListener("loadeddata", schedule);
       video?.removeEventListener("seeked", seek);
+      video?.removeEventListener("seeked", paint);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- anchors derive from the stable event list
-  }, [total]);
+  }, [total, motion]);
 
   const first = anchors[0];
 
@@ -445,6 +598,7 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
       ref={trackRef}
       data-testid="fashion-track"
       style={{ height: `calc(${total} * ${STAGE_HEIGHT})` }}
+      className="motion-reduce:hidden"
     >
       <div
         ref={stageRef}
@@ -452,7 +606,8 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
         style={
           {
             height: STAGE_HEIGHT,
-            "--walker-x": screenX(first.x, 1),
+            "--walker-x": first.x.toFixed(2),
+            "--feet-dy": (first.feetY - BASE_FEET).toFixed(2),
           } as CSSProperties
         }
         className={STAGE_BOX}
@@ -469,15 +624,19 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
                 ref={(node) => {
                   pictureRefs.current[index] = node;
                 }}
-                className={`absolute inset-0 z-0 will-change-[opacity,transform] ${PICTURE_ORIGIN} ${
+                style={{
+                  transformOrigin: `${anchors[index].x}% ${anchors[index].feetY}%`,
+                }}
+                className={`${PICTURE_BOX} ${
                   Math.abs(index - active) > PICTURE_WINDOW ? "hidden" : ""
                 } ${index === 0 ? "opacity-100" : "opacity-0"}`}
               >
-                <Picture event={event} index={index} />
+                <Picture event={event} sizes={STAGE_SIZES} />
               </div>
               <Caption
                 event={event}
                 today={today}
+                shown={index === 0}
                 textRef={(node) => {
                   textRefs.current[index] = node;
                 }}
@@ -485,9 +644,12 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
             </li>
           ))}
         </ol>
-        <div aria-hidden="true" className={SCRIM_TOP} />
-        <div aria-hidden="true" className={SCRIM_BOTTOM} />
-        <div data-testid="fashion-walker" className={WALKER_BOX}>
+        <div
+          ref={walkerRef}
+          data-testid="fashion-walker"
+          style={{ transform: WALKER_MOVE }}
+          className={WALKER_BOX}
+        >
           <div
             ref={shadowRef}
             aria-hidden="true"
@@ -500,27 +662,54 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
               data-testid="fashion-shadow-contact"
               className={SHADOW_CONTACT}
             />
+            <div
+              ref={occlusionRef}
+              data-testid="fashion-shadow-occlusion"
+              className={SHADOW_OCCLUSION}
+            />
           </div>
+          <canvas
+            ref={reflectionRef}
+            aria-hidden="true"
+            data-testid="fashion-reflection"
+            width={WALKER_W}
+            height={WALKER_H}
+            style={{ filter: grade }}
+            className={REFLECTION_CANVAS}
+          />
           <video
             ref={videoRef}
             aria-hidden="true"
             tabIndex={-1}
             muted
             playsInline
-            preload="auto"
+            preload="none"
             disablePictureInPicture
             disableRemotePlayback
-            poster={`${ASSET_DIR}/walker-poster.webp`}
+            poster={motion ? `${ASSET_DIR}/walker-poster.webp` : undefined}
             data-grade={grade}
             style={{ filter: grade }}
             className="relative size-full object-contain transition-[filter] duration-700 ease-out"
           >
-            <source
-              src={`${ASSET_DIR}/walker.mov`}
-              type='video/quicktime; codecs="hvc1"'
-            />
-            <source src={`${ASSET_DIR}/walker.webm`} type="video/webm" />
+            {motion ? (
+              <>
+                <source
+                  src={`${ASSET_DIR}/walker.mov`}
+                  type='video/quicktime; codecs="hvc1"'
+                />
+                <source src={`${ASSET_DIR}/walker.webm`} type="video/webm" />
+              </>
+            ) : null}
           </video>
+          <canvas
+            ref={canvasRef}
+            aria-hidden="true"
+            data-testid="fashion-walker-canvas"
+            width={WALKER_W}
+            height={WALKER_H}
+            style={{ filter: grade }}
+            className="pointer-events-none absolute inset-0 size-full opacity-0 transition-[filter] duration-700 ease-out"
+          />
         </div>
         <Meta position={active + 1} total={total} barRef={barRef} />
       </div>
@@ -530,7 +719,7 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
 
 export function FashionCalendar({ today }: { today: string }) {
   const events = slideshowEvents(today);
-  const reduced = usePrefersReducedMotion();
+  const motion = useMotionAllowed();
 
   return (
     <section
@@ -541,11 +730,8 @@ export function FashionCalendar({ today }: { today: string }) {
       <h2 id="fashion-weeks-heading" className="sr-only">
         Fashion Weeks and Runways
       </h2>
-      {reduced ? (
-        <Gallery events={events} today={today} />
-      ) : (
-        <Pinned events={events} today={today} />
-      )}
+      <Pinned events={events} today={today} motion={motion} />
+      <Gallery events={events} today={today} />
     </section>
   );
 }

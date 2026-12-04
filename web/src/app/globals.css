@@ -25,6 +25,8 @@
   /* Story logo fills (design.md §2) */
   --color-brand-mark: var(--ap-brand-mark);
   --color-brand-ink: var(--ap-brand-ink);
+  --color-ground: var(--ap-ground);
+  --color-scrim: var(--ap-scrim);
   /* AA text variants — readable text in a hue binds these; fills/borders/
      icons keep the base hue (design.md §2) */
   --color-accent-text: var(--ap-accent-text);
@@ -326,4 +328,45 @@
    readable text, so it binds the AA `accent-text` variant (§2) */
 [data-state="active"] input[inputmode="decimal"] {
   color: var(--ap-accent-text);
+}
+
+/* Soft-edged scrim behind a caption: the fade is eased so no box edge reads. */
+@utility halo-mask {
+  mask-image:
+    linear-gradient(
+      to right,
+      transparent,
+      rgb(0 0 0 / 0.06) 11px,
+      rgb(0 0 0 / 0.25) 29px,
+      rgb(0 0 0 / 0.5) 36px,
+      rgb(0 0 0 / 0.75) 43px,
+      rgb(0 0 0 / 0.94) 61px,
+      #000 72px,
+      #000 calc(100% - 72px),
+      rgb(0 0 0 / 0.94) calc(100% - 61px),
+      rgb(0 0 0 / 0.75) calc(100% - 43px),
+      rgb(0 0 0 / 0.5) calc(100% - 36px),
+      rgb(0 0 0 / 0.25) calc(100% - 29px),
+      rgb(0 0 0 / 0.06) calc(100% - 11px),
+      transparent
+    ),
+    linear-gradient(
+      to bottom,
+      transparent,
+      rgb(0 0 0 / 0.06) 11px,
+      rgb(0 0 0 / 0.25) 29px,
+      rgb(0 0 0 / 0.5) 36px,
+      rgb(0 0 0 / 0.75) 43px,
+      rgb(0 0 0 / 0.94) 61px,
+      #000 72px,
+      #000 calc(100% - 72px),
+      rgb(0 0 0 / 0.94) calc(100% - 61px),
+      rgb(0 0 0 / 0.75) calc(100% - 43px),
+      rgb(0 0 0 / 0.5) calc(100% - 36px),
+      rgb(0 0 0 / 0.25) calc(100% - 29px),
+      rgb(0 0 0 / 0.06) calc(100% - 11px),
+      transparent
+    );
+  mask-composite: intersect;
+  -webkit-mask-composite: source-in;
 }

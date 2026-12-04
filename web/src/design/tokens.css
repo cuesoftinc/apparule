@@ -32,6 +32,8 @@
   --ap-error: #c62828;
   --ap-brand-mark: #6d5be8; /* Story logo: ring and a (Violet) */
   --ap-brand-ink: #1e2433; /* Story logo: lettering (Ink) */
+  --ap-ground: #eef1f6; /* landing ground (Mist) */
+  --ap-scrim: #1e2433; /* overlay on photographs (Ink) */
 
   /* ---- AA text variants (design.md §2) ----
      Readable text in a hue binds the `-text` variant; fills/borders/icons
@@ -112,6 +114,8 @@
   --ap-error: #ff6b6e;
   --ap-brand-mark: #a296f4; /* Violet Dark */
   --ap-brand-ink: #eef1f6; /* Mist */
+  --ap-ground: #1b2130; /* landing ground (Dark) */
+  --ap-scrim: #0e1220; /* overlay on photographs (Dark) */
 
   /* AA text variants — dark. success/warn/text-2 base values already clear
      4.5 on their /14 tints (7.10/7.90/6.28), so the variants alias them;
@@ -145,6 +149,8 @@
   --ap-error: #c62828;
   --ap-brand-mark: #6d5be8;
   --ap-brand-ink: #1e2433;
+  --ap-ground: #eef1f6;
+  --ap-scrim: #1e2433;
   --ap-accent-text: #db2967;
   --ap-success-text: #27772c;
   --ap-warn-text: #985a02;
@@ -172,6 +178,8 @@
     --ap-error: #ff6b6e;
     --ap-brand-mark: #a296f4;
     --ap-brand-ink: #eef1f6;
+    --ap-ground: #1b2130;
+    --ap-scrim: #0e1220;
     --ap-accent-text: #e73771;
     --ap-success-text: #4ecb71;
     --ap-warn-text: #ffb020;
