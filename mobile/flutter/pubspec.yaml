@@ -155,14 +155,21 @@ flutter:
       flavors:
         - dev
 
-  # Inter is bundled, never fetched at runtime (mobile-implementation.md §7).
-  # Weights per design.md §2: 400 / 600 / 700. License: assets/fonts/OFL.txt.
+  # Space Grotesk and Plus Jakarta Sans are bundled, never fetched at runtime
+  # (mobile-implementation.md §7). Weights follow Figma file A's text styles.
+  # License: assets/fonts/OFL.txt.
   fonts:
-    - family: Inter
+    - family: Space Grotesk
       fonts:
-        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/SpaceGrotesk-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/SpaceGrotesk-Bold.ttf
+          weight: 700
+    - family: Plus Jakarta Sans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Inter-SemiBold.ttf
+        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Inter-Bold.ttf
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
           weight: 700
