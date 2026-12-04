@@ -17,6 +17,7 @@ import process from "node:process";
 import {
   DEFAULT_VIDEO_LIMITS,
   normaliseVideo,
+  runFfmpeg,
 } from "/app/dist/video/normalise-video.js";
 import { sandboxed } from "/app/dist/video/sandbox.js";
 
@@ -258,6 +259,25 @@ try {
     "a bare mount is refused inside the sandbox",
     bare.status === 4 && /not permitted/i.test(bare.stderr),
     bare.stderr.trim(),
+  );
+  // The route the service itself takes (runFfmpeg hands the filter over a pipe): the same probe is refused.
+  const served = sandboxed(
+    "bwrap",
+    work,
+    "/usr/bin/unshare",
+    userNs,
+    DEFAULT_VIDEO_LIMITS.caps,
+  );
+  const viaService = await runFfmpeg(served.binary, served.args, {
+    stopAtUs: 1e12,
+    timeoutMs: 20_000,
+    cwd: work,
+    seccomp: served.seccomp,
+  });
+  check(
+    "through the service's own runner the unshare is refused too",
+    viaService.exitCode !== 0 && /not permitted/i.test(viaService.stderr),
+    viaService.stderr.trim(),
   );
   // clone with CLONE_NEWUSER.
   const cloneProbe = (flags) => [
