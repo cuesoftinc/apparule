@@ -12,7 +12,7 @@ enum AuthErrorCode {
   /// Disabled account: "This account has been disabled".
   userDisabled,
 
-  /// The Apple ID is already linked to a different account.
+  /// The email belongs to an account linked to a different Apple ID.
   accountConflict,
 
   /// The emailed code is wrong, expired or already used.

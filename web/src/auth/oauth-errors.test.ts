@@ -34,7 +34,10 @@ describe("oauth redirect messages", () => {
     );
     expect(
       getOAuthRedirectErrorMessage(params("error=account_conflict"), "apple"),
-    ).toMatch(/already linked/);
+    ).toMatch(/linked to a different Apple ID/);
+    expect(
+      getOAuthRedirectErrorMessage(params("error=account_conflict"), "google"),
+    ).toBe("Google sign-in could not be completed. Please try again.");
   });
 
   it("drops codes the API no longer sends", () => {

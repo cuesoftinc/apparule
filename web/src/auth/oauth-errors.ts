@@ -37,16 +37,16 @@ function providerMessages(name: string): Map<string, string> {
       "account_disabled",
       "This account has been disabled. Contact support if this is unexpected.",
     ],
-    [
-      "account_conflict",
-      "This Apple ID is already linked to a different Apparule account. Contact support to merge them.",
-    ],
   ]);
 }
 
+// Only Apple sign-in can refuse an address on an account tied to another ID.
 const OAUTH_ERROR_MESSAGES: Record<SsoProvider, Map<string, string>> = {
   google: providerMessages(PROVIDER_NAMES.google),
-  apple: providerMessages(PROVIDER_NAMES.apple),
+  apple: providerMessages(PROVIDER_NAMES.apple).set(
+    "account_conflict",
+    "This email already belongs to an Apparule account linked to a different Apple ID. Contact support to merge them.",
+  ),
 };
 
 function defaultOAuthError(provider: SsoProvider): string {

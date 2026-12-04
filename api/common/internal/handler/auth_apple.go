@@ -200,7 +200,7 @@ func signInFailure(err error, fallback string) (code, message string) {
 	case errors.Is(err, auth.ErrAccountDisabled):
 		return "account_disabled", "This account has been disabled. Contact support if this is unexpected."
 	case errors.Is(err, auth.ErrAppleAccountConflict):
-		return "account_conflict", "This email already belongs to an account linked to a different Apple ID."
+		return "account_conflict", "This email already belongs to an Apparule account linked to a different Apple ID."
 	}
 	return "sso_failed", fallback
 }
