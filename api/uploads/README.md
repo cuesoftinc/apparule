@@ -49,11 +49,19 @@ nothing without an upload ticket from `api/common`:
    Localhost seccomp profile that is Docker's default plus those five calls
    (`make seccomp-profile`), `hostUsers: false` (Kubernetes 1.30 or later), every
    capability dropped, no privilege gain and `/proc` still masked; the chart
-   refuses anything looser (`make check-helm`). `make check-video-sandbox` (run
+   refuses anything looser (`make check-helm`). Once bubblewrap has built the
+   sandbox it loads a seccomp filter of its own onto ffmpeg
+   (`src/video/seccomp-filter.ts`, passed on descriptor 3) that denies those five
+   calls, `setns`, `chroot`, the new mount calls and a `clone` with any
+   `CLONE_NEW*` flag, so an exploited decoder cannot make a namespace or mount
+   a filesystem with what the container had to allow. bubblewrap's
+   `--disable-userns` is not used: it writes `/proc/sys/user/max_user_namespaces`,
+   which the container keeps read-only. `make check-video-sandbox` (run
    in CI when `api/uploads` changes) builds the image, runs a real
    normalisation and the confinement checks under that profile
-   (`scripts/video-sandbox-check.mjs`), and shows that Docker's default profile
-   fails closed with `503`. Cloud Run is not proven: run the check there
+   (`scripts/video-sandbox-check.mjs`, including a probe that makes a user and
+   mount namespace and mounts a filesystem without the filter and is refused
+   with it), and shows that Docker's default profile fails closed with `503`. Cloud Run is not proven: run the check there
    before a video route is added.
 5. Write each to `apparule/<env>/tmp/<kind>/<target>/<ticket>/<pose|n>.jpg`
    and publish `apparule.capture.uploaded` or `apparule.media.uploaded` on the

@@ -3,7 +3,14 @@
 // confine what it claims to. Needs ffmpeg and bubblewrap and a kernel that lets a
 // container create user namespaces; exits 1 on the first thing that does not hold.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  closeSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -140,7 +147,9 @@ try {
   );
 
   // 3. What the sandbox hides and caps, read from inside it.
-  const inside = (binary, args) => {
+  // The command exactly as the service builds it, with the seccomp filter on descriptor 3
+  // as the service passes it; withFilter: false is the control that shows a probe can succeed.
+  const inside = (binary, args, { withFilter = true } = {}) => {
     const command = sandboxed(
       "bwrap",
       work,
@@ -148,10 +157,27 @@ try {
       args,
       DEFAULT_VIDEO_LIMITS.caps,
     );
-    return spawnSync(command.binary, command.args, {
-      encoding: "utf8",
-      env: { PATH: "/usr/bin:/bin" },
-    });
+    const stdio = ["ignore", "pipe", "pipe"];
+    let argv = command.args;
+    let fd;
+    if (withFilter) {
+      const file = join(work, "filter.bpf");
+      writeFileSync(file, command.seccomp);
+      fd = openSync(file, "r");
+      stdio.push(fd);
+    } else {
+      const at = argv.indexOf("--seccomp");
+      argv = argv.filter((_, i) => i !== at && i !== at + 1);
+    }
+    try {
+      return spawnSync(command.binary, argv, {
+        encoding: "utf8",
+        env: { PATH: "/usr/bin:/bin" },
+        stdio,
+      });
+    } finally {
+      if (fd !== undefined) closeSync(fd);
+    }
   };
   const own = inside("/usr/bin/ls", ["/etc"]);
   check(
@@ -181,6 +207,82 @@ try {
     reach.status !== 0 && /unreachable|No route/i.test(reach.stderr),
     `connect exit ${reach.status}: ${reach.stderr.trim()}`,
   );
+  // The seccomp filter on ffmpeg: what the container had to allow for bubblewrap is closed again inside.
+  const denied = (result) =>
+    result.status !== 0 && /not permitted/i.test(result.stderr);
+  const userNs = ["--user", "true"];
+  check(
+    "control: without the filter a process in the sandbox can make a user namespace",
+    inside("/usr/bin/unshare", userNs, { withFilter: false }).status === 0,
+  );
+  const userDenied = inside("/usr/bin/unshare", userNs);
+  check(
+    "unshare of a user namespace is refused inside the sandbox",
+    denied(userDenied),
+    userDenied.stderr.trim(),
+  );
+  // The calls are made directly (the call numbers are the ones for this machine, x86-64 or arm64):
+  // a new user and mount namespace, then a mount of its own, which is what an exploited decoder would do.
+  const arm = process.arch === "arm64";
+  const CLONE = arm ? 220 : 56;
+  const UNSHARE = arm ? 97 : 272;
+  const MOUNT = arm ? 40 : 165;
+  const NEWUSER = 0x10000000;
+  const NEWNS = 0x00020000;
+  // (perl's syscall wants variables, not literals, for the strings it passes on.)
+  const perl = (code) => [
+    "-e",
+    `my ($a, $b, $c, $d) = ("none", "/usr", "tmpfs", ""); ${code}`,
+  ];
+  const remount = perl(
+    `if (syscall(${UNSHARE}, ${NEWUSER | NEWNS}) != 0) { print STDERR "unshare: $!"; exit 3 } if (syscall(${MOUNT}, $a, $b, $c, 0, $d) != 0) { print STDERR "mount: $!"; exit 4 } exit 0`,
+  );
+  check(
+    "control: without the filter it can make user and mount namespaces and mount a filesystem",
+    inside("/usr/bin/perl", remount, { withFilter: false }).status === 0,
+  );
+  const remounted = inside("/usr/bin/perl", remount);
+  check(
+    "unshare of user and mount namespaces, and the mount after it, are refused inside the sandbox",
+    remounted.status === 3 && /not permitted/i.test(remounted.stderr),
+    remounted.stderr.trim(),
+  );
+  // Mounting without a namespace of its own is refused by the kernel as well: the filter answers first.
+  const bare = inside(
+    "/usr/bin/perl",
+    perl(
+      `if (syscall(${MOUNT}, $a, $b, $c, 0, $d) != 0) { print STDERR "mount: $!"; exit 4 } exit 0`,
+    ),
+  );
+  check(
+    "a bare mount is refused inside the sandbox",
+    bare.status === 4 && /not permitted/i.test(bare.stderr),
+    bare.stderr.trim(),
+  );
+  // clone with CLONE_NEWUSER.
+  const cloneProbe = (flags) => [
+    "-e",
+    `my $r = syscall(${CLONE}, ${flags}, 0, 0, 0, 0); if ($r == 0) { exit 0 } if ($r < 0) { print STDERR "clone: $!"; exit 3 } waitpid($r, 0); exit 0`,
+  ];
+  const NEWUSER_CHILD = 0x10000000 | 17;
+  check(
+    "control: without the filter a clone with CLONE_NEWUSER succeeds",
+    inside("/usr/bin/perl", cloneProbe(NEWUSER_CHILD), { withFilter: false })
+      .status === 0,
+  );
+  const cloneDenied = inside("/usr/bin/perl", cloneProbe(NEWUSER_CHILD));
+  check(
+    "a clone with CLONE_NEWUSER is refused inside the sandbox",
+    cloneDenied.status === 3 && /not permitted/i.test(cloneDenied.stderr),
+    cloneDenied.stderr.trim(),
+  );
+  const forked = inside("/usr/bin/perl", cloneProbe(17));
+  check(
+    "a plain fork still works inside the sandbox",
+    forked.status === 0,
+    forked.stderr.trim(),
+  );
+
   // prlimit lists its own limits, which are the ones it set for the program it runs.
   const limits = inside("/usr/bin/prlimit", [
     "--noheadings",

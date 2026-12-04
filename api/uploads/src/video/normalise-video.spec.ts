@@ -10,6 +10,7 @@ import {
   runFfmpeg,
   type VideoLimits,
 } from "./normalise-video";
+import { childFilter, SECCOMP_FD } from "./seccomp-filter";
 
 const CLIP = Buffer.concat([
   Buffer.from([0, 0, 0, 0x18]),
@@ -259,9 +260,14 @@ describe("normaliseVideo", () => {
     });
 
     it("runs ffmpeg in bubblewrap: no network, a read-only system, write access to its own directory only", async () => {
-      const seen: Array<{ binary: string; args: string[]; cwd: string }> = [];
+      const seen: Array<{
+        binary: string;
+        args: string[];
+        cwd: string;
+        seccomp?: Buffer;
+      }> = [];
       const spy: RunFfmpeg = async (binary, args, opts) => {
-        seen.push({ binary, args, cwd: opts.cwd });
+        seen.push({ binary, args, cwd: opts.cwd, seccomp: opts.seccomp });
         const out = args[args.length - 1];
         if (out.endsWith("out.mp4"))
           await writeFile(out, Buffer.from("normalised"));
@@ -269,9 +275,15 @@ describe("normaliseVideo", () => {
       };
       await normaliseVideo(CLIP, DEFAULT_VIDEO_LIMITS, spy);
       expect(seen).toHaveLength(2);
-      for (const { binary, args, cwd } of seen) {
+      for (const { binary, args, cwd, seccomp } of seen) {
         expect(binary).toBe("/usr/bin/bwrap");
         expect(args).toContain("--unshare-all");
+        // ffmpeg gets a seccomp filter of its own, read from the descriptor the runner passes.
+        expect(args.slice(args.indexOf("--seccomp"))[1]).toBe(
+          String(SECCOMP_FD),
+        );
+        expect(seccomp).toEqual(childFilter());
+        expect(seccomp!.length).toBeGreaterThan(0);
         expect(args).not.toContain("--share-net");
         expect(args).toEqual(
           expect.arrayContaining([
@@ -386,14 +398,35 @@ describe("normaliseVideo", () => {
 
     it("runs ffmpeg bare only when told it is a test", async () => {
       const binaries: string[] = [];
-      const spy: RunFfmpeg = async (binary, args) => {
+      const filters: Array<Buffer | undefined> = [];
+      const spy: RunFfmpeg = async (binary, args, opts) => {
         binaries.push(binary);
+        filters.push(opts.seccomp);
         const out = args[args.length - 1];
         if (out.endsWith("out.mp4")) await writeFile(out, Buffer.from("x"));
         return ok();
       };
       await normaliseVideo(CLIP, BARE, spy);
       expect(binaries).toEqual(["ffmpeg", "ffmpeg"]);
+      expect(filters).toEqual([undefined, undefined]);
+    });
+
+    it("answers 503 and runs nothing when this machine's architecture has no seccomp filter", async () => {
+      const ran: string[] = [];
+      const spy: RunFfmpeg = async (binary) => {
+        ran.push(binary);
+        return ok();
+      };
+      const arch = Object.getOwnPropertyDescriptor(process, "arch")!;
+      Object.defineProperty(process, "arch", { value: "riscv64" });
+      try {
+        await expect(
+          refusal(normaliseVideo(CLIP, DEFAULT_VIDEO_LIMITS, spy)),
+        ).resolves.toEqual({ status: 503, code: "service_unavailable" });
+      } finally {
+        Object.defineProperty(process, "arch", arch);
+      }
+      expect(ran).toEqual([]);
     });
 
     it("answers 503, never a refusal of the clip, when the sandbox or ffmpeg cannot start", async () => {
@@ -417,6 +450,32 @@ describe("normaliseVideo", () => {
   });
 
   describe("runFfmpeg", () => {
+    it("hands the child its seccomp filter as file descriptor 3, and nothing when there is none", async () => {
+      const dir = await mkdtemp(join(tmpdir(), "apparule-fd-"));
+      try {
+        const filter = Buffer.from("0123456789abcdef");
+        const read = [
+          "-e",
+          "const fs=require('fs');let t='no fd';try{t=fs.readFileSync(3,'latin1')}catch(e){t='no fd '+e.code}process.stderr.write(t)",
+        ];
+        const given = await runFfmpeg(process.execPath, read, {
+          stopAtUs: 1e12,
+          timeoutMs: 20_000,
+          cwd: dir,
+          seccomp: filter,
+        });
+        expect(given.stderr).toBe("0123456789abcdef");
+        const none = await runFfmpeg(process.execPath, read, {
+          stopAtUs: 1e12,
+          timeoutMs: 20_000,
+          cwd: dir,
+        });
+        expect(none.stderr).toMatch(/^no fd/);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    });
+
     it("starts the child in its directory with none of the service's environment", async () => {
       process.env.APPARULE_TEST_SECRET = "hunter2";
       try {

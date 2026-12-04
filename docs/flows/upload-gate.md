@@ -243,7 +243,14 @@ seccomp profile plus `clone`, `unshare`, `mount`, `pivot_root` and `umount2`
 (`deploy/helm/files/seccomp/apparule-uploads-bwrap.json`, built and checked by
 `make seccomp-profile` and `make check-seccomp-profile`), every capability
 dropped, privilege escalation off, `/proc` and the other system paths left
-masked (bubblewrap is started without its own `/proc`). Compose is for
+masked (bubblewrap is started without its own `/proc`). Those five calls are
+only for bubblewrap's own set-up: it then loads a second seccomp filter onto
+ffmpeg (`api/uploads/src/video/seccomp-filter.ts`) that denies them again, with
+`setns`, `chroot`, the new mount calls and a `clone` with a `CLONE_NEW*` flag, so
+a decoder exploit cannot make a namespace or mount a filesystem. The filter
+exists for x86-64 and arm64; any other architecture answers `503`.
+`--disable-userns` is not used because the container keeps
+`/proc/sys/user/max_user_namespaces` read-only. Compose is for
 development: `docker-compose.video-sandbox.yml` adds the profile with `-f`. On
 a Linux host with AppArmor, Docker's default AppArmor profile denies `mount`
 inside a user namespace: start it with `UPLOADS_APPARMOR=unconfined`. The Helm

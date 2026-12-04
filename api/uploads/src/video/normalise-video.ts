@@ -1,15 +1,18 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcessByStdio } from "node:child_process";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Readable, Writable } from "node:stream";
 import { ApiError } from "../errors/api-error";
 import { DEMUXER, detectVideoContainer } from "./container";
 import {
   CHILD_ENV,
   sandboxed,
+  type Command,
   type ResourceCaps,
   type SandboxMode,
 } from "./sandbox";
+import { SECCOMP_FD } from "./seccomp-filter";
 
 /**
  * Video before the upload gate (ruling C25): the gate only ever sees a clip
@@ -86,7 +89,13 @@ export interface FfmpegResult {
 export type RunFfmpeg = (
   binary: string,
   args: string[],
-  opts: { stopAtUs: number; timeoutMs: number; cwd: string },
+  opts: {
+    stopAtUs: number;
+    timeoutMs: number;
+    cwd: string;
+    /** A compiled seccomp filter, passed to the child as file descriptor SECCOMP_FD. */
+    seccomp?: Buffer;
+  },
 ) => Promise<FfmpegResult>;
 
 /**
@@ -96,14 +105,22 @@ export type RunFfmpeg = (
 export const runFfmpeg: RunFfmpeg = (
   binary,
   args,
-  { stopAtUs, timeoutMs, cwd },
+  { stopAtUs, timeoutMs, cwd, seccomp },
 ) =>
   new Promise((resolve, reject) => {
     const child = spawn(binary, args, {
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: seccomp
+        ? ["ignore", "pipe", "pipe", "pipe"]
+        : ["ignore", "pipe", "pipe"],
       env: { ...CHILD_ENV },
       cwd,
-    });
+    }) as ChildProcessByStdio<null, Readable, Readable>;
+    if (seccomp) {
+      // The filter goes in through the pipe; a child that never reads it (it failed to start) is not an error here.
+      const filter = child.stdio[SECCOMP_FD] as Writable;
+      filter.on("error", () => undefined);
+      filter.end(seccomp);
+    }
     const result: FfmpegResult = {
       exitCode: null,
       stderr: "",
@@ -221,19 +238,26 @@ export const normaliseVideo = async (
   const started = Date.now();
   const left = () => Math.max(1, limits.timeoutMs - (Date.now() - started));
   const execute = async (args: string[]): Promise<FfmpegResult> => {
-    const command = sandboxed(
-      limits.sandbox,
-      dir,
-      limits.ffmpeg,
-      args,
-      limits.caps,
-    );
+    let command: Command;
+    try {
+      command = sandboxed(
+        limits.sandbox,
+        dir,
+        limits.ffmpeg,
+        args,
+        limits.caps,
+      );
+    } catch {
+      // No seccomp filter for this machine's architecture: the sandbox cannot be built, and the clip never runs bare.
+      throw unavailable();
+    }
     let result: FfmpegResult;
     try {
       result = await run(command.binary, command.args, {
         stopAtUs,
         timeoutMs: left(),
         cwd: dir,
+        seccomp: command.seccomp,
       });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT")
