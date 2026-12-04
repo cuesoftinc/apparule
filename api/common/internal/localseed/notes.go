@@ -3,6 +3,7 @@ package localseed
 import (
 	"errors"
 	"fmt"
+	"sort"
 
 	"github.com/jackc/pgx/v5"
 
@@ -40,13 +41,14 @@ func (r *run) actor(username string) *model.Actor {
 }
 
 // orderNotes is the activity row a customer sees for where an order stands.
-func (r *run) orderNotes(tx pgx.Tx, w walkerAccount, spec orderSpec, st *postState, o *repository.OrderRow) error {
-	designer := st.spec.Designer
-	last := spec.Events[len(spec.Events)-1]
+func (r *run) orderNotes(tx pgx.Tx, customer string, plan orderPlan, st *postState, o *repository.OrderRow) error {
+	designer := *st.spec.Designer
+	last := plan.Events[len(plan.Events)-1]
 	kind, text, unread := "status_change", "", false
-	switch spec.Status {
+	switch plan.Status {
 	case "quoted":
-		kind, text, unread = "quote", fmt.Sprintf("%s quoted your request #%s — %s", designer, o.OrderNumber, fmtMoney(*spec.Quote, st.spec.Currency)), true
+		kind, unread = "quote", true
+		text = fmt.Sprintf("%s quoted your request #%s — %s", designer, o.OrderNumber, fmtMoney(*plan.QuoteMinor, r.spec.Currencies[*st.spec.Currency]))
 	case "in_progress":
 		text, unread = fmt.Sprintf("%s started work on your order #%s", designer, o.OrderNumber), true
 	case "shipped":
@@ -57,58 +59,79 @@ func (r *run) orderNotes(tx pgx.Tx, w walkerAccount, spec orderSpec, st *postSta
 		text = fmt.Sprintf("%s declined request #%s", designer, o.OrderNumber)
 	case "disputed":
 		text = fmt.Sprintf("Order #%s is under dispute review", o.OrderNumber)
+	case "refunded":
+		text = fmt.Sprintf("Order #%s was refunded in full", o.OrderNumber)
 	default:
 		return nil
 	}
 	thumb := st.thumb
-	return r.noteOnce(tx, w.id, kind, o.ID, text, r.actor(designer), &thumb, last.AgeHours, unread)
+	return r.noteOnce(tx, customer, kind, o.ID, text, r.actor(designer), &thumb, last.AgeHours, unread)
 }
+
+// Each designer's activity sheet shows their newest followers and comments, not every one.
+const (
+	followNotesPerDesigner  = 4
+	commentNotesPerDesigner = 6
+)
 
 // designerNotes is what each designer's activity sheet shows: new followers and comments.
 func (r *run) designerNotes(tx pgx.Tx) error {
-	for _, d := range designers {
-		account := r.account[d.Username]
+	for _, a := range r.spec.Accounts {
+		if a.Kind != "designer" {
+			continue
+		}
+		account := r.account[a.Username]
 		n := 0
-		for _, e := range castFollows {
-			if e[1] != d.Username || e[0] == d.Username {
+		for _, f := range r.spec.Follows {
+			if f.Designer != a.Username || n == followNotesPerDesigner {
 				continue
 			}
-			err := r.noteOnce(tx, account, "follow", e[0], e[0]+" started following you", r.actor(e[0]), nil, float64(6+n*30), n < 2)
+			err := r.noteOnce(tx, account, "follow", f.Follower, f.Follower+" started following you", r.actor(f.Follower), nil, float64(6+n*30), n < 2)
 			if err != nil {
 				return err
 			}
 			n++
 		}
-		for _, p := range posts {
-			if p.Designer != d.Username {
+		comments := []commentNote{}
+		for i := range r.spec.Posts {
+			st := r.posts[r.spec.Posts[i].Key]
+			if st == nil || *st.spec.Designer != a.Username {
 				continue
 			}
-			thumb := r.posts[p.Key].thumb
-			for i, c := range p.Comments {
-				if c.Author == d.Username {
-					continue
+			for _, c := range st.spec.Comments {
+				if c.Author != a.Username {
+					comments = append(comments, commentNote{c, st})
 				}
-				err := r.noteOnce(tx, account, "comment", r.posts[p.Key].id, c.Author+" commented on your post", r.actor(c.Author), &thumb, c.AgeHours, i == 0 && c.AgeHours < 48)
-				if err != nil {
-					return err
-				}
+			}
+		}
+		sort.SliceStable(comments, func(i, j int) bool { return comments[i].AgeHours < comments[j].AgeHours })
+		if len(comments) > commentNotesPerDesigner {
+			comments = comments[:commentNotesPerDesigner]
+		}
+		for i, c := range comments {
+			thumb := c.post.thumb
+			err := r.noteOnce(tx, account, "comment", c.post.id, c.Author+" commented on your post", r.actor(c.Author), &thumb, c.AgeHours, i == 0 && c.AgeHours < 48)
+			if err != nil {
+				return err
 			}
 		}
 	}
 	return nil
 }
 
+type commentNote struct {
+	SpecComment
+	post *postState
+}
+
 // totals reads back what the seed holds, so a rerun can be compared with the first run.
 func (r *run) totals(tx pgx.Tx) error {
 	t := &r.res.Totals
-	ids := make([]string, 0, len(posts))
+	ids := make([]string, 0, len(r.posts))
 	for _, st := range r.posts {
 		ids = append(ids, st.id)
 	}
 	owners := []string{}
-	for _, u := range r.res.Walkers {
-		owners = append(owners, r.account[u])
-	}
 	for _, id := range r.account {
 		owners = append(owners, id)
 	}
@@ -133,7 +156,8 @@ func (r *run) totals(tx pgx.Tx) error {
 		{&t.Orders, `SELECT count(*) FROM request WHERE post_id::text = ANY($1)`, []any{ids}},
 		{&t.Messages, `SELECT count(*) FROM thread_message m JOIN request r ON r.id = m.request_id WHERE r.post_id::text = ANY($1)`, []any{ids}},
 		{&t.Notifications, `SELECT count(*) FROM notification WHERE account_id::text = ANY($1)`, []any{owners}},
-		{&t.Sessions, `SELECT count(*) FROM measurement_session WHERE idempotency_key = 'seed-local-v1'`, nil},
+		{&t.Sessions, `SELECT count(*) FROM measurement_session WHERE idempotency_key = $1`, []any{sessionKey}},
+		{&t.Measurements, `SELECT count(*) FROM measurement m JOIN measurement_session s ON s.id = m.session_id WHERE s.idempotency_key = $1`, []any{sessionKey}},
 	} {
 		if err := q(step.dst, step.sql, step.args...); err != nil {
 			return err

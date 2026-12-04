@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -43,26 +45,32 @@ type Counts struct {
 	Messages      int `json:"thread_messages"`
 	Notifications int `json:"notifications"`
 	Sessions      int `json:"vault_sessions"`
+	Measurements  int `json:"measurements"`
 }
 
 type Options struct {
+	// ImagesDir holds avatars/<username>.jpg and posts/<post key>.jpg.
 	ImagesDir      string
 	MediaBaseURL   string
 	DetectAccounts bool
 	Now            func() time.Time
 	Logf           func(format string, args ...any)
 	// Reachable reports whether an avatar URL loads without signing; the
-	// default is an HTTP GET. An avatar nobody can load is left unset.
+	// default is an HTTP GET. Avatars nobody can load are left unset.
 	Reachable func(url string) bool
 }
 
 type Result struct {
 	Created Counts
 	Totals  Counts
+	// Retired is what the earlier seed left and this run removed.
+	Retired Retired
 	// Walkers are the usernames that were followed, ordered and notified.
 	Walkers []string
 	// AvatarsSkipped counts avatars left unset because the store would not serve them.
 	AvatarsSkipped int
+	// PostsSkipped are the posts left out because their photograph is not in ImagesDir.
+	PostsSkipped []string
 }
 
 type photo struct {
@@ -76,22 +84,26 @@ type run struct {
 	now     time.Time
 	prefix  string
 	res     *Result
-	photos  map[string]photo
-	posts   map[string]*postState
-	account map[string]string // username -> account id
-	design  map[string]string // username -> designer profile id
+	spec    *Spec
+	acc     map[string]*SpecAccount
+	photos  map[string]photo      // by path under ImagesDir
+	posts   map[string]*postState // the posts that have a photograph
+	account map[string]string     // username -> account id
+	design  map[string]string     // username -> designer profile id
 	avatar  map[string]*string
 }
 
 type postState struct {
-	spec  postSpec
+	spec  *SpecPost
 	id    string
+	file  string
 	keys  []string
 	thumb string
 }
 
 // Run seeds db and store. It is idempotent: ids are derived from names, rows
-// are looked up before they are written, and the post ages are refreshed.
+// are looked up before they are written, and the ages are refreshed. It first
+// removes the earlier seed (retire.go).
 func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options) (*Result, error) {
 	if o.Now == nil {
 		o.Now = time.Now
@@ -102,8 +114,15 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 	if o.Reachable == nil {
 		o.Reachable = httpReachable
 	}
-	r := &run{ctx: ctx, o: o, now: o.Now(), prefix: store.Prefix(), res: &Result{},
+	spec, err := Load()
+	if err != nil {
+		return nil, err
+	}
+	r := &run{ctx: ctx, o: o, now: o.Now(), prefix: store.Prefix(), res: &Result{}, spec: spec, acc: map[string]*SpecAccount{},
 		posts: map[string]*postState{}, account: map[string]string{}, design: map[string]string{}, avatar: map[string]*string{}}
+	for i := range spec.Accounts {
+		r.acc[spec.Accounts[i].Username] = &spec.Accounts[i]
+	}
 	if err := r.loadPhotos(); err != nil {
 		return nil, err
 	}
@@ -111,7 +130,12 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 	if err := r.putObjects(store); err != nil {
 		return nil, err
 	}
-	err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+	var retiredKeys []string
+	err = db.AsSystem(ctx, func(tx pgx.Tx) error {
+		var err error
+		if r.res.Retired, retiredKeys, err = r.retire(tx); err != nil {
+			return err
+		}
 		if err := r.cast(tx); err != nil {
 			return err
 		}
@@ -119,6 +143,12 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 			return err
 		}
 		if err := r.graph(tx); err != nil {
+			return err
+		}
+		if err := r.vaults(tx); err != nil {
+			return err
+		}
+		if err := r.shopperOrders(tx); err != nil {
 			return err
 		}
 		walkers, err := r.walkers(tx)
@@ -136,6 +166,9 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 		return r.totals(tx)
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := deleteObjects(ctx, store, retiredKeys); err != nil {
 		return nil, err
 	}
 	return r.res, nil
@@ -157,39 +190,72 @@ func (r *run) ago(hours float64) time.Time {
 
 // ── Images ──────────────────────────────────────────────────────────────
 
+func (r *run) readPhoto(rel string) (photo, bool, error) {
+	data, err := os.ReadFile(filepath.Join(r.o.ImagesDir, rel))
+	if errors.Is(err, os.ErrNotExist) {
+		return photo{}, false, nil
+	}
+	if err != nil {
+		return photo{}, false, fmt.Errorf("seed image: %w", err)
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return photo{}, false, fmt.Errorf("seed image %s: %w", rel, err)
+	}
+	return photo{data: data, width: cfg.Width, height: cfg.Height}, true, nil
+}
+
+func postFile(key string) string        { return "posts/" + key + ".jpg" }
+func avatarFile(username string) string { return "avatars/" + username + ".jpg" }
+
+// loadPhotos reads every photograph that is there. A post without one is left
+// out (its likes, comments and orders with it); an account without one keeps
+// its initials. No photograph at all means ImagesDir is wrong.
 func (r *run) loadPhotos() error {
 	r.photos = map[string]photo{}
-	need := map[string]bool{}
-	for _, p := range posts {
-		for _, im := range p.Images {
-			need[im.File] = true
+	for i := range r.spec.Posts {
+		p := &r.spec.Posts[i]
+		if !p.Seedable() {
+			continue
+		}
+		ph, ok, err := r.readPhoto(postFile(p.Key))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			r.res.PostsSkipped = append(r.res.PostsSkipped, p.Key)
+			continue
+		}
+		r.photos[postFile(p.Key)] = ph
+	}
+	if len(r.photos) == 0 {
+		return fmt.Errorf("no seed photographs under %s/posts: run make seed-images", r.o.ImagesDir)
+	}
+	for _, a := range r.spec.Accounts {
+		ph, ok, err := r.readPhoto(avatarFile(a.Username))
+		if err != nil {
+			return err
+		}
+		if ok {
+			r.photos[avatarFile(a.Username)] = ph
+		} else {
+			r.o.Logf("no avatar photograph for %s: it keeps its initials", a.Username)
 		}
 	}
-	for _, d := range designers {
-		if d.Avatar != "" {
-			need[d.Avatar] = true
-		}
-	}
-	for f := range need {
-		data, err := os.ReadFile(filepath.Join(r.o.ImagesDir, f))
-		if err != nil {
-			return fmt.Errorf("seed image: %w", err)
-		}
-		cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-		if err != nil {
-			return fmt.Errorf("seed image %s: %w", f, err)
-		}
-		r.photos[f] = photo{data: data, width: cfg.Width, height: cfg.Height}
+	if len(r.res.PostsSkipped) > 0 {
+		r.o.Logf("%d posts have no photograph and are skipped: %s", len(r.res.PostsSkipped), strings.Join(r.res.PostsSkipped, ", "))
 	}
 	return nil
 }
 
 func (r *run) planPosts() {
-	for _, p := range posts {
-		st := &postState{spec: p, id: seedID("post", p.Key)}
-		for i := range p.Images {
-			st.keys = append(st.keys, fmt.Sprintf("%s/media/%s/%d.jpg", r.prefix, st.id, i))
+	for i := range r.spec.Posts {
+		p := &r.spec.Posts[i]
+		if _, ok := r.photos[postFile(p.Key)]; !ok || !p.Seedable() {
+			continue
 		}
+		st := &postState{spec: p, id: seedID("post", p.Key), file: postFile(p.Key)}
+		st.keys = []string{fmt.Sprintf("%s/media/%s/0.jpg", r.prefix, st.id)}
 		st.thumb = st.keys[0]
 		r.posts[p.Key] = st
 	}
@@ -199,34 +265,39 @@ func (r *run) avatarKey(username string) string {
 	return fmt.Sprintf("%s/media/seed/avatars/%s.jpg", r.prefix, username)
 }
 
-// putObjects stores each post's images under media/<post id>/<n>.jpg, where
-// the API's own publish step puts them, and each avatar under media/seed/,
-// which the store lets anyone read (an avatar URL is not signed).
+// putObjects stores each post's image under media/<post id>/0.jpg, where the
+// API's own publish step puts them, and each avatar under media/seed/, which
+// the store lets anyone read (an avatar URL is not signed).
 func (r *run) putObjects(store storage.Store) error {
 	for _, st := range r.posts {
-		for i, im := range st.spec.Images {
-			if err := store.Put(r.ctx, st.keys[i], r.photos[im.File].data, "image/jpeg"); err != nil {
-				return fmt.Errorf("store %s: %w", st.keys[i], err)
-			}
+		if err := store.Put(r.ctx, st.keys[0], r.photos[st.file].data, "image/jpeg"); err != nil {
+			return fmt.Errorf("store %s: %w", st.keys[0], err)
 		}
 	}
-	for _, d := range designers {
-		if d.Avatar == "" {
+	served, probed := false, false
+	for _, a := range r.spec.Accounts {
+		ph, ok := r.photos[avatarFile(a.Username)]
+		if !ok {
 			continue
 		}
-		key := r.avatarKey(d.Username)
-		if err := store.Put(r.ctx, key, r.photos[d.Avatar].data, "image/jpeg"); err != nil {
+		key := r.avatarKey(a.Username)
+		if err := store.Put(r.ctx, key, ph.data, "image/jpeg"); err != nil {
 			return fmt.Errorf("store %s: %w", key, err)
 		}
 		url := fmt.Sprintf("%s/%s/%s", r.o.MediaBaseURL, store.Bucket(), key)
-		if !r.o.Reachable(url) {
-			r.o.Logf("avatar %s is not publicly readable at %s: leaving avatars unset (apply deploy/docker/seaweedfs/s3.json: docker compose up -d seaweedfs, then rerun)", d.Username, url)
+		if !probed {
+			probed, served = true, r.o.Reachable(url)
+			if !served {
+				r.o.Logf("avatar %s is not publicly readable at %s: leaving avatars unset (apply deploy/docker/seaweedfs/s3.json: docker compose up -d seaweedfs, then rerun)", a.Username, url)
+			}
+		}
+		if !served {
 			r.res.AvatarsSkipped++
 			continue
 		}
-		r.avatar[d.Username] = &url
+		r.avatar[a.Username] = &url
 	}
-	note := "Synthetic test data seeded by `make seed-local`. Photographs are CC-licensed demo images from mobile/flutter/assets/seed/dev/demo.\n"
+	note := "Synthetic test data seeded by `make seed-local`. Photographs are generated, of fictional people; see dev/seed.\n"
 	return store.Put(r.ctx, r.prefix+"/media/seed/README.txt", []byte(note), "text/plain")
 }
 
@@ -234,153 +305,191 @@ func (r *run) putObjects(store storage.Store) error {
 
 func email(username string) string { return username + "@" + EmailDomain }
 
-func (r *run) ensureAccount(tx pgx.Tx, s accountSpec, mail string, avatar *string) error {
+func (r *run) ensureAccount(tx pgx.Tx, username, display, mail string, l loc, avatar *string) error {
 	id, err := repository.FindAccountByEmail(r.ctx, tx, mail)
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
-		id, err = repository.CreateAccount(r.ctx, tx, repository.NewAccount{Email: mail, Username: s.Username, DisplayName: s.Display, AvatarURL: avatar})
+		id, err = repository.CreateAccount(r.ctx, tx, repository.NewAccount{Email: mail, Username: username, DisplayName: display, AvatarURL: avatar})
 		if err != nil {
-			return fmt.Errorf("account %s: %w", s.Username, err)
+			return fmt.Errorf("account %s: %w", username, err)
 		}
 		r.res.Created.Accounts++
 	case err != nil:
 		return err
 	}
-	l := &model.Location{City: s.Loc.City, State: s.Loc.State, Country: s.Loc.Country}
-	if err := repository.UpdateAccount(r.ctx, tx, id, repository.AccountPatch{DisplayName: &s.Display, ProfileLocation: &l}); err != nil {
+	where := &model.Location{City: l.City, State: l.State, Country: l.Country}
+	if err := repository.UpdateAccount(r.ctx, tx, id, repository.AccountPatch{DisplayName: &display, ProfileLocation: &where}); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(r.ctx, `UPDATE account SET avatar_url = $2 WHERE id = $1`, id, avatar); err != nil {
 		return err
 	}
-	r.account[s.Username] = id
+	r.account[username] = id
 	return nil
 }
 
 func (r *run) cast(tx pgx.Tx) error {
-	for _, c := range community {
-		if err := r.ensureAccount(tx, c, email(c.Username), nil); err != nil {
-			return err
-		}
-	}
-	if err := r.ensureAccount(tx, walker, WalkerEmail, nil); err != nil {
+	if err := r.ensureAccount(tx, walker.Username, walker.Display, WalkerEmail, walker.Loc, nil); err != nil {
 		return err
 	}
-	for _, d := range designers {
-		if err := r.ensureAccount(tx, d.accountSpec, email(d.Username), r.avatar[d.Username]); err != nil {
+	for _, a := range r.spec.Accounts {
+		l := loc{a.Location.City, a.Location.State, a.Location.Country}
+		if err := r.ensureAccount(tx, a.Username, a.DisplayName, a.Email, l, r.avatar[a.Username]); err != nil {
 			return err
 		}
-		acc := r.account[d.Username]
-		var had bool
-		if err := tx.QueryRow(r.ctx, `SELECT EXISTS (SELECT 1 FROM designer_profile WHERE account_id = $1)`, acc).Scan(&had); err != nil {
+		if a.Kind == "designer" {
+			if err := r.designer(tx, a); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (r *run) designer(tx pgx.Tx, a SpecAccount) error {
+	acc := r.account[a.Username]
+	var had bool
+	if err := tx.QueryRow(r.ctx, `SELECT EXISTS (SELECT 1 FROM designer_profile WHERE account_id = $1)`, acc).Scan(&had); err != nil {
+		return err
+	}
+	id, err := repository.EnableDesigner(r.ctx, tx, acc, a.DisplayName, a.Bio+" "+SyntheticLabel)
+	if err != nil {
+		return err
+	}
+	if !had {
+		r.res.Created.Designers++
+	}
+	r.design[a.Username] = id
+	// Requests need verified payout details (A-2); a fixed attempt id makes the verdict repeatable.
+	attempt := seedID("payout", a.Username)
+	recipient, name, bank, last4 := "RCP_seed_"+a.Username, a.DisplayName, a.Payout.Bank, a.Payout.Last4
+	if err := repository.StartPayoutAttempt(r.ctx, tx, id, attempt, "000", bank, last4); err != nil {
+		return err
+	}
+	if _, err := repository.FinishPayoutAttempt(r.ctx, tx, id, attempt, true, &recipient, &name, &bank, &last4, nil); err != nil {
+		return err
+	}
+	_, err = tx.Exec(r.ctx, `UPDATE designer_profile SET verified = true WHERE id = $1`, id)
+	return err
+}
+
+// ── Posts, likes, comments, saves ───────────────────────────────────────
+
+// likesOf maps a post key to its likers, from the spec plus the walker's picks.
+func (r *run) likesOf() map[string][]string {
+	out := map[string][]string{}
+	for _, l := range r.spec.Likes {
+		out[l.Post] = append(out[l.Post], l.Likers...)
+	}
+	return out
+}
+
+func (r *run) content(tx pgx.Tx) error {
+	likes := r.likesOf()
+	for i := range r.spec.Posts {
+		st := r.posts[r.spec.Posts[i].Key]
+		if st == nil {
+			continue
+		}
+		if err := r.post(tx, st, likes[st.spec.Key]); err != nil {
+			return fmt.Errorf("post %s: %w", st.spec.Key, err)
+		}
+	}
+	for _, s := range r.spec.Saves {
+		for _, k := range s.Posts {
+			if err := r.save(tx, k, r.account[s.Account]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (r *run) post(tx pgx.Tx, st *postState, likers []string) error {
+	p := st.spec
+	var exists bool
+	if err := tx.QueryRow(r.ctx, `SELECT EXISTS (SELECT 1 FROM post WHERE id = $1)`, st.id).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		ph := r.photos[st.file]
+		media := []repository.NewPostMedia{{Key: st.keys[0], AltText: p.AltText(), Width: ph.width, Height: ph.height}}
+		if _, err := repository.InsertPost(r.ctx, tx, repository.NewPost{ID: st.id, DesignerID: r.design[*p.Designer], Caption: p.Caption,
+			StyleTags: p.Hashtags, BasePriceCents: p.PriceMinor, TurnaroundDays: *p.TurnaroundDays}, media); err != nil {
 			return err
 		}
-		id, err := repository.EnableDesigner(r.ctx, tx, acc, d.Display, d.Bio+" "+SyntheticLabel)
+		r.res.Created.Posts++
+		r.res.Created.PostImages++
+	}
+	// The publish path does not set the currency yet (C37), so the seed does; the age keeps the feed fresh.
+	if _, err := tx.Exec(r.ctx, `UPDATE post SET caption = $2, style_tags = $3, base_price_cents = $4, currency = $5,
+			turnaround_days = $6, created_at = $7 WHERE id = $1`,
+		st.id, p.Caption, p.Hashtags, p.PriceMinor, *p.Currency, *p.TurnaroundDays, r.ago(p.AgeHours)); err != nil {
+		return err
+	}
+	for _, u := range likers {
+		if err := r.like(tx, st, r.account[u], u == *p.Designer); err != nil {
+			return err
+		}
+	}
+	for _, c := range p.Comments {
+		if err := r.comment(tx, st, c); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *run) like(tx pgx.Tx, st *postState, account string, own bool) error {
+	if own {
+		return nil
+	}
+	on, err := repository.SetLike(r.ctx, tx, st.id, account, true)
+	if on {
+		r.res.Created.Likes++
+	}
+	return err
+}
+
+func (r *run) save(tx pgx.Tx, key, account string) error {
+	st := r.posts[key]
+	if st == nil {
+		return nil
+	}
+	var saved bool
+	if err := tx.QueryRow(r.ctx, `SELECT EXISTS (SELECT 1 FROM post_save WHERE post_id = $1 AND account_id = $2)`, st.id, account).Scan(&saved); err != nil {
+		return err
+	}
+	if err := repository.SetSave(r.ctx, tx, st.id, account, true); err != nil {
+		return err
+	}
+	if !saved {
+		r.res.Created.Saves++
+	}
+	return nil
+}
+
+func (r *run) comment(tx pgx.Tx, st *postState, c SpecComment) error {
+	var id string
+	author := r.account[c.Author]
+	err := tx.QueryRow(r.ctx, `SELECT id FROM comment WHERE post_id = $1 AND author_id = $2 AND body = $3`, st.id, author, c.Body).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		cm, err := repository.InsertComment(r.ctx, tx, st.id, author, c.Body)
 		if err != nil {
 			return err
 		}
-		if !had {
-			r.res.Created.Designers++
-		}
-		r.design[d.Username] = id
-		// Requests need verified payout details (A-2); a fixed attempt id makes the verdict repeatable.
-		attempt := seedID("payout", d.Username)
-		recipient, name, bank, last4 := "RCP_seed_"+d.Username, d.Display, d.Bank, d.Last4
-		if err := repository.StartPayoutAttempt(r.ctx, tx, id, attempt, "000", bank, last4); err != nil {
-			return err
-		}
-		if _, err := repository.FinishPayoutAttempt(r.ctx, tx, id, attempt, true, &recipient, &name, &bank, &last4, nil); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(r.ctx, `UPDATE designer_profile SET verified = true WHERE id = $1`, id); err != nil {
-			return err
-		}
+		id = cm.ID
+		r.res.Created.Comments++
+	} else if err != nil {
+		return err
 	}
-	return nil
-}
-
-// ── Posts, likes, comments ──────────────────────────────────────────────
-
-func (r *run) content(tx pgx.Tx) error {
-	walkerID := r.account[walker.Username]
-	for _, p := range posts {
-		st := r.posts[p.Key]
-		var exists bool
-		if err := tx.QueryRow(r.ctx, `SELECT EXISTS (SELECT 1 FROM post WHERE id = $1)`, st.id).Scan(&exists); err != nil {
-			return err
-		}
-		if !exists {
-			media := make([]repository.NewPostMedia, len(p.Images))
-			for i, im := range p.Images {
-				ph := r.photos[im.File]
-				media[i] = repository.NewPostMedia{Key: st.keys[i], AltText: im.Alt, Width: ph.width, Height: ph.height}
-			}
-			if _, err := repository.InsertPost(r.ctx, tx, repository.NewPost{ID: st.id, DesignerID: r.design[p.Designer], Caption: p.Caption,
-				StyleTags: p.Tags, BasePriceCents: p.Price, TurnaroundDays: p.Days}, media); err != nil {
-				return fmt.Errorf("post %s: %w", p.Key, err)
-			}
-			r.res.Created.Posts++
-			r.res.Created.PostImages += len(p.Images)
-		}
-		// Currency is not part of the publish path yet (C37); age keeps the feed fresh.
-		if _, err := tx.Exec(r.ctx, `UPDATE post SET caption = $2, style_tags = $3, base_price_cents = $4, currency = $5,
-				turnaround_days = $6, created_at = $7 WHERE id = $1`,
-			st.id, p.Caption, p.Tags, p.Price, p.Currency, p.Days, r.ago(p.AgeHours)); err != nil {
-			return err
-		}
-		likers := append([]string(nil), p.Likers...)
-		if p.WalkerLike {
-			likers = append(likers, walker.Username)
-		}
-		for _, u := range likers {
-			if u == p.Designer {
-				continue
-			}
-			on, err := repository.SetLike(r.ctx, tx, st.id, r.account[u], true)
-			if err != nil {
-				return err
-			}
-			if on {
-				r.res.Created.Likes++
-			}
-		}
-		if p.WalkerSave {
-			var saved bool
-			if err := tx.QueryRow(r.ctx, `SELECT EXISTS (SELECT 1 FROM post_save WHERE post_id = $1 AND account_id = $2)`, st.id, walkerID).Scan(&saved); err != nil {
-				return err
-			}
-			if err := repository.SetSave(r.ctx, tx, st.id, walkerID, true); err != nil {
-				return err
-			}
-			if !saved {
-				r.res.Created.Saves++
-			}
-		}
-		for _, c := range p.Comments {
-			var id string
-			err := tx.QueryRow(r.ctx, `SELECT id FROM comment WHERE post_id = $1 AND author_id = $2 AND body = $3`,
-				st.id, r.account[c.Author], c.Body).Scan(&id)
-			if errors.Is(err, pgx.ErrNoRows) {
-				cm, err := repository.InsertComment(r.ctx, tx, st.id, r.account[c.Author], c.Body)
-				if err != nil {
-					return err
-				}
-				id = cm.ID
-				r.res.Created.Comments++
-			} else if err != nil {
-				return err
-			}
-			if _, err := tx.Exec(r.ctx, `UPDATE comment SET created_at = $2 WHERE id = $1`, id, r.ago(c.AgeHours)); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	_, err = tx.Exec(r.ctx, `UPDATE comment SET created_at = $2 WHERE id = $1`, id, r.ago(c.AgeHours))
+	return err
 }
 
 func (r *run) graph(tx pgx.Tx) error {
-	for _, e := range castFollows {
-		if err := r.follow(tx, r.account[e[0]], e[1]); err != nil {
+	for _, f := range r.spec.Follows {
+		if err := r.follow(tx, r.account[f.Follower], f.Designer); err != nil {
 			return err
 		}
 	}
@@ -396,6 +505,81 @@ func (r *run) follow(tx pgx.Tx, followerAccount, designer string) error {
 		r.res.Created.Follows++
 	}
 	return nil
+}
+
+// ── Vaults ──────────────────────────────────────────────────────────────
+
+const sessionKey = "seed-local-v1"
+
+// firstOrderAge is how long ago the shopper's earliest order began, or zero.
+func (r *run) firstOrderAge(shopper string) float64 {
+	var age float64
+	for _, o := range r.spec.Orders {
+		if o.Shopper == shopper && o.Events[0].AgeHours > age {
+			age = o.Events[0].AgeHours
+		}
+	}
+	return age
+}
+
+// vaults gives each shopper consent and the complete manual measurement
+// session the spec holds for them, measured before their first order.
+func (r *run) vaults(tx pgx.Tx) error {
+	for _, m := range r.spec.Measurements {
+		h := m.HeightCM
+		age := r.firstOrderAge(m.Account) + 72
+		if age < 10*24 {
+			age = 10 * 24
+		}
+		if err := r.vault(tx, r.account[m.Account], m.Template, &h, m.Values, age); err != nil {
+			return fmt.Errorf("vault %s: %w", m.Account, err)
+		}
+	}
+	return nil
+}
+
+// vault records consent and one complete manual session, so the request flow
+// works on the phone. It reports nothing new on a rerun.
+func (r *run) vault(tx pgx.Tx, account, template string, height *float64, values []Measure, ageHours float64) error {
+	ok, err := repository.HasConsent(r.ctx, tx, account)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		for _, doc := range []string{"tos", "privacy"} {
+			if _, err := repository.RecordConsent(r.ctx, tx, account, doc, "seed"); err != nil {
+				return err
+			}
+		}
+	}
+	p, err := repository.LoadPrincipal(r.ctx, tx, account)
+	if err != nil {
+		return err
+	}
+	key := sessionKey
+	sid, err := repository.SessionByIdempotencyKey(r.ctx, tx, p.SelfCustomerID, key)
+	if errors.Is(err, repository.ErrNotFound) {
+		sid, err = repository.InsertSession(r.ctx, tx, repository.NewSession{WorkspaceID: p.WorkspaceID, CustomerID: p.SelfCustomerID,
+			Method: "manual", HeightCM: height, Status: "complete", Template: &template, IdempotencyKey: &key})
+		if err != nil {
+			return err
+		}
+		ms := make([]repository.MeasurementInput, len(values))
+		for i, m := range values {
+			ms[i] = repository.MeasurementInput{Name: m.Name, ValueCM: m.ValueCM, Source: "pipeline"}
+		}
+		if err := repository.AppendMeasurements(r.ctx, tx, sid, p.WorkspaceID, ms); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(r.ctx, `UPDATE measurement_session SET created_at = $2, saved_at = $2 WHERE id = $1`, sid, r.ago(ageHours)); err != nil {
+			return err
+		}
+		r.res.Created.Sessions++
+		r.res.Created.Measurements += len(values)
+	} else if err != nil {
+		return err
+	}
+	return repository.UpdateAccount(r.ctx, tx, account, repository.AccountPatch{MeasurementTemplate: &template})
 }
 
 // ── Walkers ─────────────────────────────────────────────────────────────
@@ -431,86 +615,101 @@ func (r *run) walkers(tx pgx.Tx) ([]walkerAccount, error) {
 
 func (r *run) forWalker(tx pgx.Tx, w walkerAccount) error {
 	r.res.Walkers = append(r.res.Walkers, w.username)
-	for _, d := range followedByWalkers {
+	for _, d := range walkerFollows {
 		if err := r.follow(tx, w.id, d); err != nil {
 			return err
 		}
 	}
-	if w.synthetic {
-		if err := r.vault(tx, w); err != nil {
+	for _, k := range walkerLikes {
+		if st := r.posts[k]; st != nil {
+			if err := r.like(tx, st, w.id, false); err != nil {
+				return err
+			}
+		}
+	}
+	for _, k := range walkerSaves {
+		if err := r.save(tx, k, w.id); err != nil {
 			return err
 		}
 	}
-	for _, spec := range orders {
-		if err := r.order(tx, w, spec); err != nil {
-			return fmt.Errorf("order %s: %w", spec.Key, err)
+	if w.synthetic {
+		if err := r.vault(tx, w.id, "women", nil, walkerMeasures, 12*24); err != nil {
+			return err
+		}
+	}
+	for _, status := range walkerOrderStatuses {
+		for _, so := range r.spec.Orders {
+			if so.Status != status || r.posts[so.Post] == nil {
+				continue
+			}
+			plan := r.plan(so, "walker-"+so.Key, walkerDelivery, walkerMeasures[:6], 12*24)
+			if err := r.order(tx, w.id, plan); err != nil {
+				return fmt.Errorf("order %s: %w", plan.Key, err)
+			}
+			break
 		}
 	}
 	return nil
 }
 
-// vault gives the test user consent and a complete manual measurement session,
-// so the request flow works on the phone.
-func (r *run) vault(tx pgx.Tx, w walkerAccount) error {
-	ok, err := repository.HasConsent(r.ctx, tx, w.id)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		for _, doc := range []string{"tos", "privacy"} {
-			if _, err := repository.RecordConsent(r.ctx, tx, w.id, doc, "seed"); err != nil {
-				return err
-			}
-		}
-	}
-	p, err := repository.LoadPrincipal(r.ctx, tx, w.id)
-	if err != nil {
-		return err
-	}
-	key := "seed-local-v1"
-	sid, err := repository.SessionByIdempotencyKey(r.ctx, tx, p.SelfCustomerID, key)
-	if errors.Is(err, repository.ErrNotFound) {
-		template := "women"
-		sid, err = repository.InsertSession(r.ctx, tx, repository.NewSession{WorkspaceID: p.WorkspaceID, CustomerID: p.SelfCustomerID,
-			Method: "manual", Status: "complete", Template: &template, IdempotencyKey: &key})
-		if err != nil {
-			return err
-		}
-		ms := make([]repository.MeasurementInput, len(walkerMeasures))
-		for i, m := range walkerMeasures {
-			ms[i] = repository.MeasurementInput{Name: m.Name, ValueCM: m.Value, Source: "pipeline"}
-		}
-		if err := repository.AppendMeasurements(r.ctx, tx, sid, p.WorkspaceID, ms); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(r.ctx, `UPDATE measurement_session SET created_at = $2, saved_at = $2 WHERE id = $1`, sid, r.ago(12*24)); err != nil {
-			return err
-		}
-		r.res.Created.Sessions++
-	} else if err != nil {
-		return err
-	}
-	tmpl := "women"
-	return repository.UpdateAccount(r.ctx, tx, w.id, repository.AccountPatch{MeasurementTemplate: &tmpl})
-}
-
 // ── Orders ──────────────────────────────────────────────────────────────
 
-func fmtMoney(minor int64, currency string) string {
-	sym := map[string]string{"NGN": "₦", "USD": "$", "GBP": "£", "EUR": "€"}[currency]
-	whole, frac := minor/100, minor%100
+// fmtMoney writes an amount in minor units with the currency's symbol; a
+// zero-decimal currency (JPY, KRW, XOF) has no fraction.
+func fmtMoney(minor int64, c Currency) string {
+	div := int64(1)
+	for i := 0; i < c.Exponent; i++ {
+		div *= 10
+	}
+	whole, frac := minor/div, minor%div
 	s := fmt.Sprintf("%d", whole)
 	for i := len(s) - 3; i > 0; i -= 3 {
 		s = s[:i] + "," + s[i:]
 	}
 	if frac != 0 {
-		s += fmt.Sprintf(".%02d", frac)
+		s += fmt.Sprintf(".%0*d", c.Exponent, frac)
 	}
-	return sym + s
+	if last, _ := utf8.DecodeLastRuneInString(c.Symbol); unicode.IsLetter(last) {
+		return c.Symbol + " " + s
+	}
+	return c.Symbol + s
 }
 
-func eventAge(spec orderSpec, kind string) (float64, bool) {
-	for _, e := range spec.Events {
+// orderPlan is one order to write: a spec order for a shopper, or a copy of one
+// for a walker.
+type orderPlan struct {
+	SpecOrder
+	Key         string // with the customer, names the order across runs
+	Delivery    model.Delivery
+	Measures    []Measure
+	MeasuredAge float64
+}
+
+func (r *run) plan(so SpecOrder, key string, d SpecDelivery, measures []Measure, measuredAge float64) orderPlan {
+	return orderPlan{SpecOrder: so, Key: key, Measures: measures, MeasuredAge: measuredAge,
+		Delivery: model.Delivery{RecipientName: d.RecipientName, Phone: deliveryPhone, Line1: deliveryLine1, City: d.City, State: d.State, Country: d.Country}}
+}
+
+// shopperOrders writes each shopper's own orders, with their own measurements.
+func (r *run) shopperOrders(tx pgx.Tx) error {
+	measures := map[string][]Measure{}
+	for _, m := range r.spec.Measurements {
+		measures[m.Account] = m.Values
+	}
+	for _, so := range r.spec.Orders {
+		if r.posts[so.Post] == nil {
+			continue
+		}
+		plan := r.plan(so, so.Key, so.Delivery, measures[so.Shopper], so.Events[0].AgeHours+72)
+		if err := r.order(tx, r.account[so.Shopper], plan); err != nil {
+			return fmt.Errorf("order %s: %w", so.Key, err)
+		}
+	}
+	return nil
+}
+
+func eventAge(plan orderPlan, kind string) (float64, bool) {
+	for _, e := range plan.Events {
 		if e.Kind == kind {
 			return e.AgeHours, true
 		}
@@ -518,13 +717,13 @@ func eventAge(spec orderSpec, kind string) (float64, bool) {
 	return 0, false
 }
 
-func (r *run) order(tx pgx.Tx, w walkerAccount, spec orderSpec) error {
-	st := r.posts[spec.Post]
-	marker := seedID("order", w.id, spec.Key)
+func (r *run) order(tx pgx.Tx, customer string, plan orderPlan) error {
+	st := r.posts[plan.Post]
+	marker := seedID("order", customer, plan.Key)
 	var id string
 	err := tx.QueryRow(r.ctx, `SELECT id::text FROM request WHERE snapshot_id = $1`, marker).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		if id, err = r.createOrder(tx, w, spec, st, marker); err != nil {
+		if id, err = r.createOrder(tx, customer, plan, st, marker); err != nil {
 			return err
 		}
 		r.res.Created.Orders++
@@ -535,32 +734,29 @@ func (r *run) order(tx pgx.Tx, w walkerAccount, spec orderSpec) error {
 	if err != nil {
 		return err
 	}
-	return r.orderNotes(tx, w, spec, st, o)
+	return r.orderNotes(tx, customer, plan, st, o)
 }
 
-func (r *run) createOrder(tx pgx.Tx, w walkerAccount, spec orderSpec, st *postState, marker string) (string, error) {
+func (r *run) createOrder(tx pgx.Tx, customer string, plan orderPlan, st *postState, marker string) (string, error) {
 	p := st.spec
-	designerAccount := r.account[p.Designer]
-	budget := p.Price
-	values := model.SnapshotValues{Method: "manual", MeasuredAt: r.ago(12 * 24)}
-	for _, m := range walkerMeasures[:6] {
-		values.Measurements = append(values.Measurements, model.SnapshotValue{Name: m.Name, ValueCM: m.Value})
+	designerAccount := r.account[*p.Designer]
+	values := model.SnapshotValues{Method: "manual", MeasuredAt: r.ago(plan.MeasuredAge)}
+	for _, m := range plan.Measures {
+		values.Measurements = append(values.Measurements, model.SnapshotValue{Name: m.Name, ValueCM: m.ValueCM})
 	}
-	d := spec.Delivery
-	delivery := model.Delivery{RecipientName: d.Name, Phone: d.Phone, Line1: d.Line1, City: d.City, State: d.State, Country: d.Country}
 	target := r.now.AddDate(0, 0, 30).Format("2006-01-02")
 	id, err := repository.InsertOrder(r.ctx, tx, repository.NewOrder{PostID: st.id, PostCaption: p.Caption, PostThumbKey: st.thumb,
-		CustomerAccountID: w.id, DesignerID: r.design[p.Designer], DesignerAccountID: designerAccount, Notes: spec.Notes,
-		BudgetCents: budget, TargetDate: &target, Delivery: delivery, Snapshot: values})
+		CustomerAccountID: customer, DesignerID: r.design[*p.Designer], DesignerAccountID: designerAccount, Notes: plan.Notes,
+		BudgetCents: p.PriceMinor, TargetDate: &target, Delivery: plan.Delivery, Snapshot: values})
 	if err != nil {
 		return "", err
 	}
 	// The marker makes the order findable on the next run; currency follows the post (C37).
-	if _, err := tx.Exec(r.ctx, `UPDATE request SET snapshot_id = $2, currency = $3 WHERE id = $1`, id, marker, p.Currency); err != nil {
+	if _, err := tx.Exec(r.ctx, `UPDATE request SET snapshot_id = $2, currency = $3 WHERE id = $1`, id, marker, *p.Currency); err != nil {
 		return "", err
 	}
 	status := ""
-	for _, e := range spec.Events {
+	for _, e := range plan.Events {
 		if status == "" {
 			if _, _, err := repository.AddOrderEvent(r.ctx, tx, id, e.Kind, e.Actor); err != nil {
 				return "", err
@@ -571,15 +767,15 @@ func (r *run) createOrder(tx pgx.Tx, w walkerAccount, spec orderSpec, st *postSt
 		change := repository.OrderChange{}
 		switch e.Kind {
 		case "quoted":
-			change.QuoteCents = spec.Quote
-			due := r.ago(e.AgeHours).AddDate(0, 0, p.Days+10)
+			change.QuoteCents = plan.QuoteMinor
+			due := r.ago(e.AgeHours).AddDate(0, 0, *p.TurnaroundDays+10)
 			change.DueAt = &due
 		case "shipped":
-			change.Tracking = &spec.Tracking
+			change.Tracking = &plan.Tracking
 		case "declined":
-			change.DeclineReason = &spec.Decline
+			change.DeclineReason = &plan.DeclineReason
 		case "disputed":
-			change.DisputeReason = &spec.Dispute
+			change.DisputeReason = &plan.DisputeReason
 			detail := "Synthetic dispute for testing the dispute screens."
 			change.DisputeDetail = &detail
 		}
@@ -589,24 +785,29 @@ func (r *run) createOrder(tx pgx.Tx, w walkerAccount, spec orderSpec, st *postSt
 		status = e.Kind
 		switch e.Kind {
 		case "paid":
-			if err := r.pay(tx, id, spec, p, e.AgeHours); err != nil {
+			if err := r.pay(tx, id, plan, p, e.AgeHours); err != nil {
 				return "", err
 			}
 		case "delivered":
-			if err := r.release(tx, id, spec, p, r.design[p.Designer]); err != nil {
+			if err := r.release(tx, id, plan, p, r.design[*p.Designer]); err != nil {
+				return "", err
+			}
+		case "refunded":
+			if err := repository.SetPaymentState(r.ctx, tx, id, "refunded", nil, nil); err != nil {
 				return "", err
 			}
 		}
 	}
-	if err := r.backdate(tx, id, spec); err != nil {
+	if err := r.backdate(tx, id, plan); err != nil {
 		return "", err
 	}
-	for i, m := range spec.Messages {
-		author := w.id
-		if m.Designer {
+	for i, m := range plan.Messages {
+		fromDesigner := m.From == "designer"
+		author := customer
+		if fromDesigner {
 			author = designerAccount
 		}
-		mid, _, err := repository.InsertMessage(r.ctx, tx, id, author, m.Designer, m.Body, nil)
+		mid, _, err := repository.InsertMessage(r.ctx, tx, id, author, fromDesigner, m.Body, nil)
 		if err != nil {
 			return "", err
 		}
@@ -620,47 +821,47 @@ func (r *run) createOrder(tx pgx.Tx, w walkerAccount, spec orderSpec, st *postSt
 
 func fee(quote int64) int64 { return quote / 10 }
 
-func (r *run) pay(tx pgx.Tx, id string, spec orderSpec, p postSpec, age float64) error {
+func (r *run) pay(tx pgx.Tx, id string, plan orderPlan, p *SpecPost, age float64) error {
 	ref := "seed_" + strings.ReplaceAll(seedID("pay", id), "-", "")[:20]
-	if _, err := repository.StartPayment(r.ctx, tx, id, ref, p.Currency, *spec.Quote); err != nil {
+	if _, err := repository.StartPayment(r.ctx, tx, id, ref, *p.Currency, *plan.QuoteMinor); err != nil {
 		return err
 	}
-	f, pref := fee(*spec.Quote), "seed_tx_"+ref[5:]
+	f, pref := fee(*plan.QuoteMinor), "seed_tx_"+ref[5:]
 	if _, err := repository.SettlePayment(r.ctx, tx, id, &ref, &f, &pref); err != nil {
 		return err
 	}
 	// Paystack for what it supports, Stripe for the rest (C37).
-	provider := "paystack"
-	if p.Currency == "GBP" || p.Currency == "EUR" {
-		provider = "stripe"
+	provider := r.spec.Currencies[*p.Currency].Provider
+	if plan.Provider != nil {
+		provider = *plan.Provider
 	}
 	_, err := tx.Exec(r.ctx, `UPDATE payment SET provider = $2, created_at = $3, updated_at = $3 WHERE request_id = $1`, id, provider, r.ago(age))
 	return err
 }
 
-func (r *run) release(tx pgx.Tx, id string, spec orderSpec, p postSpec, designerID string) error {
+func (r *run) release(tx pgx.Tx, id string, plan orderPlan, p *SpecPost, designerID string) error {
 	if err := repository.SetPaymentState(r.ctx, tx, id, "released", nil, nil); err != nil {
 		return err
 	}
 	ref := "seed_transfer_" + strings.ReplaceAll(seedID("transfer", id), "-", "")[:12]
-	return repository.UpsertPayout(r.ctx, tx, id, designerID, p.Currency, "paid", *spec.Quote-fee(*spec.Quote), &ref)
+	return repository.UpsertPayout(r.ctx, tx, id, designerID, *p.Currency, "paid", *plan.QuoteMinor-fee(*plan.QuoteMinor), &ref)
 }
 
 // backdate moves the order's own clocks to the timeline in its spec.
-func (r *run) backdate(tx pgx.Tx, id string, spec orderSpec) error {
-	for _, e := range spec.Events {
+func (r *run) backdate(tx pgx.Tx, id string, plan orderPlan) error {
+	for _, e := range plan.Events {
 		if _, err := tx.Exec(r.ctx, `UPDATE order_event SET created_at = $3 WHERE request_id = $1 AND kind = $2`, id, e.Kind, r.ago(e.AgeHours)); err != nil {
 			return err
 		}
 	}
-	first := spec.Events[0].AgeHours
-	last := spec.Events[len(spec.Events)-1]
+	first := plan.Events[0].AgeHours
+	last := plan.Events[len(plan.Events)-1]
 	var quoted, shipped, terminal *time.Time
-	if a, ok := eventAge(spec, "quoted"); ok {
+	if a, ok := eventAge(plan, "quoted"); ok {
 		t := r.ago(a)
 		quoted = &t
 	}
-	if a, ok := eventAge(spec, "shipped"); ok {
+	if a, ok := eventAge(plan, "shipped"); ok {
 		t := r.ago(a)
 		shipped = &t
 	}

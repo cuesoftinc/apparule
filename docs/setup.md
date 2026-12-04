@@ -53,13 +53,20 @@ The web reaches the API through its `/api/v1` proxy, so the browser only
 ever talks to :3000. `NEXT_PUBLIC_*` values are inlined into the web image at
 build time, so `make up` rebuilds the web image when they change.
 
-`make seed-local` fills the running stack with synthetic designers, posts in
-several currencies, follows, orders in every state and notifications, for the
-`owner-walk@apparule.test` user and for any other account already signed in
-(the sign-in code is in `docker compose logs common | grep 'mail stub'`). It
-refuses any target but the local stack and is safe to rerun. Phones load
-images from presigned URLs, so set `STORAGE_ENDPOINT=<this machine's LAN
-address>:8333` in `.env` first (the target warns when it is not).
+`make seed-local` fills the running stack with an international synthetic
+seed: 15 designers and 25 shoppers across Africa, the UK and Europe, North
+America and the Middle East and Asia, posts priced in each designer's own
+currency, follows, likes, multilingual comments, saved looks, measurements and
+orders in every state. The photographs are about 66 MB, so they are not in
+git: run `make seed-images` once to copy them into `dev/seed/images` from
+`SEED_IMAGES_SRC` (default `~/work/apparule-seed-intl/images`). The seed is
+for the `owner-walk@apparule.test` user and for any other account already
+signed in (the sign-in code is in `docker compose logs common | grep 'mail
+stub'`). It refuses any target but the local stack, removes the earlier seed
+accounts, and is safe to rerun. A post whose photograph is missing is skipped
+and listed in the output. Phones load images from presigned URLs, so set
+`STORAGE_ENDPOINT=<this machine's LAN address>:8333` in `.env` first (the
+target warns when it is not).
 
 For the web alone on fixtures (no backend), build with
 `NEXT_PUBLIC_TEST_MODE=true`: the app runs on its in-app mock server.
