@@ -88,6 +88,14 @@
   `/signin?error=<code>`.
 - Local proof without Apple keys: `make apple-issuer` runs a test-only Apple
   (not part of the production image); it prints the `APPLE_*` settings.
+- `GET /api/v1/auth/providers` (public, no session, cacheable for a minute)
+  answers `{"google": bool, "apple": bool, "email": bool}` and nothing else.
+  `apple` is true only when the Apple routes are live, which takes all five
+  `APPLE_*` settings. The web sign-in page reads it on the server and renders
+  "Continue with Apple" only when `apple` is true; an unset, unreachable or
+  malformed answer hides the button, so a deployment without Apple keys shows
+  Google and email only and never a button whose flow answers
+  `apple_unavailable`. TEST_MODE shows all three.
 
 ### Emailed code
 
@@ -466,7 +474,7 @@ sequenceDiagram
 
 ## 5. Screen inventory impact **[flags removals]**
 
-`login_page` becomes the single auth screen (Google, Apple and email-code CTAs + legal links).
+`login_page` becomes the single auth screen (Google, Apple and email-code CTAs + legal links; the web hides Apple's CTA until the API reports Apple sign-in as configured).
 `sign_up_form`, `sign_up_screen`, `forgot_password`, `reset_password`,
 `verify_email`, `sms_verification`, `verify_account` are **retired** in the
 social redesign (pages.md C1 updates accordingly) — phone verification may

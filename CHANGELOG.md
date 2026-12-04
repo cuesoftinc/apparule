@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Sign in with Apple on web and mobile.
+- `GET /api/v1/auth/providers` reports which sign-in methods are configured; web hides Apple until it is.
 - Sign in with an emailed one-time code on web and mobile.
 - Proof of a person on the code request: Turnstile, Play Integrity, App Attest.
 - Account deletion revokes the Apple token and keeps a 30-day grace period.

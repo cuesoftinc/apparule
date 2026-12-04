@@ -4,11 +4,14 @@ import { SignInFailureNotice } from "@/auth/SignInFailureNotice";
 import { AppleAuthButton } from "@/components/ui/AppleAuthButton";
 import { EmailCodeForm } from "@/components/ui/EmailCodeForm";
 import { GoogleAuthButton } from "@/components/ui/GoogleAuthButton";
+import { signInProviders } from "@/lib/sign-in-providers";
 
 // Single auth screen per flows/auth.md §5 — Google, Apple and an emailed code,
 // plus legal links (X-1: no username/password anywhere, product-wide). SignInGate is the
 // flows/auth.md §2 reverse guard: a signed-in visitor is replaced to
-// /dashboard and never sees this screen.
+// /dashboard and never sees this screen. Apple's button shows only when the
+// API reports Sign in with Apple as configured (a deployment without Apple
+// keys shows Google and email, never a dead button).
 export const metadata: Metadata = {
   title: "Sign in — Apparule",
   description: "Sign in to Apparule with Google, Apple or an emailed code",
@@ -26,6 +29,7 @@ export default async function SignInPage({
     if (typeof value === "string") params.set(key, value);
   }
   const failureQuery = params.toString();
+  const providers = await signInProviders();
   return (
     <main
       id="main"
@@ -47,7 +51,7 @@ export default async function SignInPage({
 
           <div className="flex flex-col items-stretch gap-3">
             <GoogleAuthButton />
-            <AppleAuthButton />
+            {providers.apple ? <AppleAuthButton /> : null}
           </div>
 
           <div

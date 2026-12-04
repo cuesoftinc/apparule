@@ -127,6 +127,13 @@ paths:
         - { name: X-Apparule-Client, in: header, required: false, schema: { type: string }, description: "<ip>;<unix seconds>;<hex HMAC-SHA256 of the first two fields>, signed with CLIENT_ADDRESS_SECRET" }
       responses:
         "200": { description: "verified is true only for a value signed with common's secret within two minutes of its clock", content: { application/json: { schema: { type: object, required: [verified], properties: { verified: { type: boolean } } } } } }
+  /api/v1/auth/providers:
+    get:
+      tags: [auth]
+      summary: Say which sign-in methods this deployment runs, so a client shows only working buttons; Apple is true only when all five Apple settings are set
+      security: []
+      responses:
+        "200": { description: "Booleans only, no settings; cacheable for a minute (Cache-Control public, max-age=60)", content: { application/json: { schema: { type: object, required: [google, apple, email], properties: { google: { type: boolean }, apple: { type: boolean }, email: { type: boolean } } } } } }
   /api/v1/auth/sso/exchange:
     post:
       tags: [auth]
