@@ -94,7 +94,7 @@ paths:
         "401": { description: "code_invalid (wrong, expired, used, or sent with another binding; a wrong guess with the right binding counts against the code; a live code asked with another binding counts for nothing)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "400": { description: invalid_body, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "403": { description: "account_disabled | csrf_rejected", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "429": { description: "rate_limited: this source sent too many wrong codes this hour, or the service took too many verify calls (right or wrong) this hour; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: this source has too many calls this hour that did not redeem a code (counted when a call arrives, so parallel calls are counted too), or the service took too many verify calls (right or wrong) this hour; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "503": { description: "email_unavailable: the call limits cannot be read, so the call is refused", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/client-address:
     get:

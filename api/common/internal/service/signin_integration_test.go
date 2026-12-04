@@ -1731,7 +1731,8 @@ func lockoutRun(t *testing.T, sources, requesterDay int) (through, tries int) {
 
 // One source cannot keep an address's request cap full: with the per-requester
 // daily cap it takes ceil(EmailCodePerEmailDay / EmailCodePerRequesterDay) = 8
-// independent sources asking all the time before the person is shut out. The
+// independent sources asking all the time before the person is shut out for the
+// whole day (the hourly lockout is cheaper, see the tests that follow). The
 // control run, with the per-requester cap as high as the address's, shows the
 // simulation can lock out a person from one source.
 func TestLockingAnAddressOutTakesManySources(t *testing.T) {
@@ -1761,6 +1762,83 @@ func TestLockingAnAddressOutTakesManySources(t *testing.T) {
 		if tt.some && through != tries {
 			t.Errorf("%s: one source held the person back %d of %d tries", tt.name, tries-through, tries)
 		}
+	}
+}
+
+// holdAddress asks for codes for one address from numbered sources (source
+// number -> requests), each request past the resend gap of the last.
+type holdAddress struct {
+	e    *signinEnv
+	addr string
+	n    int
+}
+
+func (h *holdAddress) fill(t *testing.T, counts map[int]int) {
+	t.Helper()
+	for src := 0; src < 7; src++ {
+		for i := 0; i < counts[src]; i++ {
+			h.n++
+			if err := h.e.request(h.addr, bind(fmt.Sprintf("atk-%d", h.n)), fmt.Sprintf("atk-src-%d", src)); err != nil {
+				t.Fatalf("attacker request %d from source %d: %v", h.n, src, err)
+			}
+			h.e.clock.advance(31 * time.Second)
+		}
+	}
+}
+
+// refused is whether the person's own request for a code is answered 429.
+func (h *holdAddress) refused(t *testing.T, name string) bool {
+	t.Helper()
+	err := h.e.request(h.addr, bind(name), "person-src-"+name)
+	var apiErr *service.Error
+	if err != nil && !errors.As(err, &apiErr) {
+		t.Fatalf("the person's request: %v", err)
+	}
+	return apiErr != nil && apiErr.Status == 429
+}
+
+// The hourly lockout is cheaper than the daily one: an address takes 10 codes
+// an hour and a source 3, so 4 sources (3 + 3 + 3 + 1) fill an hour and the
+// person's request is answered 429 until it passes, while 3 sources cannot.
+func TestFourSourcesHoldAnAddressForAnHourThreeCannot(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration test")
+	}
+	three := &holdAddress{e: signinSetup(t), addr: "three@example.com"}
+	three.fill(t, map[int]int{0: 3, 1: 3, 2: 3})
+	if three.refused(t, "p3") {
+		t.Fatal("3 sources held the person back")
+	}
+	four := &holdAddress{e: signinSetup(t), addr: "four@example.com"}
+	four.fill(t, map[int]int{0: 3, 1: 3, 2: 3, 3: 1})
+	if !four.refused(t, "p4") {
+		t.Fatal("4 sources did not hold the person back for the hour")
+	}
+	four.e.clock.advance(61 * time.Minute)
+	if four.refused(t, "p4-later") {
+		t.Fatal("the person was still held back an hour later")
+	}
+}
+
+// Each source has 4 requests a day, so 7 sources (28 codes) hold two such
+// hours a day at times of their choosing, and not a third.
+func TestSevenSourcesHoldAnAddressForTwoHoursADay(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration test")
+	}
+	h := &holdAddress{e: signinSetup(t), addr: "seven@example.com"}
+	h.fill(t, map[int]int{0: 3, 1: 3, 2: 3, 3: 1})
+	if !h.refused(t, "hour-one") {
+		t.Fatal("first hour: the person was not held back")
+	}
+	h.e.clock.advance(70 * time.Minute)
+	h.fill(t, map[int]int{4: 3, 5: 3, 6: 3, 3: 1}) // the other three sources, and source 3's last request
+	if !h.refused(t, "hour-two") {
+		t.Fatal("second hour: the person was not held back")
+	}
+	h.e.clock.advance(70 * time.Minute)
+	if h.refused(t, "hour-three") { // 8 of the 28 codes are left, under the hourly 10
+		t.Fatal("third hour: the person was still held back")
 	}
 }
 
