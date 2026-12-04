@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Sign in with Apple on web and mobile.
+- Sign in with an emailed one-time code on web and mobile.
+- Proof of a person on the code request: Turnstile, Play Integrity, App Attest.
+- Account deletion revokes the Apple token and keeps a 30-day grace period.
 - Server-side Paystack reference verification on checkout return and scheduled
   recovery, with idempotent settlement and shared-account reconciliation.
 - Google sign-in through the API with a PKCE handoff on web and mobile.
@@ -1243,4 +1247,8 @@ guide4`, tightened legacy copy; the five copy-pasted `Page1..Page5`
 
 ### Security
 
+- Emailed code requests and verifies are limited per address, source and overall.
+- Logout from an ended session no longer signs out a newer session.
+- Cloud Run refuses short or equal `JWT_SECRET` and `SESSION_SECRET` values.
+- Cloud Run refuses to start without a proxy hop count and client address secret.
 - Pinned `postcss` (XSS advisory) and updated `js-yaml`.
