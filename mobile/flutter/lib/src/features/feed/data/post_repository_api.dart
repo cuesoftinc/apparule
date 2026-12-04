@@ -1,0 +1,295 @@
+import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/feed/domain/comment.dart';
+import 'package:apparule/src/features/feed/domain/designer_summary.dart';
+import 'package:apparule/src/features/feed/domain/explore_results.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/domain/public_profile.dart';
+import 'package:apparule/src/features/feed/domain/report_reason.dart';
+import 'package:apparule/src/features/feed/domain/story_rail_entry.dart';
+import 'package:apparule/src/features/feed/domain/user_summary.dart';
+import 'package:dio/dio.dart';
+
+/// The real post, feed and comment calls over `/api/v1` (api.md §5): feed,
+/// explore, post, like, save, follow, comments, report, saved and a
+/// designer's posts. The API has no endpoint yet for stories, comment
+/// likes, comment replies, profile headers, the liked list, follower lists,
+/// publishing (the media-ticket upload needs the picked bytes) or the
+/// review appeal; those answer from [_fallback] until the backend adds them.
+class PostRepositoryApi implements PostRepository {
+  PostRepositoryApi({required this._dio, required this._fallback});
+
+  static const int _pageLimit = 100;
+  static const int _maxPages = 5;
+
+  final Dio _dio;
+  final PostRepository _fallback;
+
+  /// Every item of a cursor-paged list, following `next_cursor` up to
+  /// [_maxPages] pages.
+  Future<List<Map<String, dynamic>>> _items(
+    String path, {
+    Map<String, Object?> query = const <String, Object?>{},
+  }) async {
+    final items = <Map<String, dynamic>>[];
+    String? cursor;
+    for (var page = 0; page < _maxPages; page++) {
+      final response = await _dio.get<Map<String, dynamic>>(
+        path,
+        queryParameters: <String, Object?>{
+          ...query,
+          'limit': _pageLimit,
+          'cursor': ?cursor,
+        },
+      );
+      final data = response.data ?? const <String, dynamic>{};
+      items.addAll(
+        (data['items'] as List<dynamic>? ?? const <dynamic>[])
+            .cast<Map<String, dynamic>>(),
+      );
+      cursor = data['next_cursor'] as String?;
+      if (cursor == null) break;
+    }
+    return items;
+  }
+
+  @override
+  Future<List<Post>> homeFeed() async => <Post>[
+    for (final json in await _items('/api/v1/feed')) _post(json),
+  ];
+
+  @override
+  Future<ExploreResults> explore({
+    String query = '',
+    String? tag,
+    bool nearMe = false,
+  }) async {
+    final needle = query.trim();
+    final posts = await _items(
+      '/api/v1/explore',
+      query: <String, Object?>{
+        if (needle.isNotEmpty) 'q': needle,
+        'tags': ?tag,
+        if (nearMe) 'near_me': '1',
+      },
+    );
+    final designers = needle.isEmpty
+        ? const <Map<String, dynamic>>[]
+        : await _items(
+            '/api/v1/designers',
+            query: <String, Object?>{'q': needle},
+          );
+    return ExploreResults(
+      posts: <Post>[for (final json in posts) _post(json)],
+      designers: <DesignerSummary>[
+        for (final json in designers)
+          DesignerSummary(
+            username: json['username'] as String,
+            displayName: json['display_name'] as String,
+            locality: json['meta'] as String? ?? '',
+            avatarUrl: json['avatar_url'] as String?,
+            verified: json['verified'] as bool? ?? false,
+            viewerFollows: json['viewer_follows'] as bool? ?? false,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<Post> post(String id) async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/v1/posts/$id');
+    return _post(response.data!);
+  }
+
+  @override
+  Future<Post> toggleLike(String id) async {
+    final current = await post(id);
+    await _setEngagement(id, 'like', on: !current.liked);
+    return post(id);
+  }
+
+  @override
+  Future<Post> toggleSave(String id) async {
+    final current = await post(id);
+    await _setEngagement(id, 'save', on: !current.saved);
+    return post(id);
+  }
+
+  Future<void> _setEngagement(
+    String id,
+    String kind, {
+    required bool on,
+  }) async {
+    final path = '/api/v1/posts/$id/$kind';
+    if (on) {
+      await _dio.post<void>(path);
+    } else {
+      await _dio.delete<void>(path);
+    }
+  }
+
+  @override
+  Future<void> setFollow(String username, {required bool follow}) async {
+    final path = '/api/v1/follows/$username';
+    if (follow) {
+      await _dio.post<void>(path);
+    } else {
+      await _dio.delete<void>(path);
+    }
+  }
+
+  @override
+  Future<List<PostComment>> comments(String postId) async => <PostComment>[
+    for (final json in await _items('/api/v1/posts/$postId/comments'))
+      if (json['hidden_by_moderation'] != true) _comment(json),
+  ];
+
+  @override
+  Future<PostComment> addComment(
+    String postId,
+    String body, {
+    String? parentId,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/posts/$postId/comments',
+      data: <String, Object?>{'body': body},
+    );
+    return _comment(response.data!).copyWith(parentId: parentId);
+  }
+
+  @override
+  Future<void> reportPost(
+    String postId,
+    ReportReason reason, {
+    String? detail,
+  }) async {
+    await _dio.post<void>(
+      '/api/v1/reports',
+      data: <String, Object?>{
+        'subject_kind': 'post',
+        'subject_id': postId,
+        'reason': reason.name,
+        'detail': ?detail,
+      },
+    );
+  }
+
+  @override
+  Future<List<Post>> savedPosts() async => <Post>[
+    for (final json in await _items('/api/v1/me/saved')) _post(json),
+  ];
+
+  @override
+  Future<List<Post>> postsBy(String username) async => <Post>[
+    for (final json in await _items('/api/v1/profiles/$username/posts'))
+      _post(json),
+  ];
+
+  @override
+  Future<List<UserSummary>> followersOf(String username) async => <UserSummary>[
+    for (final json in await _items('/api/v1/profiles/$username/followers'))
+      _user(json),
+  ];
+
+  @override
+  Future<List<UserSummary>> followingOf(String username) async => <UserSummary>[
+    for (final json in await _items('/api/v1/profiles/$username/following'))
+      _user(json),
+  ];
+
+  // -- No endpoint yet --------------------------------------------------------
+
+  @override
+  Future<List<StoryRailEntry>> storyRail() => _fallback.storyRail();
+
+  @override
+  Future<void> markStorySeen(String username) =>
+      _fallback.markStorySeen(username);
+
+  @override
+  Future<PostComment> toggleCommentLike(String commentId) =>
+      _fallback.toggleCommentLike(commentId);
+
+  @override
+  Future<PublicProfile> publicProfile(String username) =>
+      _fallback.publicProfile(username);
+
+  @override
+  Future<List<Post>> likedPosts() => _fallback.likedPosts();
+
+  @override
+  Future<Post> createPost({
+    required String caption,
+    required List<PostMedia> media,
+    String? snapshotSessionId,
+  }) => _fallback.createPost(
+    caption: caption,
+    media: media,
+    snapshotSessionId: snapshotSessionId,
+  );
+
+  @override
+  Future<void> askForReview(String appealToken) =>
+      _fallback.askForReview(appealToken);
+
+  // -- JSON ------------------------------------------------------------------
+
+  static Post _post(Map<String, dynamic> json) {
+    final designer = json['designer'] as Map<String, dynamic>;
+    return Post(
+      id: json['id'] as String,
+      designer: PostDesigner(
+        id: designer['id'] as String,
+        username: designer['username'] as String,
+        displayName: designer['display_name'] as String,
+        avatarUrl: designer['avatar_url'] as String?,
+        verified: designer['verified'] as bool? ?? false,
+      ),
+      caption: json['caption'] as String? ?? '',
+      styleTags: <String>[
+        for (final tag in json['style_tags'] as List<dynamic>? ?? const [])
+          tag as String,
+      ],
+      media: <PostMedia>[
+        for (final item in json['media'] as List<dynamic>? ?? const [])
+          PostMedia(
+            url: (item as Map<String, dynamic>)['url'] as String,
+            altText: item['alt_text'] as String? ?? '',
+          ),
+      ],
+      likeCount: json['like_count'] as int? ?? 0,
+      commentCount: json['comment_count'] as int? ?? 0,
+      createdAt: DateTime.parse(json['created_at'] as String),
+      basePriceCents: json['base_price_cents'] as int?,
+      currency: json['currency'] as String? ?? 'NGN',
+      turnaroundDays: json['turnaround_days'] as int? ?? 0,
+      liked: json['liked'] as bool? ?? false,
+      saved: json['saved'] as bool? ?? false,
+    );
+  }
+
+  static PostComment _comment(Map<String, dynamic> json) {
+    final author = json['author'] as Map<String, dynamic>;
+    return PostComment(
+      id: json['id'] as String,
+      postId: json['post_id'] as String,
+      author: CommentAuthor(
+        id: author['id'] as String,
+        username: author['username'] as String,
+        avatarUrl: author['avatar_url'] as String?,
+      ),
+      body: json['body'] as String,
+      createdAt: DateTime.parse(json['created_at'] as String),
+      likeCount: json['like_count'] as int? ?? 0,
+      liked: json['liked'] as bool? ?? false,
+    );
+  }
+
+  static UserSummary _user(Map<String, dynamic> json) => UserSummary(
+    username: json['username'] as String,
+    displayName: json['display_name'] as String,
+    avatarUrl: json['avatar_url'] as String?,
+    verified: json['verified'] as bool? ?? false,
+    isDesigner: json['is_designer'] as bool? ?? false,
+    viewerFollows: json['viewer_follows'] as bool? ?? false,
+  );
+}

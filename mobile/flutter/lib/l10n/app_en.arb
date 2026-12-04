@@ -1454,5 +1454,75 @@
   "@tryOnErrorLine": {
     "description": "Design-silent: Figma file A draws no error state for Try On."
   },
-  "tryOnErrorCta": "Try Again"
+  "tryOnErrorCta": "Try Again",
+  "feedTabFollowing": "Following",
+  "@feedTabFollowing": {
+    "description": "Feed tab: designers the viewer follows (Figma Feed Tabs)."
+  },
+  "feedTabForYou": "For You",
+  "@feedTabForYou": {
+    "description": "Feed tab: all looks, nearest first (Figma Feed Tabs)."
+  },
+  "feedTabRunways": "Runways",
+  "@feedTabRunways": {
+    "description": "Feed tab: runway looks (Figma Feed Tabs)."
+  },
+  "feedFitTitle": "Fits You",
+  "@feedFitTitle": {
+    "description": "Fit Badge title on a feed look (Figma Fit Read-out)."
+  },
+  "feedMadeToMeasure": "Made to Measure",
+  "@feedMadeToMeasure": {
+    "description": "Badge beside the price on a feed look (Figma Video Plate)."
+  },
+  "feedPriceOnRequest": "On request",
+  "@feedPriceOnRequest": {
+    "description": "Price line when a look has no base price."
+  },
+  "feedLikeLabel": "Like",
+  "@feedLikeLabel": {
+    "description": "Action Rail like button name."
+  },
+  "feedUnlikeLabel": "Unlike",
+  "@feedUnlikeLabel": {
+    "description": "Action Rail like button name when liked."
+  },
+  "feedCommentsLabel": "Comments",
+  "@feedCommentsLabel": {
+    "description": "Action Rail comments button name."
+  },
+  "feedSaveLabel": "Save",
+  "@feedSaveLabel": {
+    "description": "Action Rail save button name."
+  },
+  "feedUnsaveLabel": "Remove from saved",
+  "@feedUnsaveLabel": {
+    "description": "Action Rail save button name when saved."
+  },
+  "feedShareLabel": "Share",
+  "@feedShareLabel": {
+    "description": "Action Rail share button name."
+  },
+  "feedViewProfile": "View {username} profile",
+  "@feedViewProfile": {
+    "description": "Designer name on a feed look opens that profile.",
+    "placeholders": {"username": {"type": "String"}}
+  },
+  "feedOpenPost": "Open post",
+  "@feedOpenPost": {
+    "description": "Caption of a feed look opens the post detail."
+  },
+  "feedEmptyCurated": "Nothing here yet",
+  "@feedEmptyCurated": {
+    "description": "Empty For You or Runways tab."
+  },
+  "postViewAllComments": "View all {count} comments",
+  "@postViewAllComments": {
+    "description": "Post detail: opens the comments sheet.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "postMoreOptions": "More options",
+  "@postMoreOptions": {
+    "description": "Post detail top bar: opens the post options sheet."
+  }
 }

@@ -1,6 +1,7 @@
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
@@ -16,10 +17,13 @@ part 'engagement_actions.g.dart';
 ///
 /// DECLARED invalidation fan-out — like/save/comment ⇒
 ///   · [homeFeedViewModelProvider] (C2 feed + rail),
+///   · [curatedFeedViewModelProvider] (the whole family — For You and
+///     Runways),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).
 /// DECLARED create fan-out — the C15 publish ⇒
 ///   · [homeFeedViewModelProvider] (the post leads the author's C2 feed),
+///   · [curatedFeedViewModelProvider] (the whole family),
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.
@@ -85,6 +89,7 @@ class EngagementActions extends _$EngagementActions {
         );
     ref
       ..invalidate(homeFeedViewModelProvider)
+      ..invalidate(curatedFeedViewModelProvider)
       ..invalidate(exploreViewModelProvider)
       ..invalidate(profileViewModelProvider);
     return post;
@@ -99,6 +104,7 @@ class EngagementActions extends _$EngagementActions {
   void _fanOut(String postId) {
     ref
       ..invalidate(homeFeedViewModelProvider)
+      ..invalidate(curatedFeedViewModelProvider)
       ..invalidate(postDetailViewModelProvider(postId))
       ..invalidate(profileViewModelProvider);
   }
