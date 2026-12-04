@@ -165,18 +165,18 @@ class _ProfileBody extends ConsumerWidget {
                         child: ProfileStatColumn(
                           value: state.followersCount,
                           label: l10n.profileFollowers,
-                          onTap: () =>
-                              FollowersRoute(username: profile.username)
-                                  .push<void>(context),
+                          onTap: () => FollowersRoute(
+                            username: profile.username,
+                          ).push<void>(context),
                         ),
                       ),
                       Expanded(
                         child: ProfileStatColumn(
                           value: state.followingCount,
                           label: l10n.profileFollowingLabel,
-                          onTap: () =>
-                              FollowingRoute(username: profile.username)
-                                  .push<void>(context),
+                          onTap: () => FollowingRoute(
+                            username: profile.username,
+                          ).push<void>(context),
                         ),
                       ),
                     ],

@@ -178,8 +178,8 @@ void main() {
           surfaceBuilder: _RecordingSurface().build,
         ),
       );
-      AppSegmentedControl<BodyViewAngle> control() => tester
-          .widget<AppSegmentedControl<BodyViewAngle>>(
+      AppSegmentedControl<BodyViewAngle> control() =>
+          tester.widget<AppSegmentedControl<BodyViewAngle>>(
             find.byType(AppSegmentedControl<BodyViewAngle>),
           );
       expect(control().selected, BodyViewAngle.front);

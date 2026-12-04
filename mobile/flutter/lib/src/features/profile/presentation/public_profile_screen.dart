@@ -144,18 +144,18 @@ class _PublicProfileBody extends ConsumerWidget {
                         child: ProfileStatColumn(
                           value: profile.followersCount,
                           label: l10n.profileFollowers,
-                          onTap: () =>
-                              FollowersRoute(username: profile.username)
-                                  .push<void>(context),
+                          onTap: () => FollowersRoute(
+                            username: profile.username,
+                          ).push<void>(context),
                         ),
                       ),
                       Expanded(
                         child: ProfileStatColumn(
                           value: profile.followingCount,
                           label: l10n.profileFollowingLabel,
-                          onTap: () =>
-                              FollowingRoute(username: profile.username)
-                                  .push<void>(context),
+                          onTap: () => FollowingRoute(
+                            username: profile.username,
+                          ).push<void>(context),
                         ),
                       ),
                     ],
@@ -262,9 +262,9 @@ class _PublicProfileBody extends ConsumerWidget {
                       expand: true,
                       onPressed: state.posts.isEmpty
                           ? null
-                          : () =>
-                                RequestRoute(postId: state.posts.first.id)
-                                    .push<void>(context),
+                          : () => RequestRoute(
+                              postId: state.posts.first.id,
+                            ).push<void>(context),
                     ),
                   ),
                 ],
