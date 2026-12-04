@@ -1,6 +1,9 @@
+import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
+import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
+import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/settings_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
+import '../../../../helpers/pump_variant.dart';
 
 /// B7 settings root: identity block, creator rows off the earnings
 /// status, the tri-state Appearance control persisting via the
@@ -111,6 +115,41 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  group('Settings in every variant', () {
+    for (final variant in kScreenVariants) {
+      testWidgets(variant.name, (tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        await tester.pumpVariant(
+          const SettingsScreen(),
+          variant,
+          profileRepository: ProfileRepositoryFake(now: () => pinned),
+        );
+        final colors = variant.mode == ThemeMode.dark
+            ? AppColors.dark
+            : AppColors.light;
+
+        expect(
+          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+          colors.bgGround,
+        );
+        expect(find.byType(AppSegmentedControl<ThemeMode>), findsOneWidget);
+        expect(find.text('Account & data'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  testWidgets('the measurement set segments set the profile template', (
+    tester,
+  ) async {
+    final profile = ProfileRepositoryFake(now: () => pinned);
+    await pump(tester, profile: profile);
+
+    await tester.tap(find.text('Men'));
+    await tester.pumpAndSettle();
+    expect((await profile.me())!.measurementTemplate, MeasurementTemplate.men);
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (

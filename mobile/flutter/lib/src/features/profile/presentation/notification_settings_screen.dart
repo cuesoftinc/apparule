@@ -1,7 +1,8 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
-import 'package:apparule/src/core/ui/app_switch.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/header_page.dart';
+import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -9,10 +10,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// B7 sub-screen — Notifications (canvas 207:2): the seven per-event
-/// toggles, optimistic per MI-18 (the ViewModel flips the snapshot and
-/// rolls back on failure). Payment receipts and delivery confirmations
-/// are always sent — footer copy, no toggle.
+/// B7 sub-screen — Notifications: the seven per-event toggles, optimistic per
+/// MI-18 (the ViewModel flips the snapshot and rolls back on failure).
+/// Payment receipts and delivery confirmations are always sent: footer copy,
+/// no toggle. No Figma frame draws this screen.
 class NotificationSettingsScreen extends ConsumerWidget {
   const NotificationSettingsScreen({super.key});
 
@@ -21,23 +22,25 @@ class NotificationSettingsScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final state = ref.watch(settingsViewModelProvider);
 
-    return Scaffold(
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: l10n.settingsNotificationsRow,
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            const SettingsRoute().go(context);
-          }
-        },
-      ),
+    return AppHeaderPage(
+      title: l10n.settingsTitle,
+      heading: l10n.settingsNotificationsRow,
+      backLabel: l10n.settingsBack,
+      onBack: () {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          const SettingsRoute().go(context);
+        }
+      },
       body: switch (state) {
         AsyncData(:final value?) => _PrefsList(prefs: value.notificationPrefs),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
         AsyncError(:final error) => Center(child: Text('$error')),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const SingleChildScrollView(
+          physics: NeverScrollableScrollPhysics(),
+          child: AppListSkeleton(rows: 7),
+        ),
       },
     );
   }
@@ -100,30 +103,27 @@ class _PrefsList extends ConsumerWidget {
     ];
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s24,
+      ),
       children: <Widget>[
-        for (final (label, value, flipped) in rows)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    label,
-                    style: typography.body14.copyWith(color: colors.text),
-                  ),
-                ),
-                AppSwitch(
-                  value: value,
-                  onChanged: (_) => set(flipped),
-                ),
-              ],
-            ),
-          ),
-        const SizedBox(height: 8),
+        AppListGroup(
+          children: <Widget>[
+            for (final (label, value, flipped) in rows)
+              AppListRow.toggle(
+                title: label,
+                value: value,
+                onChanged: (_) => set(flipped),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpaceTokens.s12),
         Text(
           l10n.notifPrefAlwaysSent,
-          style: typography.caption13.copyWith(color: colors.text2),
+          style: typography.caption.copyWith(color: colors.textSecondary),
         ),
       ],
     );

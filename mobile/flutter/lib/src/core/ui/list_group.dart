@@ -2,6 +2,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -79,6 +80,7 @@ class AppListRow extends StatelessWidget {
     required this.title,
     this.detail,
     this.trailing,
+    this.bottom,
     this.onPressed,
     this.focusNode,
     super.key,
@@ -96,11 +98,16 @@ class AppListRow extends StatelessWidget {
     super.key,
   }) : _toggle = true,
        trailing = null,
+       bottom = null,
        onPressed = null;
 
   final String title;
   final String? detail;
   final Widget? trailing;
+
+  /// A control under the text, for choices too wide for the trailing slot
+  /// (a segmented control).
+  final Widget? bottom;
   final VoidCallback? onPressed;
   final ValueChanged<bool>? onChanged;
   final bool value;
@@ -141,6 +148,10 @@ class AppListRow extends StatelessWidget {
                         color: colors.textSecondary,
                       ),
                     ),
+                  if (bottom != null) ...<Widget>[
+                    const SizedBox(height: AppSpaceTokens.s6),
+                    bottom!,
+                  ],
                 ],
               ),
             ),
@@ -184,6 +195,53 @@ class AppListRow extends StatelessWidget {
             ...appControlOverlays(context, state, radius: BorderRadius.zero),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// AppListSkeleton — the loading drawing of a labelled [AppListGroup]: a
+/// label bar over a card of [rows] two-line rows, the loaded layout's
+/// proportions.
+class AppListSkeleton extends StatelessWidget {
+  const AppListSkeleton({this.rows = 3, super.key});
+
+  final int rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s10,
+        children: <Widget>[
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(width: 120, child: Skeleton()),
+          ),
+          AppListGroup(
+            children: <Widget>[
+              for (var i = 0; i < rows; i++)
+                const Padding(
+                  padding: EdgeInsets.all(AppSpaceTokens.s16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSpaceTokens.s8,
+                    children: <Widget>[
+                      SizedBox(width: 160, child: Skeleton()),
+                      SizedBox(width: 240, child: Skeleton()),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
