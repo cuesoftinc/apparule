@@ -1,0 +1,34 @@
+{
+ "ambientcg/Fabric082A_1K-JPG.zip": {
+  "url": "https://ambientcg.com/get?file=Fabric082A_1K-JPG.zip",
+  "sha256": "d9d2688fee6cd78733df349befffad23ee283b71747cb02fc03f514044235511",
+  "bytes": 5156029,
+  "licence": "Creative Commons CC0",
+  "licence_page": "https://ambientcg.com/a/Fabric082A"
+ },
+ "ambientcg/Fabric036_1K-JPG.zip": {
+  "url": "https://ambientcg.com/get?file=Fabric036_1K-JPG.zip",
+  "sha256": "a06c291bcbf46fc0167fac74345dfe6af5e3ed3d3595644fa1067d191b5595ec",
+  "bytes": 9644900,
+  "licence": "Creative Commons CC0",
+  "licence_page": "https://ambientcg.com/a/Fabric036"
+ },
+ "polyhaven/pav_studio_03_2k.hdr": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/pav_studio_03_2k.hdr",
+  "sha256": "ce7aba7f9380cc7d29def0f8dbcf4532dfe38e7ba6a7399230ab03e8e09dbe19",
+  "bytes": 6057731,
+  "md5": "a6155c9a0e20daac28219aa4ae5e2605",
+  "licence": "CC0",
+  "licence_page": "https://polyhaven.com/license",
+  "authors": "Grzegorz Wronkowski"
+ },
+ "polyhaven/story_studio_01_2k.hdr": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/story_studio_01_2k.hdr",
+  "sha256": "415c570468f03771622cc514d094016ef67128b441596bcddd3d71c1da9c0cb2",
+  "bytes": 5599807,
+  "md5": "c1ad2eba47b1272e2edaacea9bb0b60c",
+  "licence": "CC0",
+  "licence_page": "https://polyhaven.com/license",
+  "authors": "Grzegorz Wronkowski"
+ }
+}

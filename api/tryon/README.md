@@ -1,0 +1,85 @@
+# Apparule garment drafting and fitting (`api/tryon`)
+
+Drafts garments from the vault tailor measurements (women 18 including hip, men 14; owner ruling C24 and docs/flows/vault.md §2) and
+places them on a person's NAVER Labs Anny body (C5; SMPL and SMPL-X are not used). Python library
+and tools, no service: nothing here is deployed.
+
+| Piece | What it does |
+| --- | --- |
+| `tryon/measure.py` | Reads every vault measure back from a body mesh, tape style: a girth is the convex-hull perimeter of a horizontal section, a length is a drop from the high point of the shoulder. |
+| `tryon/draft.py` | Garment drafts from the measures alone: fitted mermaid dress (women), long kaftan and straight trousers (men). A draft is a list of knots (girth or ease at a drop). |
+| `tryon/loft.py`, `garment.py`, `mesh.py` | Lofts each draft over the body as a closed-ring shell, adds folds where the fabric is longer than the silhouette (mermaid flare), lifts every vertex at least 0.4 cm off the skin by exact signed distance (`clearance.py`), builds the triangle mesh. The drape is approximated from the draft, not simulated. |
+| `tryon/pattern.py` | Flattens the same shell into 2D pieces with seam allowance (1.5 cm sides and top, 4 cm hem), notches, grain line, fabric length, as an SVG sheet. |
+| `tryon/clearance.py` | Exact signed distance from cloth to skin (closest point on every triangle, angle-weighted pseudonormal sign), the clearance read over vertices and face interiors, and the exposure test that finds skin nothing covers. |
+| `tryon/fit.py` | Fit read-out per zone: ease in cm (garment girth minus body girth at that height), the smallest clearance, a label, plus a length check. A zone the cloth does not reach reads `not covered`. |
+| `tryon/materials.py`, `export.py` | Procedural Ankara print and tonal damask over CC0 ambientCG weave maps, PBR with cloth sheen; body and garments as one `.glb`. |
+| `tools/render_review.py`, `render_all.py` | Blender Cycles review renders (front, side, back). |
+
+## Run
+
+```
+make test          # numpy mannequin, needs requirements-dev.txt only
+make assets        # CC0 fabric maps and HDRIs into ~/work/apparule-ml/clothes/assets, checked against assets.lock.json
+make bodies        # six Anny bodies (needs requirements-anny.txt)
+make review        # .glb, SVG pattern sheets and JSON fit read-outs for every outfit
+make render        # Blender renders (needs bpy)
+make test-anny     # the same checks on real Anny bodies
+```
+
+`make fit-table` turns the JSON read-outs into one page.
+
+## Fit labels
+
+Ease windows are product decisions, not evidence of fit; they are tunable in `fit.RULES`:
+dress bust 2.5 to 10, waist 1.5 to 6, hip 3 to 12; kaftan 12 to 40 (waist and hip 45); trousers
+waist 1 to 8, hip 6 to 22, thigh 3 to 16, knee 12 to 34 (thigh and knee read one leg). Below the
+window is `tight`, above is `loose`. A zone is also `tight` when its smallest cloth to skin
+distance is below 0 or the zone's girth grew by more than 1 cm when the cloth was moved off the skin.
+A zone where the cloth has no section points, or leaves a gap wider than 90 degrees, reads
+`not covered` with no ease. Length reads `short` or `long` beyond 1.5 cm of what the person needs.
+
+## What the fit table shows
+
+Each row says which body the draft came from and which body it was read on (`tools/fit_table.py`):
+
+| Section | Drafted from | Read on | What it proves |
+| --- | --- | --- | --- |
+| Tape measures on the person | the person's own measures, each off by up to 1 cm in a seeded draw | the true body mesh | the draft fits a body the measures only approximate |
+| Women with no hip measure | the same measures without hip, hip estimated from bust and thigh (about 3 cm either way) | the true hip | what an estimated hip costs |
+| A stock size on someone else | another person's measures | this body | a size that is not theirs clears the skin and reads honestly |
+| Same body, ease moved | the body's exact measures with the ease changed | the same body | the cloth realises the draft and the labels switch; not a fit test |
+
+The 1 cm tape error is a simulation (`pipeline.TAPE_ERROR_CM`), not data from a real tailor.
+
+## Clearance
+
+Every vertex is lifted to at least 0.4 cm off the skin and every face sample to at least 0.2 cm,
+by exact signed distance to the skin mesh. `tests/test_clearance.py` checks that distance
+against an analytic box, and `tests_anny` checks the finished outfits against a second, dense
+point-sample method, for the drafted size and for a stock size. A small bare patch under a sleeve
+or at the back shoulder is filled by a thin lining surface 0.6 cm off the skin
+(`garment._gap_patch`); it is cloth in the mesh, not a drafted pattern piece, and its face count
+is in the read-out.
+
+## Measures
+
+`measure.WOMEN` has 18 measures, with hip after waist. A dress drafts from the measured hip. When
+hip is absent the draft estimates it (`draft.estimate_hip`), and the draft, the read-out and the
+fit table say so. Inputs that are not numbers, are not positive or are outside 10 to 200 cm (a value outside the usual range for its measure only adds a note), or have
+drops that look swapped (a knee drop shorter than the thigh drop) or a kaftan hem above the waist raise `MeasureError`.
+The kaftan hem is mid-calf (`draft.kaftan_length`); trousers run straight from the thigh line.
+
+## Limits
+
+- Drape is a lofted approximation of how the cloth hangs, with flutes in the mermaid flare. It
+  is not a cloth simulation and shows no wrinkles from movement or gravity.
+- The kaftan armhole join is faceted where a sleeve meets the body; it is closed but not smooth.
+- Large generated assets (bodies, textures, `.glb`, renders) live under `~/work/apparule-ml/`,
+  not in git.
+
+## Licences
+
+Weave maps are ambientCG (CC0 1.0) and HDRIs are Poly Haven (CC0 1.0). `tools/fetch_assets.py`
+reads each licence from its source page when it downloads, checks every file against the sha256
+in `assets.lock.json` (and Poly Haven's own md5) and writes `LICENCES.md`. `make assets-relock`
+re-pins the hashes after a deliberate change of asset. The prints and skin tones are generated here.
