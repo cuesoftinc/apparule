@@ -18,7 +18,8 @@ enum CaptureGuide { searching, aligned, countdown, qcHint }
 /// hairline card, four 24 px corner marks in the secondary text colour, a
 /// dashed accent body outline and a neutral Guide Pill at the top ("Fit Your
 /// Whole Body in the Outline"). Aligned turns the outline solid green and
-/// swaps the pill for the green "Ready to Capture" Ready Chip at the bottom.
+/// swaps the pill for the green "Ready to Capture" Ready Chip at the bottom;
+/// the countdown shows the same chip under the ring.
 /// `pose` swaps the silhouette and the pill copy (side: the right-profile
 /// outline, "Turn your right side to the camera"). The silhouette keeps its
 /// 200 x 300 guide space, drawn at 70% of the viewport height.
@@ -30,6 +31,7 @@ class CaptureOverlay extends StatelessWidget {
     this.qcCode,
     this.child,
     this.expand = false,
+    this.card = false,
     super.key,
   });
 
@@ -42,6 +44,11 @@ class CaptureOverlay extends StatelessWidget {
   /// Full-bleed screen use: fills the parent instead of the 9:16 card and
   /// drops the corner radius and border — the screen IS the viewport.
   final bool expand;
+
+  /// Framed use: fills the parent (a fixed-height camera block) as the
+  /// rounded hairline card of the Figma `Art · Camera View`, with the Guide
+  /// Pill 7 px from the top.
+  final bool card;
 
   /// `countdown` guide: the current tick.
   final CountdownCount countdown;
@@ -60,6 +67,7 @@ class CaptureOverlay extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
 
     final aligned = guide == CaptureGuide.aligned;
+    final ready = aligned || guide == CaptureGuide.countdown;
     final viewport = Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -88,12 +96,14 @@ class CaptureOverlay extends StatelessWidget {
         ),
         // Below the over-media bar and clear of the notch (Alignment y =
         // 2 * 0.175 - 1).
-        if (!aligned)
+        if (!ready)
           Align(
-            alignment: const Alignment(0, -0.65),
+            alignment: card ? Alignment.topCenter : const Alignment(0, -0.65),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
+              padding: EdgeInsets.only(
+                left: AppSpaceTokens.s16,
+                right: AppSpaceTokens.s16,
+                top: card ? 7 : 0,
               ),
               child: AppBadge(
                 label: pose == CapturePose.side
@@ -102,7 +112,7 @@ class CaptureOverlay extends StatelessWidget {
               ),
             ),
           ),
-        if (aligned)
+        if (ready)
           const Align(
             alignment: Alignment.bottomCenter,
             child: Padding(
@@ -132,12 +142,15 @@ class CaptureOverlay extends StatelessWidget {
     final radius = BorderRadius.circular(radii.xl);
     return DecoratedBox(
       decoration: BoxDecoration(
+        color: colors.bgSurface,
         border: Border.all(color: colors.lineHairline),
         borderRadius: radius,
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: AspectRatio(aspectRatio: 9 / 16, child: viewport),
+        child: card
+            ? SizedBox.expand(child: viewport)
+            : AspectRatio(aspectRatio: 9 / 16, child: viewport),
       ),
     );
   }

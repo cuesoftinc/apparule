@@ -52,6 +52,10 @@ abstract class CaptureState with _$CaptureState {
     /// The camera acquired and previewing.
     @Default(false) bool cameraReady,
 
+    /// The Timer chip: on (default) the viewfinder arms the 3-2-1 by itself
+    /// after the searching beat; off, only the shutter captures.
+    @Default(true) bool autoTimer,
+
     /// Non-null while the 3-2-1 runs (MI-12).
     CountdownCount? countdown,
 
@@ -97,6 +101,7 @@ abstract class CaptureState with _$CaptureState {
 class CaptureViewModel extends _$CaptureViewModel {
   Timer? _alignTimer;
   Timer? _countdownTimer;
+  bool _capturing = false;
 
   /// Dispose-safe mirrors of the pending/saved state — Riverpod forbids
   /// touching `ref`/`state` inside onDispose, so the cleanup closure
@@ -164,7 +169,46 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// control layer). Leaving the screen cancels it (provider dispose).
   void _armAutoCapture() {
     _alignTimer?.cancel();
+    if (!state.autoTimer) return;
     _alignTimer = Timer(kCaptureAlignDelay, _startCountdown);
+  }
+
+  void _disarmAutoCapture() {
+    _alignTimer?.cancel();
+    _countdownTimer?.cancel();
+    if (state.countdown != null) state = state.copyWith(countdown: null);
+  }
+
+  /// The Timer chip: turns the automatic 3-2-1 on or off (the shutter always
+  /// captures at once).
+  void toggleAutoTimer() {
+    final next = !state.autoTimer;
+    state = state.copyWith(autoTimer: next);
+    if (state.step != CaptureStep.camera || !state.cameraReady) return;
+    if (next) {
+      _armAutoCapture();
+    } else {
+      _disarmAutoCapture();
+    }
+  }
+
+  /// The shutter: captures the current pose now, skipping the searching
+  /// beat and any running countdown.
+  Future<void> captureNow() async {
+    if (state.step != CaptureStep.camera || !state.cameraReady) return;
+    if (_capturing) return;
+    _disarmAutoCapture();
+    await _capturePose();
+  }
+
+  /// Help opens the guide over the viewfinder: nothing may fire behind it.
+  void pauseCapture() => _disarmAutoCapture();
+
+  /// The guide closed: re-arm the automatic capture when it is on.
+  void resumeCapture() {
+    if (state.step == CaptureStep.camera && state.cameraReady) {
+      _armAutoCapture();
+    }
   }
 
   /// Runs the 3-2-1 (MI-12), then captures the current pose on
@@ -188,8 +232,15 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// Captures the current pose's frame, then advances the sequence:
   /// front → side (the counter's ONLY advance), side → height/submit.
   Future<void> _capturePose() async {
+    if (_capturing) return;
+    _capturing = true;
     final pose = state.pose;
-    final photo = await ref.read(cameraServiceProvider).takePhoto(pose: pose);
+    final CapturePhoto photo;
+    try {
+      photo = await ref.read(cameraServiceProvider).takePhoto(pose: pose);
+    } finally {
+      _capturing = false;
+    }
     if (!ref.mounted) return;
     switch (pose) {
       case CapturePose.front:
@@ -319,6 +370,32 @@ class CaptureViewModel extends _$CaptureViewModel {
     _sessionSaved = true;
     if (!ref.mounted) return;
     state = state.copyWith(saving: false, saved: true);
+  }
+
+  /// The pencil on a result row: corrects one scanned value
+  /// (`PATCH /sessions/{id}/measurements`, a `manual_correction` row).
+  Future<void> correctMeasurement(String name, double valueCm) async {
+    final session = state.session;
+    if (session == null) return;
+    final updated = await ref
+        .read(measurementRepositoryProvider)
+        .correctMeasurement(
+          sessionId: session.id,
+          name: name,
+          valueCm: valueCm,
+        );
+    if (!ref.mounted) return;
+    state = state.copyWith(session: updated);
+  }
+
+  /// The inline height field's sheet: true when the value sits in the
+  /// 100–230 cm band, otherwise flags it and returns false.
+  bool confirmHeight() {
+    final height = state.heightCm;
+    final valid =
+        height != null && height >= kMinHeightCm && height <= kMaxHeightCm;
+    state = state.copyWith(heightInvalid: !valid);
+    return valid;
   }
 
   /// Dev-flavor QC selector (documented seam, mobile-implementation.md

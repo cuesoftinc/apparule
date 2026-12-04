@@ -243,7 +243,7 @@
       }
     }
   },
-  "vaultTitle": "Measurement vault",
+  "vaultTitle": "Measurement Vault",
   "vaultSessionScan": "Scan",
   "@vaultSessionScan": {
     "description": "C7 session-group label for pipeline sessions."
@@ -261,28 +261,7 @@
       }
     }
   },
-  "vaultMeasuredDaysAgoLong": "Measured {days} days ago",
-  "@vaultMeasuredDaysAgoLong": {
-    "description": "C7 header title (canvas 173:698; MI-11 tooltip idiom).",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "vaultHeaderMeta": "{state} · {count} measurements",
-  "@vaultHeaderMeta": {
-    "description": "C7 header meta line — freshness state · measurement count (canvas 173:698).",
-    "placeholders": {
-      "state": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "vaultFreshnessFresh": "Up to date",
+  "vaultFreshnessFresh": "Up to Date",
   "vaultFreshnessAging": "Aging",
   "vaultFreshnessStale": "Stale",
   "vaultRetake": "Retake",
@@ -290,16 +269,6 @@
   "@vaultRetakeSheetTitle": {
     "description": "The B4/C7 capture-options sheet the header Retake opens (canvas 173:698)."
   },
-  "vaultUpdatedAgo": "Updated {ago} ago",
-  "@vaultUpdatedAgo": {
-    "description": "MeasurementCard meta line (canvas 173:698 'Updated 12d ago').",
-    "placeholders": {
-      "ago": {
-        "type": "String"
-      }
-    }
-  },
-  "vaultUpdatedJustNow": "Updated just now",
   "vaultConsentNote": "Sessions are kept until you delete them. A snapshot is shared only when you send a request.",
   "@vaultConsentNote": {
     "description": "C7 consent + retention notice (canvas 173:698; data-model.md §4)."
@@ -330,10 +299,6 @@
   },
   "vaultLoadError": "The vault couldn't load — try again",
   "vaultRetry": "Retry",
-  "vaultMeasuredToday": "Measured today",
-  "@vaultMeasuredToday": {
-    "description": "C7 card meta line for a session saved under a day ago."
-  },
   "guideTitle": "How to measure",
   "@guideTitle": {
     "description": "C6 guide top-bar title — legacy salvage copy (§11)."
@@ -383,22 +348,6 @@
   "@guideStep5Body2": {
     "description": "GuidePage step=pose-side (canvas 540:9172, M-10) — the side pose teaches the arms-relaxed QC rule."
   },
-  "captureTitle": "Measure",
-  "@captureTitle": {
-    "description": "C6 top-bar title across the capture steps."
-  },
-  "capturePoseProgress": "Pose {current} of {total}",
-  "@capturePoseProgress": {
-    "description": "The centered over-media pose bar title (M-9/M-10; canvas 173:574 / 540:9224).",
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "captureHeightTitle": "Your height",
   "captureHeightBody": "Height turns your photos’ pixels into real measurements — it’s collected once per capture and frozen into the session.",
   "@captureHeightBody": {
@@ -444,8 +393,7 @@
   "@captureResultsPrivacyNote": {
     "description": "C6 results footer (canvas 173:597) — the APP-005 privacy line under Save/Retake."
   },
-  "captureRetake": "Retake",
-  "captureEnterManually": "Enter manually instead",
+  "captureEnterManually": "Enter Manually Instead",
   "@captureEnterManually": {
     "description": "Manual-entry fallback CTA (flows/vault.md §1: for QC that never clears / camera denied)."
   },
@@ -457,6 +405,113 @@
   "captureDevScenarioSide": "Pose 2 — side",
   "@captureDevScenarioSide": {
     "description": "Dev QC-selector group headers — scenarios apply per pose (M-10 per-pose QC)."
+  },
+  "captureHeaderTitle": "Body Capture",
+  "captureHelp": "Help",
+  "captureBack": "Back",
+  "captureStepFront": "Step 1 of 2 · Front Photo",
+  "captureStepSide": "Step 1 of 2 · Side Photo",
+  "captureStepHeight": "Step 1 of 2 · Your Height",
+  "captureStepCheck": "Step 2 of 2 · Quality Check",
+  "captureTip1": "Stand 2–3 m away",
+  "captureTip2": "Arms slightly out",
+  "captureTip2Side": "Arms relaxed at your sides",
+  "captureTip3": "Wear fitted clothes",
+  "captureTip4": "Use a plain wall",
+  "captureHeightLabel": "Your Height",
+  "captureHeightAdd": "Add Height",
+  "captureHeightSave": "Save Height",
+  "captureShutterLabel": "Take Photo",
+  "captureTimerChip": "Timer 5s",
+  "photoCheckTitle": "Photo Check",
+  "photoCheckHeading": "One Small Fix Needed",
+  "photoCheckHeadingBoth": "Two Photos Need a Retake",
+  "photoCheckFrontPhoto": "Front Photo",
+  "photoCheckSidePhoto": "Side Photo",
+  "photoCheckAllPassed": "All Checks Passed",
+  "photoCheckOneToFix": "1 Check to Fix",
+  "photoCheckNotChecked": "Not Checked Yet",
+  "photoCheckWhatChecked": "What We Checked",
+  "photoCheckRowBody": "Whole body in frame",
+  "photoCheckRowLight": "Even light, no harsh shadows",
+  "photoCheckRowBackground": "Plain background",
+  "photoCheckBothPhotos": "Both photos",
+  "photoCheckSidePhotoTrailing": "Side photo",
+  "photoCheckFrontPhotoTrailing": "Front photo",
+  "photoCheckSubtitleSideArms": "Your front photo is perfect. Retake the side photo so we can read your waist line.",
+  "photoCheckSubtitleSide": "Your front photo is perfect. Retake the side photo to fix the check below.",
+  "photoCheckSubtitleFront": "Retake the front photo to fix the check below, then we check the side photo.",
+  "photoCheckSubtitleBoth": "We couldn’t read either photo. Retake both so we can measure you.",
+  "photoCheckRetakeSide": "Retake Side Photo",
+  "photoCheckRetakeFront": "Retake Front Photo",
+  "photoCheckRetakeBoth": "Retake Both Photos",
+  "resultsEyebrow": "From Your 2 Photos",
+  "resultsHeading": "Your Measurements",
+  "resultsHistory": "History",
+  "resultsConfidenceHigh": "High Confidence",
+  "resultsConfidenceHighDetail": "Most fields are within 0.6 in. Check the sleeve with a tape for best accuracy.",
+  "resultsVerifyOne": "1 Field to Verify",
+  "resultsVerifyMany": "{count} Fields to Verify",
+  "@resultsVerifyMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "resultsVerifyDetail": "Check these with a tape for best accuracy.",
+  "resultsColumnMeasurement": "Measurement",
+  "resultsColumnUnits": "Inches · Centimetres",
+  "resultsVerify": "Verify",
+  "resultsEdit": "Edit {name}",
+  "@resultsEdit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "resultsSave": "Save to Vault",
+  "resultsRetakePhotos": "Retake Photos",
+  "measureEditSave": "Save",
+  "vaultHeading": "Your Measurements",
+  "vaultHistory": "History",
+  "vaultEyebrowToday": "Measured Today",
+  "vaultEyebrowDays": "{days, plural, =1{Measured 1 Day Ago} other{Measured {days} Days Ago}}",
+  "@vaultEyebrowDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultReadoutDetail": "{days, plural, =1{Last measured 1 day ago} other{Last measured {days} days ago}} · {count} measurements",
+  "@vaultReadoutDetail": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultReadoutDetailToday": "Measured today · {count} measurements",
+  "@vaultReadoutDetailToday": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultSessionsTitle": "Session History",
+  "vaultSessionCount": "{count} measurements",
+  "@vaultSessionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "manualEntryTitle": "Enter measurements manually",
   "manualEntryBody": "Use a tape measure and enter values in inches. Out-of-range values just ask for a double-check — bodies vary.",
@@ -487,6 +542,7 @@
   "shareLinkWithMeasurements": "Share link + my measurements",
   "shareWithMeasurementsHint": "Adding measurements shares your latest tape values as text — handy when asking a tailor to make you this style.",
   "feedShareCopiedWithMeasurements": "Link + measurements copied",
+  "manualTemplateTitle": "Choose Your Measurement Set",
   "manualTemplateBody": "Which measurement set fits this profile? Tailors keep different fields for women and men — you can change this later in Settings.",
   "@manualTemplateBody": {
     "description": "A-10 one-time chooser body on the manual entry screen (flows/vault.md §2)."

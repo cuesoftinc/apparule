@@ -3,24 +3,33 @@ import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_overlay.dart';
-import 'package:apparule/src/core/ui/capture_results.dart';
+import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/countdown_ring.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/fit_readout.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
-import 'package:apparule/src/core/ui/measurement_card.dart';
+import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/processing_constellation.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/shutter_button.dart';
+import 'package:apparule/src/core/ui/step_indicator.dart';
+import 'package:apparule/src/core/ui/tip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_view_model.dart';
+import 'package:apparule/src/features/measurements/presentation/measurement_edit_sheet.dart';
+import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
+import 'package:apparule/src/features/measurements/presentation/photo_check_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,17 +39,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// C6 — measurement capture (mobile-implementation.md §10; pages.md C6;
-/// M-10 two-pose): front viewfinder "Pose 1 of 2" → side viewfinder
-/// "Pose 2 of 2" (Capture Kit silhouette per pose + 3-2-1) → height step
-/// when not on file → processing constellation → results stagger |
-/// first-failure per-pose QC hint, with the camera-permission dead end
-/// and the MI-13 manual fallback.
+/// M-10 two-pose), in the Figma `Capture · Front` / `Capture · Checking` /
+/// `Measurements` frames: front viewfinder "Step 1 of 2 · Front Photo" →
+/// side viewfinder → height step when not on file → processing → Photo
+/// Check on a failure or the measurements list on success. The camera
+/// permission dead end and the MI-13 manual fallback stay.
 class CaptureScreen extends ConsumerWidget {
   const CaptureScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final colors = Theme.of(context).extension<AppColors>()!;
     final state = ref.watch(captureViewModelProvider);
     final viewModel = ref.read(captureViewModelProvider.notifier);
 
@@ -54,9 +64,8 @@ class CaptureScreen extends ConsumerWidget {
         // MI-20: error buzz on capture failed.
         AppHaptics.error();
       }
-      // Auto-capture a11y (no shutter exists) —
-      // announce the 3-2-1 arming and the capture firing; the ring's
-      // live region carries the per-tick counts in between.
+      // Announce the 3-2-1 arming and the capture firing; the ring's live
+      // region carries the per-tick counts in between.
       final wasCounting = previous?.countdown != null;
       if (next.countdown != null && !wasCounting) {
         unawaited(
@@ -76,8 +85,8 @@ class CaptureScreen extends ConsumerWidget {
           ),
         );
       }
-      // The pose advance (front → side) — the sighted cue is the bar
-      // title + silhouette swap; announce it for everyone else.
+      // The pose advance (front → side) — the step caption swaps; announce
+      // it for everyone else.
       if (previous?.pose == CapturePose.front &&
           next.pose == CapturePose.side &&
           next.step == CaptureStep.camera) {
@@ -91,27 +100,7 @@ class CaptureScreen extends ConsumerWidget {
       }
     });
 
-    // The dev-flavor QC selector rides the fake camera — the §10 dev
-    // seam. Prod's live camera never renders it.
     final camera = ref.watch(cameraServiceProvider);
-    final devSelector = camera is CameraServiceFake
-        ? const _DevScenarioAction()
-        : null;
-
-    // The camera/countdown, QC-hint and processing steps are FULL-BLEED
-    // on-media surfaces (canvas 173:574 / 266:8419 / 540:9224 /
-    // 266:8446): true-black ground, transparent over-media chrome,
-    // controls overlaid — the screen is the viewport. Height/results/
-    // permission keep the sub bar.
-    final immersive = switch (state.step) {
-      CaptureStep.camera ||
-      CaptureStep.qcFail ||
-      CaptureStep.processing => true,
-      _ => false,
-    };
-    // Processing is not escapable mid-flight (the canvas frame carries
-    // no back affordance; the fake pipeline resolves on its own).
-    final processing = state.step == CaptureStep.processing;
     void back() {
       if (context.canPop()) {
         context.pop();
@@ -120,48 +109,64 @@ class CaptureScreen extends ConsumerWidget {
       }
     }
 
-    // The centered over-media pose bar (M-9/M-10): "Pose 1 of 2" /
-    // "Pose 2 of 2" on the viewfinder; QC-fail and processing keep a
-    // title-less bar (a QC retry doesn't advance the pose counter).
-    final title = switch (state.step) {
-      CaptureStep.camera => l10n.capturePoseProgress(state.pose.number, 2),
-      CaptureStep.qcFail || CaptureStep.processing => null,
-      _ => l10n.captureTitle,
-    };
+    Future<void> help() async {
+      viewModel.pauseCapture();
+      await const CaptureGuideRoute().push<void>(context);
+      if (context.mounted) viewModel.resumeCapture();
+    }
 
     return Scaffold(
-      backgroundColor: immersive ? const Color(0xFF000000) : null,
-      extendBodyBehindAppBar: immersive,
-      appBar: AppTopBar(
-        kind: immersive ? AppTopBarKind.overMedia : AppTopBarKind.sub,
-        title: title,
-        onBack: processing ? null : back,
-        trailing: processing ? null : devSelector,
-      ),
-      body: switch (state.step) {
-        CaptureStep.camera => _CameraStep(state: state, camera: camera),
-        CaptureStep.height => SafeArea(
-          child: _HeightStep(state: state, viewModel: viewModel),
-        ),
-        CaptureStep.processing => _ProcessingStep(state: state),
-        CaptureStep.qcFail => _QcFailStep(state: state, viewModel: viewModel),
-        CaptureStep.results => SafeArea(
-          child: _ResultsStep(state: state, viewModel: viewModel),
-        ),
-        CaptureStep.permission => SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: EmptyState(
-                kind: EmptyStateKind.cameraPermission,
-                onCta: _openSystemSettings,
-                onSecondaryCta: () =>
-                    const ManualEntryRoute().pushReplacement(context),
-              ),
-            ),
+      backgroundColor: colors.bgGround,
+      body: SafeArea(
+        child: switch (state.step) {
+          CaptureStep.camera => _CameraStep(
+            state: state,
+            camera: camera,
+            viewModel: viewModel,
+            onBack: back,
+            onHelp: help,
           ),
-        ),
-      },
+          CaptureStep.height => _HeightStep(
+            state: state,
+            viewModel: viewModel,
+            onBack: back,
+          ),
+          CaptureStep.processing => _ProcessingStep(state: state),
+          CaptureStep.qcFail => _QcFailStep(
+            state: state,
+            viewModel: viewModel,
+            onBack: back,
+            onHelp: help,
+          ),
+          CaptureStep.results => _ResultsStep(
+            state: state,
+            viewModel: viewModel,
+            onBack: back,
+          ),
+          CaptureStep.permission => Column(
+            children: <Widget>[
+              AppHeader(
+                title: l10n.captureHeaderTitle,
+                onBack: back,
+                backLabel: l10n.captureBack,
+              ),
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppSpaceTokens.s16),
+                    child: EmptyState(
+                      kind: EmptyStateKind.cameraPermission,
+                      onCta: _openSystemSettings,
+                      onSecondaryCta: () =>
+                          const ManualEntryRoute().pushReplacement(context),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        },
+      ),
     );
   }
 
@@ -174,16 +179,236 @@ class CaptureScreen extends ConsumerWidget {
   }
 }
 
-/// Height step (canvas 530:4) — interposes AFTER the two poses when no
-/// height is on file (`user_height_cm`, api.md `POST /measure`),
-/// hard-gated to the flows/vault.md 100–230 cm band (an implausible
-/// scale input breaks every output; manual-entry ranges stay advisory by
-/// contrast). Continue submits the one-request upload.
-class _HeightStep extends StatelessWidget {
-  const _HeightStep({required this.state, required this.viewModel});
+/// "5 ft 8 in" of a canonical cm height.
+String _feetInches(double cm) {
+  final inches = (cm / cmPerInch).round();
+  return '${inches ~/ 12} ft ${inches % 12} in';
+}
+
+/// Viewfinder step (Figma `Capture · Front`, 27:291 and 37:439): inline
+/// header with Help, the step indicator, the camera card with the Capture
+/// Kit outline and guide pill, four numbered tips and the capture controls
+/// (Your Height, shutter, Timer chip). The 3-2-1 still arms by itself after
+/// the searching beat while the Timer chip is on; the shutter captures at
+/// once.
+class _CameraStep extends StatelessWidget {
+  const _CameraStep({
+    required this.state,
+    required this.camera,
+    required this.viewModel,
+    required this.onBack,
+    required this.onHelp,
+  });
 
   final CaptureState state;
+  final CameraService camera;
   final CaptureViewModel viewModel;
+  final VoidCallback onBack;
+  final VoidCallback onHelp;
+
+  /// Header, step indicator, tips, controls and gaps around the camera card.
+  static const double _chrome = 304;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final radii = theme.extension<AppRadii>()!;
+    final side = state.pose == CapturePose.side;
+    final counting = state.countdown != null;
+    final dev = camera is CameraServiceFake ? const _DevScenarioAction() : null;
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final cardHeight = (box.maxHeight - _chrome).clamp(260, 540).toDouble();
+        final spare = math.max<double>(0, box.maxHeight - _chrome - cardHeight);
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: Column(
+              children: <Widget>[
+                AppHeader(
+                  title: l10n.captureHeaderTitle,
+                  onBack: onBack,
+                  backLabel: l10n.captureBack,
+                  trailing: AppHeaderAction(
+                    label: l10n.captureHelp,
+                    onPressed: onHelp,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s20,
+                    AppSpaceTokens.s4,
+                    AppSpaceTokens.s20,
+                    0,
+                  ),
+                  child: AppStepIndicator(
+                    step: 1,
+                    label: side ? l10n.captureStepSide : l10n.captureStepFront,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s20,
+                    AppSpaceTokens.s12,
+                    AppSpaceTokens.s20,
+                    0,
+                  ),
+                  child: SizedBox(
+                    height: cardHeight,
+                    // The dev QC selector sits on the card corner: the header's
+                    // iOS action slot is 80 px, too small for it and Help.
+                    child: Stack(
+                      children: <Widget>[
+                        Positioned.fill(
+                          child: CaptureOverlay(
+                            card: true,
+                            pose: state.pose,
+                            guide: counting
+                                ? CaptureGuide.countdown
+                                : CaptureGuide.searching,
+                            countdown: state.countdown ?? CountdownCount.three,
+                            child: state.cameraReady
+                                ? camera.buildPreview(pose: state.pose)
+                                : null,
+                          ),
+                        ),
+                        if (dev != null)
+                          Positioned(
+                            top: AppSpaceTokens.s4,
+                            right: AppSpaceTokens.s4,
+                            child: dev,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s20,
+                    AppSpaceTokens.s14,
+                    AppSpaceTokens.s20,
+                    0,
+                  ),
+                  child: Column(
+                    spacing: AppSpaceTokens.s10,
+                    children: <Widget>[
+                      Container(height: 1, color: colors.lineHairline),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppSpaceTokens.s12,
+                        children: <Widget>[
+                          Expanded(
+                            child: AppTip(number: '1', text: l10n.captureTip1),
+                          ),
+                          Expanded(
+                            child: AppTip(
+                              number: '2',
+                              text: side
+                                  ? l10n.captureTip2Side
+                                  : l10n.captureTip2,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppSpaceTokens.s12,
+                        children: <Widget>[
+                          Expanded(
+                            child: AppTip(number: '3', text: l10n.captureTip3),
+                          ),
+                          Expanded(
+                            child: AppTip(number: '4', text: l10n.captureTip4),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: spare),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpaceTokens.s20,
+                    vertical: AppSpaceTokens.s8,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: <Widget>[
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 128),
+                            child: _HeightField(
+                              heightCm: state.heightCm,
+                              radius: radii.md,
+                              onPressed: () => _editHeight(context),
+                            ),
+                          ),
+                        ),
+                      ),
+                      AppShutterButton(
+                        semanticLabel: l10n.captureShutterLabel,
+                        onPressed: state.cameraReady
+                            ? () => unawaited(viewModel.captureNow())
+                            : null,
+                      ),
+                      Expanded(
+                        child: SizedBox(
+                          height: 72,
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: AppChip(
+                                label: l10n.captureTimerChip,
+                                selected: state.autoTimer,
+                                onPressed: viewModel.toggleAutoTimer,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// The height sheet: the tape-ruler row on the 100–230 cm gate.
+  Future<void> _editHeight(BuildContext context) {
+    return Sheet.show<void>(
+      context,
+      title: context.l10n.captureHeightLabel,
+      child: _HeightSheet(viewModel: viewModel),
+    );
+  }
+}
+
+/// The Figma `Height Input` of the capture controls: label, then a 52 px
+/// field with the height in feet and inches and in cm. A tap opens the
+/// height sheet. (AppTextField pads 16 px, which would clip both readings
+/// in the 128 px slot, so this is the Input's chrome at 12 px.)
+class _HeightField extends StatelessWidget {
+  const _HeightField({
+    required this.heightCm,
+    required this.radius,
+    required this.onPressed,
+  });
+
+  final double? heightCm;
+  final double radius;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -191,22 +416,94 @@ class _HeightStep extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
+    final shape = BorderRadius.circular(radius);
+    final cm = heightCm;
 
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          l10n.captureHeightLabel,
+          style: typography.label.copyWith(color: colors.textPrimary),
+        ),
+        const SizedBox(height: AppSpaceTokens.s6),
+        AppPressable(
+          onPressed: onPressed,
+          semanticLabel: cm == null
+              ? '${l10n.captureHeightLabel}, ${l10n.captureHeightAdd}'
+              : '${l10n.captureHeightLabel}, ${_feetInches(cm)}, '
+                    '${cm.round()} cm',
+          excludeSemantics: true,
+          builder: (context, state) => Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Container(
+                height: 52,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s12,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.bgSurface,
+                  borderRadius: shape,
+                  border: Border.all(color: colors.lineStrong),
+                ),
+                child: Row(
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        cm == null ? l10n.captureHeightAdd : _feetInches(cm),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: typography.body.copyWith(
+                          color: cm == null
+                              ? colors.textSecondary
+                              : colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    if (cm != null)
+                      Text(
+                        '${cm.round()} cm',
+                        maxLines: 1,
+                        style: typography.body.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              ...appControlOverlays(context, state, radius: shape),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The ruler row for the account height; Save checks the 100–230 cm band.
+class _HeightSheet extends ConsumerWidget {
+  const _HeightSheet({required this.viewModel});
+
+  final CaptureViewModel viewModel;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final state = ref.watch(captureViewModelProvider);
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s4,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s20,
+      ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(
-            l10n.captureHeightTitle,
-            style: typography.title20SemiBold.copyWith(color: colors.text),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            l10n.captureHeightBody,
-            style: typography.caption13.copyWith(color: colors.text2),
-          ),
-          const SizedBox(height: 24),
           ManualMeasureRow(
             name: 'height',
             valueCm: state.heightCm,
@@ -215,9 +512,6 @@ class _HeightStep extends StatelessWidget {
             unit: state.unit,
             onChanged: viewModel.setHeight,
             onUnitChanged: viewModel.setUnit,
-            // The gate stays canonical cm (100–230); the error copy
-            // renders the band in the active display unit (39–91 in by
-            // default, A-9).
             error: state.heightInvalid
                 ? l10n.captureHeightError(
                     displayBound(kMinHeightCm, state.unit),
@@ -226,11 +520,13 @@ class _HeightStep extends StatelessWidget {
                   )
                 : null,
           ),
-          const Spacer(),
+          const SizedBox(height: AppSpaceTokens.s16),
           Button(
-            label: l10n.captureHeightContinue,
+            label: l10n.captureHeightSave,
             expand: true,
-            onPressed: viewModel.continueFromHeight,
+            onPressed: () {
+              if (viewModel.confirmHeight()) Navigator.of(context).pop();
+            },
           ),
         ],
       ),
@@ -238,90 +534,70 @@ class _HeightStep extends StatelessWidget {
   }
 }
 
-/// The on-media secondary text tone — the dark-mode `text-2` value used
-/// as a raw constant on the full-bleed capture surfaces (the documented
-/// on-media token exception, design.md §2).
-const Color _onMediaWhite = Color(0xFFFFFFFF);
-const Color _onMediaText2 = Color(0xFFA8A8A8);
-
-/// The quiet on-media text action ("Enter manually instead" on the
-/// viewfinder's controls layer) — raw white per the on-media exception;
-/// a quiet Button would paint theme `text` (black in light).
-class _OnMediaTextAction extends StatelessWidget {
-  const _OnMediaTextAction({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final typography = Theme.of(context).extension<AppTypography>()!;
-    return Semantics(
-      button: true,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: typography.body14.copyWith(
-              fontWeight: FontWeight.w600,
-              color: _onMediaWhite,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Viewfinder step — the Capture Kit overlay (per-pose silhouette,
-/// MI-12) FULL BLEED over the camera seam's preview (canvas
-/// 173:574/266:8419 front, 540:9224 side). No shutter exists
-/// (canvas+docs): the ViewModel arms the 3-2-1
-/// once the camera is live and capture fires on completion — twice,
-/// front then side; the controls layer keeps only the manual-entry
-/// escape, and the over-media AppBar's back chevron cancels out of the
-/// flow.
-class _CameraStep extends StatelessWidget {
-  const _CameraStep({
+/// Height step — interposes AFTER the two poses when no height is on file
+/// (`user_height_cm`, api.md `POST /measure`), hard-gated to the
+/// flows/vault.md 100–230 cm band (an implausible scale input breaks every
+/// output; manual-entry ranges stay advisory by contrast). Continue submits
+/// the one-request upload.
+class _HeightStep extends StatelessWidget {
+  const _HeightStep({
     required this.state,
-    required this.camera,
+    required this.viewModel,
+    required this.onBack,
   });
 
   final CaptureState state;
-  final CameraService camera;
+  final CaptureViewModel viewModel;
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
-    final counting = state.countdown != null;
-
-    return Stack(
-      fit: StackFit.expand,
+    return Column(
       children: <Widget>[
-        CaptureOverlay(
-          expand: true,
-          pose: state.pose,
-          guide: counting ? CaptureGuide.countdown : CaptureGuide.searching,
-          countdown: state.countdown ?? CountdownCount.three,
-          child: state.cameraReady
-              ? camera.buildPreview(pose: state.pose)
-              : null,
+        AppHeader(
+          style: AppHeaderStyle.largeTitle,
+          title: l10n.captureHeaderTitle,
+          eyebrow: l10n.captureStepHeight,
+          heading: l10n.captureHeightTitle,
+          subtitle: l10n.captureHeightBody,
+          onBack: onBack,
+          backLabel: l10n.captureBack,
         ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: _OnMediaTextAction(
-                label: l10n.captureEnterManually,
-                onTap: () => const ManualEntryRoute().pushReplacement(context),
-              ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+            child: ManualMeasureRow(
+              name: 'height',
+              valueCm: state.heightCm,
+              min: kMinHeightCm,
+              max: kMaxHeightCm,
+              unit: state.unit,
+              onChanged: viewModel.setHeight,
+              onUnitChanged: viewModel.setUnit,
+              // The gate stays canonical cm (100–230); the error copy
+              // renders the band in the active display unit (39–91 in by
+              // default, A-9).
+              error: state.heightInvalid
+                  ? l10n.captureHeightError(
+                      displayBound(kMinHeightCm, state.unit),
+                      displayBound(kMaxHeightCm, state.unit),
+                      state.unit == MeasureUnit.cm ? 'cm' : 'in',
+                    )
+                  : null,
             ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpaceTokens.s20,
+            vertical: AppSpaceTokens.s4,
+          ),
+          child: Button(
+            label: l10n.captureHeightContinue,
+            expand: true,
+            onPressed: viewModel.continueFromHeight,
           ),
         ),
       ],
@@ -329,9 +605,9 @@ class _CameraStep extends StatelessWidget {
   }
 }
 
-/// Processing step — the true-black on-media surface (canvas 266:8446):
-/// constellation card centred, "Measuring…" + the landmark detail line
-/// beneath it; the module's own status caption stays hidden here.
+/// Processing step: the constellation card centred, "Measuring…" and the
+/// landmark detail line beneath it; not escapable mid-flight (the fake
+/// pipeline resolves on its own).
 class _ProcessingStep extends StatelessWidget {
   const _ProcessingStep({required this.state});
 
@@ -340,131 +616,102 @@ class _ProcessingStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final typography = Theme.of(context).extension<AppTypography>()!;
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final typography = theme.extension<AppTypography>()!;
 
-    return SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final width = math.min<double>(constraints.maxWidth, 280);
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  SizedBox(
-                    width: width,
-                    child: ProcessingConstellation(
-                      state: ProcessingState.processing,
-                      showStatus: false,
-                      image: state.displayBytes == null
-                          ? null
-                          : MemoryImage(state.displayBytes!),
-                    ),
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpaceTokens.s24),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = math.min<double>(constraints.maxWidth, 280);
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                SizedBox(
+                  width: width,
+                  child: ProcessingConstellation(
+                    state: ProcessingState.processing,
+                    showStatus: false,
+                    image: state.displayBytes == null
+                        ? null
+                        : MemoryImage(state.displayBytes!),
                   ),
-                  const SizedBox(height: 48),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      l10n.captureProcessingTitle,
-                      textAlign: TextAlign.center,
-                      style: typography.title24Bold.copyWith(
-                        color: _onMediaWhite,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    l10n.captureProcessingBody,
+                ),
+                const SizedBox(height: AppSpaceTokens.s32),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    l10n.captureProcessingTitle,
                     textAlign: TextAlign.center,
-                    style: typography.body14.copyWith(color: _onMediaText2),
+                    style: typography.title.copyWith(color: colors.textPrimary),
                   ),
-                ],
-              );
-            },
-          ),
+                ),
+                const SizedBox(height: AppSpaceTokens.s12),
+                Text(
+                  l10n.captureProcessingBody,
+                  textAlign: TextAlign.center,
+                  style: typography.body.copyWith(color: colors.textSecondary),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-/// QC-fail step — ONE actionable retake instruction (first failure only,
-/// per pose — capture-qc.md reporting rule), mapped 1:1 onto the
-/// QCHintChip codes with the pose-contextual `arms_position` copy,
-/// full-bleed over the rejected frame. Retake re-enters the FAILING
-/// pose only (title-less over-media bar — the counter never advances on
-/// retry, canvas 530:9017).
+/// QC-fail step — the Photo Check frame: ONE actionable retake instruction
+/// (first failure only, per pose — capture-qc.md reporting rule). Retake
+/// re-enters the FAILING pose only; `not_measurable` retakes both.
 class _QcFailStep extends StatelessWidget {
-  const _QcFailStep({required this.state, required this.viewModel});
+  const _QcFailStep({
+    required this.state,
+    required this.viewModel,
+    required this.onBack,
+    required this.onHelp,
+  });
 
   final CaptureState state;
   final CaptureViewModel viewModel;
+  final VoidCallback onBack;
+  final VoidCallback onHelp;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final wire = state.qcFailCode;
     final code = wire == null ? null : QcFailCode.fromWireName(wire);
-    final pose = state.qcFailPose ?? CapturePose.front;
-    final bytes = state.displayBytes;
+    if (code == null) return const SizedBox.shrink();
 
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        // The chip rides 24px above the overlay bottom — pad the overlay
-        // up past the controls layer so they never collide.
-        Positioned.fill(
-          bottom: 128,
-          child: CaptureOverlay(
-            expand: true,
-            pose: pose,
-            guide: CaptureGuide.qcHint,
-            qcCode: code,
-            child: bytes == null
-                ? null
-                : Image.memory(bytes, fit: BoxFit.cover),
-          ),
-        ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Button(
-                    label: l10n.captureRetake,
-                    expand: true,
-                    onPressed: viewModel.retakeFailedPose,
-                  ),
-                  const SizedBox(height: 8),
-                  // Manual fallback for QC that never clears (§10).
-                  _OnMediaTextAction(
-                    label: l10n.captureEnterManually,
-                    onTap: () =>
-                        const ManualEntryRoute().pushReplacement(context),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+    return PhotoCheckView(
+      code: code,
+      pose: state.qcFailPose ?? CapturePose.front,
+      frontBytes: state.frontPhoto?.bytes,
+      sideBytes: state.sidePhoto?.bytes,
+      onBack: onBack,
+      onHelp: onHelp,
+      onRetake: viewModel.retakeFailedPose,
+      onEnterManually: () => const ManualEntryRoute().pushReplacement(context),
     );
   }
 }
 
-/// Results step — MeasurementCards stagger in with per-measurement
-/// confidence (capture-qc.md §4); "Save to vault" primary, "Retake"
-/// (quiet) discards and restarts the two-pose sequence.
+/// Results step — Figma `Measurements`: the Measurement Rows with the
+/// Verify chip on every low-confidence read (capture-qc.md §4) and the
+/// edit pencil; "Save to Vault" primary, "Retake" discards and restarts the
+/// two-pose sequence.
 class _ResultsStep extends StatelessWidget {
-  const _ResultsStep({required this.state, required this.viewModel});
+  const _ResultsStep({
+    required this.state,
+    required this.viewModel,
+    required this.onBack,
+  });
 
   final CaptureState state;
   final CaptureViewModel viewModel;
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -475,35 +722,69 @@ class _ResultsStep extends StatelessWidget {
     final session = state.session;
     if (session == null) return const SizedBox.shrink();
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          CaptureResults(
-            confidences: <double>[
-              for (final measurement in session.measurements)
-                ?measurement.confidence,
-            ],
-            onSave: viewModel.save,
-            onRetake: viewModel.retakeSession,
-            saving: state.saving,
-            children: <Widget>[
-              for (final measurement in session.measurements)
-                MeasurementCard(
-                  name: measurement.name,
-                  valueCm: measurement.valueCm,
-                  unit: state.unit,
-                  source: MeasurementSource.scan,
-                  confidence: measurement.confidence,
-                ),
-            ],
+    final verify = session.measurements
+        .where((m) => m.confidence != null && m.confidence! < 0.7)
+        .length;
+
+    return MeasurementsView(
+      title: l10n.vaultTitle,
+      eyebrow: l10n.resultsEyebrow,
+      heading: l10n.resultsHeading,
+      onBack: onBack,
+      trailingLabel: l10n.resultsHistory,
+      onTrailing: () => unawaited(const VaultRoute().push<void>(context)),
+      animate: true,
+      readout: AppFitReadout(
+        wrap: true,
+        fit: verify == 0 ? AppFit.fits : AppFit.tight,
+        title: verify == 0
+            ? l10n.resultsConfidenceHigh
+            : verify == 1
+            ? l10n.resultsVerifyOne
+            : l10n.resultsVerifyMany(verify),
+        detail: verify == 0
+            ? l10n.resultsConfidenceHighDetail
+            : l10n.resultsVerifyDetail,
+      ),
+      entries: <MeasurementEntry>[
+        for (final measurement in session.measurements)
+          (
+            name: measurement.name,
+            valueCm: measurement.valueCm,
+            verify:
+                measurement.confidence != null && measurement.confidence! < 0.7,
+            onEdit: () => unawaited(
+              showMeasurementEditSheet(
+                context,
+                name: measurement.name,
+                valueCm: measurement.valueCm,
+                onSave: (value) =>
+                    viewModel.correctMeasurement(measurement.name, value),
+              ),
+            ),
+            onTap: null,
           ),
-          const SizedBox(height: 16),
-          // The APP-005 privacy line under Save/Retake (canvas 173:597).
-          Text(
-            l10n.captureResultsPrivacyNote,
-            style: typography.caption13.copyWith(color: colors.text2),
+      ],
+      // The APP-005 privacy line, after the last row.
+      footer: Text(
+        l10n.captureResultsPrivacyNote,
+        style: typography.caption.copyWith(color: colors.textSecondary),
+      ),
+      actions: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          Button(
+            label: l10n.resultsSave,
+            expand: true,
+            loading: state.saving,
+            onPressed: viewModel.save,
+          ),
+          Button(
+            label: l10n.resultsRetakePhotos,
+            kind: ButtonKind.secondary,
+            expand: true,
+            onPressed: state.saving ? null : viewModel.retakeSession,
           ),
         ],
       ),
@@ -521,20 +802,16 @@ class _DevScenarioAction extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
 
-    return Semantics(
-      label: l10n.captureDevScenarioLabel,
-      button: true,
-      child: InkResponse(
-        radius: 22,
-        onTap: () => Sheet.show<void>(
-          context,
-          title: l10n.captureDevScenarioLabel,
-          child: const _DevScenarioList(),
-        ),
-        child: Icon(LucideIcons.flaskConical, size: 20, color: colors.text2),
+    return AppIconButton(
+      icon: LucideIcons.flaskConical,
+      size: AppIconButtonSize.s,
+      plain: true,
+      semanticLabel: l10n.captureDevScenarioLabel,
+      onPressed: () => Sheet.show<void>(
+        context,
+        title: l10n.captureDevScenarioLabel,
+        child: const _DevScenarioList(),
       ),
     );
   }
@@ -588,9 +865,7 @@ class _DevScenarioList extends ConsumerWidget {
                       Expanded(
                         child: Text(
                           sample.label,
-                          style: typography.body14.copyWith(
-                            color: colors.text,
-                          ),
+                          style: typography.body14.copyWith(color: colors.text),
                         ),
                       ),
                       if (sample.id ==

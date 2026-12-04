@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/choice_card.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
@@ -37,7 +38,12 @@ class _CreateChooserBody extends ConsumerWidget {
         ref.watch(profileViewModelProvider).value?.designerEnabled ?? false;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s4,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s20,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -52,7 +58,7 @@ class _CreateChooserBody extends ConsumerWidget {
               unawaited(launchCaptureFlow(context, ref));
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpaceTokens.s12),
           ChoiceCard(
             icon: LucideIcons.shirt,
             title: l10n.createChooserPostTitle,
