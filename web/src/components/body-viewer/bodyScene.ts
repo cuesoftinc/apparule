@@ -133,23 +133,53 @@ function disposeMaterial(material: Material): void {
   material.dispose();
 }
 
-function loadHdri(url: string): Promise<Texture> {
-  return new Promise((resolve, reject) => {
-    new HDRLoader().load(url, resolve, undefined, (e) =>
-      reject(e instanceof Error ? e : new Error(`HDRI failed: ${url}`)),
-    );
-  });
+const ABORTED = "The 3D viewer was closed before the model finished loading.";
+
+// Fetched here so that aborting cancels the download; the loaders then read the blob.
+async function fetchObjectUrl(
+  url: string,
+  label: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  try {
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return URL.createObjectURL(await response.blob());
+  } catch (e) {
+    throw signal?.aborted
+      ? new Error(ABORTED)
+      : new Error(`${label} failed: ${url}`, { cause: e });
+  }
 }
 
-function loadGltf(url: string): Promise<Object3D> {
-  return new Promise((resolve, reject) => {
-    new GLTFLoader().load(
-      url,
-      (gltf) => resolve(gltf.scene),
-      undefined,
-      (e) => reject(e instanceof Error ? e : new Error(`Model failed: ${url}`)),
-    );
-  });
+async function loadHdri(url: string, signal?: AbortSignal): Promise<Texture> {
+  const objectUrl = await fetchObjectUrl(url, "HDRI", signal);
+  try {
+    return await new Promise<Texture>((resolve, reject) => {
+      new HDRLoader().load(objectUrl, resolve, undefined, (e) =>
+        reject(e instanceof Error ? e : new Error(`HDRI failed: ${url}`)),
+      );
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+async function loadGltf(url: string, signal?: AbortSignal): Promise<Object3D> {
+  const objectUrl = await fetchObjectUrl(url, "Model", signal);
+  try {
+    return await new Promise<Object3D>((resolve, reject) => {
+      new GLTFLoader().load(
+        objectUrl,
+        (gltf) => resolve(gltf.scene),
+        undefined,
+        (e) =>
+          reject(e instanceof Error ? e : new Error(`Model failed: ${url}`)),
+      );
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 export async function createBodyScene(
@@ -281,15 +311,14 @@ export async function createBodyScene(
   };
 
   try {
+    if (options.signal?.aborted) throw new Error(ABORTED);
     const [hdri, model] = await Promise.all([
-      loadHdri(options.hdriUrl),
-      loadGltf(options.modelUrl),
+      loadHdri(options.hdriUrl, options.signal),
+      loadGltf(options.modelUrl, options.signal),
     ]);
     if (options.signal?.aborted) {
       hdri.dispose();
-      throw new Error(
-        "The 3D viewer was closed before the model finished loading.",
-      );
+      throw new Error(ABORTED);
     }
     hdri.mapping = EquirectangularReflectionMapping;
     hdriTexture = hdri;
