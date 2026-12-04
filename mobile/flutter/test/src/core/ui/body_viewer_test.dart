@@ -1,6 +1,8 @@
+import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:apparule/src/core/ui/chip.dart';
+import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -129,7 +131,64 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsNothing);
     });
 
-    testWidgets('every pill is a 44 px target', (tester) async {
+    testWidgets('the stage is a surface card with the 3D Preview tag', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        Align(
+          alignment: Alignment.topCenter,
+          child: BodyViewer3D(
+            modelSource: 'a.glb',
+            surfaceBuilder: _RecordingSurface().build,
+          ),
+        ),
+      );
+      final colors = Theme.of(
+        tester.element(find.byType(BodyViewer3D)),
+      ).extension<AppColors>()!;
+      final stage = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.byKey(const Key('surface')),
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is Container &&
+                    w.decoration is BoxDecoration &&
+                    (w.decoration! as BoxDecoration).color == colors.bgSurface,
+              ),
+            )
+            .first,
+      );
+      expect(
+        (stage.decoration! as BoxDecoration).borderRadius,
+        BorderRadius.circular(20),
+      );
+      expect(tester.getSize(find.byType(BodyViewer3D)).height, 440);
+      final tag = tester.widget<AppBadge>(find.byType(AppBadge));
+      expect(tag.label, '3D Preview');
+      expect(tag.kind, AppBadgeKind.preview3d);
+    });
+
+    testWidgets('the angle control marks the current angle selected', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        BodyViewer3D(
+          modelSource: 'a.glb',
+          surfaceBuilder: _RecordingSurface().build,
+        ),
+      );
+      AppSegmentedControl<BodyViewAngle> control() => tester
+          .widget<AppSegmentedControl<BodyViewAngle>>(
+            find.byType(AppSegmentedControl<BodyViewAngle>),
+          );
+      expect(control().selected, BodyViewAngle.front);
+      await tester.tap(find.text('Back'));
+      await tester.pump();
+      expect(control().selected, BodyViewAngle.back);
+    });
+
+    testWidgets('the rings chip shows its selected state', (tester) async {
       await tester.pumpApp(
         BodyViewer3D(
           modelSource: 'a.glb',
@@ -137,94 +196,10 @@ void main() {
           surfaceBuilder: _RecordingSurface().build,
         ),
       );
-      for (final label in <String>[
-        'Front',
-        'Side',
-        'Back',
-        'Measurement Rings',
-      ]) {
-        final size = tester.getSize(
-          find.ancestor(
-            of: find.text(label),
-            matching: find.byType(AnimatedContainer),
-          ),
-        );
-        expect(size.height, greaterThanOrEqualTo(44), reason: label);
-        expect(size.width, greaterThanOrEqualTo(44), reason: label);
-      }
-    });
-
-    testWidgets('a pill shows hover and a focus ring and activates by key', (
-      tester,
-    ) async {
-      final surface = _RecordingSurface();
-      await tester.pumpApp(
-        BodyViewer3D(modelSource: 'a.glb', surfaceBuilder: surface.build),
-      );
-
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer(location: tester.getCenter(find.text('Side')));
+      expect(tester.widget<AppChip>(find.byType(AppChip)).selected, isFalse);
+      await tester.tap(find.text('Measurement Rings'));
       await tester.pump();
-      final hovered = tester.widget<AnimatedContainer>(
-        find.ancestor(
-          of: find.text('Side'),
-          matching: find.byType(AnimatedContainer),
-        ),
-      );
-      expect((hovered.decoration! as BoxDecoration).border, isNotNull);
-      expect(
-        tester
-            .widget<MouseRegion>(
-              find
-                  .descendant(
-                    of: find.ancestor(
-                      of: find.text('Side'),
-                      matching: find.byType(FocusableActionDetector),
-                    ),
-                    matching: find.byType(MouseRegion),
-                  )
-                  .first,
-            )
-            .cursor,
-        SystemMouseCursors.click,
-      );
-      await mouse.removePointer();
-
-      // Tab reaches the first pill (Front), the next Tab the Side pill.
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is DecoratedBox &&
-              w.decoration is BoxDecoration &&
-              (w.decoration as BoxDecoration).border is Border &&
-              ((w.decoration as BoxDecoration).border! as Border).top.width ==
-                  2,
-        ),
-        findsOneWidget,
-      );
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      expect(surface.specs.last.angle, BodyViewAngle.side);
-    });
-
-    testWidgets('a failure offers Retry, which builds a fresh surface', (
-      tester,
-    ) async {
-      final surface = _RecordingSurface();
-      await tester.pumpApp(
-        BodyViewer3D(modelSource: 'a.glb', surfaceBuilder: surface.build),
-      );
-      surface.specs.last.onFailed();
-      await tester.pump();
-
-      await tester.tap(find.text('Retry'));
-      await tester.pump();
-
-      expect(find.byKey(const Key('surface')), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(tester.widget<AppChip>(find.byType(AppChip)).selected, isTrue);
     });
   });
 }

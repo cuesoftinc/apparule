@@ -8,19 +8,23 @@ enum AppFit { fits, tight }
 
 /// AppFitReadout — the Figma `Fit Read-out` set (16:110): how a look fits
 /// the vault measurements. A status dot, a coloured [title] and a [detail]
-/// caption on a hairline surface card. It is also the Fit Badge on the feed
-/// and the Welcome hero read-out.
+/// caption on a hairline surface card. It is also the Fit Badge on the feed,
+/// the Welcome hero read-out and the callouts on the try-on stage. [wrap]
+/// is the measurements Confidence block: it fills the width and the detail
+/// wraps instead of ending in an ellipsis.
 class AppFitReadout extends StatelessWidget {
   const AppFitReadout({
     required this.title,
     required this.detail,
     this.fit = AppFit.fits,
+    this.wrap = false,
     super.key,
   });
 
   final String title;
   final String detail;
   final AppFit fit;
+  final bool wrap;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +48,7 @@ class AppFitReadout extends StatelessWidget {
           AppSpaceTokens.s10,
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: wrap ? MainAxisSize.max : MainAxisSize.min,
           children: <Widget>[
             Container(
               width: 28,
@@ -61,6 +65,7 @@ class AppFitReadout extends StatelessWidget {
             ),
             const SizedBox(width: AppSpaceTokens.s10),
             Flexible(
+              fit: wrap ? FlexFit.tight : FlexFit.loose,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,8 +81,8 @@ class AppFitReadout extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     detail,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: wrap ? null : 1,
+                    overflow: wrap ? null : TextOverflow.ellipsis,
                     style: typography.caption.copyWith(
                       color: colors.textSecondary,
                     ),

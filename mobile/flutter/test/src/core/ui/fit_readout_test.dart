@@ -56,5 +56,28 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('wrap fills the width and lets the detail wrap', (
+      tester,
+    ) async {
+      const detail =
+          'Most fields are within 0.6 in. Check the sleeve with a tape.';
+      await pumpComponent(
+        tester,
+        const SizedBox(
+          width: 353,
+          child: AppFitReadout(
+            title: 'High Confidence',
+            detail: detail,
+            wrap: true,
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byType(AppFitReadout)).width, 353);
+      final text = tester.widget<Text>(find.text(detail));
+      expect(text.maxLines, isNull);
+      expect(text.overflow, isNull);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
