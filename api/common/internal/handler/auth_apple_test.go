@@ -387,6 +387,20 @@ func TestEmailCodeVerifyIsMeteredPerSourceAndOverall(t *testing.T) {
 			t.Fatalf("a right code from another source = %d: a flood from one source stopped it", rec.Code)
 		}
 	})
+	t.Run("a decoy mailed to the person is not a wrong code of theirs", func(t *testing.T) {
+		svc := &fakeAuthService{verifyErr: auth.ErrEmailCodeForeign}
+		h := testAuthHandler(svc)
+		h.cfg.Auth.EmailVerifyGlobalHour = 50
+		for i := 0; i < 6; i++ { // twice the source's three wrong codes
+			if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4000"); rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "code_invalid") {
+				t.Fatalf("decoy %d = %d: %s", i, rec.Code, rec.Body)
+			}
+		}
+		svc.verifyErr = nil
+		if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4000"); rec.Code != http.StatusOK {
+			t.Fatalf("a right code after decoys = %d: the source was counted for them", rec.Code)
+		}
+	})
 	t.Run("a disabled account's right code is not a wrong code", func(t *testing.T) {
 		svc := &fakeAuthService{verifyErr: auth.ErrAccountDisabled}
 		h := testAuthHandler(svc)

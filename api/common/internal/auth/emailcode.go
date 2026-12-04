@@ -16,6 +16,12 @@ import (
 // expired, used, or out of attempts. The cause is never told to the caller.
 var ErrEmailCodeInvalid = errors.New("email code invalid")
 
+// ErrEmailCodeForeign is an ErrEmailCodeInvalid for a code that is live for
+// the address but was asked with another client's binding: a code mailed to the
+// person by someone else. It is answered like any wrong code and costs the
+// caller nothing, so mailing a person decoy codes never uses up their own tries.
+var ErrEmailCodeForeign = fmt.Errorf("%w: code asked with another binding", ErrEmailCodeInvalid)
+
 // NewEmailCode is a uniformly random 6-digit code.
 func NewEmailCode() (string, error) {
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))

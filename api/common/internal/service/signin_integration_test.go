@@ -1490,6 +1490,56 @@ func TestEmailCodeOtherBindingsGuessesNeverCostTheOwnersTries(t *testing.T) {
 	}
 }
 
+// Mailing a person decoy codes never uses up their own tries: a code that is
+// live for the address but was asked with another binding is answered as wrong
+// and counted against nothing, however often the person types it, and their own
+// code still redeems.
+func TestEmailCodeADecoyCodeNeverCostsTheOwnersTries(t *testing.T) {
+	e := signinSetup(t)
+	const addr = "decoy@example.com"
+	if err := e.request(addr, bind("attacker"), "src-a"); err != nil {
+		t.Fatal(err)
+	}
+	decoy := e.mail.lastCode(t)
+	e.clock.advance(time.Minute)
+	e.requestCode(t, addr)
+	own := e.mail.lastCode(t)
+	if decoy == own {
+		t.Skip("the two codes drew the same digits")
+	}
+	for i := 0; i < 30; i++ { // past the per-code cap (5) and the daily figure (20)
+		if _, err := e.verify(addr, decoy, owner); !errors.Is(err, auth.ErrEmailCodeForeign) || !errors.Is(err, auth.ErrEmailCodeInvalid) {
+			t.Fatalf("decoy %d err = %v, want a foreign code answered as invalid", i, err)
+		}
+	}
+	for _, n := range e.attempts(t, addr) {
+		if n != 0 {
+			t.Fatalf("attempts after decoys = %v, want all 0", e.attempts(t, addr))
+		}
+	}
+	if _, err := e.verify(addr, own, owner); err != nil {
+		t.Fatalf("the owner's own code after 30 decoys: %v", err)
+	}
+}
+
+// The decoy is told apart only by being live for the address: a wrong code that
+// is nobody's still counts, and the attacker's own binding gets no free guess
+// from a code it did not ask for.
+func TestEmailCodeAWrongCodeThatIsNobodysStillCounts(t *testing.T) {
+	e := signinSetup(t)
+	const addr = "decoy2@example.com"
+	e.requestCode(t, addr)
+	own := e.mail.lastCode(t)
+	for i := 0; i < 2; i++ {
+		if _, err := e.verify(addr, wrongCode(own), owner); errors.Is(err, auth.ErrEmailCodeForeign) || !errors.Is(err, auth.ErrEmailCodeInvalid) {
+			t.Fatalf("wrong code err = %v", err)
+		}
+	}
+	if got := e.attempts(t, addr); len(got) != 1 || got[0] != 2 {
+		t.Fatalf("attempts = %v, want [2]", got)
+	}
+}
+
 // The daily failure count is the sum of every code's wrong guesses over one
 // binding's codes, so many codes each taking a few guesses reach the limit
 // together although none of them is near its own per-code cap.
