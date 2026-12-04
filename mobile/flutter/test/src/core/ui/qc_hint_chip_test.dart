@@ -27,6 +27,13 @@ void main() {
       );
     });
 
+    test('only the estimator refusal is about both photos', () {
+      expect(
+        QcFailCode.values.where((code) => code.failsBothPoses),
+        <QcFailCode>[QcFailCode.notMeasurable],
+      );
+    });
+
     test('wire codes round-trip through fromWireName', () {
       expect(
         QcFailCode.fromWireName('not_frontal'),

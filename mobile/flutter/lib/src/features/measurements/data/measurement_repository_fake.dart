@@ -206,6 +206,11 @@ class MeasurementRepositoryFake
     if (firstQcFailure(sideMetrics, pose: CapturePose.side) case final code?) {
       throw CaptureQcException(code, pose: CapturePose.side);
     }
+    // Both frames passed QC; the estimator's own envelope can still refuse
+    // the pair (arms outside the trained range) — one code for both photos.
+    if (estimatorRefusal(metrics) case final code?) {
+      throw CaptureQcException(code, pose: CapturePose.front);
+    }
 
     // A-10b: a scan maps the customer's FULL template (web mock parity —
     // deterministic reference cm at 168, scaled by the entered height;

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/ui/countdown_ring.dart';
+import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
@@ -264,14 +265,22 @@ class CaptureViewModel extends _$CaptureViewModel {
 
   /// QC-fail "Retake": re-enters the FAILING pose's camera only — the
   /// pose counter never advances on retry, and the other pose's accepted
-  /// frame is kept (flows/vault.md §1).
+  /// frame is kept (flows/vault.md §1). A refusal about both photos
+  /// together (`not_measurable`) keeps neither: both poses are retaken,
+  /// from Pose 1.
   void retakeFailedPose() {
-    final pose = state.qcFailPose ?? CapturePose.front;
+    final both = switch (state.qcFailCode) {
+      final wire? => QcFailCode.fromWireName(wire)?.failsBothPoses ?? false,
+      null => false,
+    };
+    final pose = both
+        ? CapturePose.front
+        : state.qcFailPose ?? CapturePose.front;
     state = state.copyWith(
       step: CaptureStep.camera,
       pose: pose,
-      frontPhoto: pose == CapturePose.front ? null : state.frontPhoto,
-      sidePhoto: pose == CapturePose.side ? null : state.sidePhoto,
+      frontPhoto: both || pose == CapturePose.front ? null : state.frontPhoto,
+      sidePhoto: both || pose == CapturePose.side ? null : state.sidePhoto,
       qcFailCode: null,
       qcFailPose: null,
     );

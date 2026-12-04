@@ -196,6 +196,7 @@ void main() {
       'qc_camera_tilt': 'camera_tilt',
       'qc_arms_position': 'arms_position',
       'qc_too_far': 'too_far',
+      'qc_not_measurable': 'not_measurable',
     };
 
     for (final MapEntry(key: scenario, value: code) in frontCodes.entries) {
@@ -330,10 +331,13 @@ void main() {
       }
       // The chip knows 13 codes: the 11 front-era codes, not_side_profile
       // (M-10) and not_measurable (the estimator's refusal). The catalog
-      // reaches every one but not_measurable, which no sample can trigger.
+      // reaches every one.
       expect(QcFailCode.values, hasLength(13));
-      expect(wires, isNot(contains(QcFailCode.notMeasurable.wireName)));
-      expect(wires, hasLength(QcFailCode.values.length - 1));
+      expect(wires, hasLength(QcFailCode.values.length));
+      expect(
+        wires,
+        QcFailCode.values.map((code) => code.wireName).toSet(),
+      );
       // And every catalog scenario belongs to a pose group the dev
       // selector lists.
       expect(

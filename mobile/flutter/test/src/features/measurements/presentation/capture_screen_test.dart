@@ -366,6 +366,35 @@ void main() {
       expect(find.byType(CaptureResults), findsOneWidget);
     });
 
+    testWidgets('a not_measurable refusal shows one chip and retake re-enters '
+        'Pose 1 — both photos are shot again', (tester) async {
+      final camera = CameraServiceFake(frontSampleId: 'qc_not_measurable');
+      await bootToCapture(tester, camera: camera);
+      await shootPose(tester);
+      await shootPose(tester);
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump();
+
+      expect(find.byType(QCHintChip), findsOneWidget);
+      expect(find.text(QcFailCode.notMeasurable.guidance), findsWidgets);
+
+      // Fix the front scenario, then retake: the refusal was about both
+      // photos, so the flow restarts at Pose 1 and asks for Pose 2 again.
+      camera.frontSampleId = 'pass_frontal';
+      await tester.tap(find.text('Retake'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Pose 1 of 2'), findsOneWidget);
+
+      await shootPose(tester);
+      expect(find.text('Pose 2 of 2'), findsOneWidget);
+      await shootPose(tester);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump();
+      expect(find.byType(CaptureResults), findsOneWidget);
+    });
+
     testWidgets('the side arms_position failure carries the POSE-CONTEXTUAL '
         'relaxed-arms copy', (tester) async {
       await bootToCapture(

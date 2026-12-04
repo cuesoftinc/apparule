@@ -73,6 +73,10 @@ enum QcFailCode {
 
   final IconData icon;
 
+  /// The code is about the two photos together (the estimator's refusal),
+  /// so the retake is both poses, not the one the envelope names.
+  bool get failsBothPoses => this == QcFailCode.notMeasurable;
+
   /// The side-pose `arms_position` copy (flows/vault.md QC-failures row:
   /// the arms rule inverts on the side pose — relaxed, not slightly out).
   static const String _armsRelaxedGuidance =
