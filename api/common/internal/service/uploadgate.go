@@ -279,3 +279,27 @@ func (s *Services) actOnUpload(ctx context.Context, p *Principal, reportID, acti
 	}
 	return s.reportOut(ctx, out), nil
 }
+
+// checkUploadsNotPaused refuses a new upload while the account's refusals have
+// paused its uploads: RefusalsPerHour refusals within an hour pause them for
+// RefusalPause (flows/upload-gate.md section 9). It runs when a ticket is asked
+// for, so a paused account gets no ticket and nothing reaches the gate.
+func (s *Services) checkUploadsNotPaused(ctx context.Context, tx pgx.Tx, p *Principal) error {
+	limit := s.Config.Limits.RefusalsPerHour
+	if limit < 1 {
+		return nil
+	}
+	now := s.Now()
+	until, err := repository.RefusalPauseEnd(ctx, tx, p.AccountID, limit, time.Hour, s.Config.Limits.RefusalPause, now)
+	if err != nil || until == nil {
+		return err
+	}
+	wait := until.Sub(now)
+	minutes := int((wait + time.Minute - 1) / time.Minute)
+	unit := "minutes"
+	if minutes == 1 {
+		unit = "minute"
+	}
+	return &Error{Status: http.StatusTooManyRequests, Code: "uploads_paused", RetryAfter: wait,
+		Message: fmt.Sprintf("Several of your uploads were turned away, so uploads are paused for now. Try again in %d %s.", minutes, unit)}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -222,4 +223,27 @@ func ExpireAppeals(ctx context.Context, tx pgx.Tx) ([]string, error) {
 		}
 	}
 	return keys, nil
+}
+
+// RefusalPauseEnd is when an account's uploads resume after too many refusals,
+// nil when they are not paused. A burst is `limit` refusals within `window`;
+// the pause runs `pause` from the latest refusal that completed one. A refusal
+// the person's appeal overturned does not count.
+func RefusalPauseEnd(ctx context.Context, tx pgx.Tx, accountID string, limit int, window, pause time.Duration, now time.Time) (*time.Time, error) {
+	var last *time.Time
+	err := tx.QueryRow(ctx, fmt.Sprintf(`SELECT max(decided_at) FROM (
+			SELECT decided_at, count(*) OVER (ORDER BY decided_at RANGE BETWEEN INTERVAL '%d seconds' PRECEDING AND CURRENT ROW) AS burst
+			FROM upload_moderation
+			WHERE account_id = $1 AND outcome <> 'allowed' AND appeal_status IS DISTINCT FROM 'approved'
+				AND decided_at > $2::timestamptz - make_interval(secs => $3)
+		) refusals WHERE burst >= $4`, int(window/time.Second)),
+		accountID, now, (window + pause).Seconds(), limit).Scan(&last)
+	if err != nil || last == nil {
+		return nil, err
+	}
+	until := last.Add(pause)
+	if !until.After(now) {
+		return nil, nil
+	}
+	return &until, nil
 }

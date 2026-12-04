@@ -576,6 +576,9 @@ func (s *Services) startBatch(ctx context.Context, p *Principal, kind string, re
 	}
 	var out *model.MediaBatch
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		if err := s.checkUploadsNotPaused(ctx, tx, p); err != nil {
+			return err
+		}
 		if err := s.checkQuota(ctx, tx, p); err != nil {
 			return err
 		}

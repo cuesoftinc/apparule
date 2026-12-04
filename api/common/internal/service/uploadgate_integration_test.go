@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -391,4 +393,121 @@ func TestExpiredAppealsAreClosedAndTheirCopiesReleased(t *testing.T) {
 	if n := scalar[int](t, e, `SELECT count(*) FROM upload_moderation WHERE appeal_images IS NOT NULL`); n != 1 {
 		t.Errorf("held image lists left = %d, want only the open appeal's", n)
 	}
+}
+
+// refuseAt delivers a refusal for the designer's batch that the gate decided at `at`.
+func refuseAt(t *testing.T, e *env, p *service.Principal, batch *model.MediaBatch, outcome string, at time.Time) string {
+	t.Helper()
+	id := uuid.NewString()
+	ev := decidedEvent(p.AccountID, claimsOf(t, batch.Upload.Ticket).JTI, batch.ID, outcome, id, nil)
+	ev["decided_at"] = at.UTC().Format(time.RFC3339Nano)
+	e.deliver(t, kafka.EventModerationDecided, ev, e.s.OnModerationDecided)
+	return id
+}
+
+func newDesigner(t *testing.T, e *env) (*service.Principal, *model.MediaBatch) {
+	t.Helper()
+	ctx := context.Background()
+	designer := e.signIn(t, "uid-"+uuid.NewString(), "d"+uuid.NewString()[:8]+"@example.com")
+	if _, err := e.s.EnableDesigner(ctx, designer, "Ada Designs", "Bespoke · Lagos"); err != nil {
+		t.Fatal(err)
+	}
+	designer = e.refresh(t, designer)
+	batch, err := e.s.StartPostMedia(ctx, designer, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return designer, batch
+}
+
+func wantPaused(t *testing.T, e *env, p *service.Principal, wantMinutes string) {
+	t.Helper()
+	_, err := e.s.StartPostMedia(context.Background(), p, 1)
+	var apiErr *service.Error
+	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusTooManyRequests || apiErr.Code != "uploads_paused" {
+		t.Fatalf("StartPostMedia = %v, want 429 uploads_paused", err)
+	}
+	if apiErr.RetryAfter <= 0 || apiErr.RetryAfter > time.Hour {
+		t.Errorf("RetryAfter = %v, want within the hour", apiErr.RetryAfter)
+	}
+	if !strings.Contains(apiErr.Message, "paused") || !strings.Contains(apiErr.Message, wantMinutes) {
+		t.Errorf("message %q, want a plain sentence naming %s", apiErr.Message, wantMinutes)
+	}
+}
+
+func wantAllowed(t *testing.T, e *env, p *service.Principal) {
+	t.Helper()
+	if _, err := e.s.StartPostMedia(context.Background(), p, 1); err != nil {
+		t.Fatalf("StartPostMedia = %v, want a ticket", err)
+	}
+}
+
+func TestFiveRefusalsInAnHourPauseUploadsForAnHour(t *testing.T) {
+	e := setup(t)
+	base := time.Now()
+	e.s.Now = func() time.Time { return base }
+
+	// Four refusals are not enough; the fifth pauses uploads for an hour from it.
+	designer, batch := newDesigner(t, e)
+	for i := 0; i < 4; i++ {
+		refuseAt(t, e, designer, batch, "refused_not_fashion", base.Add(-time.Duration(50-i)*time.Minute))
+	}
+	wantAllowed(t, e, designer)
+	refuseAt(t, e, designer, batch, "refused_unsafe", base.Add(-10*time.Minute))
+	wantPaused(t, e, designer, "50 minutes")
+
+	// The pause ends an hour after the fifth refusal and the account is not paused again by the same ones.
+	e.s.Now = func() time.Time { return base.Add(51 * time.Minute) }
+	wantAllowed(t, e, designer)
+	e.s.Now = func() time.Time { return base.Add(5 * time.Hour) }
+	wantAllowed(t, e, designer)
+	e.s.Now = func() time.Time { return base }
+
+	// It is per account: someone else is not paused by these refusals.
+	other, _ := newDesigner(t, e)
+	wantAllowed(t, e, other)
+
+	// Five refusals spread over more than an hour never reach the limit.
+	slow, slowBatch := newDesigner(t, e)
+	for i := 0; i < 5; i++ {
+		refuseAt(t, e, slow, slowBatch, "refused_not_fashion", base.Add(-time.Duration(i)*20*time.Minute))
+	}
+	wantAllowed(t, e, slow)
+
+	// Allowed decisions never count.
+	good, goodBatch := newDesigner(t, e)
+	for i := 0; i < 8; i++ {
+		refuseAt(t, e, good, goodBatch, "allowed", base.Add(-time.Duration(i)*time.Minute))
+	}
+	wantAllowed(t, e, good)
+}
+
+func TestAnApprovedAppealDoesNotCountTowardThePause(t *testing.T) {
+	e := setup(t)
+	base := time.Now()
+	e.s.Now = func() time.Time { return base }
+	designer, batch := newDesigner(t, e)
+	ids := make([]string, 5)
+	for i := range ids {
+		id := uuid.NewString()
+		review := "apparule/test/review/post_media/" + batch.ID + "/" + id + "/0.jpg"
+		e.store.objects[review] = []byte("held-image")
+		ev := decidedEvent(designer.AccountID, claimsOf(t, batch.Upload.Ticket).JTI, batch.ID, "refused_unsure", id,
+			appealOf(review, uuid.NewString(), base.Add(time.Hour)))
+		ev["decided_at"] = base.Add(-time.Duration(30-i) * time.Minute).UTC().Format(time.RFC3339Nano)
+		e.deliver(t, kafka.EventModerationDecided, ev, e.s.OnModerationDecided)
+		ids[i] = id
+	}
+	wantPaused(t, e, designer, "minutes")
+	setAppeal := func(status string) {
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `UPDATE upload_moderation SET appeal_status = $2 WHERE decision_id = $1`, ids[0], status)
+			return err
+		})
+	}
+	setAppeal("approved")
+	wantAllowed(t, e, designer)
+	// A dismissed appeal still counts.
+	setAppeal("dismissed")
+	wantPaused(t, e, designer, "minutes")
 }
