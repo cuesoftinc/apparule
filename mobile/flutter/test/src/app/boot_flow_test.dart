@@ -22,8 +22,8 @@ import '../../helpers/in_memory_persistence.dart';
 void main() {
   group('cold start', () {
     testWidgets(
-      'a first-ever launch restores nothing and lands on C1 — with the '
-      'boot frame, never a tab-shell or C1 flash, while restoring',
+      'a launch past the onboarding restores nothing and lands on C1 — with '
+      'the boot frame, never a tab-shell or C1 flash, while restoring',
       (tester) async {
         final persistence = InMemoryPersistenceService();
         await pumpBootedApp(

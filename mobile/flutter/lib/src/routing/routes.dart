@@ -16,6 +16,7 @@ import 'package:apparule/src/features/measurements/presentation/create_chooser.d
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
+import 'package:apparule/src/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
@@ -180,6 +181,18 @@ class FirstActionRoute extends GoRouteData with $FirstActionRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const FirstActionScreen();
+}
+
+/// C36 — the first-run onboarding: five swipeable pages that explain the
+/// app. The router sends a signed-out first launch here and leaves the
+/// route open to everyone else, so it can be replayed.
+@TypedGoRoute<OnboardingRoute>(path: '/welcome')
+class OnboardingRoute extends GoRouteData with $OnboardingRoute {
+  const OnboardingRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const OnboardingScreen();
 }
 
 /// C6 — deep-linkable capture flow, full-screen outside the tab shell

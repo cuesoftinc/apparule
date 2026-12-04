@@ -107,9 +107,7 @@ List<Override> fakeRepositoryOverrides({
     // engagement truth stays repository-owned, storage just carries it).
     (ref) =>
         postRepository ??
-        PostRepositoryFake(
-          persistence: ref.watch(persistenceServiceProvider),
-        ),
+        PostRepositoryFake(persistence: ref.watch(persistenceServiceProvider)),
   ),
   measurementRepositoryProvider.overrideWith(
     (ref) => measurementRepository ?? MeasurementRepositoryFake(),

@@ -22,7 +22,10 @@ import 'in_memory_persistence.dart';
 /// Boots the full app (router included) over the fake set, optionally
 /// seeded — mirrors the entrypoints' composition. [preferences] mocks
 /// SharedPreferences (e.g. `{'capture_guide_seen': true}` for a user past
-/// the C6 guide's first completion); [persistenceService] swaps the
+/// the C6 guide's first completion). Every boot starts past the first-run
+/// onboarding (`onboarding_seen: true`) so signed-out suites land on C1;
+/// pass `'onboarding_seen': false` to start as a first-ever launch.
+/// [persistenceService] swaps the
 /// in-memory persistence (seed a session marker for a signed-in cold
 /// start, or reuse one instance across pumps to simulate a relaunch).
 /// [settle] false stops after the FIRST frame — the boot-flow suite
@@ -43,7 +46,10 @@ Future<void> pumpBootedApp(
   List<Override> overrides = const <Override>[],
   Map<String, Object> preferences = const <String, Object>{},
 }) async {
-  SharedPreferences.setMockInitialValues(preferences);
+  SharedPreferences.setMockInitialValues(<String, Object>{
+    'onboarding_seen': true,
+    ...preferences,
+  });
   await tester.pumpWidget(
     ProviderScope(
       overrides: <Override>[
