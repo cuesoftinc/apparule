@@ -60,10 +60,27 @@ class HomeFeedScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
-  FeedTab _tab = FeedTab.forYou;
+  late FeedTab _tab;
+
+  @override
+  void initState() {
+    super.initState();
+    final landing = ref.read(feedLandingTabProvider);
+    _tab = landing ?? FeedTab.forYou;
+    if (landing != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => ref.read(feedLandingTabProvider.notifier).clear(),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(feedLandingTabProvider, (_, tab) {
+      if (tab == null) return;
+      setState(() => _tab = tab);
+      ref.read(feedLandingTabProvider.notifier).clear();
+    });
     final l10n = context.l10n;
     final colors = Theme.of(context).extension<AppColors>()!;
 

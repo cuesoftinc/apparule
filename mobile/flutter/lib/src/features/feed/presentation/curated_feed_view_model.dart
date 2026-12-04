@@ -22,3 +22,17 @@ Future<List<Post>> curatedFeedViewModel(Ref ref, FeedTab tab) async {
       .explore(tag: tab == FeedTab.runways ? runwayTag : null, nearMe: true);
   return results.posts;
 }
+
+/// The tab the home feed should open on next: a publish asks for Following,
+/// where the author's new post leads; the feed consumes the request.
+@Riverpod(keepAlive: true)
+class FeedLandingTab extends _$FeedLandingTab {
+  @override
+  FeedTab? build() => null;
+
+  void request(FeedTab tab) {
+    state = tab;
+  }
+
+  void clear() => state = null;
+}

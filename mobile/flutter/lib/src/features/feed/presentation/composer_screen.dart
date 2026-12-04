@@ -3,14 +3,17 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_bar.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/composer_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -190,7 +193,8 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     }
     if (ok) {
       // The post leads the feed (web B5: publish → the feed) — land the
-      // author on it.
+      // author on the Following tab, where it leads.
+      ref.read(feedLandingTabProvider.notifier).request(FeedTab.following);
       const HomeRoute().go(context);
     }
   }
@@ -227,12 +231,14 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         !_posting &&
         _refusals.isEmpty;
 
-    OutlineInputBorder inputBorder() => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radii.card),
-      borderSide: BorderSide(color: colors.border),
-    );
+    OutlineInputBorder inputBorder(Color color, {double width = 1}) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radii.md),
+          borderSide: BorderSide(color: color, width: width),
+        );
 
     return Scaffold(
+      backgroundColor: colors.bgGround,
       appBar: AppTopBar(
         kind: AppTopBarKind.sub,
         title: l10n.composerTitle,
@@ -246,25 +252,27 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         },
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s24,
+        ),
         children: <Widget>[
           Text(
             l10n.composerPhotosLabel(_media.length),
-            style: typography.body14.copyWith(
-              fontWeight: FontWeight.w600,
-              color: colors.text2,
-            ),
+            style: typography.label.copyWith(color: colors.textSecondary),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpaceTokens.s8),
           if (_media.isEmpty) ...<Widget>[
             _AddZone(
               label: l10n.composerAddPhotos,
               onTap: _posting ? null : _addPhotos,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpaceTokens.s12),
             Text(
               l10n.composerLimitsHelper,
-              style: typography.caption13.copyWith(color: colors.text2),
+              style: typography.caption.copyWith(color: colors.textSecondary),
             ),
           ] else
             LayoutBuilder(
@@ -275,7 +283,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
                     .floorToDouble();
                 return Wrap(
                   spacing: _tileGap,
-                  runSpacing: 8,
+                  runSpacing: AppSpaceTokens.s8,
                   children: <Widget>[
                     for (final (index, item) in _media.indexed)
                       _MediaTile(
@@ -310,47 +318,46 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
           for (final (index, item) in _media.indexed)
             if (_refusals[item] case final refused?)
               Padding(
-                padding: const EdgeInsets.only(top: 12),
+                padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
                 child: _RefusalCard(
                   position: index + 1,
                   refused: refused,
                   onAskForReview: () => unawaited(_askForReview(item)),
                 ),
               ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpaceTokens.s24),
           Text(
             l10n.composerCaptionLabel,
-            style: typography.body14.copyWith(
-              fontWeight: FontWeight.w600,
-              color: colors.text,
-            ),
+            style: typography.label.copyWith(color: colors.textPrimary),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpaceTokens.s8),
           TextField(
             controller: _caption,
             readOnly: _posting,
             minLines: 2,
             maxLines: 5,
             maxLength: 500,
-            style: typography.body14.copyWith(color: colors.text),
+            style: typography.body.copyWith(color: colors.textPrimary),
+            cursorColor: colors.accentDefault,
             decoration: InputDecoration(
               hintText: l10n.composerCaptionHint,
-              hintStyle: typography.body14.copyWith(color: colors.text2),
+              hintStyle: typography.body.copyWith(color: colors.textSecondary),
               isDense: true,
               filled: true,
-              fillColor: colors.bgElev,
+              fillColor: colors.bgSurface,
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
+                horizontal: AppSpaceTokens.s12,
+                vertical: AppSpaceTokens.s12,
               ),
-              border: inputBorder(),
-              enabledBorder: inputBorder(),
+              border: inputBorder(colors.lineStrong),
+              enabledBorder: inputBorder(colors.lineStrong),
+              focusedBorder: inputBorder(colors.accentDefault, width: 2),
               // The DS textarea's 0/500 counter is cropped out of the
               // C15 frames — the limit holds, the counter stays hidden.
               counterText: '',
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpaceTokens.s24),
           _SnapshotToggleCard(
             title: l10n.composerSnapshotTitle,
             helper: l10n.composerSnapshotHelper,
@@ -364,7 +371,12 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         ],
       ),
       bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        minimum: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s8,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s16,
+        ),
         child: Button(
           label: l10n.composerPost,
           loading: _posting,
@@ -376,19 +388,21 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   }
 }
 
-/// The canvas gutter between tiles (390 frame: 110px tiles at 16px
-/// margins).
-const double _tileGap = 14;
+/// The gutter between tiles (390 frame: 110px tiles at 16px margins).
+const double _tileGap = AppSpaceTokens.s14;
 
-/// The empty-state dashed add-zone (canvas 551:2877): full-width, 120
-/// tall, centered plus + label.
+/// The remove dot / uploading strip scrim: an over-media surface, so it
+/// stays dark ink in both themes (tokens would invert it off the photo).
+const Color _onMediaScrim = Color(0xCC111111);
+
+/// The empty-state dashed add-zone: full width, 120 tall, centred plus and
+/// label, with the pressed, hover and focus states of every control.
 class _AddZone extends StatelessWidget {
   const _AddZone({required this.label, required this.onTap});
 
   final String label;
 
-  /// Null while the publish is in flight — painted the same, taps
-  /// ignored (the null-handler prop contract).
+  /// Null while the publish is in flight: painted the same, taps ignored.
   final VoidCallback? onTap;
 
   @override
@@ -398,45 +412,52 @@ class _AddZone extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
-    return Semantics(
-      container: true,
+    return AppPressable(
+      onPressed: onTap,
+      semanticLabel: label,
       excludeSemantics: true,
-      button: true,
-      enabled: onTap != null,
-      label: label,
-      child: GestureDetector(
-        onTap: onTap,
-        child: CustomPaint(
-          painter: _DashedBorderPainter(
-            color: colors.border,
-            radius: radii.card,
-          ),
-          child: SizedBox(
-            height: 120,
-            width: double.infinity,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Icon(LucideIcons.plus, size: 24, color: colors.text),
-                const SizedBox(height: 14),
-                Text(
-                  label,
-                  style: typography.body14.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colors.text,
+      builder: (context, state) => Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          CustomPaint(
+            painter: _DashedBorderPainter(
+              color: colors.lineStrong,
+              radius: radii.md,
+            ),
+            child: SizedBox(
+              height: 120,
+              width: double.infinity,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Icon(
+                    LucideIcons.plus,
+                    size: 24,
+                    color: colors.textPrimary,
                   ),
-                ),
-              ],
+                  const SizedBox(height: AppSpaceTokens.s14),
+                  Text(
+                    label,
+                    style: typography.label.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
+          ...appControlOverlays(
+            context,
+            state,
+            radius: BorderRadius.circular(radii.md),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// The grid's dashed add-tile (canvas 551:4232): tile-sized, centered
-/// plus.
+/// The grid's dashed add-tile: tile-sized, centred plus.
 class _AddTile extends StatelessWidget {
   const _AddTile({
     required this.size,
@@ -447,7 +468,7 @@ class _AddTile extends StatelessWidget {
   final double size;
   final String label;
 
-  /// Null while the publish is in flight (null-handler prop contract).
+  /// Null while the publish is in flight.
   final VoidCallback? onTap;
 
   @override
@@ -456,33 +477,41 @@ class _AddTile extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
 
-    return Semantics(
-      container: true,
+    return AppPressable(
+      onPressed: onTap,
+      semanticLabel: label,
       excludeSemantics: true,
-      button: true,
-      enabled: onTap != null,
-      label: label,
-      child: GestureDetector(
-        onTap: onTap,
-        child: CustomPaint(
-          painter: _DashedBorderPainter(
-            color: colors.border,
-            radius: radii.card,
+      builder: (context, state) => Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          CustomPaint(
+            painter: _DashedBorderPainter(
+              color: colors.lineStrong,
+              radius: radii.md,
+            ),
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Icon(
+                LucideIcons.plus,
+                size: 24,
+                color: colors.textPrimary,
+              ),
+            ),
           ),
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: Icon(LucideIcons.plus, size: 24, color: colors.text),
+          ...appControlOverlays(
+            context,
+            state,
+            radius: BorderRadius.circular(radii.md),
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
-/// One picked-media tile (canvas 551:4163): the preview at radius 8
-/// under a top-right remove dot; the uploading state lays the
-/// "Uploading…" strip across the tile's foot (552:2).
+/// One picked-media tile: the preview under a top-right remove dot; the
+/// uploading and refused states lay a strip across the tile's foot.
 class _MediaTile extends StatelessWidget {
   const _MediaTile({
     required this.size,
@@ -495,13 +524,13 @@ class _MediaTile extends StatelessWidget {
   final double size;
   final ImageProvider<Object> image;
 
-  /// The strip along the tile's foot — "Uploading…" while the publish is
-  /// in flight, "Not accepted" on a photo the gate refused; null shows none.
+  /// "Uploading…" while the publish is in flight, "Not accepted" on a photo
+  /// the gate refused; null shows none.
   final String? stripLabel;
   final String removeLabel;
 
-  /// Null while the publish is in flight — the dot stays painted (frame
-  /// parity) but ignores taps (the null-handler prop contract).
+  /// Null while the publish is in flight: the dot stays painted but ignores
+  /// taps.
   final VoidCallback? onRemove;
 
   @override
@@ -510,77 +539,89 @@ class _MediaTile extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
+    final radius = BorderRadius.circular(radii.md);
 
     return SizedBox(
       width: size,
       height: size,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radii.card),
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.bgElev,
-                border: Border.all(color: colors.border),
-                borderRadius: BorderRadius.circular(radii.card),
-              ),
-              child: Image(image: image, fit: BoxFit.cover),
-            ),
-            if (stripLabel != null)
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: Container(
-                  height: 18,
-                  width: double.infinity,
-                  color: _onMediaScrim,
-                  alignment: Alignment.center,
-                  child: Text(
-                    stripLabel!,
-                    // Raw white over media — the documented on-media
-                    // token exception (design.md; capture chrome
-                    // precedent).
-                    style: typography.micro12.copyWith(
-                      color: const Color(0xFFFFFFFF),
-                    ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          ClipRRect(
+            borderRadius: radius,
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.bgRaised,
+                    border: Border.all(color: colors.lineHairline),
+                    borderRadius: radius,
                   ),
+                  child: Image(image: image, fit: BoxFit.cover),
                 ),
-              ),
-            Positioned(
-              top: 0,
-              right: 0,
-              child: Semantics(
-                container: true,
-                excludeSemantics: true,
-                button: true,
-                enabled: onRemove != null,
-                label: removeLabel,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onRemove,
-                  // 4px canvas inset padded out to a sane hit target.
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
+                if (stripLabel != null)
+                  Align(
+                    alignment: Alignment.bottomCenter,
                     child: Container(
-                      width: 20,
-                      height: 20,
-                      decoration: const BoxDecoration(
-                        color: _onMediaScrim,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        LucideIcons.x,
-                        size: 12,
-                        // On-media exception (see the strip above).
-                        color: Color(0xFFFFFFFF),
+                      height: 18,
+                      width: double.infinity,
+                      color: _onMediaScrim,
+                      alignment: Alignment.center,
+                      child: Text(
+                        stripLabel!,
+                        style: typography.caption.copyWith(
+                          color: colors.textOnMedia,
+                        ),
                       ),
                     ),
+                  ),
+              ],
+            ),
+          ),
+          Positioned(
+            top: 0,
+            right: 0,
+            child: AppPressable(
+              onPressed: onRemove,
+              semanticLabel: removeLabel,
+              excludeSemantics: true,
+              builder: (context, state) => Padding(
+                padding: const EdgeInsets.all(AppSpaceTokens.s4),
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: state.pressed
+                              ? colors.textPrimary
+                              : _onMediaScrim,
+                          shape: BoxShape.circle,
+                        ),
+                        child: SizedBox.expand(
+                          child: Icon(
+                            LucideIcons.x,
+                            size: 12,
+                            color: colors.textOnMedia,
+                          ),
+                        ),
+                      ),
+                      ...appControlOverlays(
+                        context,
+                        state,
+                        radius: BorderRadius.circular(radii.full),
+                        ringInset: 2,
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -615,22 +656,19 @@ class _RefusalCard extends StatelessWidget {
         children: <Widget>[
           Text(
             l10n.composerRefusedPhoto(position),
-            style: typography.body14.copyWith(
-              fontWeight: FontWeight.w600,
-              color: colors.text,
-            ),
+            style: typography.label.copyWith(color: colors.textPrimary),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpaceTokens.s4),
           Text(
             refused.refusal.message,
-            style: typography.caption13.copyWith(color: colors.error),
+            style: typography.caption.copyWith(color: colors.stateDanger),
           ),
           if (refused.refusal.canAskForReview &&
               refused.review != _Review.sent) ...<Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpaceTokens.s8),
             Button(
               label: l10n.composerAskForReview,
-              kind: ButtonKind.quiet,
+              kind: ButtonKind.ghost,
               size: ButtonSize.sm,
               loading: refused.review == _Review.asking,
               onPressed: refused.review == _Review.asking
@@ -639,17 +677,17 @@ class _RefusalCard extends StatelessWidget {
             ),
           ],
           if (refused.review == _Review.sent) ...<Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpaceTokens.s8),
             Text(
               l10n.composerReviewSent,
-              style: typography.caption13.copyWith(color: colors.text2),
+              style: typography.caption.copyWith(color: colors.textSecondary),
             ),
           ],
           if (refused.review == _Review.failed) ...<Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpaceTokens.s8),
             Text(
               l10n.composerReviewFailed,
-              style: typography.caption13.copyWith(color: colors.error),
+              style: typography.caption.copyWith(color: colors.stateDanger),
             ),
           ],
         ],
@@ -658,14 +696,8 @@ class _RefusalCard extends StatelessWidget {
   }
 }
 
-/// The remove dot / uploading strip scrim — an over-media surface, so it
-/// stays raw dark ink in both themes (the on-media exception; tokens
-/// would invert it off the photograph).
-const Color _onMediaScrim = Color(0xCC111111);
-
-/// The snapshot-attach card (canvas 551:4251; ChoiceCard language at
-/// radius 12): ruler glyph · title + helper · the DS Switch, ON by
-/// default.
+/// The snapshot-attach card: ruler glyph, title and helper, and the switch,
+/// ON by default. The whole card is the tap target.
 class _SnapshotToggleCard extends StatelessWidget {
   const _SnapshotToggleCard({
     required this.title,
@@ -678,64 +710,82 @@ class _SnapshotToggleCard extends StatelessWidget {
   final String helper;
   final bool value;
 
-  /// Null while the publish is in flight — the Switch renders its
-  /// disabled state and ignores taps (the null-handler prop contract).
+  /// Null while the publish is in flight: the switch renders its disabled
+  /// state and ignores taps.
   final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
+    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
+    final radius = BorderRadius.circular(radii.lg);
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.bgElev,
-        border: Border.all(color: colors.border),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return AppPressable(
+      onPressed: onChanged == null ? null : () => onChanged!(!value),
+      isButton: false,
+      builder: (context, state) => Stack(
+        clipBehavior: Clip.none,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(LucideIcons.ruler, size: 24, color: colors.text),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
+          Container(
+            padding: const EdgeInsets.all(AppSpaceTokens.s16),
+            decoration: BoxDecoration(
+              color: colors.bgSurface,
+              border: Border.all(color: colors.lineHairline),
+              borderRadius: radius,
+            ),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  title,
-                  style: typography.body14.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colors.text,
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpaceTokens.s2),
+                  child: Icon(
+                    LucideIcons.ruler,
+                    size: 24,
+                    color: colors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  helper,
-                  style: typography.caption13.copyWith(color: colors.text2),
+                const SizedBox(width: AppSpaceTokens.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        title,
+                        style: typography.label.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpaceTokens.s4),
+                      Text(
+                        helper,
+                        style: typography.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpaceTokens.s12),
+                Semantics(
+                  label: title,
+                  child: IgnorePointer(
+                    child: AppSwitch(value: value, onChanged: onChanged),
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Semantics(
-            label: title,
-            child: AppSwitch(value: value, onChanged: onChanged),
-          ),
+          ...appControlOverlays(context, state, radius: radius),
         ],
       ),
     );
   }
 }
 
-/// 1.5px dashed rounded-rect stroke (the canvas add affordances;
-/// Flutter's `Border` can't dash, so the painter walks the rrect path —
-/// the EmptyState dashed-ring precedent).
+/// 1.5px dashed rounded-rect stroke (Flutter's `Border` cannot dash, so the
+/// painter walks the rrect path).
 class _DashedBorderPainter extends CustomPainter {
   const _DashedBorderPainter({required this.color, required this.radius});
 
