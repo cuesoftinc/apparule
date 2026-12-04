@@ -240,27 +240,6 @@
       }
     }
   },
-  "vaultMeasuredDaysAgoLong": "Measured {days} days ago",
-  "@vaultMeasuredDaysAgoLong": {
-    "description": "C7 header title (canvas 173:698; MI-11 tooltip idiom).",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "vaultHeaderMeta": "{state} · {count} measurements",
-  "@vaultHeaderMeta": {
-    "description": "C7 header meta line — freshness state · measurement count (canvas 173:698).",
-    "placeholders": {
-      "state": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "vaultFreshnessFresh": "Up to Date",
   "vaultFreshnessAging": "Aging",
   "vaultFreshnessStale": "Stale",
@@ -269,16 +248,6 @@
   "@vaultRetakeSheetTitle": {
     "description": "The B4/C7 capture-options sheet the header Retake opens (canvas 173:698)."
   },
-  "vaultUpdatedAgo": "Updated {ago} ago",
-  "@vaultUpdatedAgo": {
-    "description": "MeasurementCard meta line (canvas 173:698 'Updated 12d ago').",
-    "placeholders": {
-      "ago": {
-        "type": "String"
-      }
-    }
-  },
-  "vaultUpdatedJustNow": "Updated just now",
   "vaultConsentNote": "Sessions are kept until you delete them. A snapshot is shared only when you send a request.",
   "@vaultConsentNote": {
     "description": "C7 consent + retention notice (canvas 173:698; data-model.md §4)."
@@ -309,10 +278,6 @@
   },
   "vaultLoadError": "The vault couldn't load — try again",
   "vaultRetry": "Retry",
-  "vaultMeasuredToday": "Measured today",
-  "@vaultMeasuredToday": {
-    "description": "C7 card meta line for a session saved under a day ago."
-  },
   "guideTitle": "How to measure",
   "@guideTitle": {
     "description": "C6 guide top-bar title — legacy salvage copy (§11)."
@@ -362,10 +327,6 @@
   "@guideStep5Body2": {
     "description": "GuidePage step=pose-side (canvas 540:9172, M-10) — the side pose teaches the arms-relaxed QC rule."
   },
-  "captureTitle": "Measure",
-  "@captureTitle": {
-    "description": "C6 top-bar title across the capture steps."
-  },
   "captureHeightTitle": "Your height",
   "captureHeightBody": "Height turns your photos’ pixels into real measurements — it’s collected once per capture and frozen into the session.",
   "@captureHeightBody": {
@@ -411,7 +372,6 @@
   "@captureResultsPrivacyNote": {
     "description": "C6 results footer (canvas 173:597) — the APP-005 privacy line under Save/Retake."
   },
-  "captureRetake": "Retake",
   "captureEnterManually": "Enter Manually Instead",
   "@captureEnterManually": {
     "description": "Manual-entry fallback CTA (flows/vault.md §1: for QC that never clears / camera denied)."

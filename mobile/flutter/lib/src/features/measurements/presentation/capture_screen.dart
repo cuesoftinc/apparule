@@ -185,23 +185,6 @@ String _feetInches(double cm) {
   return '${inches ~/ 12} ft ${inches % 12} in';
 }
 
-/// The Help action and, over the fake camera, the dev QC selector.
-Widget _headerTrailing(
-  BuildContext context, {
-  required VoidCallback onHelp,
-  Widget? devSelector,
-}) {
-  final help = AppHeaderAction(
-    label: context.l10n.captureHelp,
-    onPressed: onHelp,
-  );
-  if (devSelector == null) return help;
-  return Row(
-    mainAxisSize: MainAxisSize.min,
-    children: <Widget>[devSelector, help],
-  );
-}
-
 /// Viewfinder step (Figma `Capture · Front`, 27:291 and 37:439): inline
 /// header with Help, the step indicator, the camera card with the Capture
 /// Kit outline and guide pill, four numbered tips and the capture controls
@@ -224,7 +207,7 @@ class _CameraStep extends StatelessWidget {
   final VoidCallback onHelp;
 
   /// Header, step indicator, tips, controls and gaps around the camera card.
-  static const double _chrome = 332;
+  static const double _chrome = 304;
 
   @override
   Widget build(BuildContext context) {
@@ -249,10 +232,9 @@ class _CameraStep extends StatelessWidget {
                   title: l10n.captureHeaderTitle,
                   onBack: onBack,
                   backLabel: l10n.captureBack,
-                  trailing: _headerTrailing(
-                    context,
-                    onHelp: onHelp,
-                    devSelector: dev,
+                  trailing: AppHeaderAction(
+                    label: l10n.captureHelp,
+                    onPressed: onHelp,
                   ),
                 ),
                 Padding(
@@ -276,16 +258,30 @@ class _CameraStep extends StatelessWidget {
                   ),
                   child: SizedBox(
                     height: cardHeight,
-                    child: CaptureOverlay(
-                      card: true,
-                      pose: state.pose,
-                      guide: counting
-                          ? CaptureGuide.countdown
-                          : CaptureGuide.searching,
-                      countdown: state.countdown ?? CountdownCount.three,
-                      child: state.cameraReady
-                          ? camera.buildPreview(pose: state.pose)
-                          : null,
+                    // The dev QC selector sits on the card corner: the header's
+                    // iOS action slot is 80 px, too small for it and Help.
+                    child: Stack(
+                      children: <Widget>[
+                        Positioned.fill(
+                          child: CaptureOverlay(
+                            card: true,
+                            pose: state.pose,
+                            guide: counting
+                                ? CaptureGuide.countdown
+                                : CaptureGuide.searching,
+                            countdown: state.countdown ?? CountdownCount.three,
+                            child: state.cameraReady
+                                ? camera.buildPreview(pose: state.pose)
+                                : null,
+                          ),
+                        ),
+                        if (dev != null)
+                          Positioned(
+                            top: AppSpaceTokens.s4,
+                            right: AppSpaceTokens.s4,
+                            child: dev,
+                          ),
+                      ],
                     ),
                   ),
                 ),
