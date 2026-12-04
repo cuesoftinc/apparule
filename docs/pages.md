@@ -5,6 +5,10 @@
 > parts: **A** public home page, **B** web dashboard, **C** mobile app.
 > The social model (posts, likes, requests, payments) is the 2026-07-16
 > scope expansion **[Specified]**; entities in [data-model.md](data-model.md) §5.
+> **Part D** (2026-12-04, ruling C38) adds the rest of the social set: stories,
+> Reels, direct messages, live and events, ads and the ads manager, with every
+> screen's states. **[Specified, not built]**; entities in
+> [data-model.md](data-model.md) §7, endpoints in [api.md](api.md) §2.5 to §2.10.
 
 ## Part A — Public home page (apparule.cuesoft.io)
 
@@ -111,8 +115,7 @@ toggle, support (`clients.cuesoft.io`).
   upsell below).
 - Dropzone (≤10 media, reorder by drag; MI-4 preview) → details form
   (caption, style tags, base price or "quote on request", turnaround days,
-  fabric notes) → publish. Media limits **[Decided]**: images only in v1 (video
-  is a later decision), ≤10 items, ≤10 MB each, JPEG/PNG/WebP, client-resized
+  fabric notes) → publish. Media limits **[Decided]**: images in a post (a video is a Reel, Part D-3), ≤10 items, ≤10 MB each, JPEG/PNG/WebP, client-resized
   to ≤2048px long edge; alt text required (default "Outfit by {designer}").
 - Non-creator users see the creator-profile upsell here ("Become a designer").
 
@@ -204,7 +207,146 @@ changes, delivery confirm reminder (customer), new request (designer).
 | SOC-007 | Creator profiles (role toggle, earnings) | Must | B6, B7 |
 | SOC-008 | Notifications (in-app + push) | Should | C10 |
 | SOC-009 | Comments moderation, report/block | Should | trust & safety baseline for UGC **[Proposed — required before public launch]** |
-| SOC-010 | Full DMs beyond order threads | Later | —   |
+| SOC-010 | Full DMs beyond order threads | Must (Phase 8) | D-2 **[Specified 2026-12-04]** |
+| SOC-011 | Stories (24 hours, tray, viewer, creator) | Must (Phase 7) | D-1 |
+| SOC-012 | Short video (Reels): in the feed and a full-screen tab | Must (Phase 6) | D-3 |
+| SOC-013 | Live runway streams | Must (Phase 9) | D-4 |
+| SOC-014 | Events and fashion weeks | Must (Phase 9) | D-4 |
+| SOC-015 | In-feed ads: promoted posts and story ads, labelled Sponsored, capped | Must (Phase 10) | D-5 |
+| SOC-016 | Ads manager: self-serve budget, audience, dates, billing in any currency | Must (Phase 10) | D-5 |
+| SOC-017 | Trust and safety for the social set: reports, blocks, minors, ad review, DM abuse | Must, inside each phase | D-6, flows/trust-safety.md |
+
+## Part D, The social set (ruling C38, 2026-12-04) **[Specified, not built]**
+
+Apparule is primarily a social media app (C28, C38): the feed, stories, Reels, messages, live and events, and ads belong to one product on the phone first (D64).
+Defaults are in the handoff rulings D64 to D86; flows in [flows/ads.md](flows/ads.md) and [flows/trust-safety.md](flows/trust-safety.md).
+The code has none of these screens.
+
+**Frame naming** (Figma file A, iOS and Android, Light and Dark, `<Screen> · <State>` as the existing frames): the default frame has no suffix; the other states are
+`· Loading`, `· Empty`, `· Error`, `· No Access`, and any extra named variant listed under Contents. A state that does not exist for a screen is `n/a` with the reason.
+Loading mirrors the loaded layout in Skeleton (MI-19); Error says what failed in plain words with one Retry; No Access says why in plain words and offers the one way forward
+(a screen never shows a control that does nothing). Copy follows the existing sentence-case rules; chrome is Title Case.
+
+### D-0 Feed, tabs and the header
+
+Per D66: the Feed tabs row becomes **Following · For You · Reels · Runways**; the bottom Tab Bar stays five tabs (Feed, Discover, Try On, Orders, Profile) and is not redrawn. The header of Following and For You
+carries the **Inbox** icon (with an unread Count Badge) and the notifications bell as Icon Buttons. The existing `Feed` frame (the full-screen look video with the Action Rail, Fit Badge and Video Track) is the Reels player
+and is renamed `Reels` (D-3), not redrawn.
+
+| ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| FD1 | `Feed · Following` | Feed Tabs, header icons, **Story Tray**, Feed Post cards, Reel Cards, one Sponsored Feed Post after the third card (D77), Caught-up divider | cards and tray | Story Tray Loading + 2 Feed Post skeletons | "Follow designers to fill your feed" + Discover button | "Couldn't load your feed" + Retry (tray hides on its own error) | n/a: a signed-out user is sent to sign-in |
+| FD2 | `Feed · For You` | as FD1, ranked (api.md §2.3); extra variant `· Sponsored` shows the Sponsored card | cards and tray | as FD1 | "Nothing to show yet" + Discover button | as FD1 | n/a: as FD1 |
+
+### D-1 Stories (SOC-011)
+
+Rules D67: 24 hours, photo or video of at most 15 seconds, followers by default, text line and look tag, replies are direct messages, only the author sees viewers.
+
+| ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ST1 | `Story Viewer` | full-screen media, **Story Progress Bar** segments, Story Viewer Header (Story Ring S, name, time, ⋯, close), Look Tag Chip, **Story Reply Bar**; variants `· Video` (progress follows the clip), `· Reply` (keyboard up) | a photo story | Story Ring spinning (MI-8), media placeholder | n/a: a viewer with no items is never opened | "Couldn't load this story" + Retry | "This story isn't available" for expired, followers-only and blocked alike |
+| ST2 | `Story Viewer · Own` | as ST1 with "Seen by N" and Delete; opens ST3 | own story | as ST1 | n/a: an author with no story opens the creator | as ST1 | n/a: only the author reaches it |
+| ST3 | `Story Viewers` (sheet) | Viewer Row list (Avatar, name, time) | list | Skeleton rows | "No views yet" | "Couldn't load viewers" + Retry | n/a: the author only (others get 404, the sheet never opens) |
+| ST4 | `Story Creator · Capture` | camera, Shutter (Kind Photo: tap, Video: hold, ring counts to 15 s), Duration Chip, gallery pick, close | camera ready | camera starting | n/a: always has a camera view | "Camera isn't available" + Retry | "Allow camera and microphone" + Open Settings |
+| ST5 | `Story Creator · Edit` | preview, text overlay (80 characters), Look Tag picker, audience Segmented Control (Followers, Everyone for designers; minors see Followers only), Post button | edit | preview building | n/a | "Couldn't read this video" | n/a: the audience is limited, not blocked |
+| ST6 | `Story Creator · Posting` | Processing Card stages (Uploading, Checking), gate result card ("Not accepted" + Ask for Review, as flows/upload-gate.md §5), done toast | uploading | Checking | n/a | "Not accepted" + reason, or "Couldn't post" + Retry | "You've reached today's limit of 30 stories" |
+
+### D-2 Messages (SOC-010)
+
+Rules D71, D72: one-to-one and group (2 to 32), open to any account, Requests for strangers, order threads appear in the Inbox but stay in the order.
+
+| ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| DM1 | `Inbox` | header (title, New Message), Segmented Control **Primary · Requests (N)**, Conversation Row list (kinds Direct, Group, Order with the order chip), Search Field | list | Skeleton rows | "No messages yet" + New Message | "Couldn't load your inbox" + Retry | n/a: any signed-in account has an inbox |
+| DM2 | `Message Requests` | Conversation Row list of Requests with the "Keep payments in Apparule" tip | list | Skeleton rows | "No requests" | as DM1 | n/a |
+| DM3 | `Chat` | header (Avatar, name, ⋯), Message Bubbles (Text, Image, Shared Look, Story Reply, Deleted, System), Date Divider, Typing Indicator, **Chat Composer** (text, image, send); sheet `Message Actions` (Reply, Copy, Delete for everyone, Report) | conversation | Skeleton bubbles | "Say hello" with the other person's profile card | load error banner, or a failed bubble with Retry | composer replaced by "You can't message this account" or "You're no longer in this group" |
+| DM4 | `Chat · Request` | the recipient's view: Request Banner (Accept, Delete, Block, Report), one message, media and links held; variant `· Request Sent` (the sender's view: "Waiting for them to accept", composer off) | request | as DM3 | n/a | as DM3 | `· Request Sent` after the one message |
+| DM5 | `New Message` | Search Field, Recipient Chips, suggestions (people you follow), "Create a group" row | suggestions | searching | "No accounts match" | "Couldn't search" + Retry | n/a: accounts you cannot message are not listed |
+| DM6 | `New Group` | Recipient Chips, group name Input, Create button (disabled until two members) | form | creating | n/a: the form starts with no members and Create is disabled | "Couldn't create the group" or "A group can have 32 people" | "You can only add people you follow" (a minor's rule) |
+| DM7 | `Group Info` | Member Row list (role, remove for the owner), Add people, Mute Switch, Leave group, Report | members | Skeleton rows | n/a: a group always has members | "Couldn't load this group" + Retry | "You're no longer in this group" |
+
+### D-3 Reels (SOC-012)
+
+Rules D68: a Reel is a designer post of kind `reel`, 3 to 90 seconds, original audio, HLS, shown in the feed and in the full-screen tab.
+
+| ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RL1 | `Reels` | the existing Feed frame renamed: full-screen video, Feed Tabs (Reels selected), Action Rail (Liked, Saved, comments, share), Fit Badge, Look Info (designer, caption, price in its own currency, Made to Measure), Video Track and Progress, **Sound Toggle**, Request this look | playing | poster + spinner | "No Reels yet" + Discover | "Couldn't play this video" + Retry | n/a: Reels are public to signed-in accounts |
+| RL2 | `Reel Creator · Record` | camera, Shutter (Kind Video, ring to 90 s), Duration Chip, gallery pick | ready | camera starting | n/a | "Camera isn't available" + Retry | "Allow camera and microphone", or "Reels are for designer accounts" + Become a designer |
+| RL3 | `Reel Creator · Details` | **Trim Bar**, **Cover Picker**, caption, look and price fields as the post composer (C15), Post button | form | building preview | n/a | "Reels can be up to 90 seconds", "at least 3 seconds" | "Reels are for designer accounts" |
+| RL4 | `Reel Creator · Posting` | Processing Card stages: Uploading, Checking, Processing, Ready | uploading | Processing | n/a | "Not accepted" + Ask for Review, or "Couldn't process this video" + Try again | n/a |
+| RL5 | `Profile · Reels` | the profile's Reels tab: Reel Grid Tile grid with view counts | grid | Skeleton tiles | "No Reels yet" | "Couldn't load Reels" + Retry | n/a: profiles are public (a blocked account sees "This profile isn't available") |
+| RL6 | `Feed · Reel Card` (variant of Feed Post) | an inline autoplaying muted Reel in the list feed with Sound Toggle and the Sponsored variant | playing | poster | n/a | poster + "Tap to retry" | n/a |
+
+### D-4 Live and events (SOC-013, SOC-014)
+
+Rules D73, D74, D85: designer hosts of 18 and over, RTMPS from the app, low-latency HLS, frames checked while live; events free with RSVP and reminders, fashion weeks entered by staff.
+
+| ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| LV1 | `Runways` | the Runways tab: **Live Tile** strip (Live now), upcoming Event Cards, replays (Reel Grid Tile), Fashion Weeks entry | strip and lists | Skeleton tiles | "No live shows or events right now" + Fashion Weeks | "Couldn't load Runways" + Retry | n/a |
+| LV2 | `Live Viewer` | full-screen HLS, Live Badge, Viewer Count Chip, host Avatar + Follow, **Live Comment Row** list, **Live Composer**, Live Reaction hearts, ⋯ report, close; variant `· Ended` ("This live has ended" + Watch replay) | live | Stream Status Banner "Connecting" | "Be the first to say hi" | Stream Status Banner "Reconnecting" or "Couldn't play this stream" + Retry | "This stream isn't available" (blocked, cut) |
+| LV3 | `Go Live · Setup` | camera preview, title Input, Event Select, cover Photo Slot, "Go live" button | form | starting the channel | n/a | "Couldn't start the stream" or "You already have a live stream" | "Live is for designers aged 18 and over", or "Live hosting is paused until {date}" |
+| LV4 | `Go Live · Broadcast` | preview, Live Badge, Viewer Count Chip, comments, **Broadcast Control Bar** (end, flip, mute, slow mode, pin) | live | Stream Status Banner "Connecting" | "No comments yet" | Stream Status Banner "Reconnecting", "Your connection is weak" | n/a |
+| LV5 | `Go Live · Summary` | duration, peak and unique viewers, Publish as a replay, Done | summary | replay processing | n/a: a summary always has numbers | "Your live was stopped because it broke our rules" with Learn more (a cut), "Couldn't publish the replay" + Retry | n/a |
+| LV6 | `Event` | cover, Date Block, title, host row, Event Meta Rows (venue or online), RSVP Control (Not going, Interested, Going), Add to calendar, share, ⋯ report, description; variants `· Live` (Join live), `· Ended` (Watch replay), `· Cancelled` (banner) | event | Skeleton | n/a: an event always has content | "Couldn't load this event" + Retry | "This event isn't available" (a draft or a blocked host) |
+| LV7 | `Event Create` | title, kind Select, **Date Picker**, **Time Picker**, timezone Select, venue or Online Switch, Fashion Week Select, cover Photo Slot, Publish | form | saving | n/a | "Pick a time in the future" and per-field errors | "Events are for designer accounts", or "Add a venue" is hidden for a minor |
+| LV8 | `Event Attendees` | Member Row list of the going list (host only) | list | Skeleton rows | "No RSVPs yet" | Retry | n/a: not the host opens it |
+| LV9 | `Fashion Weeks` | **Fashion Week Card** list (name, city, dates) | list | Skeleton | "Fashion weeks will appear here soon" (empty until the research lands, D74) | Retry | n/a |
+| LV10 | `Fashion Week` | header, events grouped by day (Event Card rows) | list | Skeleton | "No events yet" | Retry | n/a |
+| LV11 | `Events` | filter chips (date, city, fashion week), Event Card list | list | Skeleton | "No events match" + clear filters | Retry | n/a |
+
+### D-5 Ads and the ads manager (SOC-015, SOC-016)
+
+Rules D75 to D80, flow [flows/ads.md](flows/ads.md): fixed price per 1,000, frequency capped, Sponsored, billed in any currency (C37), never shown to minors.
+
+| ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AD1 | `Feed · Following · Sponsored` | a **Feed Post** of Kind Sponsored with the **Sponsored Chip** (bottom-left, D42) and its ⋯ menu | card | poster | n/a | n/a: a sponsored card that cannot load is simply not served | n/a: an account that is not served ads never sees it |
+| AD2 | `Story Viewer · Sponsored` | **Story Ad Frame**: media, Story Progress Bar, header with the advertiser and the Sponsored Chip, headline, CTA Button | story ad | spinner | n/a | skipped to the next group | n/a |
+| AD3 | `Ad Menu` (sheet) | Menu Items: Why am I seeing this, Hide this ad, Report ad | menu | n/a | n/a | n/a | n/a: one fixed list |
+| AD4 | `Ad Why` (sheet) | plain reasons (advertiser, you follow, you like looks tagged, your region, everyone 18 and over) | reasons | Skeleton | n/a | "Couldn't load" + Retry | n/a |
+| AD5 | `Ads Manager` | Metric Tiles (Spend, Impressions, Reach, Clicks), Segmented status filter, **Campaign Row** list, New campaign button | list | Skeleton | "No campaigns yet" + Boost a look | "Couldn't load your campaigns" + Retry | "Ads are for designer accounts" + Become a designer, or "Ads aren't available for your account" (a minor) |
+| AD6 | `Boost Sheet` | from an own post: audience preset Segmented, budget **Slider** and **Money Input**, duration, **Estimate Card**, Continue | sheet | estimating | n/a | "Budget is too low" with the minimum in the currency | "You can only boost your own looks" |
+| AD7 | `Campaign Create · Creative` | **Step Indicator** (4 steps), promoted post picker or story ad (media, headline, CTA Select), placement Chips | step 1 | Skeleton | "Post a look first" + Create a post | "Not accepted" + reason, Retry | as AD5 |
+| AD8 | `Campaign Create · Audience` | audience kind Segmented, regions, style tag Chips, Estimate Card | step 2 | estimating | n/a | per-field errors | as AD5 |
+| AD9 | `Campaign Create · Budget and Dates` | **Currency Picker**, Money Input, daily cap, Date Pickers, frequency cap Segmented, Estimate Card | step 3 | estimating | n/a | "Budget is too low" per currency, dates in the past | as AD5 |
+| AD10 | `Campaign Create · Review and Pay` | summary, Sponsored previews, total, "Submit for review" | step 4 | submitting | n/a | "Couldn't submit" + Retry | as AD5 |
+| AD11 | `Campaign Review` | **Review Result Card** with variants `· In Review` (waiting, expected time), `· Approved` (Pay now), `· Rejected` (reason in plain words, Edit and resubmit) | in review | checking | n/a | "Couldn't load the review" + Retry | n/a: the advertiser only |
+| AD12 | `Campaign Payment` | **Payment Box** with the Paystack or Stripe checkout, total in the campaign's currency; variants `· Paying`, `· Paid`, `· Error` | checkout | paying | n/a | "Payment didn't go through" or "Payment isn't available for {currency} yet" | n/a |
+| AD13 | `Campaign Detail` | status Badge, **Spend Bar**, Metric Tiles, **Daily Chart**, placement split, delivery line, actions (Pause, Resume, End, Add budget); variants `· Paused`, `· Budget Used`, `· Ended` | active | Skeleton | "Your ad hasn't been shown yet" | "Couldn't load this campaign" + Retry | "This campaign isn't available" (not the advertiser) |
+| AD14 | `Campaign End` and `Add Budget` (sheets) | the refund of the remainder in the currency with Confirm; the added amount and Pay | sheet | working | n/a | "Couldn't end the campaign" + Retry | n/a |
+| AD15 | `Ad Receipts` | **Receipt Row** list (date, campaign, amount in its currency, number) | list | Skeleton | "No receipts yet" | Retry | n/a |
+
+### D-6 Safety sheets (SOC-017)
+
+| ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SF1 | `Report Sheet` | Choice Rows (Radio) for the reasons of flows/trust-safety.md §1, note Input, Submit; variant `· Sent` ("Thanks, we'll review it") | reasons | sending | n/a | "Couldn't send" + Retry | n/a |
+| SF2 | `Block Confirm` (sheet) | what blocking does, Block button, Cancel | sheet | working | n/a | Retry | n/a |
+| SF3 | `Under Review` (Banner variant on an own item) | "This is under review and hidden for now" | banner | n/a | n/a | n/a | n/a |
+| SF4 | `Messaging Restricted` (Banner variant in Inbox and Chat) | "You can't start new conversations until {date}" | banner | n/a | n/a | n/a | n/a |
+
+Notifications (C10) gain the kinds of D82 as **Notification Row** variants (Message, Message Request, Story Reply, Event Reminder, Live Started, Ad Review, Ad Budget Used, Ad Ended); no new screen.
+
+### D-7 Web
+
+The web app adapts each phone screen into the existing rail layout: `/app` (FD1 with the tray), `/app/reels` (RL1 as a centred column with a side Action Rail), `/app/messages` (DM1 and DM3 as two panes, DM7 as a side panel),
+`/app/live` and `/app/events` and `/app/fashion-weeks` (LV1, LV6, LV9 as pages), `/app/ads` (AD5 to AD15 as a console with a left step rail), story viewer and creator as modals. Web is designed in wave 5; the states above apply at every width.
+
+### D-8 Social interactions
+
+| ID | Interaction | Spec |
+| --- | --- | --- |
+| SI-1 | Story ring and progress | unseen ring is the gradient and crossfades to the 1 px border when seen (MI-8); segments fill linearly (5 s a photo, the clip's length a video), hold pauses, tap right or left steps, swipe down closes; light haptic on step |
+| SI-2 | Reels | swipe up snaps to the next in 240 ms; double-tap likes (MI-1); tap toggles sound with a 150 ms fade; the Video Track fills as it plays; the next Reel preloads |
+| SI-3 | Message send | the bubble rises 180 ms into place with a sending dot that becomes a tick; a failed bubble shows Retry (MI-18 optimistic); typing uses MI-17; accepting a request slides the row into Primary |
+| SI-4 | Live | hearts float up 1.2 s and fade; comments enter from the bottom and fade after 8 s in the overlay; the viewer count changes with a soft count |
+| SI-5 | RSVP | the RSVP Control morphs Not going to Going in 150 ms (as MI-7) with a light haptic |
+| SI-6 | Sponsored | the Sponsored Chip never animates and never hides; Hide this ad collapses the card to "Ad hidden" in 200 ms |
+| SI-7 | Campaign | status Badge pulses once on change (MI-14); budget Slider ticks haptically per step; paying reuses MI-15 |
+
+All of D-0 to D-6 follow the shared rules (clickable controls show a pointer, hover, pressed and focus; no native select, date or time picker; reduced motion respected).
 
 Cross-refs: data model additions → data-model.md §5; API additions →
 api.md §5; sequencing → roadmap.md (revised phases).
