@@ -26,15 +26,17 @@ void main() {
         tester,
         const CaptureOverlay(guide: CaptureGuide.searching),
       );
-      expect(find.text('Stand inside the outline'), findsOneWidget);
+      expect(find.text('Fit Your Whole Body in the Outline'), findsOneWidget);
+      expect(find.text('Ready to Capture'), findsNothing);
     });
 
-    testWidgets('aligned flips the copy to hold-still', (tester) async {
+    testWidgets('aligned swaps the pill for the Ready Chip', (tester) async {
       await pumpGuide(
         tester,
         const CaptureOverlay(guide: CaptureGuide.aligned),
       );
-      expect(find.text('Perfect — hold still'), findsOneWidget);
+      expect(find.text('Ready to Capture'), findsOneWidget);
+      expect(find.text('Fit Your Whole Body in the Outline'), findsNothing);
     });
 
     testWidgets('countdown guide hosts the CountdownRing', (tester) async {
