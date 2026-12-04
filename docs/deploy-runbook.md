@@ -205,25 +205,44 @@ make ticketkey KEY_ID=2026-10
 | `PAYSTACK_SECRET_KEY` 🔒                                                                          | ✓ (webhook signatures) |         |              | ✓ (API calls) |
 | `PAYSTACK_PUBLIC_KEY`                                                                             | ✓ (checkout)           |         |              |               |
 | `BREVO_API_KEY` 🔒, `BREVO_FROM_EMAIL`, `BREVO_FROM_NAME`                                         | ✓ (sign-in codes)      |         |              | ✓             |
-| `TRUSTED_PROXY_HOPS` (proxies in front of the service)                                            | ✓                      |         |              |               |
+| `TRUSTED_PROXY_HOPS` (`1`: Cloud Run's own front end), `CLIENT_ADDRESS_SECRET` 🔒 (32+ characters)  | ✓                      |         |              |               |
 | `CORS_ORIGINS` (the website origin)                                                               | ✓                      | ✓       |              |               |
 | `WAKE_COMMON_URL` (the common URL)                                                                |                        | ✓       |              |               |
 | `WAKE_SEGMENTATION_URL`, `WAKE_COMMERCE_URL`                                                      | ✓                      |         |              |               |
 
-`TRUSTED_PROXY_HOPS` is a release gate for common, and its IaC change must land
-before the release. On Cloud Run the service refuses to start without it, and
-nothing in this repo sets it: the cuesoft-iac stack that deploys
-`apparule-api-common` must carry `TRUSTED_PROXY_HOPS` (2 behind an external
-HTTPS load balancer, 1 for direct Cloud Run) in every environment, applied
-before the release merges. If the release rolls first, the new revision fails
-to start and the deploy fails (the running revision keeps serving), so the
-release cannot ship email sign-in until the apply lands. A wrong count makes
-every caller share one per-source limit (too low) or lets a caller write the
-address it is counted under (too high). After the apply, check that a sign-in
-from the web and one from an app are counted under different sources. Outside
-Cloud Run the server logs a warning when it is unset, compose sets it to 0, and
-the Helm chart (`services.common.env.TRUSTED_PROXY_HOPS`, default 1) refuses to
-render without it.
+`TRUSTED_PROXY_HOPS` and `CLIENT_ADDRESS_SECRET` are release gates for common,
+and their IaC change must land before the release. On Cloud Run the service
+refuses to start without either, and nothing in this repo sets them. The
+cuesoft-iac stack that deploys `apparule-api-common` must carry, in every
+environment, `TRUSTED_PROXY_HOPS: "1"` (Cloud Run's front end is the one proxy;
+there is no load balancer, §1) and `CLIENT_ADDRESS_SECRET` (a Secret Manager
+secret of 32 or more random characters, `openssl rand -base64 48`). The same
+secret goes to the web app's App Hosting backend, next to its own
+`TRUSTED_PROXY_HOPS: "1"` (proxies in front of the web server). Both land
+before the release merges. If the release rolls first, the new revision fails to
+start and the deploy fails (the running revision keeps serving), so the release
+cannot ship email sign-in until the apply lands.
+
+The two services read a caller differently. A direct caller (an app) is read
+from `X-Forwarded-For`: too low a hop count makes every caller share one limit,
+too high lets a caller write the address it is counted under. The web app
+reaches common through its own egress, so common alone would see every web
+person as the web server; the web proxy sends the person's address in a header
+signed with `CLIENT_ADDRESS_SECRET`, and common believes it only when the
+signature is valid, so a direct caller cannot spoof it (flows/auth.md). If the
+secret is missing from the web app, or its hop count is wrong, web sign-ins fall
+back to one shared source (20 code requests an hour for the whole web audience)
+or, too high, let a web caller pick its own source; the guess caps do not depend
+on the source either way. After the apply, check from the web: request a code
+for one address three times from one network, then once from a second network
+(mobile data): the fourth must be accepted, not `429`. If it is refused, the web
+shares one source: check `CLIENT_ADDRESS_SECRET` on both services and the web's
+`TRUSTED_PROXY_HOPS` (Firebase App Hosting also sends `x-fah-client-ip`,
+undocumented; read the real `X-Forwarded-For` on a request before trusting a
+count). Outside Cloud Run the server logs a warning when `TRUSTED_PROXY_HOPS` is
+unset, compose sets it to 0, and the Helm chart
+(`services.common.env.TRUSTED_PROXY_HOPS`, default 1) refuses to render without
+it; the chart and compose need no secret.
 
 The `WAKE_*` values are the services' own `https://…run.app` URLs, without a
 path: common settles segmentation and commerce, uploads settles common.
