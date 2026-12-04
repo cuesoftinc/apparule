@@ -135,14 +135,14 @@ def make_skin_maps(geom: BodyGeometry, size: int = 2048, ao: np.ndarray | None =
     hue = noise.fbm(pos + 9.1, 3.0, 2)
     lipw = np.clip(lips * 1.25, 0, 1)
     lidw = np.clip(eyelids * 0.9, 0, 1)
-    crease = np.clip(cavity * 220.0, 0.0, 1.0)
+    crease = ndimage.gaussian_filter(np.clip(cavity * 220.0, 0.0, 1.0), 2.5)  # mesh curvature is noisy: smoothed, it shades joints without smudging
     underside = np.clip(-nrm[..., 1] * 1.4 - 0.2, 0.0, 1.0) * (feet + 0.8 * hands)
 
     # Melanin: the chosen tone with blotchy tonal variation, darker joints, creases and under-eyes, lighter palms, soles, lips and nails.
     melanin = np.full(pos.shape[:2], m0, dtype=np.float32)
     melanin *= 1.0 + (0.26 - 0.10 * deep) * (mott - 0.5) + 0.06 * (mott2 - 0.5)
     melanin *= 1.0 + 0.30 * np.clip(elbows + knees, 0, 1) + 0.28 * np.clip(knuckles, 0, 1) + 0.10 * np.clip(under_eye, 0, 1)
-    melanin *= 1.0 + 0.40 * crease
+    melanin *= 1.0 + 0.16 * crease
     melanin *= 1.0 + 0.10 * (hands + feet) * (1.0 - underside)
     melanin *= 1.0 - 0.62 * underside
     melanin *= 1.0 - (0.45 - 0.57 * deep) * lipw
