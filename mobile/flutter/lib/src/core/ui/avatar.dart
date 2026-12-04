@@ -84,12 +84,10 @@ class Avatar extends StatelessWidget {
     // Figma master: solid border-token fill, text-2 initials
     // (12px at 32 → 28px at 96).
     final initialsStyle = switch (size) {
-      AvatarSize.s96 => typography.title24Bold.copyWith(fontSize: 28),
-      AvatarSize.s64 || AvatarSize.s56 => typography.body16SemiBold,
-      AvatarSize.s44 => typography.body14.copyWith(
-        fontWeight: FontWeight.w600,
-      ),
-      AvatarSize.s32 => typography.micro12.copyWith(
+      AvatarSize.s96 => typography.title.copyWith(fontSize: 28),
+      AvatarSize.s64 || AvatarSize.s56 => typography.bodyStrong,
+      AvatarSize.s44 => typography.bodyStrong,
+      AvatarSize.s32 => typography.caption.copyWith(
         fontWeight: FontWeight.w600,
       ),
     };
@@ -99,7 +97,7 @@ class Avatar extends StatelessWidget {
       height: photoDimension,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: colors.border,
+        color: colors.lineHairline,
         shape: BoxShape.circle,
         image: image == null
             ? null
@@ -110,7 +108,7 @@ class Avatar extends StatelessWidget {
           ? ExcludeSemantics(
               child: Text(
                 _initials(name),
-                style: initialsStyle.copyWith(color: colors.text2),
+                style: initialsStyle.copyWith(color: colors.textSecondary),
               ),
             )
           : null,
@@ -123,10 +121,10 @@ class Avatar extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: ring == AvatarRing.gradient ? colors.accentGradient : null,
           color: switch (ring) {
-            AvatarRing.amber => colors.warn,
-            AvatarRing.gray => colors.border,
+            AvatarRing.gradient => colors.accentDefault,
+            AvatarRing.amber => colors.stateTight,
+            AvatarRing.gray => colors.lineHairline,
             _ => null,
           },
         ),
@@ -135,7 +133,10 @@ class Avatar extends StatelessWidget {
           width: dimension - 2 * stroke,
           height: dimension - 2 * stroke,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: colors.bg, shape: BoxShape.circle),
+          decoration: BoxDecoration(
+            color: colors.bgGround,
+            shape: BoxShape.circle,
+          ),
           child: photo,
         ),
       );
@@ -170,14 +171,14 @@ class Avatar extends StatelessWidget {
                 height: disc,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  gradient: colors.accentGradient,
+                  color: colors.accentDefault,
                   shape: BoxShape.circle,
-                  border: Border.all(color: colors.bg, width: 2),
+                  border: Border.all(color: colors.bgGround, width: 2),
                 ),
                 child: Icon(
                   LucideIcons.check,
                   size: glyph,
-                  color: colors.onAccent,
+                  color: colors.textOnAccent,
                 ),
               ),
             ),
