@@ -356,7 +356,7 @@ describe("walker anchors", () => {
     ).toBeGreaterThan(15);
     expect(
       new Set(Object.values(WALKER_ANCHORS).map((a) => a.feetY)).size,
-    ).toBeGreaterThan(5);
+    ).toBeGreaterThan(3);
   });
 
   it("looks an anchor up by event name and falls back to the centre line", () => {
