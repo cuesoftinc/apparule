@@ -6,8 +6,11 @@ Every pairing goes through `CapturePipeline._measure` exactly as the service run
 fails never reaches the estimator, and one that does is refused or measured by the envelope, the agreement floor, the tape and the fit.
 `--photo` is paired as the front view with the side photo of every subject of DATA_DIR; each `--other` image (a photo with no body in it)
 is paired with itself, as a front view with a synthetic side, and as a side view with a synthetic front; a folder stands for every .jpg, .jpeg
-and .png in it and is tallied as one. Prints one line of outcome counts per photo or folder.
-The photos stay on the machine; nothing is written.
+and .png in it and is tallied as one. `--variants SEED` replaces each such image by five of its variants (three random crops at 100%, 60% and 35%
+of its sides, a quarter turn and a mirror image, each resized to 960 by 1280), so a pose model's chance hits on scenery are counted over more frames.
+`--squash FACTOR` narrows every subject's front photo to FACTOR of its width (a picture squeezed by a bad resize) and pairs it with the subject's
+own side; `--cross-sex` pairs each subject's front with the side of every subject of the other sex (two different people, as when the wrong side
+photo is uploaded). Prints one line of outcome counts per photo, folder or mode. The photos stay on the machine; nothing is written.
 """
 
 import argparse
@@ -15,11 +18,16 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import cv2
+import numpy as np
+
 from benchmark.dataset import load_dataset
 from benchmark.fields import TEMPLATES
 from benchmark.run import build_pipeline
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
+VARIANT_SIZE = (960, 1280)  # width, height
+CROP_SCALES = (1.0, 0.6, 0.35)
 
 
 def outcome(pipeline, images: dict[str, bytes], height_cm: float, sex: str) -> str:
@@ -41,6 +49,32 @@ def image_paths(paths: list[Path]) -> list[Path]:
     return out
 
 
+def variants(data: bytes, seed: int) -> list[bytes]:
+    """Five variants of one encoded image: three random crops (CROP_SCALES of each side), a quarter turn and a mirror image, all VARIANT_SIZE JPEGs."""
+    image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
+    rng = np.random.default_rng(seed)
+    h, w = image.shape[:2]
+    frames = []
+    for scale in CROP_SCALES:
+        ch, cw = int(h * scale), int(w * scale)
+        y, x = int(rng.integers(0, h - ch + 1)), int(rng.integers(0, w - cw + 1))
+        frames.append(image[y : y + ch, x : x + cw])
+    frames += [np.rot90(image), image[:, ::-1]]
+    return [cv2.imencode(".jpg", cv2.resize(np.ascontiguousarray(f), VARIANT_SIZE, interpolation=cv2.INTER_CUBIC))[1].tobytes() for f in frames]
+
+
+def squash(data: bytes, factor: float) -> bytes:
+    """An encoded image narrowed to `factor` of its width, its height unchanged."""
+    image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
+    h, w = image.shape[:2]
+    return cv2.imencode(".jpg", cv2.resize(image, (max(1, round(w * factor)), h), interpolation=cv2.INTER_AREA))[1].tobytes()
+
+
+def cross_sex_pairs(subjects: list) -> list[tuple]:
+    """(front subject, side subject) for every pair of subjects of different sex, in name order."""
+    return [(a, b) for a in subjects for b in subjects if a.sex != b.sex]
+
+
 def tally(name: str, outcomes: list[str]) -> None:
     counts = Counter(outcomes)
     print(f"{name}: {len(outcomes)} pairings; " + "; ".join(f"{k} {v}" for k, v in sorted(counts.items())))
@@ -54,6 +88,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--sides", type=Path, required=True, help="a benchmark folder whose side photos the others are paired with")
     ap.add_argument("--limit", type=int, default=0, help="pair with the first N subjects only")
     ap.add_argument("--other", type=Path, nargs="*", default=[], help="photos with no body in them, or folders of them")
+    ap.add_argument("--variants", type=int, default=None, metavar="SEED", help="count five variants of each --other image instead of the image itself")
+    ap.add_argument("--squash", type=float, default=None, metavar="FACTOR", help="each subject's front photo narrowed to FACTOR of its width, with its own side")
+    ap.add_argument("--cross-sex", action="store_true", help="each subject's front photo with the side photo of every subject of the other sex")
     ap.add_argument("--method", default="anny_fit_v1")
     args = ap.parse_args(argv)
 
@@ -65,8 +102,19 @@ def main(argv: list[str] | None = None) -> int:
         if args.photo:
             photo = args.photo.read_bytes()
             tally(f"{args.photo.name} as front with each subject's side", [outcome(pipeline, {"front": photo, "side": s.image("side")}, args.height, args.sex) for s in subjects])
+        if args.squash is not None:
+            narrowed = [(squash(s.image("front"), args.squash), s) for s in subjects]
+            tally(f"each front at {args.squash:.0%} width with its own side", [outcome(pipeline, {"front": f, "side": s.image("side")}, s.height_cm, s.sex) for f, s in narrowed])
+        if args.cross_sex:
+            pairs = cross_sex_pairs(subjects)
+            tally(
+                "each front with the side of a subject of the other sex",
+                [outcome(pipeline, {"front": a.image("front"), "side": b.image("side")}, a.height_cm, a.sex) for a, b in pairs],
+            )
         for arg in args.other:
             blobs = [path.read_bytes() for path in image_paths([arg])]
+            if args.variants is not None:
+                blobs = [v for b in blobs for v in variants(b, args.variants)]
             tally(f"{arg.name} as both views", [outcome(pipeline, {"front": d, "side": d}, args.height, args.sex) for d in blobs])
             tally(f"{arg.name} as front with each subject's side", [outcome(pipeline, {"front": d, "side": s.image("side")}, args.height, s.sex) for d in blobs for s in subjects])
             tally(f"{arg.name} as side with each subject's front", [outcome(pipeline, {"front": s.image("front"), "side": d}, s.height_cm, s.sex) for d in blobs for s in subjects])
