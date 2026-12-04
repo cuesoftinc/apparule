@@ -5,9 +5,15 @@ Needs torch and anny, which the unit tests do not: they use `mannequin.py`.
 
 from __future__ import annotations
 
+import itertools
+
 import numpy as np
 
 from .body import ARM, FOOT, HAND, HEAD, LEG, TORSO, Body
+
+POSE_TOLERANCE = 0.002  # m; the elbow and the wrist must land this close to where the pose puts them
+POSE_STARTS = 0.6  # rad; spread of the restart rotations when the rest pose is not near enough
+POSE_PULL = 2e-4  # m per rad pulling the arm rotations towards the rest pose
 
 PHENOTYPES = ("gender", "age", "muscle", "weight", "height", "proportions")
 _JOINTS = (
@@ -39,11 +45,35 @@ def _rot(axis: np.ndarray, angle: float) -> np.ndarray:
     return np.eye(3) + np.sin(angle) * k + (1 - np.cos(angle)) * k @ k
 
 
+class PoseError(RuntimeError):
+    """The arm did not reach the pose asked for."""
+
+
+def _fit_rotation(resid, label: str):
+    """Smallest axis-angle vector that zeroes `resid`: from the rest pose first, then from rotations spread about it.
+
+    The small pull towards zero keeps the arm from twisting about its own axis, which the position targets leave free.
+    """
+    from scipy.optimize import least_squares
+
+    starts = [np.zeros(3)] + sorted((np.array(c) * POSE_STARTS for c in itertools.product((-1.0, 0.0, 1.0), repeat=3) if any(c)), key=np.linalg.norm)
+    best_err, best_x = np.inf, np.zeros(3)
+    for x0 in starts:
+        sol = least_squares(lambda x: np.concatenate([resid(x), POSE_PULL * x]), x0, diff_step=1e-2, max_nfev=100, xtol=1e-12, ftol=1e-12, gtol=1e-12)
+        err = float(np.abs(resid(sol.x)).max())
+        if err < best_err:
+            best_err, best_x = err, sol.x
+        if err < POSE_TOLERANCE / 4:
+            break
+    if best_err > POSE_TOLERANCE:
+        raise PoseError(f"{label} is {best_err * 100:.2f} cm from its target after {len(starts)} starts; the arm pose did not converge")
+    return best_x
+
+
 def build_anny_body(name: str, sex: str, params: dict[str, float], arm_angle_deg: float = 28.0) -> Body:
     """Pose arms straight at `arm_angle_deg` from vertical and return the body in cm."""
     import torch
     from anny import Anny
-    from scipy.optimize import least_squares
 
     model = Anny(topology="anny", phenotypes="default", local_changes="none").to(dtype=torch.float32)
     labels = model.bone_labels
@@ -65,19 +95,23 @@ def build_anny_body(name: str, sex: str, params: dict[str, float], arm_angle_deg
     rest = forward({})
     alpha = np.deg2rad(arm_angle_deg)
     rots: dict[str, np.ndarray] = {}
-    for side, sign in (("L", 1.0), ("R", -1.0)):
-        s, e, w = (head(rest, f"{b}.{side}") for b in ("upperarm01", "lowerarm01", "wrist"))
+
+    def pose_arm(side: str, sign: float) -> None:
+        upper, lower, wrist = f"upperarm01.{side}", f"lowerarm01.{side}", f"wrist.{side}"
+        s, e, w = (head(rest, b) for b in (upper, lower, wrist))
         l1, l2 = np.linalg.norm(e - s), np.linalg.norm(w - e)
         d = np.array([sign * np.sin(alpha), 0.0, -np.cos(alpha)])
-        te, tw = s + l1 * d, s + l1 * d + l2 * d
+        elbow, hand = s + l1 * d, s + l1 * d + l2 * d
+        rots[upper] = _fit_rotation(lambda x: head(forward({upper: x}), lower) - elbow, f"{upper} elbow")
+        rots[lower] = _fit_rotation(lambda x: head(forward({upper: rots[upper], lower: x}), wrist) - hand, f"{lower} wrist")
 
-        def resid(x, side=side, te=te, tw=tw):
-            out = forward({f"upperarm01.{side}": x[:3], f"lowerarm01.{side}": x[3:]})
-            return np.concatenate([head(out, f"lowerarm01.{side}") - te, head(out, f"wrist.{side}") - tw])
-
-        sol = least_squares(resid, np.zeros(6), diff_step=1e-2, max_nfev=40)
-        rots[f"upperarm01.{side}"], rots[f"lowerarm01.{side}"] = sol.x[:3], sol.x[3:]
+    pose_arm("L", 1.0)
+    pose_arm("R", -1.0)
     out = forward(rots)
+    wl, wr = head(out, "wrist.L"), head(out, "wrist.R")
+    asym = float(np.abs(np.array([wl[0] + wr[0], wl[1] - wr[1], wl[2] - wr[2]])).max())
+    if asym > 2 * POSE_TOLERANCE:
+        raise PoseError(f"the two wrists are {asym * 100:.2f} cm from mirror images; the arm pose is asymmetric")
 
     v = out["vertices"][0].numpy().astype(float) * 100.0
     dominant = model.vertex_bone_indices[np.arange(v.shape[0]), model.vertex_bone_weights.argmax(1)]
