@@ -10,8 +10,11 @@ JOB    ?= captures
 SEED_HOST         ?= $(shell ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | cut -d' ' -f1)
 SEED_DATABASE_URL ?= postgres://apparule_app:apparule_app@localhost:5432/apparule?sslmode=disable
 SEED_DETECT       ?= 1
+# The seed photographs are about 66 MB, so they stay out of git: seed-images copies them from SEED_IMAGES_SRC.
+SEED_IMAGES_DIR   ?= $(CURDIR)/dev/seed/images
+SEED_IMAGES_SRC   ?= $(HOME)/work/apparule-seed-intl/images
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        seed-local deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model run-segmentation run-commerce run-web run-mobile \
+        seed-images seed-local deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model run-segmentation run-commerce run-web run-mobile \
         test-common-short verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
@@ -47,12 +50,17 @@ mobile-goldens: ## Regenerate mobile CI goldens on Linux when mobile is implemen
 	@test -x mobile/flutter/tool/update_goldens.sh || (echo "mobile-goldens is unavailable until mobile/flutter/tool/update_goldens.sh exists" >&2; exit 2)
 	cd mobile/flutter && ./tool/update_goldens.sh
 
-seed-local: ## Fill the running local stack with synthetic designers, posts, follows, orders and notifications (local only; safe to rerun)
+seed-images: ## Copy the generated seed photographs into dev/seed/images (SEED_IMAGES_SRC=<folder>; not in git)
+	@test -d '$(SEED_IMAGES_SRC)' || { echo "seed-images: $(SEED_IMAGES_SRC) not found; set SEED_IMAGES_SRC" >&2; exit 2; }
+	scripts/seed-images.sh '$(SEED_IMAGES_SRC)' '$(SEED_IMAGES_DIR)'
+
+seed-local: ## Fill the running local stack with the international synthetic seed: designers, shoppers, posts, orders (local only; safe to rerun)
+	@test -d '$(SEED_IMAGES_DIR)/posts' || { echo "seed-local: no photographs in $(SEED_IMAGES_DIR); run make seed-images" >&2; exit 2; }
 	@test -n "$(SEED_HOST)" || { echo "seed-local: set SEED_HOST to this machine's LAN address" >&2; exit 2; }
 	cd api/common && SEED_TARGET=local DATABASE_URL='$(SEED_DATABASE_URL)' STORAGE_DRIVER=s3 \
 		STORAGE_BUCKET=apparule-local STORAGE_PREFIX=apparule/local STORAGE_ENDPOINT=localhost:8333 \
 		STORAGE_ACCESS_KEY=minioadmin STORAGE_SECRET_KEY=minioadmin SEED_MEDIA_BASE_URL=http://$(SEED_HOST):8333 \
-		SEED_IMAGES_DIR='$(CURDIR)/mobile/flutter/assets/seed/dev/demo' SEED_DETECT_ACCOUNTS=$(SEED_DETECT) go run ./cmd/seedlocal
+		SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_DETECT_ACCOUNTS=$(SEED_DETECT) go run ./cmd/seedlocal
 	@docker compose exec -T common printenv STORAGE_ENDPOINT 2>/dev/null | grep -qx '$(SEED_HOST):8333' || \
 		echo "seed-local: phones load post images from the API's STORAGE_ENDPOINT; set STORAGE_ENDPOINT=$(SEED_HOST):8333 in .env and run: docker compose up -d common"
 
