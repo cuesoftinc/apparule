@@ -85,8 +85,8 @@ describe("MarketingFooter (§8.2b marketing, parity canon 2026-07-19)", () => {
       screen.getByRole("link", { name: /Security policy/ }),
     );
     expect(cluster).toContainElement(screen.getByLabelText("Language"));
-    expect(cluster).not.toContainElement(
-      screen.getByRole("link", { name: "Cuesoft Inc." }),
-    );
+    for (const link of screen.getAllByRole("link", { name: "Cuesoft Inc." })) {
+      expect(cluster).not.toContainElement(link);
+    }
   });
 });
