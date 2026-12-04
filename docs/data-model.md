@@ -359,7 +359,7 @@ erDiagram
 
 Expiry: every read filters `expires_at > now()`, so an item is invisible the
 second it expires; the sweep `stories_purge` (every 10 minutes) deletes rows,
-views and the object in `media/` older than `expires_at + 1 h`. There is no archive.
+views and the object in `media/stories/` older than `expires_at + 1 h`. There is no archive.
 The ring state is derived at read time (unseen = an unexpired item with no
 `STORY_VIEW` for the viewer), never stored. A reported item is copied to the
 evidence hold (§7.8) before the purge. Cap: 30 items per author in any rolling
@@ -396,8 +396,8 @@ Row-level security: a member reads a conversation and its messages (including
 reads nothing; staff read a message only through the evidence hold (§7.8).
 Order threads stay in `THREAD_MESSAGE` (§6.5) and are never copied; the Inbox
 union is a query. Message bodies are classified sensitive and sit on the
-never-log list already (engineering.md §5); no message value rides the bus:
-`messages.created` carries `{conversation_id, message_id}` (D70). Retention: until
+never-log list already (engineering.md §5); no message value rides the bus or any ping: the Redis ping carries
+`{conversation_id, message_id}` only (D70). Retention: until
 deleted; deleting an account tombstones its messages and removes it from its
 groups; a direct conversation with no active member left is purged after 30 days.
 

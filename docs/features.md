@@ -179,4 +179,4 @@ After public launch (wave 9). Rules: D75 to D80; flow: [flows/ads.md](flows/ads.
 | FX-10 | Social rate limits: stories, messages, conversations, live comments, campaigns, events | api.md §3 |
 | FX-11 | Counter flush sweeps: one-minute Redis to Postgres flush for views, impressions and live viewers | D80 |
 | FX-12 | Evidence hold: 30-day copy of reported media and messages, separate from purges | flows/trust-safety.md §2, D81 |
-| FX-13 | Social events on the bus: `media.*`, `messages.*`, `live.*`, `ads.*` contracts and schemas | system-design.md §5.3 |
+| FX-13 | Social events on the bus: `media.*`, `live.*`, `ads.*` contracts and schemas (chat pings are Redis, not the bus) | system-design.md §5.3 |
