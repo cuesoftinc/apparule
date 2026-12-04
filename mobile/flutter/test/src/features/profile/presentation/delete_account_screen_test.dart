@@ -34,6 +34,7 @@ void main() {
         for (final text in <String>[
           'Account',
           'Delete Account',
+          // A Figma string: one line keeps it greppable against the frame.
           // ignore: lines_longer_than_80_chars
           'Your account is deleted after 30 days, and signing in before then cancels it.',
           'What Gets Deleted',
