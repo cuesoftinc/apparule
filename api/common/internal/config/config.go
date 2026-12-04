@@ -94,11 +94,13 @@ type Auth struct {
 	// correct submission; a new request leaves the newest earlier codes valid.
 	EmailCodeTTL time.Duration
 	// Request limits per hour: per address, per requester (one source asking
-	// for one address), per source, overall; per address over a day; and the
-	// wait before the same requester may ask again.
+	// for one address), per source, overall; per address over a day, and per
+	// requester over a day (so one source cannot fill the address's daily cap
+	// alone); and the wait before the same requester may ask again.
 	EmailCodePerEmailHour     int
 	EmailCodePerEmailDay      int
 	EmailCodePerRequesterHour int
+	EmailCodePerRequesterDay  int
 	EmailCodePerSourceHour    int
 	EmailCodeGlobalHour       int
 	EmailCodeResendGap        time.Duration
@@ -109,13 +111,23 @@ type Auth struct {
 	// EmailCodeDailyFailures plus EmailCodePerEmailDay guesses a day.
 	EmailCodeMaxAttempts   int
 	EmailCodeDailyFailures int
-	// Verify calls per hour, per source and overall, whatever their outcome.
+	// Verify calls per hour: a source that has sent EmailVerifySourceHour wrong
+	// codes is refused until the hour ends (a right code from any other source
+	// still redeems), and every call counts toward EmailVerifyGlobalHour, a
+	// high circuit breaker.
 	EmailVerifySourceHour int
 	EmailVerifyGlobalHour int
+	// ClientAddressSecret authenticates the client address the web app's /api/v1
+	// proxy forwards in X-Apparule-Client; a caller that cannot sign it is read
+	// from X-Forwarded-For as TrustedProxyHops says. Required on Cloud Run.
+	ClientAddressSecret string
 	// TrustedProxyHopsSet is whether TRUSTED_PROXY_HOPS was set at all, so a
 	// deployment that never decided can be warned.
 	TrustedProxyHopsSet bool
 }
+
+// MinClientAddressSecret is the shortest CLIENT_ADDRESS_SECRET accepted on Cloud Run.
+const MinClientAddressSecret = 32
 
 // Mail is the transactional email sender: Brevo's REST API, or a logging stub
 // a local run opts into with MAIL_LOG_ONLY and that never runs on Cloud Run.
@@ -307,13 +319,15 @@ func Load() (*Config, error) {
 		EmailCodePerEmailHour:     atoi(os.Getenv("EMAIL_CODE_EMAIL_HOURLY_LIMIT"), 10),
 		EmailCodePerEmailDay:      atoi(os.Getenv("EMAIL_CODE_EMAIL_DAILY_LIMIT"), 30),
 		EmailCodePerRequesterHour: atoi(os.Getenv("EMAIL_CODE_REQUESTER_HOURLY_LIMIT"), 3),
+		EmailCodePerRequesterDay:  atoi(os.Getenv("EMAIL_CODE_REQUESTER_DAILY_LIMIT"), 4),
 		EmailCodePerSourceHour:    atoi(os.Getenv("EMAIL_CODE_SOURCE_HOURLY_LIMIT"), 20),
 		EmailCodeGlobalHour:       atoi(os.Getenv("EMAIL_CODE_GLOBAL_HOURLY_LIMIT"), 1000),
 		EmailCodeResendGap:        time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,
 		EmailCodeMaxAttempts:      atoi(os.Getenv("EMAIL_CODE_MAX_ATTEMPTS"), 5),
 		EmailCodeDailyFailures:    atoi(os.Getenv("EMAIL_CODE_DAILY_FAILURE_LIMIT"), 20),
 		EmailVerifySourceHour:     atoi(os.Getenv("EMAIL_VERIFY_SOURCE_HOURLY_LIMIT"), 60),
-		EmailVerifyGlobalHour:     atoi(os.Getenv("EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT"), 3000),
+		EmailVerifyGlobalHour:     atoi(os.Getenv("EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT"), 30000),
+		ClientAddressSecret:       strings.TrimSpace(os.Getenv("CLIENT_ADDRESS_SECRET")),
 	}
 	cfg.Mail = Mail{
 		BrevoAPIKey:    strings.TrimSpace(os.Getenv("BREVO_API_KEY")),
@@ -383,11 +397,14 @@ func (c *Config) RequireAuth() error {
 	}
 	if a := c.Auth; a.EmailCodePerEmailHour < 1 || a.EmailCodePerEmailDay < 1 || a.EmailCodePerRequesterHour < 1 ||
 		a.EmailCodePerSourceHour < 1 || a.EmailCodeGlobalHour < 1 || a.EmailCodeResendGap < 0 || a.EmailCodeTTL <= 0 ||
-		a.EmailCodeMaxAttempts < 1 || a.EmailCodeDailyFailures < 1 {
+		a.EmailCodeMaxAttempts < 1 || a.EmailCodeDailyFailures < 1 || a.EmailCodePerRequesterDay < 1 {
 		missing = append(missing, "EMAIL_CODE_* limits (positive)")
 	}
 	if a := c.Auth; a.EmailCodePerEmailDay < a.EmailCodePerEmailHour {
 		missing = append(missing, "EMAIL_CODE_EMAIL_DAILY_LIMIT (at least EMAIL_CODE_EMAIL_HOURLY_LIMIT)")
+	}
+	if a := c.Auth; a.EmailCodePerRequesterDay < a.EmailCodePerRequesterHour || a.EmailCodePerRequesterDay > a.EmailCodePerEmailDay {
+		missing = append(missing, "EMAIL_CODE_REQUESTER_DAILY_LIMIT (from EMAIL_CODE_REQUESTER_HOURLY_LIMIT up to EMAIL_CODE_EMAIL_DAILY_LIMIT)")
 	}
 	if a := c.Auth; a.EmailVerifySourceHour < 1 || a.EmailVerifyGlobalHour < a.EmailVerifySourceHour {
 		missing = append(missing, "EMAIL_VERIFY_* limits (positive, source at most global)")
@@ -397,6 +414,9 @@ func (c *Config) RequireAuth() error {
 	}
 	if c.OnCloudRun && c.Auth.TrustedProxyHops < 1 {
 		missing = append(missing, "TRUSTED_PROXY_HOPS (at least 1 on Cloud Run: without it every caller shares one source and the per-source sign-in limits cannot tell callers apart)")
+	}
+	if c.OnCloudRun && len(c.Auth.ClientAddressSecret) < MinClientAddressSecret {
+		missing = append(missing, fmt.Sprintf("CLIENT_ADDRESS_SECRET (at least %d characters on Cloud Run: the web app signs the client address it forwards with it, and without it every web caller would share the web app's own source)", MinClientAddressSecret))
 	}
 	if a := c.Auth; a.AppleClientID != "" || a.AppleTeamID != "" || a.AppleKeyID != "" || a.ApplePrivateKey != "" || a.AppleRedirectURI != "" {
 		for name, v := range map[string]string{

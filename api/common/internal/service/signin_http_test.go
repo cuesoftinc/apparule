@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -340,52 +341,73 @@ func TestEmailCodeSignInEndToEndOverHTTP(t *testing.T) {
 	}
 }
 
-// A flood of verify calls is refused before it reaches the database: past a
-// source's share the answer is 429 with Retry-After, whatever the call says,
-// and the right code from the person who asked works again once its source is
-// not the flooded one.
-func TestEmailVerifyFloodIsRefusedPerSourceAndOverall(t *testing.T) {
+// A source that has sent its share of wrong codes is refused before the
+// database, whatever it sends next, while the person who asked for the code
+// redeems it from any other source: a flood from one source costs the owner
+// nothing.
+func TestEmailVerifyFloodFromOneSourceDoesNotStopTheOwner(t *testing.T) {
 	h := httpSetup(t)
 	h.s.Config.Auth.TrustedProxyHops = 1
 	h.s.Config.Auth.EmailVerifySourceHour = 4
-	h.s.Config.Auth.EmailVerifyGlobalHour = 6
 	if resp, body := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/code", `{"email":"grace@example.com","binding":"`+owner+`"}`,
 		"X-Forwarded-For", "198.51.100.1"); resp.StatusCode != http.StatusAccepted {
 		t.Fatalf("request = %d: %s", resp.StatusCode, body)
 	}
 	code := h.mail.lastCode(t)
-	verify := func(source, code string) int {
+	verify := func(source, code, binding string) int {
 		resp, _ := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/verify",
-			`{"email":"grace@example.com","code":"`+code+`","binding":"`+bind("flooder")+`"}`, "X-Forwarded-For", source)
+			`{"email":"grace@example.com","code":"`+code+`","binding":"`+binding+`"}`, "X-Forwarded-For", source)
 		if resp.StatusCode == http.StatusTooManyRequests && resp.Header.Get("Retry-After") == "" {
 			t.Error("a 429 without Retry-After")
 		}
 		return resp.StatusCode
 	}
 	for i := 0; i < 4; i++ {
-		if got := verify("203.0.113.5", "000000"); got != http.StatusUnauthorized {
+		if got := verify("203.0.113.5", "000000", bind("flooder")); got != http.StatusUnauthorized {
 			t.Fatalf("call %d = %d", i, got)
 		}
 	}
-	if got := verify("203.0.113.5", "000000"); got != http.StatusTooManyRequests {
-		t.Fatalf("5th call from one source = %d, want 429", got)
+	if got := verify("203.0.113.5", "000000", bind("flooder")); got != http.StatusTooManyRequests {
+		t.Fatalf("5th wrong code from one source = %d, want 429", got)
 	}
-	// Two more from other sources reach the overall figure of six.
-	for _, src := range []string{"203.0.113.6", "203.0.113.7"} {
-		if got := verify(src, "000000"); got != http.StatusUnauthorized {
-			t.Fatalf("call from %s = %d", src, got)
-		}
-	}
-	if got := verify("203.0.113.8", "000000"); got != http.StatusTooManyRequests {
-		t.Fatalf("7th call overall = %d, want 429", got)
-	}
-	if got := verify("203.0.113.8", code); got != http.StatusTooManyRequests {
-		t.Fatalf("a right code past the overall limit = %d, want 429", got)
+	if got := verify("203.0.113.5", code, owner); got != http.StatusTooManyRequests {
+		t.Fatalf("a right code from the flooded source = %d, want 429", got)
 	}
 	// The flood spent no attempts of the owner's code.
 	for _, n := range h.attempts(t, "grace@example.com") {
 		if n != 0 {
 			t.Fatalf("attempts = %v: a flooder with a foreign binding spent the owner's attempts", h.attempts(t, "grace@example.com"))
 		}
+	}
+	if got := verify("198.51.100.1", code, owner); got != http.StatusOK {
+		t.Fatalf("the owner's right code from a source that sent no wrong ones = %d, want 200", got)
+	}
+}
+
+// Every admitted verify call counts toward the overall circuit breaker: past
+// it the service refuses all sources until the window rolls, a right code
+// included. It sits far above any real traffic and is the one availability
+// exposure left (09-RISKS.md R10).
+func TestEmailVerifyOverallBreakerRefusesEverySource(t *testing.T) {
+	h := httpSetup(t)
+	h.s.Config.Auth.TrustedProxyHops = 1
+	h.s.Config.Auth.EmailVerifyGlobalHour = 6
+	if resp, body := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/code", `{"email":"grace@example.com","binding":"`+owner+`"}`,
+		"X-Forwarded-For", "198.51.100.1"); resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("request = %d: %s", resp.StatusCode, body)
+	}
+	code := h.mail.lastCode(t)
+	verify := func(source, code, binding string) int {
+		resp, _ := h.postJSON(t, h.srv.URL+"/api/v1/auth/email/verify",
+			`{"email":"grace@example.com","code":"`+code+`","binding":"`+binding+`"}`, "X-Forwarded-For", source)
+		return resp.StatusCode
+	}
+	for i := 0; i < 6; i++ { // six sources, one wrong code each, none near its own limit
+		if got := verify(fmt.Sprintf("203.0.113.%d", i+10), "000000", bind("flooder")); got != http.StatusUnauthorized {
+			t.Fatalf("call %d = %d", i, got)
+		}
+	}
+	if got := verify("198.51.100.1", code, owner); got != http.StatusTooManyRequests {
+		t.Fatalf("a right code past the overall breaker = %d, want 429", got)
 	}
 }

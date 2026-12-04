@@ -3,6 +3,7 @@ package ratelimit
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -115,9 +116,9 @@ func TestNewSSOStoreFallsBackToMemory(t *testing.T) {
 
 func verifyLimits() VerifyLimits { return VerifyLimits{Window: time.Hour, SourceMax: 3, GlobalMax: 5} }
 
-// Every verify call counts, so a flood from one source is refused after its
-// share and the whole service after its own, whatever each call's outcome.
-func TestMemoryAllowVerifyCountsPerSourceAndOverall(t *testing.T) {
+// A source is refused after SourceMax wrong codes, not after SourceMax calls:
+// right codes cost it nothing, and another source is never affected.
+func TestMemoryAllowVerifySourceIsRefusedOnWrongCodesOnly(t *testing.T) {
 	store := NewMemorySSOStore()
 	ctx := context.Background()
 	now := time.Unix(1_700_000_000, 0)
@@ -127,16 +128,34 @@ func TestMemoryAllowVerifyCountsPerSourceAndOverall(t *testing.T) {
 			t.Fatalf("call %d allowed = %v, error = %v", i, ok, err)
 		}
 	}
+	if ok, err := store.AllowVerify(ctx, "a", now, l); err != nil || !ok {
+		t.Fatalf("4th call with no wrong code yet allowed = %v, error = %v", ok, err)
+	}
+	for i := 0; i < 3; i++ {
+		if err := store.RecordVerifyFailure(ctx, "a", now, l); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if ok, err := store.AllowVerify(ctx, "a", now, l); err != nil || ok {
-		t.Fatalf("4th call from one source allowed = %v, error = %v", ok, err)
+		t.Fatalf("a source with %d wrong codes allowed = %v, error = %v", l.SourceMax, ok, err)
 	}
 	if ok, err := store.AllowVerify(ctx, "b", now, l); err != nil || !ok {
 		t.Fatalf("another source allowed = %v, error = %v", ok, err)
 	}
-	if ok, err := store.AllowVerify(ctx, "c", now, l); err != nil || !ok {
-		t.Fatalf("5th call overall allowed = %v, error = %v", ok, err)
+}
+
+// Every admitted call counts toward the overall breaker, right or wrong.
+func TestMemoryAllowVerifyOverallBreakerCountsEveryAdmittedCall(t *testing.T) {
+	store := NewMemorySSOStore()
+	ctx := context.Background()
+	now := time.Unix(1_700_000_000, 0)
+	l := verifyLimits()
+	for i := 0; i < 5; i++ {
+		if ok, err := store.AllowVerify(ctx, fmt.Sprint("s", i), now, l); err != nil || !ok {
+			t.Fatalf("call %d allowed = %v, error = %v", i, ok, err)
+		}
 	}
-	if ok, err := store.AllowVerify(ctx, "d", now, l); err != nil || ok {
+	if ok, err := store.AllowVerify(ctx, "fresh", now, l); err != nil || ok {
 		t.Fatalf("6th call overall allowed = %v, error = %v", ok, err)
 	}
 }
@@ -146,6 +165,9 @@ func TestMemoryAllowVerifyRefusedCallsCostNothingAndWindowsRoll(t *testing.T) {
 	ctx := context.Background()
 	now := time.Unix(1_700_000_000, 0)
 	l := verifyLimits()
+	for i := 0; i < 3; i++ {
+		_ = store.RecordVerifyFailure(ctx, "a", now, l)
+	}
 	for i := 0; i < 20; i++ { // a refused flood must not eat the others' overall share
 		_, _ = store.AllowVerify(ctx, "a", now, l)
 	}
@@ -170,8 +192,8 @@ func TestMemoryAllowVerifyUnattributedSourcesShareOneBucketAndBadLimitsFailClose
 		if i == 1 {
 			src = UnattributedSource
 		}
-		if ok, _ := store.AllowVerify(ctx, src, now, l); !ok {
-			t.Fatalf("call %d refused", i)
+		if err := store.RecordVerifyFailure(ctx, src, now, l); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if ok, _ := store.AllowVerify(ctx, UnattributedSource, now, l); ok {
@@ -180,6 +202,9 @@ func TestMemoryAllowVerifyUnattributedSourcesShareOneBucketAndBadLimitsFailClose
 	for _, bad := range []VerifyLimits{{}, {Window: time.Hour, SourceMax: 1}, {Window: time.Hour, GlobalMax: 1}, {SourceMax: 1, GlobalMax: 1}} {
 		if ok, err := store.AllowVerify(ctx, "s", now, bad); err == nil || ok {
 			t.Fatalf("limits %+v: allowed = %v, error = %v, want a refusal", bad, ok, err)
+		}
+		if err := store.RecordVerifyFailure(ctx, "s", now, bad); err == nil {
+			t.Fatalf("limits %+v: a wrong code was counted under invalid limits", bad)
 		}
 	}
 }

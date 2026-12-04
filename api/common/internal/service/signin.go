@@ -209,7 +209,8 @@ func (s *Services) IssueSession(ctx context.Context, accountID string) (string, 
 // same for every address: one with no account, an active, suspended or
 // deleting account alike get a stored code, the same limits and an email, so
 // neither the answer nor its timing says anything about the account. Requests
-// are limited per address (an hour and a day), per requester, per source and
+// are limited per address (an hour and a day), per requester (an hour and a
+// day, so one source cannot fill the address's daily cap alone), per source and
 // overall; a refused request stores and sends nothing, and callers whose source
 // cannot be read share one unattributed source, as SSO starts do. The binding is
 // a secret the client made: the code can be tried only with it, so a request by
@@ -234,7 +235,8 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 	bindingHash := auth.HashEmailBinding(a.SessionSecret, email, binding)
 	limits := repository.EmailCodeLimits{
 		PerEmailHour: a.EmailCodePerEmailHour, PerEmailDay: a.EmailCodePerEmailDay, PerRequesterHour: a.EmailCodePerRequesterHour,
-		PerSourceHour: a.EmailCodePerSourceHour, GlobalHour: a.EmailCodeGlobalHour, ResendGap: a.EmailCodeResendGap,
+		PerRequesterDay: a.EmailCodePerRequesterDay,
+		PerSourceHour:   a.EmailCodePerSourceHour, GlobalHour: a.EmailCodeGlobalHour, ResendGap: a.EmailCodeResendGap,
 	}
 	now := s.Now()
 	var refused error
@@ -281,7 +283,7 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 // the session token. The code is tried only with the binding of the request it
 // came from: a call without that binding learns nothing, writes nothing and
 // cannot spend anyone's attempts, so nobody else's guesses ever block the
-// person who holds the code and there is no lockout to trip. A wrong guess
+// person who holds the code. A wrong guess
 // counts against every live code of that binding (a code is spent after
 // EmailCodeMaxAttempts of them, so guessing is bounded per code however many
 // are asked for); a correct one spends all the address's live codes. Wrong
