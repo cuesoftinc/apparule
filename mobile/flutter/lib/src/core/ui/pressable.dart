@@ -133,6 +133,8 @@ class _AppPressableState extends State<AppPressable> {
       container: true,
       button: widget.isButton,
       enabled: enabled,
+      focusable: enabled,
+      focused: state.focused,
       selected: widget.selected,
       label: widget.semanticLabel,
       excludeSemantics: widget.excludeSemantics,

@@ -28,7 +28,9 @@ void main() {
       final semantics = tester.widget<Semantics>(
         find.descendant(
           of: find.byType(Button),
-          matching: find.byType(Semantics),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Semantics && widget.properties.button == true,
+          ),
         ),
       );
       expect(semantics.properties.enabled, isFalse);
