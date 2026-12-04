@@ -62,6 +62,26 @@ class BodyRings:
     perim: np.ndarray  # (Z,) exact hull perimeter
 
 
+def repair_stations(cen: np.ndarray, rad: np.ndarray, per: np.ndarray, window: int = 3, tol: float = 0.25) -> int:
+    """Replace stations whose section broke (perimeter off the local median by more than `tol`) by interpolation, in place.
+
+    Returns how many were replaced.
+    """
+    n = len(per)
+    med = np.array([np.median(per[max(0, i - window) : i + window + 1]) for i in range(n)])
+    bad = np.abs(per - med) > tol * med
+    if not bad.any() or bad.all():
+        return 0
+    good = np.where(~bad)[0]
+    at = np.where(bad)[0]
+    for col in range(rad.shape[1]):
+        rad[at, col] = np.interp(at, good, rad[good, col])
+    for col in range(cen.shape[1]):
+        cen[at, col] = np.interp(at, good, cen[good, col])
+    per[at] = np.interp(at, good, per[good])
+    return int(bad.sum())
+
+
 def body_rings(
     body: Body,
     st: Stations,
@@ -80,6 +100,7 @@ def body_rings(
             q = q[np.linalg.norm(q, axis=1) < radius_limit]
         xy = np.stack([q @ st.e_f[i], q @ st.e_l[i]], axis=1)
         cen[i], rad[i], per[i] = hull_radial(xy, k)
+    repair_stations(cen, rad, per)
     sm = smooth_along(rad, sigma, 0)
     return BodyRings(st, cen, np.maximum(sm, rad), per)
 
@@ -102,13 +123,6 @@ def body_rings_half(body: Body, st: Stations, groups: tuple[int, ...], keep: np.
         cen[i], rad[i], per[i] = hull_radial(xy, k)
     sm = smooth_along(rad, sigma, 0)
     return BodyRings(st, cen, np.maximum(sm, rad), per)
-
-
-def _perim_rows(r: np.ndarray) -> np.ndarray:
-    k = r.shape[-1]
-    ph = phis(k)
-    x, y = r * np.cos(ph), r * np.sin(ph)
-    return np.hypot(np.roll(x, -1, -1) - x, np.roll(y, -1, -1) - y).sum(-1)
 
 
 def _bisect(fn, lo: float, hi: float, target: float, it: int = 40) -> float:

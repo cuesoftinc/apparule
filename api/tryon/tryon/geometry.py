@@ -82,11 +82,6 @@ def ring_perimeter(r: np.ndarray) -> float:
     return polygon_perimeter(p)
 
 
-def ring_points(centre: np.ndarray, r: np.ndarray) -> np.ndarray:
-    ph = phis(len(r))
-    return centre + np.stack([r * np.cos(ph), r * np.sin(ph)], axis=1)
-
-
 def smooth_along(a: np.ndarray, sigma: float, axis: int = 0) -> np.ndarray:
     from scipy.ndimage import gaussian_filter1d
 

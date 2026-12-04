@@ -6,17 +6,27 @@ from dataclasses import dataclass, field
 
 import numpy as np
 from scipy.interpolate import PchipInterpolator
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
-from .body import FOOT, LEG, TORSO, Body
+from .body import ARM, FOOT, LEG, TORSO, Body
+from .clearance import BodySurface, garment_clearance, push_clear, stuck_faces, uncovered
 from .draft import Draft
 from .geometry import RING_COLUMNS, phis
 from .loft import Panel, Shell, body_rings, level_index, ring_points3d, solve_rings, vertical_stations
 from .measure import Landmarks, landmarks
-from .mesh import BodyField, GarmentMesh, build_mesh
+from .mesh import GarmentMesh, build_mesh
 
 K = RING_COLUMNS
 ROW_STEP = 0.5  # cm between stations
 ROWS = 150
+PATCH_OFFSET = 0.6  # cm a gap patch lies off the skin, under the shells it fills in for
+PATCH_RINGS = 2  # face rings a gap patch reaches past the bare skin
+CLEARANCE_SAMPLES = 6  # random points per face, with its centroid and edge midpoints, read for the reported clearance
+LIMB_DEPTH = 3.0  # cm; cloth this far inside the body is inside another limb and is cut away
+MAX_PUSH = LIMB_DEPTH + 1.0  # cm a vertex may be moved to clear the skin; cloth that needs more is cut
+ISLAND_FACES = 200  # a floating scrap of cloth smaller than this is cut
+SLEEVE_REACH = 5.0  # cm the sleeve tube runs inward past the shoulder joint, over the armhole
 
 
 def _at(zs: np.ndarray, arr: np.ndarray, z: float) -> float:
@@ -36,16 +46,6 @@ def circular_smooth(a: np.ndarray, width: int = 3) -> np.ndarray:
 
 def _cols(deg: float) -> int:
     return int(round(deg / (360.0 / K)))
-
-
-def panels_six() -> list[Panel]:
-    c = lambda d: _cols(d)  # noqa: E731
-    return [
-        Panel("Centre front", (-c(35)) % K, c(35), 1),
-        Panel("Side front", c(35), c(90), 2),
-        Panel("Side back", c(90), c(145), 2),
-        Panel("Centre back", c(145), c(215), 1),
-    ]
 
 
 def _panel_list_with_mirror() -> list[Panel]:
@@ -69,7 +69,10 @@ class Garment:
     mesh: GarmentMesh
     lm: Landmarks
     corrected_vertices: int = 0
-    min_clearance: float = 0.0
+    min_clearance: float = 0.0  # exact smallest signed distance from cloth (vertices, edges, face interiors) to the skin, cm
+    pushed: np.ndarray | None = None  # (N,) cm each vertex was moved off the skin
+    unpushed: np.ndarray | None = None  # (N, 3) the vertices before they were moved
+    surface: BodySurface | None = None
     params: dict = field(default_factory=dict)
 
     @property
@@ -77,26 +80,121 @@ class Garment:
         return self.mesh.vertices
 
 
-def finalize(draft: Draft, body: Body, shells: list[Shell], lm: Landmarks, extra: dict | None = None) -> Garment:
+def _gap_patch(body: Body, mesh: GarmentMesh, region: np.ndarray) -> int:
+    """Lay cloth over any skin in `region` that no shell covers (armpit slits), on the same fabric part. Returns faces added."""
+    bare = uncovered(body.vertices, body.normals(), region, mesh.vertices, mesh.faces)
+    if not len(bare):
+        return 0
+    mark = np.zeros(len(body.vertices), bool)
+    mark[bare] = True
+    for _ in range(PATCH_RINGS):
+        mark[body.faces[mark[body.faces].any(1)].ravel()] = True
+    mark &= np.isin(body.groups, (TORSO, ARM))
+    faces = body.faces[mark[body.faces].all(1)]
+    used, inv = np.unique(faces, return_inverse=True)
+    v = body.vertices[used] + body.normals()[used] * PATCH_OFFSET
+    base = len(mesh.vertices)
+    mesh.vertices = np.concatenate([mesh.vertices, v])
+    mesh.uv_cm = np.concatenate([mesh.uv_cm, v[:, [0, 2]]])
+    mesh.part = np.concatenate([mesh.part, np.zeros(len(v), int)])
+    mesh.welded = np.concatenate([mesh.welded, mesh.welded.max() + 1 + np.arange(len(v))])
+    mesh.faces = np.concatenate([mesh.faces, base + inv.reshape(-1, 3)])
+    mesh.face_part = np.concatenate([mesh.face_part, np.zeros(len(faces), int)])
+    return len(faces)
+
+
+def _runs_through_body(surface: BodySurface, vertices: np.ndarray, faces: np.ndarray, vsd: np.ndarray) -> np.ndarray:
+    """Faces whose centroid or an edge midpoint lies deeper than LIMB_DEPTH inside the body: cloth that spans a limb.
+
+    Signed distance is 1-Lipschitz, so only a face whose nearest vertex is within its longest edge plus LIMB_DEPTH
+    of the skin can hold such a point; the other faces are not sampled.
+    """
+    tri = vertices[faces]
+    edge = np.linalg.norm(tri - np.roll(tri, 1, 1), axis=2).max(1)
+    cand = np.where(vsd[faces].min(1) - edge < -LIMB_DEPTH)[0]
+    out = np.zeros(len(faces), bool)
+    if len(cand):
+        w = np.array([[1 / 3, 1 / 3, 1 / 3], [0.5, 0.5, 0.0], [0.0, 0.5, 0.5], [0.5, 0.0, 0.5]])
+        pts = np.einsum("sk,fkd->fsd", w, tri[cand]).reshape(-1, 3)
+        out[cand] = (surface.signed(pts).reshape(len(cand), -1) < -LIMB_DEPTH).any(1)
+    return out
+
+
+def small_islands(faces: np.ndarray, min_faces: int = ISLAND_FACES) -> np.ndarray:
+    """Faces in a connected scrap of cloth (sharing vertices) smaller than `min_faces`, which the cuts left floating at an edge."""
+    if len(faces) == 0:
+        return np.zeros(0, bool)
+    n = int(faces.max()) + 1
+    a = np.concatenate([faces[:, 0], faces[:, 1]])
+    b = np.concatenate([faces[:, 1], faces[:, 2]])
+    _, lab = connected_components(coo_matrix((np.ones(len(a)), (a, b)), shape=(n, n)), directed=False)
+    size = np.bincount(lab[faces[:, 0]])
+    return size[lab[faces[:, 0]]] < min_faces
+
+
+def finalize(draft: Draft, body: Body, shells: list[Shell], lm: Landmarks, extra: dict | None = None, cover: np.ndarray | None = None) -> Garment:
+    """Cut cloth that runs through another limb, fill bare skin in `cover`, move the cloth clear of the skin, read the exact clearance."""
     mesh = build_mesh(shells)
-    field_ = BodyField(body)
-    sd = field_.signed(mesh.vertices)
+    surface = BodySurface(body)
+    sd = surface.signed(mesh.vertices)
     inside, deep = sd < -0.3, sd < -1.5
     trim = np.array([bool(sh.meta.get("trim")) for sh in shells])[mesh.face_part]
     below = np.array([sh.meta.get("trim_below_z", np.inf) for sh in shells])[mesh.face_part]
     fz = mesh.vertices[mesh.faces][:, :, 2].mean(1)
     drop = trim & (fz < below) & (deep[mesh.faces].any(1) | (inside[mesh.faces].sum(1) >= 3))
+    drop |= (sd < -LIMB_DEPTH)[mesh.faces].any(1)
+    drop |= _runs_through_body(surface, mesh.vertices, mesh.faces, sd)
     mesh.faces, mesh.face_part = mesh.faces[~drop], mesh.face_part[~drop]
-    pushed, n = field_.push_out(mesh.vertices)
-    mesh.vertices = pushed
-    used = np.unique(mesh.faces)
-    clear = float(field_.signed(mesh.vertices[used]).min())
-    return Garment(draft, body.name, shells, mesh, lm, n, clear, extra or {})
+    patched = _gap_patch(body, mesh, cover) if cover is not None else 0
+    is_patch = np.arange(len(mesh.faces)) >= len(mesh.faces) - patched  # patches are appended, and float free of the shells by design
+    before = mesh.vertices
+    n_moved, cut = 0, int(drop.sum())
+    for round_ in range(2 if cover is not None else 1):
+        if round_:  # the cuts below can open new bare skin: patch it and settle the patch too
+            known = len(mesh.vertices)
+            added = _gap_patch(body, mesh, cover)
+            if not added:
+                break
+            patched += added
+            is_patch = np.concatenate([is_patch, np.ones(added, bool)])
+            before = np.concatenate([before, mesh.vertices[known:]])
+        mesh.vertices, moved, _ = push_clear(surface, mesh.vertices, mesh.faces, max_move=MAX_PUSH)
+        gone = stuck_faces(surface, mesh.vertices, mesh.faces)
+        gone[~is_patch & ~gone] = small_islands(mesh.faces[~is_patch & ~gone])  # scraps the cuts left floating
+        mesh.faces, mesh.face_part, is_patch = mesh.faces[~gone], mesh.face_part[~gone], is_patch[~gone]
+        n_moved += moved
+        cut += int(gone.sum())
+    clear = garment_clearance(surface, mesh.vertices, mesh.faces, per_face=CLEARANCE_SAMPLES)
+    pushed = np.linalg.norm(mesh.vertices - before, axis=1)
+    return Garment(
+        draft,
+        body.name,
+        shells,
+        mesh,
+        lm,
+        n_moved,
+        clear,
+        pushed,
+        before,
+        surface,
+        {**(extra or {}), "gap_patch_faces": patched, "cut_faces": cut},
+    )
+
+
+def kaftan_cover(body: Body, lm: Landmarks) -> np.ndarray:
+    """Body vertices a kaftan must cover: the trunk from the hips to just under the high shoulder, and the upper arms. The V of the neck is open."""
+    v = body.vertices
+    region = (body.groups == TORSO) & (v[:, 2] > lm.hps - 25.0) & (v[:, 2] < lm.hps - 1.0)
+    for side in ("L", "R"):
+        s, w = body.joint(f"upperarm01.{side}"), body.joint(f"wrist.{side}")
+        length = np.linalg.norm(w - s)
+        t = (v - s) @ ((w - s) / length)
+        region |= (body.groups == ARM) & (t > -1.0) & (t < 0.4 * length)
+    return region & ~((np.abs(v[:, 0]) < 6.0) & (v[:, 1] < 0.0) & (v[:, 2] > lm.hps - 12.0))
 
 
 def build_dress(draft: Draft, body: Body) -> Garment:
     lm = landmarks(body)
-    {k.name: k for k in draft.knots}
     z_of = lambda drop: lm.hps - drop  # noqa: E731
     lift_max = draft.params["lift_max"]
     z_bust = z_of(draft.lengths["bust"])
@@ -128,7 +226,7 @@ def build_dress(draft: Draft, body: Body) -> Garment:
     lift = circular_smooth(np.interp(ang, [0, 25, 60, 90, 135, 180], [2.5, 6.0, 5.0, 3.5, 5.0, 6.0]), 3)
     top = np.array([level_index(zs, z_bust + lift[j]) for j in range(K)])
     bottom = np.full(K, float(len(zs) - 1))
-    shell = Shell("dress", br, P, zs, top, bottom, _panel_list_with_mirror(), ROWS, clamped, fabric, envelope)
+    shell = Shell("dress", br, P, zs, top, bottom, _panel_list_with_mirror(), ROWS, clamped, fabric, envelope, {"trim": True})
     return finalize(draft, body, [shell], lm, {"z_top": z_top, "z_hem": z_hem})
 
 
@@ -208,7 +306,7 @@ def build_kaftan(draft: Draft, body: Body) -> Garment:
     G, clamped = solve_rings(br, envelope, envelope, 0, cap=cap)
     P = ring_points3d(st, br.centre, G)
     ang = _column_angles()
-    drop = np.interp(ang, [0, 20, 40, 70, 90, 135, 180], [11.0, 3.0, -0.5, 1.0, 5.0, 0.5, 2.0])
+    drop = np.interp(ang, [0, 20, 40, 70, 90, 135, 180], [11.0, 3.0, -0.5, -0.5, -0.5, -0.5, 0.0])
     top = np.array([level_index(zs, lm.hps + 0.5 - drop[j]) for j in range(K)])
     bottom = np.full(K, float(len(zs) - 1))
     c = _cols
@@ -220,7 +318,7 @@ def build_kaftan(draft: Draft, body: Body) -> Garment:
         s = body.joint(f"upperarm01.{side}")
         w = body.joint(f"wrist.{side}")
         a = (w - s) / np.linalg.norm(w - s)
-        sa = _ax(s - 1.2 * a, w, 72, np.array([0.0, 0.0, -1.0]))
+        sa = _ax(s - SLEEVE_REACH * a, w, 72, np.array([0.0, 0.0, -1.0]))
         sbr = body_rings(body, sa, (ARM,), radius_limit=14.0, sigma=1.0)
         t = np.linspace(0.0, 1.0, len(sa))
         kt = np.array([0.0, 0.30, 1.0])
@@ -232,7 +330,7 @@ def build_kaftan(draft: Draft, body: Body) -> Garment:
         panels = [Panel(f"Sleeve {side}", 0, K - 1)]
         sh = Shell(f"sleeve_{side}", sbr, SP, t, np.zeros(K), np.full(K, float(len(sa) - 1)), panels, 64, sclamp, env, env, {"vertical": False, "trim": True})
         shells.append(sh)
-    return finalize(draft, body, shells, lm, {"z_top": z_top, "z_hem": z_hem})
+    return finalize(draft, body, shells, lm, {"z_top": z_top, "z_hem": z_hem}, kaftan_cover(body, lm))
 
 
 def _at_inc(xs: np.ndarray, arr: np.ndarray, x: float) -> float:

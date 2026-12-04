@@ -1,14 +1,12 @@
-"""Shell to triangle mesh, flattened panel outlines (pattern pieces) and clearance."""
+"""Shell to triangle mesh and flattened panel outlines (pattern pieces)."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
 import numpy as np
-from scipy.spatial import cKDTree
 
-from .body import Body
-from .loft import OFFSET_MIN, Shell
+from .loft import Shell
 
 
 @dataclass
@@ -122,38 +120,3 @@ def build_mesh(shells: list[Shell], outward_ref: list[np.ndarray] | None = None)
         np.concatenate(face_parts),
     )
     return mesh
-
-
-def _samples(body: Body) -> tuple[np.ndarray, np.ndarray]:
-    v, f = body.vertices, body.faces
-    n = body.normals()
-    fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
-    fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
-    pts = [v, v[f].mean(1)] + [(v[f[:, i]] + v[f[:, j]]) / 2 for i, j in ((0, 1), (1, 2), (2, 0))]
-    nrm = [n, fn] + [(n[f[:, i]] + n[f[:, j]]) / 2 for i, j in ((0, 1), (1, 2), (2, 0))]
-    return np.concatenate(pts), np.concatenate(nrm)
-
-
-class BodyField:
-    """Signed distance to the body surface (nearest dense sample, along its normal)."""
-
-    def __init__(self, body: Body):
-        self.pts, self.nrm = _samples(body)
-        self.tree = cKDTree(self.pts)
-
-    def signed(self, p: np.ndarray) -> np.ndarray:
-        d, i = self.tree.query(p)
-        return ((p - self.pts[i]) * self.nrm[i]).sum(1)
-
-    def push_out(self, p: np.ndarray, clearance: float = OFFSET_MIN * 0.8, iters: int = 24) -> tuple[np.ndarray, int]:
-        p = p.copy()
-        touched = np.zeros(len(p), bool)
-        for _ in range(iters):
-            d, i = self.tree.query(p)
-            s = ((p - self.pts[i]) * self.nrm[i]).sum(1)
-            bad = (s < clearance) & ((d < 3.0) | (s < -2.0))
-            if not bad.any():
-                break
-            p[bad] += self.nrm[i[bad]] * (clearance - s[bad])[:, None]
-            touched |= bad
-        return p, int(touched.sum())
