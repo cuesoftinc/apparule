@@ -268,10 +268,25 @@ describe("dateLine", () => {
   });
 
   it("falls back to the typical month when no edition is confirmed", () => {
-    expect(dateLine(find("MAFEST"), TODAY)).toBe("Typically September");
     expect(dateLine(find("Coal City Fashion Experience"), TODAY)).toBe(
       "Typically June",
     );
+  });
+});
+
+describe("MAFEST", () => {
+  it("shows May, Asaba and the latest edition only", () => {
+    const mafest = find("MAFEST");
+    expect(mafest.month).toBe(5);
+    expect(mafest.city).toBe("Asaba");
+    expect(mafest.latest).toEqual({ start: "2025-05", end: "2025-05" });
+    expect(mafest.next).toBeNull();
+    expect(dateLine(mafest, TODAY)).toBe("Latest edition May 2025");
+    expect(
+      groupByMonth(FASHION_EVENTS, START)
+        .find((g) => g.month === 5)!
+        .events.map((e) => e.name),
+    ).toEqual(["Epic Fashion Week", "Uyo Fashion Week", "MAFEST"]);
   });
 });
 

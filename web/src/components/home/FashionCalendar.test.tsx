@@ -35,7 +35,7 @@ describe("FashionCalendar", () => {
     expect(screen.getByText("Runway Calendar")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "The Nigerian and African fashion events we follow, by typical month, each with a link to the event's own page.",
+        "The Nigerian and African fashion events we follow, by typical month, each with a link to the event’s own page.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/yearly|its organiser/i)).not.toBeInTheDocument();
@@ -197,11 +197,18 @@ describe("FashionCalendar", () => {
   it("states the typical-month and latest-edition rule", () => {
     render(<FashionCalendar today={TODAY} />);
     expect(
-      screen.getAllByText(/each link opens the event's own page/).length,
+      screen.getAllByText(/each link opens the event’s own page/).length,
     ).toBeGreaterThanOrEqual(1);
     expect(
       screen.getAllByText("Typical Months and Dates").length,
     ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText(
+        /dates are its current, next or latest confirmed edition/,
+      ).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/its next or latest confirmed/)).toBeNull();
+    expect(document.body.textContent ?? "").not.toContain("'");
     expect(screen.queryByText("Typical Months, Latest Editions")).toBeNull();
   });
 
@@ -212,7 +219,7 @@ describe("FashionCalendar", () => {
     const text = container.textContent ?? "";
     expect(text).toContain("On now 1 to 6 Dec 2026");
     expect(text).toContain("Next edition 6 Dec 2026");
-    expect(text).toContain("Typically September");
+    expect(text).toContain("Latest edition May 2025");
     expect(text).toContain("Typically June");
     expect(text).toContain("Latest edition 28 Oct to 1 Nov 2026");
     expect(text).not.toContain("Carnival Calabar");

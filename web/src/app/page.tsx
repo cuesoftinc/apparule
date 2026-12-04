@@ -43,8 +43,8 @@ export const metadata: Metadata = {
   },
 };
 
-// The calendar starts at the month of the request date, so the page renders per request.
-export const dynamic = "force-dynamic";
+// Regenerated at most hourly; the calendar's Lagos date is set at each regeneration.
+export const revalidate = 3600;
 
 export default function HomePage() {
   return (

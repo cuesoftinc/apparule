@@ -147,6 +147,7 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
   },
   {
     name: "Uyo Fashion Week",
+    accessibleName: "Uyo Fashion Week",
     kind: "fashion week",
     city: "Uyo",
     region: "Akwa Ibom",
@@ -159,7 +160,22 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     featured: true,
   },
   {
+    name: "MAFEST",
+    accessibleName: "Meet Africa Fashion Festival (MAFEST)",
+    kind: "festival with fashion parade",
+    city: "Asaba",
+    region: "Delta",
+    country: "Nigeria",
+    month: 5,
+    linkUrl: "https://meetafricafashionfestival.com/",
+    linkLabel: "Organiser Site",
+    next: null,
+    latest: { start: "2025-05", end: "2025-05" },
+    featured: false,
+  },
+  {
     name: "Coal City Fashion Experience",
+    accessibleName: "Coal City Fashion Experience",
     kind: "fashion week",
     city: "Enugu",
     region: "Enugu",
@@ -173,6 +189,7 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
   },
   {
     name: "Africa Fashion Up",
+    accessibleName: "Africa Fashion Up",
     kind: "runway show",
     city: "Paris",
     region: "Ile-de-France",
@@ -215,6 +232,7 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
   },
   {
     name: "The Lagos Bridal Show",
+    accessibleName: "The Lagos Bridal Show",
     kind: "runway show",
     city: "Lagos",
     region: "Lagos",
@@ -227,21 +245,8 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
     featured: false,
   },
   {
-    name: "MAFEST",
-    accessibleName: "Meet Africa Fashion Festival (MAFEST)",
-    kind: "festival with fashion parade",
-    city: "Abuja",
-    region: "FCT",
-    country: "Nigeria",
-    month: 9,
-    linkUrl: "https://meetafricafashionfestival.com/",
-    linkLabel: "Organiser Site",
-    next: null,
-    latest: null,
-    featured: false,
-  },
-  {
     name: "Lagos Fashion Week",
+    accessibleName: "Lagos Fashion Week",
     kind: "fashion week",
     city: "Lagos",
     region: "Lagos",
@@ -353,6 +358,7 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
   },
   {
     name: "Soweto Fashion Week",
+    accessibleName: "Soweto Fashion Week",
     kind: "fashion week",
     city: "Soweto",
     region: "Gauteng",
@@ -380,6 +386,7 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
   },
   {
     name: "Edo Carnival",
+    accessibleName: "Edo Carnival",
     kind: "festival with fashion parade",
     city: "Benin City",
     region: "Edo",
@@ -393,6 +400,7 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
   },
   {
     name: "Dakar Fashion Week",
+    accessibleName: "Dakar Fashion Week",
     kind: "fashion week",
     city: "Dakar",
     region: "Dakar",
@@ -406,6 +414,7 @@ export const FASHION_EVENTS: readonly FashionEvent[] = [
   },
   {
     name: "Accra Fashion Week",
+    accessibleName: "Accra Fashion Week",
     kind: "fashion week",
     city: "Accra",
     region: "Greater Accra",
