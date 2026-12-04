@@ -93,9 +93,7 @@ void main() {
     });
   });
 
-  testWidgets('the five tabs navigate to their branch screens', (
-    tester,
-  ) async {
+  testWidgets('the five tabs navigate to their branch screens', (tester) async {
     await pumpBootedApp(
       tester,
       authRepository: _signedIn(),
@@ -113,14 +111,14 @@ void main() {
       matching: find.bySemanticsLabel(label),
     );
 
-    await tester.tap(tab('Explore'));
+    await tester.tap(tab('Discover'));
     await tester.pumpAndSettle();
     expect(find.byType(ExploreScreen), findsOneWidget);
 
     // ➕ is an entry gesture, not a branch switch (M-11): it opens the
     // create chooser sheet; "Take measurements" pushes the full-screen
     // capture flow over the shell.
-    await tester.tap(tab('Create'));
+    await tester.tap(tab('Try On'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Take measurements'));
     // Bounded pumps: the viewfinder silhouette pulses (MI-12), so
@@ -140,7 +138,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
 
-    await tester.tap(tab('Home'));
+    await tester.tap(tab('Feed'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeFeedScreen), findsOneWidget);
   });
@@ -153,7 +151,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(AppTabBar),
-          matching: find.bySemanticsLabel('Create'),
+          matching: find.bySemanticsLabel('Try On'),
         ),
       );
       await tester.pumpAndSettle();

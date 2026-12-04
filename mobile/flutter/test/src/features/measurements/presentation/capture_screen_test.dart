@@ -86,7 +86,7 @@ void main() {
 
       expect(find.byType(CaptureOverlay), findsOneWidget);
       expect(find.text('Pose 1 of 2'), findsOneWidget);
-      expect(find.text('Stand inside the outline'), findsOneWidget);
+      expect(find.text('Fit Your Whole Body in the Outline'), findsOneWidget);
       expect(find.text('Your height'), findsNothing);
     });
 
@@ -97,11 +97,8 @@ void main() {
       await shootPose(tester);
 
       expect(find.text('Pose 2 of 2'), findsOneWidget);
-      expect(
-        find.text('Turn your right side to the camera'),
-        findsOneWidget,
-      );
-      expect(find.text('Stand inside the outline'), findsNothing);
+      expect(find.text('Turn your right side to the camera'), findsOneWidget);
+      expect(find.text('Fit Your Whole Body in the Outline'), findsNothing);
     });
 
     testWidgets('countdown → countdown → processing → results with §4 '
@@ -189,10 +186,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Continue'));
       await tester.pump();
-      expect(
-        find.text('Enter a height between 39–91 in.'),
-        findsOneWidget,
-      );
+      expect(find.text('Enter a height between 39–91 in.'), findsOneWidget);
 
       // 67 in = 170.2 cm — inside the band; the submit proceeds.
       await tester.enterText(find.bySemanticsLabel('Height value'), '67');
@@ -241,7 +235,7 @@ void main() {
 
       // No capture control anywhere on the controls layer.
       expect(find.bySemanticsLabel('Capture'), findsNothing);
-      expect(find.text('Stand inside the outline'), findsOneWidget);
+      expect(find.text('Fit Your Whole Body in the Outline'), findsOneWidget);
       expect(find.bySemanticsLabel('Capturing in 3'), findsNothing);
 
       // ...then the countdown starts on its own.
@@ -312,10 +306,7 @@ void main() {
       await tester.pump();
 
       expect(find.byType(QCHintChip), findsOneWidget);
-      expect(
-        find.text('Make sure your whole body is visible'),
-        findsOneWidget,
-      );
+      expect(find.text('Make sure your whole body is visible'), findsOneWidget);
       // The QC-fail bar is title-less — a retry never advances the pose
       // counter (canvas 530:9017).
       expect(find.text('Pose 1 of 2'), findsNothing);
@@ -327,13 +318,11 @@ void main() {
 
       expect(find.byType(QCHintChip), findsNothing);
       expect(find.text('Pose 1 of 2'), findsOneWidget);
-      expect(find.text('Stand inside the outline'), findsOneWidget);
+      expect(find.text('Fit Your Whole Body in the Outline'), findsOneWidget);
     });
 
     testWidgets('a failing SIDE frame surfaces not_side_profile and retake '
-        're-enters Pose 2 directly — pose 1 is never re-shot', (
-      tester,
-    ) async {
+        're-enters Pose 2 directly — pose 1 is never re-shot', (tester) async {
       final camera = CameraServiceFake(sideSampleId: 'qc_not_side_profile');
       await bootToCapture(tester, camera: camera);
       await shootPose(tester);
@@ -411,10 +400,7 @@ void main() {
         find.text('Let your arms hang relaxed at your sides'),
         findsOneWidget,
       );
-      expect(
-        find.text('Keep arms slightly away from your body'),
-        findsNothing,
-      );
+      expect(find.text('Keep arms slightly away from your body'), findsNothing);
     });
 
     testWidgets('a multi-fault frame surfaces only the FIRST table failure', (

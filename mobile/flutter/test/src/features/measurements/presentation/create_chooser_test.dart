@@ -31,7 +31,7 @@ void main() {
       ),
       preferences: preferences,
     );
-    await tester.tap(find.bySemanticsLabel('Create'));
+    await tester.tap(find.bySemanticsLabel('Try On'));
     await tester.pumpAndSettle();
   }
 

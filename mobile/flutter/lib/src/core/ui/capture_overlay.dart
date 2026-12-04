@@ -86,15 +86,14 @@ class CaptureOverlay extends StatelessWidget {
             ),
           ),
         ),
+        // Below the over-media bar and clear of the notch (Alignment y =
+        // 2 * 0.175 - 1).
         if (!aligned)
           Align(
-            alignment: Alignment.topCenter,
+            alignment: const Alignment(0, -0.65),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s8,
-                AppSpaceTokens.s16,
-                0,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
               ),
               child: AppBadge(
                 label: pose == CapturePose.side
