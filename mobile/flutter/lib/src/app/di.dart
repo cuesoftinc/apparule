@@ -5,6 +5,7 @@ import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
+import 'package:apparule/src/features/earnings/data/earnings_repository_api.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_fake.dart';
@@ -15,6 +16,7 @@ import 'package:apparule/src/features/measurements/data/camera_service_fake.dart
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
+import 'package:apparule/src/features/orders/data/order_repository_api.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
@@ -48,7 +50,8 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 /// purges it — web TEST_MODE parity.
 ///
 /// [apiAuth] swaps the default auth fake for the API implementation (the
-/// entrypoints pass it when `API_URL` is defined).
+/// entrypoints pass it when `API_URL` is defined). [apiOrders] and
+/// [apiEarnings] do the same for the orders and designer-money repositories.
 ///
 /// [persistenceService] swaps the persistence seam — tests pass an
 /// in-memory service (secure storage has no plugin in widget tests);
@@ -70,6 +73,8 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 List<Override> fakeRepositoryOverrides({
   AuthRepository? authRepository,
   bool apiAuth = false,
+  bool apiOrders = false,
+  bool apiEarnings = false,
   PersistenceService? persistenceService,
   CameraService? cameraService,
   MediaPickerService? mediaPickerService,
@@ -115,7 +120,11 @@ List<Override> fakeRepositoryOverrides({
     (ref) => measurementRepository ?? MeasurementRepositoryFake(),
   ),
   orderRepositoryProvider.overrideWith(
-    (ref) => orderRepository ?? OrderRepositoryFake(),
+    (ref) =>
+        orderRepository ??
+        (apiOrders
+            ? OrderRepositoryApi(dio: ref.watch(apiClientProvider))
+            : OrderRepositoryFake()),
   ),
   notificationRepositoryProvider.overrideWith(
     (ref) => notificationRepository ?? NotificationRepositoryFake(),
@@ -127,7 +136,11 @@ List<Override> fakeRepositoryOverrides({
     (ref) => profileRepository ?? ProfileRepositoryFake(),
   ),
   earningsRepositoryProvider.overrideWith(
-    (ref) => earningsRepository ?? EarningsRepositoryFake(),
+    (ref) =>
+        earningsRepository ??
+        (apiEarnings
+            ? EarningsRepositoryApi(dio: ref.watch(apiClientProvider))
+            : EarningsRepositoryFake()),
   ),
 ];
 
