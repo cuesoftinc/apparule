@@ -60,12 +60,14 @@ account-scoped with row-level security behind it; cross-account access is
 
 | Method & path | Purpose |
 | --- | --- |
-| `GET /feed` | followed designers' posts, ranked; cursor = frozen rank snapshot (24 h) |
+| `GET /feed` | followed designers' posts, ranked; cursor = frozen rank snapshot (24 h). Following also carries posts and Reels reposted by followed accounts (once each, with `reposted_by {account, others}`, one followed name and how many other followed accounts did too; **[Specified 2026-12-04]**); For You never does |
 | `GET /explore?q&tags&price_band&max_turnaround_days&near_me` | filtered posts; bands `budget` < 25k, `mid` 25–100k, `premium` > 100k NGN; `near_me=1` ranks by proximity tier (city > state > country), never a gate |
 | `POST /media/tickets` · `GET /media/batches/{id}` | reserve a composer upload `{count}` (designers) and poll it; items carry a preview URL; a refused batch carries `moderation {outcome, message, appeal, can_appeal}` |
 | `POST /media/appeals` | Ask for Review `{appeal_token}`: send a photo the upload gate was unsure about to staff, once, by the account that was refused (`404 appeal_not_found` · `409 appeal_closed` · `410 appeal_expired`) |
 | `POST /posts` · `GET /posts/{id}` · `DELETE /posts/{id}` | create (`media: [{media_id \| url, alt_text}]`, 1–10 images; a designer profile is needed, KYC is not); read; delete (author) |
 | `POST/DELETE /posts/{id}/like` · `POST/DELETE /posts/{id}/save` | idempotent toggles |
+| `POST/DELETE /posts/{id}/repost` **[Specified 2026-12-04, not built]** | Repost after comment (C43): idempotent toggle, any signed-in account, on a post or a Reel that is `ready` and visible to the caller (`404 not_found` otherwise, as for a block); answers `{reposted, repost_count}`. A story, an ad serve, a message and a live have no repost route, and a sponsored card carries no control, so the app never calls it from one; a `serve_id` is never accepted here. No notification is sent (D82 has no repost kind) |
+| `GET /profiles/{username}/reposts?cursor` **[Specified 2026-12-04, not built]** | the account's Reposts tab: posts and Reels it reposted, newest repost first, as tiles |
 | `GET/POST /posts/{id}/comments` | comments (≤ 500 chars) |
 | `POST/DELETE /follows/{designer}` | follow a designer (idempotent) |
 | `GET /profiles/{username}` · `/posts` · `/followers` · `/following` | public profiles with derived counts |
@@ -150,9 +152,9 @@ New error codes of the social set (each is added to the catalog in the flow doc 
 | Method & path | Purpose |
 | --- | --- |
 | `POST /posts` (extended) | `kind: "reel"` with `media: [{media_id, alt_text}]`, exactly one video; the post is created `playback_state: processing` and answers `202` with the post; `403 forbidden` (`designer_required`); a Reel counts against the designer's 20 posts a day |
-| `GET /posts/{id}` (extended) | adds `kind`, `duration_ms`, `view_count`, `playback {state: processing \| ready \| failed, manifest_url, poster_url, error_code}`; `manifest_url` is a short-lived signed CDN prefix URL, absent until `ready`; a post not `ready` is `404` to everyone but its author |
+| `GET /posts/{id}` (extended) | adds `repost_count`, `reposted` (the caller's own repost), `kind`, `duration_ms`, `view_count`, `playback {state: processing \| ready \| failed, manifest_url, poster_url, error_code}`; `manifest_url` is a short-lived signed CDN prefix URL, absent until `ready`; a post not `ready` is `404` to everyone but its author |
 | `GET /reels?cursor&limit` | For You: ranked Reels from the signed-in account's follows and affinity plus a recency floor, a frozen 24 h snapshot like `/feed`; items are posts with `playback` |
-| `GET /reels/following?cursor&limit` | Reels from followed designers, newest first |
+| `GET /reels/following?cursor&limit` | Reels from followed designers, newest first, plus Reels reposted by followed accounts with `reposted_by` as in `GET /feed` (C43) |
 | `GET /profiles/{username}/reels?cursor` | a designer's Reels grid |
 | `POST /posts/{id}/views` | `{watched_ms, duration_ms}` batched by the client (at most 20 posts a call); counts a qualifying view once per account per 24 h; `204` always, so a client never learns the rule |
 | `POST /posts/{id}/replay` | host only, on a stream's `recording_media_id`: publishes a `replay` post after transcode and gate (§2.9) |
