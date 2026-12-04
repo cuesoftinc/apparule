@@ -73,7 +73,73 @@ def build_skin(mat: bpy.types.Material, tone: str, deep: float, pores: float = 1
     img_n = _image(nodes, normal, "Non-Color", (-600, -300))
     for node in (img_a, img_o, img_n):
         links.new(uv.outputs["UV"], node.inputs["Vector"])
-    links.new(img_a.outputs["Color"], bsdf.inputs["Base Color"])
+    # The baked albedo is smooth; real skin is not. Object-space tonal drift (warm and cool patches), sun spots and moles are
+    # laid over it, subtler on deep skin where the pigment hides them.
+    obj0 = nodes.new("ShaderNodeTexCoord")
+    obj0.location = (-1100, 700)
+    drift = nodes.new("ShaderNodeTexNoise")
+    drift.location = (-900, 700)
+    drift.inputs["Scale"].default_value = 7.0
+    drift.inputs["Detail"].default_value = 4.0
+    drift.inputs["Roughness"].default_value = 0.55
+    links.new(obj0.outputs["Object"], drift.inputs["Vector"])
+    drift_ramp = nodes.new("ShaderNodeValToRGB")
+    drift_ramp.location = (-650, 700)
+    amp = 0.085 - 0.04 * deep
+    drift_ramp.color_ramp.elements[0].position = 0.30
+    drift_ramp.color_ramp.elements[0].color = (1.0 - 0.7 * amp, 1.0 + 0.1 * amp, 1.0 + 0.9 * amp, 1.0)
+    drift_ramp.color_ramp.elements[1].position = 0.70
+    drift_ramp.color_ramp.elements[1].color = (1.0 + 0.9 * amp, 1.0 - 0.4 * amp, 1.0 - 1.0 * amp, 1.0)
+    links.new(drift.outputs["Fac"], drift_ramp.inputs["Fac"])
+    fine_tone = nodes.new("ShaderNodeTexNoise")
+    fine_tone.location = (-900, 500)
+    fine_tone.inputs["Scale"].default_value = 160.0
+    fine_tone.inputs["Detail"].default_value = 5.0
+    links.new(obj0.outputs["Object"], fine_tone.inputs["Vector"])
+    fine_ramp = nodes.new("ShaderNodeMapRange")
+    fine_ramp.location = (-650, 500)
+    fine_ramp.inputs["From Min"].default_value = 0.2
+    fine_ramp.inputs["From Max"].default_value = 0.8
+    fine_ramp.inputs["To Min"].default_value = 1.0 - 0.07
+    fine_ramp.inputs["To Max"].default_value = 1.0 + 0.05
+    links.new(fine_tone.outputs["Fac"], fine_ramp.inputs["Value"])
+    spots = nodes.new("ShaderNodeTexNoise")
+    spots.location = (-900, 300)
+    spots.inputs["Scale"].default_value = 260.0
+    spots.inputs["Detail"].default_value = 1.0
+    links.new(obj0.outputs["Object"], spots.inputs["Vector"])
+    spot_mask = nodes.new("ShaderNodeMapRange")
+    spot_mask.location = (-650, 300)
+    spot_mask.inputs["From Min"].default_value = 0.66
+    spot_mask.inputs["From Max"].default_value = 0.76
+    spot_mask.inputs["To Min"].default_value = 1.0
+    spot_mask.inputs["To Max"].default_value = 1.0 - (0.11 - 0.06 * deep)
+    links.new(spots.outputs["Fac"], spot_mask.inputs["Value"])
+    mul1 = nodes.new("ShaderNodeMix")
+    mul1.data_type = "RGBA"
+    mul1.blend_type = "MULTIPLY"
+    mul1.location = (-420, 600)
+    mul1.inputs["Factor"].default_value = 1.0
+    links.new(img_a.outputs["Color"], mul1.inputs[6])
+    links.new(drift_ramp.outputs["Color"], mul1.inputs[7])
+    scalar = nodes.new("ShaderNodeMath")
+    scalar.operation = "MULTIPLY"
+    scalar.location = (-420, 420)
+    links.new(fine_ramp.outputs["Result"], scalar.inputs[0])
+    links.new(spot_mask.outputs["Result"], scalar.inputs[1])
+    mul2 = nodes.new("ShaderNodeMix")
+    mul2.data_type = "RGBA"
+    mul2.blend_type = "MULTIPLY"
+    mul2.location = (-200, 560)
+    mul2.inputs["Factor"].default_value = 1.0
+    links.new(mul1.outputs[2], mul2.inputs[6])
+    links.new(scalar.outputs["Value"], mul2.inputs[7])
+    sat = nodes.new("ShaderNodeHueSaturation")
+    sat.location = (50, 560)
+    sat.inputs["Saturation"].default_value = 1.0 + 0.32 * (1.0 - deep) ** 2
+    sat.inputs["Value"].default_value = 1.0 - 0.07 * (1.0 - deep) ** 2
+    links.new(mul2.outputs[2], sat.inputs["Color"])
+    links.new(sat.outputs["Color"], bsdf.inputs["Base Color"])
 
     split = nodes.new("ShaderNodeSeparateColor")
     split.location = (-300, 0)
@@ -158,7 +224,17 @@ def build_skin(mat: bpy.types.Material, tone: str, deep: float, pores: float = 1
     bsdf.inputs["Sheen Weight"].default_value = 0.05 + 0.05 * deep
     bsdf.inputs["Sheen Roughness"].default_value = 0.45
     bsdf.inputs["Sheen Tint"].default_value = (1.0, 0.92, 0.88, 1.0)
-    bsdf.inputs["Coat Weight"].default_value = 0.0
+    # Sebum: a thin glossy film where the baked roughness is low (nose, forehead, chin, lips), mottled so it never reads as plastic.
+    coat = nodes.new("ShaderNodeMapRange")
+    coat.location = (500, 300)
+    coat.inputs["From Min"].default_value = 0.56
+    coat.inputs["From Max"].default_value = 0.40
+    coat.inputs["To Min"].default_value = 0.0
+    coat.inputs["To Max"].default_value = 0.22 + 0.06 * deep
+    links.new(rough.outputs["Result"], coat.inputs["Value"])
+    links.new(coat.outputs["Result"], bsdf.inputs["Coat Weight"])
+    bsdf.inputs["Coat Roughness"].default_value = 0.30
+    bsdf.inputs["Coat IOR"].default_value = 1.4
 
 
 def _set(node, name: str, value) -> None:
@@ -395,29 +471,39 @@ def build_eye_materials(colour: str, deep: float, radius: float = 0.012) -> tupl
     bsdf.inputs["Roughness"].default_value = 0.12
     bsdf.inputs["Specular IOR Level"].default_value = 0.6
     bsdf.inputs["Subsurface Weight"].default_value = 0.0
-    bsdf.inputs["Coat Weight"].default_value = 1.0
+    bsdf.inputs["Coat Weight"].default_value = 0.2
     bsdf.inputs["Coat Roughness"].default_value = 0.0
     bsdf.inputs["Coat IOR"].default_value = 1.33
 
-    # Cornea: clear glass, transparent to shadow rays so the iris is lit without caustic noise.
+    # Cornea: a clear dome whose reflection is a controlled catchlight: Fresnel mixes a clean transparent shell with a
+    # glossy layer of reduced strength (a studio's big softboxes would otherwise white the whole eye out). It is
+    # transparent to shadow rays so the iris is lit without caustic noise.
     cornea = bpy.data.materials.new("cornea")
     nt2, n2, l2 = _nodes(cornea)
     o2 = n2.new("ShaderNodeOutputMaterial")
-    o2.location = (600, 0)
-    glass = n2.new("ShaderNodeBsdfGlass")
-    glass.inputs["IOR"].default_value = 1.376
-    glass.inputs["Roughness"].default_value = 0.0
-    glass.location = (100, 100)
+    o2.location = (900, 0)
+    glossy = n2.new("ShaderNodeBsdfGlossy")
+    glossy.inputs["Roughness"].default_value = 0.02
+    glossy.inputs["Color"].default_value = (0.42, 0.42, 0.42, 1.0)
+    glossy.location = (100, 100)
     transp = n2.new("ShaderNodeBsdfTransparent")
     transp.location = (100, -80)
+    fres = n2.new("ShaderNodeFresnel")
+    fres.inputs["IOR"].default_value = 1.376
+    fres.location = (100, 300)
+    mix_f = n2.new("ShaderNodeMixShader")
+    mix_f.location = (400, 0)
+    l2.new(fres.outputs["Fac"], mix_f.inputs[0])
+    l2.new(transp.outputs["BSDF"], mix_f.inputs[1])
+    l2.new(glossy.outputs["BSDF"], mix_f.inputs[2])
+    mix_s = n2.new("ShaderNodeMixShader")
+    mix_s.location = (650, 0)
     lp = n2.new("ShaderNodeLightPath")
-    lp.location = (-100, 200)
-    mix = n2.new("ShaderNodeMixShader")
-    mix.location = (350, 0)
-    l2.new(lp.outputs["Is Shadow Ray"], mix.inputs[0])
-    l2.new(glass.outputs["BSDF"], mix.inputs[1])
-    l2.new(transp.outputs["BSDF"], mix.inputs[2])
-    l2.new(mix.outputs["Shader"], o2.inputs["Surface"])
+    lp.location = (400, 300)
+    l2.new(lp.outputs["Is Shadow Ray"], mix_s.inputs[0])
+    l2.new(mix_f.outputs["Shader"], mix_s.inputs[1])
+    l2.new(transp.outputs["BSDF"], mix_s.inputs[2])
+    l2.new(mix_s.outputs["Shader"], o2.inputs["Surface"])
     return ball, cornea
 
 
@@ -472,7 +558,18 @@ def build_cloth(mat: bpy.types.Material) -> None:
     for node in (img_a, img_o, img_n):
         links.new(uv.outputs["UV"], node.inputs["Vector"])
         node.interpolation = "Linear"
-    links.new(img_a.outputs["Color"], bsdf.inputs["Base Color"])
+    # the folded hem: the exporter's vertex colour darkens the fabric towards the cut edge
+    hem = nodes.new("ShaderNodeVertexColor")
+    hem.layer_name = "Color"
+    hem.location = (-400, 480)
+    tint = nodes.new("ShaderNodeMix")
+    tint.data_type = "RGBA"
+    tint.blend_type = "MULTIPLY"
+    tint.location = (-150, 300)
+    tint.inputs["Factor"].default_value = 1.0
+    links.new(img_a.outputs["Color"], tint.inputs[6])
+    links.new(hem.outputs["Color"], tint.inputs[7])
+    links.new(tint.outputs[2], bsdf.inputs["Base Color"])
     split = nodes.new("ShaderNodeSeparateColor")
     split.location = (-150, 0)
     links.new(img_o.outputs["Color"], split.inputs["Color"])
@@ -482,8 +579,32 @@ def build_cloth(mat: bpy.types.Material) -> None:
     nmap.inputs["Strength"].default_value = 1.4
     links.new(img_n.outputs["Color"], nmap.inputs["Color"])
     links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
-    bsdf.inputs["Sheen Weight"].default_value = 0.9
-    bsdf.inputs["Sheen Roughness"].default_value = 0.35
-    bsdf.inputs["Specular IOR Level"].default_value = 0.2
-    bsdf.inputs["Subsurface Weight"].default_value = 0.1
+    bsdf.inputs["Sheen Weight"].default_value = 0.6
+    bsdf.inputs["Sheen Roughness"].default_value = 0.4
+    bsdf.inputs["Specular IOR Level"].default_value = 0.25
+    bsdf.inputs["Subsurface Weight"].default_value = 0.08
     bsdf.inputs["Subsurface Scale"].default_value = 0.0012
+
+
+# Pale vellus fuzz and body hair: melanin by tone for the fuzz, the person's hair colour for the body hair.
+FUZZ_MELANIN = {"very_light": 0.10, "light": 0.18, "light_medium": 0.28, "medium": 0.42, "medium_deep": 0.55, "deep": 0.66, "very_deep": 0.74, "ebony": 0.80}
+
+
+def build_vellus_materials(tone: str, hair_colour: str) -> tuple[bpy.types.Material, bpy.types.Material]:
+    fuzz = bpy.data.materials.new("vellus_fuzz")
+    nt, nodes, links = _nodes(fuzz)
+    out = nodes.new("ShaderNodeOutputMaterial")
+    node = _hair_node(nodes, {"melanin": FUZZ_MELANIN.get(tone, 0.4), "redness": 0.6, "tint": (1.0, 0.96, 0.9), "roughness": 0.34})
+    links.new(node.outputs["BSDF"], out.inputs["Surface"])
+    body = build_hair_material("body_hair", hair_colour, 1.1)
+    return fuzz, body
+
+
+def make_vellus(prefix: str, data, mats, parent=None) -> list[bpy.types.Object]:
+    objs = []
+    for key, mat in zip(("fuzz", "body"), mats, strict=True):
+        pts = data.get(f"{key}_points")
+        if pts is None or len(pts) == 0:
+            continue
+        objs.append(make_curves(f"{prefix}_{key}", gltf_to_blender(pts.astype(np.float32)), data[f"{key}_radius"], mat, parent))
+    return objs

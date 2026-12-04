@@ -27,7 +27,11 @@ def configure_render(samples: int, width: int, height: int, exposure: float) -> 
     cycles.transparent_max_bounces = 16
     cycles.sample_clamp_indirect = 8.0
     cycles.blur_glossy = 0.4
+    import os
+
     try:
+        if os.environ.get("BODY3D_DEVICE", "").lower() == "cpu":
+            raise RuntimeError("cpu requested")
         prefs = bpy.context.preferences.addons["cycles"].preferences
         prefs.compute_device_type = "METAL"
         prefs.get_devices()
@@ -96,9 +100,19 @@ def add_backdrop(floor_z: float, back_y: float = 1.9, radius: float = 1.1, width
     mat = bpy.data.materials.new("paper")
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (0.36, 0.355, 0.35, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.92
-    bsdf.inputs["Specular IOR Level"].default_value = 0.15
+    bsdf.inputs["Base Color"].default_value = (0.42, 0.405, 0.39, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.78
+    bsdf.inputs["Specular IOR Level"].default_value = 0.25
+    # paper tooth: a faint fine bump so the sweep is a surface, not a flat fill
+    nt = mat.node_tree
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 900.0
+    noise.inputs["Detail"].default_value = 6.0
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.08
+    bump.inputs["Distance"].default_value = 0.0004
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     obj.data.materials.append(mat)
     return obj
 
@@ -123,14 +137,24 @@ def aim_camera(cam: bpy.types.Object, target: Vector, distance: float, fstop: fl
     cam.data.dof.aperture_fstop = fstop
 
 
-def add_studio_lights(target: Vector, scale: float = 1.0) -> list[bpy.types.Object]:
+def add_studio_lights(target: Vector, scale: float = 1.0, portrait: bool = False) -> list[bpy.types.Object]:
     """A soft key from the front left, a fill from the right and a rim from behind: photographer lighting that stays fixed while the body turns."""
     lights = []
-    specs = [
-        ("key", (-2.0, -2.2, target.z + 0.9), 1.4, 260.0 * scale, (1.0, 0.985, 0.97)),
-        ("fill", (2.6, -2.0, target.z - 0.2), 2.4, 40.0 * scale, (0.92, 0.95, 1.0)),
-        ("rim", (1.8, 1.6, target.z + 0.8), 1.0, 220.0 * scale, (1.0, 0.98, 0.95)),
-    ]
+    if portrait:
+        # close, large softboxes: the soft wrap a portrait photographer uses, so no hard nose shadow crosses the cheek
+        specs = [
+            ("key", (-1.0, -1.7, target.z + 0.5), 0.55, 70.0 * scale, (1.0, 0.985, 0.97)),
+            ("fill", (1.5, -1.6, target.z + 0.05), 1.0, 45.0 * scale, (0.94, 0.96, 1.0)),
+            ("rim", (1.4, 1.0, target.z + 0.5), 0.9, 180.0 * scale, (1.0, 0.98, 0.95)),
+            ("under", (0.0, -1.2, target.z - 0.5), 1.6, 18.0 * scale, (1.0, 0.97, 0.94)),
+        ]
+    else:
+        specs = [
+            ("key", (-2.1, -2.3, target.z + 0.8), 1.8, 330.0 * scale, (1.0, 0.985, 0.97)),
+            ("fill", (2.6, -2.0, target.z - 0.2), 2.8, 45.0 * scale, (0.92, 0.95, 1.0)),
+            ("rim", (1.8, 1.6, target.z + 0.8), 1.0, 220.0 * scale, (1.0, 0.98, 0.95)),
+            ("under", (0.0, -2.2, target.z - 0.8), 2.4, 30.0 * scale, (1.0, 0.97, 0.94)),
+        ]
     for name, loc, size, power, colour in specs:
         data = bpy.data.lights.new(name, "AREA")
         data.shape = "DISK"
@@ -144,3 +168,26 @@ def add_studio_lights(target: Vector, scale: float = 1.0) -> list[bpy.types.Obje
         obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
         lights.append(obj)
     return lights
+
+
+def finish_image(path: str, vignette: float = 0.18, grain: float = 0.012, seed: int = 3) -> None:
+    """Photographic finish on a saved PNG: a gentle vignette and sensor grain (stronger in the shadows), so the render stops looking synthetic-clean."""
+    import numpy as np
+
+    image = bpy.data.images.load(path, check_existing=False)
+    w, h = image.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    image.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    r2 = ((xx / w - 0.5) ** 2 + (yy / h - 0.5) ** 2) * 2.0
+    px[..., :3] *= (1.0 - vignette * np.clip(r2, 0.0, 1.0) ** 1.4)[..., None]
+    rng = np.random.default_rng(seed)
+    luma = px[..., :3].mean(axis=-1, keepdims=True)
+    noise = rng.normal(size=(h, w, 1)).astype(np.float32) * grain * (1.15 - 0.8 * luma)
+    px[..., :3] = np.clip(px[..., :3] + noise, 0.0, 1.0)
+    image.pixels.foreach_set(px.reshape(-1))
+    image.file_format = "PNG"
+    image.filepath_raw = path
+    image.save()
+    bpy.data.images.remove(image)

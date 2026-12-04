@@ -68,6 +68,7 @@ def main() -> None:
     parser.add_argument("--exposure", type=float, default=0.0)
     parser.add_argument("--preview", action="store_true", help="fewer samples, no denoise detail")
     parser.add_argument("--keep-card-hair", action="store_true")
+    parser.add_argument("--no-vellus", action="store_true")
     parser.add_argument("--save-blend", default=None)
     args = parser.parse_args(argv)
     width, height = (int(x) for x in args.size.split("x"))
@@ -109,15 +110,36 @@ def main() -> None:
         pts = pm.gltf_to_blender(data["points"].astype(np.float32))
         mat = pm.build_hair_material("hair_strands", params.get("hair_colour", "black"))
         pm.make_curves("hair_curves", pts, data["radius"], mat, parent=root)
+        if "fuzz_points" in data and not args.no_vellus:
+            pm.make_vellus("vellus", data, pm.build_vellus_materials(tone, params.get("hair_colour", "black")), parent=root)
 
     for mat in list(bpy.data.materials):
         if mat.name.startswith("cloth"):
             pm.build_cloth(mat)
+    for name in ("briefs", "bandeau"):
+        garment = bpy.data.objects.get(name)
+        if garment is not None:
+            import bmesh
+
+            bm = bmesh.new()
+            bm.from_mesh(garment.data)
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+            bm.to_mesh(garment.data)
+            bm.free()
+            for poly in garment.data.polygons:
+                poly.use_smooth = True
+            thick = garment.modifiers.new("thickness", "SOLIDIFY")
+            thick.thickness = 0.0011
+            thick.offset = -1.0
+            thick.use_rim = True
 
     # studio
     ps.add_backdrop(floor_z, back_y=1.5)
     cam = ps.add_camera(85.0)
-    ps.add_studio_lights(Vector((0, 0, body_h * 0.5)))
+    lights = ps.add_studio_lights(Vector((0, 0, body_h * 0.5)))
+    portrait_lights = ps.add_studio_lights(Vector((0, 0, floor_z + body_h * 0.93)), portrait=True)
+    for light in portrait_lights:
+        light.hide_render = True
 
     eyes = [o for o in bpy.data.objects if o.name.startswith("eye_") and o.name.endswith("_ball")]
     eye_mid = Vector((0, 0, 0))
@@ -128,11 +150,16 @@ def main() -> None:
 
     for view in args.views.split(","):
         scene = bpy.context.scene
-        if view.startswith("face"):
+        portrait = view.startswith("face")
+        for light in lights:
+            light.hide_render = portrait
+        for light in portrait_lights:
+            light.hide_render = not portrait
+        if portrait:
             scene.render.resolution_x, scene.render.resolution_y = fw, fh
-            root.rotation_euler = (0, 0, {"face": 0.0, "face_side": math.radians(-90), "face_back": math.pi}[view])
-            target = Vector((0, 0, eye_mid.z - 0.03))
-            ps.aim_camera(cam, target, 0.78, 8.0, focus=Vector((0, eye_mid.y, eye_mid.z)))
+            root.rotation_euler = (0, 0, {"face": 0.0, "face_eyes": 0.0, "face_three_quarter": math.radians(-30), "face_side": math.radians(-90), "face_back": math.pi}[view])
+            target = Vector((0, 0, eye_mid.z - (0.0 if view == "face_eyes" else 0.05)))
+            ps.aim_camera(cam, target, 0.34 if view == "face_eyes" else 0.86, 5.6 if view == "face_eyes" else 8.0, focus=Vector((0, eye_mid.y, eye_mid.z)))
         else:
             scene.render.resolution_x, scene.render.resolution_y = width, height
             root.rotation_euler = (0, 0, {"front": 0.0, "side": math.radians(-90), "back": math.pi, "three_quarter": math.radians(-35)}[view])
@@ -140,6 +167,7 @@ def main() -> None:
             ps.aim_camera(cam, target, body_h * 2.62, 5.6, focus=Vector((0, 0, floor_z + body_h * 0.62)))
         scene.render.filepath = str(Path(f"{args.out_prefix}_{view}.png").resolve())
         bpy.ops.render.render(write_still=True)
+        ps.finish_image(scene.render.filepath, grain=0.012 if portrait else 0.010)
         print("rendered", scene.render.filepath, flush=True)
     if args.save_blend:
         bpy.ops.wm.save_as_mainfile(filepath=args.save_blend)
