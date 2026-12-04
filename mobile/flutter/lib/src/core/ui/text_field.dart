@@ -1,0 +1,236 @@
+import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// AppTextField — the Figma `Input` set (16:56): a labelled 52 px field with
+/// an optional unit suffix and a helper line. States Default / Hover / Focus
+/// / Filled / Error / Disabled are runtime state: hover follows the pointer,
+/// focus follows the focus node, Filled is a non-empty value, Error is a
+/// non-null [errorText] (which replaces [helperText]) and Disabled is
+/// `enabled: false`.
+class AppTextField extends StatefulWidget {
+  const AppTextField({
+    this.label,
+    this.controller,
+    this.focusNode,
+    this.hintText,
+    this.helperText,
+    this.errorText,
+    this.unit,
+    this.enabled = true,
+    this.readOnly = false,
+    this.obscureText = false,
+    this.autofocus = false,
+    this.maxLines = 1,
+    this.maxLength,
+    this.keyboardType,
+    this.textInputAction,
+    this.textCapitalization = TextCapitalization.none,
+    this.autofillHints,
+    this.inputFormatters,
+    this.onChanged,
+    this.onSubmitted,
+    super.key,
+  });
+
+  final String? label;
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
+
+  /// Placeholder shown while the field is empty.
+  final String? hintText;
+  final String? helperText;
+
+  /// Replaces [helperText] and draws the Error state.
+  final String? errorText;
+
+  /// Unit suffix (Figma `showUnit`), for example `in`.
+  final String? unit;
+  final bool enabled;
+  final bool readOnly;
+  final bool obscureText;
+  final bool autofocus;
+  final int maxLines;
+  final int? maxLength;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final TextCapitalization textCapitalization;
+  final Iterable<String>? autofillHints;
+  final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  State<AppTextField> createState() => _AppTextFieldState();
+}
+
+class _AppTextFieldState extends State<AppTextField> {
+  FocusNode? _ownFocus;
+  bool _hovered = false;
+  bool _focused = false;
+
+  FocusNode get _focusNode =>
+      widget.focusNode ?? (_ownFocus ??= FocusNode(debugLabel: 'AppTextField'));
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_onFocus);
+  }
+
+  @override
+  void didUpdateWidget(AppTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      (oldWidget.focusNode ?? _ownFocus)?.removeListener(_onFocus);
+      _focusNode.addListener(_onFocus);
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_onFocus);
+    _ownFocus?.dispose();
+    super.dispose();
+  }
+
+  void _onFocus() {
+    if (_focused != _focusNode.hasFocus) {
+      setState(() => _focused = _focusNode.hasFocus);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final radii = theme.extension<AppRadii>()!;
+    final typography = theme.extension<AppTypography>()!;
+
+    final disabled = !widget.enabled;
+    final error = widget.errorText != null;
+    final focused = _focused && !disabled;
+    final hovered = _hovered && !disabled && !focused;
+
+    final Color fill;
+    final Color borderColor;
+    final double borderWidth;
+    if (disabled) {
+      fill = colors.bgRaised;
+      borderColor = colors.lineStrong;
+      borderWidth = 1;
+    } else if (error) {
+      fill = colors.bgSurface;
+      borderColor = colors.stateDanger;
+      borderWidth = 1.5;
+    } else if (focused) {
+      fill = colors.bgSurface;
+      borderColor = colors.focusRing;
+      borderWidth = 2;
+    } else if (hovered) {
+      fill = colors.bgSurface;
+      borderColor = colors.textSecondary;
+      borderWidth = 1;
+    } else {
+      fill = colors.bgSurface;
+      borderColor = colors.lineStrong;
+      borderWidth = 1;
+    }
+
+    final multiline = widget.maxLines != 1;
+    final helper = widget.errorText ?? widget.helperText;
+
+    final field = Container(
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: multiline ? AppSpaceTokens.s12 : 0,
+      ),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(radii.md),
+        border: Border.all(color: borderColor, width: borderWidth),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: TextField(
+              controller: widget.controller,
+              focusNode: _focusNode,
+              enabled: widget.enabled,
+              readOnly: widget.readOnly,
+              obscureText: widget.obscureText,
+              autofocus: widget.autofocus,
+              maxLines: widget.obscureText ? 1 : widget.maxLines,
+              maxLength: widget.maxLength,
+              keyboardType: widget.keyboardType,
+              textInputAction: widget.textInputAction,
+              textCapitalization: widget.textCapitalization,
+              autofillHints: widget.autofillHints,
+              inputFormatters: widget.inputFormatters,
+              onChanged: widget.onChanged,
+              onSubmitted: widget.onSubmitted,
+              cursorColor: colors.accentDefault,
+              style: typography.body.copyWith(
+                color: disabled ? colors.textSecondary : colors.textPrimary,
+              ),
+              decoration: InputDecoration(
+                isCollapsed: true,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                counterText: '',
+                hintText: widget.hintText,
+                hintStyle: typography.body.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            ),
+          ),
+          if (widget.unit != null) ...<Widget>[
+            const SizedBox(width: AppSpaceTokens.s8),
+            Text(
+              widget.unit!,
+              style: typography.body.copyWith(color: colors.textSecondary),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    return MouseRegion(
+      cursor: disabled ? SystemMouseCursors.forbidden : SystemMouseCursors.text,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Opacity(
+        opacity: disabled ? 0.4 : 1,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (widget.label != null) ...<Widget>[
+              Text(
+                widget.label!,
+                style: typography.label.copyWith(color: colors.textPrimary),
+              ),
+              const SizedBox(height: AppSpaceTokens.s6),
+            ],
+            field,
+            if (helper != null) ...<Widget>[
+              const SizedBox(height: AppSpaceTokens.s6),
+              Text(
+                helper,
+                style: typography.caption.copyWith(
+                  color: error ? colors.stateDanger : colors.textSecondary,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
