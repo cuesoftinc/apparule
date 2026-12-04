@@ -17,8 +17,10 @@ import 'package:apparule/src/features/measurements/data/measurement_repository_f
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
+import 'package:apparule/src/features/profile/data/notification_repository_api.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -47,7 +49,8 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 /// launch boots to C1, a sign-in persists across relaunches, sign-out
 /// purges it — web TEST_MODE parity.
 ///
-/// [apiAuth] swaps the default auth fake for the API implementation (the
+/// [apiAuth] swaps the default auth, profile and notification fakes for the
+/// API implementations (the
 /// entrypoints pass it when `API_URL` is defined).
 ///
 /// [persistenceService] swaps the persistence seam — tests pass an
@@ -118,13 +121,21 @@ List<Override> fakeRepositoryOverrides({
     (ref) => orderRepository ?? OrderRepositoryFake(),
   ),
   notificationRepositoryProvider.overrideWith(
-    (ref) => notificationRepository ?? NotificationRepositoryFake(),
+    (ref) =>
+        notificationRepository ??
+        (apiAuth
+            ? NotificationRepositoryApi(dio: ref.watch(apiClientProvider))
+            : NotificationRepositoryFake()),
   ),
   // [profileRepository]/[earningsRepository] are the profile/earnings
   // wave's seams: tests pin the fake's clock or switch the seeded viewer
   // (`amara.designs` renders the populated C14 canvas story).
   profileRepositoryProvider.overrideWith(
-    (ref) => profileRepository ?? ProfileRepositoryFake(),
+    (ref) =>
+        profileRepository ??
+        (apiAuth
+            ? ProfileRepositoryApi(dio: ref.watch(apiClientProvider))
+            : ProfileRepositoryFake()),
   ),
   earningsRepositoryProvider.overrideWith(
     (ref) => earningsRepository ?? EarningsRepositoryFake(),
