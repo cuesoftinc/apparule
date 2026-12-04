@@ -168,21 +168,24 @@ toggle, support (`clients.cuesoft.io`).
 
 ## Part C, Mobile app (Flutter), primary surface
 
-Bottom tab bar: **Home · Explore · ➕ · Orders · Profile** (design.md §3).
+Bottom bar (C43, design.md §3): **Home · Reels · Messages · Discover · You**, icon only, You is the profile avatar
+(a person outline until a photo is set). Orders live in Messages as order threads and on the profile; Try On opens from a post's Fits You badge and from the Look sheet;
+Create is a plus at the top left of Home and Reels, not a tab. The bar is a glass pill on iOS and a Material 3 Expressive navigation bar on Android (C42);
+at 744 pt and wider it becomes a left rail. **[Specified 2026-12-04, not built]**: the built shell is still Home · Explore · ➕ · Orders · Profile until the redesign pass (C41, C44).
 Existing screens (splash/welcome/auth/capture) remain the entry path.
 
 | # | Screen | Spec |
 | --- | --- | --- |
 | C1 | Onboarding | Google-only sign-in (flows/auth.md §5 — one CTA screen; password/verification screens retired); first sign-in hands off to C1b |
 | C1b | Post-signup interstitial | "Take your first measurement" (→C6) or "Explore outfits" (→C3), skippable; split out of the C1 row 2026-07-18 (the QA loop built it as its own screen). **Mobile-only [Decided 2026-07-22]**: web has no interstitial, the web first-run lands on B1's empty state + the right-column freshness card |
-| C2 | Home feed | = B1 minus right column; story rail on top; MI-1/2/3/4/5/6/16/18/20 all active |
-| C3 | Explore | search + 3-col grid; long-press peek preview (scale 0.97 + dim, MI haptic light); pull-to-refresh MI-5; search-results state = B2 **[Specified 2026-07-18]** |
+| C2 | Home feed | = B1 minus right column; Following and For You tabs at the top; story rail under the header (Live ring first, D-0); MI-1/2/3/4/5/6/16/18/20 all active |
+| C3 | Discover (the Discover tab; built as Explore) | search + 3-col grid, Fits You chip first, Runways and events section above the grid (D-4); long-press peek preview (scale 0.97 + dim, MI haptic light); pull-to-refresh MI-5; search-results state = B2 **[Specified 2026-07-18]** |
 | C4 | Post detail | full-bleed carousel; action row; caption; comments sheet (swipe-up); Request CTA pinned bottom (safe-area) |
 | C5 | Request stepper | MI-10 sheet: Step 1 pick measurement set (vault snapshot picker, freshness warnings); Step 2 notes + budget + delivery (pre-fills from most recent order — no saved address book in v1, data-model.md §6.3); Step 3 review → submit; success: confetti + "view order" |
 | C6 | Capture | two-pose flow (M-10): 5-step guide (intro · get ready · phone setup · front pose · side pose — canvas-first frames, M-8) → front capture "Pose 1 of 2" then right-profile side capture "Pose 2 of 2", silhouette overlay + 3-2-1 countdown per pose (MI-12; centered over-media pose bar, M-9) → height step → processing constellation; results screen: measurement cards stagger-in, "Save to vault" primary, "Retake" quiet; QC failures re-enter the failing pose only (retry never advances the pose counter, capture-qc.md §2); manual-entry fallback (MI-13) |
-| C7 | Vault | = B4 adapted; entry from Profile tab header ring |
+| C7 | Vault | = B4 adapted; entry from the You tab header ring |
 | C8 | Orders | = B3 list + detail, incl. the dispute flow and designer decline sheet **[Specified 2026-07-18]**; push notifications drive re-entry (badge MI-16) |
-| C9 | Profile | own: vault ring header, grid of liked/saved, settings gear; others: designer profile = B6. Bio is **designer-scoped** (follows web — `DESIGNER_PROFILE.bio`, data-model.md §5): the edit-profile screen hides the bio field for non-designers **[Decided 2026-07-22]** |
+| C9 | Profile (the You tab) | own: vault ring header, grid of liked/saved, settings gear; others: designer profile = B6. Bio is **designer-scoped** (follows web — `DESIGNER_PROFILE.bio`, data-model.md §5): the edit-profile screen hides the bio field for non-designers **[Decided 2026-07-22]** |
 | C10 | Notifications sheet | activity list (likes, follows, quotes, status changes); grouped by day; swipe-to-clear |
 | C11 | Comments sheet (full) **[Specified 2026-07-18]** | C4's swipe-up sheet expanded to full height: CommentRow list (reply indent, like hearts), composer pinned above keyboard, optimistic post MI-18 |
 | C12 | Followers/following **[Specified 2026-07-18]** | = B6 lists; UserRow + Follow morph (MI-7), tabs Followers / Following |
@@ -229,8 +232,9 @@ Loading mirrors the loaded layout in Skeleton (MI-19); Error says what failed in
 
 ### D-0 Feed, tabs and the header
 
-Per D66: the Feed tabs row becomes **Following · For You · Reels · Runways**; the bottom Tab Bar stays five tabs (Feed, Discover, Try On, Orders, Profile) and is not redrawn. The header of Following and For You
-carries the **Inbox** icon (with an unread Badge (Kind Count)) and the notifications bell as Icon Buttons. The existing `Feed` frame (the full-screen look video with the Action Rail, Fit Badge and Video Track) is the Reels player
+Per D66 and C43: the bottom bar is **Home · Reels · Messages · Discover · You** (see Part C). Home keeps **Following · For You** as two text tabs under the header; Reels is its own tab with the header tabs
+**Reels · Following** (D-3); Runways is not a tab (Live ring and Discover section, D-4); Messages opens the Inbox (D-2), so the Inbox icon leaves the Home header and the unread dot sits on the Messages tab.
+The Home header is a plus at the top left (create menu), the wordmark centred, and the notifications bell at the right with a Violet unread dot. The existing `Feed` frame (the full-screen look video with the Action Rail, Fit Badge and Video Track) is the Reels player
 and is renamed `Reels` (D-3), not redrawn.
 
 | ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
@@ -271,7 +275,7 @@ Rules D68: a Reel is a designer post of kind `reel`, 3 to 90 seconds, original a
 
 | ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RL1 | `Reels` | the existing Feed frame renamed: full-screen video, Feed Tabs (Reels selected), Action Rail (Liked, Saved, comments, share), Fit Badge, Look Info (designer, caption, price in its own currency, Made to Measure), Video Track and Progress, **Sound Toggle**, Request this look | playing | poster + spinner | "No Reels yet" + Discover | "Couldn't play this video" + Retry | n/a: Reels are public to signed-in accounts |
+| RL1 | `Reels` | the existing Feed frame renamed: full-screen video, header tabs Reels and Following (Following plays Reels from followed designers, newest first; empty: "Follow designers to see their Reels" + Find Designers), plus at the top left, Action Rail (Liked, Saved, comments, share), Fit Badge, Look Info (designer, caption, price in its own currency, Made to Measure), Video Track and Progress, **Sound Toggle**, Request this look | playing | poster + spinner | "No Reels yet" + Discover | "Couldn't play this video" + Retry | n/a: Reels are public to signed-in accounts |
 | RL2 | `Reel Creator · Record` | camera, Shutter (Kind Video, ring to 90 s), Duration Chip, gallery pick | ready | camera starting | n/a | "Camera isn't available" + Retry | "Allow camera and microphone", or "Reels are for designer accounts" + Become a designer |
 | RL3 | `Reel Creator · Details` | **Trim Bar**, **Cover Picker**, caption, look and price fields as the post composer (C15), Post button | form | building preview | n/a | "Reels can be up to 90 seconds", "at least 3 seconds" | "Reels are for designer accounts" |
 | RL4 | `Reel Creator · Posting` | Processing Card stages: Uploading, Checking, Processing, Ready | uploading | Processing | n/a | "Not accepted" + Ask for Review, or "Couldn't process this video" + Try again | n/a |
