@@ -92,7 +92,7 @@
   "@signInErrorRateLimited": {
     "description": "API 429 on the emailed-code request or verify."
   },
-  "signInErrorAccountConflict": "This Apple ID is already linked to a different Apparule account. Contact support to merge them.",
+  "signInErrorAccountConflict": "This email already belongs to an Apparule account linked to a different Apple ID. Contact support to merge them.",
   "@signInErrorAccountConflict": {
     "description": "API account_conflict on Apple sign-in."
   },
@@ -1126,7 +1126,7 @@
   "accountDataDelete": "Delete account & all data",
   "accountDataDeleteHelper": "Removes your measurements, photos, posts and order history. Open orders must finish or cancel first.",
   "accountDataDeletionRequested": "Deletion requested",
-  "accountDataDeletionFailed": "Couldn't request deletion — try again.",
+  "accountDataDeletionFailed": "Couldn't request deletion",
   "accountDataLogOut": "Log out",
   "deleteSheetTitle": "Delete your account?",
   "deleteSheetBody": "This permanently removes your measurements, capture photos, posts, comments and order history. There is no undo. Type DELETE to confirm.",
