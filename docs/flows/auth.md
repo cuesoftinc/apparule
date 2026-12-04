@@ -99,7 +99,8 @@
   again with the code and reuses on a resend; it is stored only as an HMAC. A
   request for a code never ends one already sent. Limits: one per
   `EMAIL_CODE_RESEND_SECONDS` per address and source, per address and source
-  per hour (`EMAIL_CODE_REQUESTER_HOURLY_LIMIT`), per address per hour
+  per hour (`EMAIL_CODE_REQUESTER_HOURLY_LIMIT`) and per day
+  (`EMAIL_CODE_REQUESTER_DAILY_LIMIT`, 4), per address per hour
   (`EMAIL_CODE_EMAIL_HOURLY_LIMIT`) and per day (`EMAIL_CODE_EMAIL_DAILY_LIMIT`),
   per source per hour and overall per hour (`429 rate_limited` with
   `Retry-After`); the limits live in Postgres and fail closed. Callers whose
@@ -119,39 +120,71 @@
   and source; after that only a code that has taken none is tried, so the person
   who has just asked still gets their first try, but a second try after a typo
   waits for a new code or the day to pass. A guesser cannot stop the first try
-  of the right code, so nobody else's guesses, a shared or unreadable source or
-  a flood of wrong codes keep the person out. Together the two caps bound an
+  of the right code, and a flood of wrong codes from other sources does not stop
+  the person (see the verify limits below). Together the two caps bound an
   address at `EMAIL_CODE_DAILY_FAILURE_LIMIT` plus `EMAIL_CODE_EMAIL_DAILY_LIMIT`
   guesses a day (20 + 30 = 50 by default, against a million codes), and at
   `EMAIL_CODE_EMAIL_DAILY_LIMIT` emails to its owner, however many sources and
   bindings ask; a code is never told to the guesser. The count and the guess are
   made under the address lock, so parallel calls cannot slip past the cap.
-- Every verify call counts, whatever its outcome, against its source
-  (`EMAIL_VERIFY_SOURCE_HOURLY_LIMIT`) and the whole service
-  (`EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT`) before it reaches the database, so a flood
-  is `429 rate_limited` with `Retry-After` and cannot queue behind the address
-  lock; the count lives in Redis (in process without it) and fails closed.
+- Verify calls are metered before the database, in Redis (in process without
+  it), and fail closed. A source that has sent
+  `EMAIL_VERIFY_SOURCE_HOURLY_LIMIT` wrong codes (60) this clock hour is refused
+  `429 rate_limited` with `Retry-After` until the hour ends, whatever it sends
+  next, a right code included; right codes cost a source nothing, so a person
+  who sends the right code from a source that has sent few wrong ones redeems it
+  however many sources are flooding. Every admitted call, right or wrong, also
+  counts toward `EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT` (30000, about 8 a second for
+  an hour), a circuit breaker far above real traffic: past it every source is
+  `429` until the hour ends, right codes included. Two things can therefore stop
+  a person redeeming a code they hold: someone sending 60 wrong codes an hour
+  from the person's own source (a shared carrier or office address), or a flood
+  of 30000 calls an hour from many sources. In both the code expires after 10
+  minutes, asking for a new one is never blocked by the verify limits, and
+  Google or Apple sign-in is unaffected. Neither opens any guess budget: the
+  per-code and per-address caps above are in the database, not here.
 - A restarted app, or a browser tab opened fresh, has no binding for an address
   it asked about earlier; verify then answers `401 code_invalid` and the person
   asks for a new code.
-- Left open (a risk in the project canon): someone who sends
-  enough requests for an address from several sources can use up its hourly and
-  daily request limits, so the real person's request is answered `429` until
-  they pass (no account is needed to do this; a code already sent still works,
-  and Google or Apple sign-in is unaffected). The fix is a proof the caller is a
-  person (a challenge or app attestation), which is a product decision. Rotating
-  IPv6 sources, or enough sources of any kind, can also reach the overall request
-  limit, which is the cap on mail sent, and a targeted guesser keeps the 50 a
-  day above.
+- Left open (a risk in the project canon): someone who sends enough requests
+  for an address from many sources can use up its hourly and daily request
+  limits so the real person's request is answered `429` until they pass (no
+  account is needed to do this; a code already sent still works while it lives,
+  and Google or Apple sign-in is unaffected). One source cannot do it alone: it
+  gets `EMAIL_CODE_REQUESTER_DAILY_LIMIT` (4) requests per address a day, so
+  holding the address's 30 a day needs at least 8 independent sources asking all
+  the time (measured with a simulated attacker over 72 hours: 7 sources still
+  leave the person 4 tries in 48, 8 leave none; the service tests keep that
+  run). The address's owner is also sent up to 30 emails a day while it lasts.
+  The fix is a proof the caller is a person (a challenge or app attestation),
+  which is a product decision. Rotating IPv6 sources, or enough sources of any
+  kind, can also reach the overall request limit, which is the cap on mail sent,
+  and a targeted guesser keeps the 50 a day above.
 - The request answers, stores, limits and sends the same way for every
   address, whether it has no account, an active, suspended or deleting one.
-- Per-source limits need the client address: on Cloud Run `TRUSTED_PROXY_HOPS`
-  must name the proxies in front of the service (at least 1) and match the
-  real count. Too low and every caller shares one source; too high and a caller
-  writes the address it is counted under; one that cannot be read shares the
-  unattributed source. Without it on Cloud Run every caller would look the same,
-  so the server refuses to start; elsewhere it logs a warning when it is unset,
-  and the Helm chart refuses to render without it.
+- Per-source limits need the client address, and a caller reaches common in
+  two ways. A direct caller (an app, or anyone using the API URL) is read from
+  `X-Forwarded-For`: `TRUSTED_PROXY_HOPS` must name the proxies in front of
+  common (at least 1 on Cloud Run) and match the real count; too low and every
+  caller shares one source, too high and a caller writes the address it is
+  counted under. The web app's `/api/v1` proxy reaches common through its own
+  egress, so on Cloud Run common's `X-Forwarded-For` names the web server, not
+  the person. The proxy therefore reads the person's address from its own
+  `X-Forwarded-For` (`TRUSTED_PROXY_HOPS` on the web app, 1 behind one Google
+  front end) and sends it in `X-Apparule-Client` as `<ip>;<unix seconds>;<hex
+  HMAC-SHA256 of the first two fields>`, signed with `CLIENT_ADDRESS_SECRET`,
+  the same secret in both services. Common believes the header only when the
+  signature is valid and within two minutes of its own clock; otherwise it reads
+  `X-Forwarded-For`, so a direct caller can never choose its source, and a
+  browser cannot send the header through the proxy because the proxy copies only
+  its allowed headers. An address that cannot be read shares the unattributed
+  source. On Cloud Run common refuses to start without `TRUSTED_PROXY_HOPS` and
+  a `CLIENT_ADDRESS_SECRET` of 32 characters or more; elsewhere it logs a
+  warning when `TRUSTED_PROXY_HOPS` is unset, and the Helm chart refuses to
+  render without it. In the Helm chart the web app reaches common over the
+  cluster with no proxy in between and forwards the ingress's
+  `X-Forwarded-For` unchanged, so `TRUSTED_PROXY_HOPS` 1 reads the person on both
+  paths and the secret is optional.
 
 ### Account deletion
 
