@@ -16,17 +16,19 @@ and blur are judged **on the person** (the segmentation mask and its
 bounding box), not the whole frame: a person against a bright white wall
 is well lit, and a plain wall is not a blurry photo **[Revised 2026-10-21:
 the whole-frame rules failed well-lit, sharp photos taken against white
-walls]**. When no person is segmented, brightness is judged on the whole
-frame and blur is **not judged**: there is nothing to be sharp or soft, so a
-frame with nobody in it (a landscape, a desktop picture, a gadget, a fabric)
-goes on to the pose rows and fails `no_body`, which says what is wrong
-**[Revised 2026-12-04: 161 of 204 non-body photos were told "Hold steady and
-retake"]**.
+walls]**. When no person is found, brightness is judged on the whole frame and blur is **not judged**: there is nothing to be sharp or soft, so a
+frame with nobody in it (a landscape, a desktop picture, a gadget, a fabric) goes on to the pose rows and fails `no_body`, which says what
+is wrong **[Revised 2026-12-04: 161 of 204 non-body photos were told "Hold steady and retake"]**. A person is *found* only when the pose
+model's pose is backed by the segmentation (the **person found** row): the pose model also reports a person in some scenery (rocks on a
+beach, a patch of a desktop picture), and `partial_body` or `blurry` would then tell the user to fix a photo that has nobody in it
+**[Revised 2026-12-04: Valley, iMac Green and The Beach Light were told "Include head to ankles" and "Hold steady and retake"]**. A pose that
+is not backed counts as no pose at all.
 
 | Check | Threshold | Fail code |
 | --- | --- | --- |
 | Decodable | cv2 decode succeeds | `undecodable_image` |
 | Resolution | short edge ≥ 480px | `low_resolution` (new code) |
+| Person found | the detector's one pose has a silhouette of ≥ 0.5% of the frame, both shoulders within 2% of the longer side of it, and the nose ≥ 20% of the frame height above the lowest ankle; otherwise nobody was found (`min_person_area_fraction`, `person_edge_tolerance`, `min_figure_height_fraction`) | `no_body` (at the pose rows) |
 | Brightness | mean luma of the person's pixels in [40, 215] | `poor_lighting` (new code) |
 | Blur | Laplacian variance over the person's bounding box ≥ 60; not judged when no person is found | `blurry` (new code) |
 
@@ -39,7 +41,7 @@ Let `vis(i)` = landmark i visibility. Key sets: HEAD = {nose}, SHOULDERS =
 
 | Check | Rule | Fail code |
 | --- | --- | --- |
-| Body present | detector returns ≥1 pose | `no_body` |
+| Body present | detector returns ≥1 pose, and the pose is a person found (§1) | `no_body` |
 | Single subject | exactly 1 pose (`num_poses=2` probe run; if 2 detected → fail) | `multiple_bodies` |
 | Full body | min vis over HEAD∪SHOULDERS∪HIPS∪ANKLES ≥ 0.5 | `partial_body` |
 | In-frame margins | all key landmarks within [2%, 98%] of both axes | `partial_body` |
@@ -273,22 +275,42 @@ topology; SMPL and SMPL-X are never loaded). The contract's `method` enum lists 
     ceiling by 7.1 and 6.2, so it is refused `arms_out_of_range` whatever side photo it is paired with: 64 of 64 pairings with the
     `v2-heldout` sides and 16 of 16 with the `arms_low` sides, through the real pipeline. Before the ceiling the limit was the trained
     86.4 and the margin on that photo 0.7 degrees. The refusal says arms beyond the trained range, not that real photos are out of
-    distribution as a class: a real photo with arms at 70 degrees passes the envelope. Two photos with no body in them (a landscape and a cropped
-    desktop picture), as front, as side and as both views, never reach the estimator: the existing checks stop them (`no_body`,
-    `blurry`). No real photo has been scored.
+    distribution as a class: a real photo with arms at 70 degrees passes the envelope. No real photo has been scored.
   - Synthetic arms raised beyond the range (`arms_t`, 16 subjects, T-pose arms, truth 88.1 to 97.5 degrees) are refused 16 of 16, all
     `arms_out_of_range` (before the 80 degree ceiling: 15, with 1 `low_confidence`).
-  - Photos with nobody in them (`python -m anny_fit.probe --sides <arms_low> --limit 1 --other <folder>`, through
+  - Photos with nobody in them (`python -m anny_fit.probe --sides <arms_low> --limit 1 --other <folder> [--variants SEED]`, through
     `CapturePipeline._measure`, as both views, as front with a synthetic side and as side with a synthetic front): 204 images, each
     resized to 960 by 1280 (136 macOS desktop pictures, 60 texture swatches, 2 scenes from scikit-learn, 2 Stage Manager wallpapers and
     4 synthetic frames: a plain wall, noise, a phone and a laptop; the macOS images are not in the repository and the folder is
-    `~/work/apparule-ml/probe/nonbody`). Result for each of the three pairings: 179 `no_body` ("Make sure your whole body is
-    visible"), 22 `poor_lighting` (frames too dark or too bright: "Find better lighting, avoid strong backlight", the right
-    advice for those), 2 `partial_body` and 1 `blurry` (`Valley`, `iMac_Green`, `The_Beach_Light`: scenery in which the
-    detector finds a person-shaped figure, so the copy is wrong but the photo is stopped). None passed QC, so none reached the
-    estimator; before the blur rule 161 of the 204 were told "Hold steady and retake". Had a non-body photo passed, the
-    estimator's per-view novelty check and the agreement floor would refuse it, and an empty silhouette is refused `no_silhouette`;
-    no photo in the sweep exercised those, so that path is covered by the unit tests only.
+    `~/work/apparule-ml/probe/nonbody`). Result for each of the three pairings: 182 `no_body` ("Make sure your whole body is visible")
+    and 22 `poor_lighting` (frames too dark or too bright: "Find better lighting, avoid strong backlight", the right advice for those);
+    0 `partial_body`, 0 `blurry`, none measured, none reached the estimator. History: 161 of the 204 were told "Hold steady and retake"
+    before D26; after it 179 `no_body`, 22 `poor_lighting`, 2 `partial_body` and 1 `blurry`, because the pose model reports a person in
+    Valley, iMac Green and The Beach Light (an empty segmentation, or a figure 4% of the frame tall lying on rocks); the person-found row
+    (§1, D43) closed that class. The thresholds were chosen on those 204 images and on three variant sets (seeds 1 to 3), so they are tuned to
+    them. Held-out check: `--variants` with seeds 11, 12 and 13 never used to choose them, five variants of each image (three random crops at
+    100%, 60% and 35% of the sides, a quarter turn, a mirror image), 3,060 frames per pairing: with the person-found row 2,708 `no_body`, 352
+    `poor_lighting`, 0 `partial_body`, 0 `blurry`; with the row switched off 2,675 `no_body`, 358 `poor_lighting`, 12 `partial_body` and 15
+    `blurry` (27 frames, 0.9%, told the wrong thing). The rule can still miss: in the design variants one frame of a cropped Peak_Dark
+    picture (nose 27% of the frame above the ankle, both shoulders on a small silhouette, hips off it) passed the row and fell to `partial_body`.
+  - Real people are not lost to the row. Over the 483 synthetic front and side photos of `v2-heldout`, the arm sets and 300 training
+    captures, and the 3 benchmark fixtures with the demo photo, 0 fail it; over `v2-heldout` photos cropped with the legs cut off, the head
+    cut off, cut at the knees, at the waist and at the chest (640 crops, 612 detected), 0 fail it and each keeps its own copy
+    (`partial_body` for the cropped ones). A person shrunk onto a plain frame stays a figure while the nose is 20% of the frame height above
+    the lowest ankle (shrunk to 50%: 135 of 135 detected, 0 lost); at 35% (nose to ankle about 22% of the frame, the pose model already
+    misses 24 of 135) 5 of 111 become `no_body` instead of `too_far`, and at 25% the pose model finds 15 of 135 whatever QC does.
+    The benchmark is unchanged by the row: `v2-heldout` 63 of 64 answered (subject 048 refused `body_unreadable`), 0.66 and 0.37 cm
+    exact, 0.71 and 0.56 typed; `arms_low` 100%, 0.82 and 0.33 cm, 21 of 24 within target; `arms_high` 100%, 0.71 and 0.46 cm, 24 of 24;
+    `arms_t` 0 of 16 answered, 16 `arms_out_of_range`; tail 2.7% above 2.0 cm, maximum 7.77 cm.
+  - What the estimator does not refuse. Anything that passes QC and the per-photo envelope is measured unless the ensemble disagrees.
+    The probe measures two cases (first 30 subjects of `v2-heldout`, `--squash` and `--cross-sex`): a front narrowed to a fraction of its
+    width and paired with its own side is measured in 30 of 30 at 100%, 20 of 30 at 80% (8 refused `low_confidence`, 1 `body_unreadable`,
+    1 `not_frontal`) and 1 of 30 at 60% (15 `not_frontal`, 14 `low_confidence`); a front paired with the side of a subject of the other
+    sex is measured in 254 of 450 pairings (56%) and refused `low_confidence` in 196 (44%). A squeezed or mismatched capture is therefore
+    often measured, as a thinner or different body. The same-sex floor table above (13.2% of mismatched pairs refused) covers only same-sex
+    pairs. The estimator cannot tell a squeezed photo from a thinner person, or a wrong side photo from a right one, and no refusal is
+    claimed for them. Only a photo with nobody in it, an arm angle outside the range, or a view unlike the training photos is refused for
+    certain, and each of these is tested.
 - **Training data** (`make benchmark-synth ARGS="--profile train --seed <S>"`, then `make anny-fit-features`): synthetic
   Anny captures with wider bodies, cameras, lights and clothes than the benchmark sets, drawn
   from seed ranges no benchmark set uses: 12,339 captures used of 12,452 generated (6,000, 2,452 and 4,000); 113 were dropped
@@ -357,7 +379,7 @@ per-method — the field is method-agnostic by design.
 
 ## 5. Config block (single source)
 
-The thresholds version is `qc-2026-10-21` (it was `qc-2026-10-19` before the side-pose and on-the-person revisions). All constants above live in `api/segmentation/app/config.py :: QCThresholds` (one dataclass; the v2 calibration constants beside it in `Calibration`),
+The thresholds version is `qc-2026-12-04` (`qc-2026-10-21` before the person-found row, `qc-2026-10-19` before the side-pose and on-the-person revisions). All constants above live in `api/segmentation/app/config.py :: QCThresholds` (one dataclass; the v2 calibration constants beside it in `Calibration`),
 logged (as config, not per-image) at service start, echoed into
 `pipeline_meta.qc.thresholds_version` per session so historical sessions
 remain interpretable after tuning.
