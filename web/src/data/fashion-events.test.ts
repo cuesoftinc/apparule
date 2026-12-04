@@ -3,12 +3,19 @@ import {
   ALL_MONTHS,
   FASHION_EVENTS,
   MONTH_NAMES,
+  CROSSFADE_SPAN,
+  CROSSFADE_START,
+  DEFAULT_FEET_Y,
   NEUTRAL_ANCHOR,
   NEUTRAL_GRADE,
+  NEUTRAL_LOOK,
   SHADOW_OPACITY_DARK,
   SHADOW_OPACITY_LIGHT,
   WALKER_ANCHORS,
   WALKER_GRADES,
+  WALKER_LOOKS,
+  crossfade,
+  crossfadePair,
   dateLine,
   eventLocation,
   formatEdition,
@@ -21,6 +28,7 @@ import {
   todayIso,
   walkerAnchor,
   walkerGrade,
+  walkerLook,
   type FashionEvent,
 } from "./fashion-events";
 
@@ -294,7 +302,7 @@ describe("slideshow order and asset names", () => {
 
 describe("walker grades", () => {
   const SHAPE =
-    /^brightness\((\d\.\d\d)\) saturate\((\d\.\d\d)\) sepia\((\d\.\d\d)\)$/;
+    /^brightness\((\d\.\d\d)\) contrast\((\d\.\d\d)\) saturate\((\d\.\d\d)\) sepia\((\d\.\d\d)\)$/;
 
   it("gives every event one grade and no grade without an event", () => {
     const slugs = FASHION_EVENTS.map((e) => eventSlug(e.name)).sort();
@@ -306,9 +314,11 @@ describe("walker grades", () => {
     for (const [slug, grade] of Object.entries(WALKER_GRADES)) {
       const match = SHAPE.exec(grade);
       expect(match, slug).not.toBeNull();
-      const [, brightness, saturate, sepia] = match!.map(Number);
+      const [, brightness, contrast, saturate, sepia] = match!.map(Number);
       expect(brightness, slug).toBeGreaterThanOrEqual(0.85);
       expect(brightness, slug).toBeLessThanOrEqual(1.1);
+      expect(contrast, slug).toBeGreaterThanOrEqual(0.95);
+      expect(contrast, slug).toBeLessThanOrEqual(1.1);
       expect(saturate, slug).toBeGreaterThanOrEqual(0.9);
       expect(saturate, slug).toBeLessThanOrEqual(1.1);
       expect(sepia, slug).toBeLessThanOrEqual(0.25);
@@ -331,7 +341,11 @@ describe("walker anchors", () => {
   });
 
   it("keeps each axis inside the picture's middle and each floor luminance in range", () => {
-    for (const [slug, { x, floorLuma }] of Object.entries(WALKER_ANCHORS)) {
+    for (const [slug, { x, feetY, floorLuma }] of Object.entries(
+      WALKER_ANCHORS,
+    )) {
+      expect(feetY, slug).toBeGreaterThanOrEqual(78);
+      expect(feetY, slug).toBeLessThanOrEqual(DEFAULT_FEET_Y);
       expect(x, slug).toBeGreaterThan(35);
       expect(x, slug).toBeLessThan(65);
       expect(floorLuma, slug).toBeGreaterThanOrEqual(0);
@@ -340,6 +354,9 @@ describe("walker anchors", () => {
     expect(
       new Set(Object.values(WALKER_ANCHORS).map((a) => a.x)).size,
     ).toBeGreaterThan(15);
+    expect(
+      new Set(Object.values(WALKER_ANCHORS).map((a) => a.feetY)).size,
+    ).toBeGreaterThan(5);
   });
 
   it("looks an anchor up by event name and falls back to the centre line", () => {
@@ -357,26 +374,153 @@ describe("walker anchors", () => {
     expect(shadowOpacity(18)).toBeGreaterThan(shadowOpacity(120));
     expect(shadowOpacity(120)).toBeGreaterThan(shadowOpacity(220));
     expect(shadowOpacity(18)).toBeGreaterThan(0.5);
-    expect(shadowOpacity(220)).toBeLessThan(0.3);
+    expect(shadowOpacity(220)).toBeGreaterThanOrEqual(0.34);
+    expect(shadowOpacity(178)).toBeGreaterThanOrEqual(0.34);
+  });
+
+  it("never lets the shadow fall below 0.34 on any event's floor", () => {
+    for (const [slug, { floorLuma }] of Object.entries(WALKER_ANCHORS)) {
+      expect(shadowOpacity(floorLuma), slug).toBeGreaterThanOrEqual(0.34);
+    }
+    expect(SHADOW_OPACITY_LIGHT).toBeGreaterThanOrEqual(0.34);
   });
 
   it("blends neighbouring anchors only while their pictures cross-fade", () => {
     const anchors = [
-      { x: 40, floorLuma: 20 },
-      { x: 60, floorLuma: 220 },
-      { x: 50, floorLuma: 100 },
+      { x: 40, feetY: 80, floorLuma: 20 },
+      { x: 60, feetY: 88, floorLuma: 220 },
+      { x: 50, feetY: 84, floorLuma: 100 },
     ];
+    const mid = CROSSFADE_START + CROSSFADE_SPAN / 2;
     expect(blendAnchors(0, anchors)).toEqual(anchors[0]);
-    expect(blendAnchors(0.35, anchors)).toEqual(anchors[0]);
-    const mid = blendAnchors(0.5, anchors);
-    expect(mid.x).toBeCloseTo(50, 6);
-    expect(mid.floorLuma).toBeCloseTo(120, 6);
-    expect(blendAnchors(0.65, anchors)).toEqual(anchors[1]);
+    expect(blendAnchors(CROSSFADE_START - 0.02, anchors)).toEqual(anchors[0]);
+    const half = blendAnchors(mid, anchors);
+    expect(half.x).toBeCloseTo(50, 6);
+    expect(half.feetY).toBeCloseTo(84, 6);
+    expect(half.floorLuma).toBeCloseTo(120, 6);
+    expect(
+      blendAnchors(CROSSFADE_START + CROSSFADE_SPAN + 0.02, anchors),
+    ).toEqual(anchors[1]);
     expect(blendAnchors(1, anchors)).toEqual(anchors[1]);
     expect(blendAnchors(2, anchors)).toEqual(anchors[2]);
     expect(blendAnchors(-1, anchors)).toEqual(anchors[0]);
     expect(blendAnchors(9, anchors)).toEqual(anchors[2]);
     expect(blendAnchors(0.5, [])).toEqual(NEUTRAL_ANCHOR);
+  });
+
+  it("moves the feet line with the same weight as x during the cross-fade", () => {
+    const anchors = [
+      { x: 40, feetY: 80, floorLuma: 0 },
+      { x: 60, feetY: 90, floorLuma: 0 },
+    ];
+    for (const t of [0.44, 0.48, 0.5, 0.54, 0.57]) {
+      const at = blendAnchors(t, anchors);
+      const w = (at.x - 40) / 20;
+      expect(at.feetY).toBeCloseTo(80 + 10 * w, 6);
+      expect(w).toBeGreaterThan(0);
+      expect(w).toBeLessThan(1);
+    }
+  });
+});
+
+describe("walker looks", () => {
+  it("gives every event one look and no look without an event", () => {
+    const slugs = FASHION_EVENTS.map((e) => eventSlug(e.name)).sort();
+    expect(Object.keys(WALKER_LOOKS).sort()).toEqual(slugs);
+  });
+
+  it("looks a look up by event name and falls back to neutral", () => {
+    expect(walkerLook("Epic Fashion Week")).toBe(
+      WALKER_LOOKS["epic-fashion-week"],
+    );
+    expect(walkerLook("Unknown Week")).toBe(NEUTRAL_LOOK);
+    expect(NEUTRAL_LOOK.rim).toBeNull();
+    expect(NEUTRAL_LOOK.gloss).toBe(0);
+  });
+
+  it("gives every event its own key light direction and warmth", () => {
+    for (const [slug, { light }] of Object.entries(WALKER_LOOKS)) {
+      expect(light.angle, slug).toBeGreaterThanOrEqual(0);
+      expect(light.angle, slug).toBeLessThan(360);
+      expect(light.strength, slug).toBeGreaterThan(0);
+      expect(light.strength, slug).toBeLessThanOrEqual(0.25);
+    }
+    expect(
+      new Set(Object.values(WALKER_LOOKS).map((l) => l.light.angle)).size,
+    ).toBeGreaterThan(4);
+    expect(
+      new Set(Object.values(WALKER_LOOKS).map((l) => l.grade.brightness)).size,
+    ).toBeGreaterThan(8);
+  });
+
+  it("rims only the night and dusk venues", () => {
+    const rimmed = Object.entries(WALKER_LOOKS)
+      .filter(([, l]) => l.rim !== null)
+      .map(([slug]) => slug)
+      .sort();
+    expect(rimmed).toEqual(
+      [
+        "affest",
+        "epic-fashion-week",
+        "fashion-fables-runway-africa",
+        "runway-coterie",
+        "soweto-fashion-week",
+      ].sort(),
+    );
+    for (const slug of rimmed) {
+      const rim = WALKER_LOOKS[slug].rim!;
+      expect(rim.strength, slug).toBeGreaterThan(0.2);
+      expect(rim.strength, slug).toBeLessThanOrEqual(0.4);
+    }
+  });
+
+  it("reflects the walker only on the glossy runways", () => {
+    const glossy = Object.entries(WALKER_LOOKS)
+      .filter(([, l]) => l.gloss > 0)
+      .map(([slug]) => slug)
+      .sort();
+    expect(glossy).toEqual(
+      [
+        "egbaliganza",
+        "epic-fashion-week",
+        "fashion-fables-runway-africa",
+        "runway-coterie",
+        "soweto-fashion-week",
+      ].sort(),
+    );
+    for (const slug of glossy) {
+      expect(WALKER_LOOKS[slug].gloss, slug).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe("cross-fade", () => {
+  it("holds either side of a short window and eases through it", () => {
+    expect(crossfade(0)).toBe(0);
+    expect(crossfade(CROSSFADE_START)).toBe(0);
+    expect(crossfade(CROSSFADE_START + CROSSFADE_SPAN)).toBe(1);
+    expect(crossfade(1)).toBe(1);
+    expect(crossfade(CROSSFADE_START + CROSSFADE_SPAN / 2)).toBeCloseTo(0.5, 6);
+    expect(crossfade(CROSSFADE_START + CROSSFADE_SPAN / 4)).toBeLessThan(0.25);
+    expect(CROSSFADE_SPAN).toBeLessThanOrEqual(0.2);
+  });
+
+  it("keeps two venues near equal opacity for under a fifth of the scroll", () => {
+    let near = 0;
+    const steps = 1000;
+    for (let i = 0; i < steps; i++) {
+      const w = crossfade(i / steps);
+      if (w > 0.3 && w < 0.7) near++;
+    }
+    expect(near / steps).toBeLessThan(0.08);
+  });
+
+  it("pairs each slide with the next and clamps at both ends", () => {
+    expect(crossfadePair(0, 5)).toEqual({ from: 0, to: 1, weight: 0 });
+    expect(crossfadePair(2.9, 5)).toEqual({ from: 2, to: 3, weight: 1 });
+    expect(crossfadePair(4, 5)).toEqual({ from: 3, to: 4, weight: 1 });
+    expect(crossfadePair(-3, 5).from).toBe(0);
+    expect(crossfadePair(0, 1)).toEqual({ from: 0, to: 0, weight: 0 });
   });
 });
 
