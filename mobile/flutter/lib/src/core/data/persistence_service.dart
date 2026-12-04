@@ -21,6 +21,7 @@ class PersistenceService {
   static const String _themeModeKey = 'theme_mode';
   static const String _captureGuideSeenKey = 'capture_guide_seen';
   static const String _firstActionSeenKey = 'first_action_seen';
+  static const String _onboardingSeenKey = 'onboarding_seen';
   static const String _firstSaveToastKey = 'first_save_toast_shown';
   static const String _recentSearchesKey = 'explore_recent_searches';
   static const String _fakeLikedPostIdsKey = 'fake_liked_post_ids';
@@ -72,6 +73,19 @@ class PersistenceService {
   Future<void> writeFirstActionSeen() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_firstActionSeenKey, true);
+  }
+
+  /// Whether the first-run onboarding (C36) has been left once — Skip or
+  /// Get Started on any install; the router sends a signed-out first
+  /// launch to it until this flips.
+  Future<bool> readOnboardingSeen() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_onboardingSeenKey) ?? false;
+  }
+
+  Future<void> writeOnboardingSeen() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_onboardingSeenKey, true);
   }
 
   /// Whether the MI-3 first-save toast has ever shown ("Saved to your

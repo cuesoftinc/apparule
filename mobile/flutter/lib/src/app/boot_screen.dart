@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/brand_wordmark.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/brand_mark.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How long the silent restore may run before the boot frame admits a
@@ -10,16 +11,18 @@ import 'package:material_ui/material_ui.dart';
 /// milliseconds, so the spinner is a slow-network Firebase contingency).
 const Duration kBootSpinnerDelay = Duration(milliseconds: 300);
 
-/// The native splash ground (flutter_native_splash.yaml): Mist in Light,
-/// #1B2130 in Dark.
-const Color kBootGroundLight = Color(0xFFEEF1F6);
-const Color kBootGroundDark = Color(0xFF1B2130);
+/// The splash mark's size (Figma Splash 234:970: the standalone mark at
+/// 112 px, centred).
+const double kBootMarkSize = 112;
 
-/// The in-app boot state — the frame between the native splash and the
+const double _kSpinnerSlot = 20;
+
+/// The in-app boot state, the frame between the native splash and the
 /// router while the silent session restore runs (mobile-implementation.md
-/// §9). A minimal branded surface: the
-/// wordmark centered on the native splash ground, so cold start reads as
-/// one continuous surface and a signed-out boot never flashes C1 chrome.
+/// §9). It is the Splash of the first-run design (C36): the standalone mark
+/// centred on bg/ground, the same Mist or #1B2130 ground and the same mark
+/// size as the native splash (flutter_native_splash.yaml), so the hand-over
+/// shows no flash and a signed-out boot never flashes C1 chrome.
 class BootScreen extends StatefulWidget {
   const BootScreen({super.key});
 
@@ -49,27 +52,27 @@ class _BootScreenState extends State<BootScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final spacing = theme.extension<AppSpacing>()!;
     return Scaffold(
-      backgroundColor: theme.brightness == Brightness.dark
-          ? kBootGroundDark
-          : kBootGroundLight,
+      backgroundColor: colors.bgGround,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            // The Story wordmark (design.md §2) — brand continuity from
-            // splash to sign-in.
-            const BrandWordmark(height: 44),
-            SizedBox(height: spacing.s8),
-            // Reserved slot: the wordmark must not shift when the spinner
+            // Mirrors the spinner slot below so the mark sits exactly at
+            // the centre, where the native splash draws it.
+            const SizedBox(height: AppSpaceTokens.s2 + _kSpinnerSlot),
+            // The Story mark (design.md §2): the splash and the mark are
+            // one picture from the native launch image onwards.
+            const BrandMark(size: kBootMarkSize),
+            const SizedBox(height: AppSpaceTokens.s2),
+            // Reserved slot: the mark must not shift when the spinner
             // arrives.
             SizedBox.square(
-              dimension: 20,
+              dimension: _kSpinnerSlot,
               child: _showSpinner
                   ? CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: colors.text2,
+                      color: colors.textSecondary,
                     )
                   : null,
             ),

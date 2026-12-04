@@ -1,6 +1,7 @@
 import 'package:apparule/src/features/auth/data/age_gate.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/first_action_flag.dart';
+import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,11 @@ part 'router.g.dart';
 /// replacing the legacy push-only Navigator 1.0 chains (CV-7).
 /// `refreshListenable` is bound to the session provider, so sign-in and
 /// sign-out re-evaluate the redirect without manual navigation.
+///
+/// A signed-out launch that has not yet left the first-run onboarding
+/// (C36) is sent to `/welcome` first; leaving it flips the persisted flag
+/// and the redirect then lands on `/signin`. A signed-in user is never
+/// forced into it, and the route stays open so it can be replayed.
 @Riverpod(keepAlive: true)
 GoRouter router(Ref ref) {
   final sessionRefresh = ValueNotifier<int>(0);
@@ -28,7 +34,12 @@ GoRouter router(Ref ref) {
     // synchronous redirect below has a resolved value by the time a
     // sign-in lands — the redirect itself must not await.
     ..listen(firstActionFlagProvider, (previous, next) {})
-    ..listen(ageGateProvider, (previous, next) {});
+    ..listen(ageGateProvider, (previous, next) {})
+    // The onboarding flag is resolved by the boot gate; flipping it (Skip,
+    // Get Started) re-evaluates the redirect.
+    ..listen(onboardingSeenProvider, (previous, next) {
+      sessionRefresh.value++;
+    });
   final signInLocation = const SignInRoute().location;
   // The sign-in steps (Welcome, address, code) are one flow for the redirect.
   final signInLocations = <String>{
@@ -39,6 +50,7 @@ GoRouter router(Ref ref) {
   final ageLocation = const AgeConsentRoute().location;
   final homeLocation = const HomeRoute().location;
   final firstActionLocation = const FirstActionRoute().location;
+  final onboardingLocation = const OnboardingRoute().location;
   return GoRouter(
     routes: $appRoutes,
     initialLocation: homeLocation,
@@ -50,7 +62,18 @@ GoRouter router(Ref ref) {
       // signed-out answer, never an in-flight read.
       final signedIn = ref.read(authSessionProvider).value != null;
       final signingIn = signInLocations.contains(state.matchedLocation);
-      if (!signedIn) return signingIn ? null : signInLocation;
+      if (!signedIn) {
+        // An unresolved flag reads as seen — the boot gate normally holds
+        // the router until it lands, and a stranded onboarding is worse
+        // than a skipped one.
+        final onboardingSeen = ref.read(onboardingSeenProvider).value ?? true;
+        if (!onboardingSeen) {
+          return state.matchedLocation == onboardingLocation
+              ? null
+              : onboardingLocation;
+        }
+        return signingIn ? null : signInLocation;
+      }
       if (signingIn) {
         // First sign-in hands off to the C1b interstitial (pages.md
         // C1b); an unresolved flag reads as seen — never strand a
