@@ -1,30 +1,38 @@
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/caught_up_divider.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/post_card.dart';
+import 'package:apparule/src/core/ui/feed_tabs.dart';
+import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/story_rail_item.dart';
+import 'package:apparule/src/core/ui/video_plate.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/report_reason.dart';
+import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
+import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/notched.dart';
+import '../../../../helpers/pump_app.dart';
 
-/// C2 over the seeded fake — story rail + PostCard column, interactions
-/// mutating fake state. Runs at the 390px canvas width: any overflow
-/// fails the test (the C6-noted placeholder overflow died with the
-/// placeholder this wave replaced).
+/// C2 over the seeded fake in the Figma `Feed` frame: the tabs over full-bleed
+/// look plates. Runs at the 393px frame width: any overflow fails the test.
 void main() {
+  const frame = Size(393, 852);
+
   Future<void> bootToFeed(
     WidgetTester tester, {
     PostRepositoryFake? postRepository,
-    Size size = const Size(390, 1600),
+    Size size = frame,
+    bool following = true,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -36,37 +44,104 @@ void main() {
       ),
       postRepository: postRepository,
     );
+    if (following) {
+      await tester.tap(find.bySemanticsLabel('Following').first);
+      await tester.pumpAndSettle();
+    }
   }
 
-  testWidgets('renders the story rail and the followed-designer feed at '
-      '390px without overflow', (tester) async {
-    await bootToFeed(tester);
+  AppVideoPlate firstPlate(WidgetTester tester) =>
+      tester.widget<AppVideoPlate>(find.byType(AppVideoPlate).first);
 
-    // Story rail: kiki's two followed designers.
-    expect(find.byType(StoryRailItem), findsNWidgets(2));
-
-    // The newest followed post leads the column (web feed() parity).
-    final firstCard = tester.widget<PostCard>(find.byType(PostCard).first);
-    expect(firstCard.username, 'amara.designs');
-    expect(firstCard.likeCount, 18);
-    expect(firstCard.commentCount, 2);
-  });
-
-  testWidgets('the like toggle is a real fake-state mutation', (
+  testWidgets('opens on For You with the Figma tabs and a look plate', (
     tester,
   ) async {
+    await bootToFeed(tester, following: false);
+
+    final tabs = tester.widget<AppFeedTabs<FeedTab>>(
+      find.byType(AppFeedTabs<FeedTab>),
+    );
+    expect(tabs.selected, FeedTab.forYou);
+    expect(tabs.tabs.map((tab) => tab.$2), <String>[
+      'Following',
+      'For You',
+      'Runways',
+    ]);
+    expect(find.byType(AppVideoPlate), findsOneWidget);
+    expect(find.text('Made to Measure'), findsOneWidget);
+    expect(find.text('Fits You'), findsOneWidget);
+  });
+
+  testWidgets('Following shows the story rail and the newest followed look', (
+    tester,
+  ) async {
+    await bootToFeed(tester);
+
+    expect(find.byType(StoryRailItem), findsNWidgets(2));
+    final plate = firstPlate(tester);
+    expect(plate.designer, 'Amara Designs');
+    expect(plate.city, 'Lagos');
+    expect(plate.price, '₦38,000');
+    expect(plate.madeLabel, 'Made to Measure');
+    expect(find.text('18'), findsOneWidget);
+  });
+
+  testWidgets('the fit badge reads the viewer vault', (tester) async {
+    await bootToFeed(tester);
+
+    final fit = tester.widget<AppFitReadout>(find.byType(AppFitReadout));
+    expect(fit.title, 'Fits You');
+    expect(fit.detail, matches(RegExp(r'^(Bust|Chest) \d+\.\d in · Shoulder')));
+  });
+
+  testWidgets('Runways narrows to the runway looks', (tester) async {
+    await bootToFeed(tester, following: false);
+
+    await tester.tap(find.bySemanticsLabel('Runways').first);
+    await tester.pumpAndSettle();
+
+    expect(firstPlate(tester).designer, 'Maison Bisi');
+    expect(find.text('On request'), findsOneWidget);
+  });
+
+  testWidgets('the like toggle is a real fake-state mutation', (tester) async {
     final repository = PostRepositoryFake();
     await bootToFeed(tester, postRepository: repository);
 
-    expect(find.text('18 likes'), findsOneWidget);
+    expect(find.text('18'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Like').first);
     await tester.pumpAndSettle();
-    expect(find.text('19 likes'), findsOneWidget);
+    expect(find.text('19'), findsOneWidget);
 
     // The repository — not widget state — carries the change.
     final post = await repository.post('post-print-couple');
     expect(post.liked, isTrue);
     expect(post.likeCount, 19);
+  });
+
+  testWidgets('a double tap on the plate likes with the heart burst', (
+    tester,
+  ) async {
+    final repository = PostRepositoryFake();
+    await bootToFeed(tester, postRepository: repository);
+
+    const zone = Offset(100, 300);
+    await tester.tapAt(zone);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(zone);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      find.byWidgetPredicate((w) => w is Icon && w.size == 96),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(
+      find.byWidgetPredicate((w) => w is Icon && w.size == 96),
+      findsNothing,
+    );
+
+    final post = await repository.post('post-print-couple');
+    expect(post.liked, isTrue);
   });
 
   testWidgets('the save toggle mutates fake state and shows the MI-3 '
@@ -77,11 +152,8 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Save').first);
     await tester.pumpAndSettle();
 
-    // Repository truth mutated…
     final post = await repository.post('post-print-couple');
     expect(post.saved, isTrue);
-    // …and the first-ever save announces itself (web first-save.ts
-    // parity), with the View action into the profile.
     expect(find.text('Saved to your looks'), findsOneWidget);
 
     // Dismiss the snack (with semantics enabled — always, in tests —
@@ -103,43 +175,42 @@ void main() {
   ) async {
     await bootToFeed(tester);
 
-    // post-print-couple is NOT seeded liked — like it on the feed.
     await tester.tap(find.bySemanticsLabel('Like').first);
     await tester.pumpAndSettle();
 
     routerOf(tester).go(const ProfileRoute().location);
     await tester.pumpAndSettle();
 
-    // The non-designer profile's first tab IS the liked grid — the tile
-    // appears without any manual refresh (live-QA: engagement reads
-    // back on every surface).
     expect(
       find.bySemanticsLabel('Couple wearing matching African print outfits'),
       findsOneWidget,
     );
   });
 
-  testWidgets('scrolling to the end lands on the MI-6 caught-up divider', (
-    tester,
-  ) async {
+  testWidgets('swiping up lands on the MI-6 caught-up page', (tester) async {
     await bootToFeed(tester);
 
-    await tester.scrollUntilVisible(
-      find.byType(CaughtUpDivider),
-      600,
-      scrollable: find.byType(Scrollable).first,
-    );
+    for (
+      var i = 0;
+      i < 6 && find.byType(CaughtUpDivider).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.fling(
+        find.byType(AppVideoPlate).first,
+        const Offset(0, -500),
+        2000,
+      );
+      await tester.pumpAndSettle();
+    }
     expect(find.text("You're all caught up"), findsOneWidget);
   });
 
-  testWidgets('the ⋯ overflow opens the post options sheet, and the '
-      'report CTA arms only after a reason (D23 + CLASS 5)', (
-    tester,
-  ) async {
+  testWidgets('a long press opens the post options sheet, and the report CTA '
+      'arms only after a reason (D23 + CLASS 5)', (tester) async {
     final repository = PostRepositoryFake();
     await bootToFeed(tester, postRepository: repository);
 
-    await tester.tap(find.bySemanticsLabel('More options').first);
+    await tester.longPressAt(const Offset(100, 300));
     await tester.pumpAndSettle();
     expect(find.text('Post options'), findsOneWidget);
     expect(find.text('Copy link'), findsOneWidget);
@@ -147,8 +218,6 @@ void main() {
     await tester.tap(find.text('Report post'));
     await tester.pumpAndSettle();
 
-    // Born disarmed: the destructive CTA stays disabled until a reason
-    // is deliberately picked.
     final reportCta = find.widgetWithText(Button, 'Report');
     expect(tester.widget<Button>(reportCta).onPressed, isNull);
 
@@ -163,50 +232,42 @@ void main() {
     expect(repository.filedReports.single.reason, ReportReason.spam);
   });
 
-  testWidgets('MI-5 refresh keeps the rendered feed — no skeleton '
+  testWidgets('MI-5 refresh keeps the rendered look — no skeleton '
       'mid-gesture (D28)', (tester) async {
     await bootToFeed(tester);
-    expect(find.byType(PostCard), findsWidgets);
+    expect(find.byType(AppVideoPlate), findsOneWidget);
 
     // Pull past the 72px threshold and release.
     await tester.drag(
-      find.byType(Scrollable).first,
+      find.byType(AppVideoPlate).first,
       const Offset(0, 160),
     );
     await tester.pump();
 
-    // Mid-refresh: the list is still on stage, never the skeleton.
-    expect(find.byType(PostCard), findsWidgets);
-    expect(
-      tester
-          .widgetList<PostCard>(find.byType(PostCard))
-          .where((card) => card.skeleton),
-      isEmpty,
-    );
+    expect(find.byType(AppVideoPlate), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.byType(PostCard), findsWidgets);
+    expect(find.byType(AppVideoPlate), findsOneWidget);
   });
 
-  testWidgets('a failed like toasts and leaves the card at the old '
-      'truth (MI-18/CLASS 4)', (tester) async {
+  testWidgets('a failed like toasts and leaves the plate at the old truth '
+      '(MI-18/CLASS 4)', (tester) async {
     final repository = PostRepositoryFake()..failNext = Exception('500');
     await bootToFeed(tester, postRepository: repository);
 
-    expect(find.text('18 likes'), findsOneWidget);
+    expect(find.text('18'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Like').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Something went wrong — try again.'), findsOneWidget);
-    expect(find.text('18 likes'), findsOneWidget);
-    expect(find.text('19 likes'), findsNothing);
+    expect(find.text('18'), findsOneWidget);
+    expect(find.text('19'), findsNothing);
   });
 
-  testWidgets('a PostCard header identity opens the designer C9 profile', (
+  testWidgets('the designer name opens the designer C9 profile', (
     tester,
   ) async {
     await bootToFeed(tester);
 
-    // The live-QA defect: the header avatar/name navigated nowhere.
     await tester.tap(
       find.bySemanticsLabel('View amara.designs profile').first,
     );
@@ -216,6 +277,24 @@ void main() {
       find.byType(PublicProfileScreen),
     );
     expect(profile.username, 'amara.designs');
+  });
+
+  testWidgets('the caption opens the post detail', (tester) async {
+    await bootToFeed(tester);
+
+    await tester.tap(find.bySemanticsLabel('Open post').first);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PostDetailScreen), findsOneWidget);
+  });
+
+  testWidgets('the comments button opens the comments sheet', (tester) async {
+    await bootToFeed(tester);
+
+    await tester.tap(find.bySemanticsLabel('Comments').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Comments · 2'), findsOneWidget);
   });
 
   testWidgets('a story ring opens the designer C9 profile and consumes '
@@ -231,13 +310,11 @@ void main() {
     await tester.tap(find.byType(StoryRailItem).first);
     await tester.pumpAndSettle();
 
-    // Web FeedView parity: the rail item links the designer profile.
     final profile = tester.widget<PublicProfileScreen>(
       find.byType(PublicProfileScreen),
     );
     expect(profile.username, firstStory.username);
 
-    // The ring was consumed on the way (repository state, not widget).
     final stories = await repository.storyRail();
     expect(
       stories
@@ -247,13 +324,22 @@ void main() {
     );
   });
 
-  testWidgets('the top-bar bell opens C10', (tester) async {
-    await bootToFeed(tester);
+  testWidgets('the bell opens C10', (tester) async {
+    await bootToFeed(tester, following: false);
 
     await tester.tap(find.bySemanticsLabel('Notifications'));
     await tester.pumpAndSettle();
 
     expect(find.byType(NotificationsScreen), findsOneWidget);
+  });
+
+  testWidgets('the send icon lands on the Orders tab', (tester) async {
+    await bootToFeed(tester, following: false);
+
+    await tester.tap(find.bySemanticsLabel('Messages'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HomeFeedScreen), findsNothing);
   });
 
   testWidgets('an empty follow graph renders the feed empty state', (
@@ -267,13 +353,44 @@ void main() {
     expect(find.byType(EmptyState), findsOneWidget);
     expect(find.text('Follow designers to fill your feed'), findsOneWidget);
   });
+
   testWidgets('keeps content clear of notch and status-bar top insets', (
     tester,
   ) async {
     applyNotchedView(tester);
-    await bootToFeed(tester);
+    await bootToFeed(tester, following: false);
     await expectContentClearOfTopInsets(tester);
   });
+
+  for (final brightness in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+    for (final platform in <TargetPlatform>[
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    ]) {
+      testWidgets('draws the plate in ${brightness.name} on ${platform.name} '
+          'without overflow', (tester) async {
+        tester.view
+          ..physicalSize = frame
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpApp(
+          Builder(
+            builder: (context) => Theme(
+              data: Theme.of(context).copyWith(platform: platform),
+              child: const HomeFeedScreen(),
+            ),
+          ),
+          themeMode: brightness,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppVideoPlate), findsOneWidget);
+        expect(find.text('For You'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }
 
 /// Simulates a prod bundle: every seed lookup is a missing asset.
