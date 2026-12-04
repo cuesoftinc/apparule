@@ -1,7 +1,8 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
@@ -57,98 +58,111 @@ class ManualEntryScreen extends ConsumerWidget {
     });
 
     return Scaffold(
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: l10n.manualEntryTitle,
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            const HomeRoute().go(context);
-          }
-        },
-      ),
+      backgroundColor: colors.bgGround,
       body: SafeArea(
-        child: specs == null
-            // A-10 one-time chooser (flows/vault.md §2): the pick persists
-            // to the profile, then the rows swap in place. Also covers the
-            // brief profile read — a resolved template replaces it within
-            // a frame.
-            ? ListView(
-                padding: const EdgeInsets.all(16),
-                children: <Widget>[
-                  Text(
-                    l10n.manualTemplateBody,
-                    style: typography.caption13.copyWith(color: colors.text2),
-                  ),
-                  const SizedBox(height: 16),
-                  Button(
-                    label: l10n.manualTemplateWomen,
-                    kind: ButtonKind.quiet,
-                    expand: true,
-                    loading: state.saving,
-                    onPressed: () => viewModel.pickTemplate(
-                      MeasurementTemplate.women,
+        child: Column(
+          children: <Widget>[
+            AppHeader(
+              title: l10n.manualEntryTitle,
+              onBack: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  const HomeRoute().go(context);
+                }
+              },
+              backLabel: l10n.captureBack,
+            ),
+            Expanded(
+              child: specs == null
+                  // A-10 one-time chooser (flows/vault.md §2): the pick
+                  // persists to the profile, then the rows swap in place.
+                  // Also covers the brief profile read.
+                  ? ListView(
+                      padding: const EdgeInsets.all(AppSpaceTokens.s20),
+                      children: <Widget>[
+                        Text(
+                          l10n.manualTemplateBody,
+                          style: typography.caption.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpaceTokens.s16),
+                        Button(
+                          label: l10n.manualTemplateWomen,
+                          kind: ButtonKind.secondary,
+                          expand: true,
+                          loading: state.saving,
+                          onPressed: () => viewModel.pickTemplate(
+                            MeasurementTemplate.women,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpaceTokens.s12),
+                        Button(
+                          label: l10n.manualTemplateMen,
+                          kind: ButtonKind.secondary,
+                          expand: true,
+                          loading: state.saving,
+                          onPressed: () =>
+                              viewModel.pickTemplate(MeasurementTemplate.men),
+                        ),
+                      ],
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.all(AppSpaceTokens.s20),
+                      children: <Widget>[
+                        Text(
+                          l10n.manualEntryBody,
+                          style: typography.caption.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpaceTokens.s16),
+                        for (final spec in specs) ...<Widget>[
+                          ManualMeasureRow(
+                            name: spec.name,
+                            valueCm: state.valuesCm[spec.name],
+                            min: spec.min,
+                            max: spec.max,
+                            unit: state.unit,
+                            history: histories[spec.name] ?? const <double>[],
+                            onChanged: (value) =>
+                                viewModel.setValue(spec.name, value),
+                            onUnitChanged: viewModel.setUnit,
+                            error: _advisory(
+                              l10n,
+                              state.valuesCm[spec.name],
+                              spec,
+                              state.unit,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpaceTokens.s12),
+                        ],
+                        const SizedBox(height: AppSpaceTokens.s4),
+                        Button(
+                          label: l10n.manualEntrySave,
+                          expand: true,
+                          loading: state.saving,
+                          onPressed: state.valuesCm.isEmpty
+                              ? null
+                              : viewModel.save,
+                        ),
+                        const SizedBox(height: AppSpaceTokens.s8),
+                        // The canvas 267:2 escape hatch back to the camera
+                        // path, the mirror of the viewfinder's "Enter
+                        // Manually Instead".
+                        Button(
+                          label: l10n.manualEntryUseCamera,
+                          kind: ButtonKind.secondary,
+                          expand: true,
+                          onPressed: () =>
+                              const CaptureRoute().pushReplacement(context),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Button(
-                    label: l10n.manualTemplateMen,
-                    kind: ButtonKind.quiet,
-                    expand: true,
-                    loading: state.saving,
-                    onPressed: () => viewModel.pickTemplate(
-                      MeasurementTemplate.men,
-                    ),
-                  ),
-                ],
-              )
-            : ListView(
-                padding: const EdgeInsets.all(16),
-                children: <Widget>[
-                  Text(
-                    l10n.manualEntryBody,
-                    style: typography.caption13.copyWith(color: colors.text2),
-                  ),
-                  const SizedBox(height: 16),
-                  for (final spec in specs) ...<Widget>[
-                    ManualMeasureRow(
-                      name: spec.name,
-                      valueCm: state.valuesCm[spec.name],
-                      min: spec.min,
-                      max: spec.max,
-                      unit: state.unit,
-                      history: histories[spec.name] ?? const <double>[],
-                      onChanged: (value) =>
-                          viewModel.setValue(spec.name, value),
-                      onUnitChanged: viewModel.setUnit,
-                      error: _advisory(
-                        l10n,
-                        state.valuesCm[spec.name],
-                        spec,
-                        state.unit,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  const SizedBox(height: 4),
-                  Button(
-                    label: l10n.manualEntrySave,
-                    expand: true,
-                    loading: state.saving,
-                    onPressed: state.valuesCm.isEmpty ? null : viewModel.save,
-                  ),
-                  const SizedBox(height: 8),
-                  // The canvas 267:2 escape hatch back to the camera path —
-                  // mirror of the viewfinder's "Enter manually instead".
-                  Button(
-                    label: l10n.manualEntryUseCamera,
-                    kind: ButtonKind.quiet,
-                    onPressed: () =>
-                        const CaptureRoute().pushReplacement(context),
-                  ),
-                ],
-              ),
+            ),
+          ],
+        ),
       ),
     );
   }

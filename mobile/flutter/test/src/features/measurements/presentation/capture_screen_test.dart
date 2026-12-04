@@ -311,7 +311,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(CaptureGuideScreen), findsNothing);
-      expect(find.byType(CaptureScreen), findsOneWidget);
+      // Finishing pops back to the one live viewfinder; none is stacked.
+      expect(
+        find.byType(CaptureScreen, skipOffstage: false),
+        findsOneWidget,
+      );
       expect(find.byType(CaptureOverlay), findsOneWidget);
     });
 
