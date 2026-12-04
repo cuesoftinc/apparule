@@ -22,6 +22,44 @@ type fakeAuthService struct {
 	handoffErr error
 	revoked    []string
 	challenge  string
+
+	appleIdentity *auth.AppleIdentity
+	appleErr      error
+	codeRequests  []string
+	codeSource    string
+	codeBinding   string
+	codeErr       error
+	verifyErr     error
+	verifyBinding string
+	verifyCalls   int
+	dropped       []string
+}
+
+func (f *fakeAuthService) SignInApple(_ context.Context, id *auth.AppleIdentity) (string, error) {
+	f.appleIdentity = id
+	if f.appleErr != nil {
+		return "", f.appleErr
+	}
+	return uuid.NewString(), nil
+}
+
+func (f *fakeAuthService) RequestEmailCode(_ context.Context, email, binding, source string) error {
+	f.codeRequests = append(f.codeRequests, email)
+	f.codeBinding, f.codeSource = binding, source
+	return f.codeErr
+}
+
+func (f *fakeAuthService) VerifyEmailCode(_ context.Context, _, _, binding string) (string, error) {
+	f.verifyBinding = binding
+	f.verifyCalls++
+	if f.verifyErr != nil {
+		return "", f.verifyErr
+	}
+	return "session-token", nil
+}
+
+func (f *fakeAuthService) DropAppleToken(_ context.Context, token string) {
+	f.dropped = append(f.dropped, token)
 }
 
 func (f *fakeAuthService) SignInGoogle(context.Context, *auth.Identity) (string, error) {
@@ -59,9 +97,10 @@ func testAuthHandler(svc *fakeAuthService) *AuthHandler {
 	cfg := &config.Config{WebURL: testWeb, CORSOrigins: []string{testWeb, "https://second.example.com"}, AppReturnURLs: []string{"apparule://app"}}
 	cfg.Auth = config.Auth{
 		GoogleRedirectURI: "https://api.example.com/api/v1/auth/sso/google/callback",
-		JWTSecret:         "secret", JWTAccessTTL: time.Hour,
+		JWTSecret:         "secret", JWTAccessTTL: time.Hour, EmailCodeTTL: 10 * time.Minute, EmailCodeResendGap: 30 * time.Second,
 		SessionCookieName: "sess", OAuthStateCookie: "state",
 		StartSourceRate: 2, StartGlobalRate: 100, StartSourcePending: 10, StartGlobalPending: 100,
+		EmailVerifySourceHour: 3, EmailVerifyGlobalHour: 5,
 	}
 	return NewAuthHandler(cfg, svc, ratelimit.NewMemorySSOStore(), fakeGoogle{})
 }

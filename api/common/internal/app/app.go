@@ -6,8 +6,10 @@ import (
 	"context"
 	"time"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
@@ -24,6 +26,8 @@ type App struct {
 	Limiter  *ratelimit.Limiter
 	Contract *kafka.Contract
 	Services *service.Services
+	// Apple is the Sign in with Apple client; nil where Apple is off.
+	Apple *auth.Apple
 }
 
 func New(ctx context.Context, cfg *config.Config) (*App, error) {
@@ -41,10 +45,36 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	}
 	limiter := ratelimit.New(cfg.Redis)
 	signer := ticket.NewSigner(cfg.Ticket.KeyID, cfg.Ticket.PrivateKey, cfg.Ticket.TTL)
-	return &App{
-		Config: cfg, DB: db, Store: store, Limiter: limiter, Contract: contract,
-		Services: &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now},
-	}, nil
+	var appleClient *auth.Apple
+	services := &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now, Mailer: mailer(cfg)}
+	// The server signs in with Apple and the retention job revokes Apple on
+	// purge, so both get the client.
+	if cfg.Auth.AppleEnabled() {
+		apple, err := auth.NewApple(auth.AppleConfig{
+			ClientID: cfg.Auth.AppleClientID, TeamID: cfg.Auth.AppleTeamID, KeyID: cfg.Auth.AppleKeyID,
+			PrivateKey: cfg.Auth.ApplePrivateKey, RedirectURI: cfg.Auth.AppleRedirectURI,
+			BaseURL: cfg.Auth.AppleAuthBaseURL, Audiences: cfg.Auth.AppleAudiences,
+		})
+		if err != nil {
+			return nil, err
+		}
+		services.Apple, appleClient = apple, apple
+	}
+	return &App{Config: cfg, DB: db, Store: store, Limiter: limiter, Contract: contract, Services: services, Apple: appleClient}, nil
+}
+
+// mailer is Brevo when its key is set, the logging stub only when a local run
+// asks for it with MAIL_LOG_ONLY, and nothing otherwise: a deployment never
+// logs a sign-in code, and without a sender email sign-in answers that it is
+// unavailable.
+func mailer(cfg *config.Config) mail.Sender {
+	switch {
+	case cfg.Mail.BrevoAPIKey != "":
+		return mail.NewBrevo(cfg.Mail.BrevoAPIKey, cfg.Mail.BrevoFromEmail, cfg.Mail.BrevoFromName, cfg.Mail.BrevoURL)
+	case cfg.Mail.LogOnly && !cfg.OnCloudRun:
+		return mail.Log{}
+	}
+	return nil
 }
 
 // Jobs is the job map for cmd/jobs (withMigrate) and POST /internal/jobs/{name}.

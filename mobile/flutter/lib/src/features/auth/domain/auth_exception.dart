@@ -12,6 +12,18 @@ enum AuthErrorCode {
   /// Disabled account: "This account has been disabled".
   userDisabled,
 
+  /// The email belongs to an account linked to a different Apple ID.
+  accountConflict,
+
+  /// The emailed code is wrong, expired or already used.
+  codeInvalid,
+
+  /// Too many codes or attempts; wait and try again.
+  rateLimited,
+
+  /// The address is not a valid email address.
+  invalidEmail,
+
   /// Anything else — generic retry copy; details carried for logging.
   unknown,
 }

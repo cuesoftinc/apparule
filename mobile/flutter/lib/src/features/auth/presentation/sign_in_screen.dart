@@ -2,22 +2,48 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:apparule/src/core/ui/google_auth_button.dart';
+import 'package:apparule/src/core/ui/provider_auth_button.dart';
 import 'package:apparule/src/features/auth/domain/auth_exception.dart';
+import 'package:apparule/src/features/auth/presentation/email_code_form.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_view_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// C1 — the single Google-CTA auth screen (flows/auth.md §5, pages.md
-/// C1; canvas 167:13): wordmark + tagline, exactly one auth CTA
-/// (X-1), and the legal links — the same structure and copy as web's
-/// `/signin`.
-class SignInScreen extends ConsumerWidget {
-  const SignInScreen({super.key});
+/// C1 — the auth screen (flows/auth.md §5, pages.md C1; canvas 167:13):
+/// gradient wordmark + tagline, Google, Apple (iOS and web) and the emailed
+/// code (X-1: never a password), and the legal links — the same structure
+/// and copy as web's `/signin`.
+class SignInScreen extends ConsumerStatefulWidget {
+  const SignInScreen({this.showApple, super.key});
+
+  /// Shows the Apple CTA; null follows the platform (iOS and web).
+  final bool? showApple;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SignInScreen> createState() => _SignInScreenState();
+}
+
+/// Which provider CTA was tapped, so only its button shows the spinner.
+enum _Active { google, apple }
+
+class _SignInScreenState extends ConsumerState<SignInScreen> {
+  _Active? _active;
+
+  bool get _showApple =>
+      widget.showApple ??
+      (kIsWeb || defaultTargetPlatform == TargetPlatform.iOS);
+
+  Future<void> _run(_Active which, Future<void> Function() action) async {
+    setState(() => _active = which);
+    await action();
+    if (mounted) setState(() => _active = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
@@ -54,11 +80,48 @@ class SignInScreen extends ConsumerWidget {
                         SizedBox(height: spacing.s8),
                         GoogleAuthButton(
                           label: l10n.signInContinueWithGoogle,
-                          loading: state.isLoading,
-                          onPressed: () => ref
-                              .read(signInViewModelProvider.notifier)
-                              .continueWithGoogle(),
+                          loading: state.isLoading && _active == _Active.google,
+                          onPressed: () => _run(
+                            _Active.google,
+                            ref
+                                .read(signInViewModelProvider.notifier)
+                                .continueWithGoogle,
+                          ),
                         ),
+                        if (_showApple) ...<Widget>[
+                          SizedBox(height: spacing.s3),
+                          AppleAuthButton(
+                            label: l10n.signInContinueWithApple,
+                            loading:
+                                state.isLoading && _active == _Active.apple,
+                            onPressed: () => _run(
+                              _Active.apple,
+                              ref
+                                  .read(signInViewModelProvider.notifier)
+                                  .continueWithApple,
+                            ),
+                          ),
+                        ],
+                        SizedBox(height: spacing.s4),
+                        Row(
+                          children: <Widget>[
+                            Expanded(child: Divider(color: colors.border)),
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: spacing.s3,
+                              ),
+                              child: Text(
+                                l10n.signInOr,
+                                style: typography.micro12.copyWith(
+                                  color: colors.text2,
+                                ),
+                              ),
+                            ),
+                            Expanded(child: Divider(color: colors.border)),
+                          ],
+                        ),
+                        SizedBox(height: spacing.s4),
+                        const EmailCodeForm(),
                         if (notice != null) ...<Widget>[
                           SizedBox(height: spacing.s2),
                           Semantics(
@@ -95,6 +158,10 @@ class SignInScreen extends ConsumerWidget {
     return switch (code) {
       AuthErrorCode.network => l10n.signInErrorNetwork,
       AuthErrorCode.userDisabled => l10n.signInErrorDisabled,
+      AuthErrorCode.accountConflict => l10n.signInErrorAccountConflict,
+      AuthErrorCode.codeInvalid => l10n.signInErrorCodeInvalid,
+      AuthErrorCode.rateLimited => l10n.signInErrorRateLimited,
+      AuthErrorCode.invalidEmail => l10n.signInErrorEmailFormat,
       // canceled never reaches state (silent return); unknown falls back.
       AuthErrorCode.canceled ||
       AuthErrorCode.unknown => l10n.signInErrorGeneric,

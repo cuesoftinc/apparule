@@ -6,6 +6,7 @@ import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/domain/auth_exception.dart';
 import 'package:apparule/src/features/auth/domain/auth_session.dart';
+import 'package:apparule/src/features/auth/domain/email_code_sent.dart';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
@@ -27,10 +28,10 @@ Future<String> _defaultWebAuthenticate({
   callbackUrlScheme: callbackUrlScheme,
 );
 
-/// The real §9 implementation: the API's Google SSO handoff, the same
-/// method as the web client:
+/// The real §9 implementation: the API's Google and Apple SSO handoff, the
+/// same method as the web client:
 ///
-///   browser tab on `GET /api/v1/auth/sso/google?return_to=apparule://app&cv=`
+///   browser tab on `GET /api/v1/auth/sso/{google|apple}?return_to=apparule://app&cv=`
 ///   → `apparule://app/auth/callback?handoff=` → `POST /api/v1/auth/sso/exchange`
 ///   `{handoff, verifier}` → `access_token` → `GET /api/v1/me`
 ///
@@ -38,6 +39,13 @@ Future<String> _defaultWebAuthenticate({
 /// token is sent as a Bearer by the shared Dio client (`apiClient`) and
 /// rests in [PersistenceService]'s secure storage, never SharedPreferences
 /// (CV-2). Silent restore reads that token back through `GET /api/v1/me`.
+///
+/// The emailed code skips the browser: `POST /api/v1/auth/email/code`
+/// `{email, binding}`, then `POST /api/v1/auth/email/verify`
+/// `{email, code, binding}` returns the same `access_token`. The binding is a
+/// secret this app makes for each address and keeps in memory: the API lets
+/// only it try that code, so nobody else can guess the code or use up its
+/// attempts. An app that restarts asks for a new code.
 class AuthRepositoryApi implements AuthRepository {
   AuthRepositoryApi({
     required this._dio,
@@ -49,7 +57,10 @@ class AuthRepositoryApi implements AuthRepository {
   static const String callbackScheme = 'apparule';
   static const String returnTo = 'apparule://app';
 
-  static const String _startPath = '/api/v1/auth/sso/google';
+  static const String _googleStartPath = '/api/v1/auth/sso/google';
+  static const String _appleStartPath = '/api/v1/auth/sso/apple';
+  static const String _emailCodePath = '/api/v1/auth/email/code';
+  static const String _emailVerifyPath = '/api/v1/auth/email/verify';
   static const String _exchangePath = '/api/v1/auth/sso/exchange';
   static const String _mePath = '/api/v1/me';
   static const String _logoutPath = '/api/v1/auth/logout';
@@ -58,11 +69,14 @@ class AuthRepositoryApi implements AuthRepository {
   static const String _verifierAlphabet =
       'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
   static const int _verifierLength = 64;
+  // The API's binding: 32 random bytes as unpadded base64url, 43 characters.
+  static const int _bindingBytes = 32;
 
   final Dio _dio;
   final PersistenceService _persistenceService;
   final WebAuthenticate _webAuthenticate;
   final Random _random;
+  final Map<String, String> _emailBindings = {};
   final StreamController<AuthSession?> _changes =
       StreamController<AuthSession?>.broadcast();
 
@@ -86,14 +100,71 @@ class AuthRepositoryApi implements AuthRepository {
   }
 
   @override
-  Future<AuthSession> signInWithGoogle() async {
+  Future<AuthSession> signInWithGoogle() =>
+      _signInWithProvider(_googleStartPath);
+
+  @override
+  Future<AuthSession> signInWithApple() => _signInWithProvider(_appleStartPath);
+
+  @override
+  Future<EmailCodeSent> requestEmailCode(String email) async {
+    // A resend keeps the address's binding, so an earlier email still works.
+    final binding = _emailBindings[_bindingKey(email)] ??= _newBinding();
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        _emailCodePath,
+        data: {'email': email, 'binding': binding},
+        options: Options(contentType: Headers.jsonContentType),
+      );
+      final data = response.data;
+      return EmailCodeSent(
+        expiresIn: Duration(seconds: _seconds(data?['expires_in'], 600)),
+        resendAfter: Duration(seconds: _seconds(data?['resend_after'], 30)),
+      );
+    } on DioException catch (error) {
+      throw _mapEmailDio(error);
+    }
+  }
+
+  @override
+  Future<AuthSession> verifyEmailCode(String email, String code) async {
+    final String token;
+    // With no binding the API answers as for a wrong code, and the person asks
+    // again.
+    final binding = _emailBindings[_bindingKey(email)] ?? '';
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        _emailVerifyPath,
+        data: {'email': email, 'code': code, 'binding': binding},
+        options: Options(contentType: Headers.jsonContentType),
+      );
+      final value = response.data?['access_token'];
+      if (value is! String || value.isEmpty) {
+        throw const AuthException(
+          AuthErrorCode.unknown,
+          'Verify returned no access token',
+        );
+      }
+      token = value;
+      _emailBindings.remove(_bindingKey(email));
+    } on DioException catch (error) {
+      throw _mapEmailDio(error);
+    }
+    return _adoptToken(token);
+  }
+
+  Future<AuthSession> _signInWithProvider(String startPath) async {
     final verifier = _newVerifier();
     final challenge = base64Url
         .encode(sha256.convert(ascii.encode(verifier)).bytes)
         .replaceAll('=', '');
-    final callback = await _authenticate(challenge);
+    final callback = await _authenticate(startPath, challenge);
     final handoff = _handoffOf(callback);
-    final token = await _exchange(handoff, verifier);
+    return _adoptToken(await _exchange(handoff, verifier));
+  }
+
+  /// Keeps [token], reads the account it opens, and announces the session.
+  Future<AuthSession> _adoptToken(String token) async {
     await _persistenceService.writeSessionToken(token);
     final AuthSession session;
     try {
@@ -118,9 +189,9 @@ class AuthRepositoryApi implements AuthRepository {
     _changes.add(null);
   }
 
-  Future<String> _authenticate(String challenge) async {
+  Future<String> _authenticate(String startPath, String challenge) async {
     final start = Uri.parse(
-      '${_dio.options.baseUrl.replaceFirst(RegExp(r'/+$'), '')}$_startPath',
+      '${_dio.options.baseUrl.replaceFirst(RegExp(r'/+$'), '')}$startPath',
     ).replace(queryParameters: {'return_to': returnTo, 'cv': challenge});
     try {
       return await _webAuthenticate(
@@ -143,9 +214,7 @@ class AuthRepositoryApi implements AuthRepository {
     final error = query['error'];
     if (error != null) {
       throw AuthException(
-        error == 'access_denied'
-            ? AuthErrorCode.canceled
-            : AuthErrorCode.unknown,
+        _redirectErrorCode(error),
         query['error_description'] ?? query['message'] ?? error,
       );
     }
@@ -197,6 +266,22 @@ class AuthRepositoryApi implements AuthRepository {
     );
   }
 
+  static AuthErrorCode _redirectErrorCode(String error) => switch (error) {
+    'access_denied' => AuthErrorCode.canceled,
+    'account_disabled' => AuthErrorCode.userDisabled,
+    'account_conflict' => AuthErrorCode.accountConflict,
+    _ => AuthErrorCode.unknown,
+  };
+
+  static int _seconds(Object? value, int fallback) =>
+      value is int && value > 0 ? value : fallback;
+
+  String _bindingKey(String email) => email.trim().toLowerCase();
+
+  String _newBinding() => base64Url
+      .encode(List<int>.generate(_bindingBytes, (_) => _random.nextInt(256)))
+      .replaceAll('=', '');
+
   String _newVerifier() => String.fromCharCodes(
     List<int>.generate(
       _verifierLength,
@@ -223,6 +308,26 @@ class AuthRepositoryApi implements AuthRepository {
       case DioExceptionType.unknown:
         return AuthException(AuthErrorCode.unknown, _apiMessage(error));
     }
+  }
+
+  /// The emailed-code endpoints answer refusals with their own statuses; the
+  /// handoff exchange's statuses mean something else, so it uses [_mapDio].
+  static AuthException _mapEmailDio(DioException error) {
+    if (error.type == DioExceptionType.badResponse) {
+      final status = error.response?.statusCode;
+      final data = error.response?.data;
+      final detail = data is Map ? data['error'] : null;
+      final code = detail is Map ? detail['code'] : null;
+      final mapped = switch ((status, code)) {
+        (429, _) => AuthErrorCode.rateLimited,
+        (400 || 422, _) => AuthErrorCode.invalidEmail,
+        (401, _) => AuthErrorCode.codeInvalid,
+        (403, 'account_disabled') => AuthErrorCode.userDisabled,
+        _ => null,
+      };
+      if (mapped != null) return AuthException(mapped, _apiMessage(error));
+    }
+    return _mapDio(error);
   }
 
   static String? _apiMessage(DioException error) {

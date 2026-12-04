@@ -5,17 +5,35 @@ vi.mock("@/models/repositories/account-repo", () => ({
   accountRepo: { me: (...a: unknown[]) => me(...a) },
 }));
 const startGoogleSso = vi.fn();
-vi.mock("./sso", () => ({ startGoogleSso: () => startGoogleSso() }));
-const setTokenSource = vi.fn();
-vi.mock("@/lib/api", () => ({
-  setTokenSource: (...a: unknown[]) => setTokenSource(...a),
+const startAppleSso = vi.fn();
+vi.mock("./sso", () => ({
+  startGoogleSso: () => startGoogleSso(),
+  startAppleSso: () => startAppleSso(),
 }));
+const postEmailCode = vi.fn();
+const postEmailVerify = vi.fn();
+vi.mock("./email-code", () => ({
+  postEmailCode: (...a: unknown[]) => postEmailCode(...a),
+  postEmailVerify: (...a: unknown[]) => postEmailVerify(...a),
+}));
+const setTokenSource = vi.fn();
+vi.mock("@/lib/api", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
+  return {
+    ApiError: actual.ApiError,
+    setTokenSource: (...a: unknown[]) => setTokenSource(...a),
+  };
+});
+import { ApiError } from "@/lib/api";
 
 import { SsoAuthProvider } from "./sso-provider";
 
 afterEach(() => {
   me.mockReset();
   startGoogleSso.mockReset();
+  startAppleSso.mockReset();
+  postEmailCode.mockReset();
+  postEmailVerify.mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -63,6 +81,87 @@ describe("SsoAuthProvider", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/v1/auth/logout", {
       method: "POST",
       credentials: "include",
+    });
+  });
+
+  it("reports a redirect after starting Apple sign-in, and unavailable without storage", async () => {
+    startAppleSso.mockResolvedValue(undefined);
+    expect(await new SsoAuthProvider().signInWithApple()).toMatchObject({
+      ok: false,
+      code: "redirecting",
+    });
+    startAppleSso.mockRejectedValue(new Error("no storage"));
+    expect(await new SsoAuthProvider().signInWithApple()).toMatchObject({
+      ok: false,
+      code: "sso_unavailable",
+    });
+  });
+
+  describe("email code", () => {
+    it("reports how long the code lasts and when to resend", async () => {
+      postEmailCode.mockResolvedValue({ expires_in: 600, resend_after: 30 });
+      expect(await new SsoAuthProvider().requestEmailCode("a@b.co")).toEqual({
+        ok: true,
+        expiresIn: 600,
+        resendAfter: 30,
+      });
+    });
+
+    it("maps a rate limit, a bad address and a network failure", async () => {
+      const provider = new SsoAuthProvider();
+      postEmailCode.mockRejectedValue(
+        new ApiError("rate_limited", "Wait", 429),
+      );
+      expect(await provider.requestEmailCode("a@b.co")).toMatchObject({
+        ok: false,
+        code: "rate_limited",
+        message: "Wait",
+      });
+      postEmailCode.mockRejectedValue(
+        new ApiError("validation_failed", "Bad", 422),
+      );
+      expect(await provider.requestEmailCode("nope")).toMatchObject({
+        ok: false,
+        code: "invalid_email",
+      });
+      postEmailCode.mockRejectedValue(new TypeError("fetch"));
+      expect(await provider.requestEmailCode("a@b.co")).toMatchObject({
+        ok: false,
+        code: "network_failed",
+      });
+    });
+
+    it("signs in with a verified code and serves its token", async () => {
+      const provider = new SsoAuthProvider();
+      const source = setTokenSource.mock.calls.at(-1)?.[0] as () => Promise<
+        string | null
+      >;
+      postEmailVerify.mockResolvedValue("jwt-email");
+      me.mockResolvedValue({ username: "grace" });
+      expect(await provider.verifyEmailCode("g@x.co", "123456")).toMatchObject({
+        ok: true,
+      });
+      expect(postEmailVerify).toHaveBeenCalledWith("g@x.co", "123456");
+      expect(await source()).toBe("jwt-email");
+    });
+
+    it("maps each refusal to its own result", async () => {
+      const provider = new SsoAuthProvider();
+      const cases: [ApiError | Error, string][] = [
+        [new ApiError("code_invalid", "x", 401), "code_invalid"],
+        [new ApiError("account_disabled", "Off", 403), "account_disabled"],
+        [new ApiError("rate_limited", "Slow", 429), "rate_limited"],
+        [new TypeError("fetch"), "network_failed"],
+      ];
+      for (const [error, code] of cases) {
+        postEmailVerify.mockRejectedValue(error);
+        expect(
+          await provider.verifyEmailCode("g@x.co", "123456"),
+        ).toMatchObject({
+          ok: false,
+          code,
+        });
+      }
     });
   });
 });

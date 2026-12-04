@@ -1,0 +1,158 @@
+"use client";
+
+// EmailCodeForm — sign in with a six-digit code sent by email. Two steps on
+// one surface: the address, then the code. The API answers the same for any
+// address, so the second step never says whether an account exists.
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import clsx from "clsx";
+import { useAuth } from "@/auth/AuthContext";
+import { EMAIL_CODE_PATTERN, looksLikeEmail } from "@/auth/email-code";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+
+export interface EmailCodeFormProps {
+  /** Route pushed after a successful sign-in. */
+  redirectTo?: string;
+  className?: string;
+}
+
+export function EmailCodeForm({
+  redirectTo = "/dashboard",
+  className,
+}: EmailCodeFormProps) {
+  const router = useRouter();
+  const { requestEmailCode, verifyEmailCode } = useAuth();
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [resendIn, setResendIn] = useState(0);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = window.setTimeout(() => setResendIn((n) => n - 1), 1_000);
+    return () => window.clearTimeout(timer);
+  }, [resendIn]);
+
+  async function sendCode() {
+    if (busy) return;
+    if (!looksLikeEmail(email)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const result = await requestEmailCode(email.trim());
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    setCode("");
+    setResendIn(result.resendAfter);
+    setStep("code");
+  }
+
+  async function submitCode() {
+    if (busy) return;
+    if (!EMAIL_CODE_PATTERN.test(code)) {
+      setError("Enter the six-digit code from the email.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const result = await verifyEmailCode(email.trim(), code);
+    if (result.ok) {
+      router.push(redirectTo);
+      return; // keep the busy state through the navigation
+    }
+    setBusy(false);
+    setError(result.message);
+  }
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    void (step === "email" ? sendCode() : submitCode());
+  }
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      className={clsx("flex flex-col items-stretch gap-3", className)}
+    >
+      {step === "email" ? (
+        <Input
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          aria-label="Email address"
+          placeholder="you@example.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          disabled={busy}
+        />
+      ) : (
+        <>
+          <p className="text-center text-caption text-text-2">
+            We sent a six-digit code to{" "}
+            <span className="font-semibold text-text">{email.trim()}</span>.
+          </p>
+          <Input
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            aria-label="Six-digit code"
+            placeholder="123456"
+            maxLength={6}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+            disabled={busy}
+          />
+        </>
+      )}
+
+      {error ? (
+        <p role="alert" className="text-center text-caption text-error">
+          {error}
+        </p>
+      ) : null}
+
+      <Button
+        type="submit"
+        kind="quiet"
+        loading={busy}
+        className="h-12 w-full cursor-pointer"
+      >
+        {step === "email" ? "Continue with Email" : "Sign In"}
+      </Button>
+
+      {step === "code" ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-micro">
+          <button
+            type="button"
+            onClick={() => {
+              setStep("email");
+              setCode("");
+              setError(null);
+            }}
+            className="cursor-pointer text-link underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start"
+          >
+            Use a Different Email
+          </button>
+          <button
+            type="button"
+            onClick={() => void sendCode()}
+            disabled={busy || resendIn > 0}
+            className="cursor-pointer text-link underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {resendIn > 0
+              ? `Send a New Code (${resendIn}s)`
+              : "Send a New Code"}
+          </button>
+        </div>
+      ) : null}
+    </form>
+  );
+}
