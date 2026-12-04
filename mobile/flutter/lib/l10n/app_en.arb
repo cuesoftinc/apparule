@@ -1333,5 +1333,126 @@
   "onboardingGarmentBadge": "Made to Measure",
   "onboardingDesignersEyebrow": "For Designers",
   "onboardingDesignersTitle": "Sell Made to Measure without the Back and Forth",
-  "onboardingDesignersBody": "Upload your designs, sketch new ones and take orders cut to each customer's measurements."
+  "onboardingDesignersBody": "Upload your designs, sketch new ones and take orders cut to each customer's measurements.",
+  "bodyBack": "Back",
+  "yourBodyTitle": "Your Body",
+  "@yourBodyTitle": {
+    "description": "Your Body (Figma file A, frame 27:294): the inline header title."
+  },
+  "yourBodyEyebrow": "Built from Your {count} Photos",
+  "@yourBodyEyebrow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "yourBodyHeading": "Your 3D Body",
+  "yourBodyRetake": "Retake",
+  "yourBodyPreviewTag": "3D Preview",
+  "yourBodyAngleFront": "Front",
+  "yourBodyAngleSide": "Side",
+  "yourBodyAngleBack": "Back",
+  "yourBodyAngleSemantic": "{angle} view of your 3D body",
+  "@yourBodyAngleSemantic": {
+    "placeholders": {
+      "angle": {
+        "type": "String"
+      }
+    }
+  },
+  "yourBodyBust": "Bust",
+  "yourBodyChest": "Chest",
+  "yourBodyWaist": "Waist",
+  "yourBodyHips": "Hips",
+  "yourBodyHeight": "Height",
+  "yourBodyShoulder": "Shoulder",
+  "yourBodyTrouserLength": "Trouser length",
+  "yourBodyAccuracy": "Within {value}",
+  "@yourBodyAccuracy": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "yourBodyAccuracyNote": "Fit read from your photos and height.",
+  "yourBodyTryLooks": "Try Looks on Your Body",
+  "yourBodyEmptyLine": "No 3D body yet. Take your measurements to build one.",
+  "@yourBodyEmptyLine": {
+    "description": "Design-silent: Figma file A draws no empty state for Your Body."
+  },
+  "yourBodyEmptyCta": "Take Measurements",
+  "yourBodyErrorLine": "Your 3D body could not be loaded.",
+  "@yourBodyErrorLine": {
+    "description": "Design-silent: Figma file A draws no error state for Your Body."
+  },
+  "yourBodyErrorCta": "Try Again",
+  "yourBodyViewerFailed": "The 3D body could not be shown on this device.",
+  "@yourBodyViewerFailed": {
+    "description": "Design-silent: shown under the stage when the live 3D viewer fails; the rendered views stay."
+  },
+  "yourBodyViewerRetry": "Retry",
+  "tryOnTitle": "Try On",
+  "@tryOnTitle": {
+    "description": "Try On (Figma file A, frame 27:295): the inline header title."
+  },
+  "tryOnSave": "Save",
+  "tryOnSaved": "Look saved",
+  "@tryOnSaved": {
+    "description": "Design-silent: toast after Save succeeds."
+  },
+  "tryOnEyebrow": "{designer} · {city}",
+  "@tryOnEyebrow": {
+    "placeholders": {
+      "designer": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "tryOnPreviewTag": "Fit Preview",
+  "tryOnFitsYou": "Fits You",
+  "tryOnTightAt": "Tight at {region}",
+  "@tryOnTightAt": {
+    "placeholders": {
+      "region": {
+        "type": "String"
+      }
+    }
+  },
+  "tryOnRegionDetail": "{region} · {value}",
+  "@tryOnRegionDetail": {
+    "placeholders": {
+      "region": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "tryOnFabric": "Fabric",
+  "tryOnColour": "Colour",
+  "tryOnReadyIn": "Ready in {days} days",
+  "@tryOnReadyIn": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "tryOnOrder": "Order Made to Measure",
+  "tryOnNeedsBodyLine": "Build your 3D body first, then try looks on it.",
+  "@tryOnNeedsBodyLine": {
+    "description": "Design-silent: Try On needs a body to read the fit against."
+  },
+  "tryOnNeedsBodyCta": "Take Measurements",
+  "tryOnErrorLine": "This look could not be loaded.",
+  "@tryOnErrorLine": {
+    "description": "Design-silent: Figma file A draws no error state for Try On."
+  },
+  "tryOnErrorCta": "Try Again"
 }
