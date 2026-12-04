@@ -80,6 +80,7 @@ const proxy = async (
     request.headers.get("x-forwarded-for"),
     trustedProxyHops,
     clientAddressSecret,
+    request.headers.get("x-fah-client-ip"),
   );
   if (caller && path[0] !== "uploads")
     headers.set(CLIENT_ADDRESS_HEADER, caller);

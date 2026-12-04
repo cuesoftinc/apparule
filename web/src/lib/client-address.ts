@@ -25,6 +25,80 @@ export const callerAddress = (
   return isIP(ip) ? ip : null;
 };
 
+const ipv4ToNumber = (ip: string): number =>
+  ip.split(".").reduce((n, part) => n * 256 + Number(part), 0);
+
+const inIpv4Range = (ip: string, base: string, bits: number): boolean => {
+  const size = 2 ** (32 - bits);
+  return (
+    Math.floor(ipv4ToNumber(ip) / size) ===
+    Math.floor(ipv4ToNumber(base) / size)
+  );
+};
+
+/** Addresses no person browses from: they name an internal hop. */
+const INTERNAL_IPV4: ReadonlyArray<readonly [string, number]> = [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.168.0.0", 16],
+];
+
+/** Google's documented load balancer proxy and health check ranges. */
+const GOOGLE_FRONT_END_IPV4: ReadonlyArray<readonly [string, number]> = [
+  ["130.211.0.0", 22],
+  ["35.191.0.0", 16],
+];
+
+/**
+ * Why the address read at TRUSTED_PROXY_HOPS cannot be a person, or null when
+ * nothing says so: it is an internal or Google front-end address, or it differs
+ * from x-fah-client-ip, the address Firebase App Hosting puts on every request
+ * (undocumented, so only compared, never used). A hop count that is too low
+ * reads the proxy's own address; one that is too high reads a value the caller
+ * wrote. Only the first shows here, and only for these addresses.
+ */
+export const suspectCallerAddress = (
+  ip: string,
+  platformAddress: string | null = null,
+): string | null => {
+  const v4 = ip.toLowerCase().replace(/^::ffff:/, "");
+  if (isIP(v4) === 4) {
+    if (INTERNAL_IPV4.some(([base, bits]) => inIpv4Range(v4, base, bits)))
+      return `${ip} is an internal address`;
+    if (
+      GOOGLE_FRONT_END_IPV4.some(([base, bits]) => inIpv4Range(v4, base, bits))
+    )
+      return `${ip} is a Google front end`;
+  } else if (/^(::1?|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:)/.test(v4)) {
+    return `${ip} is an internal address`;
+  }
+  const platform = platformAddress?.trim().toLowerCase();
+  if (platform && isIP(platform) && platform !== ip.toLowerCase())
+    return `the platform says the caller is ${platform}, not ${ip}`;
+  return null;
+};
+
+const SUSPECT_LOG_GAP_MS = 60_000;
+let lastSuspectLog = 0;
+
+/** Logs a suspect address at most once a minute, so a flood cannot fill the log. */
+export const warnSuspectCallerAddress = (
+  reason: string,
+  hops: number,
+  now: number = Date.now(),
+): boolean => {
+  if (now - lastSuspectLog < SUSPECT_LOG_GAP_MS) return false;
+  lastSuspectLog = now;
+  console.error(
+    `caller address read with TRUSTED_PROXY_HOPS=${hops} looks wrong (${reason}); every caller may be counted as one source until the hop count is corrected`,
+  );
+  return true;
+};
+
 export const signClientAddress = (
   secret: string,
   ip: string,
@@ -34,15 +108,23 @@ export const signClientAddress = (
   return `${payload};${createHmac("sha256", secret).update(payload).digest("hex")}`;
 };
 
-/** The header value to send, or null when the address cannot be vouched for. */
+/**
+ * The header value to send, or null when the address cannot be vouched for. An
+ * address that looks like a hop and not a person (see suspectCallerAddress) is
+ * logged and still sent: the count is wrong, but refusing the call is worse.
+ */
 export const clientAddressHeader = (
   forwardedFor: string | null,
   hops: number,
   secret: string,
+  platformAddress: string | null = null,
 ): string | null => {
   if (!secret) return null;
   const ip = callerAddress(forwardedFor, hops);
-  return ip ? signClientAddress(secret, ip) : null;
+  if (!ip) return null;
+  const suspect = suspectCallerAddress(ip, platformAddress);
+  if (suspect) warnSuspectCallerAddress(suspect, hops);
+  return signClientAddress(secret, ip);
 };
 
 /** An address no person has (RFC 5737 documentation range), signed for the start-up check. */

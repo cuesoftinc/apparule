@@ -81,6 +81,32 @@ describe("/api/v1 proxy (system-design.md §7.1)", () => {
     }
   });
 
+  it("logs when the hop count reads the platform's address and not the caller's", async () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+    vi.stubEnv("CLIENT_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await POST(
+        new Request("http://web.local/api/v1/auth/email/code", {
+          method: "POST",
+          headers: {
+            "X-Forwarded-For": "198.51.100.9, 203.0.113.50",
+            "X-Fah-Client-Ip": "198.51.100.9",
+          },
+          body: "{}",
+        }),
+        params(["auth", "email", "code"]),
+      );
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(String(error.mock.calls[0][0])).toContain(
+        "TRUSTED_PROXY_HOPS=1 looks wrong",
+      );
+    } finally {
+      error.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("forwards no address when none is configured, and none to uploads", async () => {
     await POST(
       new Request("http://web.local/api/v1/auth/email/code", {
