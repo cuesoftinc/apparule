@@ -330,43 +330,49 @@
   color: var(--ap-accent-text);
 }
 
-/* Soft-edged scrim behind a caption: the fade is eased so no box edge reads. */
-@utility halo-mask {
-  mask-image:
-    linear-gradient(
-      to right,
-      transparent,
-      rgb(0 0 0 / 0.06) 11px,
-      rgb(0 0 0 / 0.25) 29px,
-      rgb(0 0 0 / 0.5) 36px,
-      rgb(0 0 0 / 0.75) 43px,
-      rgb(0 0 0 / 0.94) 61px,
-      #000 72px,
-      #000 calc(100% - 72px),
-      rgb(0 0 0 / 0.94) calc(100% - 61px),
-      rgb(0 0 0 / 0.75) calc(100% - 43px),
-      rgb(0 0 0 / 0.5) calc(100% - 36px),
-      rgb(0 0 0 / 0.25) calc(100% - 29px),
-      rgb(0 0 0 / 0.06) calc(100% - 11px),
-      transparent
-    ),
-    linear-gradient(
-      to bottom,
-      transparent,
-      rgb(0 0 0 / 0.06) 11px,
-      rgb(0 0 0 / 0.25) 29px,
-      rgb(0 0 0 / 0.5) 36px,
-      rgb(0 0 0 / 0.75) 43px,
-      rgb(0 0 0 / 0.94) 61px,
-      #000 72px,
-      #000 calc(100% - 72px),
-      rgb(0 0 0 / 0.94) calc(100% - 61px),
-      rgb(0 0 0 / 0.75) calc(100% - 43px),
-      rgb(0 0 0 / 0.5) calc(100% - 36px),
-      rgb(0 0 0 / 0.25) calc(100% - 29px),
-      rgb(0 0 0 / 0.06) calc(100% - 11px),
-      transparent
-    );
-  mask-composite: intersect;
-  -webkit-mask-composite: source-in;
+/* Gradient mask of a caption scrim: eased (smoothstep) over 36px from nothing
+   at its top edge to full; from lg, where the caption sits at the side, also
+   over the last 48px of its right edge, so neither edge reads as a plate. */
+@utility caption-scrim-mask {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    rgb(0 0 0 / 0.05) 5px,
+    rgb(0 0 0 / 0.16) 9px,
+    rgb(0 0 0 / 0.32) 14px,
+    rgb(0 0 0 / 0.5) 18px,
+    rgb(0 0 0 / 0.68) 23px,
+    rgb(0 0 0 / 0.84) 27px,
+    rgb(0 0 0 / 0.96) 32px,
+    #000 36px
+  );
+  @media (min-width: 1024px) {
+    mask-image:
+      linear-gradient(
+        to right,
+        #000 calc(100% - 48px),
+        rgb(0 0 0 / 0.96) calc(100% - 42px),
+        rgb(0 0 0 / 0.84) calc(100% - 36px),
+        rgb(0 0 0 / 0.68) calc(100% - 30px),
+        rgb(0 0 0 / 0.5) calc(100% - 24px),
+        rgb(0 0 0 / 0.32) calc(100% - 17px),
+        rgb(0 0 0 / 0.16) calc(100% - 12px),
+        rgb(0 0 0 / 0.05) calc(100% - 5px),
+        transparent
+      ),
+      linear-gradient(
+        to bottom,
+        transparent,
+        rgb(0 0 0 / 0.05) 5px,
+        rgb(0 0 0 / 0.16) 9px,
+        rgb(0 0 0 / 0.32) 14px,
+        rgb(0 0 0 / 0.5) 18px,
+        rgb(0 0 0 / 0.68) 23px,
+        rgb(0 0 0 / 0.84) 27px,
+        rgb(0 0 0 / 0.96) 32px,
+        #000 36px
+      );
+    mask-composite: intersect;
+    -webkit-mask-composite: source-in;
+  }
 }

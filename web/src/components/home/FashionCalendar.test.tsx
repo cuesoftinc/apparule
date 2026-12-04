@@ -25,15 +25,27 @@ import {
   walkerGrade,
 } from "@/data/fashion-events";
 import { FashionCalendar } from "./FashionCalendar";
-import { REFLECTION_MAX, feetAt } from "./walker-paint";
+import { WALKER_SOLE_Y } from "@/data/walker-feet";
+import {
+  CONTACT_FLOOR,
+  REFLECTION_MAX,
+  SHADOW_BOX,
+  SHADOW_CONTACT_BOX,
+  SHADOW_OCCLUSION_BOX,
+  feetAt,
+  plantedAt,
+  reflectionMask,
+  soleAt,
+  soleXAt,
+} from "./walker-paint";
 
 const TODAY = "2026-12-04";
+const POSTER_URL = /^url\("?\/landing\/fashion-weeks\/walker-poster\.webp"?\)$/;
 const ORDER = slideshowEvents(TODAY);
 const STAGE_PX = 1000;
 const NAV_PX = 64;
 const PUBLIC_DIR = join(process.cwd(), "public", "landing", "fashion-weeks");
 // Walker clip geometry (walker.json): 1080x1920 canvas, feet at y 1830, subject 1699 px tall.
-const FEET = 1830 / 1920;
 const SUBJECT = 1699 / 1920;
 const BASE_FEET = 88;
 const STAGE_SIZES = "max(100vw, calc((100svh - 4rem) * 16 / 9))";
@@ -68,6 +80,9 @@ function walkerX(): string {
 function walkerDy(): string {
   return stage().style.getPropertyValue("--feet-dy");
 }
+function poster(): HTMLElement {
+  return screen.getByTestId("fashion-walker-poster");
+}
 function shadowAlpha(): number {
   return Number(screen.getByTestId("fashion-shadow").style.opacity);
 }
@@ -79,15 +94,6 @@ function plain(filter: string | null): string {
 
 function classesOf(node: Element): string[] {
   return (node.getAttribute("class") ?? "").split(/\s+/);
-}
-
-// "top-[14.76%]" -> 14.76 for the given variant prefix ("" or "lg:").
-function percent(node: Element, prefix: string, property: string): number {
-  const token = classesOf(node).find((c) =>
-    new RegExp(`^${prefix}${property}-\\[[\\d.]+%\\]$`).test(c),
-  );
-  expect(token, `${prefix}${property}`).toBeDefined();
-  return parseFloat(token!.match(/\[([\d.]+)%\]/)![1]);
 }
 
 function setReducedMotion(reduced: boolean): void {
@@ -371,13 +377,11 @@ describe("FashionCalendar pinned slideshow", () => {
     );
   });
 
-  it("offers the HEVC clip to Safari first, then WebM, behind the poster, once motion is allowed", () => {
+  it("offers the HEVC clip to Safari first, then WebM, behind her poster frame, once motion is allowed", () => {
     const { container } = render(<FashionCalendar today={TODAY} />);
     const video = container.querySelector("video")!;
-    expect(video).toHaveAttribute(
-      "poster",
-      "/landing/fashion-weeks/walker-poster.webp",
-    );
+    expect(video).not.toHaveAttribute("poster");
+    expect(poster().style.backgroundImage).toMatch(POSTER_URL);
     expect(video.muted).toBe(true);
     expect(video).not.toHaveAttribute("autoplay");
     const sources = [...video.querySelectorAll("source")];
@@ -619,25 +623,68 @@ describe("FashionCalendar pinned slideshow", () => {
     expect(walkerDy()).toBe(feetDy(walkerAnchor(ORDER[0].name).feetY));
   });
 
-  it("moves her shadow with her feet through the walk cycle", () => {
+  it("moves her shadow, contact ellipse and reflection with her soles through the walk cycle", () => {
     const rig = layout({ walkerW: 600, walkerH: 1000 });
     render(<FashionCalendar today={TODAY} />);
     const shadow = screen.getByTestId("fashion-shadow");
+    const contact = screen.getByTestId("fashion-shadow-contact");
     const occlusion = screen.getByTestId("fashion-shadow-occlusion");
+    const reflection = screen.getByTestId("fashion-reflection");
     const seen = new Set<string>();
     for (const frac of [0.1, 0.3, 0.55, 0.8]) {
       rig.scrollTo(2 + frac);
       const feet = feetAt(frac);
       const shadowAt = numbers(shadow.style.transform);
       expect(shadowAt[0]).toBeCloseTo(((feet.x - 50) * 600) / 100, 1);
-      expect(shadowAt[1]).toBeCloseTo(((feet.y - 95.31) * 1000) / 100, 1);
-      expect(numbers(occlusion.style.transform)[0]).toBeCloseTo(
-        ((feet.lowX - feet.x) * 600) / 100,
+      expect(shadowAt[1]).toBeCloseTo(
+        ((soleAt(frac) - WALKER_SOLE_Y) * 1000) / 100,
         1,
+      );
+      const lowDx = ((soleXAt(frac) - feet.x) * 600) / 100;
+      expect(numbers(occlusion.style.transform)[0]).toBeCloseTo(lowDx, 1);
+      expect(numbers(contact.style.transform)[0]).toBeCloseTo(lowDx, 1);
+      expect(Number(contact.style.opacity)).toBeCloseTo(
+        CONTACT_FLOOR + (1 - CONTACT_FLOOR) * plantedAt(frac),
+        2,
+      );
+      // the mirror turns about the sole line, which is where the soles are
+      expect(reflection.style.transform).toMatch(/ scaleY\(-1\)$/);
+      expect(numbers(reflection.style.transform)[1]).toBeCloseTo(
+        2 * shadowAt[1],
+        0,
       );
       seen.add(shadow.style.transform);
     }
     expect(seen.size).toBeGreaterThan(2);
+  });
+
+  it("lays the shadow's top edge on or above the sole line in every frame, so no gap shows between a shoe and its shadow", () => {
+    const H = 1000;
+    const rig = layout({ walkerW: 600, walkerH: H });
+    render(<FashionCalendar today={TODAY} />);
+    const shadow = screen.getByTestId("fashion-shadow");
+    const px = (percent: number) => (percent * H) / 100;
+    for (let k = 0; k < 40; k++) {
+      const frac = (k + 0.5) / 40;
+      rig.scrollTo(3 + frac);
+      // her soles in box px this frame, and the shadow's centre line with its follow offset
+      const sole = px(soleAt(frac));
+      const centre =
+        px(parseFloat(shadow.style.top)) + numbers(shadow.style.transform)[1];
+      expect(centre, `frame ${k}`).toBeCloseTo(sole, 1);
+      const softTop = centre - px(parseFloat(shadow.style.height)) / 2;
+      const contactTop =
+        centre -
+        (px(parseFloat(shadow.style.height)) * SHADOW_CONTACT_BOX.h) / 100 / 2;
+      expect(softTop, `soft ${k}`).toBeLessThanOrEqual(sole);
+      expect(contactTop, `contact ${k}`).toBeLessThanOrEqual(sole);
+      // tight: the contact ellipse reaches no more than 1.5% of her height above the sole
+      expect(sole - contactTop, `tight ${k}`).toBeLessThan(px(1.5));
+      // and it shows below the shoe, so it reads as a shadow
+      expect(
+        centre + (px(SHADOW_BOX.h) * SHADOW_CONTACT_BOX.h) / 200,
+      ).toBeGreaterThan(sole + 3);
+    }
   });
 
   it("paints the lit canvas over the clip once a frame has the figure, and mirrors it only where the runway is glossy", () => {
@@ -691,6 +738,61 @@ describe("FashionCalendar pinned slideshow", () => {
     );
   });
 
+  it("stands her poster frame down once the canvas draws her or the clip has a frame", () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      (() => fakeContext(true)) as never,
+    );
+    const rig = layout();
+    const { container } = render(<FashionCalendar today={TODAY} />);
+    const video = container.querySelector("video")!;
+    expect(poster().style.opacity).toBe("");
+    // the clip's first frame arrives before any canvas draw
+    act(() => {
+      video.dispatchEvent(new Event("loadeddata"));
+    });
+    expect(poster().style.opacity).toBe("0");
+    poster().style.opacity = "";
+    Object.defineProperty(video, "readyState", { value: 4 });
+    rig.scrollTo(2);
+    expect(poster().style.opacity).toBe("0");
+  });
+
+  it("keeps her poster frame on the grade of the active event, as the clip has", () => {
+    const rig = layout();
+    const { container } = render(<FashionCalendar today={TODAY} />);
+    rig.scrollTo(5.75);
+    expect(poster().style.filter).toBe(
+      container.querySelector("video")!.style.filter,
+    );
+    expect(poster().style.filter).not.toBe("");
+  });
+
+  it("shows one caption at a time, with at most a tenth of every scroll step empty", () => {
+    const rig = layout();
+    render(<FashionCalendar today={TODAY} />);
+    const opacity = () => captions().map((node) => Number(node.style.opacity));
+    for (const slide of [0, 7, 24]) {
+      let empty = 0;
+      const steps = 200;
+      for (let k = 0; k < steps; k++) {
+        rig.scrollTo(slide + k / steps);
+        const shown = opacity().filter((value) => value > 0);
+        expect(shown.length, `${slide} + ${k}/${steps}`).toBeLessThanOrEqual(1);
+        if (shown.length === 0) empty += 1;
+      }
+      expect(empty / steps, `slide ${slide}`).toBeLessThanOrEqual(0.1);
+    }
+    // a caption is whole at its slide and while the picture cross-fade has not started
+    rig.scrollTo(7);
+    expect(opacity()[7]).toBe(1);
+    rig.scrollTo(7.3);
+    expect(opacity()[7]).toBe(1);
+    rig.scrollTo(7.5);
+    expect(opacity().every((value) => value === 0)).toBe(true);
+    rig.scrollTo(7.7);
+    expect(opacity()[8]).toBe(1);
+  });
+
   it("falls back to the plain video where canvas is unavailable", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     const rig = layout();
@@ -722,13 +824,24 @@ describe("FashionCalendar layout spec", () => {
     expect(walkerDy()).toBe(
       (walkerAnchor(ORDER[0].name).feetY - BASE_FEET).toFixed(2),
     );
-    const phoneTop = percent(box, "", "top");
-    const phoneHeight = percent(box, "", "h");
-    expect(phoneTop + FEET * phoneHeight).toBeCloseTo(BASE_FEET, 0);
+    // top = 88% - height x sole / 100, the soles land on the 88% line
+    expect(classes).toContain(
+      "top-[calc(88%_-_var(--walker-h)_*_var(--sole)_/_100)]",
+    );
+    expect(classes).toContain("h-(--walker-h)");
+    expect(box.style.getPropertyValue("--sole")).toBe(String(WALKER_SOLE_Y));
+    expect(WALKER_SOLE_Y).toBeGreaterThan(94);
+    expect(WALKER_SOLE_Y).toBeLessThan(97);
+    const heights = classes
+      .filter((c) => /^(lg:)?\[--walker-h:[\d.]+%\]$/.test(c))
+      .map((c) => ({
+        lg: c.startsWith("lg:"),
+        h: parseFloat(c.split(":").at(-1)!.replace("]", "")),
+      }));
+    expect(heights).toHaveLength(2);
+    const phoneHeight = heights.find((x) => !x.lg)!.h;
+    const deskHeight = heights.find((x) => x.lg)!.h;
     expect(SUBJECT * phoneHeight).toBeCloseTo(60, 0);
-    const deskTop = percent(box, "lg:", "top");
-    const deskHeight = percent(box, "lg:", "h");
-    expect(deskTop + FEET * deskHeight).toBeCloseTo(BASE_FEET, 0);
     expect(SUBJECT * deskHeight).toBeCloseTo(68, 0);
     expect(box.closest('[data-testid="fashion-stage"]')).not.toBeNull();
   });
@@ -753,18 +866,24 @@ describe("FashionCalendar layout spec", () => {
     });
   });
 
-  it("puts a soft shadow, a contact ellipse and an occlusion ellipse on the feet line, in a dark warm tint scaled from the floor", () => {
+  it("puts a soft shadow, a contact ellipse and an occlusion ellipse on the sole line, in a dark warm tint scaled from the floor", () => {
     render(<FashionCalendar today={TODAY} />);
     const box = screen.getByTestId("fashion-walker");
     const shadow = screen.getByTestId("fashion-shadow");
-    expect(shadow.parentElement).toBe(box);
-    expect(classesOf(shadow)).toContain("-translate-y-1/2");
-    expect(percent(shadow, "", "top")).toBeCloseTo(FEET * 100, 1);
-    expect(percent(shadow, "", "w")).toBeGreaterThan(30);
-    expect(percent(shadow, "", "h")).toBeLessThan(8);
     const soft = screen.getByTestId("fashion-shadow-soft");
     const contact = screen.getByTestId("fashion-shadow-contact");
     const occlusion = screen.getByTestId("fashion-shadow-occlusion");
+    expect(shadow.parentElement).toBe(box);
+    expect(classesOf(shadow)).toContain("-translate-y-1/2");
+    expect(shadow.style.top).toBe(`${WALKER_SOLE_Y}%`);
+    expect(shadow.style.width).toBe(`${SHADOW_BOX.w}%`);
+    expect(shadow.style.height).toBe(`${SHADOW_BOX.h}%`);
+    expect(SHADOW_BOX.w).toBeGreaterThan(30);
+    expect(SHADOW_BOX.h).toBeLessThan(8);
+    expect(contact.style.width).toBe(`${SHADOW_CONTACT_BOX.w}%`);
+    expect(contact.style.height).toBe(`${SHADOW_CONTACT_BOX.h}%`);
+    expect(occlusion.style.width).toBe(`${SHADOW_OCCLUSION_BOX.w}%`);
+    expect(occlusion.style.height).toBe(`${SHADOW_OCCLUSION_BOX.h}%`);
     for (const layer of [soft, contact, occlusion]) {
       expect(layer.parentElement).toBe(shadow);
       expect(classesOf(layer).join(" ")).toMatch(/rgb\(\d+_\d+_\d+\/[\d.]+\)/);
@@ -781,25 +900,25 @@ describe("FashionCalendar layout spec", () => {
     expect(shadowAlpha()).toBeGreaterThanOrEqual(0.34);
   });
 
-  it("mirrors the walker about the feet line behind a fade, transform-driven and hidden until a glossy event", () => {
+  it("mirrors the walker about the sole line behind a fade, transform-driven and hidden until a glossy event", () => {
     render(<FashionCalendar today={TODAY} />);
     const reflection = screen.getByTestId("fashion-reflection");
     expect(reflection.tagName).toBe("CANVAS");
     expect(reflection.parentElement).toBe(screen.getByTestId("fashion-walker"));
-    expect(classesOf(reflection)).toEqual(
-      expect.arrayContaining([
-        "scale-y-[-1]",
-        "origin-[50%_95.31%]",
-        "opacity-0",
-      ]),
-    );
-    expect(classesOf(reflection).join(" ")).toContain(
-      "mask-image:linear-gradient",
-    );
+    expect(classesOf(reflection)).toContain("opacity-0");
+    expect(reflection.style.transformOrigin).toBe(`50% ${WALKER_SOLE_Y}%`);
+    expect(reflection.style.transform).toBe("scaleY(-1)");
     expect(reflection).toHaveAttribute("aria-hidden", "true");
     expect(reflection).toHaveAttribute("width", "1080");
     expect(reflection).toHaveAttribute("height", "1920");
     expect(reflection.style.opacity).toBe("");
+    // jsdom drops mask-image from a style object, so read it off the server HTML
+    expect(renderToString(<FashionCalendar today={TODAY} />)).toContain(
+      `mask-image:${reflectionMask()}`,
+    );
+    expect(reflectionMask()).toMatch(
+      /^linear-gradient\(to bottom, transparent 62%/,
+    );
   });
 
   it("grades the walker per event with one filter list", () => {
@@ -854,16 +973,27 @@ describe("FashionCalendar layout spec", () => {
     }
   });
 
-  it("lays a soft scrim halo behind each stage caption and filled pills behind the counter and the label", () => {
+  it("lays a gradient scrim on each stage caption's own block, behind its text, and filled pills behind the counter and the label", () => {
     render(<FashionCalendar today={TODAY} />);
+    expect(captions()).toHaveLength(26);
     for (const caption of captions()) {
-      expect(classesOf(caption)).toEqual(
+      const scrim = within(caption).getByTestId("fashion-scrim");
+      expect(scrim.parentElement).toBe(caption);
+      expect(scrim).toHaveAttribute("aria-hidden", "true");
+      expect(classesOf(scrim)).toEqual(
         expect.arrayContaining([
-          "before:bg-scrim/70",
-          "before:halo-mask",
-          "before:-z-10",
+          "bg-scrim/75",
+          "caption-scrim-mask",
+          "-z-10",
+          "-top-5",
+          "-left-5",
+          "lg:-left-12",
+          "lg:-right-12",
+          "pointer-events-none",
         ]),
       );
+      expect(classesOf(scrim).join(" ")).not.toMatch(/-(inset|top)-(10|20)\b/);
+      expect(classesOf(caption).join(" ")).not.toContain("before:");
     }
     expect(
       classesOf(within(captions()[0]).getByTestId("fashion-dateline")),
@@ -892,6 +1022,9 @@ describe("FashionCalendar layout spec", () => {
           "overflow-x-clip",
         ]),
       );
+      if (track().contains(line)) {
+        expect(classesOf(line)).toContain("max-[743px]:pr-11");
+      }
       const [location, date] = [...line.children];
       expect(location.textContent).not.toContain("·");
       expect(date.textContent).not.toContain("·");
@@ -1147,6 +1280,15 @@ describe("FashionCalendar server render", () => {
     expect(video.querySelectorAll("source")).toHaveLength(0);
     expect(video.getAttribute("poster")).toBeNull();
     expect(video.getAttribute("preload")).toBe("none");
+    // her poster frame is in the server HTML for everyone, inside the stage the media query hides
+    const posterLayer = container.querySelector<HTMLElement>(
+      '[data-testid="fashion-walker-poster"]',
+    )!;
+    expect(posterLayer.style.backgroundImage).toMatch(POSTER_URL);
+    expect(posterLayer.closest(".motion-reduce\\:hidden")).toBe(
+      container.querySelector('[data-testid="fashion-track"]'),
+    );
+    expect(view).toContain("walker-poster.webp");
     expect(container.querySelectorAll("li")).toHaveLength(52);
     expect(
       container.querySelector<HTMLElement>('[data-testid="fashion-stage"]')!
@@ -1172,7 +1314,12 @@ describe("FashionCalendar server render", () => {
     });
     const video = container.querySelector("video")!;
     expect(video.querySelectorAll("source")).toHaveLength(2);
-    expect(video.getAttribute("poster")).toContain("walker-poster.webp");
+    expect(video.getAttribute("poster")).toBeNull();
+    expect(
+      container.querySelector<HTMLElement>(
+        '[data-testid="fashion-walker-poster"]',
+      )!.style.opacity,
+    ).toBe("");
     expect(video.preload).toBe("auto");
     expect(loadSpy).toHaveBeenCalledTimes(1);
     expect(

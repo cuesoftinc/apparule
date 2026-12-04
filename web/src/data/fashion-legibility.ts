@@ -1,8 +1,8 @@
 // White text on the slideshow's pictures: the overlay strengths the stage uses and the contrast they give on the brightest background.
 import type { Rgb } from "./fashion-events";
 
-/** Strength (percent) of the scrim halo behind each stage caption and of the filled pills behind the counter and the Illustration label. */
-export const CAPTION_HALO_PERCENT = 70;
+/** Strength (percent) of the scrim gradient behind each stage caption and of the filled pills behind the counter and the Illustration label. */
+export const CAPTION_SCRIM_PERCENT = 75;
 export const META_PILL_PERCENT = 65;
 /** Sub-line (location and dates) white at 88%, the Figma value; the name is white at 100%. */
 export const SUBLINE_WHITE_ALPHA = 0.88;

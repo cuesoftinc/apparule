@@ -32,13 +32,22 @@ import {
   walkerLook,
   type FashionEvent,
 } from "@/data/fashion-events";
+import { WALKER_SOLE_Y } from "@/data/walker-feet";
 import {
+  CONTACT_FLOOR,
   REFLECTION_MAX,
+  SHADOW_BOX,
+  SHADOW_CONTACT_BOX,
+  SHADOW_OCCLUSION_BOX,
   WALKER_H,
   WALKER_W,
   createSurface,
   feetAt,
   paintWalker,
+  plantedAt,
+  reflectionMask,
+  soleAt,
+  soleXAt,
   type WalkerSurface,
 } from "./walker-paint";
 
@@ -56,8 +65,10 @@ const PICTURE_WINDOW = 2;
 const STAGE_HEIGHT = "calc(100svh - 4rem)";
 const NAV_FALLBACK_PX = 64;
 const LG_PX = 1024;
-const TEXT_START = 0.38;
-const TEXT_SPAN = 0.14;
+// A caption is fully shown within 0.34 of a slide of its own and gone from
+// 0.46, so the next one takes over after an 8% gap and two are never up together.
+const TEXT_START = 0.46;
+const TEXT_SPAN = 0.12;
 // The picture drifts from 4% to 9% larger while it is on stage; across a
 // cross-fade the outgoing one pushes up to 3% further and the incoming one
 // settles from 3% smaller.
@@ -67,11 +78,9 @@ const DRIFT_HALF = 0.6;
 const PUSH = 0.03;
 // Pictures are 16:9; the walker's x and feet are percents of the picture.
 const PICTURE_RATIO = 16 / 9;
-// The walker box is laid out with her feet on this line of the stage; each
+// The walker box is laid out with her soles on this line of the stage; each
 // event's feet line moves her by transform from there.
 const BASE_FEET = 88;
-// The clip's feet anchor, percent of its height; the shadow is laid out on it.
-const FEET_LINE = 95.31;
 // Room kept between her shoes and the caption's top on phones and tablets.
 const CAPTION_CLEARANCE_PX = 24;
 // Sizes of a picture: the stage is cover-cropped 16:9, so when it is narrower
@@ -83,44 +92,62 @@ const GALLERY_SIZES =
 // Layout spec: from lg the caption sits bottom left and the counter and the
 // pill bottom right; on phones and tablets the counter sits top left, the pill
 // top right and the caption at the bottom. Each caption carries its own soft
-// scrim halo and the counter and the pill sit on filled pills, so white text
-// holds 4.5 to 1 on the brightest picture (data/fashion-legibility.ts).
+// scrim gradient and the counter and the pill sit on filled pills, so white
+// text holds 4.5 to 1 on the brightest picture (data/fashion-legibility.ts).
+// On phones the date line keeps 44 px clear of the stage's bottom right corner
+// (the 36 px Next dev badge sits there on `next dev`, plus 8 px), so it wraps
+// rather than run under it.
 const CAPTION_BOX =
-  "isolate absolute inset-x-5 bottom-5 z-30 flex flex-col gap-1.5 text-white before:absolute before:-inset-x-20 before:-inset-y-20 before:-z-10 before:bg-scrim/70 before:halo-mask min-[744px]:max-w-[520px] min-[744px]:gap-2 lg:inset-x-auto lg:bottom-10 lg:left-12 lg:max-w-[min(600px,44vw)]";
+  "isolate absolute inset-x-5 bottom-5 z-30 flex flex-col gap-1.5 text-white min-[744px]:gap-2 lg:inset-x-auto lg:bottom-10 lg:left-12 lg:max-w-[min(600px,44vw)]";
+// The scrim is a gradient on the caption's own block: it starts 20 px above
+// the name, which keeps it under the 24 px her shoes stand clear of it, runs
+// down to the stage's floor edge and bleeds off the stage's left edge; below
+// lg it spans the stage's width (the caption's width), and from lg, where the
+// caption sits at the side, it fades out 48 px past the caption's right edge.
+const CAPTION_SCRIM =
+  "pointer-events-none absolute -bottom-10 -left-5 -right-5 -top-5 -z-10 bg-scrim/75 caption-scrim-mask lg:-left-12 lg:-right-12";
 const META_ROW =
   "absolute inset-x-5 top-5 z-30 flex items-center justify-between text-micro text-white lg:inset-x-auto lg:bottom-10 lg:right-12 lg:top-auto lg:justify-end lg:gap-4";
 const METER_PILL =
   "flex items-center gap-3 rounded-pill bg-scrim/65 px-3 py-1.5";
 const LABEL_PILL = "rounded-pill bg-scrim/65 px-2.5 py-1";
 // Walker box is 9:16, centred on the runway axis of the active picture. The
-// subject spans 88.5% of the clip and her feet sit at 95.3% of it, so the box
-// top and height put her feet at 88% of the stage and her height at 60% on
-// phones and tablets and 68% from lg; the stage's --walker-x (percent of its
-// width) and --feet-dy (percent of its height) move her by transform.
+// subject spans 88.5% of the clip and her soles sit at --sole (percent of the
+// clip, from data/walker-feet.ts), so the box top and --walker-h put her soles
+// at 88% of the stage and her height at 60% on phones and tablets and 68% from
+// lg; the stage's --walker-x (percent of its width) and --feet-dy (percent of
+// its height) move her by transform.
 const WALKER_BOX =
-  "pointer-events-none absolute left-0 top-[23.37%] z-20 aspect-[9/16] h-[67.81%] will-change-transform lg:top-[14.76%] lg:h-[76.84%]";
+  "pointer-events-none absolute left-0 top-[calc(88%_-_var(--walker-h)_*_var(--sole)_/_100)] z-20 aspect-[9/16] h-(--walker-h) [--walker-h:67.81%] will-change-transform lg:[--walker-h:76.84%]";
 const WALKER_MOVE =
   "translate3d(calc(var(--walker-x) * 1cqw - 50%), calc(var(--feet-dy) * 1cqh), 0)";
 const STAGE_BOX =
   "sticky top-16 isolate overflow-hidden bg-black [container-type:size]";
 // The picture scales about her feet, so the floor under them never slides.
 const PICTURE_BOX = "absolute inset-0 z-0 will-change-[opacity,transform]";
-// Ground shadow on the feet line inside the walker box: a wide soft ellipse,
-// a tight contact ellipse and an ambient-occlusion ellipse that multiplies the
-// floor right under the shoes, in a dark warm tint; the box opacity is scaled
-// from the floor's luminance.
+// Ground shadow centred on the sole line inside the walker box (sizes in
+// walker-paint.ts): a wide soft ellipse, a tight contact ellipse that touches
+// the soles and an ambient-occlusion ellipse that multiplies the floor right
+// under the shoes, in a dark warm tint; the box opacity is scaled from the
+// floor's luminance and the contact ellipse is firmest under the planted foot.
 const GROUND_SHADOW =
-  "pointer-events-none absolute left-1/2 top-[95.31%] h-[4.6%] w-[36%] -translate-x-1/2 -translate-y-1/2";
+  "pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-1/2";
 const SHADOW_SOFT =
   "absolute inset-0 rounded-[50%] bg-[radial-gradient(closest-side,rgb(14_8_4/0.8),transparent)] blur-[8px]";
 const SHADOW_CONTACT =
-  "absolute left-1/2 top-1/2 h-[36%] w-[48%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgb(14_8_4/1),transparent)] blur-[2px]";
+  "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgb(14_8_4/1),transparent)] blur-[2px]";
 const SHADOW_OCCLUSION =
-  "absolute left-1/2 top-1/2 h-[22%] w-[30%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgb(6_3_2/1),transparent)] mix-blend-multiply blur-[1px]";
-// Reflection: the clip's canvas flipped about the feet line, fading from the
-// knees down so only a faint mirror of the legs shows on a glossy floor.
+  "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgb(6_3_2/1),transparent)] mix-blend-multiply blur-[1px]";
+// Reflection: the clip's canvas mirrored about the sole line (the mirror
+// follows her soles frame by frame), fading from the knees down so only a
+// faint mirror of the legs shows on a glossy floor.
 const REFLECTION_CANVAS =
-  "pointer-events-none absolute inset-0 size-full origin-[50%_95.31%] scale-y-[-1] opacity-0 transition-[filter] duration-700 ease-out [mask-image:linear-gradient(to_bottom,transparent_62%,rgb(0_0_0/0.9)_95.3%,transparent_95.6%)]";
+  "pointer-events-none absolute inset-0 size-full opacity-0 transition-[filter] duration-700 ease-out";
+// Her poster frame sits behind the clip from the first paint, so she is on the
+// runway before the clip loads. It is a CSS background inside the stage, which
+// the reduced-motion media query hides, so Reduce Motion never fetches it.
+const POSTER_LAYER =
+  "pointer-events-none absolute inset-0 bg-contain bg-center bg-no-repeat transition-[filter] duration-700 ease-out";
 
 // Reduce Motion gallery (Figma Gallery Desktop and Phone, Light and Dark):
 // cards are 960x540 from lg and 300x460 on phones; the counter with its
@@ -230,11 +257,18 @@ function Caption({
       data-testid="fashion-caption"
       className={`${card ? CARD_CAPTION : CAPTION_BOX}${shown ? "" : " opacity-0"}`}
     >
+      {card ? null : (
+        <div
+          aria-hidden="true"
+          data-testid="fashion-scrim"
+          className={CAPTION_SCRIM}
+        />
+      )}
       <h3
         className={`${grotesk.className} font-bold ${
           card
             ? "text-[26px]/8 lg:text-[36px]/[42px]"
-            : "text-[26px]/8 min-[744px]:text-[36px]/[42px]"
+            : "text-[26px]/8 min-[744px]:max-w-[520px] min-[744px]:text-[36px]/[42px] lg:max-w-none"
         }`}
       >
         {event.name}
@@ -244,7 +278,7 @@ function Caption({
         className={`flex flex-wrap items-baseline gap-x-5 overflow-x-clip ${
           card
             ? "text-[14px]/[21px] text-white/90 lg:text-[18px]/7"
-            : "text-[14px]/[21px] text-white/[.88] min-[744px]:text-[18px]/7"
+            : "text-[14px]/[21px] text-white/[.88] max-[743px]:pr-11 min-[744px]:max-w-[520px] min-[744px]:text-[18px]/7 lg:max-w-none"
         }`}
       >
         <span>{eventLocation(event)}</span>
@@ -388,6 +422,8 @@ function Pinned({
   const walkerRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
   const occlusionRef = useRef<HTMLDivElement>(null);
+  const contactRef = useRef<HTMLDivElement>(null);
+  const posterRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const grade = walkerGrade(events[active]?.name ?? "");
@@ -454,6 +490,7 @@ function Pinned({
         canvasLive = true;
         canvas.style.opacity = "1";
         video.style.opacity = "0";
+        if (posterRef.current) posterRef.current.style.opacity = "0";
       }
       if (reflectionRef.current) {
         reflectionRef.current.style.opacity = String(
@@ -510,17 +547,29 @@ function Pinned({
       const pose = blendAnchors(t, poses);
       stage.style.setProperty("--walker-x", pose.x.toFixed(2));
       stage.style.setProperty("--feet-dy", (pose.feetY - BASE_FEET).toFixed(2));
+      const frac = t % 1;
+      const feet = feetAt(frac);
+      // Every ground layer rides her soles: dy is how far the sole line is from
+      // its mean, in px of the walker box, and the contact ellipse sits under the lowest sole.
+      const dy = ((soleAt(frac) - WALKER_SOLE_Y) * boxH) / 100;
+      const lowDx = (((soleXAt(frac) - feet.x) * boxW) / 100).toFixed(1);
       if (shadowRef.current) {
         shadowRef.current.style.opacity = String(shadowOpacity(pose.floorLuma));
-        // The shadow follows her feet through the walk cycle: the soft
-        // ellipse sits under both feet and the occlusion under the lowest.
-        const feet = feetAt(t % 1);
         const dx = ((feet.x - 50) * boxW) / 100;
-        const dy = ((feet.y - FEET_LINE) * boxH) / 100;
         shadowRef.current.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
         if (occlusionRef.current) {
-          occlusionRef.current.style.transform = `translate3d(${(((feet.lowX - feet.x) * boxW) / 100).toFixed(1)}px, 0, 0)`;
+          occlusionRef.current.style.transform = `translate3d(${lowDx}px, 0, 0)`;
         }
+        if (contactRef.current) {
+          contactRef.current.style.transform = `translate3d(${lowDx}px, 0, 0)`;
+          contactRef.current.style.opacity = (
+            CONTACT_FLOOR +
+            (1 - CONTACT_FLOOR) * plantedAt(frac)
+          ).toFixed(3);
+        }
+      }
+      if (reflectionRef.current) {
+        reflectionRef.current.style.transform = `translate3d(0, ${(2 * dy).toFixed(1)}px, 0) scaleY(-1)`;
       }
 
       if (video && Number.isFinite(video.duration)) {
@@ -539,6 +588,10 @@ function Pinned({
       }
     };
 
+    // The clip has a decoded frame to show: the poster stands down.
+    const hidePoster = () => {
+      if (posterRef.current) posterRef.current.style.opacity = "0";
+    };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(apply);
     };
@@ -576,6 +629,7 @@ function Pinned({
     window.addEventListener("resize", measure);
     video?.addEventListener("loadedmetadata", schedule);
     video?.addEventListener("loadeddata", schedule);
+    video?.addEventListener("loadeddata", hidePoster);
     video?.addEventListener("seeked", seek);
     video?.addEventListener("seeked", paint);
     void document.fonts?.ready.then(measure);
@@ -585,6 +639,7 @@ function Pinned({
       window.removeEventListener("resize", measure);
       video?.removeEventListener("loadedmetadata", schedule);
       video?.removeEventListener("loadeddata", schedule);
+      video?.removeEventListener("loadeddata", hidePoster);
       video?.removeEventListener("seeked", seek);
       video?.removeEventListener("seeked", paint);
     };
@@ -647,24 +702,53 @@ function Pinned({
         <div
           ref={walkerRef}
           data-testid="fashion-walker"
-          style={{ transform: WALKER_MOVE }}
+          style={
+            {
+              transform: WALKER_MOVE,
+              "--sole": WALKER_SOLE_Y,
+            } as CSSProperties
+          }
           className={WALKER_BOX}
         >
+          <div
+            ref={posterRef}
+            aria-hidden="true"
+            data-testid="fashion-walker-poster"
+            style={{
+              filter: grade,
+              backgroundImage: `url(${ASSET_DIR}/walker-poster.webp)`,
+            }}
+            className={POSTER_LAYER}
+          />
           <div
             ref={shadowRef}
             aria-hidden="true"
             data-testid="fashion-shadow"
-            style={{ opacity: shadowOpacity(first.floorLuma) }}
+            style={{
+              opacity: shadowOpacity(first.floorLuma),
+              top: `${WALKER_SOLE_Y}%`,
+              width: `${SHADOW_BOX.w}%`,
+              height: `${SHADOW_BOX.h}%`,
+            }}
             className={GROUND_SHADOW}
           >
             <div data-testid="fashion-shadow-soft" className={SHADOW_SOFT} />
             <div
+              ref={contactRef}
               data-testid="fashion-shadow-contact"
+              style={{
+                width: `${SHADOW_CONTACT_BOX.w}%`,
+                height: `${SHADOW_CONTACT_BOX.h}%`,
+              }}
               className={SHADOW_CONTACT}
             />
             <div
               ref={occlusionRef}
               data-testid="fashion-shadow-occlusion"
+              style={{
+                width: `${SHADOW_OCCLUSION_BOX.w}%`,
+                height: `${SHADOW_OCCLUSION_BOX.h}%`,
+              }}
               className={SHADOW_OCCLUSION}
             />
           </div>
@@ -674,7 +758,13 @@ function Pinned({
             data-testid="fashion-reflection"
             width={WALKER_W}
             height={WALKER_H}
-            style={{ filter: grade }}
+            style={{
+              filter: grade,
+              transformOrigin: `50% ${WALKER_SOLE_Y}%`,
+              transform: "scaleY(-1)",
+              maskImage: reflectionMask(),
+              WebkitMaskImage: reflectionMask(),
+            }}
             className={REFLECTION_CANVAS}
           />
           <video
@@ -686,7 +776,6 @@ function Pinned({
             preload="none"
             disablePictureInPicture
             disableRemotePlayback
-            poster={motion ? `${ASSET_DIR}/walker-poster.webp` : undefined}
             data-grade={grade}
             style={{ filter: grade }}
             className="relative size-full object-contain transition-[filter] duration-700 ease-out"

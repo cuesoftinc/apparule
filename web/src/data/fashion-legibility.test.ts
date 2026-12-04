@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  CAPTION_HALO_PERCENT,
+  CAPTION_SCRIM_PERCENT,
   META_PILL_PERCENT,
   SCRIM_DARK,
   SCRIM_LIGHT,
@@ -38,15 +38,15 @@ describe("white text on the brightest picture", () => {
   it.each([
     ["Light", SCRIM_LIGHT],
     ["Dark", SCRIM_DARK],
-  ])("holds 4.5 to 1 in %s under the caption halo", (_theme, scrim) => {
+  ])("holds 4.5 to 1 in %s under the caption scrim", (_theme, scrim) => {
     expect(
-      whiteTextContrast(WHITE, scrim, CAPTION_HALO_PERCENT / 100, 1),
+      whiteTextContrast(WHITE, scrim, CAPTION_SCRIM_PERCENT / 100, 1),
     ).toBeGreaterThanOrEqual(4.5);
     expect(
       whiteTextContrast(
         WHITE,
         scrim,
-        CAPTION_HALO_PERCENT / 100,
+        CAPTION_SCRIM_PERCENT / 100,
         SUBLINE_WHITE_ALPHA,
       ),
     ).toBeGreaterThanOrEqual(4.5);
@@ -73,13 +73,15 @@ describe("white text on the brightest picture", () => {
 });
 
 describe("overlay strengths in the component", () => {
-  it("uses the same halo, pill and sub-line strengths the contrast is proved for", () => {
-    expect(SOURCE).toContain(`before:bg-scrim/${CAPTION_HALO_PERCENT} `);
+  it("uses the same scrim, pill and sub-line strengths the contrast is proved for", () => {
+    expect(SOURCE).toContain(
+      ` bg-scrim/${CAPTION_SCRIM_PERCENT} caption-scrim-mask `,
+    );
     expect(
       SOURCE.match(new RegExp(`bg-scrim/${META_PILL_PERCENT} px`, "g")),
     ).toHaveLength(2);
     expect(SOURCE).toContain(
-      `text-white/[.${String(SUBLINE_WHITE_ALPHA).slice(2)}] min-[744px]`,
+      `text-white/[.${String(SUBLINE_WHITE_ALPHA).slice(2)}] max-[743px]:pr-11 min-[744px]`,
     );
   });
 });
@@ -92,13 +94,54 @@ describe("overlay tokens", () => {
     expect(GLOBALS).toContain("--color-ground: var(--ap-ground)");
   });
 
-  it("ships the soft-edged mask the caption halo uses, faded on both axes", () => {
-    const utility = /@utility halo-mask \{([^}]*)\}/.exec(GLOBALS);
+  it("ships a caption scrim mask eased over 36px, on the top edge always and the right edge from lg", () => {
+    const utility = /@utility caption-scrim-mask \{([\s\S]*)\n\}/.exec(GLOBALS);
     expect(utility).not.toBeNull();
     const body = utility![1];
+    expect(body).toContain("@media (min-width: 1024px)");
     expect(body).toContain("mask-composite: intersect");
     expect(body).toContain("to right");
-    expect(body).toContain("to bottom");
-    expect(SOURCE).toContain("before:halo-mask");
+    expect(body.match(/to bottom/g)).toHaveLength(2);
+    expect(SOURCE).toContain("caption-scrim-mask");
+    expect(SOURCE).not.toContain("halo");
+    expect(GLOBALS).not.toContain("halo-mask");
   });
+
+  // The vertical mask outside the media query: stops in px from the scrim's top edge.
+  const PHONE_MASK = /@utility caption-scrim-mask \{([\s\S]*?)@media/.exec(
+    GLOBALS,
+  )![1];
+  const STOPS = [
+    ...PHONE_MASK.matchAll(/rgb\(0 0 0 \/ ([\d.]+)\) (\d+)px/g),
+  ].map((m) => [Number(m[2]), Number(m[1])] as const);
+
+  it("starts the scrim 20px above the caption, inside the 24px her shoes stand clear, and reaches full strength 16px in", () => {
+    expect(SOURCE).toContain("-top-5 ");
+    expect(STOPS.length).toBeGreaterThan(6);
+    expect(STOPS[0]).toEqual([5, 0.05]);
+    for (let i = 1; i < STOPS.length; i++) {
+      expect(STOPS[i][0]).toBeGreaterThan(STOPS[i - 1][0]);
+      expect(STOPS[i][1]).toBeGreaterThan(STOPS[i - 1][1]);
+    }
+    expect(STOPS.at(-1)![0]).toBe(32);
+    expect(PHONE_MASK).toContain("#000 36px");
+  });
+
+  it.each([
+    ["Light", SCRIM_LIGHT],
+    ["Dark", SCRIM_DARK],
+  ])(
+    "holds 4.5 to 1 in %s at the name's cap line, 27px into the scrim, even over pure white",
+    (_theme, scrim) => {
+      const alpha = STOPS.find(([px]) => px === 27)![1];
+      expect(
+        whiteTextContrast(
+          WHITE,
+          scrim,
+          (alpha * CAPTION_SCRIM_PERCENT) / 100,
+          1,
+        ),
+      ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 });
