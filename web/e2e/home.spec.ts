@@ -11,9 +11,28 @@ import {
 } from "../src/data/fashion-events";
 
 test.describe("Marketing site — home page", () => {
-  test("fashion weeks slideshow pins, scrolls through every event and carries dates only", async ({
+  test("fashion weeks slideshow pins, scrolls through every event without a layout shift and carries dates only", async ({
     page,
   }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __cls: number };
+      w.__cls = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          const shift = entry as PerformanceEntry & {
+            value: number;
+            hadRecentInput: boolean;
+          };
+          if (!shift.hadRecentInput) w.__cls += shift.value;
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    const clipRequests: string[] = [];
+    page.on("request", (request) => {
+      if (/walker\.(webm|mov)/.test(request.url())) {
+        clipRequests.push(request.url());
+      }
+    });
     // The server renders the order from the request date.
     const order = slideshowEvents(todayIso());
     await page.goto("/");
@@ -21,13 +40,18 @@ test.describe("Marketing site — home page", () => {
     await section.scrollIntoViewIfNeeded();
     const stage = section.getByTestId("fashion-stage");
     await expect(stage).toBeVisible();
-    await expect(section.getByTestId("fashion-slide")).toHaveCount(
-      FASHION_EVENTS.length,
-    );
+    await expect(section.getByTestId("fashion-gallery-frame")).toBeHidden();
+    await expect(
+      section.getByTestId("fashion-track").getByTestId("fashion-slide"),
+    ).toHaveCount(FASHION_EVENTS.length);
     await expect(section.getByTestId("fashion-progress")).toHaveText(
       `01 / ${FASHION_EVENTS.length}`,
     );
     await expect(section.getByRole("link")).toHaveCount(0);
+    await expect
+      .poll(() => section.locator("video source").count())
+      .toBeGreaterThan(0);
+    expect(clipRequests.length).toBeGreaterThan(0);
     await page.evaluate(() => {
       const track = document.querySelector<HTMLElement>(
         '[data-testid="fashion-track"]',
@@ -41,8 +65,26 @@ test.describe("Marketing site — home page", () => {
       `04 / ${FASHION_EVENTS.length}`,
     );
     await expect(
-      section.getByRole("heading", { level: 3, name: order[3].name }),
+      section
+        .getByTestId("fashion-track")
+        .getByRole("heading", { level: 3, name: order[3].name }),
     ).toBeVisible();
+    await page.evaluate(async () => {
+      const track = document.querySelector<HTMLElement>(
+        '[data-testid="fashion-track"]',
+      )!;
+      for (
+        let y = track.offsetTop;
+        y < track.offsetTop + track.offsetHeight;
+        y += 240
+      ) {
+        window.scrollTo(0, y);
+        await new Promise((resolve) => setTimeout(resolve, 16));
+      }
+    });
+    expect(
+      await page.evaluate(() => (window as unknown as { __cls: number }).__cls),
+    ).toBeLessThan(0.001);
   });
 
   test.describe("Reduce Motion", () => {
@@ -51,18 +93,27 @@ test.describe("Marketing site — home page", () => {
     test("fashion weeks shows the Figma gallery with no walker and a progress indicator", async ({
       page,
     }) => {
+      const clipRequests: string[] = [];
+      page.on("request", (request) => {
+        if (/walker\.(webm|mov)/.test(request.url())) {
+          clipRequests.push(request.url());
+        }
+      });
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/");
       const section = page.locator("#fashion-weeks");
       await section.scrollIntoViewIfNeeded();
       const gallery = section.getByTestId("fashion-gallery");
       await expect(gallery).toBeVisible();
-      await expect(section.getByTestId("fashion-stage")).toHaveCount(0);
-      await expect(section.locator("video")).toHaveCount(0);
-      await expect(section.getByTestId("fashion-slide")).toHaveCount(
-        FASHION_EVENTS.length,
-      );
-      const card = section.getByTestId("fashion-slide").first();
+      await expect(section.getByTestId("fashion-stage")).toBeHidden();
+      await page.waitForTimeout(1500);
+      expect(clipRequests).toHaveLength(0);
+      await expect(section.locator("video source")).toHaveCount(0);
+      const cards = section
+        .getByTestId("fashion-gallery-frame")
+        .getByTestId("fashion-slide");
+      await expect(cards).toHaveCount(FASHION_EVENTS.length);
+      const card = cards.first();
       const box = (await card.boundingBox())!;
       expect(Math.round(box.width)).toBe(960);
       expect(Math.round(box.height)).toBe(540);
@@ -139,9 +190,12 @@ test.describe("Marketing site — home page", () => {
     await expect(
       page.getByRole("heading", { name: "Fashion Weeks and Runways" }),
     ).toBeAttached();
-    expect(await page.getByTestId("fashion-slide").count()).toBe(
-      FASHION_EVENTS.length,
-    );
+    expect(
+      await page
+        .getByTestId("fashion-track")
+        .getByTestId("fashion-slide")
+        .count(),
+    ).toBe(FASHION_EVENTS.length);
 
     // A7b developers
     await expect(
