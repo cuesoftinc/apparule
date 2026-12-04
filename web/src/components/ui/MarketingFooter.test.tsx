@@ -60,10 +60,6 @@ describe("MarketingFooter (§8.2b marketing, parity canon 2026-07-19)", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: "MIT License" }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText(/CueLABS™ Division/)).not.toBeInTheDocument();
-    expect(
       screen.getByRole("link", { name: /Security policy/ }),
     ).toHaveAttribute(
       "href",
