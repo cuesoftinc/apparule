@@ -58,10 +58,20 @@ describe("ModerationClient", () => {
   });
 
   const contract = new ContractService({ contractDir: CONTRACT_DIR });
-  const client = (url = base, timeoutMs = 1000, onCloudRun = false) =>
+  const client = (
+    url = base,
+    timeoutMs = 1000,
+    onCloudRun = false,
+    videoTimeoutMs = 105_000,
+  ) =>
     new ModerationClient(
       {
-        moderation: { url, timeoutMs, reviewRetentionHours: 168 },
+        moderation: {
+          url,
+          timeoutMs,
+          videoTimeoutMs,
+          reviewRetentionHours: 168,
+        },
         onCloudRun,
       } as Pick<Config, "moderation" | "onCloudRun">,
       contract,
@@ -110,6 +120,52 @@ describe("ModerationClient", () => {
     await rejects(client().check("post", files));
   });
 
+  const gateRefusal = (status: number, code: string, details = {}) => {
+    answer = {
+      status,
+      body: JSON.stringify({
+        error: { code, message: "Said by the gate", details },
+      }),
+      delayMs: 0,
+    };
+  };
+
+  it.each([
+    [422, "undecodable_image", { index: 0 }],
+    [422, "video_too_long", { index: 0, max_seconds: 120 }],
+    [422, "video_too_large", { index: 0, reason: "cuts" }],
+    [413, "file_too_large", { index: 0, max_bytes: 100 }],
+  ])(
+    "passes the gate's %i %s on as it is: the file can never pass, so no retry is offered",
+    async (status, code, details) => {
+      gateRefusal(status, code, details);
+      const error = await client()
+        .check("post", files)
+        .then(
+          () => undefined,
+          (e: unknown) => e,
+        );
+      expect(error).toMatchObject({ status });
+      expect((error as { getResponse: () => unknown }).getResponse()).toEqual({
+        error: { code, message: "Said by the gate", details },
+      });
+    },
+  );
+
+  it.each([
+    [422, "validation_failed"],
+    [415, "unsupported_type"],
+    [413, "undecodable_image"],
+    [429, "file_too_large"],
+    [503, "busy"],
+  ])(
+    "still answers 503 for the gate's %i %s: that is a fault, not a verdict on the file",
+    async (status, code) => {
+      gateRefusal(status, code);
+      await rejects(client().check("post", files));
+    },
+  );
+
   it("fails closed on a body that breaks the contract", async () => {
     answer = {
       status: 200,
@@ -128,6 +184,20 @@ describe("ModerationClient", () => {
     answer = { ...answer, delayMs: 300 };
     await rejects(client(base, 50).check("post", files));
     await rejects(client("http://127.0.0.1:1").check("post", files));
+  });
+
+  it("gives a video the longer timeout, so a valid long clip is never cut off", async () => {
+    answer = { ...answer, delayMs: 300 };
+    // The same slow answer is too slow for a photo and in time for a video.
+    await rejects(client(base, 100, false, 2000).check("post", files));
+    await expect(
+      client(base, 100, false, 2000).check("video", files, "video"),
+    ).resolves.toEqual(example("moderation.verdict"));
+  });
+
+  it("still fails closed on a video once its own timeout has passed", async () => {
+    answer = { ...answer, delayMs: 400 };
+    await rejects(client(base, 50, false, 100).check("video", files, "video"));
   });
 
   it("signs the call with the service's ID token on Cloud Run", async () => {

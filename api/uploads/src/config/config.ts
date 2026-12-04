@@ -37,8 +37,15 @@ export interface Config {
   /** The upload gate (ruling C25): api/moderation, asked before anything is stored. */
   moderation: {
     url: string;
-    /** Past this the gate fails closed (503); never an allow. */
+    /** Past this a photo check fails closed (503); never an allow. */
     timeoutMs: number;
+    /**
+     * Same, for a request that carries a video: it must outlast everything the
+     * gate may spend on one request (its CLASSIFY_QUEUE_SECONDS wait plus its
+     * REQUEST_DEADLINE_SECONDS, 8 + 90 s by default), so a valid long clip is
+     * never cut off while the gate is still working on it.
+     */
+    videoTimeoutMs: number;
     /** How long the copies of an "unsure" upload wait in review/ for an appeal. */
     reviewRetentionHours: number;
   };
@@ -101,6 +108,12 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
   if (driver !== "gcs" && driver !== "s3")
     missing.push("STORAGE_DRIVER (gcs|s3)");
   if (driver === "s3") required(env, "STORAGE_ENDPOINT", missing);
+  const timeoutMs = positive(env, "MODERATION_TIMEOUT_MS", 10_000);
+  const videoTimeoutMs = positive(env, "MODERATION_VIDEO_TIMEOUT_MS", 105_000);
+  if (videoTimeoutMs < timeoutMs)
+    missing.push(
+      "MODERATION_VIDEO_TIMEOUT_MS (not below MODERATION_TIMEOUT_MS)",
+    );
   if (missing.length) {
     throw new Error(`missing or invalid configuration: ${missing.join(", ")}`);
   }
@@ -135,7 +148,8 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
     onCloudRun: (env.K_SERVICE ?? "") !== "",
     moderation: {
       url: moderationUrl.replace(/\/+$/, ""),
-      timeoutMs: positive(env, "MODERATION_TIMEOUT_MS", 10_000),
+      timeoutMs,
+      videoTimeoutMs,
       reviewRetentionHours: positive(env, "REVIEW_RETENTION_HOURS", 168),
     },
   };

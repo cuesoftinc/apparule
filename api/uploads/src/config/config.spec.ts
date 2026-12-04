@@ -15,8 +15,32 @@ describe("loadConfig: the upload gate", () => {
     expect(loadConfig(base).moderation).toEqual({
       url: "http://moderation:8084",
       timeoutMs: 10_000,
+      videoTimeoutMs: 105_000,
       reviewRetentionHours: 168,
     });
+  });
+
+  it("gives a video request longer than the gate's own deadline (8 s queue plus 90 s)", () => {
+    expect(loadConfig(base).moderation.videoTimeoutMs).toBeGreaterThan(
+      (8 + 90) * 1000,
+    );
+  });
+
+  it("reads the video timeout, rejects nonsense and a video wait shorter than a photo's", () => {
+    expect(
+      loadConfig({ ...base, MODERATION_VIDEO_TIMEOUT_MS: "120000" }).moderation
+        .videoTimeoutMs,
+    ).toBe(120_000);
+    expect(() =>
+      loadConfig({ ...base, MODERATION_VIDEO_TIMEOUT_MS: "0" }),
+    ).toThrow(/MODERATION_VIDEO_TIMEOUT_MS/);
+    expect(() =>
+      loadConfig({
+        ...base,
+        MODERATION_TIMEOUT_MS: "20000",
+        MODERATION_VIDEO_TIMEOUT_MS: "10000",
+      }),
+    ).toThrow(/MODERATION_VIDEO_TIMEOUT_MS/);
   });
 
   it("fails fast without a moderation URL: the gate cannot be left off by omission", () => {

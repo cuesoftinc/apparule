@@ -47,6 +47,7 @@ const config: Config = {
   moderation: {
     url: "http://moderation.test",
     timeoutMs: 1000,
+    videoTimeoutMs: 105_000,
     reviewRetentionHours: 168,
   },
 };

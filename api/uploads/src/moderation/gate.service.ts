@@ -17,6 +17,8 @@ export interface CleanedImage {
   data: Buffer;
   width: number;
   height: number;
+  /** "video" for a clip the gateway re-encoded; the gate then gets the longer timeout. */
+  media?: "image" | "video";
 }
 
 /** apparule.moderation.decided's data (api/common/contract). */
@@ -81,6 +83,7 @@ export class GateService {
     const verdict = await this.client.check(
       kind,
       images.map((image) => image.data),
+      images.some((image) => image.media === "video") ? "video" : "image",
     );
     const event = this.event(ticket, verdict);
     if (verdict.outcome === "allowed") return event;
