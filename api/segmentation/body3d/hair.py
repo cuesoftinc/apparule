@@ -57,6 +57,7 @@ class HairStyle:
     flyaway: float = 0.012  # share of strands that drift out of their lock
     shell_depth_cm: float = 1.0  # how far below the outermost strands the deepest shell sits, at most
     shell_layers: int = 3
+    taper_deg: float = 3.0  # how far from its edge the hair volume sinks onto the scalp, in degrees round the head centre
 
 
 # Hair styles by the name BodyParams.hair carries. The MakeHuman card meshes the old exporter used had these names.
@@ -74,6 +75,7 @@ STYLES: dict[str, HairStyle] = {
         params={"semi": (0.150, 0.185, 0.165, 0.130), "jitter": 0.34},
         shell_depth_cm=9.0,
         shell_layers=5,
+        taper_deg=9.0,
     ),
     "short02": HairStyle(
         "short02",
@@ -103,6 +105,7 @@ STYLES: dict[str, HairStyle] = {
         params={"jaw_drop": 0.012},
         shell_depth_cm=1.4,
         shell_layers=3,
+        taper_deg=4.0,
     ),
     "short01": HairStyle(
         "short01", "side", 60000, 14, 0.050, coil_amp_mm=0.0, clumps=3200, clump_pull=0.4, params={"top_cm": 4.6, "side_cm": 0.9}, shell_depth_cm=2.2, shell_layers=3
@@ -449,7 +452,7 @@ def _bob(style, frame, surface, root, rn, phi, h, rng):
     rx, ry, rz = frame.radii
     fringe = (np.abs(phi) < 0.55) & (h > 0.045 * s)
     jaw_y = frame.chin_y + 0.02 * s + style.params["jaw_drop"] * s
-    y_end = np.full(n, jaw_y) + 0.014 * s * np.clip(np.abs(phi) / 1.5, 0, 1) - 0.075 * s * smoothstep(2.0, 3.1, np.abs(phi))
+    y_end = np.full(n, jaw_y) + 0.014 * s * np.clip(np.abs(phi) / 1.5, 0, 1) - 0.03 * s * smoothstep(2.0, 3.1, np.abs(phi))
     y_end += rng.normal(scale=0.0025, size=n)
     y_end[fringe] = frame.brow_y + 0.020 * s + 0.010 * rng.random(int(fringe.sum()))
     part = 0.30
@@ -475,7 +478,7 @@ def _bob(style, frame, surface, root, rn, phi, h, rng):
     t_y = np.clip((y_eff - cy) / ry, -0.98, 0.98)
     cross = np.sqrt(1.0 - t_y * t_y)
     below = np.clip((cy - y_u) / 0.12, 0.0, 1.0)
-    thick = (0.007 + 0.013 * layer)[:, None] + 0.016 * below + 0.003 * np.sin(np.pi * u)
+    thick = (0.007 + 0.013 * layer)[:, None] + 0.008 * below + 0.003 * np.sin(np.pi * u)
     curl = 0.016 * sm(np.clip((u - 0.9) / 0.1, 0, 1)) * (1 - fringe)[:, None]
     ax = rx * cross + thick - curl
     az = rz * cross + thick - curl

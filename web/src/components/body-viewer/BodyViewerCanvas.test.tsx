@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const scene = {
+  tone: "deep" as "deep" | "light",
   setView: vi.fn(),
   setRings: vi.fn(),
   hasRings: vi.fn(),
@@ -16,7 +17,7 @@ vi.mock("./bodyScene", () => ({
 }));
 vi.mock("./webgl", () => ({ webglAvailable: () => webglAvailable() }));
 
-import BodyViewerCanvas from "./BodyViewerCanvas";
+import BodyViewerCanvas, { STAGE_BACKDROP } from "./BodyViewerCanvas";
 
 const props = { modelUrl: "/m.glb", hdriUrl: "/e.hdr" };
 
@@ -25,6 +26,7 @@ describe("BodyViewerCanvas", () => {
     vi.clearAllMocks();
     webglAvailable.mockReturnValue(true);
     scene.hasRings.mockReturnValue(true);
+    scene.tone = "deep";
     createBodyScene.mockResolvedValue(scene);
   });
 
@@ -125,5 +127,29 @@ describe("BodyViewerCanvas", () => {
     );
     unmount();
     expect(scene.dispose).toHaveBeenCalledOnce();
+  });
+
+  it.each(["deep", "light"] as const)(
+    "stands a %s-skinned figure on that tone's own backdrop",
+    async (tone) => {
+      scene.tone = tone;
+      render(<BodyViewerCanvas {...props} />);
+      const stage = screen.getByTestId("body-viewer-stage");
+      await waitFor(() =>
+        expect(stage).toHaveAttribute("data-status", "ready"),
+      );
+      expect(stage).toHaveAttribute("data-tone", tone);
+      expect(stage.style.backgroundImage).not.toBe("");
+      expect(STAGE_BACKDROP[tone]).toContain("light-dark(transparent,");
+    },
+  );
+
+  it("gives deep and light skin different backdrops, both plain in Light", () => {
+    expect(STAGE_BACKDROP.deep).not.toBe(STAGE_BACKDROP.light);
+    for (const css of Object.values(STAGE_BACKDROP)) {
+      expect(css).toMatch(/^radial-gradient\(/);
+      expect(css).not.toMatch(/#[0-9a-f]{3}|rgba?\(/i); // tokens only, never a literal colour
+      expect(css).toContain("var(--ap-text)");
+    }
   });
 });

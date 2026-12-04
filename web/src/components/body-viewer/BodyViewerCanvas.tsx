@@ -5,7 +5,12 @@ import clsx from "clsx";
 import { Banner } from "@/components/ui/Banner";
 import { Chip } from "@/components/ui/Chip";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { createBodyScene, type BodyScene, type BodyView } from "./bodyScene";
+import {
+  createBodyScene,
+  type BodyScene,
+  type BodyView,
+  type FigureTone,
+} from "./bodyScene";
 import type { BodyViewerProps } from "./BodyViewer";
 import { webglAvailable } from "./webgl";
 
@@ -15,6 +20,7 @@ interface Outcome {
   status: Status;
   failure: string;
   hasRings: boolean;
+  tone: FigureTone;
 }
 
 // Touch target 44 px; hover and pressed are colour changes on the chip's own transition.
@@ -23,6 +29,16 @@ const HOVER_CHIP = {
   default:
     "enabled:hover:border-text-2/40 enabled:hover:bg-border/30 enabled:active:bg-[rgba(128,128,128,0.18)]",
   selected: "enabled:hover:bg-text/85 enabled:active:bg-text/70",
+};
+
+// Dark: deep skin or hair on near-black loses its outline, so the figure stands in a lit studio backdrop (the text token fading
+// into the card); lighter skin keeps the dark card and gets only a lit patch of floor for the shadow to fall on. Light stays the
+// plain card. light-dark() follows the colour scheme the tokens set.
+const lit = (share: number) =>
+  `light-dark(transparent, color-mix(in srgb, var(--ap-text) ${share}%, var(--ap-bg-elev)))`;
+export const STAGE_BACKDROP: Record<FigureTone, string> = {
+  deep: `radial-gradient(ellipse 80% 84% at 50% 52%, ${lit(78)} 0%, ${lit(78)} 50%, ${lit(60)} 66%, ${lit(30)} 84%, ${lit(0)} 100%)`,
+  light: `radial-gradient(ellipse 44% 14% at 50% 91%, ${lit(30)} 0%, ${lit(16)} 55%, ${lit(0)} 100%)`,
 };
 
 const PRESETS: { view: Exclude<BodyView, "free">; label: string }[] = [
@@ -52,6 +68,7 @@ export default function BodyViewerCanvas({
   const status: Status = current?.status ?? "loading";
   const failure = current?.failure ?? "";
   const hasRings = current?.hasRings ?? false;
+  const tone = current?.tone ?? "deep";
   const message = supported
     ? failure
     : "3D preview needs WebGL, which this browser does not offer.";
@@ -86,7 +103,12 @@ export default function BodyViewerCanvas({
         scene?.dispose();
         scene = null;
         sceneRef.current = null;
-        finish({ status: "error", failure: e.message, hasRings: false });
+        finish({
+          status: "error",
+          failure: e.message,
+          hasRings: false,
+          tone: "deep",
+        });
       },
     })
       .then((created) => {
@@ -96,7 +118,12 @@ export default function BodyViewerCanvas({
         }
         scene = created;
         sceneRef.current = created;
-        finish({ status: "ready", failure: "", hasRings: created.hasRings() });
+        finish({
+          status: "ready",
+          failure: "",
+          hasRings: created.hasRings(),
+          tone: created.tone,
+        });
       })
       .catch((e: unknown) => {
         if (cancelled) return;
@@ -107,6 +134,7 @@ export default function BodyViewerCanvas({
               ? e.message
               : "The 3D model could not be loaded.",
           hasRings: false,
+          tone: "deep",
         });
       });
     return () => {
@@ -145,6 +173,8 @@ export default function BodyViewerCanvas({
         data-testid="body-viewer-stage"
         data-status={status}
         className="relative h-[520px] w-full overflow-hidden rounded-card border border-border bg-bg-elev"
+        data-tone={tone}
+        style={{ backgroundImage: STAGE_BACKDROP[tone] }}
       >
         <div
           ref={host}

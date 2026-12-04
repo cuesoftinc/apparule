@@ -6,6 +6,7 @@ import {
   Box3,
   CircleGeometry,
   Color,
+  DataTexture,
   DirectionalLight,
   EquirectangularReflectionMapping,
   Material,
@@ -15,11 +16,15 @@ import {
   Object3D,
   PCFShadowMap,
   PMREMGenerator,
+  MeshBasicMaterial,
   PerspectiveCamera,
+  RGBAFormat,
   Scene,
+  ShaderChunk,
   ShadowMaterial,
   SRGBColorSpace,
   Texture,
+  UnsignedByteType,
   Vector3,
   WebGLRenderer,
 } from "three";
@@ -53,7 +58,24 @@ export interface BodySceneOptions {
   signal?: AbortSignal;
 }
 
+/** `deep` for skin darker than the dark card's own tone, `light` otherwise; the stage backdrop is chosen from it. */
+export type FigureTone = "deep" | "light";
+
+/** Relative luminance at or above which skin is read as light; the exporter writes `apparule.skin_luminance` on the scene. */
+export const LIGHT_SKIN_LUMINANCE = 0.2;
+
+export function figureTone(userData: Record<string, unknown>): FigureTone {
+  const luminance = (
+    userData.apparule as { skin_luminance?: unknown } | undefined
+  )?.skin_luminance;
+  return typeof luminance === "number" && luminance >= LIGHT_SKIN_LUMINANCE
+    ? "light"
+    : "deep";
+}
+
 export interface BodyScene {
+  /** Skin tone class of the loaded model. */
+  tone: FigureTone;
   setView(view: Exclude<BodyView, "free">): void;
   setRings(visible: boolean): void;
   ringLabels(): { name: string; label: string; circumferenceCm: number }[];
@@ -122,6 +144,80 @@ function tuneSkin(material: MeshPhysicalMaterial): void {
     material.sheenColor = new Color(0.55, 0.3, 0.24);
   }
   material.specularIntensity = 0.6;
+  const wrapped = skinWrapChunk(ShaderChunk.lights_physical_pars_fragment);
+  if (wrapped) {
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <lights_physical_pars_fragment>",
+        wrapped,
+      );
+    };
+    material.customProgramCacheKey = () => "skin-wrap";
+  }
+}
+
+// Hair is alpha-cut shells: coverage from the multisampled edge, so the cut is soft instead of a staircase of pixels.
+function tuneHair(material: MeshPhysicalMaterial): void {
+  material.alphaToCoverage = material.alphaTest > 0;
+  material.envMapIntensity = 0.9;
+}
+
+// Skin scatters light past the terminator, red furthest: the direct diffuse term wraps per channel.
+export const DIRECT_DIFFUSE =
+  "reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );";
+const SKIN_WRAP = `
+	vec3 wrapped = clamp( ( vec3( dot( geometryNormal, directLight.direction ) ) + vec3( 0.5, 0.22, 0.12 ) ) / ( vec3( 1.0 ) + vec3( 0.5, 0.22, 0.12 ) ), 0.0, 1.0 );
+	reflectedLight.directDiffuse += directLight.color * wrapped * wrapped * diffuseBRDF * ( 1.0 - F );`;
+
+/** The physical-material lighting chunk with the wrapped skin diffuse, or null when this three.js build words it differently. */
+export function skinWrapChunk(chunk: string): string | null {
+  return chunk.includes(DIRECT_DIFFUSE)
+    ? chunk.replace(DIRECT_DIFFUSE, SKIN_WRAP)
+    : null;
+}
+
+export type SceneTheme = "light" | "dark";
+
+/**
+ * What the lit scene changes between themes: a dark card needs a stronger shadow and a touch more exposure, and a rim light
+ * that draws pale skin on near-black. Deep skin stands in front of a lit backdrop instead, where a rim would only brighten
+ * the edge it needs dark.
+ */
+export const THEME_LOOK: Record<
+  SceneTheme,
+  {
+    shadow: number;
+    contact: number;
+    rim: number;
+    rimDeep: number;
+    exposure: number;
+  }
+> = {
+  light: { shadow: 0.2, contact: 0.28, rim: 0.5, rimDeep: 0.5, exposure: 1.0 },
+  dark: { shadow: 0.7, contact: 0.65, rim: 1.5, rimDeep: 0.15, exposure: 1.1 },
+};
+
+/** The colour scheme the design tokens set on the container: `light` unless they say `dark`. */
+export function sceneTheme(element: Element): SceneTheme {
+  return getComputedStyle(element).colorScheme.split(" ").includes("dark")
+    ? "dark"
+    : "light";
+}
+
+// A soft radial blob (alpha only) for the contact shadow under the feet.
+function contactTexture(): DataTexture {
+  const n = 64;
+  const data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const d = Math.hypot((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5) * 2;
+      const a = Math.max(0, 1 - d);
+      data[(y * n + x) * 4 + 3] = Math.round(255 * a * a * (3 - 2 * a));
+    }
+  }
+  const texture = new DataTexture(data, n, n, RGBAFormat, UnsignedByteType);
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function disposeMaterial(material: Material): void {
@@ -222,7 +318,10 @@ export async function createBodyScene(
   let hdriTexture: Texture | null = null;
   let body: Object3D | null = null;
   let floor: Mesh | null = null;
+  let contact: Mesh | null = null;
   let key: DirectionalLight | null = null;
+  let rim: DirectionalLight | null = null;
+  let stopTheme = () => {};
   const rings: Object3D[] = [];
   let bodyHeight = 1.7;
   let ringsVisible = options.showRings ?? false;
@@ -301,6 +400,13 @@ export async function createBodyScene(
       floor.geometry.dispose();
       (floor.material as Material).dispose();
     }
+    if (contact) {
+      contact.geometry.dispose();
+      const material = contact.material as MeshBasicMaterial;
+      material.map?.dispose();
+      material.dispose();
+    }
+    stopTheme();
     key?.shadow.map?.dispose();
     envTarget?.dispose();
     hdriTexture?.dispose();
@@ -343,6 +449,7 @@ export async function createBodyScene(
       ).map((m) => {
         const physical = toPhysical(m);
         if (physical.name === "skin") tuneSkin(physical);
+        if (physical.name.startsWith("hair")) tuneHair(physical);
         return physical;
       });
       mesh.material = next.length === 1 ? next[0] : next;
@@ -357,11 +464,26 @@ export async function createBodyScene(
 
     floor = new Mesh(
       new CircleGeometry(bodyHeight * 1.1, 64),
-      new ShadowMaterial({ opacity: 0.2 }),
+      new ShadowMaterial({ opacity: THEME_LOOK.light.shadow }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
+    // Contact shadow: the soft dark pool a body leaves on the floor, where the cast shadow is thin.
+    contact = new Mesh(
+      new CircleGeometry(bodyHeight * 0.3, 48),
+      new MeshBasicMaterial({
+        map: contactTexture(),
+        color: 0x000000,
+        transparent: true,
+        opacity: THEME_LOOK.light.contact,
+        depthWrite: false,
+      }),
+    );
+    contact.rotation.x = -Math.PI / 2;
+    contact.scale.set(1.25, 0.7, 1);
+    contact.position.y = 0.002;
+    scene.add(contact);
 
     key = new DirectionalLight(0xfff2e6, 1.6);
     key.position.set(bodyHeight * 0.25, bodyHeight * 2.8, bodyHeight * 0.9);
@@ -381,6 +503,41 @@ export async function createBodyScene(
     });
     key.target.position.set(0, bodyHeight * 0.5, 0);
     scene.add(key, key.target);
+
+    // Rim light from behind and to the side: it draws the silhouette on a dark card.
+    rim = new DirectionalLight(0xdfe8ff, THEME_LOOK.light.rim);
+    rim.position.set(-bodyHeight * 1.4, bodyHeight * 1.5, -bodyHeight * 1.6);
+    rim.target.position.set(0, bodyHeight * 0.5, 0);
+    scene.add(rim, rim.target);
+
+    const applyTheme = () => {
+      const look = THEME_LOOK[sceneTheme(container)];
+      renderer.toneMappingExposure = look.exposure;
+      (floor?.material as ShadowMaterial).opacity = look.shadow;
+      (contact?.material as MeshBasicMaterial).opacity = look.contact;
+      if (rim) {
+        rim.intensity =
+          figureTone((body?.userData ?? {}) as Record<string, unknown>) ===
+          "deep"
+            ? look.rimDeep
+            : look.rim;
+      }
+    };
+    applyTheme();
+    const watch = new MutationObserver(applyTheme);
+    watch.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    const scheme =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-color-scheme: dark)")
+        : null;
+    scheme?.addEventListener("change", applyTheme);
+    stopTheme = () => {
+      watch.disconnect();
+      scheme?.removeEventListener("change", applyTheme);
+    };
 
     applyPose(
       poseFor(options.view === "free" ? "front" : (options.view ?? "front")),
@@ -446,6 +603,7 @@ export async function createBodyScene(
   options.onReady?.();
 
   return {
+    tone: figureTone((body?.userData ?? {}) as Record<string, unknown>),
     setView,
     setRings(visible: boolean) {
       ringsVisible = visible;

@@ -317,6 +317,7 @@ def build_glb(
         "measurements": measurements,
         "texture_size": texture_size,
         "ao_baked": ao is not None,
+        "skin_luminance": round(float(base_lin @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)), 3),
         "licences": LICENCES,
     }
     root = gltf.add_node("apparule_body", children=children, extras={"apparule": info})
