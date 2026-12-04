@@ -1,5 +1,6 @@
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/notched.dart';
+import '../../../../helpers/pump_app.dart';
 
 /// C11 over the seeded fake: CommentRow list, comment hearts, MI-18
 /// composer — count == list stays true through mutations. 390px width.
@@ -155,4 +157,34 @@ void main() {
     await bootToComments(tester);
     await expectContentClearOfTopInsets(tester);
   });
+
+  for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+    for (final platform in <TargetPlatform>[
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    ]) {
+      testWidgets('draws the comments sheet in ${mode.name} on '
+          '${platform.name} without overflow', (tester) async {
+        tester.view
+          ..physicalSize = const Size(393, 852)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpApp(
+          Builder(
+            builder: (context) => Theme(
+              data: Theme.of(context).copyWith(platform: platform),
+              child: const CommentsScreen(postId: 'post-ankara-gown'),
+            ),
+          ),
+          themeMode: mode,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Comments · 3'), findsOneWidget);
+        expect(find.bySemanticsLabel('Close'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }

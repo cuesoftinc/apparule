@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_row.dart' show LucideHeart;
 import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -142,10 +145,10 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                 offset: Offset(0, _dragOffset),
                 child: ClipRRect(
                   borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(radii.card),
+                    top: Radius.circular(radii.xl),
                   ),
                   child: ColoredBox(
-                    color: colors.bgElev,
+                    color: colors.bgSurface,
                     child: Column(
                       children: <Widget>[
                         // Grabber + centred title + close (Sheet
@@ -162,8 +165,10 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                                   width: 36,
                                   height: 4,
                                   decoration: BoxDecoration(
-                                    color: colors.border,
-                                    borderRadius: BorderRadius.circular(2),
+                                    color: colors.lineStrong,
+                                    borderRadius: BorderRadius.circular(
+                                      radii.full,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -174,35 +179,22 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                                 ),
                                 child: Row(
                                   children: <Widget>[
-                                    const SizedBox(width: 36, height: 36),
+                                    const SizedBox(width: 40, height: 40),
                                     Expanded(
                                       child: Text(
                                         l10n.commentsTitle(comments.length),
                                         textAlign: TextAlign.center,
-                                        style: typography.body16SemiBold
-                                            .copyWith(color: colors.text),
-                                      ),
-                                    ),
-                                    Semantics(
-                                      // Own boundary — never merged
-                                      // into the sheet title's node.
-                                      container: true,
-                                      label: 'Close',
-                                      button: true,
-                                      child: InkResponse(
-                                        onTap: () =>
-                                            Navigator.of(context).pop(),
-                                        radius: 18,
-                                        child: SizedBox(
-                                          width: 36,
-                                          height: 36,
-                                          child: Icon(
-                                            LucideIcons.x,
-                                            size: 24,
-                                            color: colors.text,
-                                          ),
+                                        style: typography.bodyStrong.copyWith(
+                                          color: colors.textPrimary,
                                         ),
                                       ),
+                                    ),
+                                    AppIconButton(
+                                      icon: LucideIcons.x,
+                                      plain: true,
+                                      semanticLabel: 'Close',
+                                      onPressed: () =>
+                                          Navigator.of(context).pop(),
                                     ),
                                   ],
                                 ),
@@ -217,7 +209,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                           child: switch (state) {
                             AsyncValue(hasValue: true) => ListView.builder(
                               padding: const EdgeInsets.symmetric(
-                                vertical: 8,
+                                vertical: AppSpaceTokens.s8,
                               ),
                               itemCount: comments.length,
                               itemBuilder: (context, index) => _CommentRow(
@@ -242,7 +234,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                               horizontal: 16,
                               vertical: 6,
                             ),
-                            color: colors.bg,
+                            color: colors.bgGround,
                             child: Row(
                               children: <Widget>[
                                 Expanded(
@@ -250,28 +242,18 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                                     l10n.commentsReplyingTo(
                                       replyTo.author.username,
                                     ),
-                                    style: typography.caption13.copyWith(
-                                      color: colors.text2,
+                                    style: typography.caption.copyWith(
+                                      color: colors.textSecondary,
                                     ),
                                   ),
                                 ),
-                                Semantics(
-                                  label: l10n.commentsCancelReply,
-                                  button: true,
-                                  child: InkResponse(
-                                    onTap: () =>
-                                        setState(() => _replyTo = null),
-                                    radius: 14,
-                                    child: SizedBox(
-                                      width: 28,
-                                      height: 28,
-                                      child: Icon(
-                                        LucideIcons.x,
-                                        size: 16,
-                                        color: colors.text2,
-                                      ),
-                                    ),
-                                  ),
+                                AppIconButton(
+                                  icon: LucideIcons.x,
+                                  plain: true,
+                                  size: AppIconButtonSize.s,
+                                  semanticLabel: l10n.commentsCancelReply,
+                                  onPressed: () =>
+                                      setState(() => _replyTo = null),
                                 ),
                               ],
                             ),
@@ -279,14 +261,16 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                         // Composer pinned above the keyboard (MI-18).
                         Container(
                           padding: EdgeInsets.only(
-                            left: 16,
-                            right: 8,
-                            top: 8,
-                            bottom: 8 + MediaQuery.viewInsetsOf(context).bottom,
+                            left: AppSpaceTokens.s16,
+                            right: AppSpaceTokens.s8,
+                            top: AppSpaceTokens.s8,
+                            bottom:
+                                AppSpaceTokens.s8 +
+                                MediaQuery.viewInsetsOf(context).bottom,
                           ),
                           decoration: BoxDecoration(
                             border: Border(
-                              top: BorderSide(color: colors.border),
+                              top: BorderSide(color: colors.lineHairline),
                             ),
                           ),
                           child: Row(
@@ -297,56 +281,45 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                                   focusNode: _composerFocus,
                                   onSubmitted: (_) => unawaited(_send()),
                                   textInputAction: TextInputAction.send,
-                                  style: typography.body14.copyWith(
-                                    color: colors.text,
+                                  cursorColor: colors.accentDefault,
+                                  style: typography.body.copyWith(
+                                    color: colors.textPrimary,
                                   ),
                                   decoration: InputDecoration(
                                     hintText: l10n.postAddComment,
-                                    hintStyle: typography.body14.copyWith(
-                                      color: colors.text2,
+                                    hintStyle: typography.body.copyWith(
+                                      color: colors.textSecondary,
                                     ),
                                     isDense: true,
                                     filled: true,
-                                    fillColor: colors.bg,
+                                    fillColor: colors.bgGround,
                                     contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 12,
+                                      horizontal: AppSpaceTokens.s16,
+                                      vertical: AppSpaceTokens.s12,
                                     ),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        radii.card,
-                                      ),
-                                      borderSide: BorderSide(
-                                        color: colors.border,
-                                      ),
+                                    border: _fieldBorder(
+                                      colors.lineHairline,
+                                      radii.md,
                                     ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        radii.card,
-                                      ),
-                                      borderSide: BorderSide(
-                                        color: colors.border,
-                                      ),
+                                    enabledBorder: _fieldBorder(
+                                      colors.lineHairline,
+                                      radii.md,
+                                    ),
+                                    focusedBorder: _fieldBorder(
+                                      colors.accentDefault,
+                                      radii.md,
+                                      width: 2,
                                     ),
                                   ),
                                 ),
                               ),
-                              Semantics(
-                                label: l10n.commentsSendLabel,
-                                button: true,
-                                child: InkResponse(
-                                  onTap: () => unawaited(_send()),
-                                  radius: 22,
-                                  child: SizedBox(
-                                    width: 44,
-                                    height: 44,
-                                    child: Icon(
-                                      LucideIcons.send,
-                                      size: 22,
-                                      color: colors.text,
-                                    ),
-                                  ),
-                                ),
+                              const SizedBox(width: AppSpaceTokens.s4),
+                              AppIconButton(
+                                icon: LucideIcons.send,
+                                plain: true,
+                                size: AppIconButtonSize.l,
+                                semanticLabel: l10n.commentsSendLabel,
+                                onPressed: () => unawaited(_send()),
                               ),
                             ],
                           ),
@@ -363,6 +336,15 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
     );
   }
 }
+
+OutlineInputBorder _fieldBorder(
+  Color color,
+  double radius, {
+  double width = 1,
+}) => OutlineInputBorder(
+  borderRadius: BorderRadius.circular(radius),
+  borderSide: BorderSide(color: color, width: width),
+);
 
 class _CommentRow extends ConsumerStatefulWidget {
   const _CommentRow({
@@ -411,13 +393,19 @@ class _CommentRowState extends ConsumerState<_CommentRow> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
+    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
     final comment = widget.comment;
     // Reply-indent (D27): replies nest one avatar column deep.
     final indent = comment.parentId != null ? 44.0 : 0.0;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16 + indent, 8, 16, 8),
+      padding: EdgeInsets.fromLTRB(
+        AppSpaceTokens.s16 + indent,
+        AppSpaceTokens.s8,
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s8,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -439,7 +427,7 @@ class _CommentRowState extends ConsumerState<_CommentRow> {
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -452,15 +440,14 @@ class _CommentRowState extends ConsumerState<_CommentRow> {
                         recognizer: _authorRecognizer,
                         semanticsLabel:
                             'View ${comment.author.username} profile',
-                        style: typography.body14.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: colors.text,
+                        style: typography.bodyStrong.copyWith(
+                          color: colors.textPrimary,
                         ),
                       ),
                       TextSpan(text: comment.body),
                     ],
                   ),
-                  style: typography.body14.copyWith(color: colors.text),
+                  style: typography.body.copyWith(color: colors.textPrimary),
                 ),
                 const SizedBox(height: 4),
                 Row(
@@ -474,32 +461,41 @@ class _CommentRowState extends ConsumerState<_CommentRow> {
                         if (comment.likeCount > 0)
                           l10n.commentsLikeCount(comment.likeCount),
                       ].join('   '),
-                      style: typography.micro12.copyWith(color: colors.text2),
+                      style: typography.caption.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     // A real reply affordance (D27) — prefills the
                     // composer and arms the parent target. One node
                     // (the avatar pattern): the visual "Reply" text
                     // folds into the labelled affordance.
-                    Semantics(
-                      container: true,
+                    AppPressable(
+                      onPressed: () => widget.onReply(comment),
+                      semanticLabel: l10n.commentsReplyLabel(
+                        comment.author.username,
+                      ),
                       excludeSemantics: true,
-                      label: l10n.commentsReplyLabel(comment.author.username),
-                      button: true,
-                      onTap: () => widget.onReply(comment),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => widget.onReply(comment),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Text(
-                            l10n.commentsReply,
-                            style: typography.micro12.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colors.text2,
+                      builder: (context, state) => Stack(
+                        clipBehavior: Clip.none,
+                        children: <Widget>[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpaceTokens.s4,
+                            ),
+                            child: Text(
+                              l10n.commentsReply,
+                              style: typography.label.copyWith(
+                                color: colors.textSecondary,
+                              ),
                             ),
                           ),
-                        ),
+                          ...appControlOverlays(
+                            context,
+                            state,
+                            radius: BorderRadius.circular(radii.xs),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -507,40 +503,45 @@ class _CommentRowState extends ConsumerState<_CommentRow> {
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Semantics(
-            // Own boundary — the heart must never merge into the meta
-            // line's node (named-control canon).
-            container: true,
-            label: comment.liked
+          const SizedBox(width: AppSpaceTokens.s12),
+          AppPressable(
+            // CLASS 4: a failed heart rolls back at the repository and
+            // toasts.
+            onPressed: () => unawaited(
+              runAction(
+                context,
+                () => ref
+                    .read(commentsViewModelProvider(widget.postId).notifier)
+                    .toggleCommentLike(comment.id),
+              ),
+            ),
+            semanticLabel: comment.liked
                 ? l10n.commentsUnlikeLabel
                 : l10n.commentsLikeLabel,
-            button: true,
-            toggled: comment.liked,
-            child: InkResponse(
-              // CLASS 4: a failed heart rolls back at the repository and
-              // toasts.
-              onTap: () => unawaited(
-                runAction(
-                  context,
-                  () => ref
-                      .read(commentsViewModelProvider(widget.postId).notifier)
-                      .toggleCommentLike(comment.id),
-                ),
-              ),
-              radius: 18,
-              child: SizedBox(
-                width: 36,
-                height: 36,
-                child: Center(
+            selected: comment.liked,
+            excludeSemantics: true,
+            builder: (context, state) => SizedBox(
+              width: 36,
+              height: 36,
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: <Widget>[
                   // The DS Lucide heart fill idiom (D60) — Material's
                   // favorite glyph is off-catalog.
-                  child: LucideHeart(
-                    color: comment.liked ? colors.like : colors.text2,
+                  LucideHeart(
+                    color: comment.liked
+                        ? colors.accentDefault
+                        : colors.textSecondary,
                     filled: comment.liked,
                     size: 18,
                   ),
-                ),
+                  ...appControlOverlays(
+                    context,
+                    state,
+                    radius: BorderRadius.circular(radii.full),
+                  ),
+                ],
               ),
             ),
           ),
