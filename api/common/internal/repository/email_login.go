@@ -126,19 +126,6 @@ func LockLiveEmailCodes(ctx context.Context, tx pgx.Tx, email, bindingHash strin
 	})
 }
 
-// ForeignLiveEmailCodes reads the hashes of the codes of an address that a guess
-// with this binding may not be tried on but that are still live: unused and
-// unexpired, asked with another binding. A code in the inbox that is one of
-// these was mailed to the person by someone else.
-func ForeignLiveEmailCodes(ctx context.Context, tx pgx.Tx, email, bindingHash string, now time.Time) ([]string, error) {
-	rows, err := tx.Query(ctx, `SELECT code_hash FROM email_login_code
-		WHERE email = $1 AND binding_hash <> $2 AND consumed_at IS NULL AND expires_at > $3`, email, bindingHash, now)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
-}
-
 // ConsumeEmailCodes spends every live code of the address, so the one used
 // cannot sign in twice and the others die with it.
 func ConsumeEmailCodes(ctx context.Context, tx pgx.Tx, email string, now time.Time) error {

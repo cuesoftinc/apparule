@@ -292,12 +292,11 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 // only a code that has taken none is tried, so a client takes at most
 // EmailCodeDailyFailures plus one guess per code asked a day. The count reads
 // the binding's own codes only, so a flood of guesses with other bindings never
-// costs the person who holds this one a try, and neither does a code that is
-// live for the address but was asked with another binding (a decoy someone had
-// mailed to the person): it is answered as wrong and counted nowhere. The
-// address lock serializes the
-// count and the guess, so parallel calls cannot slip past it. A first sign-in
-// creates the account.
+// costs the person who holds this one a try. A guess equal to a code asked with
+// another binding is an ordinary wrong guess: it is counted and answered exactly
+// like any other, so nothing tells a guesser that a code is live. The address
+// lock serializes the count and the guess, so parallel calls cannot slip past
+// it. A first sign-in creates the account.
 func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding string) (string, error) {
 	email := auth.NormalizeEmail(rawEmail)
 	if !auth.ValidEmail(email) || !auth.ValidEmailBinding(binding) {
@@ -305,7 +304,7 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 	}
 	a := s.Config.Auth
 	bindingHash := auth.HashEmailBinding(a.SessionSecret, email, binding)
-	good, decoy := false, false
+	good := false
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		now := s.Now()
 		if err := repository.LockEmailCodes(ctx, tx, email); err != nil {
@@ -327,25 +326,11 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 				}
 			}
 		}
-		if auth.IsCodeShape(code) {
-			foreign, err := repository.ForeignLiveEmailCodes(ctx, tx, email, bindingHash, now)
-			if err != nil {
-				return err
-			}
-			for _, h := range foreign {
-				if auth.EmailCodeMatches(a.SessionSecret, email, code, h) {
-					decoy = true // a code someone else asked for: not a guess at this client's own codes
-					return nil
-				}
-			}
-		}
 		return repository.RecordEmailCodeFailure(ctx, tx, live) // commits the guess
 	})
 	switch {
 	case err != nil:
 		return "", err
-	case decoy:
-		return "", auth.ErrEmailCodeForeign
 	case !good:
 		return "", auth.ErrEmailCodeInvalid
 	}

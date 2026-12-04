@@ -16,6 +16,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/auth/appletest"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -1490,53 +1491,92 @@ func TestEmailCodeOtherBindingsGuessesNeverCostTheOwnersTries(t *testing.T) {
 	}
 }
 
-// Mailing a person decoy codes never uses up their own tries: a code that is
-// live for the address but was asked with another binding is answered as wrong
-// and counted against nothing, however often the person types it, and their own
-// code still redeems.
-func TestEmailCodeADecoyCodeNeverCostsTheOwnersTries(t *testing.T) {
+// A guess equal to a code that is live for the address but was asked with
+// another binding is an ordinary wrong guess: it takes the same write on the
+// guesser's own codes as any other wrong code, and the other binding's code is
+// untouched, so a guesser learns nothing from it.
+func TestEmailCodeAGuessEqualToAnotherBindingsCodeIsWrittenLikeAnyWrongGuess(t *testing.T) {
 	e := signinSetup(t)
-	const addr = "decoy@example.com"
-	if err := e.request(addr, bind("attacker"), "src-a"); err != nil {
-		t.Fatal(err)
-	}
-	decoy := e.mail.lastCode(t)
-	e.clock.advance(time.Minute)
-	e.requestCode(t, addr)
-	own := e.mail.lastCode(t)
-	if decoy == own {
-		t.Skip("the two codes drew the same digits")
-	}
-	for i := 0; i < 30; i++ { // past the per-code cap (5) and the daily figure (20)
-		if _, err := e.verify(addr, decoy, owner); !errors.Is(err, auth.ErrEmailCodeForeign) || !errors.Is(err, auth.ErrEmailCodeInvalid) {
-			t.Fatalf("decoy %d err = %v, want a foreign code answered as invalid", i, err)
+	run := func(addr string, guess func(foreign, own string) string) (own []int, foreignAttempts int) {
+		t.Helper()
+		if err := e.request(addr, owner, "src-owner-"+addr); err != nil {
+			t.Fatal(err)
 		}
-	}
-	for _, n := range e.attempts(t, addr) {
-		if n != 0 {
-			t.Fatalf("attempts after decoys = %v, want all 0", e.attempts(t, addr))
+		foreign := e.mail.lastCode(t)
+		e.clock.advance(time.Minute)
+		if err := e.request(addr, bind("guesser"), "src-guesser-"+addr); err != nil {
+			t.Fatal(err)
 		}
+		mine := e.mail.lastCode(t)
+		if mine == foreign {
+			t.Skip("the two codes drew the same digits")
+		}
+		for i := 0; i < 3; i++ {
+			if _, err := e.verify(addr, guess(foreign, mine), bind("guesser")); !errors.Is(err, auth.ErrEmailCodeInvalid) || err != auth.ErrEmailCodeInvalid {
+				t.Fatalf("guess %d err = %v, want exactly an invalid code", i, err)
+			}
+		}
+		got := e.attempts(t, addr) // newest first: the guesser's code, then the owner's
+		if len(got) != 2 {
+			t.Fatalf("attempts = %v", got)
+		}
+		return got[:1], got[1]
 	}
-	if _, err := e.verify(addr, own, owner); err != nil {
-		t.Fatalf("the owner's own code after 30 decoys: %v", err)
+	foreignOwn, foreignTheirs := run("foreign@example.com", func(foreign, _ string) string { return foreign })
+	wrongOwn, wrongTheirs := run("ordinary@example.com", func(_, mine string) string { return wrongCode(mine) })
+	if foreignOwn[0] != 3 || wrongOwn[0] != 3 {
+		t.Fatalf("the guesser's code took %v after foreign guesses and %v after ordinary ones, want 3 and 3", foreignOwn, wrongOwn)
+	}
+	if foreignTheirs != 0 || wrongTheirs != 0 {
+		t.Fatalf("the other binding's code took %d and %d attempts, want 0", foreignTheirs, wrongTheirs)
 	}
 }
 
-// The decoy is told apart only by being live for the address: a wrong code that
-// is nobody's still counts, and the attacker's own binding gets no free guess
-// from a code it did not ask for.
-func TestEmailCodeAWrongCodeThatIsNobodysStillCounts(t *testing.T) {
+// Through the real handler and service, 50 guesses of a code live for the
+// address under another binding trip the source limit at the same call, with
+// the same answers, as 50 ordinary wrong guesses: nothing tells them apart.
+func TestEmailCodeFiftyForeignGuessesTripTheSourceLimitLikeOrdinaryWrongGuesses(t *testing.T) {
 	e := signinSetup(t)
-	const addr = "decoy2@example.com"
-	e.requestCode(t, addr)
-	own := e.mail.lastCode(t)
-	for i := 0; i < 2; i++ {
-		if _, err := e.verify(addr, wrongCode(own), owner); errors.Is(err, auth.ErrEmailCodeForeign) || !errors.Is(err, auth.ErrEmailCodeInvalid) {
-			t.Fatalf("wrong code err = %v", err)
-		}
+	e.s.Config.Auth.EmailVerifySourceHour = 20
+	e.s.Config.Auth.EmailCodeDailyFailures = 1000
+	h := handler.NewAuthHandler(e.s.Config, e.s, ratelimit.NewMemorySSOStore(), nil)
+	post := func(addr, code, binding, remote string) int {
+		body := fmt.Sprintf(`{"email":%q,"code":%q,"binding":%q}`, addr, code, binding)
+		req := httptest.NewRequest("POST", "/api/v1/auth/email/verify", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = remote
+		rec := httptest.NewRecorder()
+		h.EmailCodeVerify(rec, req)
+		return rec.Code
 	}
-	if got := e.attempts(t, addr); len(got) != 1 || got[0] != 2 {
-		t.Fatalf("attempts = %v, want [2]", got)
+	const addr = "limit@example.com"
+	if err := e.request(addr, owner, "src-owner"); err != nil {
+		t.Fatal(err)
+	}
+	foreign := e.mail.lastCode(t)
+	e.clock.advance(time.Minute)
+	if err := e.request(addr, bind("guesser"), "src-guesser"); err != nil {
+		t.Fatal(err)
+	}
+	if mine := e.mail.lastCode(t); mine == foreign {
+		t.Skip("the two codes drew the same digits")
+	}
+	statuses := func(code, remote string) (out []int) {
+		for i := 0; i < 50; i++ {
+			out = append(out, post(addr, code, bind("guesser"), remote))
+		}
+		return out
+	}
+	foreignRun := statuses(foreign, "203.0.113.10:5000")
+	wrongRun := statuses(wrongCode(foreign), "203.0.113.11:5000")
+	for i := range foreignRun {
+		want := 401
+		if i >= 20 {
+			want = 429
+		}
+		if foreignRun[i] != want || wrongRun[i] != want {
+			t.Fatalf("guess %d: foreign = %d, ordinary = %d, want %d for both", i, foreignRun[i], wrongRun[i], want)
+		}
 	}
 }
 
