@@ -200,7 +200,7 @@ make ticketkey KEY_ID=2026-10
 | `SETTLE_INVOKERS` (`apparule-uploads@<project-id>.iam.gserviceaccount.com`)                 | ✓                      |         |              |               |
 | `INTERNAL_AUDIENCE` (the service's own `run.app` URL)                                             |                        |         | ✓            | ✓             |
 | Moderation (its own table): `INTERNAL_AUDIENCE`, `INTERNAL_INVOKERS` (`apparule-uploads@<project-id>.iam.gserviceaccount.com`), `CLASSIFIER=classifier.siglip:create`, `TEST_MODE=false`, `MODEL_THREADS=2` |                        |         |              |               |
-| `MODERATION_URL` (the moderation `run.app` URL), `MODERATION_TIMEOUT_MS`, `REVIEW_RETENTION_HOURS` |                        | ✓       |              |               |
+| `MODERATION_URL` (the moderation `run.app` URL), `MODERATION_TIMEOUT_MS`, `MODERATION_VIDEO_TIMEOUT_MS`, `REVIEW_RETENTION_HOURS` |                        | ✓       |              |               |
 | `INTERNAL_INVOKERS` (`apparule-common@<project-id>.iam.gserviceaccount.com`)                      |                        |         | ✓            | ✓             |
 | `KAFKA_BROKERS`, `KAFKA_SSL_CA`                                                                   | ✓                      | ✓       | ✓            | ✓             |
 | `KAFKA_USERNAME`, `KAFKA_PASSWORD` 🔒                                                             | ✓ `apparule`           | ✓       | ✓            | ✓             |

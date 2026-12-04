@@ -16,7 +16,7 @@ so only a few values matter locally:
 
 | Variable | Used by | Description |
 |----------|---------|-------------|
-| `CLASSIFIER` / `TEST_MODE` | moderation | The upload gate's model seam (`classifier.siglip:create` is the real model; `fake` only with `TEST_MODE=true`). With no classifier the service refuses to start. The real model also reads `MODEL_CACHE_DIR`, `MODEL_OFFLINE` and `MODEL_THREADS` (`make up-moderation-model`). `MODERATION_URL`, `MODERATION_TIMEOUT_MS` and `REVIEW_RETENTION_HOURS` are uploads' side (docs/flows/upload-gate.md). |
+| `CLASSIFIER` / `TEST_MODE` | moderation | The upload gate's model seam (`classifier.siglip:create` is the real model; `fake` only with `TEST_MODE=true`). With no classifier the service refuses to start. The real model also reads `MODEL_CACHE_DIR`, `MODEL_OFFLINE` and `MODEL_THREADS` (`make up-moderation-model`). `MODERATION_URL`, `MODERATION_TIMEOUT_MS`, `MODERATION_VIDEO_TIMEOUT_MS` and `REVIEW_RETENTION_HOURS` are uploads' side (docs/flows/upload-gate.md). |
 | `UPLOAD_TICKET_PRIVATE_KEY` / `UPLOAD_TICKET_PUBLIC_KEYS` | common / uploads | The upload-ticket key pair (a local-only pair ships in `.env.example`; `make ticketkey` makes real ones). |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | common | A Google OAuth web client. Register `GOOGLE_REDIRECT_URI` (default `http://localhost:3000/api/v1/auth/sso/google/callback`) as an authorized redirect URI. |
 | `JWT_SECRET` / `SESSION_SECRET` | common | Random secrets that sign the session JWT and seal the session cookie (`openssl rand -base64 48`). |

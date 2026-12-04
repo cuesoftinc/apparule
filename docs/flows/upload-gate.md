@@ -12,7 +12,7 @@
 | Upload | Gate kind | Checks |
 | --- | --- | --- |
 | Post photos (`POST /media/tickets`) | `post` | fashion and safety |
-| Post videos | `video` | fashion and safety, on frames sampled by time |
+| Post videos (not live: the gateway has no video route yet and answers `415`) | `video` | fashion and safety, on frames sampled by time and at every cut |
 | Show or product media | `show`, `product` | fashion and safety |
 | Avatar | `avatar` | safety only |
 | Thread attachment | `attachment` | safety only |
@@ -125,16 +125,21 @@ says is believed:
 | Rule | Refusal |
 | --- | --- |
 | The frame count must be known and equal to the frames that decode; one video stream and nothing else | `422 undecodable_image` |
-| The container accounts for every byte (the MP4's boxes tile the file and its data ends where the container says; an AVI or any other container is not a video here) | `422 undecodable_image` |
+| The container accounts for every byte (the MP4's boxes tile the file and its data ends where the container says; an AVI or any other container is not a video here; so a clip with anything after its last frame's data, such as trailing `free` or metadata boxes, is refused when sent to the service directly, and the gateway's own re-encode leaves none) | `422 undecodable_image` |
 | Length is the span of presentation timestamps; timestamps increase and spacing stays within `VIDEO_FPS_JITTER` of the median (no variable frame rate) | `422 undecodable_image` |
 | Longer than `VIDEO_MAX_SECONDS` | `422 video_too_long` |
 | A frame over `VIDEO_MAX_PIXELS` in the header, more than `VIDEO_MAX_DECODED_PIXELS` (6 Gpx: the longest clip the gateway makes, 120 s at 30 fps and 1280 x 1280) decoded in total, or decoding past `VIDEO_DECODE_SECONDS` | `422 video_too_large` (`details.reason`) |
 | A picture size in the stream's own parameter sets past twice `VIDEO_MAX_PIXELS` (the header can say less): the decoder refuses it before it allocates the frame; the child may use no more than `VIDEO_DECODE_MEMORY_BYTES` of address space (Linux) | `422 undecodable_image` |
 | Read first without decoding, for every packet's timestamp and position, so the final length is known before a frame is picked; then decoded end to end, and the decoder's timestamps must be the packets' | `422 undecodable_image` |
-| Sampled by time over that final length: equal slices (one per `1 / VIDEO_SAMPLE_FPS` seconds, at most `VIDEO_MAX_FRAMES`), each scoring the frame at a random time inside it, drawn afresh for every slice and clip, so which frames are scored cannot be known in advance. One frame a slice: a stretch shorter than a slice (10 s in a 120 s clip) can fall between them, a stretch of two slices or more cannot. Plus up to a third as many frames again at the biggest cut in each equal share of the clip (decoy flashes in one place cannot crowd out a cut in another), scored for safety only | n/a |
+| Scored by time over that final length: equal slices (one per `1 / VIDEO_SAMPLE_FPS` seconds, 0.5 s by default, at most `VIDEO_MAX_FRAMES`, 240), each scoring the frame at a random time inside it, drawn afresh for every slice and clip, so which frames are scored cannot be known in advance. A stretch of a second or more always holds a scored frame; one of half a second is scored in at least three runs in four | n/a |
+| Scored at every cut: each frame whose 16 x 16 colour thumbnail differs from the last frame's by `VIDEO_CUT_THRESHOLD` (8 of 255) and from every frame already scored by `VIDEO_CUT_DISTINCT` (3), for safety only. So a stretch of one frame that starts with a cut is scored wherever the clock falls, and the same decoy flash repeated is one cut, not many. Only a stretch that fades in, is shorter than a slice and changes no thumbnail by the threshold can fall between the scored frames | n/a |
+| More than `VIDEO_MAX_CUTS` (120) different cuts: the clip is refused, never partly checked, so decoys cannot push the real thing out | `422 video_too_large` (`details.reason` `cuts`) |
+| More than `MAX_REQUEST_FRAMES` (480) frames scored across one request's files; frames are scored at no more than `VIDEO_FRAME_EDGE` (512) pixels on the long side, over the 384 the model reads | `422 video_too_large` (`details.reason` `frames`) |
 | A body over `MAX_REQUEST_BYTES` (refused before it is read), or the videos of one request decoding past `REQUEST_DEADLINE_SECONDS` together | `413 file_too_large`; `422 video_too_large` (`details.reason` `deadline`) |
 
-Before that, `api/uploads` re-encodes every clip (MP4, MOV, Matroska or WebM) to
+Not live yet: the gateway has no video route and answers `415`, and nothing in it calls
+the re-encoder below. The gate's video side is built and tested ahead of that route.
+When it lands, `api/uploads` re-encodes every clip (MP4, MOV, Matroska or WebM) to
 MP4 with ffmpeg run confined, its output capped at the gate's byte limit
 (`MAX_VIDEO_BYTES`; a clip that cannot be re-encoded under it is
 `413 file_too_large`): the container is chosen from the magic bytes (MP4/MOV, Matroska/WebM
@@ -187,8 +192,22 @@ photographic nudity set) and the per-category table are in the model review.
 Re-tune the thresholds on the first labelled Apparule uploads.
 
 The first request after a cold start waits for the model (about 5 s), and
-uploads' `MODERATION_TIMEOUT_MS` is 10 s, so the service keeps one instance
-warm (`min instances 1`) and its startup probe allows 60 s.
+uploads' `MODERATION_TIMEOUT_MS` is 10 s for photos, so the service keeps one
+instance warm (`min instances 1`) and its startup probe allows 60 s.
+
+A video can take far longer than a photo: the gate waits up to
+`CLASSIFY_QUEUE_SECONDS` (8 s) for the one classify slot, then decodes (each
+clip is killed at `VIDEO_DECODE_SECONDS`, 30 s) and scores in chunks of 8
+frames under one `REQUEST_DEADLINE_SECONDS` (90 s) for the whole request; past
+it the answer is `503 busy`, so nothing holds the slot longer. Uploads waits
+`MODERATION_VIDEO_TIMEOUT_MS` (105 s: the queue, the deadline and a margin) for
+a request that carries a video, and refuses to start with one under
+`MODERATION_TIMEOUT_MS`. A valid long clip is therefore never cut off by the
+gateway before the gate answers, and a gate that does not answer in time is
+`503` and the upload fails closed. At about 120 ms a frame the real model
+scores a 120 s clip (up to 360 frames) in about 43 s of the one slot, so while
+it does other requests queue, and are refused as busy after 8 s; raise
+`CLASSIFY_CONCURRENCY` only with the instance's CPU.
 
 ## 8. Audit
 
@@ -198,3 +217,42 @@ outcome, reason, checks, model and policy versions, per-item scores, and for an
 unsure refusal the appeal (token hash, held objects, expiry). Pixels are never
 in an event or a row. Datadog service `apparule-api-moderation` carries the gate's
 logs and traces; the log contract is the same as the other services'.
+
+## 9. Too many refusals
+
+`api/common` pauses an account's uploads when too many are turned away
+(the limits `RefusalsPerHour`, 5, and `RefusalPause`, one hour, in
+`internal/config`). A refusal is any gate decision that is not
+`allowed`: not fashion, unsafe, or unsure. Five of them within an hour pause
+uploads for an hour from the latest, and asking for a ticket in that time is
+`429 uploads_paused` with `Retry-After`, so nothing reaches the gate. The
+message is plain: "Several of your uploads were turned away, so uploads are
+paused for now. Try again in N minutes." A refusal that staff overturned on
+appeal does not count, a dismissed one does, and allowed uploads never do. The
+count is per account and is read from the decisions the gate recorded
+(`upload_moderation`), so it survives restarts and needs no counter. It stops
+someone probing the gate with variations of one picture.
+
+## 10. Where the sandbox runs
+
+Nothing calls the sandbox until a video route exists, so the live pod and the
+default compose service run with their ordinary security context. When a route
+is added, the re-encode (section 6) needs user namespaces and nothing else, and
+the container carries the smallest profile that allows it: Docker's default
+seccomp profile plus `clone`, `unshare`, `mount`, `pivot_root` and `umount2`
+(`deploy/helm/files/seccomp/apparule-uploads-bwrap.json`, built and checked by
+`make seccomp-profile` and `make check-seccomp-profile`), every capability
+dropped, privilege escalation off, `/proc` and the other system paths left
+masked (bubblewrap is started without its own `/proc`). Compose is for
+development: `docker-compose.video-sandbox.yml` adds the profile with `-f`. On
+a Linux host with AppArmor, Docker's default AppArmor profile denies `mount`
+inside a user namespace: start it with `UPLOADS_APPARMOR=unconfined`. The Helm
+chart takes `values-video-sandbox.yaml` (`seccompProfile: Localhost` with that
+file, `hostUsers: false` on Kubernetes 1.30 or later, no privilege gain) and
+refuses to render without those settings when the sandbox is asked for, and
+refuses an `Unconfined` profile or an `Unmasked` `/proc` always (`make
+check-helm`); the file must be on each node under the kubelet's seccomp
+directory (`seccomp.install` turns on a DaemonSet that puts it there). The
+Cloud Run service (in the IaC repository, not here) has its own seccomp and
+namespace rules and is not covered by any of this: run `make
+check-video-sandbox` against it before a video route is added there.

@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Upload gate refuses non-fashion and unsafe photos and videos before storing them.
+- Video check scores every 0.5 seconds and every cut to a new picture.
+- Five refused uploads in an hour pause that account's uploads for an hour.
+- Video uploads wait 105 seconds for the gate, then fail closed.
+- Video sandbox runs under a narrow seccomp profile, never unconfined.
+- Unreadable or oversized uploads are refused plainly, not told to retry later.
 - Ask for Review sends an unsure photo to the staff moderation queue.
 - Composer shows refused photos as Not accepted on web and mobile.
 - Server-side Paystack reference verification on checkout return and scheduled
