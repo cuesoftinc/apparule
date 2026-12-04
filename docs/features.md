@@ -106,7 +106,7 @@ Social set (ruling C38, build order D64): starts after the phones carry the new 
 | F7-2 | Story create | photo or 15 s video through the gate, caps (30 a day), text overlay, look tag, audience | api.md §2.6 | F7-1, F6-1 |
 | F7-3 | Tray and viewer API | `GET /stories/tray`, per-author stories, seen state, `POST /stories/views` | api.md §2.6 | F7-1, F3-3 |
 | F7-4 | Viewer list | author-only `GET /stories/{id}/viewers`, view counter flush | D67, D80 | F7-3 |
-| F7-5 | Stories UI (phone) | Story Tray on both list feeds, Story Viewer, Story Creator | pages.md D-1 | F7-2, F7-3 |
+| F7-5 | Stories UI (phone) | Story Tray on both list feeds (Live ring first when a followed host is live, F9-9), Story Viewer, Story Creator | pages.md D-1 | F7-2, F7-3 |
 | F7-6 | Stories UI (web) | tray on `/app`, viewer modal, creator modal | pages.md D-1 | F7-5 |
 | F7-7 | Story trust and safety | audience rules, minors (followers only), evidence hold, reports | flows/trust-safety.md §1, §3 | F3-7, F7-2 |
 
@@ -138,7 +138,7 @@ Social set (ruling C38, build order D64): starts after the phones carry the new 
 | F9-6 | Replays | publish the recording as a `replay` post after transcode and gate | D73 | F9-2, F6-3 |
 | F9-7 | Events and RSVP | `EVENT`, `EVENT_RSVP`, reminders (24 h, 15 min, live), `.ics`, share link | data-model.md §7.5, api.md §2.9 | F2-1, F4-8 |
 | F9-8 | Fashion weeks | `FASHION_WEEK`, hub API, staff entry; empty until the research lands | D74 | F9-7 |
-| F9-9 | Runways tab (phone) | Live Now strip, upcoming events, replays, fashion weeks | pages.md D-4 | F9-3, F9-7 |
+| F9-9 | Runways and events on Discover, Live ring (phone) | Live ring first in the story row, Discover section with Live Now strip, upcoming events, replays, fashion weeks (no Runways tab) | pages.md D-4, C43 | F9-3, F9-7 |
 | F9-10 | Live UI (phone) | Live Viewer, Go Live setup, broadcast and summary | pages.md D-4 | F9-4 |
 | F9-11 | Event UI (phone) | Event, Event Create, Event Attendees, Fashion Week | pages.md D-4 | F9-7, F9-8 |
 | F9-12 | Live and events (web) | `/app/live`, `/app/events` | pages.md D-4 | F9-9..11 |

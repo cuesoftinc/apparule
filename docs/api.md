@@ -181,7 +181,7 @@ Likes, saves, comments, shares, requests ("Request this look") and reports are t
 
 | Method & path | Purpose |
 | --- | --- |
-| `GET /live?cursor` | `{now: [...], upcoming: [...], replays: [...]}` for the Runways tab; live items carry `viewers`, `host`, `event`, `cover` |
+| `GET /live?cursor` | `{now: [...], upcoming: [...], replays: [...]}` for the Live ring and the Discover Runways and events section (C43); live items carry `viewers`, `host`, `event`, `cover`, `followed` (the caller follows the host: the app puts those first in the story row as the Live ring) |
 | `POST /live` | host (a designer of 18 and over, no open strike: else `403 forbidden`): `{title, event_id?, scheduled_at?, cover_media_id?}` → `201` with `ingest {url, stream_key}` (the key is returned once); `409 live_already_active` |
 | `POST /live/{id}/start` | host: `409 stream_not_ready` until the provider sees the encoder; then `status: live` |
 | `POST /live/{id}/end` | host; the same effect as 5 minutes without ingest or the 4-hour cap |

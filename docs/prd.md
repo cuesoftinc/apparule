@@ -164,7 +164,7 @@ self-serve ads. The code has none of this yet; build starts after the new-design
 
 | Persona | Job-to-be-done | Surface |
 | --- | --- | --- |
-| Fashion fans | Watch looks and runway walks, follow designers, message people, go to a show | Feed, Reels, Runways, Inbox |
+| Fashion fans | Watch looks and runway walks, follow designers, message people, go to a show | Home, Reels, Discover (Runways and events), Messages |
 | Creators (any account, designers for Reels) | Share a story, post a Reel, host a live show, announce an event | Story Creator, Reel Creator, Go Live, Event Create |
 | Designers and brands | Promote a look or a story to people who would like it, in any currency, and see the result | Ads Manager, Boost Sheet |
 | Staff (moderators) | Review reports, ads and appeals, cut a live stream | Moderation queue |

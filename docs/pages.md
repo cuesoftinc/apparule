@@ -239,7 +239,7 @@ and is renamed `Reels` (D-3), not redrawn.
 
 | ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| FD1 | `Feed · Following` | Feed Tabs, header icons, **Story Tray**, Feed Post cards, Reel Cards, one Sponsored Feed Post after the third card (D77), Caught-up divider | cards and tray | Story Tray Loading + 2 Feed Post skeletons | "Follow designers to fill your feed" + Discover button | "Couldn't load your feed" + Retry (tray hides on its own error) | n/a: a signed-out user is sent to sign-in |
+| FD1 | `Feed · Following` | Feed Tabs, header icons, **Story Tray** (a Live ring first while a followed designer is live, D-4), Feed Post cards, Reel Cards, one Sponsored Feed Post after the third card (D77), Caught-up divider | cards and tray | Story Tray Loading + 2 Feed Post skeletons | "Follow designers to fill your feed" + Discover button | "Couldn't load your feed" + Retry (tray hides on its own error) | n/a: a signed-out user is sent to sign-in |
 | FD2 | `Feed · For You` | as FD1, ranked (api.md §2.3); extra variant `· Sponsored` shows the Sponsored card | cards and tray | as FD1 | "Nothing to show yet" + Discover button | as FD1 | n/a: as FD1 |
 
 ### D-1 Stories (SOC-011)
@@ -288,9 +288,12 @@ Rules D68: a Reel is a designer post of kind `reel`, 3 to 90 seconds, original a
 
 Rules D73, D74, D85: designer hosts of 18 and over, RTMPS from the app, low-latency HLS, frames checked while live; events free with RSVP and reminders, fashion weeks entered by staff.
 
+Where Runways live (C43): there is no Runways tab. A live show shows as a **Live ring** at the front of the story row on Home (the unseen gradient ring with a small Live pill straddling its bottom, first in the row; tapping it opens LV2),
+and Discover carries a **Runways and events** section above the grid: a horizontal row of Live Tiles and Event Cards with See all (LV1 is that section and its full list, LV11 the filtered list). Follows and Violet are the only ring colours: no green ring.
+
 | ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| LV1 | `Runways` | the Runways tab: **Live Tile** strip (Live now), upcoming Event Cards, replays (Reel Grid Tile), Fashion Weeks entry | strip and lists | Skeleton tiles | "No live shows or events right now" + Fashion Weeks | "Couldn't load Runways" + Retry | n/a |
+| LV1 | `Discover · Runways and Events` | the Runways and events section of Discover (C43), a horizontal row above the grid, and its See all page: **Live Tile** strip (Live now), upcoming Event Cards, replays (Reel Grid Tile), Fashion Weeks entry | strip and lists | Skeleton tiles | "No live shows or events right now" + Fashion Weeks | "Couldn't load Runways" + Retry (the Discover grid still loads) | n/a |
 | LV2 | `Live Viewer` | full-screen HLS, Live Badge, Viewer Count Chip, host Avatar + Follow, **Live Comment Row** list, **Live Composer**, Live Reaction hearts, ⋯ report, close; variant `· Ended` ("This live has ended" + Watch replay) | live | Stream Status Banner "Connecting" | "Be the first to say hi" | Stream Status Banner "Reconnecting" or "Couldn't play this stream" + Retry | "This stream isn't available" (blocked, cut) |
 | LV3 | `Go Live · Setup` | camera preview, title Input, Event Select, cover Photo Slot, "Go live" button | form | starting the channel | n/a | "Couldn't start the stream" or "You already have a live stream" | "Live is for designers aged 18 and over", or "Live hosting is paused until {date}" |
 | LV4 | `Go Live · Broadcast` | preview, Live Badge, Viewer Count Chip, comments, **Broadcast Control Bar** (end, flip, mute, slow mode, pin) | live | Stream Status Banner "Connecting" | "No comments yet" | Stream Status Banner "Reconnecting", "Your connection is weak" | n/a |
@@ -347,7 +350,7 @@ The web app adapts each phone screen into the existing rail layout: `/app` (FD1 
 | SI-1 | Story ring and progress | unseen ring is the gradient and crossfades to the 1 px border when seen (MI-8); segments fill linearly (5 s a photo, the clip's length a video), hold pauses, tap right or left steps, swipe down closes; light haptic on step |
 | SI-2 | Reels | swipe up snaps to the next in 240 ms; double-tap likes (MI-1); tap toggles sound with a 150 ms fade; the Video Track fills as it plays; the next Reel preloads |
 | SI-3 | Message send | the bubble rises 180 ms into place with a sending dot that becomes a tick; a failed bubble shows Retry (MI-18 optimistic); typing uses MI-17; accepting a request slides the row into Primary |
-| SI-4 | Live | hearts float up 1.2 s and fade; comments enter from the bottom and fade after 8 s in the overlay; the viewer count changes with a soft count |
+| SI-4 | Live | the Live ring appears first in the story row with a 180 ms fade and drops out when the stream ends; hearts float up 1.2 s and fade; comments enter from the bottom and fade after 8 s in the overlay; the viewer count changes with a soft count |
 | SI-5 | RSVP | the RSVP Control morphs Not going to Going in 150 ms (as MI-7) with a light haptic |
 | SI-6 | Sponsored | the Sponsored Chip never animates and never hides; Hide this ad collapses the card to "Ad hidden" in 200 ms |
 | SI-7 | Campaign | status Badge pulses once on change (MI-14); budget Slider ticks haptically per step; paying reuses MI-15 |
