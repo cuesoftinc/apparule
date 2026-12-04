@@ -81,12 +81,13 @@ Renders (`tools/pr_scene.py`, `tools/pr_materials.py`, `tools/render_blender.py`
 
 ## Tests
 
-- `api/segmentation/tests/test_body3d_pure.py` and `test_body3d_photoreal.py` (numpy only, part of `make verify-segmentation`): glTF writer, ring slicing, proxy fitting, parameters, melanin model, cellular noise, garment clipping, knit and fibre textures
-- `api/segmentation/tests_body3d` (`make verify-body3d`, needs `requirements-body3d.txt` and the assets; CI runs it when the exporter changes): stature within 1 cm at metric scale, A-pose angle, UV range, unit normals, tangents, PBR material set, normal map statistics, rings against measurements, the hip ring against an independent tape scan of the exported mesh, the waist against Anny's waist circumference, skin-tone luminance range, UV baking and noise
+- `api/segmentation/tests/test_body3d_pure.py` (numpy only, part of `make verify-segmentation`): glTF writer, ring slicing, proxy fitting, parameters, melanin model, asset pins
+- `api/segmentation/tests_body3d` (`make verify-body3d`, needs `requirements-body3d.txt` and the assets; CI runs it when the exporter changes): stature within 1 cm at metric scale, A-pose angle, UV range, unit normals, tangents, PBR material set, normal map statistics, rings against measurements, the hip ring against an independent tape scan of the exported mesh, the waist against Anny's waist circumference, skin-tone luminance range, UV baking and noise, per-person faces, vellus, hair shells, welded underwear that stays at the pelvis, baked occlusion
 
 ## Not done
 
-- Web asset size: a `.glb` at 2048 px textures is 4.2 MB (chidi), 4.5 MB (tom), 6.3 MB (mei), 6.8 MB (amara); the dev sample (amara, 1024 px, with rings) is 5.8 MB. Hair cards are 1.8 MB of it.
-- Not yet mistaken for a photograph. The renders read as high-end CG: faces come from Anny's phenotype with no per-person sculpting, skin has pores and tone variation but no fine vellus hair or sweat sheen, hair has no flyaway strands, and brows and lashes are still alpha cards.
-- The `.glb` hair is ribbon cards, so web and phone show less hair detail than the Cycles strand render.
+- Web asset size: the dev sample (amara, 1024 px textures, rings, baked occlusion) is 4.9 MB. Hair is 2.4 MB of it.
+- Not yet mistaken for a photograph. The renders read as high-end CG: faces come from Anny's phenotype and local changes with no scanned or sculpted detail, skin has pores, tone variation and vellus but no real subsurface in the viewers, and brows and lashes are still alpha cards.
+- The `.glb` hair is shell layers, not strands, so web and phone show less hair detail than the Cycles strand render, and the strand fuzz and flyaways exist only in the renders.
+- The hip is the fullest tape girth between the crotch and the waist; a tailor's seat girth that wraps both thighs below the crotch is larger (amara 112.6 cm against 103.5 cm here).
 - The pose is fixed (A-pose). Clothes beyond underwear need a rig-driven pose or garment simulation on top.

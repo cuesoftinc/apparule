@@ -109,7 +109,7 @@ def build_shells(strands: Strands, style: HairStyle, frame: HeadFrame) -> tuple[
         front = smoothstep(np.radians(135.0), np.radians(105.0), np.abs(cell_az))[:, None] * smoothstep(np.radians(-36.0), np.radians(-14.0), el)[None, :]
         has_hair = np.maximum(has_hair, front)
         # the hem stops at the jaw round the sides and front; only the back hangs lower
-        cut = smoothstep(np.radians(-34.0), np.radians(-46.0), el)[None, :] * smoothstep(np.radians(155.0), np.radians(125.0), np.abs(cell_az))[:, None]
+        cut = smoothstep(np.radians(-26.0), np.radians(-36.0), el)[None, :] * smoothstep(np.radians(155.0), np.radians(125.0), np.abs(cell_az))[:, None]
         has_hair = has_hair * (1.0 - cut)
         reach = _fill(_blur(outer, (count >= 2).astype(float), 1.4), (count >= 2).astype(float))
     else:
