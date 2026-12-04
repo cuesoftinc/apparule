@@ -107,8 +107,10 @@ func (h *AuthHandler) EmailCodeVerify(w http.ResponseWriter, r *http.Request) {
 	token, err := h.svc.VerifyEmailCode(r.Context(), req.Email, req.Code, req.Binding)
 	switch {
 	case errors.Is(err, auth.ErrEmailCodeInvalid):
-		if err := h.store.RecordVerifyFailure(context.WithoutCancel(r.Context()), source, now, limits); err != nil {
-			slog.ErrorContext(r.Context(), "email code verify: count wrong code", "error", err)
+		if !errors.Is(err, auth.ErrEmailCodeForeign) { // a decoy mailed to the person is no guess of theirs
+			if err := h.store.RecordVerifyFailure(context.WithoutCancel(r.Context()), source, now, limits); err != nil {
+				slog.ErrorContext(r.Context(), "email code verify: count wrong code", "error", err)
+			}
 		}
 		writeError(w, http.StatusUnauthorized, "code_invalid", "That code is wrong or has expired. Ask for a new one.", nil)
 		return
