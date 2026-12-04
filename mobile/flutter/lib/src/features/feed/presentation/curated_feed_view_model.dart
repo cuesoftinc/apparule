@@ -30,9 +30,9 @@ class FeedLandingTab extends _$FeedLandingTab {
   @override
   FeedTab? build() => null;
 
-  void request(FeedTab tab) {
-    state = tab;
-  }
+  // A notifier method reads as an action at its call sites, not a setter.
+  // ignore: use_setters_to_change_properties
+  void request(FeedTab tab) => state = tab;
 
   void clear() => state = null;
 }
