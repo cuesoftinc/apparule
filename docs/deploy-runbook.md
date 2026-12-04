@@ -138,6 +138,35 @@ the keys `apparule:*` only: `REDIS_HOST`, `REDIS_PORT`, `REDIS_USERNAME`,
 default). Only `common` uses it, for rate
 limits and the upload quota; if it is unreachable the limits fail open.
 
+### 3.4 Human proof for the emailed code
+
+The code request carries a proof that the caller is a person or our own app
+([flows/auth.md](flows/auth.md#proof-of-a-person-emailed-code-request)). Each
+platform has a mode and its own release gate; the stack sets all three modes
+(an unset mode stops common from starting on Cloud Run).
+
+| Platform | Account side | Where it lives | Mode set in the stack |
+| --- | --- | --- | --- |
+| Web | a Cloudflare Turnstile widget for `apparule.cuesoft.io` | created by the cloudflare stack; its secret key and site key are written to the Doppler `apparule` stg config by the doppler stack as `TURNSTILE_SECRET_KEY` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`; the web build inlines the site key at build time (a Docker build argument, or the App Hosting build environment) | `TURNSTILE_MODE` |
+| Android | the app `io.cuesoft.apparule` linked to the Google Cloud project `cuesoft-website` (the Play-linked project Cueprise already uses) in the Play Console | common impersonates `play-integrity-verifier@cuesoft-website.iam.gserviceaccount.com` as `apparule-common@sandbox-e306a.iam.gserviceaccount.com`; the app is built with `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER=761227574628` in `env/prod.json` | `PLAY_INTEGRITY_MODE` |
+| iPhone | the App Attest capability on the App ID `io.cuesoft.apparule` | `APP_ATTEST_APP_ID` (`<team id>.io.cuesoft.apparule`) in the Doppler `apparule` stg config; the prod target signs with `ios/Runner/Runner.entitlements` | `APP_ATTEST_MODE` |
+
+Release order (each step is a deploy of the stack or a client release; none needs a code change to roll back, set the mode to `monitor` or `off` in the stack):
+
+1. Ship common with all three modes at `monitor` (App Attest at `off` until its App ID is in Doppler and an iOS build with App Attest is out). Monitor checks and logs and refuses nothing, so clients that send no proof still sign in.
+2. Ship the clients: the web build with the site key, the Android and iOS builds with their checks.
+3. Read `event:human_proof.checked` in Datadog by `platform`, `outcome` and `reason`: a platform's real traffic should be passing before it enforces; every `failed` and `unverified` has a reason (`token_missing` is a client that sends no proof, an old build).
+4. Move one platform at a time to `enforce`, only after the client version that sends its proof is the one in users' hands (an older build sends none and is then refused `403 human_proof_required`, with Google and Apple sign-in still available to it). Because the platform is the caller's own claim, the proof protects sign-in only once all three enforce; common warns at start while they differ.
+
+Facts to know before enforcing:
+
+- Google's Play Integrity decode quota belongs to the project, which is `cuesoft-website`, shared with Cueprise's apps; `HUMAN_PROOF_SOURCE_HOURLY_LIMIT` caps what one source can spend of it.
+- Turnstile tokens, Play tokens and App Attest challenges are single use and remembered in Redis (in process without it); if Redis is configured but unreachable, a check cannot be recorded and answers `503 human_proof_unavailable` instead of passing (this guard fails closed, unlike the rate limits above).
+- Google or Cloudflare being unreachable is `503 human_proof_unavailable` under `enforce` and a logged pass under `monitor`.
+- Apple's attestation root is embedded in the image (valid until 15 Mar 2045).
+- A person on a rooted phone, or with no Play services, is refused under `enforce` on Android and can use Google or Apple sign-in instead.
+- Steps no API can do (a person must do them in the account): linking the app to the Cloud project in the Play Console, enabling App Attest on the App ID in the Apple Developer account, and giving the Cloudflare deploy token the Account Turnstile Edit permission.
+
 ## 4. Cloud Storage
 
 1. Use the shared bucket your storage bucket with
@@ -206,6 +235,12 @@ make ticketkey KEY_ID=2026-10
 | `PAYSTACK_PUBLIC_KEY`                                                                             | ✓ (checkout)           |         |              |               |
 | `BREVO_API_KEY` 🔒, `BREVO_FROM_EMAIL`, `BREVO_FROM_NAME`                                         | ✓ (sign-in codes)      |         |              | ✓             |
 | `TRUSTED_PROXY_HOPS` (common: `1`, Cloud Run's own front end; web app: read first, below), `CLIENT_ADDRESS_SECRET` 🔒 (32+ characters)  | ✓                      |         |              |               |
+| `TURNSTILE_MODE`, `PLAY_INTEGRITY_MODE`, `APP_ATTEST_MODE` (`off`, `monitor` or `enforce`; none may be unset on Cloud Run; §3.4) | ✓ | | | |
+| `TURNSTILE_SECRET_KEY` 🔒, `TURNSTILE_HOSTNAMES` | ✓ | | | |
+| `PLAY_INTEGRITY_SERVICE_ACCOUNT`, `PLAY_INTEGRITY_PACKAGE_NAME` | ✓ | | | |
+| `APP_ATTEST_APP_ID` (`<team id>.<bundle id>`), `APP_ATTEST_ENVIRONMENT` (`production`) | ✓ | | | |
+| `HUMAN_PROOF_SOURCE_HOURLY_LIMIT` (optional, 120) | ✓ | | | |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (a web build setting, public, inlined at build time) | web app | | | |
 | `CORS_ORIGINS` (the website origin)                                                               | ✓                      | ✓       |              |               |
 | `WAKE_COMMON_URL` (the common URL)                                                                |                        | ✓       |              |               |
 | `WAKE_SEGMENTATION_URL`, `WAKE_COMMERCE_URL`                                                      | ✓                      |         |              |               |

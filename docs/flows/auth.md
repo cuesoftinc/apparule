@@ -88,7 +88,7 @@
 
 ### Emailed code
 
-- `POST /api/v1/auth/email/code {email, binding}` answers `202 {expires_in,
+- `POST /api/v1/auth/email/code {email, binding, proof}` answers `202 {expires_in,
   resend_after}` for any address. A code is six digits, valid 10 minutes,
   single use, stored only as an HMAC (keyed with `SESSION_SECRET`, bound to the
   address) and sent through Brevo (`BREVO_API_KEY`). Without a key the request
@@ -248,6 +248,83 @@
   for a day, and 60 wrong codes an hour from anyone answers every web caller's
   email verify `429` until the hour ends.
 
+### Proof of a person (emailed code request)
+
+The code request is the one call that costs money (an email) and needs no
+account, so it carries a proof that the caller is a person or our own app: a
+Cloudflare Turnstile token on web, a Google Play Integrity verdict on Android,
+an Apple App Attest assertion on iPhone. The `proof` object names its
+`platform` (`web`, `android` or `ios`) and carries that platform's evidence;
+every platform's proof is bound to the request it travels with through the
+`binding` (see below). Verify and the handoff exchange carry no proof.
+
+| Platform | `proof` | What the API checks |
+| --- | --- | --- |
+| web | `{platform: "web", token}` from a widget rendered with the action `email-code` | Cloudflare `siteverify` with `TURNSTILE_SECRET_KEY`: the token is valid, its `action` is `email-code`, its `hostname` is one of `TURNSTILE_HOSTNAMES` (the web app's host unless set), its `challenge_ts` is within 5 minutes, and it has not been used before (single use, remembered 15 minutes). |
+| android | `{platform: "android", token}`, or `{platform: "android", error}` with the Play error name when there is no token | Play decodes the token (`PLAY_INTEGRITY_SERVICE_ACCOUNT`, impersonated keyless): package is `PLAY_INTEGRITY_PACKAGE_NAME`, `requestHash` equals the binding's hash, the request is within 5 minutes, the app is recognised, the device meets device integrity, and the token has not been used before. |
+| ios | `{platform: "ios", key_id, challenge, assertion}` | The key was registered (below); the assertion's signature verifies with it, its app id hash is `APP_ATTEST_APP_ID`'s, its counter is higher than the last one stored (a replay is refused), and it signs the binding and a challenge the API issued, spent on use. |
+
+An iPhone registers its key once, before its first code request:
+`POST /api/v1/auth/proof/challenge` answers `200 {challenge, expires_in}`; the
+app attests a new App Attest key with `clientDataHash` = SHA-256 of
+`apparule-app-attest`, a newline and the challenge; `POST
+/api/v1/auth/proof/attest {key_id, challenge, attestation}` answers `204` once
+Apple's certificate chain verifies to Apple's App Attestation root, the nonce
+and app id match, the key id is the hash of the public key, the counter is 0
+and the environment matches `APP_ATTEST_ENVIRONMENT`. The attestation is bound
+to its challenge alone, so a key can be registered with no code request in
+flight. Each code request then fetches a fresh challenge and signs `clientDataHash`
+= SHA-256 of `apparule-email-code`, the binding and the challenge, newline
+apart. An assertion the API cannot match to a key answers `403
+human_proof_required` with `details.reason` `key_unknown` (the app drops the
+key and registers a new one, once); one made under a spent or expired challenge
+says `challenge_expired` (the app asks again with a new challenge, once).
+
+The binding ties a proof to its request: Android's `requestHash` is the
+unpadded base64url SHA-256 of `apparule-email-code`, a newline and the binding;
+iOS signs the binding inside `clientDataHash`. Web's token carries no hash (the
+widget cannot bind one), so a web token proves a person but is not tied to the
+address typed.
+
+Modes. Each platform has its own mode, `TURNSTILE_MODE`, `PLAY_INTEGRITY_MODE`
+and `APP_ATTEST_MODE`:
+
+| Mode | Behaviour |
+| --- | --- |
+| `off` | nothing is checked or logged; a token is not read |
+| `monitor` | the proof is checked and the verdict logged (`human_proof.checked` with `mode`, `platform`, `outcome`, `decision` and `reason`); nothing is refused |
+| `enforce` | a request whose proof is missing or fails is refused; one whose check could not be run is `503` |
+
+A mode left unset is `off` off Cloud Run and stops the server from starting on
+it, so a deployment never runs without deciding. `monitor` and `enforce` need
+their settings (the Turnstile secret key; the Play verifier account; the App
+Attest app id), and `TURNSTILE_VERIFY_URL` (for runs against Cloudflare's dummy
+keys) is refused on Cloud Run.
+
+Refusals: `403 human_proof_required` (no proof, a wrong or reused one, or a
+platform that is not named: a request that names no known platform is judged by
+the strictest of the three modes), `503 human_proof_unavailable` (Google,
+Cloudflare or our own credentials could not be read; never the caller's fault,
+so nothing is spent), and `429 rate_limited` with `Retry-After` when a source
+spends more than `HUMAN_PROOF_SOURCE_HOURLY_LIMIT` (120) checks and challenges
+an hour, so a flood cannot use up Google's decode quota. The check runs before
+the address is looked at or an email is sent, so a refused request costs the
+address nothing.
+
+What the proof does not do. The platform is the caller's own claim, so a
+caller can name a platform whose mode is weaker; the proof protects sign-in
+only when all three platforms are in `enforce` (the server logs a warning at
+start when some enforce and others do not). A Turnstile token is not tied to
+the address. Play Integrity and App Attest prove the app and device, not the
+person. A person on a rooted phone or with no Play services gets
+`403 human_proof_required` under `enforce` and can still use Google or Apple
+sign-in. Web and the app send no proof when their check is unavailable (the
+widget script blocked, no Play services) and the API decides: under `monitor`
+the request goes through and is logged.
+
+Settings: see `api/common/.env.example`. Release order is in the
+[deploy runbook](../deploy-runbook.md#34-human-proof-for-the-emailed-code).
+
 ### Account deletion
 
 - `POST /api/v1/me/deletion` is the in-app delete, in one transaction: refuse
@@ -321,7 +398,8 @@ sequenceDiagram
     participant M as Brevo
 
     U->>W: Continue with Email (address)
-    W->>C: POST /api/v1/auth/email/code {email, binding}
+    W->>C: POST /api/v1/auth/email/code {email, binding, proof}
+    C->>C: check the proof for the platform (off, monitor or enforce)
     C->>M: send six-digit code
     C-->>W: 202 {expires_in, resend_after}
     U->>W: code from the email
@@ -346,6 +424,9 @@ sequenceDiagram
 | Account is suspended | `/signin?error=account_disabled` (code verify: `403`) |
 | Emailed code wrong, expired, replayed, or sent with another binding | `401 code_invalid`; a new code can be requested |
 | Too many code requests | `429 rate_limited` with `Retry-After` |
+| Emailed code request with no proof, a wrong or reused one, from an app the platform does not vouch for (`enforce`) | `403 human_proof_required`; web reloads its check, the app is asked to update; Google and Apple sign-in still work |
+| The proof could not be checked (Google or Cloudflare unreachable) | `503 human_proof_unavailable`; try again in a few minutes |
+| iPhone key or challenge the API does not know | `403 human_proof_required` with `details.reason` `key_unknown` or `challenge_expired`; the app registers a new key or asks for a new challenge once |
 | Apple cannot be reached at the final sweep | the account waits for the next sweep; the sweep reports it |
 | In-app browsers blocking popups (IG/Twitter webviews) | no popup is used: the flow is full-page redirects |
 | Account deletion | blocked while money is in flight: any non-terminal order (either role) or unsettled payout → `409 account_has_active_orders`; otherwise account enters `deletion_pending` (no new social/commerce actions); signing in within 30 days cancels it; after 30 days the sweep hard-deletes ACCOUNT + vault per retention rules, once the last order is terminal and payouts settle |
