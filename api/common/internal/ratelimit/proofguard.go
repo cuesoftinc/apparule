@@ -65,12 +65,21 @@ func (g *redisProofGuard) Hit(ctx context.Context, key string, max int, window t
 type MemoryProofGuard struct {
 	mu   sync.Mutex
 	once map[string]time.Time
-	hits map[string]int
+	hits map[string]*memoryHit
+	max  int
 	now  func() time.Time
 }
 
+type memoryHit struct {
+	n   int
+	end time.Time
+}
+
+// maxMemoryHits bounds the counters the in-process guard keeps.
+const maxMemoryHits = 10000
+
 func NewMemoryProofGuard() *MemoryProofGuard {
-	return &MemoryProofGuard{once: map[string]time.Time{}, hits: map[string]int{}, now: time.Now}
+	return &MemoryProofGuard{once: map[string]time.Time{}, hits: map[string]*memoryHit{}, max: maxMemoryHits, now: time.Now}
 }
 
 func (m *MemoryProofGuard) ClaimOnce(ctx context.Context, key string, ttl time.Duration) (bool, error) {
@@ -98,10 +107,24 @@ func (m *MemoryProofGuard) Hit(ctx context.Context, key string, max int, window 
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	slot := fmt.Sprintf("%s:%d", key, m.now().UnixMilli()/window.Milliseconds())
-	if len(m.hits) > 10000 {
-		m.hits = map[string]int{}
+	now := m.now()
+	slot := fmt.Sprintf("%s:%d", key, now.UnixMilli()/window.Milliseconds())
+	h, ok := m.hits[slot]
+	if !ok {
+		if len(m.hits) >= m.max {
+			for k, v := range m.hits {
+				if now.After(v.end) {
+					delete(m.hits, k)
+				}
+			}
+		}
+		if len(m.hits) >= m.max {
+			// Full of live counters: refuse a new key, never forget another's.
+			return false, nil
+		}
+		h = &memoryHit{end: time.UnixMilli((now.UnixMilli()/window.Milliseconds() + 1) * window.Milliseconds())}
+		m.hits[slot] = h
 	}
-	m.hits[slot]++
-	return m.hits[slot] <= max, nil
+	h.n++
+	return h.n <= max, nil
 }
