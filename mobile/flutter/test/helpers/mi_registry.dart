@@ -142,7 +142,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Submit request'));
+      await tester.tap(find.text('Submit Request'));
       await tester.pumpAndSettle();
     },
   ),

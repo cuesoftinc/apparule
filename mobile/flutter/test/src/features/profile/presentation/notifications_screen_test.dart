@@ -191,7 +191,7 @@ void main() {
     await openNotifications(tester);
 
     expect(find.byType(EmptyState), findsOneWidget);
-    expect(find.text('Back to feed'), findsOneWidget);
+    expect(find.text('Back to Feed'), findsOneWidget);
   });
   testWidgets('keeps content clear of notch and status-bar top insets', (
     tester,

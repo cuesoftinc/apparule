@@ -135,7 +135,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Create designer profile'));
+    await tester.tap(find.text('Create Designer Profile'));
     await tester.pumpAndSettle();
 
     // B8: intro hands off to the banking form.
@@ -157,7 +157,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Save payout account'));
+    await tester.tap(find.text('Save Payout Account'));
     await tester.pumpAndSettle();
     expect(find.text('Payout account saved'), findsOneWidget);
     expect(
@@ -207,7 +207,7 @@ void main() {
       find.text('Check the bank and account number, then try again.'),
       findsOneWidget,
     );
-    expect(find.text('Retry verification'), findsOneWidget);
+    expect(find.text('Retry Verification'), findsOneWidget);
     expect(
       find.text('Still stuck after a few tries? Contact support'),
       findsOneWidget,
