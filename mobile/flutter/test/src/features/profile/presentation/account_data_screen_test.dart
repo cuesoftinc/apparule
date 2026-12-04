@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
@@ -52,9 +53,7 @@ void main() {
     expect(deleteButton.kind, ButtonKind.quietDanger);
   });
 
-  testWidgets('export confirms with the email-a-link snack', (
-    tester,
-  ) async {
+  testWidgets('export confirms with the email-a-link snack', (tester) async {
     await pump(tester);
 
     await tester.tap(find.text('Download my data'));
@@ -65,54 +64,60 @@ void main() {
     );
   });
 
-  testWidgets('the delete ladder: typed DELETE gates the filled '
-      'confirm; confirming flips deletion-pending', (tester) async {
+  testWidgets('the delete flow: Delete Account, then the typed confirm; '
+      'confirming flips deletion-pending', (tester) async {
     final repository = await pump(tester);
 
     await tester.tap(find.text('Delete account & all data'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Delete your account?'), findsOneWidget);
+    expect(find.text('What Gets Deleted'), findsOneWidget);
     expect(find.text('Export everything first'), findsOneWidget);
-    // The confirm arms only on the typed keyword.
-    Button confirm() => tester.widget<Button>(
-      find.widgetWithText(Button, 'Permanently delete everything'),
-    );
-    expect(confirm().onPressed, isNull);
 
-    await tester.enterText(find.byType(TextField), 'delete me');
+    await tester.tap(find.text('Delete My Account'));
     await tester.pumpAndSettle();
-    expect(confirm().onPressed, isNull);
+    expect(find.text('Are You Sure?'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'DELETE');
+    // The confirm arms only on the typed keyword.
+    Button confirm() =>
+        tester.widget<Button>(find.widgetWithText(Button, 'Delete My Account'));
+    expect(confirm().onPressed, isNull);
+    await tester.enterText(find.byType(EditableText), 'DELETE');
     await tester.pumpAndSettle();
     expect(confirm().onPressed, isNotNull);
 
-    await tester.tap(find.text('Permanently delete everything'));
+    await tester.tap(find.text('Delete My Account'));
     await tester.pumpAndSettle();
 
     expect((await repository.me())!.deletionPending, isTrue);
     // The screen re-renders pending: banner + disarmed danger row.
-    expect(
-      find.textContaining('Account deletion requested'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Account deletion requested'), findsOneWidget);
     final dangerRow = tester.widget<Button>(
       find.widgetWithText(Button, 'Delete account & all data'),
     );
     expect(dangerRow.onPressed, isNull);
   });
 
-  testWidgets('cancel and the export hatch leave the account intact', (
+  testWidgets('keep and the export hatch leave the account intact', (
     tester,
   ) async {
     final repository = await pump(tester);
 
     await tester.tap(find.text('Delete account & all data'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('Keep My Account'));
     await tester.pumpAndSettle();
     expect((await repository.me())!.deletionPending, isFalse);
+    expect(find.text('Delete account & all data'), findsOneWidget);
+
+    // Keep on the confirm step ends the whole flow.
+    await tester.tap(find.text('Delete account & all data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete My Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep My Account'));
+    await tester.pumpAndSettle();
+    expect((await repository.me())!.deletionPending, isFalse);
+    expect(find.text('Delete account & all data'), findsOneWidget);
 
     await tester.tap(find.text('Delete account & all data'));
     await tester.pumpAndSettle();
@@ -123,6 +128,21 @@ void main() {
       find.text("Export requested — we'll email a link within 24 hours."),
       findsOneWidget,
     );
+  });
+
+  testWidgets('back from the confirm step returns to Delete Account', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.text('Delete account & all data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete My Account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Are You Sure?'), findsOneWidget);
+
+    await tester.tap(find.byIcon(AppIcons.arrowBack));
+    await tester.pumpAndSettle();
+    expect(find.text('What Gets Deleted'), findsOneWidget);
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (
