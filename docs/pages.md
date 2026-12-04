@@ -184,7 +184,7 @@ Existing screens (splash/welcome/auth/capture) remain the entry path.
 | C5 | Request stepper | MI-10 sheet: Step 1 pick measurement set (vault snapshot picker, freshness warnings); Step 2 notes + budget + delivery (pre-fills from most recent order — no saved address book in v1, data-model.md §6.3); Step 3 review → submit; success: confetti + "view order" |
 | C6 | Capture | two-pose flow (M-10): 5-step guide (intro · get ready · phone setup · front pose · side pose — canvas-first frames, M-8) → front capture "Pose 1 of 2" then right-profile side capture "Pose 2 of 2", silhouette overlay + 3-2-1 countdown per pose (MI-12; centered over-media pose bar, M-9) → height step → processing constellation; results screen: measurement cards stagger-in, "Save to vault" primary, "Retake" quiet; QC failures re-enter the failing pose only (retry never advances the pose counter, capture-qc.md §2); manual-entry fallback (MI-13) |
 | C7 | Vault | = B4 adapted; entry from the You tab header ring |
-| C8 | Orders | = B3 list + detail, incl. the dispute flow and designer decline sheet **[Specified 2026-07-18]**; push notifications drive re-entry (badge MI-16) |
+| C8 | Orders | = B3 list + detail, incl. the dispute flow and designer decline sheet **[Specified 2026-07-18]**; no bar tab (C43): each order is an order thread in Messages (D-2) and a link on You; push notifications deep-link to the thread (dot MI-16) |
 | C9 | Profile (the You tab) | own: vault ring header, grid of liked/saved, settings gear; others: designer profile = B6. Bio is **designer-scoped** (follows web — `DESIGNER_PROFILE.bio`, data-model.md §5): the edit-profile screen hides the bio field for non-designers **[Decided 2026-07-22]** |
 | C10 | Notifications sheet | activity list (likes, follows, quotes, status changes); grouped by day; swipe-to-clear |
 | C11 | Comments sheet (full) **[Specified 2026-07-18]** | C4's swipe-up sheet expanded to full height: CommentRow list (reply indent, like hearts), composer pinned above keyboard, optimistic post MI-18 |
@@ -258,6 +258,8 @@ Rules D67: 24 hours, photo or video of at most 15 seconds, followers by default,
 ### D-2 Messages (SOC-010)
 
 Rules D71, D72: one-to-one and group (2 to 32), open to any account, Requests for strangers, order threads appear in the Inbox but stay in the order.
+Orders as order threads (C43): Orders have no bottom-bar tab; each order is a row of kind Order in the Inbox (garment thumbnail in place of the avatar, status line such as "Order in progress"), opening the order thread
+with the order card (garment thumbnail, status Badge, price pair, "Quote sent", **View Order** outline button) that leads to C8's order detail; money and status stay in the order thread, never in a direct conversation.
 
 | ID | Frame | Contents | Default | Loading | Empty | Error | No Access |
 | --- | --- | --- | --- | --- | --- | --- | --- |
