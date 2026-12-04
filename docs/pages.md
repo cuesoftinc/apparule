@@ -287,7 +287,7 @@ Rules D68: a Reel is a designer post of kind `reel`, 3 to 90 seconds, original a
 
 ### D-3b Repost (SOC-018, C43)
 
-Posts and Reels carry **Repost** after comment, with a count, beside like, comment, share and save (C43). Dated defaults 4 Dec 2026 from the pattern sheet (research/modern-social-ui.md §3.25); the owner points out what is wrong.
+Posts and Reels carry **Repost** after comment, with a count, beside like, comment, share and save (C43). Dated defaults 4 Dec 2026 from the handoff pattern sheet (modern-social-ui.md §3.25); the owner points out what is wrong.
 
 Rules: any signed-in account can repost a post or a Reel; a story, an ad, a message and a live are not repostable, and **a sponsored post carries no Repost control**. A tap reposts at once (the glyph fills Violet, the count rises, 220 ms, Light haptic) and a Toast reads
 "Reposted to your followers" with Undo; tapping the filled glyph removes it with a Toast "Repost removed" and Undo; there is no confirm sheet. It shows in the Following feed (never For You) and on the reposter's Reposts tab, never in the reposter's Looks grid.

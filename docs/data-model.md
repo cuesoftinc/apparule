@@ -327,6 +327,8 @@ erDiagram
     STORY_ITEM ||--o{ STORY_VIEW : "seen by"
     DESIGNER_PROFILE ||--o{ POST : publishes
     POST ||--o| MEDIA_JOB : "transcoded by"
+    ACCOUNT ||--o{ REPOST : makes
+    POST ||--o{ REPOST : "passed on by"
     ACCOUNT ||--o{ CONVERSATION_MEMBER : joins
     CONVERSATION ||--o{ CONVERSATION_MEMBER : has
     CONVERSATION ||--o{ MESSAGE : holds
@@ -450,7 +452,7 @@ in Redis only; an ad is never stored per impression (D80).
 | Live viewers now, peak and unique | Redis | at the end, and every minute for peak | the live number only |
 | Ad impressions, clicks, reach | Redis with the single-use `serve_id` | `AD_ROLLUP`, one-minute sweep | under-billed, never over-billed (D80) |
 | Frequency caps (per viewer, campaign, day) | Redis | not stored | a lost count fails closed: no ad is served |
-| Likes, saves, comments, follows | Postgres, same transaction (S-10) | n/a | none |
+| Likes, saves, comments, follows, reposts (`POST.repost_count`) | Postgres, same transaction (S-10) | n/a | none |
 | Story item, story views | `expires_at` + 1 h purge | n/a | n/a |
 | Live comments | `ended_at` + 7 days purge | n/a | n/a |
 | Evidence hold | 30 days | n/a | n/a |
@@ -465,3 +467,16 @@ subject_kind, subject_id, object_key (copied media), messages (the reported
 message and the 20 around it, as JSON), held_until (30 days), created_at}`;
 the hold is the only place staff read message text, and it is deleted at
 `held_until` or when the report is dismissed, whichever is first.
+
+### 7.9 Reposts (C43)
+
+Repost after comment, with a count, on posts and Reels (dated default 4 Dec 2026 from the handoff pattern sheet (modern-social-ui.md §3.25)).
+
+| Table | Columns |
+| --- | --- |
+| `REPOST` | `post_id`, `account_id`, `created_at`; composite primary key (`post_id`, `account_id`), so a second repost is the same row and the toggle is idempotent |
+
+`POST` gains `repost_count`, updated in the same transaction as the `REPOST` row (S-10). Reads: the Following feed and `GET /reels/following` add the posts and Reels
+reposted by followed accounts, once each, attributed to one followed name plus the number of other followed accounts that did too; For You and the reposter's Looks grid never carry a repost,
+and the reposter's Reposts tab lists their own rows newest first. A repost is hidden whenever its post is (a hold, a delete, a Reel not `ready`, a block either way) and its rows go with the post.
+Only a post or a Reel can be reposted: there is no repost of a story, an ad serve (`AD_CREATIVE` promotes a post, and the sponsored card carries no control), a message or a live. `NOTIFICATION.kind` gains nothing: D82 has no repost kind.
