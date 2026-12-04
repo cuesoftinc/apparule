@@ -119,7 +119,16 @@ export function MarketingFooter({
           >
             Cuesoft Inc.
           </a>{" "}
-          2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.
+          2026. Apparule™ is a Product of{" "}
+          <a
+            href="https://cuesoft.io"
+            target="_blank"
+            rel="noreferrer"
+            className="hover:text-text"
+          >
+            Cuesoft Inc.
+          </a>{" "}
+          All Rights Reserved.
         </span>
         <div
           data-testid="legal-bar-utilities"

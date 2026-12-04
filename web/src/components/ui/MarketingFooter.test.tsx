@@ -50,13 +50,17 @@ describe("MarketingFooter (§8.2b marketing, parity canon 2026-07-19)", () => {
       "https://status.cuesoft.io",
     );
     // verbatim: © Cuesoft Inc. 2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.
-    expect(screen.getByRole("link", { name: "Cuesoft Inc." })).toHaveAttribute(
-      "href",
-      "https://cuesoft.io",
-    );
+    const makerLinks = screen.getAllByRole("link", { name: "Cuesoft Inc." });
+    expect(makerLinks).toHaveLength(2);
+    for (const link of makerLinks) {
+      expect(link).toHaveAttribute("href", "https://cuesoft.io");
+    }
     expect(
       screen.getByText(
-        /© Cuesoft Inc\. 2026\. Apparule™ is a Product of Cuesoft Inc\. All Rights Reserved\./,
+        (_, el) =>
+          el?.tagName === "SPAN" &&
+          el.textContent ===
+            "© Cuesoft Inc. 2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.",
       ),
     ).toBeInTheDocument();
     expect(
