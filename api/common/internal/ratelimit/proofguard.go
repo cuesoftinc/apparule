@@ -1,8 +1,10 @@
 package ratelimit
 
 import (
+	"container/heap"
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -61,25 +63,33 @@ func (g *redisProofGuard) Hit(ctx context.Context, key string, max int, window t
 	return n <= max, nil
 }
 
-// MemoryProofGuard is the single-instance guard used when Redis is not configured.
+// MemoryProofGuard is the single-instance guard used when Redis is not
+// configured. It keeps at most max live entries in each table and holds them in
+// a heap ordered by expiry, so dropping what has expired costs nothing per
+// request beyond the entries that expired. A table full of live entries admits
+// a new key uncounted, with a warning at most once a minute, and never forgets
+// an entry it holds: the proof check itself still gates every request, and a
+// flood must not reset a target's count or lock a new caller out.
 type MemoryProofGuard struct {
 	mu   sync.Mutex
-	once map[string]time.Time
-	hits map[string]*memoryHit
+	once expiring
+	hits expiring
 	max  int
 	now  func() time.Time
+	log  *slog.Logger
+
+	lastWarn  time.Time
+	uncounted int
 }
 
-type memoryHit struct {
-	n   int
-	end time.Time
-}
-
-// maxMemoryHits bounds the counters the in-process guard keeps.
+// maxMemoryHits bounds the entries each table of the in-process guard keeps.
 const maxMemoryHits = 10000
 
+// fullWarnEvery spaces the warning a full table logs.
+const fullWarnEvery = time.Minute
+
 func NewMemoryProofGuard() *MemoryProofGuard {
-	return &MemoryProofGuard{once: map[string]time.Time{}, hits: map[string]*memoryHit{}, max: maxMemoryHits, now: time.Now}
+	return &MemoryProofGuard{once: newExpiring(), hits: newExpiring(), max: maxMemoryHits, now: time.Now}
 }
 
 func (m *MemoryProofGuard) ClaimOnce(ctx context.Context, key string, ttl time.Duration) (bool, error) {
@@ -89,15 +99,15 @@ func (m *MemoryProofGuard) ClaimOnce(ctx context.Context, key string, ttl time.D
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	now := m.now()
-	for k, exp := range m.once {
-		if now.After(exp) {
-			delete(m.once, k)
-		}
-	}
-	if _, seen := m.once[key]; seen {
+	m.once.drop(now)
+	if _, seen := m.once.byKey[key]; seen {
 		return false, nil
 	}
-	m.once[key] = now.Add(ttl)
+	if m.once.len() >= m.max {
+		m.admitUncounted(ctx, "once", now)
+		return true, nil
+	}
+	m.once.add(key, now.Add(ttl))
 	return true, nil
 }
 
@@ -108,23 +118,76 @@ func (m *MemoryProofGuard) Hit(ctx context.Context, key string, max int, window 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	now := m.now()
+	m.hits.drop(now)
 	slot := fmt.Sprintf("%s:%d", key, now.UnixMilli()/window.Milliseconds())
-	h, ok := m.hits[slot]
+	e, ok := m.hits.byKey[slot]
 	if !ok {
-		if len(m.hits) >= m.max {
-			for k, v := range m.hits {
-				if now.After(v.end) {
-					delete(m.hits, k)
-				}
-			}
+		if m.hits.len() >= m.max {
+			m.admitUncounted(ctx, "hit", now)
+			return true, nil
 		}
-		if len(m.hits) >= m.max {
-			// Full of live counters: refuse a new key, never forget another's.
-			return false, nil
-		}
-		h = &memoryHit{end: time.UnixMilli((now.UnixMilli()/window.Milliseconds() + 1) * window.Milliseconds())}
-		m.hits[slot] = h
+		e = m.hits.add(slot, time.UnixMilli((now.UnixMilli()/window.Milliseconds()+1)*window.Milliseconds()))
 	}
-	h.n++
-	return h.n <= max, nil
+	e.n++
+	return e.n <= max, nil
+}
+
+// admitUncounted notes that a full table let a new key through uncounted.
+func (m *MemoryProofGuard) admitUncounted(ctx context.Context, table string, now time.Time) {
+	m.uncounted++
+	if !m.lastWarn.IsZero() && now.Sub(m.lastWarn) < fullWarnEvery {
+		return
+	}
+	log := m.log
+	if log == nil {
+		log = slog.Default()
+	}
+	log.WarnContext(ctx, "proof guard full: admitting new keys uncounted",
+		"event", "proof_guard.full", "table", table, "limit", m.max, "uncounted", m.uncounted)
+	m.lastWarn, m.uncounted = now, 0
+}
+
+// expiring is a table of entries that each expire at a fixed time, with the
+// earliest expiry at the top of a heap.
+type expiring struct {
+	byKey map[string]*entry
+	order entryHeap
+}
+
+type entry struct {
+	key string
+	n   int
+	end time.Time
+}
+
+func newExpiring() expiring { return expiring{byKey: map[string]*entry{}} }
+
+func (t *expiring) len() int { return len(t.byKey) }
+
+func (t *expiring) add(key string, end time.Time) *entry {
+	e := &entry{key: key, end: end}
+	t.byKey[key] = e
+	heap.Push(&t.order, e)
+	return e
+}
+
+// drop removes every entry that has expired at now.
+func (t *expiring) drop(now time.Time) {
+	for len(t.order) > 0 && now.After(t.order[0].end) {
+		delete(t.byKey, heap.Pop(&t.order).(*entry).key)
+	}
+}
+
+type entryHeap []*entry
+
+func (h entryHeap) Len() int           { return len(h) }
+func (h entryHeap) Less(i, j int) bool { return h[i].end.Before(h[j].end) }
+func (h entryHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *entryHeap) Push(x any)        { *h = append(*h, x.(*entry)) }
+func (h *entryHeap) Pop() any {
+	old := *h
+	e := old[len(old)-1]
+	old[len(old)-1] = nil
+	*h = old[:len(old)-1]
+	return e
 }
