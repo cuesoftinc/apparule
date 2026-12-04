@@ -110,10 +110,10 @@ type Auth struct {
 	// guess yet still gets its first). Another client's guesses never count.
 	EmailCodeMaxAttempts   int
 	EmailCodeDailyFailures int
-	// Verify calls per hour: a source that has sent EmailVerifySourceHour wrong
-	// codes is refused until the hour ends (a right code from any other source
-	// still redeems), and every call counts toward EmailVerifyGlobalHour, a
-	// high circuit breaker.
+	// Verify calls per hour: a source with EmailVerifySourceHour calls that did
+	// not redeem a code (counted when each call arrives) is refused until the
+	// hour ends (a right code from any other source still redeems), and every
+	// call counts toward EmailVerifyGlobalHour, a high circuit breaker.
 	EmailVerifySourceHour int
 	EmailVerifyGlobalHour int
 	// ClientAddressSecret authenticates the client address the web app's /api/v1

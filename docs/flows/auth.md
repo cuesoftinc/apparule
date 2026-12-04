@@ -122,13 +122,15 @@
   a new code or the day to pass. Only the binding's own guesses count: nobody
   else can try its codes, so another client's guesses, from however many
   sources and bindings, never cost the person a try, and a flood of wrong codes
-  from other sources does not stop them (see the verify limits below). A code
-  that is live for the address but was asked with another binding (a decoy
-  someone had mailed to the person) is answered `401 code_invalid` like any
-  wrong code and counted nowhere: not on the person's codes, not in their daily
-  figure, not against their source. Nothing tells a guesser such a code exists,
-  since the answer is the same, and a guesser cannot use one without its binding.
-  The
+  from other sources does not stop them (see the verify limits below). A guess
+  equal to a code that is live for the address but was asked with another
+  binding is an ordinary wrong guess: it is counted on the guesser's own codes
+  and against the guesser's source, with the same write and the same answer as
+  any other wrong code, on the same code path, so nothing, neither the answer,
+  the count nor the timing, tells a guesser that a code is live. The cost falls
+  on the person: a code from an email someone else asked for (a decoy), typed
+  into the person's own client, is one of their wrong guesses (at most 30 such
+  emails a day, each worth the person one try of their 20 a day). The
   per-code cap and the request limits bound an address however many sources and
   bindings ask: at most `EMAIL_CODE_EMAIL_DAILY_LIMIT` codes and emails to its
   owner a day, so at most that times `EMAIL_CODE_MAX_ATTEMPTS` guesses (30 x 5 =
@@ -136,12 +138,17 @@
   code is never told to the guesser. The count and the guess are made under the
   address lock, so parallel calls cannot slip past the cap.
 - Verify calls are metered before the database, in Redis (in process without
-  it), and fail closed. A source that has sent
-  `EMAIL_VERIFY_SOURCE_HOURLY_LIMIT` wrong codes (60) this clock hour is refused
-  `429 rate_limited` with `Retry-After` until the hour ends, whatever it sends
-  next, a right code included; right codes cost a source nothing, so a person
-  who sends the right code from a source that has sent few wrong ones redeems it
-  however many sources are flooding. Every admitted call, right or wrong, also
+  it), and fail closed. Each call is counted against its source in one atomic
+  step when it is admitted, and a right code (or a failure of ours) gives its
+  count back, so calls that arrive together cannot slip past the limit: of 400
+  wrong codes sent at once from one source, `EMAIL_VERIFY_SOURCE_HOURLY_LIMIT`
+  (60) are admitted and the rest are `429` (the handler and the in-process store
+  have that test; the Redis script was run against Redis 7 once, not in CI). A
+  source that has that many calls this clock hour that did not redeem a code is
+  refused `429 rate_limited` with `Retry-After` until the hour ends, whatever it
+  sends next, a right code included; right codes cost a source nothing, so a
+  person who sends the right code from a source that has sent few wrong ones
+  redeems it however many sources are flooding. Every admitted call, right or wrong, also
   counts toward `EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT` (30000, about 8 a second for
   an hour), a circuit breaker far above real traffic: past it every source is
   `429` until the hour ends, right codes included. Two things can therefore stop
@@ -159,13 +166,18 @@
   limits so the real person's request is answered `429` until they pass (no
   account is needed to do this; a code already sent still works while it lives,
   and Google or Apple sign-in is unaffected). One source cannot do it alone: it
-  gets `EMAIL_CODE_REQUESTER_DAILY_LIMIT` (4) requests per address a day, so
-  holding the address's 30 a day needs at least 8 independent sources asking all
-  the time (measured with a simulated attacker over 72 hours: 7 sources still
-  leave the person 4 tries in 48, 8 leave none; the service tests keep that
-  run). The address's owner is also sent up to 30 emails a day while it lasts;
-  a code from one of those emails typed into the owner's own client is answered
-  `401` and costs nothing (see above).
+  gets `EMAIL_CODE_REQUESTER_HOURLY_LIMIT` (3) requests per address an hour and
+  `EMAIL_CODE_REQUESTER_DAILY_LIMIT` (4) a day. The hourly cap is the cheap one:
+  the address takes 10 codes an hour, so 4 independent sources (3 + 3 + 3 + 1
+  in under ten minutes) answer the person `429` for about an hour, at a time
+  they choose, and 3 sources cannot. Each source has 4 requests a day, so 7
+  sources (28 codes) can hold two such hours a day and not a third (the service
+  tests keep both runs). Holding the address for the whole day, past its 30 a
+  day, takes at least 8 independent sources asking all the time (measured with
+  a simulated attacker over 72 hours: 7 sources still leave the person 4 tries
+  in 48, 8 leave none). The address's owner is also sent up to 30 emails a day
+  while it lasts; a code from one of those emails typed into the owner's own
+  client is a wrong guess of theirs (see above).
   The fix is a proof the caller is a person (a challenge or app attestation),
   which is a product decision. Rotating IPv6 sources, or enough sources of any
   kind, can also reach the overall request limit, which is the cap on mail sent,
@@ -180,8 +192,8 @@
   counted under. The web app's `/api/v1` proxy reaches common through its own
   egress, so on Cloud Run common's `X-Forwarded-For` names the web server, not
   the person. The proxy therefore reads the person's address from its own
-  `X-Forwarded-For` (`TRUSTED_PROXY_HOPS` on the web app, 1 behind one Google
-  front end) and sends it in `X-Apparule-Client` as `<ip>;<unix seconds>;<hex
+  `X-Forwarded-For` (`TRUSTED_PROXY_HOPS` on the web app; see below for what is and is not known
+  of its value on Firebase App Hosting) and sends it in `X-Apparule-Client` as `<ip>;<unix seconds>;<hex
   HMAC-SHA256 of the first two fields>`, signed with `CLIENT_ADDRESS_SECRET`,
   the same secret in both services. Common believes the header only when the
   signature is valid and within two minutes of its own clock; otherwise it reads
@@ -202,13 +214,39 @@
   route yet, does not stop the web app, since the two release on their own: it
   starts with a warning, and common then logs a `client address not verified`
   warning (at most one a minute) when a call carries an `X-Apparule-Client`
-  value it cannot verify. Without either, every web caller would share the web
+  value it cannot verify. Neither check can see a hop count of 1 or more that is
+  wrong, so the proxy also logs an error (at most one a minute) when the address
+  it read is an internal one, one of Google's documented load balancer ranges
+  (130.211.0.0/22, 35.191.0.0/16), or differs from `x-fah-client-ip`, the header
+  App Hosting adds (undocumented, so only compared and never used); it still
+  signs and sends the address it read. Without either, every web caller would share the web
   app's own source, so one attacker could reach the per-source limits for the
   whole site: a site-wide `429`, not a bypass. In the Helm chart the web app
   reaches common over the cluster with no proxy in between and forwards the
   ingress's `X-Forwarded-For` unchanged, so `TRUSTED_PROXY_HOPS` 1 reads the
   person on both paths and the secret is optional (the web app's own checks run
   on Cloud Run only).
+- The web app's hop count on Firebase App Hosting is not known, and 1 is not
+  supported by any document. What the documents say: App Hosting serves a
+  backend through "Google Cloud Load Balancer with Cloud CDN" and sends
+  uncached requests to Cloud Run (the App Hosting overview); Google's external
+  Application Load Balancer appends the client's address and then the address
+  of its own forwarding rule to `X-Forwarded-For`, so the client is second from
+  the right and the right-most entry is Google's (the load balancer's
+  `X-Forwarded-For` section); neither the App Hosting nor the Cloud Run
+  documents say what App Hosting's backend receives, and the one third-party
+  report (Arcjet) found two entries, the second a Google address that changes
+  without notice. Read together, `1` would be a Google address, putting every
+  web caller in one source, and `2` is what the documents point to, unproven:
+  it also trusts a value the caller can write if the backend's own `run.app` URL
+  accepts calls that skip the load balancer. So nothing sets a value until one
+  real request has been read after a deploy: the `X-Forwarded-For` and
+  `x-fah-client-ip` the backend receives from a known address, and the entry
+  that equals it counted from the right (the runbook has the steps). A site with
+  one source for all its callers is not a bypass, but it is a real cost: one
+  attacker needs 4 code requests to shut an address to the whole web audience
+  for a day, and 60 wrong codes an hour from anyone answers every web caller's
+  email verify `429` until the hour ends.
 
 ### Account deletion
 
