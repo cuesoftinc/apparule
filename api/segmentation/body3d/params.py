@@ -21,6 +21,17 @@ HAIR_COLOURS: dict[str, tuple[int, int, int]] = {
     "grey": (150, 148, 146),
 }
 
+# Plain cotton jersey dyes (sRGB), chosen on BodyParams.underwear.
+UNDERWEAR_COLOURS: dict[str, tuple[int, int, int]] = {
+    "ivory": (214, 206, 192),
+    "black": (34, 33, 35),
+    "charcoal": (74, 76, 80),
+    "navy": (38, 50, 82),
+    "sage": (132, 148, 124),
+    "terracotta": (176, 98, 76),
+    "dusty_rose": (196, 146, 144),
+}
+
 EYE_COLOURS = ("brown", "brownlight", "green", "bluegreen", "blue", "grey")
 
 
@@ -52,6 +63,9 @@ class BodyParams:
     eyelashes: str | None = "eyelashes01"
     eye_colour: str = "brown"
     freckles: float = 0.0
+    underwear: str = "ivory"
+    face: dict[str, float] = field(default_factory=dict)
+    expression: dict[str, float] = field(default_factory=dict)
     extras: dict[str, Any] = field(default_factory=dict)
 
     def phenotype(self) -> dict[str, float]:
@@ -78,6 +92,12 @@ class BodyParams:
                 raise ValueError(f"{key} must not be negative")
         if self.skin_tone not in SKIN_TONES:
             raise ValueError(f"unknown skin tone {self.skin_tone!r}; choose from {sorted(SKIN_TONES)}")
+        for label, values, low in (("face", self.face, -1.0), ("expression", self.expression, 0.0)):
+            for key, value in values.items():
+                if not low <= value <= 1.0:
+                    raise ValueError(f"{label} value {key} must be within [{low}, 1], got {value}")
+        if self.underwear not in UNDERWEAR_COLOURS:
+            raise ValueError(f"unknown underwear colour {self.underwear!r}; choose from {sorted(UNDERWEAR_COLOURS)}")
         if self.eye_colour not in EYE_COLOURS:
             raise ValueError(f"unknown eye colour {self.eye_colour!r}; choose from {sorted(EYE_COLOURS)}")
         if self.hair_colour not in HAIR_COLOURS:
@@ -91,6 +111,32 @@ class BodyParams:
 PRESETS: dict[str, BodyParams] = {
     "amara": BodyParams(
         name="amara",
+        underwear="ivory",
+        face={
+            "nose-flaring-incr": 0.25,
+            "nose-nostrils-width-incr": 0.3,
+            "nose-width1-incr": 0.15,
+            "nose-point-width-incr": 0.1,
+            "mouth-upperlip-volume-incr": 0.2,
+            "mouth-lowerlip-volume-incr": 0.3,
+            "mouth-cupidsbow-incr": 0.3,
+            "l-cheek-bones-incr": 0.3,
+            "r-cheek-bones-incr": 0.3,
+            "chin-width-incr": -0.2,
+            "l-eye-scale-incr": 0.15,
+            "r-eye-scale-incr": 0.15,
+            "eyebrows-trans-up": 0.1,
+            "head-fat-incr": -0.2,
+        },
+        expression={
+            "mouthPressLeft": 0.22,
+            "mouthPressRight": 0.22,
+            "mouthSmileLeft": 0.12,
+            "mouthSmileRight": 0.12,
+            "browInnerUp": 0.22,
+            "browOuterUpLeft": 0.08,
+            "browOuterUpRight": 0.08,
+        },
         gender=1.0,
         age=0.67,
         height=0.62,
@@ -108,6 +154,32 @@ PRESETS: dict[str, BodyParams] = {
     ),
     "chidi": BodyParams(
         name="chidi",
+        underwear="charcoal",
+        face={
+            "chin-jaw-drop-incr": 0.1,
+            "chin-prominent-incr": 0.25,
+            "chin-width-incr": 0.2,
+            "head-fat-incr": -0.4,
+            "l-cheek-volume-incr": -0.3,
+            "r-cheek-volume-incr": -0.3,
+            "nose-width1-incr": 0.3,
+            "nose-flaring-incr": 0.2,
+            "nose-scale-vert-incr": 0.1,
+            "mouth-lowerlip-volume-incr": 0.15,
+            "mouth-scale-horiz-incr": 0.1,
+            "eyebrows-trans-up": 0.1,
+            "l-eye-height1-incr": -0.15,
+            "r-eye-height1-incr": -0.15,
+        },
+        expression={
+            "mouthPressLeft": 0.22,
+            "mouthPressRight": 0.22,
+            "mouthSmileLeft": 0.04,
+            "mouthSmileRight": 0.04,
+            "browInnerUp": 0.22,
+            "browOuterUpLeft": 0.08,
+            "browOuterUpRight": 0.08,
+        },
         gender=0.0,
         age=0.7,
         height=0.82,
@@ -126,6 +198,31 @@ PRESETS: dict[str, BodyParams] = {
     ),
     "mei": BodyParams(
         name="mei",
+        underwear="black",
+        face={
+            "l-eye-epicanthus-out": 0.5,
+            "r-eye-epicanthus-out": 0.5,
+            "l-eye-height1-incr": -0.1,
+            "r-eye-height1-incr": -0.1,
+            "l-eye-corner1-up": 0.15,
+            "r-eye-corner1-up": 0.15,
+            "nose-scale-vert-incr": -0.15,
+            "nose-point-up": 0.1,
+            "l-cheek-bones-incr": 0.3,
+            "r-cheek-bones-incr": 0.3,
+            "chin-prominent-incr": -0.2,
+            "head-fat-incr": -0.1,
+            "eyebrows-trans-up": 0.1,
+        },
+        expression={
+            "mouthPressLeft": 0.22,
+            "mouthPressRight": 0.22,
+            "mouthSmileLeft": 0.12,
+            "mouthSmileRight": 0.12,
+            "browInnerUp": 0.22,
+            "browOuterUpLeft": 0.08,
+            "browOuterUpRight": 0.08,
+        },
         gender=1.0,
         age=0.64,
         height=0.22,
@@ -143,6 +240,30 @@ PRESETS: dict[str, BodyParams] = {
     ),
     "tom": BodyParams(
         name="tom",
+        underwear="navy",
+        face={
+            "nose-hump-incr": 0.3,
+            "nose-scale-depth-incr": 0.2,
+            "nose-point-up": -0.1,
+            "eyebrows-trans-up": 0.2,
+            "l-eye-bag-incr": 0.3,
+            "r-eye-bag-incr": 0.3,
+            "neck-double-incr": 0.2,
+            "chin-cleft-incr": 0.25,
+            "chin-prominent-incr": 0.2,
+            "mouth-upperlip-volume-incr": -0.3,
+            "mouth-lowerlip-volume-incr": -0.2,
+            "head-fat-incr": 0.15,
+        },
+        expression={
+            "mouthPressLeft": 0.22,
+            "mouthPressRight": 0.22,
+            "mouthSmileLeft": 0.05,
+            "mouthSmileRight": 0.05,
+            "browInnerUp": 0.22,
+            "browOuterUpLeft": 0.08,
+            "browOuterUpRight": 0.08,
+        },
         gender=0.0,
         age=0.78,
         height=0.45,

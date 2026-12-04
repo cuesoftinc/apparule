@@ -46,8 +46,8 @@ def _models():
     import anny
     import torch
 
-    body = anny.Anny(phenotypes="all", topology="anny").to(dtype=torch.float32)
-    full = anny.Anny(phenotypes="all", topology="anny-full").to(dtype=torch.float32)
+    body = anny.Anny(phenotypes="all", topology="anny", local_changes="default", facial_actions="all").to(dtype=torch.float32)
+    full = anny.Anny(phenotypes="all", topology="anny-full", local_changes="default", facial_actions="all").to(dtype=torch.float32)
     return anny, torch, body, full
 
 
@@ -77,9 +77,14 @@ def _phenotype_kwargs(params: BodyParams, height: float) -> dict[str, float]:
     return kw
 
 
-def _stature(model, torch, pose, kw) -> float:
+def _look_kwargs(params: BodyParams) -> dict[str, dict[str, float]]:
+    """Per-person face: Anny local changes (nose, lips, eyes, jaw, cheeks, ears; each in [-1, 1]) and facial actions (a relaxed expression; each in [0, 1])."""
+    return {"local_changes_kwargs": dict(params.face), "facial_actions": dict(params.expression)}
+
+
+def _stature(model, torch, pose, kw, look) -> float:
     with torch.no_grad():
-        out = model(pose_parameters=pose, phenotype_kwargs=kw)
+        out = model(pose_parameters=pose, phenotype_kwargs=kw, **look)
     z = out["rest_vertices"][0, :, 2]
     return float(z.max() - z.min())
 
@@ -90,14 +95,15 @@ def solve_height_param(params: BodyParams, target_cm: float, tolerance_cm: float
         _, torch, body, _ = _cached_models()
         pose = torch.eye(4)[None, None].repeat(1, body.bone_count, 1, 1)
         lo, hi = 0.0, 1.0
-        f_lo = _stature(body, torch, pose, _phenotype_kwargs(params, lo)) * 100
-        f_hi = _stature(body, torch, pose, _phenotype_kwargs(params, hi)) * 100
+        look = _look_kwargs(params)
+        f_lo = _stature(body, torch, pose, _phenotype_kwargs(params, lo), look) * 100
+        f_hi = _stature(body, torch, pose, _phenotype_kwargs(params, hi), look) * 100
         if not f_lo - 0.5 <= target_cm <= f_hi + 0.5:
             raise ValueError(f"height {target_cm} cm is outside this body's range {f_lo:.0f} to {f_hi:.0f} cm")
         mid = 0.5
         for _ in range(30):
             mid = (lo + hi) / 2
-            value = _stature(body, torch, pose, _phenotype_kwargs(params, mid)) * 100
+            value = _stature(body, torch, pose, _phenotype_kwargs(params, mid), look) * 100
             if abs(value - target_cm) <= tolerance_cm:
                 break
             if value < target_cm:
@@ -117,8 +123,9 @@ def build_geometry(params: BodyParams, height_cm: float | None = None) -> BodyGe
         pose = torch.eye(4)[None, None].repeat(1, body.bone_count, 1, 1)
         kw = _phenotype_kwargs(params, height_param)
         with torch.no_grad():
-            out = body(pose_parameters=pose, phenotype_kwargs=kw)
-            out_full = full(pose_parameters=pose, phenotype_kwargs=kw)
+            look = _look_kwargs(params)
+            out = body(pose_parameters=pose, phenotype_kwargs=kw, **look)
+            out_full = full(pose_parameters=pose, phenotype_kwargs=kw, **look)
             meter = anny.Anthropometry(body)
             anthro = meter(out["rest_vertices"])
         # rest_vertices and rest_bone_heads share one frame; the identity-pose output only moves the root to the origin.
