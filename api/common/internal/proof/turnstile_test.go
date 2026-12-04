@@ -22,6 +22,7 @@ type siteverifyServer struct {
 	mu      sync.Mutex
 	calls   int
 	secrets []string
+	tokens  []string
 	answer  func(token string) (int, siteverify)
 }
 
@@ -32,6 +33,7 @@ func newSiteverify(t *testing.T, answer func(token string) (int, siteverify)) *s
 		s.mu.Lock()
 		s.calls++
 		s.secrets = append(s.secrets, r.PostForm.Get("secret"))
+		s.tokens = append(s.tokens, r.PostForm.Get("response"))
 		s.mu.Unlock()
 		status, body := s.answer(r.PostForm.Get("response"))
 		w.WriteHeader(status)
@@ -251,6 +253,9 @@ func TestTurnstileSendsTheSecretAndTheTokenTrimmed(t *testing.T) {
 	}
 	if len(s.secrets) != 1 || s.secrets[0] != "the-secret" {
 		t.Fatalf("secrets sent %v", s.secrets)
+	}
+	if len(s.tokens) != 1 || s.tokens[0] != "tok" {
+		t.Fatalf("tokens sent %q", s.tokens)
 	}
 	if reason, _ := runCheck(t, turnstileFor(s), Request{Token: "   "}); reason != ReasonTokenMissing {
 		t.Fatalf("a blank token: %q", reason)
