@@ -3,6 +3,8 @@ import {
   ALL_MONTHS,
   FASHION_EVENTS,
   MONTH_NAMES,
+  NEUTRAL_GRADE,
+  WALKER_GRADES,
   dateLine,
   eventLocation,
   formatEdition,
@@ -11,6 +13,7 @@ import {
   monthOf,
   slideshowEvents,
   todayIso,
+  walkerGrade,
   type FashionEvent,
 } from "./fashion-events";
 
@@ -279,6 +282,38 @@ describe("slideshow order and asset names", () => {
     );
     expect(eventSlug("AFFEST")).toBe("affest");
     expect(eventSlug("GTCO Fashion Weekend")).toBe("gtco-fashion-weekend");
+  });
+});
+
+describe("walker grades", () => {
+  const SHAPE =
+    /^brightness\((\d\.\d\d)\) saturate\((\d\.\d\d)\) sepia\((\d\.\d\d)\)$/;
+
+  it("gives every event one grade and no grade without an event", () => {
+    const slugs = FASHION_EVENTS.map((e) => eventSlug(e.name)).sort();
+    expect(Object.keys(WALKER_GRADES).sort()).toEqual(slugs);
+    expect(slugs).toHaveLength(26);
+  });
+
+  it("keeps each grade gentle and in one filter list so grades blend", () => {
+    for (const [slug, grade] of Object.entries(WALKER_GRADES)) {
+      const match = SHAPE.exec(grade);
+      expect(match, slug).not.toBeNull();
+      const [, brightness, saturate, sepia] = match!.map(Number);
+      expect(brightness, slug).toBeGreaterThanOrEqual(0.85);
+      expect(brightness, slug).toBeLessThanOrEqual(1.1);
+      expect(saturate, slug).toBeGreaterThanOrEqual(0.9);
+      expect(saturate, slug).toBeLessThanOrEqual(1.1);
+      expect(sepia, slug).toBeLessThanOrEqual(0.25);
+    }
+    expect(SHAPE.test(NEUTRAL_GRADE)).toBe(true);
+  });
+
+  it("looks a grade up by event name and falls back to neutral", () => {
+    expect(walkerGrade("Nigeria Fashion Week")).toBe(
+      WALKER_GRADES["nigeria-fashion-week"],
+    );
+    expect(walkerGrade("Unknown Week")).toBe(NEUTRAL_GRADE);
   });
 });
 

@@ -1,11 +1,12 @@
 "use client";
 
 // Fashion Weeks and Runways (C46): a picture slideshow. The section pins and
-// scrolling moves through one full-bleed picture per event; only the event's
-// name, city and dates sit on it, and the walking model's clip is scrubbed by
-// the same scroll progress. Reduce Motion, and the first paint before
-// hydration, show a swipeable gallery of the same pictures. Rows come from
-// data/fashion-events.ts; every picture is a labelled illustration.
+// scrolling moves through one full-bleed empty-runway picture per event; only
+// the event's name, city and dates sit on it, and the walking model's clip is
+// scrubbed by the same scroll progress. Reduce Motion, and the first paint
+// before hydration, show a swipeable gallery of the same pictures with no
+// walker. Rows and walker grades come from data/fashion-events.ts; every
+// picture is a labelled illustration.
 import {
   useEffect,
   useRef,
@@ -18,6 +19,7 @@ import {
   eventLocation,
   eventSlug,
   slideshowEvents,
+  walkerGrade,
   type FashionEvent,
 } from "@/data/fashion-events";
 
@@ -34,20 +36,30 @@ const FADE_START = 0.65;
 const FADE_SPAN = 0.3;
 const TEXT_START = 0.38;
 const TEXT_SPAN = 0.14;
-const WALKER_EDGE = 0.12;
+// The picture drifts from 4% to 9% larger while it is on stage.
+const DRIFT_MIN = 1.04;
+const DRIFT_SPAN = 0.05;
 
-// Layout shared by the pinned stage and the gallery cards: on phones the
-// text sits top and the model bottom right; from md the text sits bottom left.
-const TEXT_BOX =
-  "absolute inset-x-5 top-5 z-30 flex max-w-[calc(100%-2.5rem)] flex-col gap-1 text-white md:inset-x-auto md:bottom-24 md:left-12 md:top-auto md:max-w-[min(480px,38vw)]";
+// Layout spec: from lg the caption sits bottom left and the counter and the
+// pill bottom right; on phones and tablets the counter sits top left, the pill
+// top right and the caption at the bottom.
+const CAPTION_BOX =
+  "absolute inset-x-5 bottom-5 z-30 flex flex-col gap-1 text-white lg:inset-x-auto lg:bottom-10 lg:left-12 lg:max-w-[min(520px,40vw)]";
 const META_ROW =
-  "absolute bottom-5 left-5 z-30 flex items-center gap-3 text-micro text-white/80 md:bottom-10 md:left-12";
+  "absolute inset-x-5 top-5 z-30 flex items-center justify-between text-micro text-white/80 lg:inset-x-auto lg:bottom-10 lg:right-12 lg:top-auto lg:justify-end lg:gap-4";
+// Walker box is 9:16, centred on the runway centre line. The subject spans
+// 88.5% of the clip and her feet sit at 95.3% of it, so the box top and height
+// put the feet at 90% of the stage and her height at 60% on phones and tablets,
+// and the feet at 88% and her height at 68% from lg.
 const WALKER_BOX =
-  "pointer-events-none absolute -right-[6%] bottom-0 z-20 aspect-[9/16] h-[72%] md:right-[6%] md:h-[86%]";
+  "pointer-events-none absolute left-1/2 top-[25.37%] z-20 aspect-[9/16] h-[67.81%] -translate-x-1/2 lg:top-[14.76%] lg:h-[76.84%]";
+// Soft elliptical ground shadow centred on the feet line inside the walker box.
+const GROUND_SHADOW =
+  "absolute left-1/2 top-[95.31%] h-[4.6%] w-[36%] -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(closest-side,rgb(0_0_0/0.38),transparent)] blur-[6px]";
 const SCRIM_TOP =
-  "pointer-events-none absolute inset-x-0 top-0 z-10 h-1/3 bg-gradient-to-b from-black/50 to-transparent";
+  "pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-black/40 to-transparent lg:hidden";
 const SCRIM_BOTTOM =
-  "pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1/2 bg-gradient-to-t from-black/60 to-transparent";
+  "pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1/4 bg-gradient-to-t from-black/55 to-transparent lg:inset-x-auto lg:left-0 lg:h-2/5 lg:w-3/5 lg:bg-[radial-gradient(ellipse_at_bottom_left,rgb(0_0_0/0.55),transparent_70%)]";
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -106,7 +118,7 @@ function Picture({
   );
 }
 
-function EventText({
+function Caption({
   event,
   today,
   textRef,
@@ -116,19 +128,53 @@ function EventText({
   textRef?: Ref<HTMLDivElement>;
 }) {
   return (
-    <div ref={textRef} className={TEXT_BOX}>
-      <h3 className="text-title font-medium md:text-title-lg">{event.name}</h3>
-      <p className="text-body text-white/85">{eventLocation(event)}</p>
-      <p className="text-body text-white/70">{dateLine(event, today)}</p>
+    <div ref={textRef} data-testid="fashion-caption" className={CAPTION_BOX}>
+      <h3 className="text-title font-medium lg:text-title-lg">{event.name}</h3>
+      <p className="flex flex-wrap items-baseline gap-x-2 text-body text-white/80">
+        <span>{eventLocation(event)}</span>
+        <span className="before:mr-2 before:text-white/50 before:content-['·']">
+          {dateLine(event, today)}
+        </span>
+      </p>
     </div>
   );
 }
 
-function IllustrationLabel() {
+function Meta({
+  position,
+  total,
+  barRef,
+}: {
+  position: number;
+  total: number;
+  barRef?: Ref<HTMLDivElement>;
+}) {
   return (
-    <span className="rounded-pill border border-white/30 px-2 py-0.5">
-      Illustration
-    </span>
+    <div
+      aria-hidden={barRef ? "true" : undefined}
+      data-testid="fashion-meta"
+      className={META_ROW}
+    >
+      <div className="flex items-center gap-3">
+        <span className="tabular-nums" data-testid="fashion-progress">
+          {pad(position)} / {total}
+        </span>
+        {barRef ? (
+          <div
+            data-testid="fashion-bar"
+            className="h-px w-16 bg-white/25 lg:w-28"
+          >
+            <div
+              ref={barRef}
+              className="h-full origin-left scale-x-0 bg-white/80"
+            />
+          </div>
+        ) : null}
+      </div>
+      <span className="rounded-pill border border-white/30 px-2 py-0.5">
+        Illustration
+      </span>
+    </div>
   );
 }
 
@@ -151,26 +197,8 @@ function Gallery({ events, today }: { events: FashionEvent[]; today: string }) {
             <Picture event={event} index={index} />
             <div aria-hidden="true" className={SCRIM_TOP} />
             <div aria-hidden="true" className={SCRIM_BOTTOM} />
-            <div className={WALKER_BOX}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- decorative cut-out still of the walking model */}
-              <img
-                src={`${ASSET_DIR}/walker-poster.webp`}
-                alt=""
-                width={1080}
-                height={1920}
-                loading={index < EAGER_COUNT ? "eager" : "lazy"}
-                decoding="async"
-                draggable={false}
-                className="size-full object-contain"
-              />
-            </div>
-            <EventText event={event} today={today} />
-            <div className={META_ROW}>
-              <span className="tabular-nums">
-                {pad(index + 1)} / {events.length}
-              </span>
-              <IllustrationLabel />
-            </div>
+            <Caption event={event} today={today} />
+            <Meta position={index + 1} total={events.length} />
           </li>
         ))}
       </ul>
@@ -184,10 +212,10 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const pictureRefs = useRef<(HTMLDivElement | null)[]>([]);
   const textRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const walkerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
+  const grade = walkerGrade(events[active]?.name ?? "");
 
   useEffect(() => {
     const track = trackRef.current;
@@ -227,8 +255,9 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
           const opacity = clamp((FADE_START - distance) / FADE_SPAN, 0, 1);
           picture.style.opacity = String(opacity);
           if (opacity > 0) {
-            const scale = 1.05 + (0.04 * (d + FADE_START)) / (2 * FADE_START);
-            picture.style.transform = `translate3d(0, ${(-d * 4).toFixed(2)}%, 0) scale(${scale.toFixed(4)})`;
+            const drift =
+              DRIFT_MIN + (DRIFT_SPAN * (d + FADE_START)) / (2 * FADE_START);
+            picture.style.transform = `scale(${drift.toFixed(4)})`;
           }
         }
         if (text) {
@@ -238,14 +267,8 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
         }
       }
 
-      const phase = (t + 0.5) % 1;
-      if (walkerRef.current) {
-        walkerRef.current.style.opacity = String(
-          clamp(Math.min(phase, 1 - phase) / WALKER_EDGE, 0, 1),
-        );
-      }
       if (video && Number.isFinite(video.duration)) {
-        wanted = phase * video.duration;
+        wanted = (t % 1) * video.duration;
         if (!video.seeking) seek();
       }
       if (barRef.current) {
@@ -312,7 +335,7 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
               >
                 <Picture event={event} index={index} />
               </div>
-              <EventText
+              <Caption
                 event={event}
                 today={today}
                 textRef={(node) => {
@@ -324,7 +347,12 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
         </ol>
         <div aria-hidden="true" className={SCRIM_TOP} />
         <div aria-hidden="true" className={SCRIM_BOTTOM} />
-        <div ref={walkerRef} className={WALKER_BOX}>
+        <div data-testid="fashion-walker" className={WALKER_BOX}>
+          <div
+            aria-hidden="true"
+            data-testid="fashion-shadow"
+            className={GROUND_SHADOW}
+          />
           <video
             ref={videoRef}
             aria-hidden="true"
@@ -335,7 +363,9 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
             disablePictureInPicture
             disableRemotePlayback
             poster={`${ASSET_DIR}/walker-poster.webp`}
-            className="size-full object-contain"
+            data-grade={grade}
+            style={{ filter: grade }}
+            className="relative size-full object-contain transition-[filter] duration-700 ease-out"
           >
             <source
               src={`${ASSET_DIR}/walker.mov`}
@@ -344,21 +374,7 @@ function Pinned({ events, today }: { events: FashionEvent[]; today: string }) {
             <source src={`${ASSET_DIR}/walker.webm`} type="video/webm" />
           </video>
         </div>
-        <div aria-hidden="true" className={META_ROW}>
-          <span className="tabular-nums" data-testid="fashion-progress">
-            {pad(active + 1)} / {total}
-          </span>
-          <IllustrationLabel />
-        </div>
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 z-30 h-0.5 bg-white/20"
-        >
-          <div
-            ref={barRef}
-            className="h-full origin-left scale-x-0 bg-white/80"
-          />
-        </div>
+        <Meta position={active + 1} total={total} barRef={barRef} />
       </div>
     </div>
   );

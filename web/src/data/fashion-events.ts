@@ -521,3 +521,41 @@ export function slideshowEvents(
 ): FashionEvent[] {
   return groupByMonth(events, monthOf(today)).flatMap((group) => group.events);
 }
+
+/** Neutral walker grade: the filter list every grade shares, so grades blend when the event changes. */
+export const NEUTRAL_GRADE = "brightness(1.00) saturate(1.00) sepia(0.00)";
+
+/** Per-event walker grade (brightness, saturation, warmth) read from each picture's floor and overall colour, so her light sits in the venue. */
+export const WALKER_GRADES: Readonly<Record<string, string>> = {
+  egbaliganza: "brightness(0.89) saturate(0.94) sepia(0.01)",
+  "woven-threads": "brightness(0.91) saturate(1.00) sepia(0.04)",
+  "ibadan-urban-fashion-week": "brightness(1.00) saturate(0.94) sepia(0.00)",
+  "the-week-of-fashion-south-africa":
+    "brightness(0.90) saturate(0.94) sepia(0.00)",
+  "epic-fashion-week": "brightness(1.02) saturate(0.94) sepia(0.02)",
+  "uyo-fashion-week": "brightness(0.99) saturate(0.94) sepia(0.02)",
+  mafest: "brightness(1.03) saturate(1.00) sepia(0.04)",
+  "coal-city-fashion-experience": "brightness(1.05) saturate(1.00) sepia(0.06)",
+  "africa-fashion-up": "brightness(1.03) saturate(1.00) sepia(0.06)",
+  "africa-fashion-week-london": "brightness(0.91) saturate(0.94) sepia(0.03)",
+  "african-fashion-week-toronto": "brightness(1.01) saturate(1.00) sepia(0.06)",
+  "the-lagos-bridal-show": "brightness(1.06) saturate(1.00) sepia(0.05)",
+  "lagos-fashion-week": "brightness(1.04) saturate(1.00) sepia(0.05)",
+  "nigeria-fashion-week": "brightness(0.96) saturate(1.00) sepia(0.18)",
+  "fashion-fables-runway-africa": "brightness(0.92) saturate(0.94) sepia(0.02)",
+  "south-african-fashion-week": "brightness(0.97) saturate(1.00) sepia(0.05)",
+  "gtco-fashion-weekend": "brightness(1.06) saturate(0.94) sepia(0.00)",
+  "runway-coterie": "brightness(1.01) saturate(1.00) sepia(0.07)",
+  affest: "brightness(1.04) saturate(1.00) sepia(0.06)",
+  kafart: "brightness(1.06) saturate(1.00) sepia(0.05)",
+  "soweto-fashion-week": "brightness(0.88) saturate(1.00) sepia(0.05)",
+  "africa-fashion-week-nigeria": "brightness(1.06) saturate(0.94) sepia(0.02)",
+  "edo-carnival": "brightness(0.96) saturate(1.00) sepia(0.14)",
+  "dakar-fashion-week": "brightness(0.99) saturate(1.00) sepia(0.11)",
+  "accra-fashion-week": "brightness(1.06) saturate(0.94) sepia(0.01)",
+  "african-fashion-week-miami": "brightness(1.04) saturate(0.94) sepia(0.00)",
+};
+
+export function walkerGrade(name: string): string {
+  return WALKER_GRADES[eventSlug(name)] ?? NEUTRAL_GRADE;
+}
