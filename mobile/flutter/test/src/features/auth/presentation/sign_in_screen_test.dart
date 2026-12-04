@@ -1,64 +1,116 @@
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/brand_wordmark.dart';
-import 'package:apparule/src/core/ui/google_auth_button.dart';
 import 'package:apparule/src/core/ui/provider_auth_button.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/domain/auth_exception.dart';
+import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/throwing_auth_repository.dart';
 
 void main() {
-  group('SignInScreen (C1)', () {
-    testWidgets(
-      'renders wordmark, tagline, the provider CTAs, and legal links',
-      (tester) async {
-        await tester.pumpApp(const SignInScreen());
+  for (final platform in AppPlatform.values) {
+    for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+      final tag = '${platform.name} ${mode.name}';
 
-        expect(find.byType(BrandWordmark), findsOneWidget);
-        expect(
-          find.text('Precision measurement meets social fashion'),
-          findsOneWidget,
-        );
-        // One Google CTA, and Apple only where it is offered (iOS, web).
-        expect(find.byType(GoogleAuthButton), findsOneWidget);
-        expect(find.text('Continue with Google'), findsOneWidget);
-        expect(find.byType(AppleAuthButton), findsNothing);
-        expect(find.text('Continue with Email'), findsOneWidget);
-        // Legal-link canon: both policies, inline in the footer.
-        expect(
-          find.textContaining(
-            'By continuing you agree to our',
-            findRichText: true,
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.textContaining('Terms', findRichText: true),
-          findsOneWidget,
-        );
-        expect(
-          find.textContaining('Privacy Policy', findRichText: true),
-          findsOneWidget,
-        );
-        // Nothing from the retired password world (flows/auth.md §5): the
-        // only field is the email address, and nothing hides its text.
-        expect(
-          find.byWidgetPredicate((w) => w is TextField && w.obscureText),
-          findsNothing,
-        );
-      },
-    );
+      group('Welcome ($tag)', () {
+        testWidgets('renders the Figma copy, the three CTAs and legal links', (
+          tester,
+        ) async {
+          await tester.pumpApp(
+            SignInScreen(platform: platform),
+            themeMode: mode,
+          );
 
-    testWidgets('the CTA triggers the repository sign-in', (tester) async {
+          expect(find.byType(BrandWordmark), findsOneWidget);
+          expect(find.text('Made to Fit You'), findsOneWidget);
+          expect(
+            find.text(
+              'Share two photos and get your measurements. Order from '
+              'Nigerian designers who sew to them, priced in naira.',
+            ),
+            findsOneWidget,
+          );
+          expect(find.text('Fits You'), findsOneWidget);
+          expect(find.text('Bust 36.5 in · Shoulder 15.0 in'), findsOneWidget);
+          expect(find.text('Continue with Apple'), findsOneWidget);
+          expect(find.text('Continue with Google'), findsOneWidget);
+          expect(find.text('Continue with Email'), findsOneWidget);
+          expect(find.text('By continuing, you agree to our'), findsOneWidget);
+          expect(find.text('Terms of service'), findsOneWidget);
+          expect(find.text('Privacy policy'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('orders the buttons by platform', (tester) async {
+          await tester.pumpApp(
+            SignInScreen(platform: platform),
+            themeMode: mode,
+          );
+
+          final apple = tester.getTopLeft(find.text('Continue with Apple')).dy;
+          final google = tester
+              .getTopLeft(find.text('Continue with Google'))
+              .dy;
+          final email = tester.getTopLeft(find.text('Continue with Email')).dy;
+          if (platform.isIos) {
+            expect(apple, lessThan(google));
+          } else {
+            expect(google, lessThan(apple));
+          }
+          expect(email, greaterThan(apple));
+          expect(email, greaterThan(google));
+        });
+
+        testWidgets('the legal links open the Cuesoft policies', (
+          tester,
+        ) async {
+          final launched = <String>[];
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/url_launcher'),
+            (call) async {
+              if (call.method == 'launch') {
+                launched.add((call.arguments as Map)['url'] as String);
+              }
+              return true;
+            },
+          );
+          addTearDown(
+            () =>
+                tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+                  const MethodChannel('plugins.flutter.io/url_launcher'),
+                  null,
+                ),
+          );
+          await tester.pumpApp(
+            SignInScreen(platform: platform),
+            themeMode: mode,
+          );
+
+          await tester.tap(find.text('Terms of service'));
+          await tester.pump();
+          await tester.tap(find.text('Privacy policy'));
+          await tester.pump();
+
+          expect(launched, <String>[
+            'https://terms.cuesoft.io',
+            'https://privacy.cuesoft.io',
+          ]);
+        });
+      });
+    }
+  }
+
+  group('Welcome sign-in', () {
+    testWidgets('Google triggers the repository sign-in', (tester) async {
       final repository = AuthRepositoryFake();
-      await tester.pumpApp(
-        const SignInScreen(),
-        authRepository: repository,
-      );
+      await tester.pumpApp(const SignInScreen(), authRepository: repository);
 
       await tester.tap(find.text('Continue with Google'));
       await tester.pump();
@@ -69,9 +121,26 @@ void main() {
       );
     });
 
-    testWidgets('a network failure renders the offline notice (flows §4)', (
+    testWidgets('Apple triggers the repository sign-in on Android too', (
       tester,
     ) async {
+      final repository = AuthRepositoryFake();
+      await tester.pumpApp(
+        const SignInScreen(platform: AppPlatform.android),
+        authRepository: repository,
+      );
+
+      expect(find.byType(ProviderAuthButton), findsNWidgets(2));
+      await tester.tap(find.text('Continue with Apple'));
+      await tester.pump();
+
+      expect(
+        await repository.restoreSession(),
+        AuthRepositoryFake.seedSession,
+      );
+    });
+
+    testWidgets('a network failure renders the offline notice', (tester) async {
       await tester.pumpApp(
         const SignInScreen(),
         authRepository: ThrowingAuthRepository(
@@ -88,9 +157,7 @@ void main() {
       );
     });
 
-    testWidgets('a disabled account renders its notice (flows §4)', (
-      tester,
-    ) async {
+    testWidgets('a disabled account renders its notice', (tester) async {
       await tester.pumpApp(
         const SignInScreen(),
         authRepository: ThrowingAuthRepository(
@@ -98,13 +165,13 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Continue with Google'));
+      await tester.tap(find.text('Continue with Apple'));
       await tester.pump();
 
       expect(find.text('This account has been disabled.'), findsOneWidget);
     });
 
-    testWidgets('a dismissed sheet leaves the screen unchanged (flows §4)', (
+    testWidgets('a dismissed sheet leaves the screen unchanged', (
       tester,
     ) async {
       await tester.pumpApp(
@@ -117,7 +184,6 @@ void main() {
       await tester.tap(find.text('Continue with Google'));
       await tester.pump();
 
-      expect(find.text('Continue with Google'), findsOneWidget);
       expect(
         find.text("You're offline — check your connection and try again."),
         findsNothing,
@@ -127,84 +193,47 @@ void main() {
         findsNothing,
       );
     });
+
+    testWidgets('Continue with Email opens the address step', (tester) async {
+      await pumpBootedApp(tester);
+
+      await tester.tap(find.text('Continue with Email'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EmailRequestScreen), findsOneWidget);
+      expect(find.byType(SignInScreen), findsNothing);
+    });
   });
 
-  group('SignInScreen Apple and emailed code', () {
-    testWidgets('shows the Apple CTA when offered and it signs in', (
-      tester,
-    ) async {
-      final repository = AuthRepositoryFake();
-      await tester.pumpApp(
-        const SignInScreen(showApple: true),
-        authRepository: repository,
-      );
-      expect(find.byType(AppleAuthButton), findsOneWidget);
-      await tester.tap(find.text('Continue with Apple'));
-      await tester.pump();
-      expect(
-        await repository.restoreSession(),
-        AuthRepositoryFake.seedSession,
-      );
-    });
+  group('Welcome layout', () {
+    for (final size in const <Size>[
+      Size(320, 480),
+      Size(375, 667),
+      Size(402, 874),
+      Size(744, 1133),
+    ]) {
+      for (final scale in const <double>[1, 1.6]) {
+        testWidgets('fits ${size.width.toInt()}x${size.height.toInt()} at '
+            'text scale $scale', (tester) async {
+          tester.view
+            ..physicalSize = size
+            ..devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-    testWidgets('a malformed address is refused before any request', (
-      tester,
-    ) async {
-      await tester.pumpApp(const SignInScreen());
-      await tester.enterText(find.byType(TextField), 'nope');
-      await tester.tap(find.text('Continue with Email'));
-      await tester.pump();
-      expect(find.text('Enter a valid email address.'), findsOneWidget);
-    });
+          await tester.pumpApp(const SignInScreen());
 
-    testWidgets('the code step signs in on the known code', (tester) async {
-      final repository = AuthRepositoryFake();
-      await tester.pumpApp(const SignInScreen(), authRepository: repository);
-
-      await tester.enterText(find.byType(TextField), 'grace@example.com');
-      await tester.tap(find.text('Continue with Email'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('We sent a six-digit code to grace@example.com.'),
-        findsOneWidget,
-      );
-
-      await tester.enterText(find.byType(TextField), '12ab');
-      await tester.tap(find.text('Sign In'));
-      await tester.pump();
-      expect(
-        find.text('Enter the six-digit code from the email.'),
-        findsOneWidget,
-      );
-
-      await tester.enterText(find.byType(TextField), '000000');
-      await tester.tap(find.text('Sign In'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('That code is wrong or has expired. Request a new one.'),
-        findsOneWidget,
-      );
-
-      await tester.enterText(find.byType(TextField), '123456');
-      await tester.tap(find.text('Sign In'));
-      await tester.pumpAndSettle();
-      expect(
-        await repository.restoreSession(),
-        AuthRepositoryFake.seedSession,
-      );
-    });
-
-    testWidgets('use a different email goes back to the address', (
-      tester,
-    ) async {
-      await tester.pumpApp(const SignInScreen());
-      await tester.enterText(find.byType(TextField), 'grace@example.com');
-      await tester.tap(find.text('Continue with Email'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Use a Different Email'));
-      await tester.pump();
-      expect(find.text('Continue with Email'), findsOneWidget);
-    });
+          expect(tester.takeException(), isNull);
+          // The last control stays reachable: it scrolls into view.
+          await tester.ensureVisible(find.text('Privacy policy'));
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          final bottom = tester.getBottomLeft(find.text('Privacy policy')).dy;
+          expect(bottom, lessThanOrEqualTo(size.height));
+        });
+      }
+    }
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (

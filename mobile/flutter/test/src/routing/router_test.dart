@@ -1,6 +1,8 @@
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
+import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
 import 'package:apparule/src/features/auth/presentation/first_action_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
@@ -30,7 +32,7 @@ void main() {
       expect(find.byType(AppShell), findsNothing);
     });
 
-    testWidgets('a FIRST sign-in on C1 hands off to the C1b interstitial', (
+    testWidgets('a FIRST sign-in on C1 meets the age step, then C1b', (
       tester,
     ) async {
       await pumpBootedApp(tester);
@@ -38,7 +40,42 @@ void main() {
       await tester.tap(find.text('Continue with Google'));
       await tester.pumpAndSettle();
 
+      expect(find.byType(AgeConsentScreen), findsOneWidget);
+      expect(find.byType(SignInScreen), findsNothing);
+
+      await tester.tap(find.text('I am 18 or older'));
+      await tester.pump();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
       expect(find.byType(FirstActionScreen), findsOneWidget);
+      expect(find.byType(AgeConsentScreen), findsNothing);
+    });
+
+    testWidgets('a first sign-in past the age step goes straight to C1b', (
+      tester,
+    ) async {
+      await pumpBootedApp(
+        tester,
+        preferences: <String, Object>{'age_consent_done': true},
+      );
+
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(FirstActionScreen), findsOneWidget);
+      expect(find.byType(AgeConsentScreen), findsNothing);
+    });
+
+    testWidgets('the email steps stay reachable while signed out', (
+      tester,
+    ) async {
+      await pumpBootedApp(tester);
+
+      routerOf(tester).go(const EmailRequestRoute().location);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EmailRequestScreen), findsOneWidget);
       expect(find.byType(SignInScreen), findsNothing);
     });
 

@@ -28,7 +28,8 @@ void main() {
 
   patrolWidgetTest(
     'sign-in: cold start signed out boots to C1, the fake Google sign-in '
-    'hands off to C1b first-action, and skipping lands the seeded home feed',
+    'meets the age step, hands off to C1b first-action, and skipping lands '
+    'the seeded home feed',
     config: journeyConfig,
     ($) async {
       await bootJourneyApp($, signedIn: false, firstActionSeen: false);
@@ -37,8 +38,10 @@ void main() {
       await $('Continue with Google').waitUntilVisible();
 
       // The fake sign-in resolves instantly; a FIRST sign-in redirects
-      // to the C1b interstitial (pages.md C1b).
+      // through the age step to the C1b interstitial (pages.md C1b).
       await $('Continue with Google').tap();
+      await $('I am 18 or older').tap();
+      await $('Continue').tap();
       await $('Welcome, Kiki 👋').waitUntilVisible();
       await $('Take your first measurement').waitUntilVisible();
 
