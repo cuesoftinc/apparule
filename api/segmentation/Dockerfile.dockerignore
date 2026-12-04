@@ -6,6 +6,9 @@
 !api/common/contract/*.schema.json
 
 api/segmentation/tests
+api/segmentation/benchmark
+api/segmentation/tests_anny
+api/segmentation/requirements-benchmark.txt
 api/segmentation/**/__pycache__
 api/segmentation/.pytest_cache
 api/segmentation/.ruff_cache

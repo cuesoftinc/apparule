@@ -23,7 +23,18 @@ METHOD = "mediapipe_2d_v2"
 POSES = ("front", "side")
 
 
+class Refusal(Exception):
+    """An estimator that will not answer for a capture it cannot read: the capture fails QC on `code`, `pose` is "front", "side" or "both"
+    (both photos are then failed, so either can be retaken), and `reason` is for the log."""
+
+    def __init__(self, code: str, pose: str, reason: str):
+        super().__init__(reason)
+        self.code, self.pose, self.reason = code, pose, reason
+
+
 class CapturePipeline:
+    method = METHOD
+
     def __init__(
         self,
         store: ObjectStore,
@@ -69,9 +80,13 @@ class CapturePipeline:
         return {
             "session_id": msg["session_id"],
             "attempt": msg["attempt"],
-            "method": METHOD,
+            "method": self.method,
             "thresholds_version": self._qc.version,
         }
+
+    def _estimator(self, views: dict[str, View], msg: dict):
+        """What answers for the measures once both poses passed QC: supports(name), estimate(name), confidence(est) and height_suspect()."""
+        return Estimator(views["front"], views["side"], float(msg["height_cm"]), self._cal, self._qc)
 
     def _measure(self, images: dict[str, bytes], msg: dict) -> dict:
         views: dict[str, View] = {}
@@ -96,7 +111,13 @@ class CapturePipeline:
             code, pose = first_failure
             return {"status": "failed_qc", "poses": verdicts, "qc": {"code": code, "pose": pose}}
 
-        estimator = Estimator(views["front"], views["side"], float(msg["height_cm"]), self._cal, self._qc)
+        try:
+            estimator = self._estimator(views, msg)
+        except Refusal as e:
+            log.warning("capture refused", extra={"step": "estimate", "reason": e.reason, "method": self.method})
+            failed = POSES if e.pose == "both" else (e.pose,)
+            verdicts = {p: "failed" if p in failed else v for p, v in verdicts.items()}
+            return {"status": "failed_qc", "poses": verdicts, "qc": {"code": e.code, "pose": failed[0]}}
         measurements = []
         for spec in msg["measures"]:
             name = spec["name"]

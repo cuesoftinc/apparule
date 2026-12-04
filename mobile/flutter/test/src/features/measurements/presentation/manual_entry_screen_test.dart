@@ -52,10 +52,10 @@ void main() {
     expect(find.text('Shoulder width'), findsNothing);
     expect(find.text('Chest girth'), findsNothing);
 
-    // Every women row exists in the virtualized list (17 measures).
+    // Every women row exists in the virtualized list (18 measures).
     expect(
       kManualTemplates[MeasurementTemplate.women],
-      hasLength(17),
+      hasLength(18),
     );
 
     // No value yet → the save CTA is the disabled Button state.

@@ -65,7 +65,7 @@ const QC_PRECHECKS: [code: string, guidance: string][] = [
 
 /**
  * Recalibrated-scan mock output (A-10b [Decided 2026-07-30]): a scan maps
- * the customer's FULL tailor template — women (17) / men (14), flows/
+ * the customer's FULL tailor template — women (18) / men (14), flows/
  * vault.md §2 — ahead of the backend pipeline recalibration. Values are
  * deterministic canonical cm at the 168 cm reference height (the store
  * scales by input height); exactly one row per template scores <0.7 so
@@ -81,6 +81,7 @@ export const SCAN_RESULTS_CM: Record<
     ["under_bust", 86.2, 0.88],
     ["bust_span", 17.6, 0.84],
     ["waist", 78.1, 0.68],
+    ["hip", 100.4, 0.9],
     ["shoulder_to_bust_point", 26.1, 0.86],
     ["shoulder_to_under_bust", 34.6, 0.85],
     ["shoulder_to_waist", 41.2, 0.9],
@@ -121,6 +122,11 @@ export const QC_ORDER_FRONT: [code: string, guidance: string][] = [
   ["camera_tilt", "Hold the phone upright"],
   ["arms_position", "Keep arms slightly away from your body"],
   ["too_far", "Move closer — fill more of the frame"],
+  // The estimator's own refusal comes after every pose row.
+  [
+    "not_measurable",
+    "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background",
+  ],
 ];
 
 export const QC_ORDER_SIDE: [code: string, guidance: string][] = [
@@ -134,6 +140,11 @@ export const QC_ORDER_SIDE: [code: string, guidance: string][] = [
   // Arms-relaxed replaces the front pose's arms-clearance rule, same slot.
   ["arms_position", "Let your arms hang relaxed at your sides"],
   ["too_far", "Move closer — fill more of the frame"],
+  // The estimator's own refusal comes after every pose row.
+  [
+    "not_measurable",
+    "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background",
+  ],
 ];
 
 /** Notification kind → the pref that gates it (pages.md B7 Notifications). */

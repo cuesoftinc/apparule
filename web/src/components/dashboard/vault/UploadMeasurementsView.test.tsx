@@ -15,6 +15,8 @@ vi.mock("@/models/repositories/vault-repo", () => ({
   },
 }));
 
+import { ApiError } from "@/lib/api";
+import { QC_GUIDANCE } from "@/components/ui/QCHintChip";
 import { vaultRepo } from "@/models/repositories/vault-repo";
 import { UploadMeasurementsView } from "./UploadMeasurementsView";
 
@@ -184,6 +186,42 @@ describe("UploadMeasurementsView (B4 upload, 549:2)", () => {
     expect(
       screen.getByText("That photo is over 10 MB — try a smaller one."),
     ).toBeInTheDocument();
+  });
+
+  it("a not_measurable refusal asks for both photos again, with one hint", async () => {
+    vi.mocked(vaultRepo.createCaptureSession).mockRejectedValue(
+      new ApiError("not_measurable", QC_GUIDANCE.not_measurable, 422, {
+        guidance: QC_GUIDANCE.not_measurable,
+        pose: "front",
+      }),
+    );
+    render(
+      <UploadMeasurementsView
+        prefillHeightCm={168}
+        onBack={() => {}}
+        onSaved={() => {}}
+        template="women"
+        onTemplateChange={async () => {}}
+      />,
+    );
+    pickPose("front", "front.jpg");
+    pickPose("side", "side.jpg");
+    await userEvent.click(screen.getByTestId("get-measurements"));
+    expect(
+      await screen.findByTestId("pose-error-front", {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("pose-error-side")).toBeInTheDocument();
+    expect(screen.getAllByText(QC_GUIDANCE.not_measurable)).toHaveLength(1);
+    expect(screen.getByTestId("get-measurements")).toBeDisabled();
+
+    // One re-pick is not enough: the other pose still needs its photo.
+    pickPose("front", "again-front.jpg");
+    expect(screen.queryByTestId("pose-error-front")).toBeNull();
+    expect(screen.getByTestId("pose-error-side")).toBeInTheDocument();
+    expect(screen.getAllByText(QC_GUIDANCE.not_measurable)).toHaveLength(1);
+    pickPose("side", "again-side.jpg");
+    expect(screen.queryByTestId("pose-error-side")).toBeNull();
+    expect(screen.getByTestId("get-measurements")).toBeEnabled();
   });
 
   it("fires onBack from the back link", async () => {

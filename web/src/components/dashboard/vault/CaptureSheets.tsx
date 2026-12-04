@@ -53,7 +53,7 @@ export function CaptureOptionsSheet({
 }
 
 // Manual field sets are the A-10 tailor templates (flows/vault.md §2) —
-// the customer's measurement_template selects women (17) or men (14);
+// the customer's measurement_template selects women (18) or men (14);
 // advisory ranges are canonical cm, "double-check" only, never a block.
 
 /**

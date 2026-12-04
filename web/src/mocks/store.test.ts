@@ -661,6 +661,30 @@ describe("capture path (two-photo upload, B4 — M-10/M-12)", () => {
     );
   });
 
+  it("the estimator's refusal reads as not_measurable on either pose (capture-qc.md §4)", () => {
+    for (const [front, side, pose] of [
+      ["fixture-not_measurable.jpg", "side.jpg", "front"],
+      ["front.jpg", "fixture-not_measurable.jpg", "side"],
+    ] as const) {
+      expect(() =>
+        store.createCaptureSession("kiki.adeyemi", {
+          input_height_cm: 168,
+          filenameFront: front,
+          filenameSide: side,
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          code: "not_measurable",
+          details: expect.objectContaining({
+            pose,
+            guidance:
+              "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background",
+          }),
+        }),
+      );
+    }
+  });
+
   it("multi-code fixtures report the FIRST failure by contract table order (pre-checks before pose rows)", () => {
     // capture-qc.md §2: "Multiple failures report the first by the table
     // order above" — undecodable_image (§1 pre-check) outranks no_body.

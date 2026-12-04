@@ -28,7 +28,9 @@ interface CaptureStatus extends Omit<MeasurementSession, "status"> {
 
 /**
  * The session whose last attempt failed QC: the next upload retakes only its
- * failing pose (flows/vault.md §1: an accepted pose is never re-sent).
+ * failing pose (flows/vault.md §1: an accepted pose is never re-sent). A
+ * refusal about both photos together (not_measurable, capture-qc.md §4)
+ * leaves nothing to retake: the next capture starts fresh with both photos.
  */
 let retake: { sessionId: string; pose: "front" | "side" } | null = null;
 
@@ -71,7 +73,10 @@ async function captureOnBackend(
   );
   if (result.status === "failed_qc" && result.qc) {
     // The same 422 shape the mock answers with, so use-capture is unchanged.
-    retake = { sessionId: id, pose: result.qc.pose };
+    retake =
+      result.qc.code === "not_measurable"
+        ? null
+        : { sessionId: id, pose: result.qc.pose };
     throw new ApiError(result.qc.code, result.qc.guidance, 422, {
       guidance: result.qc.guidance,
       pose: result.qc.pose,

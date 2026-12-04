@@ -64,6 +64,7 @@ function PoseDropzone({
   pose,
   picked,
   qcCode,
+  showHint,
   localError,
   onFile,
 }: {
@@ -71,6 +72,8 @@ function PoseDropzone({
   picked: PickedImage | null;
   /** capture-qc.md code when this pose failed QC (error state). */
   qcCode: string | null;
+  /** One hint chip per failure: the first failing pose carries it. */
+  showHint: boolean;
   localError: string | null;
   onFile: (file: File) => void;
 }) {
@@ -157,7 +160,9 @@ function PoseDropzone({
         </button>
       )}
 
-      {knownCode ? <QCHintChip code={knownCode} pose={pose} /> : null}
+      {knownCode && showHint ? (
+        <QCHintChip code={knownCode} pose={pose} />
+      ) : null}
       {localError ? (
         <p role="alert" className="text-micro text-error">
           {localError}
@@ -266,9 +271,10 @@ export function UploadMeasurementsView({
         [pose]: { file, previewUrl: URL.createObjectURL(file) },
       };
     });
-    // Re-picking the failing pose clears its QC error (the retry re-enters
-    // this pose only — the pose counter never advances, flows/vault.md §1).
-    if (capture.qcFailure?.pose === pose) capture.clearQcFailure();
+    // Re-picking a failing pose clears its QC error (the retry re-enters
+    // that pose only — the pose counter never advances, flows/vault.md §1;
+    // a refusal about both photos waits for both re-picks).
+    capture.repick(pose);
   };
 
   const canSubmit =
@@ -296,9 +302,9 @@ export function UploadMeasurementsView({
     });
   };
 
-  // A QC failure discards only the failing pose's file — render that pose's
-  // dropzone in its error state (the accepted pose keeps its thumbnail).
-  const qcPose = capture.qcFailure?.pose ?? null;
+  // A QC failure discards only the failing poses' files — render those
+  // dropzones in their error state (an accepted pose keeps its thumbnail).
+  const qcPoses = capture.qcFailure?.poses ?? [];
 
   return (
     <div
@@ -395,15 +401,19 @@ export function UploadMeasurementsView({
           <div className="grid gap-6 md:grid-cols-2">
             <PoseDropzone
               pose="front"
-              picked={qcPose === "front" ? null : images.front}
-              qcCode={qcPose === "front" ? capture.qcFailure!.code : null}
+              picked={qcPoses.includes("front") ? null : images.front}
+              qcCode={
+                qcPoses.includes("front") ? capture.qcFailure!.code : null
+              }
+              showHint={qcPoses[0] === "front"}
               localError={localErrors.front}
               onFile={(file) => pickFile("front", file)}
             />
             <PoseDropzone
               pose="side"
-              picked={qcPose === "side" ? null : images.side}
-              qcCode={qcPose === "side" ? capture.qcFailure!.code : null}
+              picked={qcPoses.includes("side") ? null : images.side}
+              qcCode={qcPoses.includes("side") ? capture.qcFailure!.code : null}
+              showHint={qcPoses[0] === "side"}
               localError={localErrors.side}
               onFile={(file) => pickFile("side", file)}
             />

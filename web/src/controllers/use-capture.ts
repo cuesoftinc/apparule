@@ -7,8 +7,10 @@
 // before showing results. QC failures surface the capture-qc.md code +
 // guidance PER POSE (the 422 envelope names the failing pose): the client
 // clears that pose's file only — an accepted pose is never discarded, and a
-// retry never advances a pose counter (flows/vault.md §1). Save flips
-// pending_save → complete; Retake purges the session.
+// retry never advances a pose counter (flows/vault.md §1). A refusal that
+// is about both photos together (not_measurable, capture-qc.md §4) clears
+// both poses: the user re-picks both and the capture starts fresh. Save
+// flips pending_save → complete; Retake purges the session.
 import { useCallback, useRef, useState } from "react";
 import type { MeasurementSession } from "@/models";
 import { ApiError } from "@/lib/api";
@@ -21,11 +23,20 @@ export type CapturePose = "front" | "side";
 
 export type CapturePhase = "idle" | "processing" | "results" | "saving";
 
+/** Codes about both photos together: the retake is both poses (capture-qc.md §4). */
+const BOTH_POSES_CODES = new Set(["not_measurable"]);
+
+export function failedPoses(code: string, pose: CapturePose): CapturePose[] {
+  return BOTH_POSES_CODES.has(code) ? ["front", "side"] : [pose];
+}
+
 export interface QcFailure {
   code: string;
   guidance: string;
   /** capture-qc.md §2: QC reports per pose — the failing pose re-uploads. */
   pose: CapturePose;
+  /** The poses still to be re-picked: both for not_measurable, else `pose`. */
+  poses: CapturePose[];
 }
 
 function delay(ms: number): Promise<void> {
@@ -64,7 +75,7 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
         return;
       }
       const e = outcome.reason;
-      setQcFailure(
+      const failure: Omit<QcFailure, "poses"> =
         e instanceof ApiError
           ? {
               code: e.code,
@@ -75,8 +86,11 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
               code: "pipeline_busy",
               guidance: "Something went wrong — retry.",
               pose: "front",
-            },
-      );
+            };
+      setQcFailure({
+        ...failure,
+        poses: failedPoses(failure.code, failure.pose),
+      });
       // QC failure returns to the form: the failing pose's dropzone renders
       // the error state and the user re-picks that pose's file only.
       setPhase("idle");
@@ -113,8 +127,16 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
     }
   }, [pending]);
 
-  /** The failing pose was re-picked — clear the stale QC error. */
-  const clearQcFailure = useCallback(() => setQcFailure(null), []);
+  /** A failing pose was re-picked: its error clears, and the failure once no pose is left. */
+  const repick = useCallback(
+    (pose: CapturePose) =>
+      setQcFailure((f) => {
+        if (!f || !f.poses.includes(pose)) return f;
+        const poses = f.poses.filter((p) => p !== pose);
+        return poses.length ? { ...f, poses } : null;
+      }),
+    [],
+  );
 
   return {
     phase,
@@ -124,6 +146,6 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
     upload,
     save,
     retake,
-    clearQcFailure,
+    repick,
   };
 }

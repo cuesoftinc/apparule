@@ -103,9 +103,47 @@ describe("useCapture", () => {
         code: "not_side_profile",
         guidance: "Turn your right side to the camera",
         pose: "side",
+        poses: ["side"],
       });
-      // Re-picking the failing pose clears the error.
-      act(() => result.current.clearQcFailure());
+      // Re-picking the failing pose clears the error; an accepted pose's
+      // re-pick changes nothing.
+      act(() => result.current.repick("front"));
+      expect(result.current.qcFailure?.poses).toEqual(["side"]);
+      act(() => result.current.repick("side"));
+      expect(result.current.qcFailure).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a not_measurable refusal fails both poses until both are re-picked", async () => {
+    vi.useFakeTimers();
+    try {
+      createCaptureSession.mockRejectedValue(
+        new ApiError(
+          "not_measurable",
+          "We could not measure these photos",
+          422,
+          {
+            guidance: "We could not measure these photos",
+            pose: "front",
+          },
+        ),
+      );
+      const { result } = renderHook(() => useCapture(vi.fn()));
+      let uploadPromise: Promise<void>;
+      act(() => {
+        uploadPromise = result.current.upload(front, side, 168);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1900);
+        await uploadPromise!;
+      });
+      expect(result.current.phase).toBe("idle");
+      expect(result.current.qcFailure?.poses).toEqual(["front", "side"]);
+      act(() => result.current.repick("front"));
+      expect(result.current.qcFailure?.poses).toEqual(["side"]);
+      act(() => result.current.repick("side"));
       expect(result.current.qcFailure).toBeNull();
     } finally {
       vi.useRealTimers();

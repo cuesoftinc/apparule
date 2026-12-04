@@ -40,6 +40,7 @@ kScanResultsCm =
         (name: 'under_bust', cm: 86.2, confidence: 0.88),
         (name: 'bust_span', cm: 17.6, confidence: 0.84),
         (name: 'waist', cm: 78.1, confidence: 0.68),
+        (name: 'hip', cm: 100.4, confidence: 0.9),
         (name: 'shoulder_to_bust_point', cm: 26.1, confidence: 0.86),
         (name: 'shoulder_to_under_bust', cm: 34.6, confidence: 0.85),
         (name: 'shoulder_to_waist', cm: 41.2, confidence: 0.9),
@@ -204,6 +205,11 @@ class MeasurementRepositoryFake
     );
     if (firstQcFailure(sideMetrics, pose: CapturePose.side) case final code?) {
       throw CaptureQcException(code, pose: CapturePose.side);
+    }
+    // Both frames passed QC; the estimator's own envelope can still refuse
+    // the pair (arms outside the trained range) — one code for both photos.
+    if (estimatorRefusal(metrics) case final code?) {
+      throw CaptureQcException(code, pose: CapturePose.front);
     }
 
     // A-10b: a scan maps the customer's FULL template (web mock parity —

@@ -1,7 +1,12 @@
 """§1 image checks. Decoding and resolution run before pose detection;
 lighting and blur are judged on the person, not the whole frame, once the
 segmentation mask exists: a person against a bright white wall is well lit,
-and a plain wall is not a blurry photo."""
+and a plain wall is not a blurry photo. With no person found there is nothing
+to judge sharpness on, so a frame with nobody in it (a landscape, a desktop
+picture, a gadget, a fabric) is never called blurry: it goes on to the pose
+rows and fails `no_body`, which says what is wrong. Its lighting is still
+judged on the whole frame, since a frame that dark or bright is a problem
+whoever is in it."""
 
 from dataclasses import dataclass
 
@@ -61,6 +66,6 @@ def quality(image: np.ndarray, mask: np.ndarray | None, qc: QCThresholds) -> Qua
     sharpness = float(cv2.Laplacian(region, cv2.CV_64F).var())
     if not qc.min_luma <= luma <= qc.max_luma:
         return Quality(sharpness, luma, "poor_lighting")
-    if sharpness < qc.min_laplacian_var:
+    if region_mask is not None and sharpness < qc.min_laplacian_var:
         return Quality(sharpness, luma, "blurry")
     return Quality(sharpness, luma, None)

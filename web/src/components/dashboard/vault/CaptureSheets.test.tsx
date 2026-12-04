@@ -37,7 +37,7 @@ describe("CaptureOptionsSheet (B4, M-12)", () => {
 describe("ManualEntrySheet (MI-13, A-10)", () => {
   it("templates match the canonical flows/vault.md §2 tables", () => {
     // The A-10 tailor templates [Decided 2026-07-25] — any drift from the
-    // docs tables is a parity break, and the 7 shared measures must carry
+    // docs tables is a parity break, and the 8 shared measures must carry
     // identical ranges in both.
     expect(MANUAL_TEMPLATES.women).toEqual([
       { name: "shoulder", min: 30, max: 60 },
@@ -45,6 +45,7 @@ describe("ManualEntrySheet (MI-13, A-10)", () => {
       { name: "under_bust", min: 55, max: 140 },
       { name: "bust_span", min: 12, max: 30 },
       { name: "waist", min: 50, max: 150 },
+      { name: "hip", min: 70, max: 160 },
       { name: "shoulder_to_bust_point", min: 18, max: 40 },
       { name: "shoulder_to_under_bust", min: 25, max: 50 },
       { name: "shoulder_to_waist", min: 30, max: 60 },

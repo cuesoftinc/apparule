@@ -409,7 +409,7 @@ func TestCaptureFlow(t *testing.T) {
 	e.store.objects[front], e.store.objects[side] = []byte("f"), []byte("s")
 	upload(first.JTI, map[string]any{"front": image(front), "side": image(side)})
 	readyMsgs := e.outbox(t, kafka.EventCaptureReady)
-	if len(readyMsgs) != 1 || readyMsgs[0]["attempt"].(float64) != 1 || len(readyMsgs[0]["measures"].([]any)) != 17 {
+	if len(readyMsgs) != 1 || readyMsgs[0]["attempt"].(float64) != 1 || len(readyMsgs[0]["measures"].([]any)) != 18 {
 		t.Fatalf("capture.ready: %+v", readyMsgs)
 	}
 	// Single use: a replayed upload changes nothing.
@@ -507,6 +507,65 @@ func TestCaptureFlow(t *testing.T) {
 	exp, err := e.s.ExportSession(ctx, kiki, started.ID, "pdf")
 	if err != nil || !strings.HasPrefix(exp.URL, "https://signed.test/apparule/test/exports/") {
 		t.Fatalf("export: %v %+v", err, exp)
+	}
+}
+
+func TestAnUnreadableCaptureCanBeRetakenOnEitherPose(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	kiki := e.signIn(t, "uid-kiki", "kiki@example.com")
+	for _, d := range []string{"tos", "privacy"} {
+		if _, err := e.s.RecordConsent(ctx, kiki, d, "2026-07"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tmpl := "women"
+	if _, err := e.s.UpdateMe(ctx, kiki, service.MePatch{MeasurementTemplate: &tmpl, TemplateSet: true}); err != nil {
+		t.Fatal(err)
+	}
+	started, err := e.s.CreateCapture(ctx, kiki, 168, "key-unreadable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	upload := func(jti string, poses map[string]any) {
+		e.deliver(t, kafka.EventCaptureUploaded, map[string]any{"ticket_id": jti, "account_id": kiki.AccountID,
+			"session_id": started.ID, "poses": poses}, e.s.OnCaptureUploaded)
+	}
+	front, side := "apparule/test/tmp/capture/u/1/front.jpg", "apparule/test/tmp/capture/u/1/side.jpg"
+	e.store.objects[front], e.store.objects[side] = []byte("f"), []byte("s")
+	upload(claimsOf(t, started.Upload.Ticket).JTI, map[string]any{"front": image(front), "side": image(side)})
+	e.outbox(t, kafka.EventCaptureReady)
+
+	// The estimator refuses the capture: both photos are failed, the code is not_measurable.
+	e.deliver(t, kafka.EventCaptureMeasured, map[string]any{"session_id": started.ID, "attempt": 1, "status": "failed_qc",
+		"method": "anny_fit_v1", "thresholds_version": "qc-test", "poses": map[string]string{"front": "failed", "side": "failed"},
+		"qc": map[string]string{"code": "not_measurable", "pose": "front"}}, e.s.OnCaptureMeasured)
+	s, err := e.s.Session(ctx, kiki, started.ID)
+	const want = "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background"
+	if err != nil || s.Status != "failed_qc" || s.QC == nil || s.QC.Code != "not_measurable" || s.QC.Guidance != want ||
+		s.Poses["front"] != "failed" || s.Poses["side"] != "failed" {
+		t.Fatalf("after not_measurable: %v %+v", err, s)
+	}
+
+	// Either photo can be retaken, and the other one is kept for the new attempt.
+	for _, pose := range []string{"side", "front"} {
+		retake, err := e.s.RetakeTicket(ctx, kiki, started.ID, pose)
+		if err != nil || retake.Upload.MaxFiles != 1 {
+			t.Fatalf("retake %s: %v %+v", pose, err, retake)
+		}
+	}
+	retake, err := e.s.RetakeTicket(ctx, kiki, started.ID, "front")
+	if err != nil {
+		t.Fatal(err)
+	}
+	front2 := "apparule/test/tmp/capture/u/2/front.jpg"
+	e.store.objects[front2] = []byte("f2")
+	upload(claimsOf(t, retake.Upload.Ticket).JTI, map[string]any{"front": image(front2)})
+	ready := e.outbox(t, kafka.EventCaptureReady)
+	poses := ready[0]["poses"].(map[string]any)
+	if len(ready) != 1 || ready[0]["attempt"].(float64) != 2 || poses["front"].(map[string]any)["object"].(map[string]any)["key"] != front2 ||
+		poses["side"].(map[string]any)["object"].(map[string]any)["key"] != side {
+		t.Fatalf("retake capture.ready: %+v", ready)
 	}
 }
 
