@@ -14,7 +14,7 @@ from .assets import makehuman_dir
 from .body import BodyGeometry, build_geometry, compute_tangents, split_uv_vertices, vertex_normals
 from .garments import build_garments, knit_tile
 from .gltf import GltfBuilder
-from .params import HAIR_COLOURS, SKIN_TONES, BodyParams
+from .params import HAIR_COLOURS, SKIN_TONES, UNDERWEAR_COLOURS, BodyParams
 from .proxies import Proxy, fit_proxy, load_proxy
 from .rings import RING_LABELS, measure_rings, ribbon_mesh
 from .textures import SkinMaps, make_skin_maps, srgb_to_linear
@@ -81,13 +81,17 @@ def build_glb(
     jpeg_quality: int = 92,
     geometry: BodyGeometry | None = None,
     skin: SkinMaps | None = None,
+    ao_image: str | Path | None = None,
 ) -> dict[str, Any]:
     """Write the body to `path` and return its metadata (measurements, sizes, params)."""
     geom = geometry or build_geometry(params, height_cm)
     params = geom.params
     body_faces = geom.faces[geom.part != 1]
     ring_map = measure_rings(geom.vertices, body_faces, geom.bone_heads, geom.waist_loop)
-    skin = skin or make_skin_maps(geom, texture_size)
+    ao = None
+    if ao_image:
+        ao = np.asarray(Image.open(ao_image).convert("L").resize((texture_size, texture_size), Image.LANCZOS), dtype=np.float32) / 255.0
+    skin = skin or make_skin_maps(geom, texture_size, ao=ao)
     gltf = GltfBuilder(f"apparule body3d {__version__}")
 
     # --- skin ---
@@ -143,7 +147,7 @@ def build_glb(
 
     # --- underwear: real garment meshes with a knit fabric ---
     if garments:
-        fab_albedo, fab_normal, fab_orm = knit_tile()
+        fab_albedo, fab_normal, fab_orm = knit_tile(colour_srgb=UNDERWEAR_COLOURS[params.underwear])
         fab_a = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_albedo)), "image/png", "fabric_albedo"))
         fab_n = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_normal)), "image/png", "fabric_normal"))
         fab_o = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_orm)), "image/png", "fabric_occlusion_roughness"))
@@ -167,6 +171,7 @@ def build_glb(
                     "NORMAL": piece.normals.astype(np.float32),
                     "TANGENT": tangents_g.astype(np.float32),
                     "TEXCOORD_0": uv_g.astype(np.float32),
+                    "COLOR_0": np.concatenate([np.repeat(piece.hem[:, None], 3, axis=1), np.ones((len(piece.hem), 1))], axis=1).__mul__(255.0).round().astype(np.uint8),
                 },
                 "indices": piece.faces.astype(np.uint32),
                 "material": cloth,
@@ -243,7 +248,9 @@ def build_glb(
         style = hair_mod.STYLES[params.hair]
         strands = hair_mod.generate(geom, style)
         if hair_npz:
-            np.savez_compressed(hair_npz, points=strands.points, radius=strands.radius, clump=strands.clump)
+            from .vellus import build_vellus
+
+            np.savez_compressed(hair_npz, points=strands.points, radius=strands.radius, clump=strands.clump, **build_vellus(geom, params))
         shells, lining = build_shells(strands, style, hair_mod.head_frame(geom))
         atlas = hair_texture(style.kind, HAIR_COLOURS[params.hair_colour])
         tex = gltf.add_texture(gltf.add_image(_png(Image.fromarray(atlas, "RGBA")), "image/png", f"hair_{params.hair}"))
@@ -305,6 +312,7 @@ def build_glb(
         "params": params.to_dict(),
         "measurements": measurements,
         "texture_size": texture_size,
+        "ao_baked": ao is not None,
         "licences": LICENCES,
     }
     root = gltf.add_node("apparule_body", children=children, extras={"apparule": info})

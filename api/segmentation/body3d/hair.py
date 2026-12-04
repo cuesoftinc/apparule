@@ -54,6 +54,7 @@ class HairStyle:
     clumps: int = 0
     clump_pull: float = 0.0
     params: dict = field(default_factory=dict)
+    flyaway: float = 0.012  # share of strands that drift out of their lock
     shell_depth_cm: float = 1.0  # how far below the outermost strands the deepest shell sits, at most
     shell_layers: int = 3
 
@@ -88,7 +89,21 @@ STYLES: dict[str, HairStyle] = {
         shell_depth_cm=1.6,
         shell_layers=3,
     ),
-    "bob01": HairStyle("bob01", "bob", 52000, 26, 0.050, clumps=1800, clump_pull=0.55, params={"jaw_drop": 0.012}, shell_depth_cm=1.4, shell_layers=3),
+    "bob01": HairStyle(
+        "bob01",
+        "bob",
+        52000,
+        26,
+        0.050,
+        coil_amp_mm=1.5,
+        coil_wave_mm=34.0,
+        clumps=1500,
+        clump_pull=0.6,
+        flyaway=0.02,
+        params={"jaw_drop": 0.012},
+        shell_depth_cm=1.4,
+        shell_layers=3,
+    ),
     "short01": HairStyle(
         "short01", "side", 60000, 14, 0.050, coil_amp_mm=0.0, clumps=3200, clump_pull=0.4, params={"top_cm": 4.6, "side_cm": 0.9}, shell_depth_cm=2.2, shell_layers=3
     ),
@@ -302,6 +317,14 @@ def generate(geom: BodyGeometry, style: HairStyle | str, seed: int = 7, strand_s
     if style.coil_amp_mm > 0:
         pts = _coil(pts, rn, style.coil_amp_mm * 1e-3, style.coil_wave_mm * 1e-3, rng, 0.12)
     pts = _clump(pts, root, style.clumps, style.clump_pull, rng)[0] if style.clumps else pts
+    fly_ids = np.zeros(n, dtype=bool)
+    if style.kind != "afro":
+        # flyaways: a few strands leave their lock and drift, so the outline is never a clean edge
+        k = pts.shape[1]
+        ramp = (np.linspace(0.0, 1.0, k) ** 1.6)[None, :, None]
+        fly_ids = rng.random(n) < style.flyaway
+        fly = fly_ids[:, None, None]
+        pts = pts + _smooth_noise(rng, n, k, 4) * (0.012 * ramp) * fly
     flat = pts.reshape(-1, 3)
     pushed = surface.push_out(flat, clearance)
     pts = pushed.reshape(pts.shape)
@@ -316,7 +339,7 @@ def generate(geom: BodyGeometry, style: HairStyle | str, seed: int = 7, strand_s
         root_normal=rn.astype(np.float32),
         guide=centre_line.astype(np.float32),
         style=style.name,
-        extras={"frame": frame},
+        extras={"frame": frame, "flyaway": fly_ids},
     )
 
 
@@ -363,9 +386,9 @@ def _crop(style, frame, surface, root, rn, phi, h, rng):
     s = frame.scale
     top_len = style.params["top_cm"] * 1e-2
     side_len = style.params["side_cm"] * 1e-2
-    height_t = smoothstep(frame.eye_y + 0.045 * s, frame.eye_y + 0.095 * s, root[:, 1])
+    height_t = smoothstep(frame.eye_y + 0.02 * s, frame.eye_y + 0.125 * s, root[:, 1]) ** 1.4
     fade_back = smoothstep(frame.eye_y - 0.01, frame.eye_y + 0.07 * s, root[:, 1])
-    length = side_len + (top_len - side_len) * np.minimum(height_t * 1.1, 1.0) * (0.85 + 0.3 * rng.random(len(root)))
+    length = side_len + (top_len - side_len) * np.minimum(height_t * 1.1, 1.0) * (0.7 + 0.5 * rng.random(len(root)))
     length *= 0.75 + 0.25 * fade_back
     d0 = _unit(rn * 0.8 + UP * 0.15 + _smooth_noise(rng, len(root), 3, 2)[:, 1] * 0.25)
     steps = 8

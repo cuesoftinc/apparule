@@ -15,7 +15,7 @@ from .hair import HairStyle, HeadFrame, Strands, hairline
 from .noise import smoothstep
 
 TILE = 512
-AZIMUTH_CELLS, ELEVATION_CELLS = 144, 96
+AZIMUTH_CELLS, ELEVATION_CELLS = 120, 80
 ELEVATION_RANGE = (np.radians(-70.0), np.radians(89.0))
 LAYER_SHADE = (1.0, 0.85, 0.72, 0.62, 0.55)
 LINING_SHADE = 0.14
@@ -31,7 +31,7 @@ def hair_texture(kind: str, colour_srgb: tuple[int, int, int], seed: int = 5) ->
         coarse = ndimage.gaussian_filter(rng.normal(size=(TILE, TILE)), 7.0, mode="wrap")
         fine = ndimage.gaussian_filter(rng.normal(size=(TILE, TILE)), 1.6, mode="wrap")
         field = 0.75 * coarse / coarse.std() + 0.65 * fine / fine.std()
-        alpha = smoothstep(-0.9, 0.7, field) * 0.5 + 0.5
+        alpha = smoothstep(-0.9, 0.9, field) * 0.66 + 0.3
         tone = 0.6 + 0.95 * smoothstep(-1.2, 1.6, field + 0.5 * rng.normal(size=field.shape))
     else:
         columns = rng.normal(size=(1, TILE))
@@ -42,7 +42,7 @@ def hair_texture(kind: str, colour_srgb: tuple[int, int, int], seed: int = 5) ->
         drift = ndimage.gaussian_filter(rng.normal(size=(TILE, TILE)), (24.0, 1.0), mode="wrap")
         drift /= drift.std()
         wander = 0.55 * clump[None, :] + 0.65 * fibre[None, :] + 0.5 * drift
-        alpha = smoothstep(-2.3, 0.2, wander) * 0.4 + 0.6
+        alpha = smoothstep(-2.3, 0.2, wander) * 0.62 + 0.32
         band = ndimage.gaussian_filter1d(rng.normal(size=(1, TILE)), 14.0, axis=1, mode="wrap")[0]
         band /= band.std()
         tone = 0.6 + 0.8 * smoothstep(-1.8, 1.8, wander + 0.5 * clump[None, :] + 0.35 * band[None, :])
@@ -92,8 +92,10 @@ def build_shells(strands: Strands, style: HairStyle, frame: HeadFrame) -> tuple[
     """(shells, lining): positions, normals, uv, colours (rgba) and indices; the shells are the outward layers, the lining is one dark surface wound inwards."""
     centre = frame.centre
     layers = max(1, min(style.shell_layers, len(LAYER_SHADE)))
-    outer, count, _ = _cell_stats(strands.points, centre)
-    _, _, roots = _cell_stats(strands.points[:, :1], centre)
+    flyaway = strands.extras.get("flyaway")
+    body = strands.points if flyaway is None else strands.points[~flyaway]  # flyaways leave the outline to the strand render
+    outer, count, _ = _cell_stats(body, centre)
+    _, _, roots = _cell_stats(body[:, :1], centre)
     has_hair = (count >= 2).astype(float)
     has_root = np.isfinite(roots).astype(float)
     lo, hi = ELEVATION_RANGE
@@ -155,6 +157,14 @@ def build_shells(strands: Strands, style: HairStyle, frame: HeadFrame) -> tuple[
         part["uv"].append(np.stack(np.broadcast_arrays(u[:, None], v[None, :]), axis=-1).reshape(-1, 2))
         part["colours"].append(np.stack([np.full_like(fade, shade)] * 3 + [fade], axis=-1).reshape(-1, 4))
         part["indices"].append((tri[:, ::-1] if lining else tri) + base)
-    return tuple(  # type: ignore[return-value]
-        {key: np.concatenate(part[key]).astype(np.uint32 if key == "indices" else np.float32) for key in KEYS} for part in (parts[False], parts[True])
-    )
+    return tuple(_compact({key: np.concatenate(part[key]) for key in KEYS}) for part in (parts[False], parts[True]))  # type: ignore[return-value]
+
+
+def _compact(part: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    """Drop the vertices no triangle uses, flatten the indices and store the colours as 8-bit normalised RGBA."""
+    flat = part["indices"].reshape(-1)
+    used, inverse = np.unique(flat, return_inverse=True)
+    out = {key: part[key][used].astype(np.float32) for key in ("positions", "normals", "uv")}
+    out["colours"] = (np.clip(part["colours"][used], 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
+    out["indices"] = inverse.astype(np.uint32)
+    return out
