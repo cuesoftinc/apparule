@@ -45,10 +45,9 @@ nothing without an upload ticket from `api/common`:
    chart sets `seccompProfile: Unconfined`, `procMount: Unmasked` and
    `hostUsers: false` (Kubernetes 1.30 or later), and CI runs
    `make check-video-sandbox` when `api/uploads` changes. Cloud Run is not
-   proven: run the check there before a video route is added. `make
-   check-video-sandbox` builds
-   the image and runs a real normalisation and the confinement checks in it
-   (`scripts/video-sandbox-check.mjs`).
+   proven: run the check there before a video route is added. The check
+   (`make check-video-sandbox`) builds the image and runs a real normalisation
+   and the confinement checks in it (`scripts/video-sandbox-check.mjs`).
 5. Write each to `apparule/<env>/tmp/<kind>/<target>/<ticket>/<pose|n>.jpg`
    and publish `apparule.capture.uploaded` or `apparule.media.uploaded` on the
    shared bus's `cuelabs.uploads` lane, by pointer.
