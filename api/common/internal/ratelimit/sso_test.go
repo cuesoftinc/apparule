@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -116,31 +118,92 @@ func TestNewSSOStoreFallsBackToMemory(t *testing.T) {
 
 func verifyLimits() VerifyLimits { return VerifyLimits{Window: time.Hour, SourceMax: 3, GlobalMax: 5} }
 
-// A source is refused after SourceMax wrong codes, not after SourceMax calls:
-// right codes cost it nothing, and another source is never affected.
+// A source is refused once it has SourceMax admitted calls that did not redeem
+// a code: each call is counted when it is admitted, a right code gives its
+// count back, and another source is never affected.
 func TestMemoryAllowVerifySourceIsRefusedOnWrongCodesOnly(t *testing.T) {
 	store := NewMemorySSOStore()
 	ctx := context.Background()
 	now := time.Unix(1_700_000_000, 0)
 	l := verifyLimits()
-	for i := 0; i < 3; i++ {
+	l.GlobalMax = 100
+	for i := 0; i < 6; i++ { // right codes: admitted, then refunded, so they cost the source nothing
 		if ok, err := store.AllowVerify(ctx, "a", now, l); err != nil || !ok {
-			t.Fatalf("call %d allowed = %v, error = %v", i, ok, err)
+			t.Fatalf("right call %d allowed = %v, error = %v", i, ok, err)
 		}
-	}
-	if ok, err := store.AllowVerify(ctx, "a", now, l); err != nil || !ok {
-		t.Fatalf("4th call with no wrong code yet allowed = %v, error = %v", ok, err)
-	}
-	for i := 0; i < 3; i++ {
-		if err := store.RecordVerifyFailure(ctx, "a", now, l); err != nil {
+		if err := store.RefundVerify(ctx, "a", now, l); err != nil {
 			t.Fatal(err)
 		}
 	}
+	for i := 0; i < 3; i++ { // wrong codes keep their count
+		if ok, err := store.AllowVerify(ctx, "a", now, l); err != nil || !ok {
+			t.Fatalf("wrong call %d allowed = %v, error = %v", i, ok, err)
+		}
+	}
 	if ok, err := store.AllowVerify(ctx, "a", now, l); err != nil || ok {
-		t.Fatalf("a source with %d wrong codes allowed = %v, error = %v", l.SourceMax, ok, err)
+		t.Fatalf("a source with %d unredeemed calls allowed = %v, error = %v", l.SourceMax, ok, err)
 	}
 	if ok, err := store.AllowVerify(ctx, "b", now, l); err != nil || !ok {
 		t.Fatalf("another source allowed = %v, error = %v", ok, err)
+	}
+}
+
+// Calls in flight together are counted when admitted, so a burst of parallel
+// calls from one source gets through at most SourceMax times.
+func TestMemoryAllowVerifyBindsAConcurrentBurst(t *testing.T) {
+	store := NewMemorySSOStore()
+	ctx := context.Background()
+	now := time.Unix(1_700_000_000, 0)
+	l := VerifyLimits{Window: time.Hour, SourceMax: 60, GlobalMax: 100_000}
+	var admitted atomic.Int64
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i := 0; i < 400; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			if ok, err := store.AllowVerify(ctx, "one-source", now, l); err == nil && ok {
+				admitted.Add(1)
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	if got := admitted.Load(); got != 60 {
+		t.Fatalf("400 parallel calls from one source admitted %d, want 60", got)
+	}
+}
+
+// A refund gives back one count, never below zero, and only in the window the
+// call was admitted in.
+func TestMemoryRefundVerifyOnlyReturnsAnAdmittedCallInItsWindow(t *testing.T) {
+	store := NewMemorySSOStore()
+	ctx := context.Background()
+	now := time.Unix(1_700_000_000, 0)
+	l := verifyLimits()
+	if err := store.RefundVerify(ctx, "a", now, l); err != nil { // nothing to give back
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		if ok, _ := store.AllowVerify(ctx, "a", now, l); !ok {
+			t.Fatalf("call %d refused", i)
+		}
+	}
+	if err := store.RefundVerify(ctx, "a", now.Add(l.Window), l); err != nil { // another window's refund
+		t.Fatal(err)
+	}
+	if ok, _ := store.AllowVerify(ctx, "a", now, l); ok {
+		t.Fatal("a refund for another window gave a count back")
+	}
+	if err := store.RefundVerify(ctx, "a", now, l); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := store.AllowVerify(ctx, "a", now, l); !ok {
+		t.Fatal("a refund in the call's window did not give its count back")
+	}
+	if ok, _ := store.AllowVerify(ctx, "a", now, l); ok {
+		t.Fatal("one refund gave back more than one count")
 	}
 }
 
@@ -166,7 +229,7 @@ func TestMemoryAllowVerifyRefusedCallsCostNothingAndWindowsRoll(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	l := verifyLimits()
 	for i := 0; i < 3; i++ {
-		_ = store.RecordVerifyFailure(ctx, "a", now, l)
+		_, _ = store.AllowVerify(ctx, "a", now, l)
 	}
 	for i := 0; i < 20; i++ { // a refused flood must not eat the others' overall share
 		_, _ = store.AllowVerify(ctx, "a", now, l)
@@ -192,8 +255,8 @@ func TestMemoryAllowVerifyUnattributedSourcesShareOneBucketAndBadLimitsFailClose
 		if i == 1 {
 			src = UnattributedSource
 		}
-		if err := store.RecordVerifyFailure(ctx, src, now, l); err != nil {
-			t.Fatal(err)
+		if ok, err := store.AllowVerify(ctx, src, now, l); err != nil || !ok {
+			t.Fatalf("call %d allowed = %v, error = %v", i, ok, err)
 		}
 	}
 	if ok, _ := store.AllowVerify(ctx, UnattributedSource, now, l); ok {
@@ -203,8 +266,8 @@ func TestMemoryAllowVerifyUnattributedSourcesShareOneBucketAndBadLimitsFailClose
 		if ok, err := store.AllowVerify(ctx, "s", now, bad); err == nil || ok {
 			t.Fatalf("limits %+v: allowed = %v, error = %v, want a refusal", bad, ok, err)
 		}
-		if err := store.RecordVerifyFailure(ctx, "s", now, bad); err == nil {
-			t.Fatalf("limits %+v: a wrong code was counted under invalid limits", bad)
+		if err := store.RefundVerify(ctx, "s", now, bad); err == nil {
+			t.Fatalf("limits %+v: a refund was made under invalid limits", bad)
 		}
 	}
 }

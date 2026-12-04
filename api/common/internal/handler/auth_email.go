@@ -79,10 +79,12 @@ func (h *AuthHandler) EmailCodeRequest(w http.ResponseWriter, r *http.Request) {
 // EmailCodeVerify signs in with a code: POST /api/v1/auth/email/verify with
 // {email, code, binding}. It answers as the handoff exchange does: the session
 // token in the body and in the session cookie. A wrong code, or the wrong
-// binding, answers 401. A source that has sent EMAIL_VERIFY_SOURCE_HOURLY_LIMIT
-// wrong codes this hour, or a service that has taken EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT
-// calls, is refused with 429 before the database; a right code from any other
-// source still redeems.
+// binding, answers 401. Every call is counted against its source when it is
+// admitted and a right code gives the count back, so a source that has
+// EMAIL_VERIFY_SOURCE_HOURLY_LIMIT calls this hour that did not redeem a code,
+// however many arrived at once, or a service that has taken
+// EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT calls, is refused with 429 before the
+// database; a right code from any other source still redeems.
 func (h *AuthHandler) EmailCodeVerify(w http.ResponseWriter, r *http.Request) {
 	var req emailVerifyRequest
 	if !h.readJSONBody(w, r, &req) {
@@ -105,13 +107,13 @@ func (h *AuthHandler) EmailCodeVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token, err := h.svc.VerifyEmailCode(r.Context(), req.Email, req.Code, req.Binding)
+	if !errors.Is(err, auth.ErrEmailCodeInvalid) { // the call was counted at admission; only a wrong code keeps it
+		if refundErr := h.store.RefundVerify(context.WithoutCancel(r.Context()), source, now, limits); refundErr != nil {
+			slog.ErrorContext(r.Context(), "email code verify: refund call", "error", refundErr)
+		}
+	}
 	switch {
 	case errors.Is(err, auth.ErrEmailCodeInvalid):
-		if !errors.Is(err, auth.ErrEmailCodeForeign) { // a decoy mailed to the person is no guess of theirs
-			if err := h.store.RecordVerifyFailure(context.WithoutCancel(r.Context()), source, now, limits); err != nil {
-				slog.ErrorContext(r.Context(), "email code verify: count wrong code", "error", err)
-			}
-		}
 		writeError(w, http.StatusUnauthorized, "code_invalid", "That code is wrong or has expired. Ask for a new one.", nil)
 		return
 	case errors.Is(err, auth.ErrAccountDisabled):

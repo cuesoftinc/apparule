@@ -11,6 +11,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -338,8 +340,8 @@ func TestEmailCodeVerifyPassesTheBinding(t *testing.T) {
 	}
 }
 
-// A source is refused for the wrong codes it sent, not for its calls, and the
-// whole service for its calls: a flood gets 429 and Retry-After and nothing past
+// A source is refused for the calls that did not redeem a code, not for the
+// right ones, and the whole service for its calls: a flood gets 429 and Retry-After and nothing past
 // the limit is tried, while a right code from a source that has sent too few
 // wrong ones still redeems.
 func TestEmailCodeVerifyIsMeteredPerSourceAndOverall(t *testing.T) {
@@ -387,26 +389,21 @@ func TestEmailCodeVerifyIsMeteredPerSourceAndOverall(t *testing.T) {
 			t.Fatalf("a right code from another source = %d: a flood from one source stopped it", rec.Code)
 		}
 	})
-	t.Run("a decoy mailed to the person is not a wrong code of theirs", func(t *testing.T) {
-		svc := &fakeAuthService{verifyErr: auth.ErrEmailCodeForeign}
-		h := testAuthHandler(svc)
-		h.cfg.Auth.EmailVerifyGlobalHour = 50
-		for i := 0; i < 6; i++ { // twice the source's three wrong codes
-			if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4000"); rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "code_invalid") {
-				t.Fatalf("decoy %d = %d: %s", i, rec.Code, rec.Body)
-			}
-		}
-		svc.verifyErr = nil
-		if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4000"); rec.Code != http.StatusOK {
-			t.Fatalf("a right code after decoys = %d: the source was counted for them", rec.Code)
-		}
-	})
 	t.Run("a disabled account's right code is not a wrong code", func(t *testing.T) {
 		svc := &fakeAuthService{verifyErr: auth.ErrAccountDisabled}
 		h := testAuthHandler(svc)
 		for i := 0; i < 5; i++ {
 			if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4000"); rec.Code != http.StatusForbidden {
 				t.Fatalf("call %d = %d", i, rec.Code)
+			}
+		}
+	})
+	t.Run("a service failure is not a wrong code", func(t *testing.T) {
+		svc := &fakeAuthService{verifyErr: errors.New("database down")}
+		h := testAuthHandler(svc)
+		for i := 0; i < 5; i++ {
+			if rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4000"); rec.Code == http.StatusTooManyRequests {
+				t.Fatalf("call %d = 429: a failure of ours was counted against the source", i)
 			}
 		}
 	})
@@ -439,6 +436,51 @@ func TestEmailCodeVerifyIsMeteredPerSourceAndOverall(t *testing.T) {
 			t.Fatalf("status = %d, service calls = %d", rec.Code, svc.verifyCalls)
 		}
 	})
+}
+
+// slowWrongVerify answers every verify as a wrong code after a pause, so calls
+// from one burst are all in flight together, and counts how many reached it.
+type slowWrongVerify struct {
+	*fakeAuthService
+	calls atomic.Int64
+}
+
+func (s *slowWrongVerify) VerifyEmailCode(context.Context, string, string, string) (string, error) {
+	s.calls.Add(1)
+	time.Sleep(25 * time.Millisecond)
+	return "", auth.ErrEmailCodeInvalid
+}
+
+// 400 wrong verifies sent at once from one source are counted when admitted, so
+// no more than the source's limit reach the service, and the rest are 429.
+func TestEmailCodeVerifyBindsAConcurrentBurstFromOneSource(t *testing.T) {
+	svc := &slowWrongVerify{fakeAuthService: &fakeAuthService{}}
+	h := testAuthHandler(svc.fakeAuthService)
+	h.svc = svc
+	h.cfg.Auth.EmailVerifySourceHour = 60
+	h.cfg.Auth.EmailVerifyGlobalHour = 100_000
+	body := `{"email":"a@example.com","code":"123456","binding":"` + testBinding + `"}`
+	var unauthorized, limited atomic.Int64
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i := 0; i < 400; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			switch rec := emailPostFrom(h, h.EmailCodeVerify, body, testWeb, "203.0.113.9:4000"); rec.Code {
+			case http.StatusUnauthorized:
+				unauthorized.Add(1)
+			case http.StatusTooManyRequests:
+				limited.Add(1)
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	if svc.calls.Load() != 60 || unauthorized.Load() != 60 || limited.Load() != 340 {
+		t.Fatalf("service calls = %d, 401 = %d, 429 = %d; want 60, 60, 340", svc.calls.Load(), unauthorized.Load(), limited.Load())
+	}
 }
 
 func TestEmailCodeVerifyRefusals(t *testing.T) {
