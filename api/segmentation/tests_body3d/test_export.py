@@ -239,3 +239,20 @@ def test_strand_hair_grows_from_the_scalp_in_each_style(tmp_path, name, kind):
         assert float(np.abs(tips[:, 0]).max()) > 0.12  # the afro stands well clear of the skull
     if kind == "bob":
         assert float(tips[:, 1].min()) < top - 0.15  # the bob falls to the jaw
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_underwear_stays_at_the_pelvis_and_leaves_the_hands_bare(exported, name):
+    doc, binary = exported[name]["doc"], exported[name]["bin"]
+    body = accessor_array(doc, binary, mesh_named(doc, "body")["primitives"][0]["attributes"]["POSITION"])
+    reach = float(np.abs(body[:, 0]).max())  # the A-pose hands are the widest part of the body
+    hip_half_width = exported[name]["info"]["measurements"]["hip_cm"] / 100 / 4  # a loose bound on the pelvis half width
+    for garment in ("briefs", "bandeau"):
+        pieces = [m for m in doc["meshes"] if m["name"] == garment]
+        if not pieces:
+            continue
+        pts = accessor_array(doc, binary, pieces[0]["primitives"][0]["attributes"]["POSITION"])
+        assert np.abs(pts[:, 0]).max() < 0.6 * reach  # nothing reaches out to the hands
+        if garment == "briefs":
+            assert np.abs(pts[:, 0]).max() < hip_half_width + 0.08
+            assert pts[:, 1].max() < body[:, 1].max() * 0.62  # and nothing climbs above the waist
