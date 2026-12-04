@@ -8,7 +8,7 @@ part of 'sign_in_view_model.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// C1's ViewModel (1:1 with `SignInScreen`) — owns the CTA action state:
+/// C1's ViewModel (1:1 with `SignInScreen`) — owns the sign-in action state:
 /// idle → loading → idle/error. Navigation is not its job: the router's
 /// auth redirect reacts to the session provider once the repository
 /// lands a session.
@@ -16,13 +16,13 @@ part of 'sign_in_view_model.dart';
 @ProviderFor(SignInViewModel)
 final signInViewModelProvider = SignInViewModelProvider._();
 
-/// C1's ViewModel (1:1 with `SignInScreen`) — owns the CTA action state:
+/// C1's ViewModel (1:1 with `SignInScreen`) — owns the sign-in action state:
 /// idle → loading → idle/error. Navigation is not its job: the router's
 /// auth redirect reacts to the session provider once the repository
 /// lands a session.
 final class SignInViewModelProvider
     extends $AsyncNotifierProvider<SignInViewModel, void> {
-  /// C1's ViewModel (1:1 with `SignInScreen`) — owns the CTA action state:
+  /// C1's ViewModel (1:1 with `SignInScreen`) — owns the sign-in action state:
   /// idle → loading → idle/error. Navigation is not its job: the router's
   /// auth redirect reacts to the session provider once the repository
   /// lands a session.
@@ -45,9 +45,9 @@ final class SignInViewModelProvider
   SignInViewModel create() => SignInViewModel();
 }
 
-String _$signInViewModelHash() => r'567f5cf11c447aabccd7117c988990b9c5cc1db7';
+String _$signInViewModelHash() => r'98cfe460f39010897805461061228ffc4acbd30b';
 
-/// C1's ViewModel (1:1 with `SignInScreen`) — owns the CTA action state:
+/// C1's ViewModel (1:1 with `SignInScreen`) — owns the sign-in action state:
 /// idle → loading → idle/error. Navigation is not its job: the router's
 /// auth redirect reacts to the session provider once the repository
 /// lands a session.
