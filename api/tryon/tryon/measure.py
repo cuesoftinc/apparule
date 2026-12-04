@@ -14,7 +14,7 @@ from .body import ARM, FOOT, HEAD, LEG, TORSO, Body
 from .geometry import hull_perimeter, plane_section
 
 WOMEN = (
-    "shoulder", "bust", "under_bust", "bust_span", "waist", "shoulder_to_bust_point",
+    "shoulder", "bust", "under_bust", "bust_span", "waist", "hip", "shoulder_to_bust_point",
     "shoulder_to_under_bust", "shoulder_to_waist", "half_length", "waist_to_knee",
     "gown_length", "skirt_length", "trouser_length", "thigh", "knee", "sleeve_length", "sleeve_width",
 )  # fmt: skip
@@ -22,6 +22,16 @@ MEN = (
     "shoulder", "chest", "waist", "top_length", "thigh", "hip", "knee", "shin",
     "waist_to_knee", "trouser_length", "trouser_inseam", "biceps", "sleeve_length", "neck",
 )  # fmt: skip
+# Advisory ranges in cm (docs/flows/vault.md section 2); the women's hip takes the men's hip range.
+RANGES: dict[str, tuple[float, float]] = {
+    "shoulder": (30, 60), "bust": (60, 160), "under_bust": (55, 140), "bust_span": (12, 30), "waist": (50, 150),
+    "hip": (70, 160), "shoulder_to_bust_point": (18, 40), "shoulder_to_under_bust": (25, 50),
+    "shoulder_to_waist": (30, 60), "half_length": (30, 70), "waist_to_knee": (40, 75), "gown_length": (90, 170),
+    "skirt_length": (40, 120), "trouser_length": (80, 120), "thigh": (40, 90), "knee": (25, 60),
+    "sleeve_length": (15, 70), "sleeve_width": (20, 50), "chest": (70, 160), "top_length": (55, 100),
+    "shin": (20, 50), "trouser_inseam": (60, 95), "biceps": (20, 50), "neck": (25, 55),
+}  # fmt: skip
+HARD_RANGE = (10.0, 200.0)  # the vault rejects a value outside this
 Z_AXIS = np.array([0.0, 0.0, 1.0])
 
 
@@ -77,10 +87,6 @@ def landmarks(body: Body) -> Landmarks:
     return Landmarks(hps, bust, under_bust, waist, hip, crotch, knee, ankle, body.floor_z)
 
 
-def _girth(body: Body, z: float, side: str | None = None) -> float:
-    return girth_at(body, z, (TORSO, LEG, FOOT)) if side is None else _limb_girth(body, z, side)
-
-
 def _limb_girth(body: Body, z: float, side: str) -> float:
     ok = np.isin(body.groups[body.faces], (LEG,)).all(1)
     p = plane_section(body.vertices, body.faces, ok, np.array([0.0, 0.0, z]), Z_AXIS)
@@ -101,7 +107,7 @@ def _arm_girth(body: Body, frac: float) -> float:
 
 
 def measure_body(body: Body, sex: str | None = None) -> dict[str, float]:
-    """Every vault measure of the sex's template, plus `hip` (not in the women's list)."""
+    """Every vault measure of the sex's template (women 18 with hip, men 14)."""
     sex = sex or body.sex
     lm = landmarks(body)
     tor = body.group_points(TORSO, ARM)
@@ -156,6 +162,4 @@ def measure_body(body: Body, sex: str | None = None) -> dict[str, float]:
             "neck": girth_at(body, body.joint("neck01")[2] + 3.0, (TORSO, HEAD)),
         }
         keys = MEN
-    result = {k: round(float(out[k]), 1) for k in keys}
-    result["hip"] = round(float(out["hip"]), 1)
-    return result
+    return {k: round(float(out[k]), 1) for k in keys}

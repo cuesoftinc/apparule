@@ -16,7 +16,7 @@ def test_landmarks_follow_the_mannequin(woman):
 def test_women_template_is_complete(woman):
     m = measure_body(woman)
     assert set(WOMEN) <= set(m) and "hip" in m
-    assert len(WOMEN) == 17 and all(np.isfinite(v) and v > 0 for v in m.values())
+    assert len(WOMEN) == 18 and all(np.isfinite(v) and v > 0 for v in m.values())
 
 
 def test_men_template_is_complete(man):

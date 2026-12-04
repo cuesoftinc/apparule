@@ -12,7 +12,6 @@ from pathlib import Path
 import numpy as np
 
 TORSO, ARM, HAND, LEG, FOOT, HEAD = range(6)
-GROUP_NAMES = ("torso", "arm", "hand", "leg", "foot", "head")
 
 
 @dataclass
