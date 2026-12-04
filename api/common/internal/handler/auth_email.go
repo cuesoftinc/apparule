@@ -18,10 +18,6 @@ import (
 // verifyWindow is the span the verify call limits count over.
 const verifyWindow = time.Hour
 
-// maxEmailBody bounds a sign-in body; an iPhone's first code request carries a
-// base64 App Attest attestation of about 8 KB.
-const maxEmailBody = 16 << 10
-
 // Binding is a secret the client makes for the code it asks for and sends again
 // to use it: nobody else can try that code.
 type emailCodeRequest struct {
@@ -43,12 +39,17 @@ type emailCodeSent struct {
 
 // readJSONBody reads a small JSON body for a sign-in call from an allowed origin.
 func (h *AuthHandler) readJSONBody(w http.ResponseWriter, r *http.Request, dst any) bool {
+	return h.readJSONBodyLimit(w, r, dst, 4096)
+}
+
+// readJSONBodyLimit is readJSONBody for a body of up to limit bytes.
+func (h *AuthHandler) readJSONBodyLimit(w http.ResponseWriter, r *http.Request, dst any, limit int64) bool {
 	w.Header().Set("Cache-Control", "no-store")
 	if !h.exchangeAllowed(r, true) {
 		writeError(w, http.StatusForbidden, "csrf_rejected", "The sign-in request is not allowed.", nil)
 		return false
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxEmailBody))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_body", descInvalidRequest, nil)
 		return false

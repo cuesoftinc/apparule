@@ -80,11 +80,11 @@ type KeyStore interface {
 	AdvanceCounter(ctx context.Context, id string, counter uint32) (bool, error)
 }
 
-// AppAttest judges an iPhone request. The first request of an install carries
-// an attestation, which registers the device key after it is verified against
-// Apple's root; later requests carry an assertion signed by that key whose
-// counter must keep rising. Both are bound to the request through the
-// client data hash and to the server through its one-time challenge.
+// AppAttest judges an iPhone request. An install registers its device key once
+// with an attestation, verified against Apple's root (Register); each code
+// request then carries an assertion signed by that key, whose counter must keep
+// rising (Check). Both are bound to the server through its one-time challenge,
+// and an assertion also to the request through the client data hash.
 type AppAttest struct {
 	AppID       string
 	Environment string
@@ -94,31 +94,53 @@ type AppAttest struct {
 	Challenges Challenges
 }
 
-func (a *AppAttest) Check(ctx context.Context, r Request, now time.Time) (string, error) {
-	hasAttestation, hasAssertion := r.Attestation != "", r.Assertion != ""
-	if r.KeyID == "" || r.Challenge == "" || hasAttestation == hasAssertion {
+// Check judges the assertion a code request carries.
+func (a *AppAttest) Check(ctx context.Context, r Request, _ time.Time) (string, error) {
+	if r.KeyID == "" || r.Challenge == "" || r.Assertion == "" {
 		return ReasonProofMissing, nil
 	}
-	spent, err := takeChallenge(ctx, a.Challenges, r.Challenge)
+	if reason, err := a.spend(ctx, r.Challenge); reason != "" || err != nil {
+		return reason, err
+	}
+	raw, ok := decodeBase64(r.Assertion)
+	if !ok {
+		return ReasonAssertionBad, nil
+	}
+	key, err := a.Keys.Get(ctx, r.KeyID)
+	if errors.Is(err, ErrKeyUnknown) {
+		return ReasonKeyUnknown, nil
+	}
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
-	if !spent {
-		return ReasonChallengeStale, nil
+	counter, reason := a.verifyAssertion(raw, key, ClientDataHash(Purpose, r.Binding, r.Challenge))
+	if reason != "" {
+		return reason, nil
 	}
-	hash := ClientDataHash(Purpose, r.Binding, r.Challenge)
-	if hasAttestation {
-		return a.attest(ctx, r, hash, now)
+	advanced, err := a.Keys.AdvanceCounter(ctx, key.ID, counter)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
-	return a.assert(ctx, r, hash)
+	if !advanced {
+		return ReasonCounterReplay, nil
+	}
+	return "", nil
 }
 
-func (a *AppAttest) attest(ctx context.Context, r Request, hash []byte, now time.Time) (string, error) {
+// Register verifies an attestation and stores its key. The attestation is
+// bound to the challenge alone: no request exists yet.
+func (a *AppAttest) Register(ctx context.Context, r Request, now time.Time) (string, error) {
+	if r.KeyID == "" || r.Challenge == "" || r.Attestation == "" {
+		return ReasonProofMissing, nil
+	}
+	if reason, err := a.spend(ctx, r.Challenge); reason != "" || err != nil {
+		return reason, err
+	}
 	raw, ok := decodeBase64(r.Attestation)
 	if !ok {
 		return ReasonAttestationBad, nil
 	}
-	key, reason := a.verifyAttestation(raw, r.KeyID, hash, now)
+	key, reason := a.verifyAttestation(raw, r.KeyID, AttestClientDataHash(r.Challenge), now)
 	if reason != "" {
 		return reason, nil
 	}
@@ -131,28 +153,14 @@ func (a *AppAttest) attest(ctx context.Context, r Request, hash []byte, now time
 	return "", nil
 }
 
-func (a *AppAttest) assert(ctx context.Context, r Request, hash []byte) (string, error) {
-	raw, ok := decodeBase64(r.Assertion)
-	if !ok {
-		return ReasonAssertionBad, nil
-	}
-	key, err := a.Keys.Get(ctx, r.KeyID)
-	if errors.Is(err, ErrKeyUnknown) {
-		return ReasonKeyUnknown, nil
-	}
+// spend takes the challenge: it is good once, and a failed attempt uses it up.
+func (a *AppAttest) spend(ctx context.Context, challenge string) (string, error) {
+	spent, err := takeChallenge(ctx, a.Challenges, challenge)
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrUnavailable, err)
+		return "", err
 	}
-	counter, reason := a.verifyAssertion(raw, key, hash)
-	if reason != "" {
-		return reason, nil
-	}
-	advanced, err := a.Keys.AdvanceCounter(ctx, key.ID, counter)
-	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrUnavailable, err)
-	}
-	if !advanced {
-		return ReasonCounterReplay, nil
+	if !spent {
+		return ReasonChallengeStale, nil
 	}
 	return "", nil
 }

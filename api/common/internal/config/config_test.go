@@ -78,6 +78,10 @@ func validAuth() *Config {
 			EmailCodeMaxAttempts: 5, EmailCodeDailyFailures: 20,
 			EmailVerifySourceHour: 60, EmailVerifyGlobalHour: 30000,
 		},
+		HumanProof: HumanProof{
+			TurnstileMode: ProofOff, PlayIntegrityMode: ProofOff, AppAttestMode: ProofOff,
+			AppAttestEnvironment: AppAttestProduction, SourceHourly: 120,
+		},
 	}
 }
 

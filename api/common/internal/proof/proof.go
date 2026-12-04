@@ -108,7 +108,8 @@ type Request struct {
 	Token string
 	// ClientError is why an Android client has no token: the Play error name.
 	ClientError string
-	// KeyID, Challenge and one of Attestation or Assertion are the iOS proof.
+	// KeyID, Challenge and an Assertion are the iOS proof of a code request;
+	// KeyID, Challenge and an Attestation register the key first.
 	KeyID, Challenge, Attestation, Assertion string
 	// Binding is the secret the client made for the code it asks for; every
 	// platform's proof is bound to it.
@@ -128,6 +129,12 @@ type Outcome struct {
 type Challenges interface {
 	Set(ctx context.Context, key string, v any, ttl time.Duration) error
 	Take(ctx context.Context, key string, dst any) error
+}
+
+// Registrar is a checker that also registers what it learns about a client: App
+// Attest registers a device key from an attestation.
+type Registrar interface {
+	Register(ctx context.Context, r Request, now time.Time) (reason string, err error)
 }
 
 // Checker judges one platform's proof. It returns a reason when the proof is
@@ -214,10 +221,21 @@ func RequestHash(purpose, secret string) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-// ClientDataHash is what an iOS client passes to App Attest as clientDataHash:
-// the SHA-256 of purpose, binding and the server's challenge, newline apart.
+// ClientDataHash is what an iOS client passes to App Attest as clientDataHash
+// when it signs a code request: the SHA-256 of purpose, binding and the
+// server's challenge, newline apart.
 func ClientDataHash(purpose, binding, challenge string) []byte {
 	sum := sha256.Sum256([]byte(purpose + "\n" + binding + "\n" + challenge))
+	return sum[:]
+}
+
+// AttestPurpose binds an attestation to its challenge.
+const AttestPurpose = "apparule-app-attest"
+
+// AttestClientDataHash is the clientDataHash an iOS client attests its key with:
+// the SHA-256 of the purpose and the server's challenge, newline apart.
+func AttestClientDataHash(challenge string) []byte {
+	sum := sha256.Sum256([]byte(AttestPurpose + "\n" + challenge))
 	return sum[:]
 }
 
@@ -259,7 +277,7 @@ func (v *Verifier) Check(ctx context.Context, r Request) (Outcome, error) {
 	if c.platform == "" {
 		c.platform = "none"
 	}
-	out, err := v.judge(ctx, r, platform, now, &c)
+	out, err := v.judge(ctx, r, platform, now, &c, func(ch Checker) (string, error) { return ch.Check(ctx, r, now) })
 	out.CheckedAt = &now
 	c.status, c.decision = out.Status, "allowed"
 	if err != nil {
@@ -269,7 +287,7 @@ func (v *Verifier) Check(ctx context.Context, r Request) (Outcome, error) {
 	return out, err
 }
 
-func (v *Verifier) judge(ctx context.Context, r Request, platform string, now time.Time, c *check) (Outcome, error) {
+func (v *Verifier) judge(ctx context.Context, r Request, platform string, now time.Time, c *check, run func(Checker) (string, error)) (Outcome, error) {
 	enforce := c.mode == ModeEnforce
 	fail := func(reason string, status string, refusal *Refusal) (Outcome, error) {
 		c.reason = reason
@@ -307,7 +325,7 @@ func (v *Verifier) judge(ctx context.Context, r Request, platform string, now ti
 		c.err = errors.New("no checker configured")
 		return fail(ReasonVerifierSetup, StatusUnverified, refusedUnavailable())
 	}
-	reason, err := checker.Check(ctx, r, now)
+	reason, err := run(checker)
 	switch {
 	case err != nil:
 		c.err = err
@@ -321,6 +339,31 @@ func (v *Verifier) judge(ctx context.Context, r Request, platform string, now ti
 		return fail(reason, status, refusedRequired(reason))
 	}
 	return Outcome{Status: StatusPassed}, nil
+}
+
+// Attest registers an iPhone's App Attest key from its attestation, as the iOS
+// mode says: off registers nothing, monitor registers and never refuses, enforce
+// refuses an attestation that does not verify with 403 human_proof_required.
+func (v *Verifier) Attest(ctx context.Context, r Request) (Outcome, error) {
+	if v == nil || v.modes[IOS] == ModeOff {
+		return Outcome{Status: StatusNotChecked}, nil
+	}
+	now := v.now()
+	c := check{mode: v.modes[IOS], platform: IOS + "_attest"}
+	out, err := v.judge(ctx, r, IOS, now, &c, func(ch Checker) (string, error) {
+		reg, ok := ch.(Registrar)
+		if !ok {
+			return "", errors.New("the iOS checker cannot register keys")
+		}
+		return reg.Register(ctx, r, now)
+	})
+	out.CheckedAt = &now
+	c.status, c.decision = out.Status, "allowed"
+	if err != nil {
+		c.decision = "rejected"
+	}
+	v.emit(ctx, c)
+	return out, err
 }
 
 func sourceOf(s string) string {
