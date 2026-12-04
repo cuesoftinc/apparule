@@ -328,9 +328,12 @@ void main() {
           reason: '$wire must carry QCHintChip guidance copy',
         );
       }
-      // The catalog reaches every code the chip knows: 12 codes — the 11
-      // front-era codes + not_side_profile (M-10).
-      expect(QcFailCode.values, hasLength(12));
+      // The chip knows 13 codes: the 11 front-era codes, not_side_profile
+      // (M-10) and not_measurable (the estimator's refusal). The catalog
+      // reaches every one but not_measurable, which no sample can trigger.
+      expect(QcFailCode.values, hasLength(13));
+      expect(wires, isNot(contains(QcFailCode.notMeasurable.wireName)));
+      expect(wires, hasLength(QcFailCode.values.length - 1));
       // And every catalog scenario belongs to a pose group the dev
       // selector lists.
       expect(

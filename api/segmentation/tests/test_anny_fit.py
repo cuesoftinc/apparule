@@ -5,6 +5,7 @@ scored by `make benchmark` (docs/capture-qc.md) and the body and the refinement 
 """
 
 import json
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -12,9 +13,9 @@ import pytest
 from anny_fit import METHOD
 from anny_fit import features as F
 from anny_fit.dataset import FITTED
-from anny_fit.envelope import ARMS_OUT_OF_RANGE, UNFAMILIAR_VIEW, Envelope, arm_angles, view_of
+from anny_fit.envelope import ARM_CEILING_DEG, ARMS_OUT_OF_RANGE, UNFAMILIAR_VIEW, Envelope, arm_angles, view_of
 from anny_fit.estimate import LOW_CONFIDENCE, AnnyFit, ModelMissing, capture_agreement, reliability
-from anny_fit.pipeline import NOT_MEASURABLE, AnnyFitPipeline, sex_of
+from anny_fit.pipeline import NO_SILHOUETTE, NOT_MEASURABLE, AnnyFitPipeline, sex_of
 from anny_fit.regress import MLPEnsemble
 from benchmark.fields import ALL_NAMES, MEN, TEMPLATES, WOMEN
 from estimators import METHODS, build_pipeline
@@ -197,6 +198,25 @@ def test_arms_outside_the_trained_angles_are_refused_whatever_the_other_view_sho
     assert stub_model(tmp_path, arm_deg=(15.0, 40.0)).fit(raw_of(), 170.0, "women").refused == ARMS_OUT_OF_RANGE  # too close to the body
 
 
+def arms_at(degrees: float) -> np.ndarray:
+    """The example capture with both arms raised to `degrees` from the downward vertical (shoulders at 0.11 of the width from the centre)."""
+    drop = 0.04 * H  # pixels the wrist hangs below the shoulder
+    reach = (drop * np.tan(np.radians(degrees)) if degrees < 89 else 0.0) / W
+    return raw_of(front=person("front", **{"15": (0.61 + reach, 0.25 + 0.04), "16": (0.39 - reach, 0.25 + 0.04)}))
+
+
+def test_no_model_folder_measures_arms_above_the_ceiling(tmp_path):
+    fit = stub_model(tmp_path, arm_deg=(0.0, 90.0))  # a folder fitted with a limit above the ceiling still stops at it
+    for view in ("front", "side"):
+        fit.envelope.limits[view] = {"distance": float("inf"), "residual": float("inf")}  # only the arms are judged here
+    for degrees in (60.0, 75.0):
+        assert arm_angles(view_of(arms_at(degrees), 0))[0] == pytest.approx([degrees, degrees], abs=0.5)
+        assert fit.fit(arms_at(degrees), 170.0, "women").refused is None
+    for degrees in (82.0, 85.6, 87.0):
+        assert fit.fit(arms_at(degrees), 170.0, "women").refused == ARMS_OUT_OF_RANGE
+    assert fit.envelope.limits["arm_deg"] == [0.0, ARM_CEILING_DEG] and ARM_CEILING_DEG - 73.5 > 6
+
+
 def test_a_view_unlike_the_training_views_is_refused_by_that_view_alone(fit):
     assert fit.fit(raw_of(), 170.0, "women").refused is None
     for view in (0, 1):
@@ -250,7 +270,26 @@ async def test_the_pipeline_fails_a_refused_capture_closed_with_the_retake_code(
     result = await pipe.run(_ready(store))
     assert result["status"] == "failed_qc" and result["qc"] == {"code": NOT_MEASURABLE, "pose": "front"} == {"code": "not_measurable", "pose": "front"}
     assert result["poses"] == {"front": "failed", "side": "failed"}  # either photo can be retaken
-    assert "measurements" not in result and pipe.last_fit.refused == LOW_CONFIDENCE
+    assert "measurements" not in result and pipe.last_fit.refused == LOW_CONFIDENCE == pipe.last_refusal
+
+
+async def test_a_capture_that_passes_qc_with_no_silhouette_is_refused_not_crashed(store, fit):
+    """Landmarks QC accepts but no body outline behind them: nothing to measure, so the retake code rather than a pipeline error."""
+    nobody = replace(person("front"), mask=np.zeros((H, W), dtype=bool))
+    for views in ((nobody, person("side")), (person("front"), replace(person("side"), mask=None))):
+        pipe = AnnyFitPipeline(store, FakeAnalyzer(*views), fit=fit, mesh=False)
+        result = await pipe.run(_ready(store))
+        assert result["status"] == "failed_qc" and result["qc"] == {"code": "not_measurable", "pose": "front"}
+        assert result["poses"] == {"front": "failed", "side": "failed"} and "measurements" not in result
+        assert pipe.last_refusal == NO_SILHOUETTE and pipe.last_fit is None
+
+
+async def test_a_photo_with_nobody_in_it_fails_no_body_not_blurry_through_the_learned_pipeline(store, fit):
+    """The class QC has to name correctly: landscapes, desktop pictures, gadgets and fabrics are smooth, and must not be told to hold steady."""
+    for pose in ("front", "side"):
+        views = (Detection(W, H, 0, [], None), person("side")) if pose == "front" else (person("front"), Detection(W, H, 0, [], None))
+        result = await AnnyFitPipeline(store, FakeAnalyzer(*views), fit=fit, mesh=False).run(_ready(store))
+        assert result["status"] == "failed_qc" and result["qc"] == {"code": "no_body", "pose": pose}
 
 
 async def test_the_learned_pipeline_keeps_the_front_pose_when_the_side_fails_qc(store, fit):

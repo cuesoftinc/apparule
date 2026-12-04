@@ -118,6 +118,44 @@ def pooled(records: list[Record]) -> list[Pooled]:
     return out
 
 
+TAIL_CM = 2.0  # the headline MAE hides subjects this far out, so the share beyond it is reported beside every headline
+WORST = 5
+
+
+@dataclass(frozen=True)
+class Tail:
+    """What a median or a mean hides: how often and how far the estimate is wrong, over every scored subject and measure."""
+
+    label: str
+    n: int  # subject-measure errors scored
+    share_over: float  # share of those whose absolute error exceeds TAIL_CM
+    p95_cm: float
+    max_cm: float
+    worst: tuple[tuple[str, str, float], ...]  # subject, measure, signed error: the largest absolute errors
+
+
+def tails(records: list[Record], worst: int = WORST) -> list[Tail]:
+    """The tail per kind (circumferences, lengths) and for all measures together."""
+    out = []
+    for label, which in (("circumferences", "circumference"), ("lengths", "length"), ("all measures", None)):
+        scored = [r for r in records if r.error_cm is not None and (which is None or kind(r.name) == which)]
+        if not scored:
+            continue
+        abs_err = np.array([abs(r.error_cm) for r in scored])
+        order = sorted(scored, key=lambda r: -abs(r.error_cm))[:worst]
+        out.append(
+            Tail(
+                label,
+                len(scored),
+                float((abs_err > TAIL_CM).mean()),
+                float(np.percentile(abs_err, 95)),
+                float(abs_err.max()),
+                tuple((r.subject, r.name, float(r.error_cm)) for r in order),
+            )
+        )
+    return out
+
+
 def by_sex(records: list[Record]) -> dict[str, list[Stat]]:
     return {sex: per_measure([r for r in records if r.sex == sex]) for sex in ("women", "men") if any(r.sex == sex for r in records)}
 
@@ -165,6 +203,16 @@ def pooled_csv(by_mode: dict[str, list[Pooled]]) -> str:
     return buf.getvalue()
 
 
+def tail_csv(by_mode: dict[str, list[Tail]]) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["height", "summary", "errors", f"share_above_{TAIL_CM:g}_cm", "p95_abs_cm", "max_abs_cm", "worst"])
+    for mode, rows in by_mode.items():
+        for t in rows:
+            w.writerow([mode, t.label, t.n, _f(t.share_over, 4), _f(t.p95_cm, 3), _f(t.max_cm, 3), "; ".join(f"{a}/{b}/{_f(c, 1)}" for a, b, c in t.worst)])
+    return buf.getvalue()
+
+
 def records_csv(records: list[Record]) -> str:
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
@@ -204,6 +252,17 @@ def pooled_table(rows: list[Pooled]) -> str:
     for p in rows:
         cells = [p.label, p.measures, _f(p.median_mae_cm), _signed(p.median_bias_cm), _f(p.median_abs_cm), f"{p.target_cm:.1f}", f"{p.within} of {p.measures}"]
         lines.append("| " + " | ".join(str(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
+def tail_table(rows: list[Tail]) -> str:
+    lines = [
+        f"| Summary | Errors scored | Share above {TAIL_CM:.1f} cm | 95th percentile abs error (cm) | Max abs error (cm) | Worst cases (subject, measure, error cm) |",
+        "| --- | ---: | ---: | ---: | ---: | --- |",
+    ]
+    for t in rows:
+        worst = "; ".join(f"{sub} {name} {_signed(err, 1)}" for sub, name, err in t.worst)
+        lines.append("| " + " | ".join(str(c) for c in (t.label, t.n, f"{t.share_over:.1%}", _f(t.p95_cm), _f(t.max_cm), worst)) + " |")
     return "\n".join(lines)
 
 

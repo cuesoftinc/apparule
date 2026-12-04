@@ -87,6 +87,18 @@ def test_pooled_rows_are_medians_that_one_broken_measure_cannot_move():
     assert length.within == 2
 
 
+def test_the_tail_counts_errors_beyond_two_cm_and_names_the_worst_cases():
+    recs = [scoring.Record("a", "women", "waist", 70.0, 71.0), scoring.Record("b", "women", "waist", 70.0, 72.5), scoring.Record("c", "women", "waist", 70.0, 66.0)]
+    recs += [scoring.Record("a", "women", "shoulder", 36.0, 36.5), scoring.Record("d", "women", "shoulder", 36.0, None)]
+    circ, length, both = scoring.tails(recs)
+    assert (circ.n, circ.share_over, circ.max_cm) == (3, 2 / 3, 4.0)
+    assert circ.worst[0] == ("c", "waist", -4.0) and circ.worst[1] == ("b", "waist", 2.5)
+    assert (length.n, length.share_over) == (1, 0.0) and both.n == 4 and both.share_over == 0.5
+    assert "| circumferences | 3 | 66.7% |" in scoring.tail_table([circ])
+    assert scoring.tail_csv({"exact": [circ]}).splitlines()[1].startswith("exact,circumferences,3,0.6667")
+    assert scoring.tails([scoring.Record("c", "men", "waist", 90.0, None)]) == []
+
+
 def test_the_pooled_targets_are_the_field_targets():
     assert {p.target_cm for p in scoring.pooled([scoring.Record("a", "women", "waist", 70.0, 71.0), scoring.Record("a", "women", "shoulder", 36.0, 35.0)])} == set(
         TARGET_CM.values()
@@ -158,15 +170,13 @@ def test_the_report_is_labelled_synthetic_and_lists_every_measure_at_both_height
 
 
 def test_a_refused_subject_is_listed_with_the_estimators_reason_and_the_coverage_drops(tmp_path):
-    from types import SimpleNamespace
-
     write_subject(tmp_path, "a")
     write_subject(tmp_path, "b")
     subjects = load_dataset(tmp_path)
 
     class Refuses:
         method = "anny_fit_v1"
-        last_fit = SimpleNamespace(refused="arms_out_of_range")
+        last_refusal = "arms_out_of_range"
 
         def _measure(self, images, msg):
             return {"status": "failed_qc", "poses": {"front": "failed", "side": "failed"}, "qc": {"code": "not_measurable", "pose": "front"}}
@@ -187,6 +197,8 @@ def test_main_writes_the_tables_and_every_csv(tmp_path, capsys):
     assert (tmp_path / "results.csv").read_text(encoding="utf-8").splitlines()[1].startswith("shoulder")
     assert (tmp_path / "results_typed.csv").exists()
     assert len((tmp_path / "pooled.csv").read_text(encoding="utf-8").splitlines()) == 1 + 2 * 2
+    assert len((tmp_path / "tail.csv").read_text(encoding="utf-8").splitlines()) == 1 + 3 * 2
+    assert "## Tail (what the medians hide)" in (tmp_path / "results.md").read_text(encoding="utf-8")
 
 
 def test_a_dataset_where_nothing_scores_exits_non_zero(tmp_path):

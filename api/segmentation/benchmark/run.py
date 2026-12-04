@@ -6,7 +6,7 @@ The estimator is called exactly as the service calls it: CapturePipeline._measur
 the two encoded photos, the height and the template's measure names. Every subject is scored at
 its exact stature and with a typed one (what a user would enter: the stature off by up to 2 cm,
 rounded to the nearest cm or the nearest inch), and both are reported. Writes results.md (the
-tables), results.csv and results_typed.csv (per measure), pooled.csv and subjects.csv (every error).
+tables), results.csv and results_typed.csv (per measure), pooled.csv, tail.csv and subjects.csv (every error).
 Run it from api/segmentation (the package imports as `benchmark`).
 """
 
@@ -77,7 +77,7 @@ def run_subjects(pipeline, subjects: list[Subject], mode: str = "exact") -> Run:
         if result["status"] != "measured":
             qc = result["qc"]
             run.qc_failures.append((s.id, qc["pose"], qc["code"]))
-            if qc["code"] == "not_measurable" and (why := getattr(getattr(pipeline, "last_fit", None), "refused", None)):
+            if qc["code"] == "not_measurable" and (why := getattr(pipeline, "last_refusal", None)):
                 run.refusals[s.id] = why
             continue
         if result["meta"].get("height_suspect"):
@@ -133,6 +133,9 @@ def report(runs: list[Run], method: str, thresholds: str, data_name: str) -> str
     lines += ["## Summary (medians, so no broken measure dominates)", ""]
     for run in runs:
         lines += [f"**{run.mode.capitalize()} height**", "", scoring.pooled_table(scoring.pooled(run.records)), ""]
+    lines += ["## Tail (what the medians hide)", ""]
+    for run in runs:
+        lines += [f"**{run.mode.capitalize()} height**", "", scoring.tail_table(scoring.tails(run.records)), ""]
     exact = scoring.per_measure(first.records)
     if len(runs) == 2:
         lines += ["## Per measure, exact against typed height", "", scoring.compare_table(exact, scoring.per_measure(runs[1].records), "exact", "typed"), ""]
@@ -186,6 +189,7 @@ def main(argv: list[str] | None = None) -> int:
             (args.out / f"results{suffix}.csv").write_text(scoring.stats_csv(scoring.per_measure(run.records)), encoding="utf-8")
             (args.out / f"subjects{suffix}.csv").write_text(scoring.records_csv(run.records), encoding="utf-8")
         (args.out / "pooled.csv").write_text(scoring.pooled_csv({r.mode: scoring.pooled(r.records) for r in runs}), encoding="utf-8")
+        (args.out / "tail.csv").write_text(scoring.tail_csv({r.mode: scoring.tails(r.records) for r in runs}), encoding="utf-8")
         print(f"\nwrote {args.out}/results.md and the csv files", file=sys.stderr)
     return 0 if all(r.records for r in runs) else 2
 

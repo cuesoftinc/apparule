@@ -26,7 +26,7 @@ def outcome(pipeline, images: dict[str, bytes], height_cm: float, sex: str) -> s
     if result["status"] == "measured":
         return "measured"
     qc = result["qc"]
-    why = getattr(pipeline.last_fit, "refused", None) if qc["code"] == "not_measurable" else None
+    why = getattr(pipeline, "last_refusal", None) if qc["code"] == "not_measurable" else None
     return f"{qc['code']} ({qc['pose']}" + (f", {why})" if why else ")")
 
 

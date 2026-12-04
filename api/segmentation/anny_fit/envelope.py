@@ -3,7 +3,8 @@
 The ensemble's agreement compares the members on both photos together, so it cannot say which photo is the odd one. The envelope reads each
 view's own features (anny_fit/features.py) and refuses on what is wrong with that view alone, whatever the other view shows:
 
-- the front view's arm angles, read from the shoulder and wrist landmarks, lie outside the range the training captures show;
+- the front view's arm angles, read from the shoulder and wrist landmarks, lie outside the range the training captures show, or above
+  `ARM_CEILING_DEG` (arms near level with the shoulders: a T-pose, which no capture the guide asks for looks like);
 - either view's feature vector is far from the training views: its distance in the principal components that carry the training variation
   (`distance`), or what those components cannot reproduce of it (`residual`).
 
@@ -21,6 +22,7 @@ VIEWS = ("front", "side")
 LEFT_SHOULDER, RIGHT_SHOULDER, LEFT_WRIST, RIGHT_WRIST = 11, 12, 15, 16
 COMPONENTS = 40
 ARM_LOW_PERCENTILE, ARM_HIGH_PERCENTILE = 0.1, 99.9  # of the training captures' arm angles: the edges of the trained range
+ARM_CEILING_DEG = 80.0  # no arm above this is measured: 6.5 degrees above the highest arms the benchmark scores (73.5), 5.6 below a T-pose (85.6)
 NOVELTY_PERCENTILE = 99.9  # of the held-out captures' distance and residual, per view
 ARMS_OUT_OF_RANGE, UNFAMILIAR_VIEW = "arms_out_of_range", "unfamiliar_view"
 
@@ -64,6 +66,12 @@ class ViewBasis:
 class Envelope:
     bases: dict[str, ViewBasis]
     limits: dict  # arm_deg [low, high], distance and residual per view, and how they were set
+
+    def __post_init__(self) -> None:
+        """The arm range never reaches above the ceiling, whatever percentile a model folder was fitted with."""
+        low, high = self.limits["arm_deg"]
+        self.limits["arm_deg"] = [low, min(high, ARM_CEILING_DEG)]
+        self.limits["arm_ceiling_deg"] = ARM_CEILING_DEG
 
     @classmethod
     def fit(cls, train_raw: np.ndarray, limit_raw: np.ndarray, arm_raw: np.ndarray | None = None) -> "Envelope":

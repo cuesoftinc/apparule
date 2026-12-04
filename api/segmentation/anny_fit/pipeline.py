@@ -2,8 +2,8 @@
 
 Pick it by name with `estimators.build_pipeline("anny_fit_v1")`. QC, the message and the result are the production pipeline's; only the
 estimator behind `_estimator` differs. A capture the fit refuses (a photo outside what the model was trained on, a body that cannot be
-taped, a poor fit) fails QC with `not_measurable` on both photos, so either can be retaken, and the reason is logged and kept in
-`last_fit.refused`. The fitted body of the last capture is kept in `last_fit`, so a caller that wants the Anny parameters and the mesh
+taped, a poor fit, a photo with no silhouette) fails QC with `not_measurable` on both photos, so either can be retaken, and the reason is
+logged and kept in `last_refusal`. The fitted body of the last capture is kept in `last_fit`, so a caller that wants the Anny parameters and the mesh
 files can take them (`CaptureFit.write_body`).
 """
 
@@ -19,6 +19,7 @@ from pipeline import CapturePipeline, Refusal
 from qc.pose import shoulder_hip_ratio
 
 NOT_MEASURABLE = "not_measurable"
+NO_SILHOUETTE = "no_silhouette"
 
 
 def sex_of(msg: dict) -> str:
@@ -76,10 +77,17 @@ class AnnyFitPipeline(CapturePipeline):
         self._fit = fit if fit is not None else AnnyFit()
         self._mesh = mesh
         self.last_fit: CaptureFit | None = None
+        self.last_refusal: str | None = None  # why the last capture was refused (one of estimate.REFUSALS or NO_SILHOUETTE), else None
 
     def _estimator(self, views: dict[str, View], msg: dict) -> AnnyFitEstimator:
+        self.last_fit = self.last_refusal = None
+        if any(v.detection.mask is None or not v.detection.mask.any() for v in views.values()):
+            # QC found a person but the silhouette is empty: something the landmarks fit and no body, so there is nothing to measure
+            self.last_refusal = NO_SILHOUETTE
+            raise Refusal(NOT_MEASURABLE, "both", f"{METHOD} refused the capture: {NO_SILHOUETTE}")
         estimator = AnnyFitEstimator(views["front"], views["side"], float(msg["height_cm"]), sex_of(msg), self._fit, self._cal, self._qc, self._mesh)
         self.last_fit = result = estimator.result
+        self.last_refusal = result.refused
         if result.refused:
             raise Refusal(NOT_MEASURABLE, "both", f"{METHOD} refused the capture: {result.refused} (agreement {result.agreement:.2f}, residual {result.residual})")
         return estimator

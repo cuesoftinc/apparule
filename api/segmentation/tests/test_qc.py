@@ -57,6 +57,16 @@ def test_blurry_person():
     assert image_qc.quality(smooth, _person_mask(800, 600), QC).code == "blurry"
 
 
+@pytest.mark.parametrize("mask", [None, np.zeros((800, 600), dtype=bool)])
+def test_a_frame_with_nobody_in_it_is_never_called_blurry(mask):
+    """A landscape, a desktop picture or a fabric is smooth, and 'hold steady' would tell the user nothing: it fails no_body instead."""
+    smooth = cv2.GaussianBlur(_textured(800, 600, 128), (51, 51), 20)
+    assert image_qc.quality(smooth, mask, QC).code is None
+    assert pose_qc.check(Detection(600, 800, 0, [], None), "front", QC) == "no_body"
+    dark = np.full((800, 600, 3), 10, dtype=np.uint8)
+    assert image_qc.quality(dark, mask, QC).code == "poor_lighting"  # lighting is still judged on the whole frame
+
+
 def test_sharp_person_on_a_plain_wall_passes():
     img = np.full((800, 600, 3), 200, dtype=np.uint8)
     mask = _person_mask(800, 600)

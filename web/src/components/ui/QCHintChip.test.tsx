@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import {
@@ -50,5 +52,31 @@ describe("QCHintChip (§8.2b)", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Let your arms hang relaxed at your sides",
     );
+  });
+});
+
+describe("QC code parity across the stack", () => {
+  const repo = resolve(process.cwd(), "..");
+  const schema = JSON.parse(
+    readFileSync(resolve(repo, "api/common/contract/defs.schema.json"), "utf8"),
+  ) as { $defs: { qc_code: { enum: string[] } } };
+  // pipeline_busy is a session that never finished, not a failed photo.
+  const photoCodes = schema.$defs.qc_code.enum.filter(
+    (c) => c !== "pipeline_busy",
+  );
+
+  it("the chip's codes are the contract's photo codes", () => {
+    expect([...ALL_CODES].sort()).toEqual([...photoCodes].sort());
+  });
+
+  it("the Flutter chip enum lists the same wire names", () => {
+    const dart = readFileSync(
+      resolve(repo, "mobile/flutter/lib/src/core/ui/qc_hint_chip.dart"),
+      "utf8",
+    );
+    const wires = [...dart.matchAll(/^ {2}\w+\(\s*'([a-z_]+)',/gm)].map(
+      (m) => m[1],
+    );
+    expect(wires.sort()).toEqual([...photoCodes].sort());
   });
 });
