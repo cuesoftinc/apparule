@@ -17,6 +17,8 @@ beforeEach(() => {
   vi.stubEnv("NEXT_RUNTIME", "nodejs");
   vi.stubEnv("K_SERVICE", "web");
   vi.stubEnv("LOG_LEVEL", "");
+  vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+  vi.stubEnv("CLIENT_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
 });
 
 afterEach(() => {
@@ -79,5 +81,30 @@ describe("server console on Cloud Run", () => {
     vi.stubEnv("NEXT_RUNTIME", "edge");
     await register();
     expect(names.every((name) => console[name] === saved[name])).toBe(true);
+  });
+});
+
+describe("address signing settings on Cloud Run", () => {
+  it("logs one error for each missing setting", async () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "");
+    vi.stubEnv("CLIENT_ADDRESS_SECRET", "too-short");
+    await register();
+    const errors = lines();
+    expect(errors.map((line) => line.severity)).toEqual(["ERROR", "ERROR"]);
+    expect(errors[0].message).toMatch(/^TRUSTED_PROXY_HOPS /);
+    expect(errors[1].message).toMatch(/^CLIENT_ADDRESS_SECRET /);
+  });
+
+  it("is silent when both are set", async () => {
+    await register();
+    expect(written).toEqual([]);
+  });
+
+  it("is not checked off Cloud Run", async () => {
+    vi.stubEnv("K_SERVICE", "");
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "");
+    vi.stubEnv("CLIENT_ADDRESS_SECRET", "");
+    await register();
+    expect(written).toEqual([]);
   });
 });

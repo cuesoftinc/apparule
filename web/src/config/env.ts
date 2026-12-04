@@ -42,3 +42,27 @@ export const serverEnv = () => ({
   /** Shared with api/common (CLIENT_ADDRESS_SECRET): signs the address forwarded. */
   clientAddressSecret: process.env.CLIENT_ADDRESS_SECRET?.trim() ?? "",
 });
+
+/** Shortest CLIENT_ADDRESS_SECRET common accepts on Cloud Run. */
+const MIN_CLIENT_ADDRESS_SECRET = 32;
+
+/**
+ * What is wrong with the settings that let common tell web callers apart. With
+ * either wrong, every caller shares this server's own source and the
+ * per-source sign-in limits become one limit for the whole site. Common
+ * refuses to start on Cloud Run without its half of these; this is the web half.
+ */
+export const addressSigningProblems = (
+  settings: ReturnType<typeof serverEnv> = serverEnv(),
+): string[] => {
+  const problems: string[] = [];
+  if (settings.trustedProxyHops < 1)
+    problems.push(
+      "TRUSTED_PROXY_HOPS is unset or 0: the caller's address cannot be read, so every web caller shares one sign-in source",
+    );
+  if (settings.clientAddressSecret.length < MIN_CLIENT_ADDRESS_SECRET)
+    problems.push(
+      `CLIENT_ADDRESS_SECRET is unset or shorter than ${MIN_CLIENT_ADDRESS_SECRET} characters: the address is not forwarded, so every web caller shares one sign-in source`,
+    );
+  return problems;
+};

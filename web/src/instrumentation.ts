@@ -1,3 +1,5 @@
+import { addressSigningProblems } from "./config/env";
+
 const floors = { debug: 0, info: 1, warn: 2, error: 3 } as const;
 
 type Level = keyof typeof floors;
@@ -26,6 +28,8 @@ export async function register(): Promise<void> {
               );
             };
     }
+    // Common's secret must match this one; a mismatch shows there as a warning.
+    for (const problem of addressSigningProblems()) console.error(problem);
   }
 }
 

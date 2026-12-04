@@ -104,11 +104,10 @@ type Auth struct {
 	EmailCodePerSourceHour    int
 	EmailCodeGlobalHour       int
 	EmailCodeResendGap        time.Duration
-	// Wrong guesses: a code is spent after EmailCodeMaxAttempts of them, and an
-	// address that has taken EmailCodeDailyFailures wrong guesses in a day, from
-	// any client, stops trying any code that already took one (a code with no
-	// wrong guess yet still gets its first), so an address takes at most
-	// EmailCodeDailyFailures plus EmailCodePerEmailDay guesses a day.
+	// Wrong guesses: a code is spent after EmailCodeMaxAttempts of them, and a
+	// client binding whose codes have taken EmailCodeDailyFailures wrong guesses
+	// in a day stops trying any code that already took one (a code with no wrong
+	// guess yet still gets its first). Another client's guesses never count.
 	EmailCodeMaxAttempts   int
 	EmailCodeDailyFailures int
 	// Verify calls per hour: a source that has sent EmailVerifySourceHour wrong
