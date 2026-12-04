@@ -1,8 +1,12 @@
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/info_row.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,10 +14,10 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// C13 — Become a designer (canvas 204:1140; pages.md B8 intro): the
-/// what-you-get bullets (feed reach · requests with measurements
-/// attached · escrow payouts) over the create form (username page URL
-/// helper, display name, bio). Creating hands off to the payout form —
+/// Become a designer: the what-you-get rows (feed reach, requests with
+/// measurements attached, escrow payouts) over the create form (username
+/// page URL helper, display name, bio) with Create pinned in the Actions
+/// block. Creating hands off to the payout form —
 /// "Post right away — add banking details when you're ready to accept
 /// requests."
 class DesignerOnboardingScreen extends ConsumerStatefulWidget {
@@ -72,7 +76,6 @@ class _DesignerOnboardingScreenState
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
     final prefill = ref.watch(designerOnboardingViewModelProvider);
 
@@ -82,131 +85,81 @@ class _DesignerOnboardingScreenState
       _displayName.text = value.displayName;
     }
 
-    OutlineInputBorder border() => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radii.card),
-      borderSide: BorderSide(color: colors.border),
-    );
-
-    InputDecoration decoration({String? hint}) => InputDecoration(
-      hintText: hint,
-      hintStyle: typography.body14.copyWith(color: colors.text2),
-      isDense: true,
-      filled: true,
-      fillColor: colors.bgElev,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 12,
-      ),
-      border: border(),
-      enabledBorder: border(),
-    );
-
-    Widget label(String text) => Padding(
-      padding: const EdgeInsets.only(top: 20, bottom: 8),
-      child: Text(
-        text,
-        style: typography.body14.copyWith(
-          fontWeight: FontWeight.w600,
-          color: colors.text,
+    return AppScreen(
+      heading: l10n.designerOnboardingTitle,
+      subtitle: l10n.designerOnboardingHeadline,
+      onBack: () {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          const SettingsRoute().go(context);
+        }
+      },
+      backLabel: l10n.screenBackLabel,
+      actions: <Widget>[
+        Button(
+          label: l10n.designerOnboardingCreate,
+          loading: _creating,
+          expand: true,
+          // Disabled until both required identity fields exist, so an empty
+          // create can never fire (and so never silently no-op).
+          onPressed:
+              _username.text.trim().isEmpty || _displayName.text.trim().isEmpty
+              ? null
+              : _create,
         ),
-      ),
-    );
-
-    Widget helper(String text) => Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Text(
-        text,
-        style: typography.caption13.copyWith(color: colors.text2),
-      ),
-    );
-
-    Widget bullet(IconData icon, String text) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: <Widget>[
-          Icon(icon, size: 18, color: colors.text2),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              text,
-              style: typography.body14.copyWith(color: colors.text2),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    final fieldStyle = typography.body14.copyWith(color: colors.text);
-
-    return Scaffold(
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: l10n.designerOnboardingTitle,
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            const SettingsRoute().go(context);
-          }
-        },
-      ),
+      ],
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: <Widget>[
-          Text(
-            l10n.designerOnboardingHeadline,
-            style: typography.title20SemiBold.copyWith(
-              fontWeight: FontWeight.w700,
-              color: colors.text,
+          AppSurface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpaceTokens.s16,
+              children: <Widget>[
+                AppInfoRow(
+                  icon: LucideIcons.camera,
+                  title: l10n.designerOnboardingBulletFeed,
+                ),
+                AppInfoRow(
+                  icon: LucideIcons.tag,
+                  title: l10n.designerOnboardingBulletRequests,
+                ),
+                AppInfoRow(
+                  icon: LucideIcons.wallet,
+                  title: l10n.designerOnboardingBulletPayouts,
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          bullet(LucideIcons.camera, l10n.designerOnboardingBulletFeed),
-          bullet(LucideIcons.tag, l10n.designerOnboardingBulletRequests),
-          bullet(LucideIcons.wallet, l10n.designerOnboardingBulletPayouts),
-          label(l10n.designerOnboardingUsername),
-          TextField(
+          const SizedBox(height: AppSpaceTokens.s20),
+          AppTextField(
+            label: l10n.designerOnboardingUsername,
             controller: _username,
-            autocorrect: false,
-            style: fieldStyle,
-            decoration: decoration(),
+            helperText: l10n.designerOnboardingUsernameHelper(_username.text),
+            autofillHints: const <String>[AutofillHints.username],
             onChanged: (_) => setState(() {}),
           ),
-          helper(l10n.designerOnboardingUsernameHelper(_username.text)),
-          label(l10n.designerOnboardingDisplayName),
-          TextField(
+          const SizedBox(height: AppSpaceTokens.s16),
+          AppTextField(
+            label: l10n.designerOnboardingDisplayName,
             controller: _displayName,
-            style: fieldStyle,
-            decoration: decoration(),
+            helperText: l10n.designerOnboardingDisplayNameHelper,
+            textCapitalization: TextCapitalization.words,
             onChanged: (_) => setState(() {}),
           ),
-          helper(l10n.designerOnboardingDisplayNameHelper),
-          label(l10n.designerOnboardingBio),
-          TextField(
+          const SizedBox(height: AppSpaceTokens.s16),
+          AppTextField(
+            label: l10n.designerOnboardingBio,
             controller: _bio,
-            style: fieldStyle,
-            decoration: decoration(hint: l10n.designerOnboardingBioHint),
+            hintText: l10n.designerOnboardingBioHint,
+            helperText: l10n.designerOnboardingBioHelper,
           ),
-          helper(l10n.designerOnboardingBioHelper),
-          const SizedBox(height: 28),
-          Button(
-            label: l10n.designerOnboardingCreate,
-            loading: _creating,
-            expand: true,
-            // D20: disabled until both required identity fields exist —
-            // an empty create can never fire (and so never silently
-            // no-op).
-            onPressed:
-                _username.text.trim().isEmpty ||
-                    _displayName.text.trim().isEmpty
-                ? null
-                : _create,
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpaceTokens.s20),
           Text(
             l10n.designerOnboardingFooter,
             textAlign: TextAlign.center,
-            style: typography.caption13.copyWith(color: colors.text2),
+            style: typography.caption.copyWith(color: colors.textSecondary),
           ),
         ],
       ),

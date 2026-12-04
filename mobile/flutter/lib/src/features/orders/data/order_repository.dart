@@ -27,11 +27,13 @@ abstract class OrderRepository {
   /// The post/designer summary arrives as plain values because
   /// repositories never reference each other (mobile-implementation.md
   /// §3) — the C5 ViewModel bridges the post domain into this call.
+  /// [sessionId] is the vault session the API freezes the snapshot from.
   Future<Order> submitRequest({
     required OrderPostSummary post,
     required OrderParty designer,
     required OrderSnapshot snapshot,
     required DeliveryAddress delivery,
+    String? sessionId,
     String notes,
     int? budgetCents,
     DateTime? targetDate,

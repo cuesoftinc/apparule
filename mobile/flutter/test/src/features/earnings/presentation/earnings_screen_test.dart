@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
@@ -9,6 +11,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
+import '../../../../helpers/screen_variants.dart';
 
 /// C14 earnings & payouts: the canvas ledger states plus the honest
 /// payout-request mutation.
@@ -19,6 +22,7 @@ void main() {
     WidgetTester tester, {
     String viewer = 'amara.designs',
     EarningsRepositoryFake? repository,
+    ScreenVariant? variant,
   }) async {
     tester.view.physicalSize = const Size(390, 1800);
     tester.view.devicePixelRatio = 1.0;
@@ -31,7 +35,10 @@ void main() {
           resolveDelay: Duration.zero,
         );
     await tester.pumpApp(
-      const EarningsScreen(),
+      variant == null
+          ? const EarningsScreen()
+          : onPlatform(variant.platform, const EarningsScreen()),
+      themeMode: variant?.mode ?? ThemeMode.light,
       earningsRepository: fake,
       overrides: <Override>[
         clockProvider.overrideWith(
@@ -48,22 +55,20 @@ void main() {
       'tabular ledger', (tester) async {
     await pump(tester);
 
-    expect(find.text('Earnings & payouts'), findsWidgets);
+    expect(find.text('Earnings & Payouts'), findsWidgets);
     expect(find.text('₦82,500'), findsOneWidget);
     expect(find.text('₦45,000'), findsOneWidget);
-    expect(
-      find.text('GTBank ••• 4521 — AMARA OKAFOR'),
-      findsOneWidget,
-    );
+    expect(find.text('GTBank ••• 4521'), findsOneWidget);
+    expect(find.text('AMARA OKAFOR'), findsOneWidget);
     expect(find.text('Verified'), findsOneWidget);
     expect(find.text('Change →'), findsOneWidget);
-    expect(find.text('Recent activity'), findsOneWidget);
+    expect(find.text('Recent Activity'), findsOneWidget);
     // Canvas rows: payouts negative, escrow positive, the fee line.
     expect(find.text('Payout to GTBank ••• 4521'), findsNWidgets(2));
     expect(find.text('−₦55,800'), findsOneWidget);
-    expect(find.text('Escrow held · #APR-1042'), findsOneWidget);
+    expect(find.text('Escrow Held · #APR-1042'), findsOneWidget);
     expect(find.text('+₦45,000'), findsOneWidget);
-    expect(find.text('Platform fee (10%) · #APR-1058'), findsOneWidget);
+    expect(find.text('Platform Fee (10%) · #APR-1058'), findsOneWidget);
     expect(find.text('PSK-9921404 · Jul 16'), findsOneWidget);
   });
 
@@ -78,7 +83,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.widgetWithText(Button, 'Request payout'));
+    await tester.tap(find.widgetWithText(Button, 'Request Payout'));
     await tester.pumpAndSettle();
 
     expect(find.text('₦0'), findsOneWidget);
@@ -98,7 +103,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Become a designer'), findsOneWidget);
+    expect(find.text('Become a Designer'), findsOneWidget);
   });
 
   testWidgets('a designer with no history reads the empty ledger + the '
@@ -112,7 +117,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Add account →'), findsOneWidget);
+    expect(find.text('Add Account →'), findsOneWidget);
     expect(
       find.text(
         'Payouts and escrow holds will itemize here — publish '
@@ -147,8 +152,49 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Re-verify'), findsOneWidget);
+    expect(find.text('Re-Verify'), findsOneWidget);
     expect(find.text('Lapsed'), findsOneWidget);
+  });
+
+  for (final variant in screenVariants) {
+    testWidgets('draws the ${variant.name} frame: header, cards, ledger', (
+      tester,
+    ) async {
+      await pump(tester, variant: variant);
+      final ios = variant.platform == TargetPlatform.iOS;
+
+      // The back control is the platform's own glyph.
+      expect(
+        find.byIcon(ios ? AppIcons.chevronLeft : AppIcons.arrowBack),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Back'), findsOneWidget);
+      expect(find.text('Earnings & Payouts'), findsOneWidget);
+      expect(find.text('Available'), findsOneWidget);
+      expect(find.text('In Escrow'), findsOneWidget);
+      expect(find.text('Verified'), findsOneWidget);
+      expect(find.text('Recent Activity'), findsOneWidget);
+      expectCleanFrame(tester);
+    });
+  }
+
+  testWidgets('the loading state mirrors the loaded layout and the error '
+      'state offers a retry', (tester) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final fake = EarningsRepositoryFake(
+      viewer: 'amara.designs',
+      now: () => pinned,
+      resolveDelay: Duration.zero,
+    );
+    await tester.pumpApp(const EarningsScreen(), earningsRepository: fake);
+    // First frame: no data yet, the bones stand where the cards will be.
+    expect(find.byType(AppBone), findsWidgets);
+    expect(find.text('Available'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppBone), findsNothing);
+    expect(find.text('Available'), findsOneWidget);
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (

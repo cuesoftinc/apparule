@@ -50,7 +50,7 @@ void main() {
       findsOneWidget,
     );
     // Non-designer → the become-a-designer row.
-    expect(find.text('Become a designer'), findsOneWidget);
+    expect(find.text('Become a Designer'), findsOneWidget);
     expect(
       find.text('Post outfits, get commissioned, get paid'),
       findsOneWidget,
@@ -91,8 +91,8 @@ void main() {
 
     expect(find.text('Designer profile active'), findsOneWidget);
     expect(find.text('Payouts verified with Paystack'), findsOneWidget);
-    expect(find.text('Earnings & payouts'), findsOneWidget);
-    expect(find.text('Become a designer'), findsNothing);
+    expect(find.text('Earnings & Payouts'), findsOneWidget);
+    expect(find.text('Become a Designer'), findsNothing);
   });
 
   testWidgets('deletion-pending surfaces the persistent warn banner', (

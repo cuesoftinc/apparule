@@ -1,16 +1,15 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Figma `TransactionRow` kind axis (§8.2b earnings rows): payout /
-/// escrow-held / fee-line (10%). Canonical glyph + label ride the enum
-/// (web sibling `KIND_META` parity — card for payouts, shield for
-/// escrow, info for the fee line).
+/// The `TransactionRow` kind axis: payout, escrow held, fee line (10%). The
+/// glyph and label ride the enum.
 enum TransactionKind {
   payout(LucideIcons.creditCard, 'Payout'),
-  escrowHeld(LucideIcons.shieldCheck, 'Escrow held'),
-  feeLine(LucideIcons.info, 'Platform fee (10%)');
+  escrowHeld(LucideIcons.shieldCheck, 'Escrow Held'),
+  feeLine(LucideIcons.info, 'Platform Fee (10%)');
 
   const TransactionKind(this.icon, this.label);
 
@@ -18,13 +17,11 @@ enum TransactionKind {
   final String label;
 }
 
-/// TransactionRow — the Figma `EarningsSummary + TransactionRow` set
-/// (97:1281 masters); web sibling `TransactionRow` in
-/// `EarningsSummary.tsx`. Leading kind glyph in a pill ring, label line
-/// (default `{kind} · {orderNumber}`, overridable — the canvas payout
-/// rows carry free text: "Payout to GTBank ••• 4521"), meta line
-/// (`provider ref · date`), and the tabular amount: credits read `+` in
-/// success, debits in the text token (design.md §8.2b). Consumed by C14.
+/// TransactionRow — an earnings ledger row in the Figma `Info Row` anatomy:
+/// a 36 px accent-tint circle with the kind glyph, a Body Strong label line
+/// (default `{kind} · {orderNumber}`, or free text such as "Payout to GTBank
+/// ••• 4521"), a Caption meta line (`provider ref · date`) and the tabular
+/// amount: credits read `+` in the fits colour, debits in the text colour.
 class TransactionRow extends StatelessWidget {
   const TransactionRow({
     required this.kind,
@@ -34,29 +31,31 @@ class TransactionRow extends StatelessWidget {
     this.orderNumber,
     this.providerRef,
     this.dateLabel,
+    this.showDivider = true,
     super.key,
   });
 
   final TransactionKind kind;
 
-  /// Signed amount in kobo/cents — negative rows are debits.
+  /// Signed amount in kobo/cents; negative rows are debits.
   final int amountCents;
 
   final String currency;
 
-  /// First-line override (canvas free-text rows); defaults to
-  /// `{kind label} · {orderNumber}`.
+  /// First-line override; defaults to `{kind label} · {orderNumber}`.
   final String? label;
 
-  /// The `#APR-1042` idiom — feeds the default label.
+  /// The `#APR-1042` idiom; feeds the default label.
   final String? orderNumber;
 
-  /// Paystack reference (`PSK-…`) — leads the meta line when present.
+  /// Paystack reference (`PSK-…`); leads the meta line when present.
   final String? providerRef;
 
-  /// Pre-formatted date for the meta line (`Jul 16` — consumers pin the
-  /// narrative clock; the module never reads `DateTime.now()`).
+  /// Pre-formatted date for the meta line.
   final String? dateLabel;
+
+  /// The hairline under the row (off for the last row of a list).
+  final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
@@ -71,58 +70,63 @@ class TransactionRow extends StatelessWidget {
         (orderNumber == null ? kind.label : '${kind.label} · $orderNumber');
     final meta = <String>[?providerRef, ?dateLabel].join(' · ');
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+    return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.border)),
+        border: showDivider
+            ? Border(bottom: BorderSide(color: colors.lineHairline))
+            : null,
       ),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              border: Border.all(color: colors.border),
-              borderRadius: BorderRadius.circular(radii.pill),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.accentTint,
+                borderRadius: BorderRadius.circular(radii.full),
+              ),
+              child: Icon(kind.icon, size: 18, color: colors.accentPressed),
             ),
-            child: Icon(kind.icon, size: 16, color: colors.text2),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  line,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: typography.body14.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colors.text,
-                  ),
-                ),
-                if (meta.isNotEmpty)
+            const SizedBox(width: AppSpaceTokens.s12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: <Widget>[
                   Text(
-                    meta,
+                    line,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: typography.micro12.copyWith(color: colors.text2),
+                    style: typography.bodyStrong.copyWith(
+                      color: colors.textPrimary,
+                    ),
                   ),
-              ],
+                  if (meta.isNotEmpty)
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: typography.caption.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            '${negative ? '' : '+'}'
-            '${formatNaira(amountCents, currency: currency)}',
-            style: typography.body14.copyWith(
-              fontWeight: FontWeight.w600,
-              color: negative ? colors.text : colors.success,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            const SizedBox(width: AppSpaceTokens.s12),
+            Text(
+              '${negative ? '' : '+'}'
+              '${formatNaira(amountCents, currency: currency)}',
+              style: typography.bodyStrong.copyWith(
+                color: negative ? colors.textPrimary : colors.stateFits,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

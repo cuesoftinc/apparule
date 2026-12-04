@@ -138,29 +138,29 @@ void main() {
 
       // C5 step 1 — the vault snapshot picker, newest preselected (D63).
       await $('Request this outfit').tap();
-      await $('New request · 1 of 3').waitUntilVisible();
-      await $('Pick a measurement snapshot').waitUntilVisible();
+      await $('New Request · 1 of 3').waitUntilVisible();
+      await $('Pick a Measurement Snapshot').waitUntilVisible();
       await $('Fresh').waitUntilVisible();
       await $('Continue').tap();
 
       // Step 2 — delivery pre-fills from the most recent order (§6.3).
-      await $('New request · 2 of 3').waitUntilVisible();
+      await $('New Request · 2 of 3').waitUntilVisible();
       await $('14 Adeola Odeku St').waitUntilVisible();
       await $('Continue').tap();
 
       // Step 3 — review retells the request, then submit.
-      await $('Review your request').waitUntilVisible();
+      await $('Review Your Request').waitUntilVisible();
       await $(
         'Ankara maxi skirt with structured waistband — amara.designs',
       ).waitUntilVisible();
-      await $('Submit request').tap();
+      await $('Submit Request').tap();
 
       // Success: the MI-10 confetti burst over "Request sent".
-      await $('Request sent').waitUntilVisible();
+      await $('Request Sent').waitUntilVisible();
       await $(ConfettiBurst).waitUntilVisible();
 
       // View order → C8 detail in the requested state.
-      await $('View order').tap();
+      await $('View Order').tap();
       await $(
         find.descendant(
           of: find.byType(StatusPill),
@@ -189,8 +189,8 @@ void main() {
       // Profile tab → B7 settings → the creator section's earnings row.
       await $(find.bySemanticsLabel('Profile')).tap();
       await $(find.byTooltip('Settings')).tap();
-      await $.scrollUntilVisible(finder: $('Earnings & payouts'));
-      await $('Earnings & payouts').tap();
+      await $.scrollUntilVisible(finder: $('Earnings & Payouts'));
+      await $('Earnings & Payouts').tap();
 
       // C14 — the seeded summary cards.
       await $('₦82,500').waitUntilVisible();
@@ -198,9 +198,9 @@ void main() {
 
       // Request the payout (top-bar ⋯ → confirm sheet). The released
       // balance MOVES: available zeroes, processing absorbs it.
-      await $(find.byTooltip('Request payout')).tap();
-      await $('Request payout').waitUntilVisible();
-      await $(find.widgetWithText(Button, 'Request payout')).tap();
+      await $(find.byTooltip('Request Payout')).tap();
+      await $('Request Payout').waitUntilVisible();
+      await $(find.widgetWithText(Button, 'Request Payout')).tap();
       await $('₦0').waitUntilVisible();
       await $('₦127,500').waitUntilVisible();
       await $.scrollUntilVisible(finder: $('−₦82,500'));

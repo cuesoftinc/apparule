@@ -319,6 +319,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     required OrderParty designer,
     required OrderSnapshot snapshot,
     required DeliveryAddress delivery,
+    String? sessionId,
     String notes = '',
     int? budgetCents,
     DateTime? targetDate,
