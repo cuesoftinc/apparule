@@ -24,7 +24,7 @@ import (
 // (SHA-256 1CB9823BA28BA6AD2D33A006941DE2AE4F513EF1D4E831B9F7E0FA7B6242C932,
 // valid until 15 Mar 2045).
 //
-//go:embed apple_app_attest_root_ca.pem
+//go:embed apple_app_attest_root_ca.crt
 var appAttestRootPEM []byte
 
 // AppleRoots is the pool holding Apple's App Attestation Root CA.
