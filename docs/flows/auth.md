@@ -122,7 +122,13 @@
   a new code or the day to pass. Only the binding's own guesses count: nobody
   else can try its codes, so another client's guesses, from however many
   sources and bindings, never cost the person a try, and a flood of wrong codes
-  from other sources does not stop them (see the verify limits below). The
+  from other sources does not stop them (see the verify limits below). A code
+  that is live for the address but was asked with another binding (a decoy
+  someone had mailed to the person) is answered `401 code_invalid` like any
+  wrong code and counted nowhere: not on the person's codes, not in their daily
+  figure, not against their source. Nothing tells a guesser such a code exists,
+  since the answer is the same, and a guesser cannot use one without its binding.
+  The
   per-code cap and the request limits bound an address however many sources and
   bindings ask: at most `EMAIL_CODE_EMAIL_DAILY_LIMIT` codes and emails to its
   owner a day, so at most that times `EMAIL_CODE_MAX_ATTEMPTS` guesses (30 x 5 =
@@ -157,11 +163,9 @@
   holding the address's 30 a day needs at least 8 independent sources asking all
   the time (measured with a simulated attacker over 72 hours: 7 sources still
   leave the person 4 tries in 48, 8 leave none; the service tests keep that
-  run). The address's owner is also sent up to 30 emails a day while it lasts,
-  and a code from one of those emails typed into the owner's own client is
-  answered `401` and counts as a wrong guess on the owner's own live codes, since the
-  service cannot tell a code asked by someone else from a typo without telling
-  a guesser which codes exist.
+  run). The address's owner is also sent up to 30 emails a day while it lasts;
+  a code from one of those emails typed into the owner's own client is answered
+  `401` and costs nothing (see above).
   The fix is a proof the caller is a person (a challenge or app attestation),
   which is a product decision. Rotating IPv6 sources, or enough sources of any
   kind, can also reach the overall request limit, which is the cap on mail sent,
@@ -187,16 +191,24 @@
   source. On Cloud Run common refuses to start without `TRUSTED_PROXY_HOPS` and
   a `CLIENT_ADDRESS_SECRET` of 32 characters or more; elsewhere it logs a
   warning when `TRUSTED_PROXY_HOPS` is unset, and the Helm chart refuses to
-  render without it. The web app logs an error at start on Cloud Run when its
-  `TRUSTED_PROXY_HOPS` is below 1 or its secret is shorter than 32 characters,
-  and common logs a `client address not verified` warning (at most one a
-  minute) when a call carries an `X-Apparule-Client` value it cannot verify,
-  which is what a secret that differs between the two shows as. Until fixed,
-  every web caller shares the web app's own source, so one attacker can reach
-  the per-source limits for the whole site: a site-wide `429`, not a bypass. In the Helm chart the web app reaches common over the
-  cluster with no proxy in between and forwards the ingress's
-  `X-Forwarded-For` unchanged, so `TRUSTED_PROXY_HOPS` 1 reads the person on both
-  paths and the secret is optional.
+  render without it. The web app does the same for its half on Cloud Run (where
+  it runs on Firebase App Hosting): it refuses to start when its
+  `TRUSTED_PROXY_HOPS` is below 1 or its `CLIENT_ADDRESS_SECRET` is shorter than
+  32 characters, and at start it signs the documentation address 192.0.2.1 and
+  asks common (`GET /api/v1/auth/client-address`, public, answers
+  `{"verified": true|false}` and nothing else) whether it accepts the signature;
+  `false` (a secret that differs from common's, or clocks more than two minutes
+  apart) also stops it. A common that does not answer, or does not have the
+  route yet, does not stop the web app, since the two release on their own: it
+  starts with a warning, and common then logs a `client address not verified`
+  warning (at most one a minute) when a call carries an `X-Apparule-Client`
+  value it cannot verify. Without either, every web caller would share the web
+  app's own source, so one attacker could reach the per-source limits for the
+  whole site: a site-wide `429`, not a bypass. In the Helm chart the web app
+  reaches common over the cluster with no proxy in between and forwards the
+  ingress's `X-Forwarded-For` unchanged, so `TRUSTED_PROXY_HOPS` 1 reads the
+  person on both paths and the secret is optional (the web app's own checks run
+  on Cloud Run only).
 
 ### Account deletion
 

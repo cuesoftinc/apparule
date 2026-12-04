@@ -210,18 +210,22 @@ make ticketkey KEY_ID=2026-10
 | `WAKE_COMMON_URL` (the common URL)                                                                |                        | ✓       |              |               |
 | `WAKE_SEGMENTATION_URL`, `WAKE_COMMERCE_URL`                                                      | ✓                      |         |              |               |
 
-`TRUSTED_PROXY_HOPS` and `CLIENT_ADDRESS_SECRET` are release gates for common,
-and their IaC change must land before the release. On Cloud Run the service
-refuses to start without either, and nothing in this repo sets them. The
+`TRUSTED_PROXY_HOPS` and `CLIENT_ADDRESS_SECRET` are release gates for common
+and for the web app, and their IaC change must land before either release. On
+Cloud Run each service refuses to start without them (the web app also refuses
+when common does not accept its secret), and nothing in this repo sets them. The
 cuesoft-iac stack that deploys `apparule-api-common` must carry, in every
 environment, `TRUSTED_PROXY_HOPS: "1"` (Cloud Run's front end is the one proxy;
 there is no load balancer, §1) and `CLIENT_ADDRESS_SECRET` (a Secret Manager
 secret of 32 or more random characters, `openssl rand -base64 48`). The same
 secret goes to the web app's App Hosting backend, next to its own
 `TRUSTED_PROXY_HOPS: "1"` (proxies in front of the web server). Both land
-before the release merges. If the release rolls first, the new revision fails to
+before the releases merge. If a release rolls first, the new revision fails to
 start and the deploy fails (the running revision keeps serving), so the release
-cannot ship email sign-in until the apply lands.
+cannot ship email sign-in until the apply lands. The web app asks common at
+start (`GET /api/v1/auth/client-address`) whether it accepts the signature, so a
+secret that differs between the two stops the web rollout; a common that does not
+answer (an older release) only draws a warning.
 
 The two services read a caller differently. A direct caller (an app) is read
 from `X-Forwarded-For`: too low a hop count makes every caller share one limit,
@@ -229,11 +233,12 @@ too high lets a caller write the address it is counted under. The web app
 reaches common through its own egress, so common alone would see every web
 person as the web server; the web proxy sends the person's address in a header
 signed with `CLIENT_ADDRESS_SECRET`, and common believes it only when the
-signature is valid, so a direct caller cannot spoof it (flows/auth.md). If the
-secret is missing from the web app, or its hop count is wrong, web sign-ins fall
-back to one shared source (20 code requests an hour for the whole web audience)
-or, too high, let a web caller pick its own source; the guess caps do not depend
-on the source either way. After the apply, check from the web: request a code
+signature is valid, so a direct caller cannot spoof it (flows/auth.md). A
+secret or hop count missing from the web app stops its start; a hop count that
+is wrong but at least 1 is not detected: too low and web sign-ins share one
+source (20 code requests an hour for the whole web audience), too high and a web
+caller picks its own source; the guess caps do not depend on the source either
+way. After the apply, check from the web: request a code
 for one address three times from one network, then once from a second network
 (mobile data): the fourth must be accepted, not `429`. If it is refused, the web
 shares one source: check `CLIENT_ADDRESS_SECRET` on both services and the web's
