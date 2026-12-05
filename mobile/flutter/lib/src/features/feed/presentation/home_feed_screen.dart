@@ -7,6 +7,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_rail.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/caught_up_divider.dart';
 import 'package:apparule/src/core/ui/double_tap_like.dart';
@@ -704,6 +705,10 @@ Future<void> sharePostLink(
     context: context,
     useRootNavigator: true,
     showDragHandle: true,
+    dragHandleSize: AppPlatform.resolve(context).isIos
+        ? const Size(36, 5)
+        : const Size(32, 4),
+    dragHandleColor: colors.border,
     barrierColor: kModalDim,
     backgroundColor: colors.bgSurface,
     shape: RoundedRectangleBorder(
