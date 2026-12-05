@@ -12,6 +12,7 @@ import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:material_ui/material_ui.dart';
 
 /// One tile of a profile grid: a look, a Reel, or a repost.
@@ -54,7 +55,8 @@ typedef ProfileTilesKey = ({String username, ProfileTab tab});
 
 /// The Reels, Reposts and Tagged tabs, each loaded on its own so a failed
 /// tab shows its own error under a header that already drew.
-final profileTilesProvider = FutureProvider.autoDispose
+final FutureProviderFamily<List<ProfileTileData>, ProfileTilesKey>
+profileTilesProvider = FutureProvider.autoDispose
     .family<List<ProfileTileData>, ProfileTilesKey>((ref, key) async {
       final posts = ref.watch(postRepositoryProvider);
       switch (key.tab) {

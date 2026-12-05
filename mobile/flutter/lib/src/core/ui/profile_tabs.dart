@@ -33,47 +33,42 @@ class ProfileTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.lineHairline)),
-      ),
-      child: Row(
-        children: <Widget>[
-          for (final tab in tabs)
-            Expanded(
-              child: AppTapArea(
-                onPressed: () => onSelect(tab),
-                radius: BorderRadius.zero,
-                semanticLabel: tab.label,
-                selected: tab == selected,
-                builder: (context, state) => SizedBox(
-                  height: 48,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: <Widget>[
-                      Icon(
-                        tab.icon,
-                        size: 24,
-                        color: tab == selected
-                            ? colors.textPrimary
-                            : colors.textSecondary,
-                      ),
-                      if (tab == selected)
-                        Positioned(
-                          bottom: 0,
-                          child: Container(
-                            width: 40,
-                            height: 2,
-                            color: colors.accentDefault,
-                          ),
+    return Row(
+      children: <Widget>[
+        for (final tab in tabs)
+          Expanded(
+            child: AppTapArea(
+              onPressed: () => onSelect(tab),
+              radius: BorderRadius.zero,
+              semanticLabel: tab.label,
+              selected: tab == selected,
+              builder: (context, state) => SizedBox(
+                height: 48,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: <Widget>[
+                    Icon(
+                      tab.icon,
+                      size: 24,
+                      color: tab == selected
+                          ? colors.textPrimary
+                          : colors.textSecondary,
+                    ),
+                    if (tab == selected)
+                      Positioned(
+                        bottom: 0,
+                        child: Container(
+                          width: 40,
+                          height: 2,
+                          color: colors.accentDefault,
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
