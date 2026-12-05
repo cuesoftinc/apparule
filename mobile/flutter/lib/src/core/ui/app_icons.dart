@@ -53,6 +53,7 @@ abstract final class AppIcons {
   static const IconData sparkles = LucideIcons.sparkles;
   static const IconData megaphone = LucideIcons.megaphone;
   static const IconData circleCheck = LucideIcons.circleCheck;
+  static const IconData shieldCheck = LucideIcons.shieldCheck;
   static const IconData lock = LucideIcons.lock;
   static const IconData tag = LucideIcons.tag;
   static const IconData grid = LucideIcons.layoutGrid;

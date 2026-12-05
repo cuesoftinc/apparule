@@ -1,9 +1,11 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
-import 'package:apparule/src/core/ui/segmented_control.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:apparule/src/features/profile/presentation/appearance_screen.dart';
+import 'package:apparule/src/features/profile/presentation/help_support_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,14 +16,16 @@ import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/pump_variant.dart';
 
-/// B7 settings root: identity block, creator rows off the earnings
-/// status, the tri-state Appearance control persisting via the
-/// persistence seam, the sub-screen rows, legal links.
+/// B7 settings root (Figma 562:21420): flat icon rows under Account, App
+/// and Designers, the designer rows off the earnings status, Log Out, and
+/// the Appearance and Help and Support pages that hold the theme, language,
+/// measurement set and legal links.
 void main() {
   final pinned = DateTime.utc(2026, 7, 22, 12);
 
   Future<void> pump(
     WidgetTester tester, {
+    Widget screen = const SettingsScreen(),
     EarningsRepositoryFake? earnings,
     ProfileRepositoryFake? profile,
   }) async {
@@ -30,7 +34,7 @@ void main() {
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await tester.pumpApp(
-      const SettingsScreen(),
+      screen,
       profileRepository: profile ?? ProfileRepositoryFake(now: () => pinned),
       earningsRepository:
           earnings ??
@@ -42,43 +46,47 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('renders the Google identity and the section rows', (
+  testWidgets('draws the three sections as flat rows, as the frame', (
     tester,
   ) async {
     await pump(tester);
 
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.textContaining('Temitope Adeyemi'), findsOneWidget);
-    expect(
-      find.textContaining('temi.adeyemi@example.com (Google)'),
-      findsOneWidget,
-    );
-    // Non-designer → the become-a-designer row.
-    expect(find.text('Become a Designer'), findsOneWidget);
-    expect(
-      find.text('Post outfits, get commissioned, get paid'),
-      findsOneWidget,
-    );
-    expect(find.text('Notifications'), findsOneWidget);
-    expect(find.text('Privacy and Consent'), findsOneWidget);
-    expect(find.text('Account and Data'), findsOneWidget);
-    expect(find.text('Terms of service'), findsOneWidget);
-    expect(find.text('Privacy policy'), findsOneWidget);
+    for (final text in <String>[
+      'Account',
+      'Edit Profile',
+      'Name, bio and photo',
+      'Account and Data',
+      'Download, connections and deletion',
+      'Notifications',
+      'Push and email alerts',
+      'App',
+      'Appearance',
+      'System',
+      'Help and Support',
+      'Designers',
+      // Non-designer → the become-a-designer row.
+      'Become a Designer',
+      'Sell made to measure looks',
+      'Log Out',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    expect(find.byType(AppSectionHead), findsNWidgets(3));
+    expect(find.byType(AppFlatRow), findsNWidgets(7));
+    // Cards, the identity block and the legal footer are gone from the root.
+    expect(find.text('Privacy and Consent'), findsNothing);
+    expect(find.text('Terms of service'), findsNothing);
   });
 
-  testWidgets('the tri-state theme control persists via '
-      'PersistenceService', (tester) async {
+  testWidgets('Log Out is a row with no chevron', (tester) async {
     await pump(tester);
 
-    expect(find.text('System'), findsOneWidget);
-    await tester.tap(find.text('Dark'));
-    await tester.pumpAndSettle();
-
-    final element = tester.element(find.byType(SettingsScreen));
-    final container = ProviderScope.containerOf(element);
-    expect(container.read(themeModeControllerProvider), ThemeMode.dark);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('theme_mode'), 'dark');
+    final logOut = tester.widget<AppFlatRow>(
+      find.widgetWithText(AppFlatRow, 'Log Out'),
+    );
+    expect(logOut.chevron, isFalse);
+    expect(logOut.onPressed, isNotNull);
   });
 
   testWidgets('a designer account shows the payout + earnings rows', (
@@ -130,60 +138,32 @@ void main() {
             ? AppColors.dark
             : AppColors.light;
 
+        // The Settings frames sit on the Surface fill.
         expect(
           tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          colors.bgGround,
+          colors.bgSurface,
         );
-        expect(find.byType(AppSegmentedControl<ThemeMode>), findsOneWidget);
         expect(find.text('Account and Data'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
   });
 
-  testWidgets('the measurement set segments set the profile template', (
-    tester,
-  ) async {
-    final profile = ProfileRepositoryFake(now: () => pinned);
-    await pump(tester, profile: profile);
+  testWidgets('loading draws eight skeleton rows, no list', (tester) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await tester.pumpApp(
+      const SettingsScreen(),
+      profileRepository: ProfileRepositoryFake(now: () => pinned),
+    );
+    await tester.pump();
 
-    await tester.tap(find.text('Men'));
+    expect(find.byType(AppFlatSkeleton), findsOneWidget);
+    expect(find.byType(AppFlatRow), findsNothing);
     await tester.pumpAndSettle();
-    expect((await profile.me())!.measurementTemplate, MeasurementTemplate.men);
   });
-
-  for (final (template, selected)
-      in <(MeasurementTemplate?, MeasurementTemplate)>[
-        (null, MeasurementTemplate.women),
-        (MeasurementTemplate.women, MeasurementTemplate.women),
-        (MeasurementTemplate.men, MeasurementTemplate.men),
-      ]) {
-    testWidgets('the measurement set of a ${template?.name} account reads '
-        '${selected.name}', (tester) async {
-      await pump(tester, profile: _TemplateProfile(template));
-      final control = tester.widget<AppSegmentedControl<MeasurementTemplate>>(
-        find.byType(AppSegmentedControl<MeasurementTemplate>),
-      );
-      expect(control.selected, selected);
-    });
-  }
-
-  for (final (method, line) in <(SignInMethod?, String)>[
-    (SignInMethod.google, 'temi.adeyemi@example.com (Google)'),
-    (SignInMethod.apple, 'temi.adeyemi@example.com (Apple)'),
-    (SignInMethod.emailCode, 'temi.adeyemi@example.com (email code)'),
-    (null, 'temi.adeyemi@example.com'),
-  ]) {
-    testWidgets('the account line names the ${method?.name} sign-in', (
-      tester,
-    ) async {
-      await pump(tester, profile: _TemplateProfile(null, signIn: method));
-      expect(find.textContaining(line), findsOneWidget);
-      if (method != SignInMethod.google) {
-        expect(find.textContaining('(Google)'), findsNothing);
-      }
-    });
-  }
 
   testWidgets('keeps content clear of notch and status-bar top insets', (
     tester,
@@ -191,6 +171,83 @@ void main() {
     applyNotchedView(tester);
     await pump(tester);
     await expectContentClearOfTopInsets(tester);
+  });
+
+  group('Appearance', () {
+    testWidgets('the theme rows persist via PersistenceService', (
+      tester,
+    ) async {
+      await pump(tester, screen: const AppearanceScreen());
+
+      expect(find.text('Theme'), findsOneWidget);
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+
+      final element = tester.element(find.byType(AppearanceScreen));
+      final container = ProviderScope.containerOf(element);
+      expect(container.read(themeModeControllerProvider), ThemeMode.dark);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('theme_mode'), 'dark');
+    });
+
+    testWidgets('language and the measurement set sit on the same page', (
+      tester,
+    ) async {
+      final profile = ProfileRepositoryFake(now: () => pinned);
+      await pump(tester, screen: const AppearanceScreen(), profile: profile);
+
+      expect(find.text('Language'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
+      expect(find.text('Measurement Set'), findsOneWidget);
+
+      await tester.tap(find.text('Men'));
+      await tester.pumpAndSettle();
+      expect(
+        (await profile.me())!.measurementTemplate,
+        MeasurementTemplate.men,
+      );
+    });
+
+    for (final (template, selected)
+        in <(MeasurementTemplate?, MeasurementTemplate)>[
+          (null, MeasurementTemplate.women),
+          (MeasurementTemplate.women, MeasurementTemplate.women),
+          (MeasurementTemplate.men, MeasurementTemplate.men),
+        ]) {
+      testWidgets('the measurement set of a ${template?.name} account reads '
+          '${selected.name}', (tester) async {
+        await pump(
+          tester,
+          screen: const AppearanceScreen(),
+          profile: _TemplateProfile(template),
+        );
+        final women = tester.widget<AppFlatRow>(
+          find.widgetWithText(AppFlatRow, 'Women'),
+        );
+        final men = tester.widget<AppFlatRow>(
+          find.widgetWithText(AppFlatRow, 'Men'),
+        );
+        expect(women.selected, selected == MeasurementTemplate.women);
+        expect(men.selected, selected == MeasurementTemplate.men);
+      });
+    }
+  });
+
+  testWidgets('Help and Support lists the guide and the legal pages', (
+    tester,
+  ) async {
+    await pump(tester, screen: const HelpSupportScreen());
+
+    for (final text in <String>[
+      'Help',
+      'How to Take Measurements',
+      'Legal',
+      'Terms of Service',
+      'Privacy Policy',
+    ]) {
+      expect(find.text(text), findsWidgets, reason: text);
+    }
+    expect(find.byType(AppFlatRow), findsNWidgets(3));
   });
 }
 

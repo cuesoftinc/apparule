@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
@@ -34,35 +35,44 @@ class _DeleteConfirmScreenState extends State<DeleteConfirmScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final colors = Theme.of(context).extension<AppColors>()!;
+    final typography = Theme.of(context).extension<AppTypography>()!;
 
     return AppHeaderPage(
-      title: l10n.deleteAccountHeading,
-      eyebrow: l10n.deleteConfirmEyebrow,
-      heading: l10n.deleteConfirmHeading,
-      subtitle: l10n.deleteConfirmSubtitle,
+      heading: l10n.deleteAccountHeading,
       backLabel: l10n.settingsBack,
       onBack: () => Navigator.of(context).pop(),
       body: SingleChildScrollView(
         padding: appScrollPadding(
           context,
           const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s20,
             AppSpaceTokens.s16,
-            AppSpaceTokens.s20,
+            AppSpaceTokens.s8,
+            AppSpaceTokens.s16,
             AppSpaceTokens.s12,
           ),
         ),
-        child: AppTextField(
-          label: l10n.deleteConfirmFieldLabel,
-          controller: _confirm,
-          helperText: l10n.deleteConfirmHelper,
-          autofocus: true,
-          textCapitalization: TextCapitalization.characters,
-          textInputAction: TextInputAction.done,
-          onChanged: (value) {
-            final armed = value.trim() == kDeleteConfirmKeyword;
-            if (armed != _armed) setState(() => _armed = armed);
-          },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            Text(
+              l10n.deleteConfirmLead,
+              style: typography.body.copyWith(color: colors.textSecondary),
+            ),
+            AppTextField(
+              label: l10n.deleteConfirmFieldLabel,
+              controller: _confirm,
+              helperText: l10n.deleteConfirmHelper,
+              autofocus: true,
+              textCapitalization: TextCapitalization.characters,
+              textInputAction: TextInputAction.done,
+              onChanged: (value) {
+                final armed = value.trim() == kDeleteConfirmKeyword;
+                if (armed != _armed) setState(() => _armed = armed);
+              },
+            ),
+          ],
         ),
       ),
       actions: <Widget>[

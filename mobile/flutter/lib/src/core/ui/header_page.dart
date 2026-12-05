@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 /// AppHeaderPage — the Figma page recipe of the Settings frames (562:21420):
 /// ground colour, the inline [AppHeader] under the status bar, a body
 /// that fills the middle and an optional [actions] stack pinned above the
-/// home indicator (20 px sides, 12 px gap). The body runs to the bottom edge
+/// home indicator (16 px sides, 12 px gap). The body runs to the bottom edge
 /// of the screen and its scroller pads for the home indicator with
 /// `appScrollPadding`; content eases out under the header instead of being
 /// cut on a hard edge.
@@ -22,6 +22,7 @@ class AppHeaderPage extends StatelessWidget {
     this.subtitle,
     this.onBack,
     this.trailing,
+    this.surface = false,
     this.actions = const <Widget>[],
     super.key,
   });
@@ -37,6 +38,9 @@ class AppHeaderPage extends StatelessWidget {
   final Widget? trailing;
   final Widget body;
 
+  /// The Settings frames draw on the Surface fill, not the Ground.
+  final bool surface;
+
   /// Buttons stacked at the foot of the page.
   final List<Widget> actions;
 
@@ -45,7 +49,7 @@ class AppHeaderPage extends StatelessWidget {
     final colors = Theme.of(context).extension<AppColors>()!;
 
     return Scaffold(
-      backgroundColor: colors.bgGround,
+      backgroundColor: surface ? colors.bgSurface : colors.bgGround,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -80,9 +84,9 @@ class AppHeaderPage extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
-                    AppSpaceTokens.s20,
+                    AppSpaceTokens.s16,
                     AppSpaceTokens.s8,
-                    AppSpaceTokens.s20,
+                    AppSpaceTokens.s16,
                     0,
                   ),
                   child: Column(
