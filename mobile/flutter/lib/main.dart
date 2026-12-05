@@ -5,6 +5,7 @@ import 'package:apparule/src/features/feed/data/media_picker_service_live.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_files.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_live.dart';
+import 'package:apparule/src/features/stories/data/story_proof.dart';
 
 /// prod entrypoint (the default): bare applicationId
 /// `io.cuesoft.apparule`, env from your secrets manager.
@@ -51,6 +52,7 @@ Future<void> main() => bootstrap(
     cameraService: switch (const String.fromEnvironment('CAPTURE_PHOTOS')) {
       'files' => CameraServiceFiles(),
       'sample' => CameraServiceFake(),
+      'proof' => CameraServiceProof(),
       _ => CameraServiceLive(),
     },
     mediaPickerService: MediaPickerServiceLive(),
