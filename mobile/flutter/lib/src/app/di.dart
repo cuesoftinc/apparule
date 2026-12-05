@@ -232,7 +232,10 @@ List<Override> fakeRepositoryOverrides({
   reelRepositoryProvider.overrideWith(
     (ref) =>
         reelRepository ??
-        ReelRepositoryFake(viewer: ref.watch(viewerPersonaProvider).username),
+        ReelRepositoryFake(
+          viewer: ref.watch(viewerPersonaProvider).username,
+          states: const String.fromEnvironment('SAMPLE_REELS') == 'states',
+        ),
   ),
   adsRepositoryProvider.overrideWith(
     (ref) =>

@@ -18,7 +18,6 @@ import 'package:apparule/src/features/earnings/presentation/payout_account_scree
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/feed/presentation/composer_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_create_screen.dart';
@@ -56,6 +55,7 @@ import 'package:apparule/src/features/profile/presentation/settings_screen.dart'
 import 'package:apparule/src/features/reels/presentation/reel_details_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_posting_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_record_screen.dart';
+import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:apparule/src/features/stories/presentation/own_story_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_viewer_screen.dart';
@@ -155,7 +155,7 @@ class ReelsRoute extends GoRouteData with $ReelsRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const HomeFeedScreen();
+      const ReelsScreen();
 }
 
 class MessagesBranch extends StatefulShellBranchData {

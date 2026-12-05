@@ -3,21 +3,22 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
-import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// ReelPlayer — the Figma `Reel Player` set (277:2242): one full-bleed
 /// Reel. The [video] slot (the video surface, or the poster while it
 /// loads) fills the frame under the scrims; the rail on the right carries
-/// sound, like, comment, repost, share, try-on and more; the bottom left
+/// sound, like, comment, repost, share, save and the menu; the bottom left
 /// has the look tag, the author with Follow, the caption (two lines then
 /// more) and the audio line; a 2 px track along the bottom fills as it
-/// plays. Tap toggles pause (the owner), double tap likes. [bottomInset]
-/// keeps the stack clear of the tab bar (iOS glass pill, Android docked
-/// bar). Counts arrive formatted. State Paused adds the centre play glyph.
+/// plays. Tap toggles sound, double tap likes, holding pauses. The stack ends 112 dp above
+/// the bottom on iOS (clear of the floating glass bar) and 95 dp on Android
+/// (above the docked bar). Counts arrive formatted. State Paused adds the
+/// centre play glyph.
 class ReelPlayer extends StatelessWidget {
   const ReelPlayer({
     required this.video,
@@ -31,16 +32,20 @@ class ReelPlayer extends StatelessWidget {
     this.commentCount,
     this.repostCount,
     this.shareCount,
-    this.tryOnCount,
+    this.saveCount,
     this.liked = false,
     this.reposted = false,
+    this.saved = false,
     this.muted = true,
     this.paused = false,
     this.progress = 0,
-    this.bottomInset = 0,
     this.moreLabel = 'more',
+    this.followLabel = 'Follow',
+    this.soundOffLabel = 'Sound off',
+    this.soundOnLabel = 'Sound on',
     this.onTap,
     this.onDoubleTap,
+    this.onHold,
     this.onAuthor,
     this.onFollow,
     this.onLook,
@@ -48,7 +53,7 @@ class ReelPlayer extends StatelessWidget {
     this.onComment,
     this.onRepost,
     this.onShare,
-    this.onTryOn,
+    this.onSave,
     this.onMenu,
     this.onToggleSound,
     this.platform,
@@ -66,18 +71,24 @@ class ReelPlayer extends StatelessWidget {
   final String? commentCount;
   final String? repostCount;
   final String? shareCount;
-  final String? tryOnCount;
+  final String? saveCount;
   final bool liked;
   final bool reposted;
+  final bool saved;
   final bool muted;
   final bool paused;
 
   /// 0 to 1 along the bottom track.
   final double progress;
-  final double bottomInset;
   final String moreLabel;
+  final String followLabel;
+  final String soundOffLabel;
+  final String soundOnLabel;
   final VoidCallback? onTap;
   final VoidCallback? onDoubleTap;
+
+  /// Pressing and holding pauses; letting go plays on.
+  final ValueChanged<bool>? onHold;
   final VoidCallback? onAuthor;
   final VoidCallback? onFollow;
   final VoidCallback? onLook;
@@ -85,16 +96,33 @@ class ReelPlayer extends StatelessWidget {
   final VoidCallback? onComment;
   final VoidCallback? onRepost;
   final VoidCallback? onShare;
-  final VoidCallback? onTryOn;
+  final VoidCallback? onSave;
   final VoidCallback? onMenu;
   final VoidCallback? onToggleSound;
   final AppPlatform? platform;
+
+  /// The stack's bottom edge, from the player's bottom (Figma 740 of 852
+  /// on iOS, of 835 on Android).
+  static double stackBottom({required bool ios}) => ios ? 112 : 95;
+
+  /// The progress track's bottom edge (Figma top 748, 2 high).
+  static double trackBottom({required bool ios}) => ios ? 102 : 85;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
     final ios = AppPlatform.resolve(context, platform).isIos;
+    final bottom = stackBottom(ios: ios);
+    final shadow = <Shadow>[
+      Shadow(
+        color: colors.overlayShadow,
+        offset: const Offset(0, 1),
+        blurRadius: 3,
+      ),
+    ];
+    TextStyle on(TextStyle style, {Color? color}) =>
+        style.copyWith(color: color ?? colors.textOnMedia, shadows: shadow);
     return ColoredBox(
       color: colors.bgImmersive,
       child: Stack(
@@ -104,21 +132,68 @@ class ReelPlayer extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: onTap,
             onDoubleTap: onDoubleTap,
+            onLongPressStart: (_) => onHold?.call(true),
+            onLongPressEnd: (_) => onHold?.call(false),
+            onLongPressCancel: () => onHold?.call(false),
             child: video,
           ),
-          const Positioned(
+          Positioned(
             left: 0,
             right: 0,
             top: 0,
-            height: 140,
-            child: MediaOverlay(kind: MediaOverlayKind.fadeTop),
+            height: 160,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const <double>[0, 0.5, 1],
+                    colors: <Color>[
+                      colors.overlayScrim,
+                      colors.overlayScrim,
+                      colors.overlayScrimClear,
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-          const Positioned(
+          Positioned(
             left: 0,
             right: 0,
+            top: 292,
             bottom: 0,
-            height: 340,
-            child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const <double>[0, 0.35, 1],
+                    colors: <Color>[
+                      colors.overlayScrimClear,
+                      colors.overlayScrimMid,
+                      colors.overlayScrim,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            top: 260,
+            bottom: 0,
+            width: 190,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: 0.65,
+                child: CustomPaint(
+                  painter: _RailFadePainter(colors.overlayScrim),
+                ),
+              ),
+            ),
           ),
           if (paused)
             Center(
@@ -141,11 +216,20 @@ class ReelPlayer extends StatelessWidget {
             ),
           Positioned(
             right: AppSpaceTokens.s4,
-            bottom: bottomInset + AppSpaceTokens.s24,
+            bottom: bottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              spacing: AppSpaceTokens.s4,
               children: <Widget>[
-                SoundToggle(muted: muted, onPressed: onToggleSound),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpaceTokens.s4),
+                  child: SoundToggle(
+                    muted: muted,
+                    onPressed: onToggleSound,
+                    mutedLabel: soundOffLabel,
+                    unmutedLabel: soundOnLabel,
+                  ),
+                ),
                 MediaAction(
                   kind: MediaActionKind.like,
                   layout: MediaActionLayout.rail,
@@ -176,36 +260,13 @@ class ReelPlayer extends StatelessWidget {
                   onPressed: onShare,
                   semanticLabel: 'Share',
                 ),
-                AppTapArea(
-                  onPressed: onTryOn,
-                  radius: BorderRadius.circular(context.appRadii.full),
-                  semanticLabel: 'Try on',
-                  builder: (context, state) => ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minWidth: 44,
-                      minHeight: 44,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Icon(
-                            AppIcons.tryOn,
-                            size: 24,
-                            color: colors.textOnMedia,
-                          ),
-                          if (tryOnCount != null)
-                            Text(
-                              tryOnCount!,
-                              style: type.label.copyWith(
-                                color: colors.textOnMedia,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
+                MediaAction(
+                  kind: MediaActionKind.save,
+                  layout: MediaActionLayout.rail,
+                  active: saved,
+                  count: saveCount,
+                  onPressed: onSave,
+                  semanticLabel: saved ? 'Remove from saved' : 'Save',
                 ),
                 MediaAction(
                   kind: MediaActionKind.menu,
@@ -217,76 +278,84 @@ class ReelPlayer extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: AppSpaceTokens.s16,
-            right: 64,
-            bottom: bottomInset + AppSpaceTokens.s24,
+            left: 0,
+            right: 56,
+            bottom: bottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 if (lookLabel != null)
-                  LookTagChip(label: lookLabel!, onPressed: onLook),
-                Row(
-                  children: <Widget>[
-                    StoryRing(
-                      name: authorName,
-                      image: authorImage,
-                      size: StoryRingSize.s,
-                      onPressed: onAuthor,
-                    ),
-                    Flexible(
-                      child: Text(
-                        authorName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: type.name.copyWith(color: colors.textOnMedia),
+                  Padding(
+                    padding: const EdgeInsets.only(left: AppSpaceTokens.s16),
+                    child: LookTagChip(label: lookLabel!, onPressed: onLook),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(left: AppSpaceTokens.s12),
+                  child: Row(
+                    children: <Widget>[
+                      StoryRing(
+                        name: authorName,
+                        image: authorImage,
+                        size: StoryRingSize.s,
+                        onPressed: onAuthor,
                       ),
-                    ),
-                    const SizedBox(width: AppSpaceTokens.s8),
-                    if (!following)
-                      LookTagChip(
-                        label: 'Follow',
-                        kind: LookTagKind.follow,
-                        onPressed: onFollow,
+                      const SizedBox(width: AppSpaceTokens.s8),
+                      Flexible(
+                        child: Text(
+                          authorName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: on(type.name),
+                        ),
                       ),
-                  ],
+                      if (!following) ...<Widget>[
+                        const SizedBox(width: AppSpaceTokens.s8),
+                        LookTagChip(
+                          label: followLabel,
+                          kind: LookTagKind.follow,
+                          onPressed: onFollow,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-                Text.rich(
-                  TextSpan(
-                    children: <InlineSpan>[
-                      TextSpan(text: caption),
-                      TextSpan(
-                        text: ' $moreLabel',
-                        style: type.body.copyWith(
-                          color: colors.textOnMediaSoft,
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpaceTokens.s16,
+                  ),
+                  child: _ReelCaption(
+                    text: caption,
+                    moreLabel: moreLabel,
+                    style: on(type.body),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(
+                    left: AppSpaceTokens.s16,
+                    top: AppSpaceTokens.s6,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(
+                        LucideIcons.stickyNote,
+                        size: 14,
+                        color: colors.textOnMediaSoft,
+                      ),
+                      const SizedBox(width: AppSpaceTokens.s6),
+                      Flexible(
+                        child: Text(
+                          audioLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: on(
+                            type.caption,
+                            color: colors.textOnMediaSoft,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.body.copyWith(color: colors.textOnMedia),
-                ),
-                const SizedBox(height: AppSpaceTokens.s6),
-                Row(
-                  children: <Widget>[
-                    Icon(
-                      AppIcons.music,
-                      size: 14,
-                      color: colors.textOnMediaSoft,
-                    ),
-                    const SizedBox(width: AppSpaceTokens.s6),
-                    Flexible(
-                      child: Text(
-                        audioLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: type.caption.copyWith(
-                          color: colors.textOnMediaSoft,
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -294,7 +363,7 @@ class ReelPlayer extends StatelessWidget {
           Positioned(
             left: AppSpaceTokens.s16,
             right: AppSpaceTokens.s16,
-            bottom: bottomInset + (ios ? 12 : 8),
+            bottom: trackBottom(ios: ios),
             child: Semantics(
               label: 'Playback position',
               value: '${(progress * 100).round()} percent',
@@ -316,6 +385,111 @@ class ReelPlayer extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The Figma `Overlay` Fade Edge behind the rail: an ellipse centred on the
+/// right edge, solid to 60 percent of its radius, then clear.
+class _RailFadePainter extends CustomPainter {
+  const _RailFadePainter(this.scrim);
+
+  final Color scrim;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..translate(size.width, size.height / 2)
+      ..scale(size.width, size.height / 2);
+    final shader = RadialGradient(
+      stops: const <double>[0, 0.6, 1],
+      colors: <Color>[scrim, scrim, scrim.withValues(alpha: 0)],
+    ).createShader(Rect.fromCircle(center: Offset.zero, radius: 1));
+    canvas
+      ..drawRect(const Rect.fromLTRB(-1, -1, 1, 1), Paint()..shader = shader)
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_RailFadePainter old) => old.scrim != scrim;
+}
+
+/// The caption: two lines ending in "… more"; a tap opens the whole text
+/// and a tap again folds it.
+class _ReelCaption extends StatefulWidget {
+  const _ReelCaption({
+    required this.text,
+    required this.moreLabel,
+    required this.style,
+  });
+
+  final String text;
+  final String moreLabel;
+  final TextStyle style;
+
+  @override
+  State<_ReelCaption> createState() => _ReelCaptionState();
+}
+
+class _ReelCaptionState extends State<_ReelCaption> {
+  bool _open = false;
+
+  @override
+  void didUpdateWidget(_ReelCaption old) {
+    super.didUpdateWidget(old);
+    if (old.text != widget.text) _open = false;
+  }
+
+  /// The longest head of the caption that still fits two lines with
+  /// "… more" after it; null when the whole caption fits.
+  String? _clip(double width, TextScaler scaler) {
+    bool fits(String value) {
+      final painter = TextPainter(
+        text: TextSpan(text: value, style: widget.style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 2,
+      )..layout(maxWidth: width);
+      final ok = !painter.didExceedMaxLines;
+      painter.dispose();
+      return ok;
+    }
+
+    if (fits(widget.text)) return null;
+    var low = 0;
+    var high = widget.text.length;
+    while (low < high) {
+      final mid = (low + high + 1) ~/ 2;
+      final head = widget.text.substring(0, mid).trimRight();
+      if (fits('$head… ${widget.moreLabel}')) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return widget.text.substring(0, low).trimRight();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth < 300 ? constraints.maxWidth : 300.0;
+        final head = _clip(width, MediaQuery.textScalerOf(context));
+        final folded = head != null && !_open;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: head == null ? null : () => setState(() => _open = !_open),
+          child: SizedBox(
+            width: width,
+            child: Text(
+              folded ? '$head… ${widget.moreLabel}' : widget.text,
+              style: widget.style,
+            ),
+          ),
+        );
+      },
     );
   }
 }
