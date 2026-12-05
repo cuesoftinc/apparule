@@ -215,7 +215,7 @@ class _HomeList extends ConsumerWidget {
           unawaited(LiveViewerRoute(id: stream).push<void>(context));
         }
       case StoryTrayKind.own:
-        unawaited(const StoryCreatorRoute().push<void>(context));
+        unawaited(const OwnStoryRoute().push<void>(context));
       case StoryTrayKind.unseen:
       case StoryTrayKind.seen:
         unawaited(

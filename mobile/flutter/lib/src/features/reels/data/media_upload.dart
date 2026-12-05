@@ -63,7 +63,14 @@ class MediaUploader {
 
   static const int _maxPolls = 60;
 
-  Future<String> upload(UploadSource source, {required String kind}) async {
+  /// [onProgress] gets the sent share (0 to 1) while the file goes up;
+  /// [onChecking] fires once it is up and the gate is judging it.
+  Future<String> upload(
+    UploadSource source, {
+    required String kind,
+    void Function(double fraction)? onProgress,
+    void Function()? onChecking,
+  }) async {
     final ticket = await mapApiErrors(
       () => _dio.post<Map<String, dynamic>>(
         '/api/v1/media/tickets',
@@ -89,7 +96,13 @@ class MediaUploader {
         headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
         validateStatus: (status) => status != null && status < 300,
       ),
+      onSendProgress: onProgress == null
+          ? null
+          : (sent, total) {
+              if (total > 0) onProgress(sent / total);
+            },
     );
+    onChecking?.call();
     return _ready(batch['id']! as String);
   }
 
