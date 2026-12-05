@@ -1720,5 +1720,347 @@
         "type": "String"
       }
     }
+  },
+  "messagesTitle": "Messages",
+  "@messagesTitle": {
+    "description": "Messages tab header title."
+  },
+  "messagesSearchHint": "Search",
+  "@messagesSearchHint": {
+    "description": "Inbox search field hint."
+  },
+  "messagesSearchUnreadHint": "Search unread messages",
+  "@messagesSearchUnreadHint": {
+    "description": "Inbox search hint while the unread filter is on."
+  },
+  "messagesFilterLabel": "Show unread only",
+  "@messagesFilterLabel": {
+    "description": "Inbox filter button label."
+  },
+  "messagesNewLabel": "New message",
+  "@messagesNewLabel": {
+    "description": "Compose button label in the Messages header."
+  },
+  "messagesTabPrimary": "Primary",
+  "@messagesTabPrimary": {
+    "description": "Inbox folder."
+  },
+  "messagesTabRequests": "Requests",
+  "@messagesTabRequests": {
+    "description": "Inbox folder."
+  },
+  "messagesRequestTag": "Request",
+  "@messagesRequestTag": {
+    "description": "Tag beside a request row's name."
+  },
+  "messagesOrderTag": "Order",
+  "@messagesOrderTag": {
+    "description": "Tag beside an order row's name."
+  },
+  "messagesPaymentsTitle": "Keep payments in Apparule",
+  "@messagesPaymentsTitle": {
+    "description": "Requests banner title."
+  },
+  "messagesPaymentsBody": "Pay designers here so your money stays protected.",
+  "@messagesPaymentsBody": {
+    "description": "Requests banner body."
+  },
+  "messagesEmptyTitle": "No messages yet",
+  "@messagesEmptyTitle": {
+    "description": "Inbox empty title."
+  },
+  "messagesEmptyBody": "Message a designer or a friend to start your first conversation.",
+  "@messagesEmptyBody": {
+    "description": "Inbox empty body."
+  },
+  "messagesEmptyAction": "New Message",
+  "@messagesEmptyAction": {
+    "description": "Inbox empty button."
+  },
+  "messagesRequestsEmptyTitle": "No requests",
+  "@messagesRequestsEmptyTitle": {
+    "description": "Requests empty title."
+  },
+  "messagesRequestsEmptyBody": "Messages from people you do not follow will show up here.",
+  "@messagesRequestsEmptyBody": {
+    "description": "Requests empty body."
+  },
+  "messagesErrorTitle": "Couldn’t load your inbox",
+  "@messagesErrorTitle": {
+    "description": "Inbox error title."
+  },
+  "messagesErrorBody": "Check your connection and try again.",
+  "@messagesErrorBody": {
+    "description": "Inbox error body."
+  },
+  "messagesErrorAction": "Try Again",
+  "@messagesErrorAction": {
+    "description": "Inbox error button."
+  },
+  "messagesNoMatchTitle": "No conversations match",
+  "@messagesNoMatchTitle": {
+    "description": "Inbox search with no results."
+  },
+  "messagesNoMatchBody": "Check the spelling or try another name.",
+  "@messagesNoMatchBody": {
+    "description": "Inbox search with no results."
+  },
+  "chatBackLabel": "Back",
+  "@chatBackLabel": {
+    "description": "Chat header back button."
+  },
+  "chatMoreLabel": "More options",
+  "@chatMoreLabel": {
+    "description": "Chat header more button."
+  },
+  "chatStatusActive": "Active now",
+  "@chatStatusActive": {
+    "description": "Chat header status of a direct chat."
+  },
+  "chatStatusRequest": "Message request",
+  "@chatStatusRequest": {
+    "description": "Chat header status of an incoming request."
+  },
+  "chatStatusRequestSent": "Request sent",
+  "@chatStatusRequestSent": {
+    "description": "Chat header status of a request you sent."
+  },
+  "chatToday": "Today",
+  "@chatToday": {
+    "description": "Date divider."
+  },
+  "chatYesterday": "Yesterday",
+  "@chatYesterday": {
+    "description": "Date divider."
+  },
+  "chatComposerHint": "Message",
+  "@chatComposerHint": {
+    "description": "Composer hint."
+  },
+  "chatComposerRemoved": "You’re no longer in this group",
+  "@chatComposerRemoved": {
+    "description": "Composer hint after removal from a group."
+  },
+  "chatComposerBlocked": "You can’t message this account",
+  "@chatComposerBlocked": {
+    "description": "Composer hint when messaging is not allowed."
+  },
+  "chatLoadFailedTitle": "Couldn’t load new messages",
+  "@chatLoadFailedTitle": {
+    "description": "Chat banner title."
+  },
+  "chatLoadFailedBody": "Showing the messages we saved.",
+  "@chatLoadFailedBody": {
+    "description": "Chat banner body."
+  },
+  "chatLoadErrorTitle": "Couldn’t load this chat",
+  "@chatLoadErrorTitle": {
+    "description": "Chat error title when nothing is saved."
+  },
+  "chatLoadErrorBody": "Check your connection and try again.",
+  "@chatLoadErrorBody": {
+    "description": "Chat error body."
+  },
+  "chatIntroAction": "View Profile",
+  "@chatIntroAction": {
+    "description": "Chat intro button."
+  },
+  "chatIntroTitle": "Say hello",
+  "@chatIntroTitle": {
+    "description": "Chat intro title."
+  },
+  "chatIntroBody": "Send a message to start the conversation.",
+  "@chatIntroBody": {
+    "description": "Chat intro body."
+  },
+  "chatRequestNote": "You do not follow each other",
+  "@chatRequestNote": {
+    "description": "Request banner subtitle."
+  },
+  "chatRequestHeld": "Links and images are held until you accept. Keep payments in Apparule.",
+  "@chatRequestHeld": {
+    "description": "Request banner notice."
+  },
+  "chatRequestDecline": "Declining mutes this person for 30 days.",
+  "@chatRequestDecline": {
+    "description": "Request banner note."
+  },
+  "chatRequestAccept": "Accept",
+  "@chatRequestAccept": {
+    "description": "Request banner button."
+  },
+  "chatRequestDeclineAction": "Decline",
+  "@chatRequestDeclineAction": {
+    "description": "Request banner button."
+  },
+  "chatRequestWaiting": "Waiting for them to accept",
+  "@chatRequestWaiting": {
+    "description": "Request sent system line."
+  },
+  "chatViewLook": "View Look",
+  "@chatViewLook": {
+    "description": "Shared look card button."
+  },
+  "chatViewOrder": "View Order",
+  "@chatViewOrder": {
+    "description": "Order card button."
+  },
+  "chatDelivered": "Sent",
+  "@chatDelivered": {
+    "description": "Delivery label."
+  },
+  "chatSending": "Sending…",
+  "@chatSending": {
+    "description": "Delivery label."
+  },
+  "chatRead": "Seen",
+  "@chatRead": {
+    "description": "Delivery label."
+  },
+  "chatNotSent": "Not sent. Tap to retry",
+  "@chatNotSent": {
+    "description": "Delivery label of a failed message."
+  },
+  "chatActionsTitle": "Message",
+  "@chatActionsTitle": {
+    "description": "Message actions sheet title."
+  },
+  "chatActionReply": "Reply",
+  "@chatActionReply": {
+    "description": "Message action."
+  },
+  "chatActionCopy": "Copy",
+  "@chatActionCopy": {
+    "description": "Message action."
+  },
+  "chatActionReport": "Report",
+  "@chatActionReport": {
+    "description": "Message action."
+  },
+  "chatActionDelete": "Delete for Everyone",
+  "@chatActionDelete": {
+    "description": "Message action."
+  },
+  "chatCopied": "Copied",
+  "@chatCopied": {
+    "description": "Copy confirmation."
+  },
+  "newMessageTitle": "New Message",
+  "@newMessageTitle": {
+    "description": "New Message header title."
+  },
+  "newMessageChat": "Chat",
+  "@newMessageChat": {
+    "description": "New Message header action."
+  },
+  "newMessageTo": "To",
+  "@newMessageTo": {
+    "description": "Recipients row label."
+  },
+  "newMessageSearchHint": "Search people",
+  "@newMessageSearchHint": {
+    "description": "People search hint."
+  },
+  "newMessageGroup": "Create a Group",
+  "@newMessageGroup": {
+    "description": "Menu row."
+  },
+  "newMessageFollowing": "People You Follow",
+  "@newMessageFollowing": {
+    "description": "Section header."
+  },
+  "newMessageSearchResults": "Results",
+  "@newMessageSearchResults": {
+    "description": "Section header while searching."
+  },
+  "newMessageEmptyTitle": "No accounts match",
+  "@newMessageEmptyTitle": {
+    "description": "New Message empty title."
+  },
+  "newMessageEmptyBody": "Check the spelling or try another name.",
+  "@newMessageEmptyBody": {
+    "description": "New Message empty body."
+  },
+  "newMessageErrorTitle": "Couldn’t load results",
+  "@newMessageErrorTitle": {
+    "description": "New Message error title."
+  },
+  "newMessageErrorBody": "Check your connection and try again.",
+  "@newMessageErrorBody": {
+    "description": "New Message error body."
+  },
+  "newMessageErrorAction": "Try Again",
+  "@newMessageErrorAction": {
+    "description": "New Message error button."
+  },
+  "newMessageRemove": "Remove",
+  "@newMessageRemove": {
+    "description": "Recipient chip remove label."
+  },
+  "newMessageDesigner": "Designer · {city}",
+  "@newMessageDesigner": {
+    "description": "Person row line for a designer.",
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "newMessagePerson": "@{username} · {city}",
+  "@newMessagePerson": {
+    "description": "Person row line.",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "chatStatusMembers": "{count} members",
+  "@chatStatusMembers": {
+    "description": "Group chat header status.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatIntroHandle": "@{username} · {city}",
+  "@chatIntroHandle": {
+    "description": "Chat intro handle line.",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "chatGroupFirst": "{name}: {text}",
+  "@chatGroupFirst": {
+    "description": "Group preview.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "chatDeletedMessage": "This message was deleted",
+  "@chatDeletedMessage": {
+    "description": "Text of a deleted message bubble."
+  },
+  "chatMuteAction": "Delete Conversation",
+  "@chatMuteAction": {
+    "description": "Chat more menu: delete the conversation."
+  },
+  "chatPhotosLater": "Photos in chats are coming in a later update.",
+  "@chatPhotosLater": {
+    "description": "Shown when the composer camera is tapped; image messages are not built yet."
   }
 }

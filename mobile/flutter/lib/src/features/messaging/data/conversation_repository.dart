@@ -22,6 +22,13 @@ abstract class ConversationRepository {
 
   Future<void> delete(String conversationId);
 
+  /// Leaves [emoji] as the viewer's reaction on a message (the same emoji
+  /// again removes it).
+  Future<void> react(String conversationId, String messageId, String emoji);
+
+  /// Deletes a message the viewer sent, for everyone: it stays as Deleted.
+  Future<void> deleteMessage(String conversationId, String messageId);
+
   /// Accepting moves a request to Primary.
   Future<void> accept(String conversationId);
 
@@ -30,6 +37,10 @@ abstract class ConversationRepository {
 
   /// Starts (or reopens) a conversation with [usernames].
   Future<ConversationSummary> create(List<String> usernames);
+
+  /// The people the viewer can start a conversation with, matching [query]
+  /// on name or username (all of them when empty).
+  Future<List<MessagePerson>> people(String query);
 
   /// Unread rows in Primary; the Messages tab shows a dot when above zero.
   Future<int> unreadCount();

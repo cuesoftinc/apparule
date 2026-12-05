@@ -21,12 +21,20 @@ class ConversationSummary {
     required this.avatarAssets,
     this.unread = false,
     this.orderId,
+    this.lastAuthor,
+    this.orderLine,
   });
 
   final String id;
   final ConversationKind kind;
   final String title;
   final String lastLine;
+
+  /// First name of the last sender, set on a group row (`Chidi: …`).
+  final String? lastAuthor;
+
+  /// The preview of an order row, `In progress · ₦45,000`.
+  final String? orderLine;
   final DateTime lastAt;
 
   /// One avatar (direct), two (group) or the order's look (order).
@@ -50,6 +58,7 @@ class Message {
     this.refId,
     this.state = MessageState.sent,
     this.mine = false,
+    this.reaction,
   });
 
   final String id;
@@ -63,15 +72,26 @@ class Message {
   final MessageState state;
   final bool mine;
 
-  Message copyWith({MessageState? state}) => Message(
+  /// The quick reaction the viewer left on it.
+  final String? reaction;
+
+  Message copyWith({
+    MessageState? state,
+    MessageKind? kind,
+    String? reaction,
+    bool clearReaction = false,
+  }) => Message(
     id: id,
     author: author,
-    kind: kind,
+    kind: kind ?? this.kind,
     at: at,
-    text: text,
-    refId: refId,
+    text: kind == MessageKind.deleted ? null : text,
+    refId: kind == MessageKind.deleted ? null : refId,
     state: state ?? this.state,
     mine: mine,
+    reaction: clearReaction || kind == MessageKind.deleted
+        ? null
+        : reaction ?? this.reaction,
   );
 }
 
@@ -82,11 +102,48 @@ class ConversationThread {
     required this.summary,
     required this.members,
     required this.messages,
+    this.canSend = true,
+    this.requestSent = false,
+    this.memberAvatars = const <String, String>{},
+    this.memberNames = const <String, String>{},
+    this.memberCities = const <String, String>{},
   });
 
   final ConversationSummary summary;
 
+  /// The viewer started this conversation with someone who has not accepted
+  /// yet (Figma Chat Request Sent).
+  final bool requestSent;
+
+  /// Avatar asset and display name by username, for every member and the
+  /// viewer.
+  final Map<String, String> memberAvatars;
+  final Map<String, String> memberNames;
+  final Map<String, String> memberCities;
+
+  /// False once the viewer was removed from a group or cannot message the
+  /// account; the composer is drawn disabled.
+  final bool canSend;
+
   /// Usernames besides the viewer.
   final List<String> members;
   final List<Message> messages;
+}
+
+/// One person the New Message screen offers.
+@immutable
+class MessagePerson {
+  const MessagePerson({
+    required this.username,
+    required this.displayName,
+    required this.city,
+    required this.avatarAsset,
+    this.isDesigner = false,
+  });
+
+  final String username;
+  final String displayName;
+  final String city;
+  final String avatarAsset;
+  final bool isDesigner;
 }

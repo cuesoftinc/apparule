@@ -23,6 +23,7 @@ class ConversationRow extends StatelessWidget {
     this.secondImage,
     this.unread = false,
     this.orderTag = 'Order',
+    this.requestTag = 'Request',
     this.onLongPress,
     super.key,
   });
@@ -37,6 +38,7 @@ class ConversationRow extends StatelessWidget {
   final ImageProvider<Object>? secondImage;
   final bool unread;
   final String orderTag;
+  final String requestTag;
   final VoidCallback? onPressed;
   final VoidCallback? onLongPress;
 
@@ -77,10 +79,13 @@ class ConversationRow extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (kind == ConversationKind.order) ...<Widget>[
+                        if (kind == ConversationKind.order ||
+                            kind == ConversationKind.request) ...<Widget>[
                           const SizedBox(width: AppSpaceTokens.s6),
                           Text(
-                            orderTag,
+                            kind == ConversationKind.order
+                                ? orderTag
+                                : requestTag,
                             style: type.caption.copyWith(
                               color: colors.textSecondary,
                             ),
