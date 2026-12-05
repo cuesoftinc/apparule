@@ -304,15 +304,18 @@ void main() {
     );
 
     expect(find.byType(EmptyState), findsOneWidget);
+    expect(find.text('No measurements yet'), findsOneWidget);
     expect(
-      find.text('No measurements yet — take your first scan'),
+      find.text(
+        'Take your first scan and your measurements will show up here.',
+      ),
       findsOneWidget,
     );
     // Canvas 212:5925: the capture options live behind the CTA, not
     // above the empty state.
     expect(find.byType(CaptureOptionCard), findsNothing);
 
-    await tester.tap(find.text('Take measurement'));
+    await tester.tap(find.text('Take Measurements'));
     await tester.pumpAndSettle();
     expect(find.byType(CaptureOptionCard), findsNWidgets(2));
 
