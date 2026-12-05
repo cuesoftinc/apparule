@@ -311,6 +311,7 @@ class CameraChrome extends StatelessWidget {
               ),
               const SizedBox(height: 18),
               SizedBox(
+                width: double.infinity,
                 height: 72,
                 child: Stack(
                   alignment: Alignment.center,
