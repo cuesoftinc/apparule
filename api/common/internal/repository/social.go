@@ -504,8 +504,15 @@ func SearchDesigners(ctx context.Context, tx pgx.Tx, viewerID, q string, offset,
 
 // PublicAccount is a non-designer's public face (pages.md B6).
 func PublicAccount(ctx context.Context, tx pgx.Tx, username string) (id string, acc model.ProfileAccount, err error) {
-	err = tx.QueryRow(ctx, `SELECT id, username, display_name, avatar_url FROM account
-		WHERE lower(username) = lower($1) AND suspended_at IS NULL`, username).Scan(&id, &acc.Username, &acc.DisplayName, &acc.AvatarURL)
+	var location []byte
+	err = tx.QueryRow(ctx, `SELECT a.id, a.username, a.display_name, a.avatar_url, a.bio, a.profile_location,
+			(SELECT count(*) FROM follow f WHERE f.follower_id = a.id)
+		FROM account a WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL`, username).
+		Scan(&id, &acc.Username, &acc.DisplayName, &acc.AvatarURL, &acc.Bio, &location, &acc.FollowingCount)
+	if len(location) > 0 {
+		acc.Location = &model.Location{}
+		_ = json.Unmarshal(location, acc.Location)
+	}
 	return id, acc, translate(err)
 }
 

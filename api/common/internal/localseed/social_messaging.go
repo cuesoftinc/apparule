@@ -11,23 +11,10 @@ import (
 )
 
 // The Inbox sample world (C47, D71): the same people and threads the app's
-// sample data names (docs of the social build plan, section 3), so a phone
-// signed in to the local stack shows what the fakes showed. Order threads come
-// from the walker's orders; everything here is conversations: two friends, a
-// shared look, two groups and two requests.
-
-type chatPerson struct{ Username, Display string }
-
-// chatCast is the shoppers and friends who are not in the C47 cast.
-var chatCast = []chatPerson{
-	{"nneka.obi", "Nneka Obi"},
-	{"chidi.okafor", "Chidi Okafor"},
-	{"femi.alade", "Femi Alade"},
-	{"tolu.adeyemi", "Tolu Adeyemi"},
-	{"emeka.eze", "Emeka Eze"},
-	{"tunde.bello", "Tunde Bello"},
-	{"dayo.akin", "Dayo Akin"},
-}
+// sample data names (docs of the social build plan, section 3), played by the
+// C47 shoppers, so a phone signed in to the local stack shows what the fakes
+// showed. Order threads come from the walker's orders; everything here is
+// conversations: two friends, a shared look, two groups and two requests.
 
 const walkerSender = "@walker"
 
@@ -51,61 +38,52 @@ type seedChat struct {
 }
 
 var seedChats = []seedChat{
-	{Key: "nneka", Members: []string{"nneka.obi"}, State: "active", ReadUntil: 3, Lines: []chatLine{
-		{From: "nneka.obi", Text: "Did you see the new ivory mermaid gown?", AgeHours: 30},
+	{Key: "obi", Members: []string{"obi.nnamdi"}, State: "active", ReadUntil: 3, Lines: []chatLine{
+		{From: "obi.nnamdi", Text: "Did you see the new ivory mermaid gown?", AgeHours: 30},
 		{From: walkerSender, Text: "Yes! The lace on the bodice is unreal", AgeHours: 29.5},
-		{From: "nneka.obi", Text: "Booking my fitting for Saturday, come with me?", AgeHours: 29},
+		{From: "obi.nnamdi", Text: "Booking my fitting for Saturday, come with me?", AgeHours: 29},
 		{From: walkerSender, Text: "Saturday works, I'll send the studio address", AgeHours: 28.5},
-		{From: "nneka.obi", Text: "Perfect, I'll bring the aso-oke swatches too", AgeHours: 3},
-		{From: "nneka.obi", Text: "Also, lunch after?", AgeHours: 2.9},
+		{From: "obi.nnamdi", Text: "Perfect, I'll bring the aso-oke swatches too", AgeHours: 3},
+		{From: "obi.nnamdi", Text: "Also, lunch after?", AgeHours: 2.9},
 	}},
-	{Key: "atelier-fans", Group: true, Title: "Atelier Fans", Owner: "maisonadaora", Members: []string{"chidi.okafor", "nneka.obi", "femi.alade"}, State: "active", ReadUntil: 4, Lines: []chatLine{
+	{Key: "atelier-fans", Group: true, Title: "Atelier Fans", Owner: "maisonadaora", Members: []string{"chinedu.ok", "obi.nnamdi", "lerato.dlm"}, State: "active", ReadUntil: 4, Lines: []chatLine{
 		{From: "maisonadaora", Text: "Maison Adaora created the group", AgeHours: 90, System: true},
 		{From: "maisonadaora", Text: "Welcome to Atelier Fans. The autumn pieces drop on Friday", AgeHours: 89},
 		{From: walkerSender, Text: "Excited for this one", AgeHours: 68},
-		{From: "chidi.okafor", Text: "Can we preorder the kente shirt?", AgeHours: 70.5},
+		{From: "chinedu.ok", Text: "Can we preorder the kente shirt?", AgeHours: 70.5},
 		{From: "maisonadaora", Text: "Yes, preorders open Friday at 10am Lagos time", AgeHours: 69},
-		{From: "femi.alade", Text: "Counting down the hours", AgeHours: 20},
-		{From: "chidi.okafor", Text: "I'm taking the green colourway", AgeHours: 19},
+		{From: "lerato.dlm", Text: "Counting down the hours", AgeHours: 20},
+		{From: "chinedu.ok", Text: "I'm taking the green colourway", AgeHours: 19},
 	}},
-	{Key: "tunde", Members: []string{"tunde.bello"}, State: "active", ReadUntil: 2, Lines: []chatLine{
-		{From: "tunde.bello", Share: "kwabena-kente-shirt", AgeHours: 50},
+	{Key: "marcus", Members: []string{"marcus.bellamy"}, State: "active", ReadUntil: 2, Lines: []chatLine{
+		{From: "marcus.bellamy", Share: "kwabena-kente-shirt", AgeHours: 50},
 		{From: walkerSender, Text: "Love it, the collar is exactly my taste", AgeHours: 49},
-		{From: "tunde.bello", Text: "Want me to ask them for a quote?", AgeHours: 48},
+		{From: "marcus.bellamy", Text: "Want me to ask them for a quote?", AgeHours: 48},
 	}},
-	{Key: "lfw-crew", Group: true, Title: "Lagos Fashion Week Crew", Owner: "nneka.obi", Members: []string{"tolu.adeyemi", "emeka.eze"}, State: "active", ReadUntil: 5, Lines: []chatLine{
-		{From: "nneka.obi", Text: "Nneka Obi created the group", AgeHours: 120, System: true},
-		{From: "nneka.obi", Text: "The runway call sheet is in: arrival 4pm on Friday", AgeHours: 118},
-		{From: "tolu.adeyemi", Text: "I'll handle the guest list at the door", AgeHours: 100},
-		{From: "emeka.eze", Text: "Collecting the garment bags on Thursday", AgeHours: 99},
+	{Key: "lfw-crew", Group: true, Title: "Lagos Fashion Week Crew", Owner: "obi.nnamdi", Members: []string{"akosua.b", "brian.otieno"}, State: "active", ReadUntil: 5, Lines: []chatLine{
+		{From: "obi.nnamdi", Text: "Obiageli Nnamdi created the group", AgeHours: 120, System: true},
+		{From: "obi.nnamdi", Text: "The runway call sheet is in: arrival 4pm on Friday", AgeHours: 118},
+		{From: "akosua.b", Text: "I'll handle the guest list at the door", AgeHours: 100},
+		{From: "brian.otieno", Text: "Collecting the garment bags on Thursday", AgeHours: 99},
 		{From: walkerSender, Text: "I'll bring steamers and pins", AgeHours: 98},
-		{From: "nneka.obi", Text: "Brilliant, thank you all", AgeHours: 5},
+		{From: "obi.nnamdi", Text: "Brilliant, thank you all", AgeHours: 5},
 	}},
-	{Key: "request-tolu", Members: []string{"tolu.adeyemi"}, State: "requested", ReadUntil: -1, Lines: []chatLine{
-		{From: "tolu.adeyemi", Text: "Hi, I loved your styling post. Are you open to a collaboration?", AgeHours: 6},
+	{Key: "request-akosua", Members: []string{"akosua.b"}, State: "requested", ReadUntil: -1, Lines: []chatLine{
+		{From: "akosua.b", Text: "Hi, I loved your styling post. Are you open to a collaboration?", AgeHours: 6},
 	}},
-	{Key: "request-dayo", Members: []string{"dayo.akin"}, State: "requested", ReadUntil: -1, Lines: []chatLine{
-		{From: "dayo.akin", Text: "Hello, I make beaded clutches. May I send you a catalogue?", AgeHours: 14},
+	{Key: "request-tobenna", Members: []string{"tobenna.ugwu"}, State: "requested", ReadUntil: -1, Lines: []chatLine{
+		{From: "tobenna.ugwu", Text: "Hello, I make beaded clutches. May I send you a catalogue?", AgeHours: 14},
 	}},
 }
 
-// chatsReady creates the friends and marks the synthetic accounts adult, once
-// per run: the age rules of D72 treat an account with no age band as a minor,
-// and a local phone walk needs to start conversations and groups.
+// chatsReady marks the synthetic accounts adult, once per run: the age rules
+// of D72 treat an account with no age band as a minor, and a local phone walk
+// needs to start conversations and groups.
 func (r *run) chatsReady(tx pgx.Tx, walkers []walkerAccount) error {
-	if r.chatPeople != nil {
+	if r.chatsAdult {
 		return nil
 	}
-	r.chatPeople = map[string]string{}
-	for _, p := range chatCast {
-		before := r.res.Created.Accounts
-		if err := r.ensureAccount(tx, p.Username, p.Display, email(p.Username), loc{"Lagos", "Lagos", "NG"}, nil); err != nil {
-			return err
-		}
-		r.res.Created.ChatPeople += r.res.Created.Accounts - before
-		r.res.Created.Accounts = before
-		r.chatPeople[p.Username] = r.account[p.Username]
-	}
+	r.chatsAdult = true
 	ids := make([]string, 0, len(walkers))
 	for _, w := range walkers {
 		ids = append(ids, w.id)
@@ -245,12 +223,7 @@ func (r *run) chatNote(tx pgx.Tx, w walkerAccount, c seedChat, conv string) erro
 	}
 	from := c.Lines[len(c.Lines)-1].From
 	name := ""
-	for _, p := range chatCast {
-		if p.Username == from {
-			name = p.Display
-		}
-	}
-	if a := r.acc[from]; name == "" && a != nil {
+	if a := r.acc[from]; a != nil {
 		name = a.DisplayName
 	}
 	if name == "" {

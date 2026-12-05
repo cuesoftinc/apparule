@@ -73,6 +73,12 @@ func (r *run) retire(tx pgx.Tx) (Retired, []string, error) {
 			return out, nil, fmt.Errorf("retire orders: %w", err)
 		}
 	}
+	// A message keeps no sender once its account goes, so the conversations
+	// the retired accounts were in go first and the seed writes them again.
+	if _, err := tx.Exec(r.ctx, `DELETE FROM conversation WHERE id IN
+		(SELECT conversation_id FROM conversation_member WHERE account_id::text = ANY($1))`, accounts); err != nil {
+		return out, nil, fmt.Errorf("retire conversations: %w", err)
+	}
 	// Accounts take their profile, posts, likes, comments, saves, follows,
 	// notifications, customer and measurements with them; the workspace does not.
 	tag, err := tx.Exec(r.ctx, `DELETE FROM account WHERE id::text = ANY($1)`, accounts)

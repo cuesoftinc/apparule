@@ -204,13 +204,13 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	var hasApple bool
 	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, a.display_name, a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
-			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band
+			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, a.bio
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE a.id = $1`, accountID).
 		Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand)
+			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -253,6 +253,7 @@ func RecordConsent(ctx context.Context, tx pgx.Tx, accountID, document, version 
 type AccountPatch struct {
 	Username            *string
 	DisplayName         *string
+	Bio                 *string
 	ProfileLocation     **model.Location
 	NotificationPrefs   *model.NotificationPrefs
 	MeasurementTemplate *string
@@ -266,6 +267,11 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 	}
 	if p.DisplayName != nil {
 		if _, err := tx.Exec(ctx, `UPDATE account SET display_name = $2 WHERE id = $1`, accountID, *p.DisplayName); err != nil {
+			return err
+		}
+	}
+	if p.Bio != nil {
+		if _, err := tx.Exec(ctx, `UPDATE account SET bio = $2 WHERE id = $1`, accountID, *p.Bio); err != nil {
 			return err
 		}
 	}

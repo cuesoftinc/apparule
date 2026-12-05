@@ -44,7 +44,6 @@ type Counts struct {
 	Messages      int `json:"thread_messages"`
 	Conversations int `json:"conversations"`
 	ChatMessages  int `json:"chat_messages"`
-	ChatPeople    int `json:"chat_people"`
 	Notifications int `json:"notifications"`
 	Sessions      int `json:"vault_sessions"`
 	Measurements  int `json:"measurements"`
@@ -109,8 +108,8 @@ type run struct {
 	avatar  map[string]*string
 	// walkerPhotos are the photographs of the walker's own stories (social.go).
 	walkerPhotos []photo
-	// chatPeople are the friends the Inbox sample adds, by username.
-	chatPeople map[string]string
+	// chatsAdult is set once the walkers' age bands are written.
+	chatsAdult bool
 	chatIDs    []string
 }
 
@@ -298,6 +297,9 @@ func (r *run) loadPhotos() error {
 			r.o.Logf("no avatar photograph for %s: it keeps its initials", a.Username)
 		}
 	}
+	if ph, ok := r.photos[avatarFile(walker.FaceOf)]; ok {
+		r.photos[avatarFile(walker.Username)] = ph
+	}
 	if len(r.res.PostsSkipped) > 0 {
 		r.o.Logf("%d posts have no photograph and are skipped: %s", len(r.res.PostsSkipped), strings.Join(r.res.PostsSkipped, ", "))
 	}
@@ -331,12 +333,16 @@ func (r *run) putObjects(store storage.Store) error {
 		}
 	}
 	served, probed := false, false
+	names := []string{walker.Username}
 	for _, a := range r.spec.Accounts {
-		ph, ok := r.photos[avatarFile(a.Username)]
+		names = append(names, a.Username)
+	}
+	for _, username := range names {
+		ph, ok := r.photos[avatarFile(username)]
 		if !ok {
 			continue
 		}
-		key := r.avatarKey(a.Username)
+		key := r.avatarKey(username)
 		if err := store.Put(r.ctx, key, ph.data, "image/jpeg"); err != nil {
 			return fmt.Errorf("store %s: %w", key, err)
 		}
@@ -344,14 +350,14 @@ func (r *run) putObjects(store storage.Store) error {
 		if !probed {
 			probed, served = true, r.o.Reachable(url)
 			if !served {
-				r.o.Logf("avatar %s is not publicly readable at %s: leaving avatars unset (apply deploy/docker/seaweedfs/s3.json: docker compose up -d seaweedfs, then rerun)", a.Username, url)
+				r.o.Logf("avatar %s is not publicly readable at %s: leaving avatars unset (apply deploy/docker/seaweedfs/s3.json: docker compose up -d seaweedfs, then rerun)", username, url)
 			}
 		}
 		if !served {
 			r.res.AvatarsSkipped++
 			continue
 		}
-		r.avatar[a.Username] = &url
+		r.avatar[username] = &url
 	}
 	note := "Synthetic test data seeded by `make seed-local`. Photographs are generated, of fictional people; see dev/seed.\n"
 	return store.Put(r.ctx, r.prefix+"/media/seed/README.txt", []byte(note), "text/plain")
@@ -361,7 +367,7 @@ func (r *run) putObjects(store storage.Store) error {
 
 func email(username string) string { return username + "@" + EmailDomain }
 
-func (r *run) ensureAccount(tx pgx.Tx, username, display, mail string, l loc, avatar *string) error {
+func (r *run) ensureAccount(tx pgx.Tx, username, display, bio, mail string, l loc, avatar *string) error {
 	id, err := repository.FindAccountByEmail(r.ctx, tx, mail)
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
@@ -377,7 +383,7 @@ func (r *run) ensureAccount(tx pgx.Tx, username, display, mail string, l loc, av
 	if err := repository.UpdateAccount(r.ctx, tx, id, repository.AccountPatch{DisplayName: &display, ProfileLocation: &where}); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(r.ctx, `UPDATE account SET avatar_url = $2 WHERE id = $1`, id, avatar); err != nil {
+	if _, err := tx.Exec(r.ctx, `UPDATE account SET avatar_url = $2, bio = $3 WHERE id = $1`, id, avatar, bio); err != nil {
 		return err
 	}
 	r.account[username] = id
@@ -385,12 +391,13 @@ func (r *run) ensureAccount(tx pgx.Tx, username, display, mail string, l loc, av
 }
 
 func (r *run) cast(tx pgx.Tx) error {
-	if err := r.ensureAccount(tx, walker.Username, walker.Display, WalkerEmail, walker.Loc, nil); err != nil {
+	face := r.acc[walker.FaceOf]
+	if err := r.ensureAccount(tx, walker.Username, walker.Display, face.Bio, WalkerEmail, walker.Loc, r.avatar[walker.Username]); err != nil {
 		return err
 	}
 	for _, a := range r.spec.Accounts {
 		l := loc{a.Location.City, a.Location.State, a.Location.Country}
-		if err := r.ensureAccount(tx, a.Username, a.DisplayName, a.Email, l, r.avatar[a.Username]); err != nil {
+		if err := r.ensureAccount(tx, a.Username, a.DisplayName, a.Bio, a.Email, l, r.avatar[a.Username]); err != nil {
 			return err
 		}
 		if a.Kind == "designer" {
@@ -399,7 +406,15 @@ func (r *run) cast(tx pgx.Tx) error {
 			}
 		}
 	}
-	return nil
+	// The other test accounts a walk made have no persona either: they wear the walker's face.
+	names := make([]string, 0, len(r.spec.Accounts))
+	for _, a := range r.spec.Accounts {
+		names = append(names, a.Username)
+	}
+	_, err := tx.Exec(r.ctx, `UPDATE account SET avatar_url = $2, bio = $3
+		WHERE email LIKE '%@' || $1 AND avatar_url IS NULL AND id::text <> $4 AND NOT username = ANY($5)`,
+		EmailDomain, r.avatar[walker.Username], face.Bio, r.account[walker.Username], names)
+	return err
 }
 
 func (r *run) designer(tx pgx.Tx, a SpecAccount) error {
