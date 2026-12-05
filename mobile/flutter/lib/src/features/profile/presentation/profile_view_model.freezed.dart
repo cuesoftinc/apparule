@@ -15,14 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$OwnProfileState {
 
- Profile get profile; int get followersCount; int get followingCount; int get postsCount; bool get designerEnabled;/// MI-11 ladder value (`fresh`/`aging`/`stale`), or null with an
-/// empty vault — the ring is the C7 entry affordance either way.
- String? get vaultFreshness;/// Days since the newest vault session — the MI-11 tooltip's
-/// "Measured N days ago — retake?" value (null with an empty vault).
- int? get vaultMeasuredDaysAgo;/// First grid tab: the designer side's published posts; a regular
-/// user's liked grid (pages.md C9 "grid of liked/saved").
- List<Post> get gridPosts;/// Second tab: saved looks — viewer-private by construction.
- List<Post> get savedPosts;
+ Profile get profile; int get followersCount; int get followingCount; bool get designerEnabled; List<Post> get looks;
 /// Create a copy of OwnProfileState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -33,16 +26,16 @@ $OwnProfileStateCopyWith<OwnProfileState> get copyWith => _$OwnProfileStateCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OwnProfileState&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.followersCount, followersCount) || other.followersCount == followersCount)&&(identical(other.followingCount, followingCount) || other.followingCount == followingCount)&&(identical(other.postsCount, postsCount) || other.postsCount == postsCount)&&(identical(other.designerEnabled, designerEnabled) || other.designerEnabled == designerEnabled)&&(identical(other.vaultFreshness, vaultFreshness) || other.vaultFreshness == vaultFreshness)&&(identical(other.vaultMeasuredDaysAgo, vaultMeasuredDaysAgo) || other.vaultMeasuredDaysAgo == vaultMeasuredDaysAgo)&&const DeepCollectionEquality().equals(other.gridPosts, gridPosts)&&const DeepCollectionEquality().equals(other.savedPosts, savedPosts));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OwnProfileState&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.followersCount, followersCount) || other.followersCount == followersCount)&&(identical(other.followingCount, followingCount) || other.followingCount == followingCount)&&(identical(other.designerEnabled, designerEnabled) || other.designerEnabled == designerEnabled)&&const DeepCollectionEquality().equals(other.looks, looks));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,profile,followersCount,followingCount,postsCount,designerEnabled,vaultFreshness,vaultMeasuredDaysAgo,const DeepCollectionEquality().hash(gridPosts),const DeepCollectionEquality().hash(savedPosts));
+int get hashCode => Object.hash(runtimeType,profile,followersCount,followingCount,designerEnabled,const DeepCollectionEquality().hash(looks));
 
 @override
 String toString() {
-  return 'OwnProfileState(profile: $profile, followersCount: $followersCount, followingCount: $followingCount, postsCount: $postsCount, designerEnabled: $designerEnabled, vaultFreshness: $vaultFreshness, vaultMeasuredDaysAgo: $vaultMeasuredDaysAgo, gridPosts: $gridPosts, savedPosts: $savedPosts)';
+  return 'OwnProfileState(profile: $profile, followersCount: $followersCount, followingCount: $followingCount, designerEnabled: $designerEnabled, looks: $looks)';
 }
 
 
@@ -53,7 +46,7 @@ abstract mixin class $OwnProfileStateCopyWith<$Res>  {
   factory $OwnProfileStateCopyWith(OwnProfileState value, $Res Function(OwnProfileState) _then) = _$OwnProfileStateCopyWithImpl;
 @useResult
 $Res call({
- Profile profile, int followersCount, int followingCount, int postsCount, bool designerEnabled, String? vaultFreshness, int? vaultMeasuredDaysAgo, List<Post> gridPosts, List<Post> savedPosts
+ Profile profile, int followersCount, int followingCount, bool designerEnabled, List<Post> looks
 });
 
 
@@ -70,17 +63,13 @@ class _$OwnProfileStateCopyWithImpl<$Res>
 
 /// Create a copy of OwnProfileState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? profile = null,Object? followersCount = null,Object? followingCount = null,Object? postsCount = null,Object? designerEnabled = null,Object? vaultFreshness = freezed,Object? vaultMeasuredDaysAgo = freezed,Object? gridPosts = null,Object? savedPosts = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? profile = null,Object? followersCount = null,Object? followingCount = null,Object? designerEnabled = null,Object? looks = null,}) {
   return _then(OwnProfileState(
 profile: null == profile ? _self.profile : profile // ignore: cast_nullable_to_non_nullable
 as Profile,followersCount: null == followersCount ? _self.followersCount : followersCount // ignore: cast_nullable_to_non_nullable
 as int,followingCount: null == followingCount ? _self.followingCount : followingCount // ignore: cast_nullable_to_non_nullable
-as int,postsCount: null == postsCount ? _self.postsCount : postsCount // ignore: cast_nullable_to_non_nullable
 as int,designerEnabled: null == designerEnabled ? _self.designerEnabled : designerEnabled // ignore: cast_nullable_to_non_nullable
-as bool,vaultFreshness: freezed == vaultFreshness ? _self.vaultFreshness : vaultFreshness // ignore: cast_nullable_to_non_nullable
-as String?,vaultMeasuredDaysAgo: freezed == vaultMeasuredDaysAgo ? _self.vaultMeasuredDaysAgo : vaultMeasuredDaysAgo // ignore: cast_nullable_to_non_nullable
-as int?,gridPosts: null == gridPosts ? _self.gridPosts : gridPosts // ignore: cast_nullable_to_non_nullable
-as List<Post>,savedPosts: null == savedPosts ? _self.savedPosts : savedPosts // ignore: cast_nullable_to_non_nullable
+as bool,looks: null == looks ? _self.looks : looks // ignore: cast_nullable_to_non_nullable
 as List<Post>,
   ));
 }
@@ -175,10 +164,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Profile profile,  int followersCount,  int followingCount,  int postsCount,  bool designerEnabled,  String? vaultFreshness,  int? vaultMeasuredDaysAgo,  List<Post> gridPosts,  List<Post> savedPosts)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Profile profile,  int followersCount,  int followingCount,  bool designerEnabled,  List<Post> looks)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _OwnProfileState() when $default != null:
-return $default(_that.profile,_that.followersCount,_that.followingCount,_that.postsCount,_that.designerEnabled,_that.vaultFreshness,_that.vaultMeasuredDaysAgo,_that.gridPosts,_that.savedPosts);case _:
+return $default(_that.profile,_that.followersCount,_that.followingCount,_that.designerEnabled,_that.looks);case _:
   return orElse();
 
 }
@@ -196,10 +185,10 @@ return $default(_that.profile,_that.followersCount,_that.followingCount,_that.po
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Profile profile,  int followersCount,  int followingCount,  int postsCount,  bool designerEnabled,  String? vaultFreshness,  int? vaultMeasuredDaysAgo,  List<Post> gridPosts,  List<Post> savedPosts)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Profile profile,  int followersCount,  int followingCount,  bool designerEnabled,  List<Post> looks)  $default,) {final _that = this;
 switch (_that) {
 case _OwnProfileState():
-return $default(_that.profile,_that.followersCount,_that.followingCount,_that.postsCount,_that.designerEnabled,_that.vaultFreshness,_that.vaultMeasuredDaysAgo,_that.gridPosts,_that.savedPosts);case _:
+return $default(_that.profile,_that.followersCount,_that.followingCount,_that.designerEnabled,_that.looks);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -216,10 +205,10 @@ return $default(_that.profile,_that.followersCount,_that.followingCount,_that.po
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Profile profile,  int followersCount,  int followingCount,  int postsCount,  bool designerEnabled,  String? vaultFreshness,  int? vaultMeasuredDaysAgo,  List<Post> gridPosts,  List<Post> savedPosts)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Profile profile,  int followersCount,  int followingCount,  bool designerEnabled,  List<Post> looks)?  $default,) {final _that = this;
 switch (_that) {
 case _OwnProfileState() when $default != null:
-return $default(_that.profile,_that.followersCount,_that.followingCount,_that.postsCount,_that.designerEnabled,_that.vaultFreshness,_that.vaultMeasuredDaysAgo,_that.gridPosts,_that.savedPosts);case _:
+return $default(_that.profile,_that.followersCount,_that.followingCount,_that.designerEnabled,_that.looks);case _:
   return null;
 
 }
@@ -231,38 +220,18 @@ return $default(_that.profile,_that.followersCount,_that.followingCount,_that.po
 
 
 class _OwnProfileState implements OwnProfileState {
-  const _OwnProfileState({required this.profile, this.followersCount = 0, this.followingCount = 0, this.postsCount = 0, this.designerEnabled = false, this.vaultFreshness, this.vaultMeasuredDaysAgo,  List<Post> gridPosts = const <Post>[],  List<Post> savedPosts = const <Post>[]}): _gridPosts = gridPosts,_savedPosts = savedPosts;
+  const _OwnProfileState({required this.profile, this.followersCount = 0, this.followingCount = 0, this.designerEnabled = false,  List<Post> looks = const <Post>[]}): _looks = looks;
   
 
 @override final  Profile profile;
 @override@JsonKey() final  int followersCount;
 @override@JsonKey() final  int followingCount;
-@override@JsonKey() final  int postsCount;
 @override@JsonKey() final  bool designerEnabled;
-/// MI-11 ladder value (`fresh`/`aging`/`stale`), or null with an
-/// empty vault — the ring is the C7 entry affordance either way.
-@override final  String? vaultFreshness;
-/// Days since the newest vault session — the MI-11 tooltip's
-/// "Measured N days ago — retake?" value (null with an empty vault).
-@override final  int? vaultMeasuredDaysAgo;
-/// First grid tab: the designer side's published posts; a regular
-/// user's liked grid (pages.md C9 "grid of liked/saved").
- final  List<Post> _gridPosts;
-/// First grid tab: the designer side's published posts; a regular
-/// user's liked grid (pages.md C9 "grid of liked/saved").
-@override@JsonKey() List<Post> get gridPosts {
-  if (_gridPosts is EqualUnmodifiableListView) return _gridPosts;
+ final  List<Post> _looks;
+@override@JsonKey() List<Post> get looks {
+  if (_looks is EqualUnmodifiableListView) return _looks;
   // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_gridPosts);
-}
-
-/// Second tab: saved looks — viewer-private by construction.
- final  List<Post> _savedPosts;
-/// Second tab: saved looks — viewer-private by construction.
-@override@JsonKey() List<Post> get savedPosts {
-  if (_savedPosts is EqualUnmodifiableListView) return _savedPosts;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_savedPosts);
+  return EqualUnmodifiableListView(_looks);
 }
 
 
@@ -276,16 +245,16 @@ _$OwnProfileStateCopyWith<_OwnProfileState> get copyWith => __$OwnProfileStateCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OwnProfileState&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.followersCount, followersCount) || other.followersCount == followersCount)&&(identical(other.followingCount, followingCount) || other.followingCount == followingCount)&&(identical(other.postsCount, postsCount) || other.postsCount == postsCount)&&(identical(other.designerEnabled, designerEnabled) || other.designerEnabled == designerEnabled)&&(identical(other.vaultFreshness, vaultFreshness) || other.vaultFreshness == vaultFreshness)&&(identical(other.vaultMeasuredDaysAgo, vaultMeasuredDaysAgo) || other.vaultMeasuredDaysAgo == vaultMeasuredDaysAgo)&&const DeepCollectionEquality().equals(other._gridPosts, _gridPosts)&&const DeepCollectionEquality().equals(other._savedPosts, _savedPosts));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OwnProfileState&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.followersCount, followersCount) || other.followersCount == followersCount)&&(identical(other.followingCount, followingCount) || other.followingCount == followingCount)&&(identical(other.designerEnabled, designerEnabled) || other.designerEnabled == designerEnabled)&&const DeepCollectionEquality().equals(other._looks, _looks));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,profile,followersCount,followingCount,postsCount,designerEnabled,vaultFreshness,vaultMeasuredDaysAgo,const DeepCollectionEquality().hash(_gridPosts),const DeepCollectionEquality().hash(_savedPosts));
+int get hashCode => Object.hash(runtimeType,profile,followersCount,followingCount,designerEnabled,const DeepCollectionEquality().hash(_looks));
 
 @override
 String toString() {
-  return 'OwnProfileState(profile: $profile, followersCount: $followersCount, followingCount: $followingCount, postsCount: $postsCount, designerEnabled: $designerEnabled, vaultFreshness: $vaultFreshness, vaultMeasuredDaysAgo: $vaultMeasuredDaysAgo, gridPosts: $gridPosts, savedPosts: $savedPosts)';
+  return 'OwnProfileState(profile: $profile, followersCount: $followersCount, followingCount: $followingCount, designerEnabled: $designerEnabled, looks: $looks)';
 }
 
 
@@ -296,7 +265,7 @@ abstract mixin class _$OwnProfileStateCopyWith<$Res> implements $OwnProfileState
   factory _$OwnProfileStateCopyWith(_OwnProfileState value, $Res Function(_OwnProfileState) _then) = __$OwnProfileStateCopyWithImpl;
 @override @useResult
 $Res call({
- Profile profile, int followersCount, int followingCount, int postsCount, bool designerEnabled, String? vaultFreshness, int? vaultMeasuredDaysAgo, List<Post> gridPosts, List<Post> savedPosts
+ Profile profile, int followersCount, int followingCount, bool designerEnabled, List<Post> looks
 });
 
 
@@ -313,17 +282,13 @@ class __$OwnProfileStateCopyWithImpl<$Res>
 
 /// Create a copy of OwnProfileState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? profile = null,Object? followersCount = null,Object? followingCount = null,Object? postsCount = null,Object? designerEnabled = null,Object? vaultFreshness = freezed,Object? vaultMeasuredDaysAgo = freezed,Object? gridPosts = null,Object? savedPosts = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? profile = null,Object? followersCount = null,Object? followingCount = null,Object? designerEnabled = null,Object? looks = null,}) {
   return _then(_OwnProfileState(
 profile: null == profile ? _self.profile : profile // ignore: cast_nullable_to_non_nullable
 as Profile,followersCount: null == followersCount ? _self.followersCount : followersCount // ignore: cast_nullable_to_non_nullable
 as int,followingCount: null == followingCount ? _self.followingCount : followingCount // ignore: cast_nullable_to_non_nullable
-as int,postsCount: null == postsCount ? _self.postsCount : postsCount // ignore: cast_nullable_to_non_nullable
 as int,designerEnabled: null == designerEnabled ? _self.designerEnabled : designerEnabled // ignore: cast_nullable_to_non_nullable
-as bool,vaultFreshness: freezed == vaultFreshness ? _self.vaultFreshness : vaultFreshness // ignore: cast_nullable_to_non_nullable
-as String?,vaultMeasuredDaysAgo: freezed == vaultMeasuredDaysAgo ? _self.vaultMeasuredDaysAgo : vaultMeasuredDaysAgo // ignore: cast_nullable_to_non_nullable
-as int?,gridPosts: null == gridPosts ? _self._gridPosts : gridPosts // ignore: cast_nullable_to_non_nullable
-as List<Post>,savedPosts: null == savedPosts ? _self._savedPosts : savedPosts // ignore: cast_nullable_to_non_nullable
+as bool,looks: null == looks ? _self._looks : looks // ignore: cast_nullable_to_non_nullable
 as List<Post>,
   ));
 }

@@ -8,18 +8,18 @@ part of 'public_profile_view_model.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// C9 other — a family over the username; follow morphs route through
-/// `FollowGraphController`, which invalidates this family.
+/// `/profile/{username}`: a family over the username; follow morphs route
+/// through `FollowGraphController`, which invalidates this family.
 
 @ProviderFor(PublicProfileViewModel)
 final publicProfileViewModelProvider = PublicProfileViewModelFamily._();
 
-/// C9 other — a family over the username; follow morphs route through
-/// `FollowGraphController`, which invalidates this family.
+/// `/profile/{username}`: a family over the username; follow morphs route
+/// through `FollowGraphController`, which invalidates this family.
 final class PublicProfileViewModelProvider
     extends $AsyncNotifierProvider<PublicProfileViewModel, PublicProfileState> {
-  /// C9 other — a family over the username; follow morphs route through
-  /// `FollowGraphController`, which invalidates this family.
+  /// `/profile/{username}`: a family over the username; follow morphs route
+  /// through `FollowGraphController`, which invalidates this family.
   PublicProfileViewModelProvider._({
     required PublicProfileViewModelFamily super.from,
     required String super.argument,
@@ -58,10 +58,10 @@ final class PublicProfileViewModelProvider
 }
 
 String _$publicProfileViewModelHash() =>
-    r'ed218bc6bee3a7ace00bcace11e4ca5060b21347';
+    r'90cbb840322303a8e967bdf1592ffdac4e644023';
 
-/// C9 other — a family over the username; follow morphs route through
-/// `FollowGraphController`, which invalidates this family.
+/// `/profile/{username}`: a family over the username; follow morphs route
+/// through `FollowGraphController`, which invalidates this family.
 
 final class PublicProfileViewModelFamily extends $Family
     with
@@ -81,8 +81,8 @@ final class PublicProfileViewModelFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// C9 other — a family over the username; follow morphs route through
-  /// `FollowGraphController`, which invalidates this family.
+  /// `/profile/{username}`: a family over the username; follow morphs route
+  /// through `FollowGraphController`, which invalidates this family.
 
   PublicProfileViewModelProvider call(String username) =>
       PublicProfileViewModelProvider._(argument: username, from: this);
@@ -91,8 +91,8 @@ final class PublicProfileViewModelFamily extends $Family
   String toString() => r'publicProfileViewModelProvider';
 }
 
-/// C9 other — a family over the username; follow morphs route through
-/// `FollowGraphController`, which invalidates this family.
+/// `/profile/{username}`: a family over the username; follow morphs route
+/// through `FollowGraphController`, which invalidates this family.
 
 abstract class _$PublicProfileViewModel
     extends $AsyncNotifier<PublicProfileState> {
