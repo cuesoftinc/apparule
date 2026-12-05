@@ -163,6 +163,9 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 		if err := r.cast(tx); err != nil {
 			return err
 		}
+		if err := r.glueAgeBands(tx); err != nil {
+			return err
+		}
 		if err := r.content(tx); err != nil {
 			return err
 		}
@@ -180,6 +183,9 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 		}
 		walkers, err := r.walkers(tx)
 		if err != nil {
+			return err
+		}
+		if err := r.glueWalkers(tx, walkers); err != nil {
 			return err
 		}
 		for _, w := range walkers {
@@ -211,9 +217,6 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 			return err
 		}
 		if err := r.socialGlue(tx); err != nil {
-			return err
-		}
-		if err := r.glueWalkers(tx, walkers); err != nil {
 			return err
 		}
 		return r.totals(tx)

@@ -82,11 +82,15 @@ func TestReelLifecycleOverHTTP(t *testing.T) {
 			t.Fatalf("%s: %v", path, got)
 		}
 	}
-	// The existing image lists stay image-only.
-	for _, path := range []string{"/api/v1/feed", "/api/v1/explore", "/api/v1/profiles/" + ada.Username + "/posts"} {
+	// Explore and a profile's Looks stay image-only; the feed (glue) carries the Reel as a Reel card.
+	for _, path := range []string{"/api/v1/explore", "/api/v1/profiles/" + ada.Username + "/posts"} {
 		if got := e.call(t, kiki, "GET", path, nil); len(got.items(t)) != 0 {
 			t.Fatalf("%s carries a Reel: %s", path, got.Raw)
 		}
+	}
+	feed := e.call(t, kiki, "GET", "/api/v1/feed", nil).items(t)
+	if len(feed) != 1 || feed[0]["id"] != id || feed[0]["kind"] != "reel" {
+		t.Fatalf("/api/v1/feed: %v", feed)
 	}
 	if got := e.call(t, kiki, "POST", "/api/v1/posts/"+id+"/like", nil); got.Status != 204 {
 		t.Fatalf("like: %d", got.Status)

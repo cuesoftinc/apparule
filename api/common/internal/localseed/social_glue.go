@@ -58,9 +58,6 @@ var glueReports = []struct {
 const glueSystemReportAccount = "yabathreadclub"
 
 func (r *run) socialGlue(tx pgx.Tx) error {
-	if err := r.glueAgeBands(tx); err != nil {
-		return err
-	}
 	for _, b := range glueBlocks {
 		if err := r.glueBlock(tx, b[0], b[1]); err != nil {
 			return err

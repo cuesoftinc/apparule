@@ -98,7 +98,7 @@ func TestRunSeedsConsistentAds(t *testing.T) {
 	if n := count(t, db, `SELECT count(*) FROM ad_charge WHERE (currency IN ('GBP', 'EUR')) <> (provider = 'stripe')`); n != 0 {
 		t.Fatalf("%d charges on the wrong provider", n)
 	}
-	if n := count(t, db, `SELECT count(*) FROM account WHERE email LIKE '%@' || $1 AND age_band IS DISTINCT FROM '18_plus'`, EmailDomain); n != 0 {
+	if n := count(t, db, `SELECT count(*) FROM account WHERE email LIKE '%@' || $1 AND age_band IS DISTINCT FROM '18_plus' AND username <> ALL($2)`, EmailDomain, glueMinors); n != 0 {
 		t.Fatalf("%d seeded accounts are not adults", n)
 	}
 	// The story ad carries its media and a headline; every paid campaign is funded and active at commerce.

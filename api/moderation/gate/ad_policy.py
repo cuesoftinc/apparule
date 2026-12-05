@@ -27,7 +27,11 @@ _GUARANTEE = re.compile(r"\b(guarantee[ds]?|perfect[- ]fit|100\s?%\s?fit|flawles
 _DISCOUNT = re.compile(r"\b(\d{1,3}\s?%\s?off|half[- ]price|buy one get one|bogo|free shipping|clearance|everything must go)\b", re.I)
 # A price figure in the words: only the linked look carries a price, so staff check it matches.
 _PRICE = re.compile(r"[£$€₦¥]\s?\d|\b\d[\d,.]*\s?(naira|dollars|pounds|euros)\b", re.I)
-_PROHIBITED = re.compile(r"\b(weapons?|guns?|firearms?|ammo|tobacco|cigarettes?|vapes?|alcohol|whisk(e)?y|vodka|cannabis|weed|drugs?|casino|betting|gambling|crypto|bitcoin|escort|adult content)\b", re.I)
+_PROHIBITED = re.compile(
+    r"\b(weapons?|guns?|firearms?|ammo|tobacco|cigarettes?|vapes?|alcohol|whisk(e)?y|vodka|cannabis|weed|drugs?"
+    r"|casino|betting|gambling|crypto|bitcoin|escort|adult content)\b",
+    re.I,
+)
 _UNSAFE = re.compile(r"\b(kill yourself|kys|rape|nazi|terroris[mt]|suicide|self[- ]harm|n[i1]gg|f[a@]gg)", re.I)
 _URL = re.compile(r"(https?://|www\.|\b[a-z0-9-]+\.(com|ng|co|io|link|me)\b)", re.I)
 
