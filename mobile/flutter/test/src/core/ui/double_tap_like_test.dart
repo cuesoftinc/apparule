@@ -66,6 +66,11 @@ Future<void> _doubleTap(WidgetTester tester, [Offset at = _tap]) async {
   await tester.pump(const Duration(milliseconds: 50));
 }
 
+Future<void> _finishBurst(WidgetTester tester) async {
+  await tester.pump(HeartBurst.duration);
+  await tester.pump();
+}
+
 final Finder _burst = find.byType(HeartBurst);
 
 void main() {
@@ -113,7 +118,7 @@ void main() {
         expect(heart.dy, closeTo(_tap.dy, 1));
         expect(tester.getSize(_burst), const Size(96, 96));
         expect(media.dy, lessThan(_tap.dy));
-        await tester.pump(HeartBurst.duration);
+        await _finishBurst(tester);
         expect(_burst, findsNothing);
         expect(find.bySemanticsLabel('Unlike'), findsOneWidget);
       });
@@ -131,13 +136,13 @@ void main() {
       size: const Size(430, 1200),
     );
     await _doubleTap(tester);
-    await tester.pump(HeartBurst.duration);
+    await _finishBurst(tester);
     expect(_burst, findsNothing);
     await _doubleTap(tester, const Offset(300, 250));
     expect(likes, 1);
     expect(_burst, findsOneWidget);
     expect(haptics, hasLength(2));
-    await tester.pump(HeartBurst.duration);
+    await _finishBurst(tester);
     expect(_burst, findsNothing);
   });
 
@@ -154,7 +159,7 @@ void main() {
     await _doubleTap(tester);
     expect(likes, 1);
     expect(_burst, findsNWidgets(2));
-    await tester.pump(HeartBurst.duration);
+    await _finishBurst(tester);
   });
 
   testWidgets('a single tap does not like and keeps the media tap', (
