@@ -210,7 +210,7 @@ Likes, saves, comments, shares, requests ("Request this look") and reports are t
 | `POST /moderation/live/{id}/cut` | staff: end a stream now; the reason is internal |
 | `POST /staff/fashion-weeks` · `PATCH /staff/fashion-weeks/{id}` | staff entry from the research (`409 slug_taken`) |
 
-### 2.10 Ads **[Contracted 2026-12-05]**
+### 2.10 Ads **[Built 2026-12-05]**
 
 Flow, states and rules: [flows/ads.md](flows/ads.md). Advertisers are designer profiles (D65). Every amount is `{amount_minor, currency}`.
 

@@ -171,3 +171,18 @@ Each is a dated default (5 Dec 2026), changed by saying so.
 ## 7. Still owner-only
 
 Tax on ad sales (D76), Stripe keys (C37), the paid cloud providers above (C17), the fashion-weeks research rows (D74), and music in Reels (D68).
+
+## 8. Ads: built, and what it settled (5 Dec 2026)
+
+The ads domain is built on `feature/api/social-ads` (migrations `0050` to `0053`; `0053` adds `ad_fx_rate`, `pending_budget_minor`, `ended_reason` and the charge verification throttle). Dated defaults, changed by saying so:
+
+| Gap | Settled as |
+| --- | --- |
+| Frequency caps count when a card is served, not when it is seen | a card that is fetched and never seen still uses one of the day's 3 (feed) or 2 (story) |
+| A viewer with no profile location | matches only a campaign with no region; a region needs the viewer's country, state or city to match |
+| Which creative may run in which placement | any: a promoted post or a story ad in `feed`, `story` or both; the card carries `kind`, `post_id`, `media_url`, `headline`, `cta` and the client draws it |
+| A higher budget on a live campaign | `PATCH` stores `pending_budget_minor`; `POST /ads/campaigns/{id}/pay` charges the difference as a top-up; `budget_minor` rises only when it settles, so nothing unpaid is spent |
+| Rates for currencies beyond the four | derived from the naira price and `ad_fx_rate` (indicative, until the daily rate lands), rounded up to the smallest unit and stored as rate-card rows |
+| The ads counters job | `ads_flush` (every minute) and `ads_schedule` (every 5 minutes); `Services.FlushAdCounters` is the ads half of `counters_flush` for the stories-reels flush to call |
+| The glue seams | `Services.Slot` (the `ads.Slotter`), `Services.PauseAdForSafety(ctx, tx, creativeID, reason)` for `pause_ad`, and `ad_review`, `ad_budget_used`, `ad_ended` added to the visible notification kinds |
+

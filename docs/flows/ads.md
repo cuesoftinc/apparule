@@ -3,9 +3,11 @@
 > Ruling C38, with C37 (money in any currency) and defaults D75 to D80. A
 > designer or brand sets a budget, an audience and dates; the ad is labelled
 > **Sponsored**, capped in frequency, shown in the feed and the story tray, and
-> run from an ads manager. **[Specified 2026-12-04, not built]**: the code has
-> no campaign table, route or screen, and today's commerce routes are NGN-only
-> until L22 lands. Screens: [pages.md](../pages.md) D-5. Tables:
+> run from an ads manager. **[Built 2026-12-05 in `api/common`]**: the tables
+> (migrations 0050 to 0053), the 21 routes, the review, the charge, the spend
+> hand-off and the serving seam exist; commerce's side of `ads.spend_batch`,
+> `ads.refund_requested` and the ad charge is its own build, and Stripe waits
+> for L22 and the owner's keys. Screens: [pages.md](../pages.md) D-5. Tables:
 > [data-model.md](../data-model.md) §7.6. Endpoints: [api.md](../api.md) §2.10.
 > Preconditions: a signed-in designer profile (a brand is a designer profile,
 > D65), 18 and over, with an email on the account for receipts.
