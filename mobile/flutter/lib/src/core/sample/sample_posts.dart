@@ -119,7 +119,7 @@ const List<SamplePost> samplePosts = <SamplePost>[
       'ifeoma-red-gown',
       'ifeoma-crepe-gown',
     ],
-    price: SamplePrice(185000, 'GBP'),
+    price: SamplePrice.gbp(185000),
     likes: 4700,
     commentCount: 86,
     reposts: 142,
@@ -132,10 +132,10 @@ const List<SamplePost> samplePosts = <SamplePost>[
     id: 'post-marchetti-agbada-suit',
     designer: 'sartoria.marchetti',
     caption:
-        "Una collaborazione con un cliente di Lagos: giacca da cerimonia "
-        "ispirata all'agbada, in lana e seta.",
+        'Una collaborazione con un cliente di Lagos: giacca da cerimonia '
+        'ispirata all\u0027agbada, in lana e seta.',
     stills: <String>['marchetti-agbada-suit'],
-    price: SamplePrice(320000, 'EUR'),
+    price: SamplePrice.eur(320000),
     likes: 1800,
     commentCount: 24,
     reposts: 61,
@@ -151,7 +151,7 @@ const List<SamplePost> samplePosts = <SamplePost>[
         'Aso-ebi season in Houston. Swiss lace in dusty teal, twelve cuts for '
         'twelve women, one bride.',
     stills: <String>['kemi-lace-asoebi', 'kemi-bridal-gown'],
-    price: SamplePrice(185000, 'USD'),
+    price: SamplePrice.usd(185000),
     likes: 2300,
     commentCount: 31,
     reposts: 74,
@@ -166,7 +166,7 @@ const List<SamplePost> samplePosts = <SamplePost>[
         'Ivory crepe mermaid with a hand-beaded illusion back, finished for a '
         'Victoria Island ceremony last Saturday.',
     stills: <String>['adaora-ivory-mermaid'],
-    price: SamplePrice(245000000, 'NGN'),
+    price: SamplePrice.ngn(245000000),
     likes: 960,
     commentCount: 12,
     reposts: 18,
@@ -181,7 +181,7 @@ const List<SamplePost> samplePosts = <SamplePost>[
         'Fitted kente dress with a flared hem. Strips woven in gold and deep '
         'red, joined by hand so the pattern lines up at every seam.',
     stills: <String>['kwabena-kente-dress'],
-    price: SamplePrice(280000, 'GHS'),
+    price: SamplePrice.ghs(280000),
     likes: 740,
     commentCount: 9,
     reposts: 11,
@@ -196,7 +196,7 @@ const List<SamplePost> samplePosts = <SamplePost>[
         'Royal blue agbada with hand embroidery across the chest and a '
         'matching fila.',
     stills: <String>['iyabo-agbada-royal'],
-    price: SamplePrice(52000000, 'NGN'),
+    price: SamplePrice.ngn(52000000),
     likes: 410,
     commentCount: 6,
     reposts: 5,
@@ -211,7 +211,7 @@ const List<SamplePost> samplePosts = <SamplePost>[
         'Ankara bomber, reversible. One side is the wild print, the other is '
         'plain black for when you dey rest.',
     stills: <String>['ytc-ankara-bomber', 'ytc-co-ord'],
-    price: SamplePrice(9500000, 'NGN'),
+    price: SamplePrice.ngn(9500000),
     likes: 1200,
     commentCount: 15,
     reposts: 33,
@@ -224,7 +224,7 @@ const List<SamplePost> samplePosts = <SamplePost>[
     designer: 'aisha.garba.atelier',
     caption: 'Black crepe abaya with a bell sleeve and a back button detail.',
     stills: <String>['aisha-abaya-crepe'],
-    price: SamplePrice(9500000, 'NGN'),
+    price: SamplePrice.ngn(9500000),
     likes: 330,
     commentCount: 5,
     reposts: 4,
@@ -239,7 +239,7 @@ const List<SamplePost> samplePosts = <SamplePost>[
         'Silk slip in champagne with a long bias cut, made to pair with a '
         'tailored coat.',
     stills: <String>['ifeoma-silk-slip'],
-    price: SamplePrice(59000, 'GBP'),
+    price: SamplePrice.gbp(59000),
     likes: 2100,
     commentCount: 18,
     reposts: 47,
@@ -254,7 +254,7 @@ const List<SamplePost> samplePosts = <SamplePost>[
         'Smoking grigio perla per uno sposo di Como. Revers a scialle, '
         'pantalone con banda di seta.',
     stills: <String>['marchetti-groom'],
-    price: SamplePrice(290000, 'EUR'),
+    price: SamplePrice.eur(290000),
     likes: 880,
     commentCount: 11,
     reposts: 20,

@@ -7,12 +7,12 @@ void main() {
   group('Avatar', () {
     testWidgets('renders initials when no image is provided', (tester) async {
       await tester.pumpApp(const Avatar(name: 'Aisha Garba Atelier'));
-      expect(find.text('ES'), findsOneWidget);
+      expect(find.text('AG'), findsOneWidget);
     });
 
     testWidgets('username separators drive the initials split', (tester) async {
       await tester.pumpApp(const Avatar(name: 'aisha.garba.atelier'));
-      expect(find.text('ES'), findsOneWidget);
+      expect(find.text('AG'), findsOneWidget);
     });
 
     testWidgets('semantics label is the name', (tester) async {

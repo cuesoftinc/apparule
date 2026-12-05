@@ -14,6 +14,12 @@ class SamplePrice {
   /// Dollars (cents).
   const SamplePrice.usd(this.minor) : currency = 'USD';
 
+  /// Euros (cents).
+  const SamplePrice.eur(this.minor) : currency = 'EUR';
+
+  /// Cedis (pesewas).
+  const SamplePrice.ghs(this.minor) : currency = 'GHS';
+
   final int minor;
   final String currency;
 
@@ -30,13 +36,13 @@ class SamplePrice {
 }
 
 /// Naira per unit of [currency]; dollars when it is not in the table.
-double _rate(String currency) => switch (currency) {
-  'GBP' => 1650,
-  'EUR' => 1400,
-  'GHS' => 90,
-  'KES' => 10,
-  _ => 1300,
-};
+double _rate(String currency) {
+  if (currency == 'GBP') return 1650;
+  if (currency == 'EUR') return 1400;
+  if (currency == 'GHS') return 90;
+  if (currency == 'KES') return 10;
+  return 1300;
+}
 
 String _compactNaira(double naira) {
   final symbol = currencySymbol('NGN');

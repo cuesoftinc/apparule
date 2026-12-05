@@ -110,7 +110,10 @@ void main() {
     expect(find.text('Review Your Request'), findsOneWidget);
     expect(
       find.text(
-        'Ivory crepe mermaid with a hand-beaded illusion back, finished for a Victoria Island ceremony last Saturday. Two fittings, one very happy bride. Books open from February, made to your measurements only. — maisonadaora',
+        'Ivory crepe mermaid with a hand-beaded illusion back, finished for a '
+        'Victoria Island ceremony last Saturday. Two fittings, one very happy '
+        'bride. Books open from February, made to your measurements only. — '
+        'maisonadaora',
       ),
       findsOneWidget,
     );
@@ -207,13 +210,13 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    // post-adaora-ivory-mermaid's base price is ₦45,000 — 40,000 undercuts it.
+    // post-adaora-ivory-mermaid's base price is ₦2,450,000; 40,000 is below.
     await tester.enterText(find.byType(TextField).at(1), '40,000');
     await tester.pumpAndSettle();
     expect(find.textContaining('below the designer'), findsOneWidget);
     expect(buttonEnabled(tester, 'Continue'), isTrue); // soft — not a gate
 
-    await tester.enterText(find.byType(TextField).at(1), '50,000');
+    await tester.enterText(find.byType(TextField).at(1), '3,000,000');
     await tester.pumpAndSettle();
     expect(find.textContaining('below the designer'), findsNothing);
   });

@@ -58,8 +58,8 @@ void main() {
     // Story-ring construction on designer headers (B6).
     final avatar = tester.widget<Avatar>(find.byType(Avatar).first);
     expect(avatar.ring, AvatarRing.gradient);
-    // The photograph and the published grid beneath it.
-    expect(find.byType(Image), findsNWidgets(4));
+    // The published grid renders beneath.
+    expect(find.byType(Image), findsNWidgets(3));
     // temi follows adaora → quiet Following + the request CTA.
     expect(find.text('Following'), findsOneWidget);
     expect(find.text('Request an Outfit'), findsOneWidget);

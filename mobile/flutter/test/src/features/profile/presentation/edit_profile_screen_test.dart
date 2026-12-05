@@ -64,7 +64,11 @@ void main() {
     expect(me!.displayName, 'Temitope A.');
     expect(me.location?.city, 'Lagos');
     // The hidden bio saves back unchanged.
-    expect(me.bio, 'Lagos girl who lives in ankara and lace. Saving looks for owambe season.');
+    expect(
+      me.bio,
+      'Lagos girl who lives in ankara and lace. '
+      'Saving looks for owambe season.',
+    );
   });
 
   testWidgets('a designer session gets the bio field and persists it', (
@@ -77,7 +81,11 @@ void main() {
 
     expect(find.text('Bio'), findsOneWidget);
     await tester.enterText(
-      find.widgetWithText(TextField, 'Lagos girl who lives in ankara and lace. Saving looks for owambe season.'),
+      find.widgetWithText(
+        TextField,
+        'Lagos girl who lives in ankara and lace. '
+        'Saving looks for owambe season.',
+      ),
       'bridal & occasion wear',
     );
     await tester.tap(find.text('Save Changes'));

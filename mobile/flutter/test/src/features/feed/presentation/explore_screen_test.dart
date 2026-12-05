@@ -70,7 +70,7 @@ void main() {
   testWidgets('search sections designers above outfits, with the MI-7 '
       'follow morph mutating the graph', (tester) async {
     await bootToExplore(tester);
-    await search(tester, 'bridal');
+    await search(tester, 'adaora');
 
     expect(find.text('Designers'), findsOneWidget);
     expect(find.text('maisonadaora'), findsOneWidget);
