@@ -1,134 +1,142 @@
-import 'dart:math' as math;
-
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/button.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Figma `EmptyState` set's `kind` axis (54:459) — every list defines
-/// one. Canonical copy and CTA kinds ride the enum (web sibling parity);
-/// primary CTAs paint the gradient, recovery/secondary ones stay quiet.
+/// What an empty list says: the glyph, the title, the body and the one
+/// optional action. Copy is the Figma `Empty State` instances' own; a kind
+/// whose screen has no Figma frame keeps the same voice.
 enum EmptyStateKind {
-  feed(
-    LucideIcons.house,
+  followingFeed(
+    AppIcons.users,
     'Follow designers to fill your feed',
-    'Explore Outfits',
-    ButtonKind.gradientPrimary,
+    'Posts, Reels and looks from designers you follow show up here.',
+    cta: 'Find Designers',
   ),
-  vault(
-    LucideIcons.ruler,
-    'No measurements yet — take your first scan',
-    'Take measurement',
-    ButtonKind.gradientPrimary,
+  forYouFeed(
+    AppIcons.sparkles,
+    'Your feed is warming up',
+    'Explore looks and follow designers to shape what you see.',
+    cta: 'Explore Looks',
   ),
-  orders(
-    LucideIcons.package,
-    'No orders yet',
-    'Discover designers',
-    ButtonKind.quiet,
-  ),
-  explore(
-    LucideIcons.search,
-    'Nothing matches that search',
-    'Clear Search',
-    ButtonKind.quiet,
+  discover(
+    AppIcons.search,
+    'No results found',
+    'Try a different word, or clear a filter.',
+    cta: 'Clear Filters',
   ),
   notifications(
-    LucideIcons.bell,
-    'You’re all caught up',
-    'Back to Feed',
-    ButtonKind.quiet,
+    AppIcons.bell,
+    'No notifications yet',
+    'Likes, comments and order updates will show up here.',
   ),
-  notFound(
-    LucideIcons.searchX,
-    'This doesn’t exist (or isn’t visible).',
-    'Back',
-    ButtonKind.quiet,
+  orders(
+    AppIcons.bag,
+    'No orders yet',
+    'Request an outfit from a designer to start your first order.',
+    cta: 'Browse Designers',
   ),
-  reels(
-    LucideIcons.squarePlay,
-    'No Reels yet',
-    'Back to Home',
-    ButtonKind.quiet,
+  measurements(
+    AppIcons.ruler,
+    'No measurements yet',
+    'You need a measurement session before you can request an outfit.',
+    cta: 'Take Measurements',
   ),
-  messages(
-    LucideIcons.send,
-    'No messages yet',
-    'New Message',
-    ButtonKind.gradientPrimary,
+  vault(
+    AppIcons.ruler,
+    'No measurements yet',
+    'Take your first scan and your measurements will show up here.',
+    cta: 'Take Measurements',
   ),
-  requests(
-    LucideIcons.send,
-    'No message requests',
-    'Back to Messages',
-    ButtonKind.quiet,
+  comments(AppIcons.comment, 'No comments yet', 'Start the conversation.'),
+  looks(AppIcons.play, 'No looks yet', 'Looks will appear here.'),
+  liked(
+    AppIcons.heart,
+    'No liked looks yet',
+    'Outfits you like will collect here.',
   ),
-  comments(
-    LucideIcons.messageCircle,
-    'No comments yet. Start the conversation',
-    'Add a comment',
-    ButtonKind.quiet,
+  saved(
+    AppIcons.bookmark,
+    'No saved looks yet',
+    'Save outfits you love and they’ll collect here.',
   ),
-  looks(LucideIcons.shirt, 'No looks yet', 'Create', ButtonKind.quiet),
-  live(
-    LucideIcons.radio,
-    'Nobody is live right now',
-    'See upcoming',
-    ButtonKind.quiet,
+  followers(
+    AppIcons.users,
+    'No followers yet',
+    'People who follow this account will show up here.',
   ),
-  events(
-    LucideIcons.calendar,
-    'No events yet',
-    'Browse Fashion Weeks',
-    ButtonKind.quiet,
+  following(
+    AppIcons.users,
+    'Not following anyone yet',
+    'Accounts this person follows will show up here.',
   ),
-  campaigns(
-    LucideIcons.megaphone,
-    'No ads yet',
-    'Create an Ad',
-    ButtonKind.gradientPrimary,
+  earningsDesigner(
+    AppIcons.wallet,
+    'Earnings are for designers',
+    'Become a designer to start earning from your outfits.',
+    cta: 'Become a Designer',
   ),
-  stories(
-    LucideIcons.circleDot,
-    'No stories yet',
-    'Add to your Story',
-    ButtonKind.quiet,
+  earningsLedger(
+    AppIcons.wallet,
+    'No activity yet',
+    'Payouts and escrow holds will show up here once you are commissioned.',
+  ),
+  yourBody(
+    AppIcons.user,
+    'No 3D body yet',
+    'Take your measurements to build one.',
+    cta: 'Take Measurements',
+  ),
+  tryOnBody(
+    AppIcons.tryOn,
+    'No 3D body yet',
+    'Build your 3D body first, then try looks on it.',
+    cta: 'Take Measurements',
   ),
   cameraPermission(
-    LucideIcons.camera,
-    'Camera access is off — enable it in Settings to measure automatically',
-    'Open Settings',
-    ButtonKind.gradientPrimary,
+    AppIcons.camera,
+    'Camera access is off',
+    'Enable it in Settings to measure automatically.',
+    cta: 'Open Settings',
     secondaryCta: 'Enter manually instead',
+  ),
+  postUnavailable(
+    AppIcons.lock,
+    'This post is not available',
+    'It may have been removed or made private.',
+    cta: 'Back to Home',
+  ),
+  profileUnavailable(
+    AppIcons.lock,
+    'This profile is not available',
+    'It may have been removed or made private.',
+    cta: 'Back',
   );
 
   const EmptyStateKind(
     this.icon,
-    this.line,
+    this.title,
+    this.body, {
     this.cta,
-    this.ctaKind, {
     this.secondaryCta,
   });
 
   final IconData icon;
-  final String line;
-  final String cta;
-  final ButtonKind ctaKind;
-
-  /// camera-permission carries a quiet secondary CTA (Figma 98:1274).
+  final String title;
+  final String body;
+  final String? cta;
   final String? secondaryCta;
 }
 
-/// EmptyState — the Figma `EmptyState` set (54:459); web sibling
-/// `EmptyState.tsx`. Pattern-bg illustration (a 4–6% geometric line
-/// stand-in until the Afrocentric pattern asset ships, design.md §2) +
-/// 88px dashed ring + one-liner + one CTA.
+/// EmptyState — the Figma `Empty State` instance for one [kind]: the shared
+/// [StateMessage] with the kind's glyph and copy. The button shows only when
+/// the kind has one and the screen gives it an [onCta]; a button that does
+/// nothing is never drawn.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     required this.kind,
     this.title,
-    this.line,
+    this.body,
     this.ctaLabel,
     this.onCta,
     this.onSecondaryCta,
@@ -137,12 +145,9 @@ class EmptyState extends StatelessWidget {
 
   final EmptyStateKind kind;
 
-  /// An optional heading above the line, for states that name what is
-  /// missing.
+  /// Copy overrides for a screen that names its own words.
   final String? title;
-
-  /// Copy overrides for screens that spec their own line/CTA.
-  final String? line;
+  final String? body;
   final String? ctaLabel;
 
   final VoidCallback? onCta;
@@ -150,178 +155,79 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radii.card),
-      child: Stack(
-        children: <Widget>[
-          // Pattern background — 4–6% opacity geometric lines.
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _LinePatternPainter(
-                color: colors.text.withValues(alpha: 0.05),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                // Figma master: 88px dashed ring, 32px text-2 glyph.
-                SizedBox(
-                  width: 88,
-                  height: 88,
-                  child: CustomPaint(
-                    painter: _DashedCirclePainter(color: colors.border),
-                    child: Center(
-                      child: Icon(kind.icon, size: 32, color: colors.text2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                if (title != null) ...<Widget>[
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 320),
-                    child: Text(
-                      title!,
-                      textAlign: TextAlign.center,
-                      style: typography.bodyStrong.copyWith(color: colors.text),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpaceTokens.s8),
-                ],
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
-                  child: Text(
-                    line ?? kind.line,
-                    textAlign: TextAlign.center,
-                    style: typography.caption13.copyWith(color: colors.text2),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Button(
-                  label: ctaLabel ?? kind.cta,
-                  kind: kind.ctaKind,
-                  size: ButtonSize.sm,
-                  onPressed: onCta ?? () {},
-                ),
-                if (kind.secondaryCta != null) ...<Widget>[
-                  const SizedBox(height: 16),
-                  Button(
-                    label: kind.secondaryCta!,
-                    kind: ButtonKind.quiet,
-                    size: ButtonSize.sm,
-                    onPressed: onSecondaryCta ?? () {},
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
+    return StateMessage(
+      kind: StateMessageKind.empty,
+      icon: kind.icon,
+      title: title ?? kind.title,
+      body: body ?? kind.body,
+      actionLabel: ctaLabel ?? kind.cta,
+      onAction: onCta,
+      secondaryLabel: kind.secondaryCta,
+      onSecondary: onSecondaryCta,
     );
   }
 }
 
-/// NotFoundState — the screen state of a profile, post or list that does
-/// not exist (a 404): the [EmptyState] ring, a [title], one [line] and a
-/// quiet way back, centred in the body. No retry, since asking again cannot
-/// find it.
-class NotFoundState extends StatelessWidget {
-  const NotFoundState({
-    required this.title,
-    required this.line,
-    required this.backLabel,
-    required this.onBack,
+/// A screen's empty state centred in its body, scrolling when the text is
+/// scaled past the space.
+class EmptyStateBody extends StatelessWidget {
+  const EmptyStateBody({
+    required this.kind,
+    this.title,
+    this.body,
+    this.ctaLabel,
+    this.onCta,
+    this.onSecondaryCta,
+    this.padding = EdgeInsets.zero,
     super.key,
   });
 
-  final String title;
-  final String line;
-  final String backLabel;
-  final VoidCallback onBack;
+  final EmptyStateKind kind;
+  final String? title;
+  final String? body;
+  final String? ctaLabel;
+  final VoidCallback? onCta;
+  final VoidCallback? onSecondaryCta;
+
+  /// Insets around the state, for a body that reserves room (a bottom bar).
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpaceTokens.s16),
-        child: EmptyState(
-          kind: EmptyStateKind.notFound,
-          title: title,
-          line: line,
-          ctaLabel: backLabel,
-          onCta: onBack,
+        padding: padding,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+          child: EmptyState(
+            kind: kind,
+            title: title,
+            body: body,
+            ctaLabel: ctaLabel,
+            onCta: onCta,
+            onSecondaryCta: onSecondaryCta,
+          ),
         ),
       ),
     );
   }
 }
 
-/// The stand-in geometric pattern — 24px diagonal line grid (web sibling's
-/// SVG `<pattern>`).
-class _LinePatternPainter extends CustomPainter {
-  const _LinePatternPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1;
-    const step = 24.0;
-    final diagonal = size.width + size.height;
-    for (var d = -size.height; d < diagonal; d += step) {
-      canvas.drawLine(
-        Offset(d, size.height),
-        Offset(d + size.height, 0),
-        paint,
+/// NotFoundState — the screen state of a profile, post or list that does not
+/// exist (a 404): the [EmptyState] for an unavailable [kind] with one way
+/// back, centred in the body. No retry, since asking again cannot find it.
+class NotFoundState extends StatelessWidget {
+  const NotFoundState({required this.kind, required this.onBack, super.key})
+    : assert(
+        kind == EmptyStateKind.postUnavailable ||
+            kind == EmptyStateKind.profileUnavailable,
+        'NotFoundState takes an unavailable kind',
       );
-    }
-  }
+
+  final EmptyStateKind kind;
+  final VoidCallback onBack;
 
   @override
-  bool shouldRepaint(_LinePatternPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-class _DashedCirclePainter extends CustomPainter {
-  const _DashedCirclePainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final center = size.center(Offset.zero);
-    final radius = (math.min(size.width, size.height) - 1) / 2;
-    const dash = 4.0;
-    const gap = 4.0;
-    final circumference = 2 * math.pi * radius;
-    final count = (circumference / (dash + gap)).floor();
-    final dashAngle = dash / radius;
-    final stepAngle = 2 * math.pi / count;
-    for (var i = 0; i < count; i++) {
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        i * stepAngle,
-        dashAngle,
-        false,
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedCirclePainter oldDelegate) =>
-      oldDelegate.color != color;
+  Widget build(BuildContext context) =>
+      EmptyStateBody(kind: kind, onCta: onBack);
 }

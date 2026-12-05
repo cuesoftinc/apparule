@@ -159,8 +159,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
           initialSession: AuthRepositoryFake.seedSession,
         ),
       );
-      routerOf(tester).go(const ReelsRoute().location);
-      await tester.pumpAndSettle();
+      await openFullBleedFeed(tester);
     },
   ),
   MiRegistryEntry(

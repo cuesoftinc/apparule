@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 /// The frame the email, code and age steps share in Figma: the inline
 /// [header], the page [lead], a scrolling [body] form (16 px sides, 8 px
 /// above) and the [actions] block pinned to the bottom (16 px sides, 8 px
-/// above, at least 16 px below) so the primary button stays above the
-/// keyboard.
+/// above, 34 px below the button at least, the Figma Actions block) so the
+/// primary button stays above the keyboard.
 class AuthStepScaffold extends StatelessWidget {
   const AuthStepScaffold({
     required this.header,
@@ -14,6 +14,10 @@ class AuthStepScaffold extends StatelessWidget {
     required this.actions,
     super.key,
   });
+
+  /// The Figma Actions block ends 34 px above the screen's bottom edge on
+  /// iOS and Android.
+  static const double _actionsFloor = 34;
 
   final Widget header;
   final Widget lead;
@@ -24,7 +28,7 @@ class AuthStepScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        minimum: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
+        minimum: const EdgeInsets.only(bottom: _actionsFloor),
         child: Column(
           children: <Widget>[
             header,

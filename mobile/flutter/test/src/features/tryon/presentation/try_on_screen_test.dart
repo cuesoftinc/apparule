@@ -111,7 +111,7 @@ void main() {
             expect(find.text(text), findsOneWidget, reason: text);
           }
           expect(find.text('Fits You'), findsNWidgets(2));
-          expect(find.text('Try On'), ios ? findsOneWidget : findsNothing);
+          expect(find.text('Try On'), findsNothing);
         });
 
         testWidgets('is drawn on the ground colour', (tester) async {
@@ -259,6 +259,7 @@ void main() {
             body: const BodyRepositoryFake(body: null),
             onTakeMeasurements: () => calls.add('measure'),
           );
+          expect(find.text('No 3D body yet'), findsOneWidget);
           expect(
             find.text('Build your 3D body first, then try looks on it.'),
             findsOneWidget,

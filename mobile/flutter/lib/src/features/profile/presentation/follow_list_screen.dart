@@ -3,7 +3,6 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -105,9 +104,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                 kind: _kind,
               ),
               AsyncError(:final error) when isNotFound(error) => NotFoundState(
-                title: l10n.profileNotFoundTitle,
-                line: l10n.profileNotFound(widget.username),
-                backLabel: l10n.screenBackLabel,
+                kind: EmptyStateKind.profileUnavailable,
                 onBack: () => leaveScreen(context),
               ),
               AsyncError() => AppLoadFailed(
@@ -146,18 +143,12 @@ class _FollowList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
 
     if (rows.isEmpty) {
-      return Center(
-        child: Text(
-          kind == FollowListKind.followers
-              ? l10n.followListNoFollowers
-              : l10n.followListNoFollowing,
-          style: typography.body.copyWith(color: colors.textSecondary),
-        ),
+      return EmptyStateBody(
+        kind: kind == FollowListKind.followers
+            ? EmptyStateKind.followers
+            : EmptyStateKind.following,
       );
     }
 

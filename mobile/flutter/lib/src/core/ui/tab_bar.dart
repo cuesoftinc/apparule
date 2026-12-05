@@ -39,6 +39,7 @@ class AppTabBar extends StatelessWidget {
     this.messagesUnread = false,
     this.youImage,
     this.youName = 'You',
+    this.onMedia = false,
     this.platform,
     super.key,
   });
@@ -51,6 +52,10 @@ class AppTabBar extends StatelessWidget {
   final bool messagesUnread;
   final ImageProvider<Object>? youImage;
   final String youName;
+
+  /// Over full-bleed media (the Reels tab): the media pill on iOS and the
+  /// immersive surface on Android.
+  final bool onMedia;
   final AppPlatform? platform;
 
   @override
@@ -119,7 +124,7 @@ class _IosBar extends StatelessWidget {
                 filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: colors.glassTint,
+                    color: bar.onMedia ? colors.mediaPill : colors.glassTint,
                     borderRadius: radius,
                     border: Border.all(color: colors.glassEdge),
                   ),
@@ -149,7 +154,7 @@ class _AndroidBar extends StatelessWidget {
     final colors = context.appColors;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.bgSurface,
+        color: bar.onMedia ? colors.bgImmersive : colors.bgSurface,
         border: Border(top: BorderSide(color: colors.lineHairline)),
       ),
       child: SafeArea(

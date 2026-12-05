@@ -57,7 +57,16 @@ class ConversationRepositoryFake implements ConversationRepository {
     final order = c.orderId == null
         ? null
         : sampleOrders.firstWhere((o) => o.id == c.orderId);
+    final quote = order?.quote;
     return ConversationSummary(
+      lastAuthor: c.kind == SampleConversationKind.group
+          ? sampleOf(last.author).displayName.split(' ').first
+          : null,
+      orderLine: order == null
+          ? null
+          : quote == null
+          ? _orderStatusLabel(order.status)
+          : '${_orderStatusLabel(order.status)} · ${quote.text}',
       id: id,
       kind: kind,
       title: c.title,
@@ -90,6 +99,18 @@ class ConversationRepositoryFake implements ConversationRepository {
       summary: _summary(id),
       members: _meta[id]!.members,
       messages: List<Message>.unmodifiable(_threads[id]!),
+      memberAvatars: <String, String>{
+        for (final u in <String>[viewer, ..._meta[id]!.members])
+          u: sampleAvatarAsset(u),
+      },
+      memberCities: <String, String>{
+        for (final u in <String>[viewer, ..._meta[id]!.members])
+          u: sampleOf(u).city,
+      },
+      memberNames: <String, String>{
+        for (final u in <String>[viewer, ..._meta[id]!.members])
+          u: sampleOf(u).displayName,
+      },
     );
   }
 
@@ -121,6 +142,28 @@ class ConversationRepositoryFake implements ConversationRepository {
   Future<void> delete(String conversationId) async {
     _primaryIds.remove(conversationId);
     _requestIds.remove(conversationId);
+  }
+
+  @override
+  Future<void> react(
+    String conversationId,
+    String messageId,
+    String emoji,
+  ) async {
+    final list = _threads[conversationId]!;
+    final i = list.indexWhere((m) => m.id == messageId);
+    final same = list[i].reaction == emoji;
+    list[i] = list[i].copyWith(
+      reaction: same ? null : emoji,
+      clearReaction: same,
+    );
+  }
+
+  @override
+  Future<void> deleteMessage(String conversationId, String messageId) async {
+    final list = _threads[conversationId]!;
+    final i = list.indexWhere((m) => m.id == messageId);
+    list[i] = list[i].copyWith(kind: MessageKind.deleted);
   }
 
   @override
@@ -169,5 +212,32 @@ class ConversationRepositoryFake implements ConversationRepository {
   }
 
   @override
+  Future<List<MessagePerson>> people(String query) async {
+    final needle = query.trim().toLowerCase();
+    return <MessagePerson>[
+      for (final p in samplePeople)
+        if (p.username != viewer &&
+            (needle.isEmpty ||
+                p.displayName.toLowerCase().contains(needle) ||
+                p.username.toLowerCase().contains(needle)))
+          MessagePerson(
+            username: p.username,
+            displayName: p.displayName,
+            city: p.city,
+            avatarAsset: p.avatarAsset,
+            isDesigner: p.isDesigner,
+          ),
+    ];
+  }
+
+  @override
   Future<int> unreadCount() async => _primaryIds.where(_unread.contains).length;
 }
+
+/// The sentence-case status in an order row's preview.
+String _orderStatusLabel(String status) => switch (status) {
+  'in_progress' => 'In progress',
+  'requested' => 'Requested',
+  'quoted' => 'Quote sent',
+  _ => '${status[0].toUpperCase()}${status.substring(1).replaceAll('_', ' ')}',
+};

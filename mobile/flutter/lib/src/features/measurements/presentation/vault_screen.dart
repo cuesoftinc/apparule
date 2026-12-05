@@ -303,15 +303,9 @@ class _VaultBody extends ConsumerWidget {
         children: <Widget>[
           _inlineHeader(context),
           Expanded(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpaceTokens.s16),
-                child: EmptyState(
-                  kind: EmptyStateKind.vault,
-                  onCta: () =>
-                      unawaited(_showCaptureOptionsSheet(context, ref)),
-                ),
-              ),
+            child: EmptyStateBody(
+              kind: EmptyStateKind.vault,
+              onCta: () => unawaited(_showCaptureOptionsSheet(context, ref)),
             ),
           ),
         ],

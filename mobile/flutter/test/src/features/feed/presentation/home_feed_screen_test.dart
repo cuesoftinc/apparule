@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/caught_up_divider.dart';
+import 'package:apparule/src/core/ui/double_tap_like.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_tabs.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
@@ -45,9 +46,8 @@ void main() {
       ),
       postRepository: postRepository,
     );
-    // The full-bleed feed is the Reels tab now; Home is the list feed.
-    routerOf(tester).go(const ReelsRoute().location);
-    await tester.pumpAndSettle();
+    // No tab shows the full-bleed feed now; open it over the app.
+    await openFullBleedFeed(tester);
     if (following) {
       await tester.tap(find.bySemanticsLabel('Following').first);
       await tester.pumpAndSettle();
@@ -134,15 +134,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.tapAt(zone);
     await tester.pump(const Duration(milliseconds: 100));
-    expect(
-      find.byWidgetPredicate((w) => w is Icon && w.size == 96),
-      findsOneWidget,
-    );
-    await tester.pump(const Duration(milliseconds: 800));
-    expect(
-      find.byWidgetPredicate((w) => w is Icon && w.size == 96),
-      findsNothing,
-    );
+    expect(find.byType(HeartBurst), findsOneWidget);
+    await tester.pump(HeartBurst.duration + const Duration(milliseconds: 1));
+    await tester.pump();
+    expect(find.byType(HeartBurst), findsNothing);
 
     final post = await repository.post('post-adaora-lace-aso-ebi');
     expect(post.liked, isTrue);

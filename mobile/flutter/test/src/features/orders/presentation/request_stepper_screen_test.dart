@@ -150,10 +150,14 @@ void main() {
     );
 
     expect(find.byType(EmptyState), findsOneWidget);
+    expect(find.text('No measurements yet'), findsOneWidget);
     expect(
-      find.textContaining('You need a measurement session'),
+      find.text(
+        'You need a measurement session before you can request an outfit.',
+      ),
       findsOneWidget,
     );
+    expect(find.text('Take Measurements'), findsOneWidget);
   });
 
   testWidgets('D14: with no pre-fill, step 2 Continue stays disabled '

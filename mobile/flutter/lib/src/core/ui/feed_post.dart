@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/badge.dart';
+import 'package:apparule/src/core/ui/double_tap_like.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/core/ui/sponsored_chip.dart';
@@ -38,6 +39,7 @@ class FeedPost extends StatefulWidget {
     this.fitsYouLabel,
     this.commentsLabel,
     this.ctaLabel,
+    this.doubleTapToLike = true,
     this.liked = false,
     this.saved = false,
     this.reposted = false,
@@ -87,6 +89,11 @@ class FeedPost extends StatefulWidget {
   final String? commentsLabel;
   final String? ctaLabel;
   final bool liked;
+
+  /// A double tap on the media sets the like through [onLike]. Off for
+  /// media that carries its own tap (a Reel Card) and always off when
+  /// sponsored.
+  final bool doubleTapToLike;
   final bool saved;
   final bool reposted;
   final String? likeCount;
@@ -149,7 +156,18 @@ class _FeedPostState extends State<FeedPost> {
           _header(context, subtitle, sponsored),
           Stack(
             children: <Widget>[
-              AspectRatio(aspectRatio: 393 / 491.25, child: widget.media),
+              AspectRatio(
+                aspectRatio: 393 / 491.25,
+                child: DoubleTapLike(
+                  enabled:
+                      widget.doubleTapToLike &&
+                      !sponsored &&
+                      widget.onLike != null,
+                  liked: widget.liked,
+                  onLike: widget.onLike,
+                  child: widget.media,
+                ),
+              ),
               if (widget.mediaCount > 1)
                 Positioned(
                   left: 0,

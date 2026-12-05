@@ -586,8 +586,6 @@
   "@feedShareCopied": {
     "description": "MI-9 share confirmation after the post permalink lands on the clipboard."
   },
-  "feedErrorLine": "The feed couldn’t load — try again.",
-  "feedRetry": "Retry",
   "postOptionsLabel": "More options",
   "@postOptionsLabel": {
     "description": "PostCard ⋯ overflow semantics label (opens the post-options sheet)."
@@ -635,16 +633,7 @@
   },
   "exploreFollow": "Follow",
   "exploreFollowing": "Following",
-  "exploreNoResults": "No results for \"{query}\"",
-  "@exploreNoResults": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      }
-    }
-  },
   "exploreClearSearch": "Clear Search",
-  "exploreNoFilterResults": "Nothing matches that filter",
   "exploreNoDesigners": "No designers match \"{query}\"",
   "@exploreNoDesigners": {
     "placeholders": {
@@ -745,10 +734,6 @@
   "requestSnapshotFrozen": "The values you pick are frozen into the order — later vault changes never touch it.",
   "@requestSnapshotFrozen": {
     "description": "C5 step-1 footer explainer (order-lifecycle.md §1 snapshot freeze)."
-  },
-  "requestEmptyVaultLine": "You need a measurement session before requesting — take your first scan.",
-  "@requestEmptyVaultLine": {
-    "description": "C5 step-1 empty-vault line; the CTA routes into C6."
   },
   "requestContinue": "Continue",
   "requestNotesLabel": "Notes for the Designer",
@@ -1087,37 +1072,6 @@
     "description": "Semantic label for the C9 grid tab on a regular account (pages.md C9: grid of liked/saved)."
   },
   "profileTabSaved": "Saved looks",
-  "profileLikedEmpty": "Outfits you like will collect here.",
-  "profilePostsEmpty": "Publish your first outfit and it will show here.",
-  "profileSavedEmpty": "Save outfits you love and they’ll collect here.",
-  "@profileSavedEmpty": {
-    "description": "Web ProfileView saved-tab empty copy, verbatim."
-  },
-  "profileNotFound": "@{username} doesn’t exist (or isn’t visible).",
-  "@profileNotFound": {
-    "description": "C9 public profile miss — web ProfileView copy.",
-    "placeholders": {
-      "username": {
-        "type": "String"
-      }
-    }
-  },
-  "profileNotFoundTitle": "Profile Not Found",
-  "@profileNotFoundTitle": {
-    "description": "Not-found state title on a profile or follow list that does not exist (web ProfileView heading)."
-  },
-  "profileNotFoundOwn": "This profile doesn’t exist (or isn’t visible).",
-  "@profileNotFoundOwn": {
-    "description": "Not-found state body on the own-profile tab, where no username is in hand."
-  },
-  "postNotFoundTitle": "Post Not Found",
-  "@postNotFoundTitle": {
-    "description": "Not-found state title on a post or its comments when the post is missing, removed or hidden."
-  },
-  "postNotFound": "This post doesn’t exist (or isn’t visible).",
-  "@postNotFound": {
-    "description": "Not-found state body on a post or its comments when the post is missing, removed or hidden."
-  },
   "profileMeasurementsPrivate": "Measurements are private — shared only inside a request.",
   "@profileMeasurementsPrivate": {
     "description": "Regular-user profile lock line (web ProfileView; APP-005 story)."
@@ -1155,8 +1109,6 @@
       }
     }
   },
-  "followListNoFollowers": "No followers yet.",
-  "followListNoFollowing": "Not following anyone.",
   "followListDesignerMeta": "{displayName} · designer",
   "@followListDesignerMeta": {
     "description": "C12 row meta for designer accounts (canvas 205:7203).",
@@ -1356,11 +1308,9 @@
     "description": "Web EarningsView explainer, verbatim."
   },
   "earningsRecentActivity": "Recent Activity",
-  "earningsBecomeDesignerLine": "Earnings are for designer profiles — become a designer to start earning.",
   "earningsChangeAccount": "Change →",
   "earningsAddAccount": "Add Account →",
   "earningsNoAccount": "No payout account yet — requests stay locked until one is verified.",
-  "earningsEmptyLedger": "Payouts and escrow holds will itemize here — publish outfits to get commissioned.",
   "earningsProcessing": "Processing",
   "@earningsProcessing": {
     "description": "Ledger meta for a just-requested payout — pending until the provider settles."
@@ -1448,11 +1398,6 @@
   },
   "yourBodyAccuracyNote": "Fit read from your photos and height.",
   "yourBodyTryLooks": "Try Looks on Your Body",
-  "yourBodyEmptyLine": "No 3D body yet. Take your measurements to build one.",
-  "@yourBodyEmptyLine": {
-    "description": "Design-silent: Figma file A draws no empty state for Your Body."
-  },
-  "yourBodyEmptyCta": "Take Measurements",
   "yourBodyErrorLine": "Your 3D body could not be loaded.",
   "@yourBodyErrorLine": {
     "description": "Design-silent: Figma file A draws no error state for Your Body."
@@ -1515,11 +1460,6 @@
     }
   },
   "tryOnOrder": "Order Made to Measure",
-  "tryOnNeedsBodyLine": "Build your 3D body first, then try looks on it.",
-  "@tryOnNeedsBodyLine": {
-    "description": "Design-silent: Try On needs a body to read the fit against."
-  },
-  "tryOnNeedsBodyCta": "Take Measurements",
   "tryOnErrorLine": "This look could not be loaded.",
   "@tryOnErrorLine": {
     "description": "Design-silent: Figma file A draws no error state for Try On."
@@ -1586,10 +1526,6 @@
   "@feedOpenPost": {
     "description": "Caption of a feed look opens the post detail."
   },
-  "feedEmptyCurated": "Nothing here yet",
-  "@feedEmptyCurated": {
-    "description": "Empty For You or Runways tab."
-  },
   "postViewAllComments": "View all {count} comments",
   "@postViewAllComments": {
     "description": "Post detail: opens the comments sheet.",
@@ -1633,17 +1569,9 @@
   "@homeStoriesEmptyHint": {
     "description": "Story tray, Empty: the line beside Your Story."
   },
-  "homeEmptyTitle": "Follow designers to fill your feed",
-  "@homeEmptyTitle": {
-    "description": "Home Empty State title (Figma Empty State)."
-  },
-  "homeEmptyBody": "Posts, Reels and looks from designers you follow show up here.",
-  "@homeEmptyBody": {
-    "description": "Home Empty State body."
-  },
   "homeFindDesigners": "Find Designers",
   "@homeFindDesigners": {
-    "description": "Home Empty State button: opens Discover."
+    "description": "Empty State button that opens Discover."
   },
   "homeErrorTitle": "Couldn’t load your feed",
   "@homeErrorTitle": {
@@ -1699,5 +1627,444 @@
   "emailRequestSending": "Sending…",
   "@emailRequestSending": {
     "description": "Send Code button while the request is in flight (Figma Email Code Request Loading)."
+  },
+  "reelsTabReels": "Reels",
+  "@reelsTabReels": {
+    "description": "Reels tab: the Reels tab in the header."
+  },
+  "reelsTabFollowing": "Following",
+  "@reelsTabFollowing": {
+    "description": "Reels tab: Reels from followed designers."
+  },
+  "reelsFindDesigners": "Find Designers",
+  "@reelsFindDesigners": {
+    "description": "Reels empty state button."
+  },
+  "reelsFilterLabel": "Filter Reels",
+  "@reelsFilterLabel": {
+    "description": "Reels header filter button label."
+  },
+  "reelsEmptyTitle": "Follow designers to see their Reels",
+  "@reelsEmptyTitle": {
+    "description": "Reels empty state title."
+  },
+  "reelsEmptyBody": "Reels from the designers you follow show up here.",
+  "@reelsEmptyBody": {
+    "description": "Reels empty state body."
+  },
+  "reelsErrorTitle": "Couldn’t load Reels",
+  "@reelsErrorTitle": {
+    "description": "Reels error state title."
+  },
+  "reelsErrorBody": "Check your connection and try again.",
+  "@reelsErrorBody": {
+    "description": "Reels error state body."
+  },
+  "reelsSoundOff": "Sound off",
+  "@reelsSoundOff": {
+    "description": "Reels sound toggle while muted."
+  },
+  "reelsSoundOn": "Sound on",
+  "@reelsSoundOn": {
+    "description": "Reels sound toggle while playing sound."
+  },
+  "reelsLike": "Like",
+  "@reelsLike": {
+    "description": "Reels like button."
+  },
+  "reelsUnlike": "Unlike",
+  "@reelsUnlike": {
+    "description": "Reels like button while liked."
+  },
+  "reelsComment": "Comment",
+  "@reelsComment": {
+    "description": "Reels comment button."
+  },
+  "reelsRepost": "Repost",
+  "@reelsRepost": {
+    "description": "Reels repost button."
+  },
+  "reelsRemoveRepost": "Remove repost",
+  "@reelsRemoveRepost": {
+    "description": "Reels repost button while reposted."
+  },
+  "reelsShare": "Share",
+  "@reelsShare": {
+    "description": "Reels share button."
+  },
+  "reelsSave": "Save",
+  "@reelsSave": {
+    "description": "Reels save button."
+  },
+  "reelsUnsave": "Remove from saved",
+  "@reelsUnsave": {
+    "description": "Reels save button while saved."
+  },
+  "reelsMoreOptions": "More options",
+  "@reelsMoreOptions": {
+    "description": "Reels menu button."
+  },
+  "reelsFollow": "Follow",
+  "@reelsFollow": {
+    "description": "Reels follow button next to the designer."
+  },
+  "reelsFollowing": "Following",
+  "@reelsFollowing": {
+    "description": "Reels follow button while followed."
+  },
+  "reelsPlaybackPosition": "Playback position",
+  "@reelsPlaybackPosition": {
+    "description": "Reels progress track label."
+  },
+  "reelsOriginalAudio": "Original audio · {name}",
+  "@reelsOriginalAudio": {
+    "description": "Reels audio line.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "messagesTitle": "Messages",
+  "@messagesTitle": {
+    "description": "Messages tab header title."
+  },
+  "messagesSearchHint": "Search",
+  "@messagesSearchHint": {
+    "description": "Inbox search field hint."
+  },
+  "messagesSearchUnreadHint": "Search unread messages",
+  "@messagesSearchUnreadHint": {
+    "description": "Inbox search hint while the unread filter is on."
+  },
+  "messagesFilterLabel": "Show unread only",
+  "@messagesFilterLabel": {
+    "description": "Inbox filter button label."
+  },
+  "messagesNewLabel": "New message",
+  "@messagesNewLabel": {
+    "description": "Compose button label in the Messages header."
+  },
+  "messagesTabPrimary": "Primary",
+  "@messagesTabPrimary": {
+    "description": "Inbox folder."
+  },
+  "messagesTabRequests": "Requests",
+  "@messagesTabRequests": {
+    "description": "Inbox folder."
+  },
+  "messagesRequestTag": "Request",
+  "@messagesRequestTag": {
+    "description": "Tag beside a request row's name."
+  },
+  "messagesOrderTag": "Order",
+  "@messagesOrderTag": {
+    "description": "Tag beside an order row's name."
+  },
+  "messagesPaymentsTitle": "Keep payments in Apparule",
+  "@messagesPaymentsTitle": {
+    "description": "Requests banner title."
+  },
+  "messagesPaymentsBody": "Pay designers here so your money stays protected.",
+  "@messagesPaymentsBody": {
+    "description": "Requests banner body."
+  },
+  "messagesEmptyTitle": "No messages yet",
+  "@messagesEmptyTitle": {
+    "description": "Inbox empty title."
+  },
+  "messagesEmptyBody": "Message a designer or a friend to start your first conversation.",
+  "@messagesEmptyBody": {
+    "description": "Inbox empty body."
+  },
+  "messagesEmptyAction": "New Message",
+  "@messagesEmptyAction": {
+    "description": "Inbox empty button."
+  },
+  "messagesRequestsEmptyTitle": "No requests",
+  "@messagesRequestsEmptyTitle": {
+    "description": "Requests empty title."
+  },
+  "messagesRequestsEmptyBody": "Messages from people you do not follow will show up here.",
+  "@messagesRequestsEmptyBody": {
+    "description": "Requests empty body."
+  },
+  "messagesErrorTitle": "Couldn’t load your inbox",
+  "@messagesErrorTitle": {
+    "description": "Inbox error title."
+  },
+  "messagesErrorBody": "Check your connection and try again.",
+  "@messagesErrorBody": {
+    "description": "Inbox error body."
+  },
+  "messagesErrorAction": "Try Again",
+  "@messagesErrorAction": {
+    "description": "Inbox error button."
+  },
+  "messagesNoMatchTitle": "No conversations match",
+  "@messagesNoMatchTitle": {
+    "description": "Inbox search with no results."
+  },
+  "messagesNoMatchBody": "Check the spelling or try another name.",
+  "@messagesNoMatchBody": {
+    "description": "Inbox search with no results."
+  },
+  "chatBackLabel": "Back",
+  "@chatBackLabel": {
+    "description": "Chat header back button."
+  },
+  "chatMoreLabel": "More options",
+  "@chatMoreLabel": {
+    "description": "Chat header more button."
+  },
+  "chatStatusActive": "Active now",
+  "@chatStatusActive": {
+    "description": "Chat header status of a direct chat."
+  },
+  "chatStatusRequest": "Message request",
+  "@chatStatusRequest": {
+    "description": "Chat header status of an incoming request."
+  },
+  "chatStatusRequestSent": "Request sent",
+  "@chatStatusRequestSent": {
+    "description": "Chat header status of a request you sent."
+  },
+  "chatToday": "Today",
+  "@chatToday": {
+    "description": "Date divider."
+  },
+  "chatYesterday": "Yesterday",
+  "@chatYesterday": {
+    "description": "Date divider."
+  },
+  "chatComposerHint": "Message",
+  "@chatComposerHint": {
+    "description": "Composer hint."
+  },
+  "chatComposerRemoved": "You’re no longer in this group",
+  "@chatComposerRemoved": {
+    "description": "Composer hint after removal from a group."
+  },
+  "chatComposerBlocked": "You can’t message this account",
+  "@chatComposerBlocked": {
+    "description": "Composer hint when messaging is not allowed."
+  },
+  "chatLoadFailedTitle": "Couldn’t load new messages",
+  "@chatLoadFailedTitle": {
+    "description": "Chat banner title."
+  },
+  "chatLoadFailedBody": "Showing the messages we saved.",
+  "@chatLoadFailedBody": {
+    "description": "Chat banner body."
+  },
+  "chatLoadErrorTitle": "Couldn’t load this chat",
+  "@chatLoadErrorTitle": {
+    "description": "Chat error title when nothing is saved."
+  },
+  "chatLoadErrorBody": "Check your connection and try again.",
+  "@chatLoadErrorBody": {
+    "description": "Chat error body."
+  },
+  "chatIntroAction": "View Profile",
+  "@chatIntroAction": {
+    "description": "Chat intro button."
+  },
+  "chatIntroTitle": "Say hello",
+  "@chatIntroTitle": {
+    "description": "Chat intro title."
+  },
+  "chatIntroBody": "Send a message to start the conversation.",
+  "@chatIntroBody": {
+    "description": "Chat intro body."
+  },
+  "chatRequestNote": "You do not follow each other",
+  "@chatRequestNote": {
+    "description": "Request banner subtitle."
+  },
+  "chatRequestHeld": "Links and images are held until you accept. Keep payments in Apparule.",
+  "@chatRequestHeld": {
+    "description": "Request banner notice."
+  },
+  "chatRequestDecline": "Declining mutes this person for 30 days.",
+  "@chatRequestDecline": {
+    "description": "Request banner note."
+  },
+  "chatRequestAccept": "Accept",
+  "@chatRequestAccept": {
+    "description": "Request banner button."
+  },
+  "chatRequestDeclineAction": "Decline",
+  "@chatRequestDeclineAction": {
+    "description": "Request banner button."
+  },
+  "chatRequestWaiting": "Waiting for them to accept",
+  "@chatRequestWaiting": {
+    "description": "Request sent system line."
+  },
+  "chatViewLook": "View Look",
+  "@chatViewLook": {
+    "description": "Shared look card button."
+  },
+  "chatViewOrder": "View Order",
+  "@chatViewOrder": {
+    "description": "Order card button."
+  },
+  "chatDelivered": "Sent",
+  "@chatDelivered": {
+    "description": "Delivery label."
+  },
+  "chatSending": "Sending…",
+  "@chatSending": {
+    "description": "Delivery label."
+  },
+  "chatRead": "Seen",
+  "@chatRead": {
+    "description": "Delivery label."
+  },
+  "chatNotSent": "Not sent. Tap to retry",
+  "@chatNotSent": {
+    "description": "Delivery label of a failed message."
+  },
+  "chatActionsTitle": "Message",
+  "@chatActionsTitle": {
+    "description": "Message actions sheet title."
+  },
+  "chatActionReply": "Reply",
+  "@chatActionReply": {
+    "description": "Message action."
+  },
+  "chatActionCopy": "Copy",
+  "@chatActionCopy": {
+    "description": "Message action."
+  },
+  "chatActionReport": "Report",
+  "@chatActionReport": {
+    "description": "Message action."
+  },
+  "chatActionDelete": "Delete for Everyone",
+  "@chatActionDelete": {
+    "description": "Message action."
+  },
+  "chatCopied": "Copied",
+  "@chatCopied": {
+    "description": "Copy confirmation."
+  },
+  "newMessageTitle": "New Message",
+  "@newMessageTitle": {
+    "description": "New Message header title."
+  },
+  "newMessageChat": "Chat",
+  "@newMessageChat": {
+    "description": "New Message header action."
+  },
+  "newMessageTo": "To",
+  "@newMessageTo": {
+    "description": "Recipients row label."
+  },
+  "newMessageSearchHint": "Search people",
+  "@newMessageSearchHint": {
+    "description": "People search hint."
+  },
+  "newMessageGroup": "Create a Group",
+  "@newMessageGroup": {
+    "description": "Menu row."
+  },
+  "newMessageFollowing": "People You Follow",
+  "@newMessageFollowing": {
+    "description": "Section header."
+  },
+  "newMessageSearchResults": "Results",
+  "@newMessageSearchResults": {
+    "description": "Section header while searching."
+  },
+  "newMessageEmptyTitle": "No accounts match",
+  "@newMessageEmptyTitle": {
+    "description": "New Message empty title."
+  },
+  "newMessageEmptyBody": "Check the spelling or try another name.",
+  "@newMessageEmptyBody": {
+    "description": "New Message empty body."
+  },
+  "newMessageErrorTitle": "Couldn’t load results",
+  "@newMessageErrorTitle": {
+    "description": "New Message error title."
+  },
+  "newMessageErrorBody": "Check your connection and try again.",
+  "@newMessageErrorBody": {
+    "description": "New Message error body."
+  },
+  "newMessageErrorAction": "Try Again",
+  "@newMessageErrorAction": {
+    "description": "New Message error button."
+  },
+  "newMessageRemove": "Remove",
+  "@newMessageRemove": {
+    "description": "Recipient chip remove label."
+  },
+  "newMessageDesigner": "Designer · {city}",
+  "@newMessageDesigner": {
+    "description": "Person row line for a designer.",
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "newMessagePerson": "@{username} · {city}",
+  "@newMessagePerson": {
+    "description": "Person row line.",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "chatStatusMembers": "{count} members",
+  "@chatStatusMembers": {
+    "description": "Group chat header status.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatIntroHandle": "@{username} · {city}",
+  "@chatIntroHandle": {
+    "description": "Chat intro handle line.",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "chatGroupFirst": "{name}: {text}",
+  "@chatGroupFirst": {
+    "description": "Group preview.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "chatDeletedMessage": "This message was deleted",
+  "@chatDeletedMessage": {
+    "description": "Text of a deleted message bubble."
+  },
+  "chatMuteAction": "Delete Conversation",
+  "@chatMuteAction": {
+    "description": "Chat more menu: delete the conversation."
+  },
+  "chatPhotosLater": "Photos in chats are coming in a later update.",
+  "@chatPhotosLater": {
+    "description": "Shown when the composer camera is tapped; image messages are not built yet."
   }
 }

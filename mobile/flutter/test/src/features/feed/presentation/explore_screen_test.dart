@@ -99,8 +99,12 @@ void main() {
     await search(tester, 'zzzz');
 
     expect(find.byType(EmptyState), findsOneWidget);
-    expect(find.text('No results for "zzzz"'), findsOneWidget);
-    expect(find.text('Clear Search'), findsOneWidget);
+    expect(find.text('No results found'), findsOneWidget);
+    expect(
+      find.text('Try a different word, or clear a filter.'),
+      findsOneWidget,
+    );
+    expect(find.text('Clear Filters'), findsOneWidget);
   });
 
   testWidgets('long-press peeks a grid tile: scale 0.97 + dim (D24)', (

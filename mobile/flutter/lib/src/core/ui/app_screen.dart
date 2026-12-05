@@ -10,8 +10,8 @@ import 'package:material_ui/material_ui.dart';
 /// AppScreen — the screen recipe the Figma app frames share: the ground
 /// colour, the [AppHeader] (large title with eyebrow, heading and subtitle,
 /// or inline), a scrolling [body] and the pinned `Actions` block (20 px side
-/// padding, 12 px between buttons, 8 px above, 4 px below) sitting over the
-/// home indicator zone.
+/// padding, 12 px between buttons, 8 px above) sitting 34 px (iOS) or 24 px
+/// (Android) above the bottom edge, the Figma home indicator zone.
 class AppScreen extends StatelessWidget {
   const AppScreen({
     required this.body,
@@ -31,12 +31,11 @@ class AppScreen extends StatelessWidget {
   /// The scrolling content under the header.
   final Widget body;
 
-  /// Inline: the bar title. Large title: the small title beside the back
-  /// button (iOS).
+  /// The bar title when [heading] is null.
   final String? title;
   final String? eyebrow;
 
-  /// A non-null heading draws the large-title header.
+  /// The bar title; with [eyebrow] or [subtitle] a page lead sits under it.
   final String? heading;
   final String? subtitle;
   final VoidCallback? onBack;
@@ -89,12 +88,17 @@ class AppScreen extends StatelessWidget {
             else if (actions.isNotEmpty)
               SafeArea(
                 top: false,
+                minimum: EdgeInsets.only(
+                  bottom: AppPlatform.resolve(context, platform).isIos
+                      ? 34
+                      : 24,
+                ),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpaceTokens.s20,
                     AppSpaceTokens.s8,
                     AppSpaceTokens.s20,
-                    AppSpaceTokens.s4,
+                    0,
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,

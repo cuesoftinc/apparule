@@ -132,11 +132,8 @@ void main() {
         expect(find.text('Retake Side Photo'), findsOneWidget);
         expect(find.text('Enter Manually Instead'), findsOneWidget);
         expect(find.byIcon(backGlyph(platform)), findsOneWidget);
-        // iOS centres the small nav title; Android keeps the large block only.
-        expect(
-          find.text('Photo Check'),
-          platform == TargetPlatform.iOS ? findsOneWidget : findsNothing,
-        );
+        // One bar title on both platforms: the heading; no small title.
+        expect(find.text('Photo Check'), findsNothing);
       });
 
       testWidgets('photo check, both photos refused', (tester) async {

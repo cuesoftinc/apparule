@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:go_router/go_router.dart';
@@ -28,24 +29,31 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ios = AppPlatform.resolve(context, platform).isIos;
+    final active = AppTab.values[navigationShell.currentIndex];
+    final onMedia = active == AppTab.reels;
+    final bar = AppTabBar(
+      active: active,
+      messagesUnread: messagesUnread,
+      youImage: youImage,
+      youName: youName,
+      onMedia: onMedia,
+      platform: platform,
+      onSelect: (tab) {
+        final branch = tab.index;
+        navigationShell.goBranch(
+          branch,
+          // Re-tapping the active tab pops that branch back to its root.
+          initialLocation: branch == navigationShell.currentIndex,
+        );
+      },
+    );
     return Scaffold(
       extendBody: ios,
       body: navigationShell,
-      bottomNavigationBar: AppTabBar(
-        active: AppTab.values[navigationShell.currentIndex],
-        messagesUnread: messagesUnread,
-        youImage: youImage,
-        youName: youName,
-        platform: platform,
-        onSelect: (tab) {
-          final branch = tab.index;
-          navigationShell.goBranch(
-            branch,
-            // Re-tapping the active tab pops that branch back to its root.
-            initialLocation: branch == navigationShell.currentIndex,
-          );
-        },
-      ),
+      // Reels is always drawn on its dark immersive ground, in Light too.
+      bottomNavigationBar: onMedia
+          ? Theme(data: AppTheme.dark(), child: bar)
+          : bar,
     );
   }
 }

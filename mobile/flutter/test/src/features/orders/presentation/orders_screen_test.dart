@@ -152,7 +152,7 @@ void main() {
 
     expect(find.byType(EmptyState), findsOneWidget);
     expect(find.text('No orders yet'), findsOneWidget);
-    expect(find.text('Discover designers'), findsOneWidget);
+    expect(find.text('Browse Designers'), findsOneWidget);
   });
   testWidgets('MI-16 (D22): visiting the Orders tab clears the '
       'order-kind badge; social unreads survive for C10', (tester) async {

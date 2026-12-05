@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_row.dart' show LucideHeart;
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -91,13 +93,27 @@ class MediaAction extends StatelessWidget {
       ),
       _ => Icon(kind.icon, size: 24, color: glyphColor),
     };
+    final shown = kind == MediaActionKind.like
+        ? _LikePop(active: active, child: glyph)
+        : glyph;
     final label = count == null
         ? null
         : Text(
             count!,
             maxLines: 1,
-            style: (rail ? context.appType.label : context.appType.countLarge)
-                .copyWith(color: rail ? colors.textOnMedia : ink),
+            style: (rail ? context.appType.count : context.appType.countLarge)
+                .copyWith(
+                  color: rail ? colors.textOnMedia : ink,
+                  shadows: rail
+                      ? <Shadow>[
+                          Shadow(
+                            color: colors.overlayShadow,
+                            offset: const Offset(0, 1),
+                            blurRadius: 3,
+                          ),
+                        ]
+                      : null,
+                ),
           );
     return AppTapArea(
       onPressed: onPressed,
@@ -118,7 +134,7 @@ class MediaAction extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  glyph,
+                  shown,
                   if (label != null) ...<Widget>[
                     const SizedBox(height: AppSpaceTokens.s2),
                     label,
@@ -136,7 +152,7 @@ class MediaAction extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                glyph,
+                shown,
                 if (label != null) ...<Widget>[
                   const SizedBox(width: AppSpaceTokens.s6),
                   label,
@@ -156,5 +172,70 @@ class MediaAction extends StatelessWidget {
         'fill="${filled ? hex : 'none'}" stroke="$hex" stroke-width="1.75" '
         'stroke-linecap="round" stroke-linejoin="round">'
         ' <path d="$path"/></svg>';
+  }
+}
+
+/// The like heart's pop: 1 to 0.8 to 1.15 to 1 over 240 ms as it fills.
+/// Only a like plays it (an unlike is quiet); Reduce Motion skips it.
+class _LikePop extends StatefulWidget {
+  const _LikePop({required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  State<_LikePop> createState() => _LikePopState();
+}
+
+class _LikePopState extends State<_LikePop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+  );
+
+  @override
+  void didUpdateWidget(_LikePop old) {
+    super.didUpdateWidget(old);
+    if (!old.active && widget.active && !context.reduceMotion) {
+      unawaited(_controller.forward(from: 0));
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final easing = context.appMotion.standardEasing;
+    return ScaleTransition(
+      scale: TweenSequence<double>(<TweenSequenceItem<double>>[
+        TweenSequenceItem(
+          tween: Tween<double>(
+            begin: 1,
+            end: 0.8,
+          ).chain(CurveTween(curve: easing)),
+          weight: 1,
+        ),
+        TweenSequenceItem(
+          tween: Tween<double>(
+            begin: 0.8,
+            end: 1.15,
+          ).chain(CurveTween(curve: easing)),
+          weight: 1,
+        ),
+        TweenSequenceItem(
+          tween: Tween<double>(
+            begin: 1.15,
+            end: 1,
+          ).chain(CurveTween(curve: easing)),
+          weight: 1,
+        ),
+      ]).animate(_controller),
+      child: widget.child,
+    );
   }
 }

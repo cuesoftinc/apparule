@@ -10,7 +10,6 @@ import 'package:apparule/src/features/auth/presentation/email_request_screen.dar
 import 'package:apparule/src/features/auth/presentation/first_action_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_create_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_screen.dart';
@@ -32,6 +31,7 @@ import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_details_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_posting_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_record_screen.dart';
+import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:apparule/src/features/stories/presentation/own_story_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_viewer_screen.dart';
@@ -173,7 +173,7 @@ void main() {
 
     await tester.tap(tab('Reels'));
     await tester.pumpAndSettle();
-    expect(find.byType(HomeFeedScreen), findsOneWidget);
+    expect(find.byType(ReelsScreen), findsOneWidget);
 
     await tester.tap(tab('Messages'));
     await tester.pumpAndSettle();

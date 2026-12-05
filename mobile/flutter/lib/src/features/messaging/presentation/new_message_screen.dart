@@ -1,12 +1,238 @@
-import 'package:apparule/src/core/ui/coming_soon_screen.dart';
+import 'dart:async' show unawaited;
+
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/member_row.dart';
+import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/recipient_chip.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/search_field.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
+import 'package:apparule/src/features/messaging/domain/conversation.dart';
+import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Placeholder for this route until the owning area builds the screen; the
-/// route, its path and its typed parameters are already final.
-class NewMessageScreen extends StatelessWidget {
+/// New Message: the Figma `New Message` frames. Chosen recipients as chips,
+/// a people search, the Create a Group row and the people you follow, with
+/// Loading, Empty and Error while searching. Chat starts (or reopens) the
+/// conversation.
+class NewMessageScreen extends ConsumerStatefulWidget {
   const NewMessageScreen({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      const ComingSoonScreen(title: 'New Message');
+  ConsumerState<NewMessageScreen> createState() => _NewMessageScreenState();
+}
+
+class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
+  final TextEditingController _search = TextEditingController();
+  final List<MessagePerson> _selected = <MessagePerson>[];
+  bool _group = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _toggle(MessagePerson person) {
+    setState(() {
+      final at = _selected.indexWhere((p) => p.username == person.username);
+      if (at >= 0) {
+        _selected.removeAt(at);
+      } else if (_group) {
+        _selected.add(person);
+      } else {
+        _selected
+          ..clear()
+          ..add(person);
+      }
+    });
+  }
+
+  Future<void> _chat() async {
+    final created = await ref.read(conversationRepositoryProvider).create(
+      <String>[for (final p in _selected) p.username],
+    );
+    ref
+      ..invalidate(inboxProvider)
+      ..invalidate(requestsProvider);
+    if (!mounted) return;
+    context.pop();
+    unawaited(ChatRoute(id: created.id).push<void>(context));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final query = _search.text.trim();
+    final searching = query.isNotEmpty;
+    final people = ref.watch(messagePeopleProvider(query));
+    return Scaffold(
+      backgroundColor: colors.bgSurface,
+      body: SafeArea(
+        child: Column(
+          children: <Widget>[
+            AppHeader(
+              title: l10n.newMessageTitle,
+              onBack: context.pop,
+              backLabel: l10n.chatBackLabel,
+              trailing: AppHeaderAction(
+                label: l10n.newMessageChat,
+                onPressed: _selected.isEmpty ? null : () => unawaited(_chat()),
+              ),
+            ),
+            if (_selected.isNotEmpty && !searching)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s8,
+                  AppSpaceTokens.s16,
+                  0,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Text(
+                      l10n.newMessageTo,
+                      style: type.body.copyWith(color: colors.textSecondary),
+                    ),
+                    const SizedBox(width: AppSpaceTokens.s8),
+                    Expanded(
+                      child: Wrap(
+                        spacing: AppSpaceTokens.s8,
+                        children: <Widget>[
+                          for (final p in _selected)
+                            RecipientChip(
+                              name: p.displayName,
+                              image: seedMediaImageOrNull(p.avatarAsset),
+                              removeLabel: l10n.newMessageRemove,
+                              onRemove: () => _toggle(p),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16,
+                _selected.isNotEmpty && !searching
+                    ? AppSpaceTokens.s16
+                    : AppSpaceTokens.s8,
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s8,
+              ),
+              child: SearchField(
+                controller: _search,
+                hint: l10n.newMessageSearchHint,
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            Expanded(
+              child: switch (people) {
+                AsyncValue(:final value?) when value.isEmpty => ListView(
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 106),
+                      child: StateMessage(
+                        kind: StateMessageKind.empty,
+                        icon: LucideIcons.search,
+                        title: l10n.newMessageEmptyTitle,
+                        body: l10n.newMessageEmptyBody,
+                      ),
+                    ),
+                  ],
+                ),
+                AsyncValue(:final value?) => ListView(
+                  padding: appScrollPadding(context, EdgeInsets.zero),
+                  children: <Widget>[
+                    if (!searching)
+                      MenuItem(
+                        icon: AppIcons.users,
+                        label: l10n.newMessageGroup,
+                        onPressed: () => setState(() {
+                          _group = !_group;
+                          if (!_group && _selected.length > 1) {
+                            _selected.removeRange(1, _selected.length);
+                          }
+                        }),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpaceTokens.s16,
+                        AppSpaceTokens.s16,
+                        AppSpaceTokens.s16,
+                        AppSpaceTokens.s8,
+                      ),
+                      child: Text(
+                        searching
+                            ? l10n.newMessageSearchResults
+                            : l10n.newMessageFollowing,
+                        style: type.bodyStrong.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    for (final p in value)
+                      if (_group ||
+                          !_selected.any((s) => s.username == p.username))
+                        MemberRow(
+                          key: ValueKey<String>(p.username),
+                          name: p.displayName,
+                          handle: p.isDesigner
+                              ? l10n.newMessageDesigner(p.city)
+                              : l10n.newMessagePerson(p.username, p.city),
+                          image: seedMediaImageOrNull(p.avatarAsset),
+                          trailing: _group
+                              ? MemberTrailing.check
+                              : MemberTrailing.none,
+                          selected: _selected.any(
+                            (s) => s.username == p.username,
+                          ),
+                          onPressed: () => _toggle(p),
+                        ),
+                  ],
+                ),
+                AsyncError() => ListView(
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 106),
+                      child: StateMessage(
+                        kind: StateMessageKind.error,
+                        icon: LucideIcons.circleAlert,
+                        title: l10n.newMessageErrorTitle,
+                        body: l10n.newMessageErrorBody,
+                        actionLabel: l10n.newMessageErrorAction,
+                        onAction: () =>
+                            ref.invalidate(messagePeopleProvider(query)),
+                      ),
+                    ),
+                  ],
+                ),
+                _ => ListView(
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: <Widget>[
+                    for (var i = 0; i < 6; i++)
+                      const SkeletonRow(kind: SkeletonRowKind.person),
+                  ],
+                ),
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

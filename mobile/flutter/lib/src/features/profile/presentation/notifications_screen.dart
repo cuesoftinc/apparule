@@ -131,24 +131,7 @@ class _NotificationsBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (notifications.isEmpty) {
-      return Center(
-        child: SingleChildScrollView(
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.all(AppSpaceTokens.s16),
-          ),
-          child: EmptyState(
-            kind: EmptyStateKind.notifications,
-            onCta: () {
-              if (context.canPop()) {
-                context.pop();
-              } else {
-                const HomeRoute().go(context);
-              }
-            },
-          ),
-        ),
-      );
+      return const EmptyStateBody(kind: EmptyStateKind.notifications);
     }
 
     final now = ref.watch(clockProvider)();

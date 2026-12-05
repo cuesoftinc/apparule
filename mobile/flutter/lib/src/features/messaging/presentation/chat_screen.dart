@@ -1,13 +1,536 @@
-import 'package:apparule/src/core/ui/coming_soon_screen.dart';
+import 'dart:async' show unawaited;
+
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/banner.dart';
+import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/chat_composer.dart';
+import 'package:apparule/src/core/ui/chat_thread_view.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/message_bubble.dart' as ui;
+import 'package:apparule/src/core/ui/request_banner.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/clock.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
+import 'package:apparule/src/features/messaging/data/messages_unread.dart';
+import 'package:apparule/src/features/messaging/domain/conversation.dart';
+import 'package:apparule/src/features/messaging/presentation/message_actions.dart';
+import 'package:apparule/src/features/messaging/presentation/message_cards.dart';
+import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Placeholder for this route until the owning area builds the screen; the
-/// route, its path and its typed parameters are already final.
-class ChatScreen extends StatelessWidget {
+/// Chat: the Figma `Chat` frames. The header with the person (or group),
+/// the thread with its date dividers, bubbles, Shared Look and Order cards,
+/// story replies and the typing bubble, and the composer; plus the request
+/// strip, the intro of an empty chat, the load error banner, the Not sent
+/// state and the removed-from-group composer.
+class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({required this.id, super.key});
 
   final String id;
 
   @override
-  Widget build(BuildContext context) => const ComingSoonScreen(title: 'Chat');
+  ConsumerState<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends ConsumerState<ChatScreen>
+    with WidgetsBindingObserver {
+  final TextEditingController _controller = TextEditingController();
+  final FocusNode _focus = FocusNode();
+  ConversationThread? _thread;
+  bool _loadFailed = false;
+  bool _refreshFailed = false;
+  final List<Message> _pending = <Message>[];
+  int _sequence = 0;
+
+  ConversationRepository get _repo => ref.read(conversationRepositoryProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _thread != null) {
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _load() async {
+    try {
+      final thread = await _repo.thread(widget.id);
+      if (!mounted) return;
+      setState(() {
+        _thread = thread;
+        _loadFailed = false;
+        _refreshFailed = false;
+      });
+      ref
+        ..invalidate(messagesUnreadCountProvider)
+        ..invalidate(inboxProvider)
+        ..invalidate(requestsProvider);
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        if (_thread == null) {
+          _loadFailed = true;
+        } else {
+          _refreshFailed = true;
+        }
+      });
+    }
+  }
+
+  Future<void> _send(String text) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    _controller.clear();
+    final pending = Message(
+      id: 'pending-${_sequence++}',
+      author: '',
+      kind: MessageKind.text,
+      at: ref.read(clockProvider)(),
+      text: trimmed,
+      mine: true,
+      state: MessageState.sending,
+    );
+    setState(() => _pending.add(pending));
+    try {
+      await _repo.send(widget.id, trimmed);
+      _pending.removeWhere((m) => m.id == pending.id);
+      await _load();
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        final i = _pending.indexWhere((m) => m.id == pending.id);
+        if (i >= 0) _pending[i] = pending.copyWith(state: MessageState.failed);
+      });
+    }
+  }
+
+  Future<void> _retry(String messageId) async {
+    final i = _pending.indexWhere((m) => m.id == messageId);
+    if (i >= 0) {
+      final text = _pending.removeAt(i).text ?? '';
+      await _send(text);
+      return;
+    }
+    await _repo.retry(widget.id, messageId);
+    await _load();
+  }
+
+  void _leave() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      const MessagesRoute().go(context);
+    }
+  }
+
+  Future<void> _accept() async {
+    await _repo.accept(widget.id);
+    await _load();
+  }
+
+  Future<void> _decline() async {
+    await _repo.decline(widget.id);
+    ref
+      ..invalidate(messagesUnreadCountProvider)
+      ..invalidate(inboxProvider)
+      ..invalidate(requestsProvider);
+    if (mounted) _leave();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final thread = _thread;
+    return Scaffold(
+      backgroundColor: colors.bgSurface,
+      body: SafeArea(
+        child: Column(
+          children: <Widget>[
+            _header(context, thread),
+            Expanded(
+              child: thread != null
+                  ? _body(context, thread)
+                  : _loadFailed
+                  ? ListView(
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 106),
+                          child: StateMessage(
+                            kind: StateMessageKind.error,
+                            icon: LucideIcons.circleAlert,
+                            title: l10n.chatLoadErrorTitle,
+                            body: l10n.chatLoadErrorBody,
+                            actionLabel: l10n.messagesErrorAction,
+                            onAction: () {
+                              setState(() => _loadFailed = false);
+                              unawaited(_load());
+                            },
+                          ),
+                        ),
+                      ],
+                    )
+                  : ListView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      children: const <Widget>[
+                        SkeletonRow(kind: SkeletonRowKind.bubbleReceived),
+                        SkeletonRow(kind: SkeletonRowKind.bubbleSent),
+                        SkeletonRow(kind: SkeletonRowKind.bubbleReceived),
+                        SkeletonRow(kind: SkeletonRowKind.bubbleSent),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, ConversationThread? thread) {
+    final l10n = context.l10n;
+    final summary = thread?.summary;
+    final group = summary?.kind == ConversationKind.group;
+    final status = switch (summary?.kind) {
+      ConversationKind.group => l10n.chatStatusMembers(
+        (thread?.members.length ?? 0) + 1,
+      ),
+      ConversationKind.request => l10n.chatStatusRequest,
+      ConversationKind.order => summary?.orderLine ?? l10n.chatStatusActive,
+      _ =>
+        thread?.requestSent ?? false
+            ? l10n.chatStatusRequestSent
+            : l10n.chatStatusActive,
+    };
+    return AppHeader(
+      style: group ? AppHeaderStyle.chatGroup : AppHeaderStyle.chat,
+      onBack: _leave,
+      backLabel: l10n.chatBackLabel,
+      center: ChatHeaderIdentity(
+        name: summary?.title ?? '',
+        status: summary == null ? '' : status,
+        group: group,
+        image: seedMediaImageOrNull(summary?.avatarAssets.firstOrNull),
+        secondImage: seedMediaImageOrNull(
+          (summary?.avatarAssets.length ?? 0) > 1
+              ? summary!.avatarAssets[1]
+              : null,
+        ),
+        onPressed:
+            thread == null || group || summary!.kind != ConversationKind.direct
+            ? null
+            : () => unawaited(
+                PublicProfileRoute(
+                  username: thread.members.first,
+                ).push<void>(context),
+              ),
+      ),
+      trailing: AppIconButton(
+        icon: AppIcons.more,
+        size: AppIconButtonSize.l,
+        style: AppIconButtonStyle.bare,
+        semanticLabel: l10n.chatMoreLabel,
+        onPressed: thread == null
+            ? null
+            : () => unawaited(_more(context, thread)),
+      ),
+    );
+  }
+
+  Future<void> _more(BuildContext context, ConversationThread thread) async {
+    final l10n = context.l10n;
+    final delete = await showMessageActions<bool>(
+      context,
+      title: l10n.chatMoreLabel,
+      actions: <MessageActionItem<bool>>[
+        MessageActionItem<bool>(
+          icon: AppIcons.trash,
+          label: l10n.chatMuteAction,
+          value: true,
+          destructive: true,
+        ),
+      ],
+    );
+    if (delete ?? false) {
+      await _repo.delete(widget.id);
+      ref
+        ..invalidate(inboxProvider)
+        ..invalidate(requestsProvider)
+        ..invalidate(messagesUnreadCountProvider);
+      if (mounted) _leave();
+    }
+  }
+
+  Widget _body(BuildContext context, ConversationThread thread) {
+    final l10n = context.l10n;
+    final now = ref.watch(clockProvider)();
+    final request = thread.summary.kind == ConversationKind.request;
+    final real = thread.messages.any((m) => m.kind != MessageKind.system);
+    final all = <Message>[...thread.messages, ..._pending];
+    final items = <ChatThreadItem>[
+      for (final m in all) _item(context, thread, m),
+    ];
+    if (thread.requestSent) {
+      items.add(
+        ChatThreadItem(
+          id: 'waiting',
+          side: ui.MessageSide.received,
+          kind: ui.MessageKind.system,
+          at: now,
+          text: l10n.chatRequestWaiting,
+        ),
+      );
+    }
+    final composerState = thread.canSend
+        ? ChatComposerState.empty
+        : ChatComposerState.disabled;
+    final summary = thread.summary;
+    final group = summary.kind == ConversationKind.group;
+    if (request) {
+      return Column(
+        children: <Widget>[
+          Expanded(
+            child: ChatThreadView(
+              items: items,
+              now: now,
+              controller: _controller,
+              onSend: _send,
+              onCamera: null,
+              todayLabel: l10n.chatToday,
+              yesterdayLabel: l10n.chatYesterday,
+              showComposer: false,
+            ),
+          ),
+          RequestBanner(
+            title: summary.title,
+            image: seedMediaImageOrNull(summary.avatarAssets.firstOrNull),
+            subtitle: l10n.chatRequestNote,
+            held: l10n.chatRequestHeld,
+            note: l10n.chatRequestDecline,
+            acceptLabel: l10n.chatRequestAccept,
+            declineLabel: l10n.chatRequestDeclineAction,
+            onAccept: () => unawaited(_accept()),
+            onDecline: () => unawaited(_decline()),
+          ),
+        ],
+      );
+    }
+    return ChatThreadView(
+      items: real ? items : const <ChatThreadItem>[],
+      now: now,
+      controller: _controller,
+      onSend: _send,
+      composerFocus: _focus,
+      onCamera: () => ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.chatPhotosLater))),
+      onRetry: (id) => unawaited(_retry(id)),
+      onLongPress: (id) => unawaited(_longPress(context, thread, all, id)),
+      composerState: composerState,
+      composerHint: l10n.chatComposerHint,
+      composerDisabledHint: group
+          ? l10n.chatComposerRemoved
+          : l10n.chatComposerBlocked,
+      todayLabel: l10n.chatToday,
+      yesterdayLabel: l10n.chatYesterday,
+      banner: _refreshFailed
+          ? AppBannerRow(
+              title: l10n.chatLoadFailedTitle,
+              message: l10n.chatLoadFailedBody,
+              icon: LucideIcons.circleAlert,
+              tone: BannerTone.error,
+            )
+          : null,
+      empty: real ? null : _Intro(thread: thread),
+    );
+  }
+
+  ChatThreadItem _item(
+    BuildContext context,
+    ConversationThread thread,
+    Message m,
+  ) {
+    final l10n = context.l10n;
+    final kind = switch (m.kind) {
+      MessageKind.text => ui.MessageKind.text,
+      MessageKind.sharedLook => ui.MessageKind.sharedLook,
+      MessageKind.storyReply => ui.MessageKind.storyReply,
+      MessageKind.orderCard => ui.MessageKind.orderCard,
+      MessageKind.deleted => ui.MessageKind.deleted,
+      MessageKind.system => ui.MessageKind.system,
+    };
+    final refId = m.refId;
+    return ChatThreadItem(
+      id: m.id,
+      side: m.mine ? ui.MessageSide.sent : ui.MessageSide.received,
+      kind: kind,
+      at: m.at,
+      text: m.kind == MessageKind.deleted ? l10n.chatDeletedMessage : m.text,
+      delivery: switch (m.state) {
+        MessageState.sending => ui.MessageDelivery.sending,
+        MessageState.sent => ui.MessageDelivery.sent,
+        MessageState.failed => ui.MessageDelivery.failed,
+        MessageState.read => ui.MessageDelivery.read,
+      },
+      card: switch (m.kind) {
+        MessageKind.sharedLook when refId != null => SharedLookMessageCard(
+          postId: refId,
+        ),
+        MessageKind.orderCard when refId != null => OrderMessageCard(
+          orderId: refId,
+        ),
+        _ => null,
+      },
+      storyImage: m.kind == MessageKind.storyReply && refId != null
+          ? seedMediaImageOrNull(
+              ref.watch(storyReplyStillProvider(refId)).value,
+            )
+          : null,
+      authorName: thread.memberNames[m.author] ?? m.author,
+      authorImage: seedMediaImageOrNull(thread.memberAvatars[m.author]),
+      reaction: m.reaction,
+    );
+  }
+
+  Future<void> _longPress(
+    BuildContext context,
+    ConversationThread thread,
+    List<Message> all,
+    String id,
+  ) async {
+    final message = all.firstWhere((m) => m.id == id);
+    if (message.state == MessageState.sending ||
+        message.kind == MessageKind.system ||
+        message.kind == MessageKind.deleted) {
+      return;
+    }
+    final l10n = context.l10n;
+    final result = await showMessageActionsOverlay(
+      context,
+      message: _item(context, thread, message),
+      mine: message.mine,
+      canCopy: message.text != null,
+    );
+    if (!mounted || result == null) return;
+    switch (result.action) {
+      case MessageAction.react:
+        await _repo.react(widget.id, message.id, result.emoji ?? '');
+        await _load();
+      case MessageAction.reply:
+        _focus.requestFocus();
+      case MessageAction.copy:
+        await Clipboard.setData(ClipboardData(text: message.text ?? ''));
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          this.context,
+        ).showSnackBar(SnackBar(content: Text(l10n.chatCopied)));
+      case MessageAction.report:
+        await showReportSheet(
+          this.context,
+          ReportSubject(ReportSubjectKind.message, message.id),
+        );
+      case MessageAction.delete:
+        await _repo.deleteMessage(widget.id, message.id);
+        await _load();
+    }
+  }
+}
+
+/// The intro of a chat with no messages yet: the person, a View Profile
+/// button and a line asking to say hello.
+class _Intro extends StatelessWidget {
+  const _Intro({required this.thread});
+
+  final ConversationThread thread;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final summary = thread.summary;
+    final username = thread.members.isEmpty ? '' : thread.members.first;
+    final city = thread.memberCities[username] ?? '';
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Avatar(
+              name: summary.title,
+              size: AvatarSize.s96,
+              image: seedMediaImageOrNull(summary.avatarAssets.firstOrNull),
+            ),
+            const SizedBox(height: AppSpaceTokens.s8),
+            Text(
+              summary.title,
+              style: type.heading.copyWith(color: colors.textPrimary),
+            ),
+            const SizedBox(height: AppSpaceTokens.s4),
+            Text(
+              city.isEmpty
+                  ? '@$username'
+                  : l10n.chatIntroHandle(username, city),
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+            const SizedBox(height: AppSpaceTokens.s8),
+            SizedBox(
+              width: 280,
+              child: Button(
+                label: l10n.chatIntroAction,
+                kind: ButtonKind.secondary,
+                expand: true,
+                onPressed: username.isEmpty
+                    ? null
+                    : () => unawaited(
+                        PublicProfileRoute(
+                          username: username,
+                        ).push<void>(context),
+                      ),
+              ),
+            ),
+            const SizedBox(height: AppSpaceTokens.s8),
+            Text(
+              l10n.chatIntroTitle,
+              style: type.bodyStrong.copyWith(color: colors.textPrimary),
+            ),
+            const SizedBox(height: AppSpaceTokens.s8),
+            Text(
+              l10n.chatIntroBody,
+              textAlign: TextAlign.center,
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

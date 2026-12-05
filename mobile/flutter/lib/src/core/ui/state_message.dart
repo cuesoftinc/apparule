@@ -6,32 +6,43 @@ import 'package:material_ui/material_ui.dart';
 enum StateMessageKind { empty, error }
 
 /// StateMessage — the Figma `Empty State` and `Error State`: a 64 px icon
-/// disc (accent tint for empty, raised for error), a Heading title, a 280 px
-/// Body line and one 160 x 44 button (raised for empty, accent for error),
-/// centred.
+/// disc (accent tint for empty, raised for error), a Heading title, a Body
+/// line up to 280 px wide and an optional 160 x 44 button (raised for empty,
+/// accent for error), centred, with 24 px side and 32 px vertical padding and
+/// 12 px between the parts.
 class StateMessage extends StatelessWidget {
   const StateMessage({
     required this.kind,
     required this.icon,
     required this.title,
-    required this.body,
-    required this.actionLabel,
-    required this.onAction,
+    this.body,
+    this.actionLabel,
+    this.onAction,
+    this.secondaryLabel,
+    this.onSecondary,
     super.key,
   });
 
   final StateMessageKind kind;
   final IconData icon;
   final String title;
-  final String body;
-  final String actionLabel;
-  final VoidCallback onAction;
+  final String? body;
+
+  /// The button shows only when both [actionLabel] and [onAction] are set.
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  /// A quiet second button under the first, drawn only with [actionLabel].
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
     final empty = kind == StateMessageKind.empty;
+    final action = actionLabel != null && onAction != null;
+    final secondary = action && secondaryLabel != null && onSecondary != null;
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpaceTokens.s24,
@@ -59,36 +70,79 @@ class StateMessage extends StatelessWidget {
             textAlign: TextAlign.center,
             style: type.heading.copyWith(color: colors.textPrimary),
           ),
-          SizedBox(
-            width: 280,
-            child: Text(
-              body,
-              textAlign: TextAlign.center,
-              style: type.body.copyWith(color: colors.textSecondary),
-            ),
-          ),
-          AppTapArea(
-            onPressed: onAction,
-            radius: BorderRadius.circular(context.appRadii.md),
-            semanticLabel: actionLabel,
-            builder: (context, state) => Container(
-              width: 160,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: empty ? colors.bgRaised : colors.accentDefault,
-                borderRadius: BorderRadius.circular(context.appRadii.md),
-              ),
+          if (body != null)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 280),
               child: Text(
-                actionLabel,
-                maxLines: 1,
-                style: type.button.copyWith(
-                  color: empty ? colors.textPrimary : colors.textOnAccent,
-                ),
+                body!,
+                textAlign: TextAlign.center,
+                style: type.body.copyWith(color: colors.textSecondary),
               ),
             ),
-          ),
+          if (action)
+            _StateButton(
+              label: actionLabel!,
+              onPressed: onAction!,
+              filled: !empty,
+            ),
+          if (secondary)
+            _StateButton(
+              label: secondaryLabel!,
+              onPressed: onSecondary!,
+              filled: false,
+              quiet: true,
+            ),
         ],
+      ),
+    );
+  }
+}
+
+/// The 160 x 44 state button; a longer label widens it rather than clips.
+class _StateButton extends StatelessWidget {
+  const _StateButton({
+    required this.label,
+    required this.onPressed,
+    required this.filled,
+    this.quiet = false,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final bool filled;
+  final bool quiet;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final radius = BorderRadius.circular(context.appRadii.md);
+    return AppTapArea(
+      onPressed: onPressed,
+      radius: radius,
+      semanticLabel: label,
+      builder: (context, state) => Container(
+        constraints: const BoxConstraints(minWidth: 160, minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+        decoration: BoxDecoration(
+          color: filled
+              ? colors.accentDefault
+              : quiet
+              ? null
+              : colors.bgRaised,
+          borderRadius: radius,
+        ),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: type.button.copyWith(
+              color: filled ? colors.textOnAccent : colors.textPrimary,
+            ),
+          ),
+        ),
       ),
     );
   }

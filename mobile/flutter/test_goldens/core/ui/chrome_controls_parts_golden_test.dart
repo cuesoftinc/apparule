@@ -126,13 +126,13 @@ void main() {
         height: 120,
         child: LoadingState(label: 'Posting', tone: LoadingTone.onMedia),
       ),
-      'empty messages': () => SizedBox(
+      'empty comments': () => const SizedBox(
         height: 320,
-        child: EmptyState(kind: EmptyStateKind.messages, onCta: () {}),
+        child: EmptyState(kind: EmptyStateKind.comments),
       ),
-      'empty live': () => SizedBox(
+      'empty orders': () => SizedBox(
         height: 320,
-        child: EmptyState(kind: EmptyStateKind.live, onCta: () {}),
+        child: EmptyState(kind: EmptyStateKind.orders, onCta: () {}),
       ),
     },
     pumpBeforeTest: pumpFrame,

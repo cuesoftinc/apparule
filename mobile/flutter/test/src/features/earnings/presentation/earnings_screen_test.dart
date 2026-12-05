@@ -97,10 +97,7 @@ void main() {
     await pump(tester, viewer: 'temi.adeyemi');
 
     expect(
-      find.text(
-        'Earnings are for designer profiles — become a designer '
-        'to start earning.',
-      ),
+      find.text('Become a designer to start earning from your outfits.'),
       findsOneWidget,
     );
     expect(find.text('Become a Designer'), findsOneWidget);
@@ -120,8 +117,8 @@ void main() {
     expect(find.text('Add Account →'), findsOneWidget);
     expect(
       find.text(
-        'Payouts and escrow holds will itemize here — publish '
-        'outfits to get commissioned.',
+        'Payouts and escrow holds will show up here once you are '
+        'commissioned.',
       ),
       findsOneWidget,
     );

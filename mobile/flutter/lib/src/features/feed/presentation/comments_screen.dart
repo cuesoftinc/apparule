@@ -224,10 +224,8 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                             ),
                             AsyncError(:final error) when isNotFound(error) =>
                               NotFoundState(
-                                title: l10n.postNotFoundTitle,
-                                line: l10n.postNotFound,
-                                backLabel: l10n.screenBackLabel,
-                                onBack: () => Navigator.of(context).pop(),
+                                kind: EmptyStateKind.postUnavailable,
+                                onBack: () => const HomeRoute().go(context),
                               ),
                             AsyncError() => AppLoadFailed(
                               message: l10n.screenLoadFailed,

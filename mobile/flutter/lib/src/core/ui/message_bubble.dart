@@ -1,6 +1,8 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/badge.dart';
+import 'package:apparule/src/core/ui/date_divider.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,6 +41,7 @@ class MessageBubble extends StatelessWidget {
       MessageDelivery.read: 'Read',
     },
     this.retryLabel = 'Retry',
+    this.reaction,
     this.onRetry,
     this.onLongPress,
     super.key,
@@ -59,29 +62,15 @@ class MessageBubble extends StatelessWidget {
   final VoidCallback? onRetry;
   final VoidCallback? onLongPress;
 
+  /// The quick reaction the viewer left, drawn under the bubble.
+  final String? reaction;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
     final sent = side == MessageSide.sent;
-    if (kind == MessageKind.system || kind == MessageKind.deleted) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s16,
-          vertical: AppSpaceTokens.s12,
-        ),
-        child: Text(
-          text ?? '',
-          textAlign: TextAlign.center,
-          style: type.caption.copyWith(
-            color: colors.textSecondary,
-            fontStyle: kind == MessageKind.deleted
-                ? FontStyle.italic
-                : FontStyle.normal,
-          ),
-        ),
-      );
-    }
+    if (kind == MessageKind.system) return DateDivider(label: text ?? '');
     final failed = delivery == MessageDelivery.failed;
     final body = switch (kind) {
       MessageKind.sharedLook || MessageKind.orderCard => ConstrainedBox(
@@ -106,6 +95,7 @@ class MessageBubble extends StatelessWidget {
           _TextBubble(text: text ?? '', sent: sent),
         ],
       ),
+      MessageKind.deleted => _DeletedBubble(text: text ?? ''),
       _ => _TextBubble(text: text ?? '', sent: sent, failed: failed),
     };
     final row = Row(
@@ -141,6 +131,25 @@ class MessageBubble extends StatelessWidget {
             : CrossAxisAlignment.start,
         children: <Widget>[
           row,
+          if (reaction != null)
+            Padding(
+              padding: EdgeInsets.only(
+                top: AppSpaceTokens.s4,
+                left: sent ? 0 : 24 + AppSpaceTokens.s8,
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s8,
+                  vertical: AppSpaceTokens.s2,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.bgSurface,
+                  borderRadius: BorderRadius.circular(context.appRadii.full),
+                  border: Border.all(color: colors.lineHairline),
+                ),
+                child: Text(reaction!, style: const TextStyle(fontSize: 14)),
+              ),
+            ),
           if (sent)
             Padding(
               padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
@@ -176,6 +185,41 @@ class MessageBubble extends StatelessWidget {
                 ],
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The Figma Deleted bubble: an outlined pill with a ban glyph.
+class _DeletedBubble extends StatelessWidget {
+  const _DeletedBubble({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s14,
+        vertical: AppSpaceTokens.s10,
+      ),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(context.appRadii.full),
+        border: Border.all(color: colors.lineHairline),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          Icon(AppIcons.block, size: 16, color: colors.textSecondary),
+          Flexible(
+            child: Text(
+              text,
+              style: context.appType.body.copyWith(color: colors.textSecondary),
+            ),
+          ),
         ],
       ),
     );

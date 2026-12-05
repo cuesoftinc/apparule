@@ -368,17 +368,9 @@ class _ExploreResultsView extends ConsumerWidget {
     final searching = query.isNotEmpty;
 
     if (results.posts.isEmpty && results.designers.isEmpty) {
-      return Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpaceTokens.s16),
-          child: EmptyState(
-            kind: EmptyStateKind.explore,
-            line: searching
-                ? l10n.exploreNoResults(query)
-                : l10n.exploreNoFilterResults,
-            onCta: onClearSearch,
-          ),
-        ),
+      return EmptyStateBody(
+        kind: EmptyStateKind.discover,
+        onCta: onClearSearch,
       );
     }
 

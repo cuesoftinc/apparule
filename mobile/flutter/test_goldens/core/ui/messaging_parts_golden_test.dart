@@ -81,7 +81,9 @@ void main() {
         kind: MessageKind.sharedLook,
         card: SharedLookCard(
           title: 'Ankara Suit',
-          subtitle: 'Sartoria Marchetti · ₦142,000',
+          price: '₦142,000',
+          authorName: 'Sartoria Marchetti',
+          fitLabel: 'Fits You',
           image: null,
           onOpen: () {},
         ),

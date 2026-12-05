@@ -94,21 +94,20 @@ void main() {
     expect(find.textContaining('DioException'), findsNothing);
     expect(find.textContaining('404'), findsNothing);
     expect(find.textContaining('validateStatus'), findsNothing);
-    expect(find.textContaining('doesn’t exist'), findsNothing);
+    expect(find.textContaining('not available'), findsNothing);
     expect(find.byType(NotFoundState), findsNothing);
   }
 
   Future<void> expectNotFound(
     WidgetTester tester, {
-    required String title,
-    required String line,
+    required EmptyStateKind kind,
   }) async {
     await tester.pumpAndSettle();
 
     expect(find.byType(NotFoundState), findsOneWidget);
-    expect(find.text(title), findsOneWidget);
-    expect(find.text(line), findsOneWidget);
-    expect(find.text('Back'), findsWidgets);
+    expect(find.text(kind.title), findsOneWidget);
+    expect(find.text(kind.body), findsOneWidget);
+    expect(find.text(kind.cta!), findsOneWidget);
     expect(find.byType(AppLoadFailed), findsNothing);
     expect(find.text('Retry'), findsNothing);
     expect(find.text('We couldn’t load this. Try again.'), findsNothing);
@@ -172,11 +171,7 @@ void main() {
         const ProfileScreen(),
         profileRepository: _FailingProfiles(404),
       );
-      await expectNotFound(
-        tester,
-        title: 'Profile Not Found',
-        line: 'This profile doesn’t exist (or isn’t visible).',
-      );
+      await expectNotFound(tester, kind: EmptyStateKind.profileUnavailable);
     });
 
     testWidgets('Public profile names the username', (tester) async {
@@ -184,11 +179,7 @@ void main() {
         const PublicProfileScreen(username: 'nobody.here'),
         postRepository: _FailingPosts(404),
       );
-      await expectNotFound(
-        tester,
-        title: 'Profile Not Found',
-        line: '@nobody.here doesn’t exist (or isn’t visible).',
-      );
+      await expectNotFound(tester, kind: EmptyStateKind.profileUnavailable);
     });
 
     testWidgets('Follow list names the username', (tester) async {
@@ -199,11 +190,7 @@ void main() {
         ),
         postRepository: _FailingPosts(404),
       );
-      await expectNotFound(
-        tester,
-        title: 'Profile Not Found',
-        line: '@nobody.here doesn’t exist (or isn’t visible).',
-      );
+      await expectNotFound(tester, kind: EmptyStateKind.profileUnavailable);
     });
 
     testWidgets('Post detail shows the post not-found state', (tester) async {
@@ -211,11 +198,7 @@ void main() {
         const PostDetailScreen(postId: 'missing'),
         postRepository: _FailingPosts(404),
       );
-      await expectNotFound(
-        tester,
-        title: 'Post Not Found',
-        line: 'This post doesn’t exist (or isn’t visible).',
-      );
+      await expectNotFound(tester, kind: EmptyStateKind.postUnavailable);
     });
 
     testWidgets('Comments shows the post not-found state', (tester) async {
@@ -223,11 +206,7 @@ void main() {
         const CommentsScreen(postId: 'missing'),
         postRepository: _FailingPosts(404),
       );
-      await expectNotFound(
-        tester,
-        title: 'Post Not Found',
-        line: 'This post doesn’t exist (or isn’t visible).',
-      );
+      await expectNotFound(tester, kind: EmptyStateKind.postUnavailable);
     });
 
     testWidgets('Discover keeps the load-failed state with Retry', (

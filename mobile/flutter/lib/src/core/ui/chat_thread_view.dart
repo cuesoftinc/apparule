@@ -22,9 +22,13 @@ class ChatThreadItem {
     this.storyImage,
     this.authorName,
     this.authorImage,
+    this.reaction,
   });
 
   final String id;
+
+  /// The quick reaction the viewer left on this message.
+  final String? reaction;
   final MessageSide side;
   final MessageKind kind;
   final DateTime at;
@@ -54,6 +58,12 @@ class ChatThreadView extends StatelessWidget {
     this.typing = false,
     this.composerState = ChatComposerState.empty,
     this.banner,
+    this.onLongPress,
+    this.composerHint = 'Message',
+    this.composerDisabledHint = 'You can’t message this account',
+    this.showComposer = true,
+    this.composerFocus,
+    this.empty,
     this.todayLabel = 'Today',
     this.yesterdayLabel = 'Yesterday',
     this.platform,
@@ -71,6 +81,18 @@ class ChatThreadView extends StatelessWidget {
 
   /// A strip over the list, such as a Request Banner.
   final Widget? banner;
+
+  /// Long press on a message, by its id.
+  final ValueChanged<String>? onLongPress;
+  final String composerHint;
+  final String composerDisabledHint;
+
+  /// False draws no composer (a request waiting to be accepted).
+  final bool showComposer;
+  final FocusNode? composerFocus;
+
+  /// Drawn in place of the list when there are no items.
+  final Widget? empty;
   final String todayLabel;
   final String yesterdayLabel;
   final AppPlatform? platform;
@@ -112,6 +134,8 @@ class ChatThreadView extends StatelessWidget {
           showAvatar: lastOfRun,
           avatarName: item.authorName,
           avatarImage: item.authorImage,
+          reaction: item.reaction,
+          onLongPress: onLongPress == null ? null : () => onLongPress!(item.id),
           onRetry: onRetry == null ? null : () => onRetry!(item.id),
         ),
       );
@@ -131,19 +155,27 @@ class ChatThreadView extends StatelessWidget {
       children: <Widget>[
         ?banner,
         Expanded(
-          child: ListView(
-            reverse: true,
-            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-            children: rows.reversed.toList(),
+          child: items.isEmpty && empty != null
+              ? empty!
+              : ListView(
+                  reverse: true,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppSpaceTokens.s8,
+                  ),
+                  children: rows.reversed.toList(),
+                ),
+        ),
+        if (showComposer)
+          ChatComposer(
+            controller: controller,
+            onSend: onSend,
+            onCamera: onCamera,
+            state: composerState,
+            focusNode: composerFocus,
+            hint: composerHint,
+            disabledHint: composerDisabledHint,
+            platform: platform,
           ),
-        ),
-        ChatComposer(
-          controller: controller,
-          onSend: onSend,
-          onCamera: onCamera,
-          state: composerState,
-          platform: platform,
-        ),
       ],
     );
   }
