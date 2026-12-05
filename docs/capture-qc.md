@@ -233,6 +233,10 @@ result are unchanged and only the object that answers for the measures differs (
 fits the person's 3D body, for placing clothes. Anny is the body model (ruling C5: code Apache 2.0, assets CC0, default
 topology; SMPL and SMPL-X are never loaded). The contract's `method` enum lists `anny_fit_v1`.
 
+The service runs it when `MEASURE_METHOD=anny_fit_v1` (default `mediapipe_2d_v2`): `make up-measure` builds the image with torch and
+Anny (`SEGMENTATION_WITH_ANNY=true`, `requirements-anny.txt`) and mounts the weights from `ANNY_FIT_MODELS_DIR`; the service loads the
+body at start and stops there when the weights are missing. A measured result carries its `method`, and common stores it on the session.
+
 - **Features** (`anny_fit/features.py`): from each photo's 33 landmarks and person mask, in units of the person's own mask
   height: the landmarks, and the first, central and last run of mask pixels on 56 rows spread over the body and on 54 rows anchored between
   neck, shoulders, hips, knees and ankles. The typed height scales them to centimetres.

@@ -250,6 +250,18 @@ def test_the_registry_names_both_estimators_and_refuses_others(fit):
         build_pipeline("smpl_v1")
 
 
+def test_warm_loads_the_body_before_the_first_capture_and_the_production_pipeline_needs_none(fit):
+    touched = []
+
+    class Probe(AnnyFit):
+        builder = property(lambda self: touched.append("builder"))
+        refine_config = property(lambda self: touched.append("refine_config"))
+
+    AnnyFitPipeline(None, None, fit=Probe(fit.dir)).warm()
+    assert touched == ["builder", "refine_config"]
+    assert CapturePipeline(None, None).warm() is None
+
+
 def test_the_production_pipeline_is_unchanged_by_the_hook():
     assert CapturePipeline.method == "mediapipe_2d_v2"
 

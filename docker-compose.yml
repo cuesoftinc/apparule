@@ -164,11 +164,19 @@ services:
       # Repo-root context: the image copies api/common/contract's schemas.
       context: .
       dockerfile: api/segmentation/Dockerfile
+      args:
+        WITH_ANNY: ${SEGMENTATION_WITH_ANNY:-false}
     image: cuesoft/apparule-api-segmentation:latest
     ports:
       - "8081:8081"
+    # The trained Anny fit stays outside the image and the repository (ANNY_FIT_MODELS_DIR on the host).
+    volumes:
+      - ${ANNY_FIT_MODELS_DIR:-${HOME}/work/apparule-ml/models/anny_fit_v1}:/models/anny_fit_v1:ro
     environment:
       PORT: "8081"
+      # mediapipe_2d_v2, or anny_fit_v1 with SEGMENTATION_WITH_ANNY=true (`make up-measure`).
+      MEASURE_METHOD: ${MEASURE_METHOD:-mediapipe_2d_v2}
+      ANNY_FIT_MODELS: /models/anny_fit_v1
       KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
       KAFKA_USERNAME: ${KAFKA_USERNAME:-}
       KAFKA_PASSWORD: ${KAFKA_PASSWORD:-}
