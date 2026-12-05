@@ -428,13 +428,8 @@ func publicDesigner(d *repository.DesignerRow) model.DesignerProfile {
 func (s *Services) ProfilePosts(ctx context.Context, p *Principal, username string, pg Paging) (any, error) {
 	var list []model.Post
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		d, err := repository.DesignerByUsername(ctx, tx, username)
-		if errors.Is(err, repository.ErrNotFound) {
-			// A regular user has no posts, but exists.
-			_, _, err = repository.PublicAccount(ctx, tx, username)
-			return err
-		}
-		if err != nil {
+		_, d, err := visibleProfile(ctx, tx, p, username)
+		if err != nil || d == nil { // a regular user has no posts, but exists
 			return err
 		}
 		list, err = repository.PostsByDesigner(ctx, tx, p.AccountID, d.ID, pg.Offset, pg.Limit+1, nil)
@@ -442,6 +437,29 @@ func (s *Services) ProfilePosts(ctx context.Context, p *Principal, username stri
 	})
 	s.signPosts(ctx, list)
 	return page(list, pg), err
+}
+
+// visibleProfile applies the rule of GET /profiles/{username}: a missing,
+// suspended or blocked profile is not found. It returns the account id and,
+// for a designer, the designer row.
+func visibleProfile(ctx context.Context, tx pgx.Tx, p *Principal, username string) (string, *repository.DesignerRow, error) {
+	d, err := repository.DesignerByUsername(ctx, tx, username)
+	var id string
+	switch {
+	case err == nil:
+		id = d.AccountID
+	case errors.Is(err, repository.ErrNotFound):
+		d = nil
+		if id, _, err = repository.PublicAccount(ctx, tx, username); err != nil {
+			return "", nil, err
+		}
+	default:
+		return "", nil, err
+	}
+	if err := hidden(repository.Blocked(ctx, tx, p.AccountID, id)); err != nil {
+		return "", nil, err
+	}
+	return id, d, nil
 }
 
 func (s *Services) SavedPosts(ctx context.Context, p *Principal, pg Paging) (any, error) {
@@ -458,19 +476,8 @@ func (s *Services) SavedPosts(ctx context.Context, p *Principal, pg Paging) (any
 func (s *Services) Followers(ctx context.Context, p *Principal, username string, pg Paging) (any, error) {
 	var list []model.UserSummary
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		d, err := repository.DesignerByUsername(ctx, tx, username)
-		if errors.Is(err, repository.ErrNotFound) {
-			// A regular user has no followers, but exists.
-			id, _, err := repository.PublicAccount(ctx, tx, username)
-			if err != nil {
-				return err
-			}
-			return hidden(repository.Blocked(ctx, tx, p.AccountID, id))
-		}
-		if err != nil {
-			return err
-		}
-		if err := hidden(repository.Blocked(ctx, tx, p.AccountID, d.AccountID)); err != nil {
+		_, d, err := visibleProfile(ctx, tx, p, username)
+		if err != nil || d == nil { // a regular user has no followers, but exists
 			return err
 		}
 		list, err = repository.FollowersOf(ctx, tx, p.AccountID, d.ID, pg.Offset, pg.Limit+1)
@@ -482,7 +489,7 @@ func (s *Services) Followers(ctx context.Context, p *Principal, username string,
 func (s *Services) Following(ctx context.Context, p *Principal, username string, pg Paging) (any, error) {
 	var list []model.UserSummary
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		id, err := repository.AccountByUsername(ctx, tx, username)
+		id, _, err := visibleProfile(ctx, tx, p, username)
 		if err != nil {
 			return err
 		}
