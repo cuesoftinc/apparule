@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_row.dart' show LucideHeart;
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -158,4 +159,22 @@ class CommentRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [text] with a leading @mention in [mention] when one is given.
+TextSpan _withMention(String text, TextStyle style, Color? mention) {
+  final match = mention == null
+      ? null
+      : RegExp(r'^@[A-Za-z0-9_.]+').firstMatch(text);
+  if (match == null) return TextSpan(text: text, style: style);
+  return TextSpan(
+    style: style,
+    children: <InlineSpan>[
+      TextSpan(
+        text: match.group(0),
+        style: style.copyWith(color: mention),
+      ),
+      TextSpan(text: text.substring(match.end)),
+    ],
+  );
 }
