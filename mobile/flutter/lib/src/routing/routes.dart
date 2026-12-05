@@ -366,7 +366,8 @@ class PostCommentsRoute extends GoRouteData with $PostCommentsRoute {
     return CustomTransitionPage<void>(
       key: state.pageKey,
       opaque: false,
-      barrierColor: const Color(0x80000000),
+      // Figma overlay/modal-dim: black at 36%.
+      barrierColor: const Color(0x5C000000),
       transitionsBuilder: (context, animation, secondaryAnimation, child) =>
           SlideTransition(
             position: animation.drive(

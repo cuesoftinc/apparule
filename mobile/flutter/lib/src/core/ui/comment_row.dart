@@ -1,6 +1,6 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/action_row.dart' show LucideHeart;
-import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/media_action.dart';
+import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,12 +9,13 @@ import 'package:material_ui/material_ui.dart';
 enum CommentSurface { feed, reels }
 
 /// The Figma `Comment Row` Kind axis: a comment, the post author's comment
-/// (an "Author" tag) or an indented reply.
+/// (an "Author" tag and the text in the accent) or an indented reply.
 enum CommentKind { comment, author, reply }
 
-/// CommentRow — the Figma `Comment Row` set (500:3280): avatar, name and
-/// age, the text, a Reply link and the like heart with its count. Replies
-/// indent under their parent. [likeCount] arrives formatted.
+/// CommentRow — the Figma `Comment Row` set (500:3280): a 44 dp story ring,
+/// the name and age (and the Author tag), the text, a 44 dp Reply target and
+/// the inline like with its count. Replies indent one ring under their
+/// parent. [likeCount] arrives formatted.
 class CommentRow extends StatelessWidget {
   const CommentRow({
     required this.name,
@@ -27,6 +28,9 @@ class CommentRow extends StatelessWidget {
     this.liked = false,
     this.authorLabel = 'Author',
     this.replyLabel = 'Reply',
+    this.replyText = 'Reply',
+    this.profileLabel,
+    this.ring = StoryRingKind.seen,
     this.onLike,
     this.onReply,
     this.onAuthor,
@@ -43,6 +47,13 @@ class CommentRow extends StatelessWidget {
   final bool liked;
   final String authorLabel;
   final String replyLabel;
+
+  /// The visible Reply word; [replyLabel] is its accessible name.
+  final String replyText;
+
+  /// Accessible name of the avatar; "View name profile" when null.
+  final String? profileLabel;
+  final StoryRingKind ring;
   final VoidCallback? onLike;
   final VoidCallback? onReply;
   final VoidCallback? onAuthor;
@@ -55,73 +66,80 @@ class CommentRow extends StatelessWidget {
     final ink = reels ? colors.textOnMedia : colors.textPrimary;
     final soft = reels ? colors.textOnMediaSoft : colors.textSecondary;
     final reply = kind == CommentKind.reply;
+    final author = kind == CommentKind.author;
+    final textInk = author ? colors.accentDefault : ink;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        reply ? AppSpaceTokens.s16 + 44 : AppSpaceTokens.s16,
-        AppSpaceTokens.s8,
+        reply ? AppSpaceTokens.s12 + 44 : AppSpaceTokens.s12,
         AppSpaceTokens.s4,
-        AppSpaceTokens.s8,
+        AppSpaceTokens.s4,
+        AppSpaceTokens.s4,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          AppTapArea(
+          StoryRing(
+            name: name,
+            image: image,
+            kind: ring,
+            size: StoryRingSize.s,
             onPressed: onAuthor,
-            radius: BorderRadius.circular(context.appRadii.full),
-            semanticLabel: name,
-            builder: (context, state) => Avatar(
-              name: name,
-              size: reply ? AvatarSize.xs : AvatarSize.s32,
-              image: image,
-            ),
+            semanticLabel: profileLabel ?? 'View $name profile',
           ),
-          const SizedBox(width: AppSpaceTokens.s12),
+          const SizedBox(width: AppSpaceTokens.s8),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Flexible(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: type.name.copyWith(color: ink),
-                      ),
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpaceTokens.s10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  SizedBox(
+                    height: author ? 20 : 16,
+                    child: Row(
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.name.copyWith(color: ink),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpaceTokens.s6),
+                        Text(age, style: type.caption.copyWith(color: soft)),
+                        if (author) ...<Widget>[
+                          const SizedBox(width: AppSpaceTokens.s6),
+                          Container(
+                            height: 20,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: colors.accentTint,
+                              borderRadius: BorderRadius.circular(
+                                context.appRadii.full,
+                              ),
+                            ),
+                            child: Text(
+                              authorLabel,
+                              style: type.label.copyWith(
+                                color: colors.accentPressed,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    if (kind == CommentKind.author) ...<Widget>[
-                      const SizedBox(width: AppSpaceTokens.s6),
-                      Container(
-                        height: 20,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: colors.accentTint,
-                          borderRadius: BorderRadius.circular(
-                            context.appRadii.full,
-                          ),
-                        ),
-                        child: Text(
-                          authorLabel,
-                          style: type.label.copyWith(
-                            color: colors.accentPressed,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(width: AppSpaceTokens.s8),
-                    Text(age, style: type.caption.copyWith(color: soft)),
-                  ],
-                ),
-                Text(text, style: type.body.copyWith(color: ink)),
-                if (!reply)
+                  ),
+                  Text(text, style: type.body.copyWith(color: textInk)),
                   AppTapArea(
                     onPressed: onReply,
                     radius: BorderRadius.circular(context.appRadii.sm),
                     semanticLabel: replyLabel,
                     builder: (context, state) => Container(
-                      constraints: const BoxConstraints(minHeight: 32),
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
                       alignment: Alignment.centerLeft,
                       child: Text(
                         replyLabel,
@@ -129,30 +147,16 @@ class CommentRow extends StatelessWidget {
                       ),
                     ),
                   ),
-              ],
-            ),
-          ),
-          AppTapArea(
-            onPressed: onLike,
-            radius: BorderRadius.circular(context.appRadii.full),
-            semanticLabel: liked ? 'Unlike comment' : 'Like comment',
-            selected: liked ? true : null,
-            builder: (context, state) => ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  LucideHeart(
-                    color: liked ? colors.accentDefault : soft,
-                    filled: liked,
-                    size: 18,
-                  ),
-                  if (likeCount != null)
-                    Text(likeCount!, style: type.caption.copyWith(color: soft)),
                 ],
               ),
             ),
+          ),
+          MediaAction(
+            kind: MediaActionKind.like,
+            active: liked,
+            count: likeCount,
+            onPressed: onLike,
+            semanticLabel: liked ? 'Unlike comment' : 'Like comment',
           ),
         ],
       ),
