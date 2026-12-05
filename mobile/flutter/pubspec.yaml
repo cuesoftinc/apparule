@@ -159,6 +159,13 @@ flutter:
     - path: assets/seed/dev/demo/
       flavors:
         - dev
+    # The social sample world's stills (people and looks), same flavor scope.
+    - path: assets/seed/dev/social/avatars/
+      flavors:
+        - dev
+    - path: assets/seed/dev/social/looks/
+      flavors:
+        - dev
 
   # Space Grotesk and Plus Jakarta Sans are bundled, never fetched at runtime
   # (mobile-implementation.md §7). Weights follow Figma file A's text styles.
