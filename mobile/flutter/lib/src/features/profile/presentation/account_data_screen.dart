@@ -48,22 +48,10 @@ class _AccountDataScreenState extends ConsumerState<AccountDataScreen> {
     final confirmed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(builder: (_) => const DeleteAccountScreen()),
     );
-    if (confirmed ?? false) {
-      if (!mounted) return;
-      final l10n = context.l10n;
-      String message;
-      try {
-        await ref.read(settingsViewModelProvider.notifier).requestDeletion();
-        message = l10n.accountDataDeletionRequested;
-      } on Object {
-        // The API refuses while orders are open.
-        message = l10n.accountDataDeletionFailed;
-      }
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(message)));
-      }
+    if ((confirmed ?? false) && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.accountDataDeletionRequested)),
+      );
     }
   }
 

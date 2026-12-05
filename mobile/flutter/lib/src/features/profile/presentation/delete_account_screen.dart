@@ -61,7 +61,7 @@ class DeleteAccountScreen extends StatelessWidget {
                 header: true,
                 child: Text(
                   l10n.deleteAccountListLabel,
-                  style: typography.label.copyWith(color: colors.textPrimary),
+                  style: typography.label.copyWith(color: colors.textSecondary),
                 ),
               ),
             ),
