@@ -31,6 +31,8 @@ void main() {
         );
         for (final text in <String>[
           'Delete Account',
+          // A Figma string: one line keeps it greppable against the frame.
+          // ignore: lines_longer_than_80_chars
           'Are you sure? Type DELETE below to confirm. You will be signed out everywhere.',
           'Confirmation',
           'You have 30 days to change your mind. Sign in to cancel.',

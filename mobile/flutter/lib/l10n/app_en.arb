@@ -1162,7 +1162,6 @@
   "settingsLoadFailedTitle": "Couldn’t load settings",
   "settingsLoadFailedBody": "Check your connection and try again.",
   "settingsLoadFailedRetry": "Try Again",
-  "settingsMeasurementSetSection": "Measurement Set",
   "appearanceTitle": "Appearance",
   "appearanceThemeSection": "Theme",
   "appearanceLanguageSection": "Language",
@@ -1193,33 +1192,6 @@
     "description": "Web SettingsView banner copy, verbatim."
   },
   "settingsAccountSection": "Account",
-  "settingsIdentityGoogle": "{email} (Google)",
-  "@settingsIdentityGoogle": {
-    "description": "Settings account line for a Google sign-in; the email renders as fact, not editable.",
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsIdentityApple": "{email} (Apple)",
-  "@settingsIdentityApple": {
-    "description": "Settings account line for a Sign in with Apple account.",
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsIdentityEmailCode": "{email} (email code)",
-  "@settingsIdentityEmailCode": {
-    "description": "Settings account line for an email one-time code account.",
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
   "settingsCreatorSection": "Designers",
   "settingsBecomeDesigner": "Become a Designer",
   "settingsBecomeDesignerMeta": "Sell made to measure looks",
@@ -1228,12 +1200,9 @@
   "settingsPayoutLapsedMeta": "Payout verification lapsed — re-verify",
   "settingsPayoutPendingMeta": "Finish verification to accept requests",
   "settingsEarningsMeta": "Balance, escrow, payout history",
-  "settingsAppearanceSection": "Appearance and Language",
-  "settingsTheme": "Theme",
   "settingsThemeSystem": "System",
   "settingsThemeLight": "Light",
   "settingsThemeDark": "Dark",
-  "settingsLanguage": "Language",
   "settingsLanguageEnglish": "English",
   "settingsNotificationsRow": "Notifications",
   "settingsNotificationsRowMeta": "Push and email alerts",
@@ -1276,26 +1245,13 @@
   },
   "privacyConsentTos": "Terms of service",
   "privacyConsentPrivacy": "Privacy policy",
-  "privacyReadPolicy": "Read the privacy policy →",
-  "accountDataSignedInWithGoogle": "Signed in with Google",
-  "accountDataSignedInWithApple": "Signed in with Apple",
-  "accountDataSignedInWithEmailCode": "Signed in with an email code",
-  "accountDataSignedIn": "Signed in",
   "accountDataYourData": "Your Data",
   "accountDataDownload": "Download My Data",
-  "accountDataDownloadHelper": "Measurements, sessions, posts and orders as JSON — we’ll email a link within 24 hours.",
   "accountDataExportQueued": "Export requested — we’ll email a link within 24 hours.",
-  "accountDataDangerZone": "Danger Zone",
   "accountDataDelete": "Delete Account",
-  "accountDataDeleteHelper": "Removes your measurements, photos, posts and order history. Open orders must finish or cancel first.",
   "accountDataDeletionRequested": "Deletion requested",
   "accountDataDeletionFailed": "Couldn’t request deletion",
   "accountDataLogOut": "Log Out",
-  "deleteSheetExportFirst": "Export Everything First",
-  "@deleteSheetExportFirst": {
-    "description": "The export escape hatch on the Delete Account screen — rights-first (data-model.md §4); not drawn in Figma."
-  },
-  "deleteAccountEyebrow": "Account",
   "deleteAccountHeading": "Delete Account",
   "deleteAccountSubtitle": "Your account is deleted after 30 days, and signing in before then cancels it.",
   "deleteAccountListLabel": "What Gets Deleted",
@@ -1311,17 +1267,10 @@
   "deleteAccountDelete": "Delete My Account",
   "deleteAccountKeep": "Keep My Account",
   "deleteConfirmLead": "Are you sure? Type DELETE below to confirm. You will be signed out everywhere.",
-  "deleteConfirmEyebrow": "Final Step",
-  "deleteConfirmHeading": "Are You Sure?",
-  "deleteConfirmSubtitle": "Type DELETE below to confirm. You will be signed out everywhere.",
   "deleteConfirmFieldLabel": "Confirmation",
   "deleteConfirmHelper": "You have 30 days to change your mind. Sign in to cancel.",
   "settingsBack": "Back",
   "designerOnboardingTitle": "Become a Designer",
-  "designerOnboardingHeadline": "Post outfits. Get commissioned. Get paid.",
-  "designerOnboardingBulletFeed": "Your work in a feed customers browse daily",
-  "designerOnboardingBulletRequests": "Requests arrive with measurements attached",
-  "designerOnboardingBulletPayouts": "Escrow payouts straight to your bank",
   "designerOnboardingUsername": "Username",
   "designerOnboardingUsernameHelper": "Your page: apparule.cuesoft.io/{username}",
   "@designerOnboardingUsernameHelper": {
@@ -1332,7 +1281,6 @@
     }
   },
   "designerOnboardingDisplayName": "Brand Name",
-  "designerOnboardingDisplayNameHelper": "Shown on your posts and profile",
   "designerOnboardingBio": "Bio",
   "designerOnboardingBioHint": "Ankara & aso-oke, made to measure",
   "designerOnboardingBioHelper": "A line about what you sew",
