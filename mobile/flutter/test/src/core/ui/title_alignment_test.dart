@@ -58,7 +58,7 @@ void main() {
         );
         final title = tester.getRect(find.text('What’s Your Email?'));
         final back = tester.getRect(find.bySemanticsLabel('Back'));
-        final action = tester.getRect(find.text('Help'));
+        final action = tester.getRect(find.byType(AppHeaderAction));
         final header = tester.getRect(find.byType(AppHeader));
 
         expect(title.center.dx, closeTo(f.size.width / 2, _tol));
@@ -68,11 +68,9 @@ void main() {
         expect(title.center.dy, closeTo(f.ios ? 22 : 26, _tol));
         // Back control 44 px, 20 px (iOS) or 12 px (Android) from the edge.
         expect(back.left, closeTo(f.ios ? 20 : 12, _tol));
-        // Action ends 8 px inside the trailing slot (20 or 12 from the edge).
-        expect(
-          action.right,
-          closeTo(f.size.width - (f.ios ? 20 : 12) - 8, _tol),
-        );
+        // The action control ends at the trailing slot edge (20 or 12 from
+        // the screen edge).
+        expect(action.right, closeTo(f.size.width - (f.ios ? 20 : 12), _tol));
       });
 
       testWidgets('a long inline title stays centred and clear of both '
@@ -206,9 +204,13 @@ void main() {
             ),
             lead: const AppPageLead(
               eyebrow: 'Step 1 of 2',
-              subtitle: 'We will send you a 6-digit code. No password needed.',
+              subtitle: 'Code sent.',
             ),
-            body: const SizedBox(height: 96, child: Text('Field')),
+            body: const SizedBox(
+              width: double.infinity,
+              height: 96,
+              child: Align(alignment: Alignment.topLeft, child: Text('Field')),
+            ),
             actions: Button(
               label: 'Send Code',
               expand: true,
@@ -221,9 +223,7 @@ void main() {
         );
         final title = tester.getRect(find.text('What’s Your Email?'));
         final lead = tester.getRect(find.text('Step 1 of 2'));
-        final subtitle = tester.getRect(
-          find.text('We will send you a 6-digit code. No password needed.'),
-        );
+        final subtitle = tester.getRect(find.text('Code sent.'));
         final field = tester.getRect(find.text('Field'));
         final button = tester.getRect(find.byType(Button));
 

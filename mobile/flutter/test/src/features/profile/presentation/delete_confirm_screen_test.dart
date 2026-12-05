@@ -49,11 +49,8 @@ void main() {
           find.byIcon(AppIcons.arrowBack),
           ios ? findsNothing : findsOneWidget,
         );
-        // iOS shows the previous step's name as the centred title.
-        expect(
-          find.text('Delete Account'),
-          ios ? findsOneWidget : findsNothing,
-        );
+        // One bar title on both platforms: the heading; no small parent title.
+        expect(find.text('Delete Account'), findsNothing);
 
         // The field is focused: the Input focus state of the frame.
         final field = tester.widget<EditableText>(find.byType(EditableText));

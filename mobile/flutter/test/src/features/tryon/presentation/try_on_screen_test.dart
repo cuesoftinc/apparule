@@ -111,7 +111,7 @@ void main() {
             expect(find.text(text), findsOneWidget, reason: text);
           }
           expect(find.text('Fits You'), findsNWidgets(2));
-          expect(find.text('Try On'), ios ? findsOneWidget : findsNothing);
+          expect(find.text('Try On'), findsNothing);
         });
 
         testWidgets('is drawn on the ground colour', (tester) async {
