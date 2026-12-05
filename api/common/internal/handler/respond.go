@@ -82,3 +82,9 @@ func noContent(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// decodeQuiet reads a JSON body into v and reports whether it could, for the
+// routes that answer 204 whatever the body says.
+func decodeQuiet(r *http.Request, v any) bool {
+	return json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20)).Decode(v) == nil
+}

@@ -49,7 +49,10 @@ type Counts struct {
 
 type Options struct {
 	// ImagesDir holds avatars/<username>.jpg and posts/<post key>.jpg.
-	ImagesDir      string
+	ImagesDir string
+	// ReelsDir holds <reel key>/{poster.jpg,master.m3u8,v0.m3u8,seg*.ts,source.mp4}
+	// as `make seed-reels` leaves them; empty or missing leaves the Reels and video stories out.
+	ReelsDir       string
 	MediaBaseURL   string
 	DetectAccounts bool
 	Now            func() time.Time
@@ -70,6 +73,8 @@ type Result struct {
 	AvatarsSkipped int
 	// PostsSkipped are the posts left out because their photograph is not in ImagesDir.
 	PostsSkipped []string
+	// Social is what stories and Reels this run created and what the seed holds afterwards.
+	Social, SocialTotals SocialCounts
 }
 
 type photo struct {
@@ -90,6 +95,8 @@ type run struct {
 	account map[string]string     // username -> account id
 	design  map[string]string     // username -> designer profile id
 	avatar  map[string]*string
+	// walkerPhotos are the photographs of the walker's own stories (social.go).
+	walkerPhotos []photo
 }
 
 type postState struct {
@@ -129,6 +136,9 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 	if err := r.putObjects(store); err != nil {
 		return nil, err
 	}
+	if err := r.putSocialObjects(store); err != nil {
+		return nil, err
+	}
 	var retiredKeys []string
 	err = db.AsSystem(ctx, func(tx pgx.Tx) error {
 		var err error
@@ -160,6 +170,12 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 			}
 		}
 		if err := r.designerNotes(tx); err != nil {
+			return err
+		}
+		if err := r.social(tx); err != nil {
+			return err
+		}
+		if err := r.socialTotals(tx); err != nil {
 			return err
 		}
 		return r.totals(tx)

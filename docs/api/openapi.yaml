@@ -22,8 +22,8 @@ tags:
   - { name: vault, description: "Measurement vault and asynchronous capture (flows/vault.md, system-design.md §6.1)" }
   - { name: uploads, description: The ticketed upload gateway (api/uploads) }
   - { name: social, description: "Posts, feed, engagement (pages.md B1-B6)" }
-  - { name: stories, description: "24-hour stories, tray, viewers, replies (D67) [Specified, not built]" }
-  - { name: reels, description: "Short video: Reels, views, replays (D68) [Specified, not built]" }
+  - { name: stories, description: "24-hour stories, tray, viewers, replies (D67) [Built locally 2026-12-05]" }
+  - { name: reels, description: "Short video: Reels, views, replays (D68) [Built locally 2026-12-05; transcoding waits for api/media]" }
   - { name: messages, description: "Direct and group messages, requests, realtime ticket (D70, D71) [Specified, not built]" }
   - { name: live, description: "Live runway streams (D73) [Specified, not built]" }
   - { name: events, description: "Events, RSVPs, fashion weeks (D74) [Specified, not built]" }

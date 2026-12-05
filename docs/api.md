@@ -141,7 +141,7 @@ New error codes of the social set (each is added to the catalog in the flow doc 
 | 409 | `age_band_locked` | `13_17` raised to `18_plus` by the account | §2.1 |
 | 422 | `parent_consent_required` | `13_17` without `parent_consent` | §2.1 |
 
-### 2.6 Stories **[Contracted 2026-12-05]**
+### 2.6 Stories **[Built 2026-12-05, local stack; see social-contract.md §8]**
 
 | Method & path | Purpose |
 | --- | --- |
@@ -154,7 +154,7 @@ New error codes of the social set (each is added to the catalog in the flow doc 
 | `DELETE /stories/{id}` | author; removes it at once and starts the purge |
 | `POST /stories/{id}/reply` | `{body? , reaction?}` (a reply or one of 6 quick reactions) → a message in the direct conversation with the author (`kind: story_reply`, `shared_ref.type: story`); the same `messaging_unavailable` and Requests rules as §2.8; `410 story_expired` |
 
-### 2.7 Reels **[Contracted 2026-12-05]**
+### 2.7 Reels **[Built 2026-12-05, local stack; see social-contract.md §8]**
 
 | Method & path | Purpose |
 | --- | --- |
