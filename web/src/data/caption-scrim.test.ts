@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   CAPTION_SCRIM_STRENGTH,
   GRADIENT_DITHER_LEVELS,
+  captionHalo,
   SCRIM_BLEED,
   SCRIM_LAYOUTS,
   captionScrimStrength,
@@ -28,7 +29,6 @@ import {
   SUBLINE_WHITE_ALPHA,
   whiteTextContrast,
 } from "./fashion-legibility";
-import { DATE_MIN_CONTRAST, NAME_MIN_CONTRAST } from "./glyph-contrast";
 import { driftAt, pictureCover, screenPoint } from "./stage-geometry";
 
 const read = (path: string) => readFileSync(join(__dirname, path), "utf8");
@@ -49,9 +49,9 @@ const BOXES: Record<string, Record<string, Layout>> = JSON.parse(
 const WIDTHS = ["390", "744", "834", "1024", "1440"];
 const SLUGS = FASHION_EVENTS.map((e) => eventSlug(e.name));
 // A caption is fully shown from 0.34 slides before its slide to 0.34 after it.
-// Share of box pixels the stand-in asks for (the e2e asks 99.5% of glyph pixels, and all of the name's).
-const PROXY_DATE = 0.99;
-const PROXY_NAME = 0.999;
+// What the scrim alone, with the text halo left out, must hold on the text boxes: well under the e2e's bar (4.5 to 1 and 3 to 1 on every glyph pixel, with the halo), which is the proof.
+const SCRIM_ONLY_BAR = 2;
+const SCRIM_ONLY_SHARE = 0.999;
 const DRIFTS = [-0.34, 0, 0.34].map(driftAt);
 
 interface Still {
@@ -115,18 +115,19 @@ function pictureAt(
 }
 
 interface BoxScore {
-  /** Share of the date line's box pixels at 4.5 to 1. */
+  /** Share of the date line's box pixels at the bar. */
   dateHeld: number;
-  /** Share of the name's box pixels at 3 to 1. */
+  /** Share of the name's box pixels at the bar. */
   nameHeld: number;
 }
 
-/** A stand-in for the glyph measurement of e2e/caption-glyph-contrast.spec.ts, which is the proof: every pixel of the text boxes (ink and the gaps between letters, which sit on the same picture) scored as white text at its own alpha over the picture under the scrim, over every drift the caption is shown at, the lowest share of the three. */
+/** The share of the text boxes' pixels (ink and the gaps between letters, which sit on the same picture) at `bar` to 1 as white text at its own alpha over the picture under the scrim alone, over every drift the caption is shown at, the lowest share of the three. It takes no credit for the halo and is no stand-in for the glyph measurement of e2e/caption-glyph-contrast.spec.ts, which is the proof of 4.5 to 1 and 3 to 1. */
 function boxScore(
   slug: string,
   width: string,
   strength: number,
   scrim: Rgb,
+  bar = SCRIM_ONLY_BAR,
 ): BoxScore {
   const { stage, boxes } = BOXES[slug][width];
   let dateHeld = 1;
@@ -135,7 +136,6 @@ function boxScore(
     const held = { n: [0, 0], s: [0, 0] };
     for (const [kind, bx, by, bw, bh] of boxes) {
       const textAlpha = kind === "n" ? 1 : SUBLINE_WHITE_ALPHA;
-      const bar = kind === "n" ? NAME_MIN_CONTRAST : DATE_MIN_CONTRAST;
       for (let y = by; y < by + bh; y++) {
         for (let x = bx; x < bx + bw; x++) {
           const alpha = scrimAlpha(
@@ -168,7 +168,7 @@ describe("caption scrim data", () => {
       [...SLUGS].sort(),
     );
     for (const slug of SLUGS) {
-      expect(captionScrimStrength(slug), slug).toBeGreaterThanOrEqual(0.12);
+      expect(captionScrimStrength(slug), slug).toBeGreaterThanOrEqual(0.05);
       expect(captionScrimStrength(slug), slug).toBeLessThanOrEqual(0.7);
     }
   });
@@ -193,12 +193,12 @@ describe("caption scrim data", () => {
   });
 });
 
-describe("white text on every event's picture under its own scrim (a stand-in for the glyph measurement in e2e)", () => {
+describe("white text on every event's picture under its own scrim alone, with the text halo left out (e2e/caption-glyph-contrast.spec.ts proves 4.5 to 1 and 3 to 1 with it)", () => {
   it.each([
     ["Light", SCRIM_LIGHT],
     ["Dark", SCRIM_DARK],
   ])(
-    "holds the date line at 4.5 to 1 and the name at 3 to 1 on the text boxes, %s, at 390, 744, 834, 1024 and 1440",
+    "holds both lines at 2 to 1 on the text boxes, %s, at 390, 744, 834, 1024 and 1440",
     (_theme, scrim) => {
       let measured = 0;
       const log: string[] = [];
@@ -217,11 +217,11 @@ describe("white text on every event's picture under its own scrim (a stand-in fo
           expect(
             score.dateHeld,
             `${slug} ${width} date`,
-          ).toBeGreaterThanOrEqual(PROXY_DATE);
+          ).toBeGreaterThanOrEqual(SCRIM_ONLY_SHARE);
           expect(
             score.nameHeld,
             `${slug} ${width} name`,
-          ).toBeGreaterThanOrEqual(PROXY_NAME);
+          ).toBeGreaterThanOrEqual(SCRIM_ONLY_SHARE);
         }
       }
       expect(measured).toBe(SLUGS.length * WIDTHS.length);
@@ -231,7 +231,7 @@ describe("white text on every event's picture under its own scrim (a stand-in fo
     120_000,
   );
 
-  it("measures real contrast: no scrim leaves the bright floors under the bar, and a weaker one still fails", () => {
+  it("measures real contrast: no scrim leaves the bright floors under 2 to 1, and a scrim a quarter of the strength still fails", () => {
     const bright = [
       "kafart",
       "uyo-fashion-week",
@@ -242,10 +242,10 @@ describe("white text on every event's picture under its own scrim (a stand-in fo
         0.5,
       );
       expect(
-        boxScore(slug, "744", captionScrimStrength(slug) * 0.6, SCRIM_LIGHT)
+        boxScore(slug, "390", captionScrimStrength(slug) * 0.25, SCRIM_LIGHT)
           .dateHeld,
         slug,
-      ).toBeLessThan(PROXY_DATE);
+      ).toBeLessThan(SCRIM_ONLY_SHARE);
     }
   });
 
@@ -295,34 +295,24 @@ describe("scrim shape", () => {
   );
 
   it.each(STAGES)(
-    "steps the scrim over flat white by 4.1 levels (Light) and 5.1 (Dark) at most per 8px, up or sideways, drawn the way the browser draws it, at %ipx by %ipx",
+    "steps the strongest scrim over flat white by 4 levels or fewer per 8px, up or sideways, dither left out and drawn the way the browser draws it, at %ipx by %ipx",
     (width, height) => {
       // the strongest scrim over pure white, the largest step a floor can show
       const top = Math.max(...Object.values(CAPTION_SCRIM_STRENGTH));
-      for (const [scrim, bound] of [
-        [SCRIM_LIGHT, 4.1],
-        [SCRIM_DARK, 5.1],
-      ] as const) {
+      for (const scrim of [SCRIM_LIGHT, SCRIM_DARK]) {
         const worst = scrimStepOverWhite(width, height, top, scrim);
-        expect(worst).toBeLessThanOrEqual(bound);
+        expect(worst).toBeLessThanOrEqual(4.01);
         expect(worst).toBeGreaterThan(1.5);
       }
     },
   );
 
-  it("is the bound e2e/home.spec.ts holds the render to: this model at 0.62 over white plus the dither a gradient adds", () => {
-    // the render of that test read 4 levels at 390, 744 and 834 and 5 at 1024
-    // and 1440, in Light and Dark
-    for (const [scrim, rendered] of [
-      [SCRIM_LIGHT, 4],
-      [SCRIM_DARK, 5],
-    ] as const) {
-      const model = scrimStepOverWhite(390, 780, 0.62, scrim);
-      expect(model).toBeGreaterThan(rendered - 1 - GRADIENT_DITHER_LEVELS);
-      expect(model + GRADIENT_DITHER_LEVELS).toBeGreaterThanOrEqual(
-        rendered - 1,
-      );
-    }
+  it("adds the dither the render measured to the model's step, no more: e2e/scrim-step.spec.ts read at most 4.93 levels per 8px over white at the strongest scrim, in Chromium and WebKit, Light and Dark, five widths", () => {
+    const rendered = 4.93;
+    const top = Math.max(...Object.values(CAPTION_SCRIM_STRENGTH));
+    const model = scrimStepOverWhite(1440, 836, top, SCRIM_DARK);
+    expect(model + GRADIENT_DITHER_LEVELS).toBeGreaterThanOrEqual(rendered);
+    expect(model + GRADIENT_DITHER_LEVELS - rendered).toBeLessThan(0.5);
     expect(rampShare(0)).toBe(1);
     expect(rampShare(1)).toBe(0);
     expect(rampShare(0.5)).toBeCloseTo(0.5, 6);
@@ -346,14 +336,37 @@ describe("scrim shape", () => {
   });
 });
 
+/** A stylesheet as the formatter leaves it, compared as the generator writes it: no whitespace, numbers without trailing zeros. */
+const flat = (css: string): string =>
+  css
+    .replace(/\s+/g, "")
+    .replace(/(\d+\.\d*?)0+(?=\D)/g, "$1")
+    .replace(/(\d)\.(?=\D)/g, "$1");
+
 describe("scrim in the stylesheet and the component", () => {
   it("ships the utility the generator writes, and nothing of the old plate", () => {
-    expect(GLOBALS).toContain(`background-image: ${scrimGradient()};`);
-    expect(GLOBALS).toContain(`mask-image: ${scrimMask()};`);
-    expect(GLOBALS).toContain(`-webkit-mask-image: ${scrimMask()};`);
+    expect(flat(GLOBALS)).toContain(
+      flat(`background-image: ${scrimGradient()};`),
+    );
+    expect(flat(GLOBALS)).toContain(flat(`mask-image: ${scrimMask()};`));
+    expect(flat(GLOBALS)).toContain(
+      flat(`-webkit-mask-image: ${scrimMask()};`),
+    );
     expect(GLOBALS).not.toContain("caption-scrim-mask");
     expect(SOURCE).not.toContain("bg-scrim/75");
     expect(SOURCE).not.toContain("caption-scrim-mask");
+  });
+
+  it("ships the text halo the generator writes, on the stage caption's name and date line and not on the gallery cards", () => {
+    expect(flat(GLOBALS)).toContain(
+      flat(`@utility caption-halo { text-shadow: ${captionHalo()};`),
+    );
+    expect(captionHalo().split("), ")).toHaveLength(3);
+    expect(SOURCE.match(/caption-halo/g)).toHaveLength(2);
+    expect(SOURCE).toMatch(/: "caption-halo text-\[26px\]\/8 /);
+    expect(SOURCE).toMatch(
+      /: "caption-halo text-\[14px\]\/\[21px\] text-white\/\[\.88\]/,
+    );
   });
 
   it("eases both ramps with smoothstep stops from full to nothing", () => {

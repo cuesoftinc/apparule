@@ -62,7 +62,7 @@ describe("glyph report", () => {
     ground: [value, value, value] as const,
   });
 
-  it("holds the date line to 4.5 on 99.5% of its pixels and the name to 3 on all of them", () => {
+  it("holds the date line to 4.5 and the name to 3 on every pixel", () => {
     const good = [
       ...Array.from({ length: 1000 }, () => ground("date", 40)),
       ...Array.from({ length: 300 }, () => ground("name", 90)),
@@ -73,13 +73,14 @@ describe("glyph report", () => {
     expect(report.name.pixels).toBe(300);
   });
 
-  it("fails on 6 bright date pixels in 1000, passes on 5, and fails on one bright name pixel", () => {
+  it("fails on one bright date pixel in 1000 and on one bright name pixel", () => {
     const dates = (bright: number) => [
       ...Array.from({ length: 1000 - bright }, () => ground("date", 40)),
       ...Array.from({ length: bright }, () => ground("date", 200)),
     ];
     const names = [ground("name", 90)];
-    expect(reportGlyphs([...dates(5), ...names]).ok).toBe(true);
+    expect(reportGlyphs([...dates(0), ...names]).ok).toBe(true);
+    expect(reportGlyphs([...dates(1), ...names]).ok).toBe(false);
     expect(reportGlyphs([...dates(6), ...names]).ok).toBe(false);
     expect(
       reportGlyphs([...dates(0), ground("name", 90), ground("name", 190)]).ok,

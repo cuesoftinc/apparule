@@ -3,7 +3,9 @@
 // (and before hydration), so the proof is rendered: the pixels of the walker's
 // box with the video as shipped must equal the pixels with the video removed,
 // in Chromium and WebKit, with scripts off, in the gap before hydration, and
-// once the clip is live.
+// once the clip is live, and with no canvas at all (the poster stays up and the
+// bare video is never shown). The page is also scanned for any native select,
+// datalist, date, time or date-time control.
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import sharp from "sharp";
 
@@ -223,5 +225,85 @@ for (const view of VIEWS) {
       await shown.context.close();
       await bare.context.close();
     });
+
+    test("with no canvas the poster stays up and the bare clip is never shown", async ({
+      browser,
+      baseURL,
+    }) => {
+      const open = async (style: string) => {
+        const context = await browser.newContext({
+          baseURL,
+          viewport: { width: view.width, height: view.height },
+          deviceScaleFactor: 1,
+        });
+        await context.addInitScript(() => {
+          HTMLCanvasElement.prototype.getContext = () => null;
+        });
+        const page = await context.newPage();
+        const poster = page.waitForResponse(/walker-poster\.webp/);
+        await page.goto("/");
+        await poster;
+        await page.getByTestId("fashion-track").waitFor();
+        await page
+          .locator("video source")
+          .first()
+          .waitFor({ state: "attached" });
+        await page.addStyleTag({ content: style });
+        await page.getByTestId("fashion-stage").scrollIntoViewIfNeeded();
+        await page.evaluate(() => window.scrollBy(0, 40));
+        await page.waitForTimeout(1500);
+        return { context, page };
+      };
+      const shipped = await open(BASE_CSS);
+      const bare = await open(NO_VIDEO);
+      const noPoster = await open(
+        `${BASE_CSS}[data-testid="fashion-walker-poster"]{visibility:hidden !important}`,
+      );
+      const state = await shipped.page.evaluate(() => ({
+        canvas: document.querySelector<HTMLCanvasElement>(
+          '[data-testid="fashion-walker-canvas"]',
+        )!.style.opacity,
+        poster: getComputedStyle(
+          document.querySelector('[data-testid="fashion-walker-poster"]')!,
+        ).opacity,
+        video: getComputedStyle(
+          document.querySelector('[data-testid="fashion-walker"] video')!,
+        ).visibility,
+      }));
+      expect(state.canvas, "no canvas drew her").not.toBe("1");
+      expect(state.poster, "poster is up").toBe("1");
+      expect(state.video, "video is hidden").toBe("hidden");
+      const a = await walkerPixels(shipped.page);
+      const b = await walkerPixels(bare.page);
+      const c = await walkerPixels(noPoster.page);
+      expect(changed(a, b).count, "pixels the video adds").toBe(0);
+      expect(
+        changed(a, c).count,
+        "pixels the poster adds (the check can fail)",
+      ).toBeGreaterThan(500);
+      for (const { context } of [shipped, bare, noPoster])
+        await context.close();
+    });
   });
 }
+
+test("the home page draws no native select, datalist, date, time or date-time control, and its language control is the designed one", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByTestId("fashion-track").waitFor();
+  // after hydration: Radix writes a hidden form shim into the server HTML and takes it out once it knows the trigger is in no form
+  await page.waitForLoadState("networkidle");
+  const language = page.getByRole("combobox", { name: "Language" });
+  await language.scrollIntoViewIfNeeded();
+  await expect(language).toBeVisible();
+  await page.waitForTimeout(500);
+  const native = await page.evaluate(
+    () =>
+      document.querySelectorAll(
+        'select, datalist, input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"], input[type="week"]',
+      ).length,
+  );
+  expect(native, "native controls on the page").toBe(0);
+  await expect(language).toHaveCSS("cursor", "pointer");
+});

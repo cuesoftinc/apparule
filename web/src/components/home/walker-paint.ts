@@ -150,6 +150,19 @@ function grainPattern(ctx: Ctx): CanvasPattern | null {
   }
 }
 
+/** Backing size of the walker canvases for a box of `boxW` by `boxH` CSS px at `dpr`: one canvas pixel per screen pixel, never above the clip's own size, so the browser's downscale filter (which differs between engines and smooths film grain differently) never runs on the canvas. */
+export function walkerCanvasSize(
+  boxW: number,
+  boxH: number,
+  dpr: number,
+): { width: number; height: number } {
+  const scale = Math.max(1, dpr);
+  return {
+    width: Math.min(WALKER_W, Math.max(1, Math.round(boxW * scale))),
+    height: Math.min(WALKER_H, Math.max(1, Math.round(boxH * scale))),
+  };
+}
+
 /** 2D contexts for the walker canvas and its reflection, or null where canvas is unavailable. */
 export function createSurface(
   main: HTMLCanvasElement,
@@ -247,10 +260,16 @@ export interface PaintResult {
   gloss: number;
 }
 
-/** How the film grain is laid: `cell` canvas pixels per screen pixel and the clip's frame number. */
+/** How the film grain is laid: `cell` canvas pixels per screen pixel, the clip's frame number, and whether the stage is lg or wider (which picks the look's wide grain). */
 export interface GrainSetting {
   cell: number;
   frame: number;
+  wide?: boolean;
+}
+
+/** The look's grain, in levels, for a narrow or a wide stage. */
+export function grainOf(look: WalkerLook, wide: boolean): number {
+  return wide ? look.grainWide : look.grain;
 }
 
 /** Paints the current frame lit by the blend of `from` and `to` (`weight` 0 to 1 towards `to`). */
@@ -281,7 +300,8 @@ export function paintWalker(
     keyLight(ctx, width, height, look, w);
   }
   ctx.globalAlpha = 1;
-  const sigma = from.grain * (1 - weight) + to.grain * weight;
+  const wide = grain.wide === true;
+  const sigma = grainOf(from, wide) * (1 - weight) + grainOf(to, wide) * weight;
   if (surface.grain && sigma > 0) {
     filmGrain(
       ctx,

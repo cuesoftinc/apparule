@@ -4,9 +4,8 @@ import { SUBLINE_WHITE_ALPHA, whiteTextContrast } from "./fashion-legibility";
 
 export type GlyphKind = "name" | "date";
 
-/** Contrast the date line (17 to 21 px) must hold on 99.5% of its glyph pixels. */
+/** Contrast the date line (17 to 21 px) must hold on every one of its glyph pixels. */
 export const DATE_MIN_CONTRAST = 4.5;
-export const DATE_PIXEL_SHARE = 0.995;
 /** Contrast the name (large bold) must hold on every glyph pixel. */
 export const NAME_MIN_CONTRAST = 3;
 /** A pixel is a glyph pixel when any channel differs by this many levels between the text shown and hidden. */
@@ -170,6 +169,6 @@ export function reportGlyphs(
       name.pixels > 0 &&
       date.pixels > 0 &&
       name.below === 0 &&
-      date.held >= DATE_PIXEL_SHARE,
+      date.below === 0,
   };
 }

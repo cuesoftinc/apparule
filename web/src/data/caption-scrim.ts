@@ -12,7 +12,7 @@ export interface ScrimLayout {
 export const SCRIM_LAYOUTS: Readonly<Record<ScrimBreakpoint, ScrimLayout>> = {
   phone: { plateau: 142, ramp: 560, x0: null, x1: null },
   tablet: { plateau: 152, ramp: 560, x0: null, x1: null },
-  desktop: { plateau: 200, ramp: 560, x0: 660, x1: 1250 },
+  desktop: { plateau: 240, ramp: 560, x0: 660, x1: 1250 },
 };
 
 /** px the scrim runs below the stage's floor edge, so a caption riding up on the scroll never lifts its strong end off the edge. */
@@ -92,7 +92,7 @@ export function rampShare(u: number): number {
   return from + (to - from) * (at - k);
 }
 
-/** Luminance levels a browser can add to a gradient's neighbouring pixels by dithering, on top of the smooth step. */
+/** Luminance levels a browser adds to a gradient's step per 8 px, on top of the model's: e2e/scrim-step.spec.ts read at most 1.93 beyond it (WebKit, Dark, 1024 and 1440), in Chromium and WebKit, so the bound is 2. */
 export const GRADIENT_DITHER_LEVELS = 2;
 
 /** The steepest luminance step per 8 px, up or sideways, of the scrim at `strength` laid over flat white on a stage of this size, drawn as the browser does: the ramp as straight lines between its stops, the scrim colour mixed over white and rounded to whole levels per channel, luminance by the WCAG weights on the encoded values. The painted step is this plus up to `GRADIENT_DITHER_LEVELS`. */
@@ -142,34 +142,49 @@ export function scrimMask(): string {
   return `linear-gradient(to right, ${stops.join(", ")})`;
 }
 
-/** Strength (0 to 1) of each event's scrim: the least, plus 0.03 of headroom for the browser's gradient dither, that holds the caption's glyph pixels at 4.5 to 1 (date line, 99.5% of them) and 3 to 1 (name, all of them) at every width, in Light and Dark, over the three scroll positions it is fully shown at; measured in the render by e2e/caption-glyph-contrast.spec.ts and scored by src/data/glyph-contrast.ts. */
+/** Layers of the caption's text halo: the scrim colour at `alpha` percent, blurred `blur` px, dropped straight behind the glyphs so white text keeps its ground without a heavier scrim. */
+export const CAPTION_HALO_LAYERS: readonly (readonly [number, number])[] = [
+  [3, 70],
+  [3, 70],
+  [10, 50],
+];
+
+/** The halo as a `text-shadow` value. */
+export function captionHalo(): string {
+  return CAPTION_HALO_LAYERS.map(
+    ([blur, alpha]) =>
+      `0 0 ${blur}px color-mix(in srgb, var(--ap-scrim) ${alpha}%, transparent)`,
+  ).join(", ");
+}
+
+/** Strength (0 to 1) of each event's scrim: the least that holds every glyph pixel of the caption at 4.5 to 1 (date line) and 3 to 1 (name), with the text halo on, at 390, 744, 834, 1024 and 1440, in Light and Dark, in Chromium and WebKit, over the three scroll positions it is fully shown at, plus 0.03 for the gradient's dither (0.05 where no scrim is needed); measured in the render by e2e/caption-glyph-contrast.spec.ts, which also fails in WebKit, the engine that needs the most, when 0.07 less still passes. */
 export const CAPTION_SCRIM_STRENGTH: Readonly<Record<string, number>> = {
-  egbaliganza: 0.55,
-  "woven-threads": 0.54,
-  "ibadan-urban-fashion-week": 0.12,
-  "the-week-of-fashion-south-africa": 0.63,
-  "epic-fashion-week": 0.55,
-  "uyo-fashion-week": 0.63,
-  mafest: 0.34,
-  "coal-city-fashion-experience": 0.63,
-  "africa-fashion-up": 0.12,
-  "africa-fashion-week-london": 0.12,
-  "african-fashion-week-toronto": 0.15,
-  "the-lagos-bridal-show": 0.51,
-  "lagos-fashion-week": 0.52,
-  "nigeria-fashion-week": 0.45,
-  "fashion-fables-runway-africa": 0.12,
-  "south-african-fashion-week": 0.17,
-  "gtco-fashion-weekend": 0.32,
-  "runway-coterie": 0.48,
-  affest: 0.6,
-  kafart: 0.63,
-  "soweto-fashion-week": 0.12,
-  "africa-fashion-week-nigeria": 0.6,
-  "edo-carnival": 0.26,
-  "dakar-fashion-week": 0.55,
-  "accra-fashion-week": 0.48,
-  "african-fashion-week-miami": 0.49,
+  egbaliganza: 0.36,
+  "woven-threads": 0.45,
+  "ibadan-urban-fashion-week": 0.05,
+  "the-week-of-fashion-south-africa": 0.54,
+  "epic-fashion-week": 0.48,
+  "uyo-fashion-week": 0.55,
+  mafest: 0.26,
+  "coal-city-fashion-experience": 0.55,
+  "africa-fashion-up": 0.05,
+  "africa-fashion-week-london": 0.05,
+  "african-fashion-week-toronto": 0.05,
+  "the-lagos-bridal-show": 0.42,
+  "lagos-fashion-week": 0.44,
+  "nigeria-fashion-week": 0.26,
+  "fashion-fables-runway-africa": 0.05,
+  "south-african-fashion-week": 0.05,
+  "gtco-fashion-weekend": 0.13,
+  "runway-coterie": 0.27,
+  affest: 0.46,
+  kafart: 0.57,
+  "soweto-fashion-week": 0.05,
+  "africa-fashion-week-nigeria": 0.44,
+  "edo-carnival": 0.28,
+  "dakar-fashion-week": 0.47,
+  "accra-fashion-week": 0.38,
+  "african-fashion-week-miami": 0.39,
 };
 
 export const SCRIM_FALLBACK_STRENGTH = 0.6;

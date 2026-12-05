@@ -524,8 +524,9 @@ export function slideshowEvents(
 
 export type Rgb = readonly [number, number, number];
 
-/** CSS filter inputs that sit the walker's tone in a venue. */
+/** CSS filter inputs that sit the walker's tone in a venue; `blur` is the softening, in px, that takes her own noise down to a cleaner picture's. */
 export interface WalkerGrade {
+  blur: number;
   brightness: number;
   contrast: number;
   saturate: number;
@@ -544,19 +545,23 @@ export interface WalkerLight {
 export interface WalkerLook {
   grade: WalkerGrade;
   light: WalkerLight;
-  /** Strength (0 to 1) of the film grain laid on her so she carries the picture's own grain, measured on the stills (walker-grain.test.ts). */
+  /** Levels of film grain laid on her below lg, so she carries the picture's own grain as the render shows it (e2e/walker-look.spec.ts); the picture is cropped differently from lg, and the ground round her has another grain there. */
   grain: number;
+  /** The same from lg. */
+  grainWide: number;
   gloss: number;
 }
 
 function look(
   grade: [number, number, number, number],
   light: [number, number, Rgb, Rgb],
-  grain: number,
+  grain: [number, number],
   gloss = 0,
+  blur = 0,
 ): WalkerLook {
   return {
     grade: {
+      blur,
       brightness: grade[0],
       contrast: grade[1],
       saturate: grade[2],
@@ -568,7 +573,8 @@ function look(
       warm: light[2],
       shade: light[3],
     },
-    grain,
+    grain: grain[0],
+    grainWide: grain[1],
     gloss,
   };
 }
@@ -577,151 +583,213 @@ function look(
 export const NEUTRAL_LOOK: WalkerLook = look(
   [1, 1, 1, 0],
   [0, 0, [255, 255, 255], [0, 0, 0]],
-  0,
+  [0, 0],
 );
 
-/** Per-event look, read by eye from each picture's light direction, floor and colour (brightness, contrast, saturation, warmth; key light; gloss) and from each still's film grain (data/walker-grain.test.ts re-derives it), so she reads as lit by the venue and as shot with it. */
+/** Per-event look, read by eye from each picture's light direction, floor and colour (brightness, contrast, saturation, warmth; key light; gloss) and fitted on the render to each still's film grain, brightness and cast (e2e/walker-look.spec.ts holds them), so she reads as lit by the venue and as shot with it. */
 export const WALKER_LOOKS: Readonly<Record<string, WalkerLook>> = {
   egbaliganza: look(
-    [0.89, 1.04, 0.94, 0.01],
-    [285, 0.16, [255, 206, 150], [34, 22, 14]],
-    2.0,
+    [0.86, 1.04, 0.94, 0.07],
+    [82, 0.19, [255, 240, 219], [26, 22, 8]],
+    [6.96, 5.48],
     0.3,
+    0,
   ),
   "woven-threads": look(
-    [0.91, 0.98, 1.0, 0.04],
-    [280, 0.12, [255, 222, 170], [46, 28, 16]],
-    0.3,
+    [1, 0.98, 1, 0.25],
+    [22, 0.11, [255, 234, 189], [60, 32, 23]],
+    [2.36, 2.05],
+    0,
+    0,
   ),
   "ibadan-urban-fashion-week": look(
-    [1.0, 1.02, 0.94, 0.0],
-    [270, 0.14, [255, 196, 140], [40, 24, 22]],
-    0.9,
+    [0.87, 1.02, 0.94, 0],
+    [297, 0.16, [255, 248, 244], [17, 22, 24]],
+    [3.51, 3.13],
+    0,
+    0,
   ),
   "the-week-of-fashion-south-africa": look(
-    [0.9, 1.04, 0.94, 0.0],
-    [300, 0.1, [230, 235, 240], [14, 20, 24]],
-    0.4,
+    [1.11, 1.04, 0.94, 0],
+    [279, 0.19, [255, 251, 240], [27, 28, 17]],
+    [2, 1.89],
+    0,
+    0,
   ),
   "epic-fashion-week": look(
-    [1.02, 1.07, 0.94, 0.02],
-    [0, 0.2, [255, 244, 225], [8, 10, 14]],
+    [1.07, 1.07, 0.94, 0],
+    [47, 0.14, [251, 255, 242], [34, 31, 16]],
+    [0.13, 0.23],
+    0,
     0,
   ),
   "uyo-fashion-week": look(
-    [0.99, 1.04, 0.94, 0.02],
-    [0, 0.12, [255, 208, 140], [28, 16, 8]],
+    [1.15, 1.04, 0.94, 0],
+    [90, 0.2, [255, 244, 230], [13, 17, 7]],
+    [2.25, 1.63],
+    0,
     0,
   ),
   mafest: look(
-    [1.03, 1.03, 1.0, 0.04],
-    [0, 0.08, [200, 215, 255], [14, 16, 30]],
+    [0.73, 1.03, 1, 0.25],
+    [90, 0.2, [255, 208, 188], [35, 19, 14]],
+    [0.4, 0.4],
     0,
+    0.1,
   ),
   "coal-city-fashion-experience": look(
-    [1.05, 0.97, 1.0, 0.06],
-    [0, 0.08, [255, 246, 230], [16, 24, 12]],
-    1.2,
+    [1.15, 0.97, 1, 0],
+    [0, 0.08, [255, 251, 247], [42, 20, 13]],
+    [4.6, 3.41],
+    0,
+    0,
   ),
   "africa-fashion-up": look(
-    [1.03, 1.03, 1.0, 0.06],
-    [270, 0.12, [235, 240, 225], [16, 18, 16]],
-    0.5,
+    [1.05, 1.03, 1, 0],
+    [74, 0.18, [225, 236, 255], [22, 25, 25]],
+    [3.68, 1.26],
+    0,
+    0,
   ),
   "africa-fashion-week-london": look(
-    [0.91, 0.98, 0.94, 0.03],
-    [275, 0.1, [255, 236, 205], [36, 26, 16]],
+    [0.97, 0.98, 0.94, 0],
+    [298, 0.16, [255, 232, 216], [7, 13, 10]],
+    [1.24, 1.62],
+    0,
     0,
   ),
   "african-fashion-week-toronto": look(
-    [1.01, 1.0, 1.0, 0.06],
-    [270, 0.12, [255, 232, 200], [28, 28, 26]],
-    0.3,
+    [1.15, 1, 1, 0],
+    [55, 0.15, [255, 253, 241], [17, 16, 10]],
+    [0, 0],
+    0,
+    2,
   ),
   "the-lagos-bridal-show": look(
-    [1.06, 0.98, 1.0, 0.05],
-    [0, 0.1, [255, 226, 185], [40, 26, 22]],
-    0.3,
+    [0.75, 0.98, 1, 0.25],
+    [337, 0.11, [255, 208, 185], [11, 11, 7]],
+    [3.38, 2.53],
+    0,
+    0,
   ),
   "lagos-fashion-week": look(
-    [1.04, 1.02, 1.0, 0.05],
-    [0, 0.1, [240, 246, 255], [14, 20, 22]],
+    [1, 1.02, 1, 0.01],
+    [345, 0.1, [255, 247, 230], [37, 28, 17]],
+    [1.02, 0.87],
+    0,
     0,
   ),
   "nigeria-fashion-week": look(
-    [0.96, 0.96, 1.0, 0.18],
-    [270, 0.09, [255, 240, 215], [40, 34, 28]],
-    2.0,
+    [0.92, 0.96, 1, 0.25],
+    [21, 0.11, [255, 221, 185], [41, 46, 44]],
+    [4, 3.39],
+    0,
+    0,
   ),
   "fashion-fables-runway-africa": look(
-    [0.92, 1.06, 0.94, 0.02],
-    [0, 0.08, [255, 190, 110], [10, 10, 16]],
-    1.1,
+    [0.67, 1.06, 0.94, 0],
+    [34, 0.12, [255, 250, 246], [31, 32, 34]],
+    [7.92, 6.9],
+    0,
+    0,
   ),
   "south-african-fashion-week": look(
-    [0.97, 1.0, 1.0, 0.05],
-    [45, 0.1, [255, 226, 185], [34, 22, 12]],
+    [1.02, 1, 1, 0],
+    [90, 0.2, [255, 242, 234], [14, 19, 19]],
+    [1.73, 1.92],
+    0,
     0,
   ),
   "gtco-fashion-weekend": look(
-    [1.06, 1.02, 0.94, 0.0],
-    [270, 0.1, [255, 236, 205], [24, 24, 20]],
-    1.0,
+    [1.05, 1.02, 0.94, 0.25],
+    [90, 0.2, [255, 245, 202], [23, 23, 11]],
+    [2.36, 1.83],
+    0,
+    0,
   ),
   "runway-coterie": look(
-    [1.01, 1.06, 1.0, 0.07],
-    [0, 0.18, [255, 248, 235], [8, 8, 10]],
+    [1.08, 1.06, 1, 0],
+    [60, 0.16, [255, 248, 227], [29, 24, 19]],
+    [1.17, 0.99],
+    0,
     0,
   ),
   affest: look(
-    [1.04, 1.05, 1.0, 0.06],
-    [0, 0.06, [255, 170, 150], [26, 12, 22]],
-    0.6,
+    [0.84, 1.05, 1, 0.25],
+    [18, 0.1, [255, 210, 166], [41, 41, 43]],
+    [4.52, 3.57],
+    0,
+    0,
   ),
   kafart: look(
-    [1.06, 0.98, 1.0, 0.05],
-    [60, 0.14, [255, 222, 168], [40, 26, 16]],
+    [1.15, 0.98, 1, 0.25],
+    [270, 0.2, [255, 231, 184], [47, 37, 24]],
+    [2.45, 1.67],
+    0,
     0,
   ),
   "soweto-fashion-week": look(
-    [0.88, 1.06, 1.0, 0.05],
-    [0, 0.12, [255, 214, 170], [18, 10, 8]],
-    0,
+    [0.94, 1.06, 1, 0],
+    [90, 0.2, [255, 169, 122], [24, 15, 13]],
+    [1.52, 1.3],
     0.45,
+    0,
   ),
   "africa-fashion-week-nigeria": look(
-    [1.06, 0.97, 0.94, 0.02],
-    [0, 0.12, [255, 214, 160], [30, 24, 18]],
-    0.7,
+    [1.03, 0.97, 0.94, 0],
+    [62, 0.16, [255, 244, 227], [22, 22, 4]],
+    [0.81, 1.44],
+    0,
+    0,
   ),
   "edo-carnival": look(
-    [0.96, 1.04, 1.0, 0.14],
-    [270, 0.16, [255, 176, 120], [44, 16, 10]],
-    0.6,
+    [0.83, 1.04, 1, 0.25],
+    [324, 0.13, [255, 224, 202], [47, 25, 18]],
+    [1.45, 1.35],
+    0,
+    0,
   ),
   "dakar-fashion-week": look(
-    [0.99, 1.0, 1.0, 0.11],
-    [0, 0.1, [255, 200, 120], [34, 24, 14]],
-    0.3,
+    [1.15, 1, 1, 0.25],
+    [0, 0.08, [255, 241, 202], [5, 4, 2]],
+    [2.63, 2],
+    0,
+    0,
   ),
   "accra-fashion-week": look(
-    [1.06, 1.03, 0.94, 0.01],
-    [80, 0.14, [255, 236, 205], [30, 20, 14]],
-    1.4,
+    [0.97, 1.03, 0.94, 0.24],
+    [90, 0.2, [255, 240, 207], [45, 25, 14]],
+    [2.46, 1.94],
+    0,
+    0,
   ),
   "african-fashion-week-miami": look(
-    [1.04, 1.01, 0.94, 0.0],
-    [285, 0.12, [255, 222, 180], [24, 24, 20]],
-    0.7,
+    [1.15, 1.01, 0.94, 0],
+    [30, 0.12, [255, 225, 204], [44, 38, 37]],
+    [0.25, 0.66],
+    0,
+    0,
   ),
 };
+
+/** Share of the ground shadow's width its soft ellipse slides away from the key light, at the strongest key light of any venue. */
+export const SHADOW_SHIFT_MAX = 0.18;
+/** Strength of the strongest key light of any venue (data/fashion-events.test.ts holds every look under it). */
+export const KEY_STRENGTH_MAX = 0.2;
+/** Where a key light drops her shadow: the soft ellipse's shift as a share of its width, positive to the right. It slides to the side away from the lit one (the light comes from `angle`, 90 being from the right) and by how hard the light is, so a light from straight above or below leaves it centred. */
+export function shadowShift(light: WalkerLight): number {
+  const rad = (light.angle * Math.PI) / 180;
+  return (
+    -Math.sin(rad) * (light.strength / KEY_STRENGTH_MAX) * SHADOW_SHIFT_MAX
+  );
+}
 
 export function walkerLook(name: string): WalkerLook {
   return WALKER_LOOKS[eventSlug(name)] ?? NEUTRAL_LOOK;
 }
 
 function gradeFilter(grade: WalkerGrade): string {
-  return `brightness(${grade.brightness.toFixed(2)}) contrast(${grade.contrast.toFixed(2)}) saturate(${grade.saturate.toFixed(2)}) sepia(${grade.sepia.toFixed(2)})`;
+  return `blur(${grade.blur.toFixed(2)}px) brightness(${grade.brightness.toFixed(2)}) contrast(${grade.contrast.toFixed(2)}) saturate(${grade.saturate.toFixed(2)}) sepia(${grade.sepia.toFixed(2)})`;
 }
 
 /** Neutral walker grade: the filter list every grade shares, so grades blend when the event changes. */

@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The pixel measurements of the landing slideshow (web-e2e-glyph) start here, once per integration batch.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -365,6 +367,49 @@ jobs:
           name: playwright-report
           path: web/playwright-report
           retention-days: 7
+
+  web-e2e-glyph:
+    name: web · pixel measurements (${{ matrix.project }})
+    # Renders every landing event at several widths in two themes: run by hand per integration batch, never on a push.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [glyph-chromium, glyph-webkit]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (TEST_MODE)
+        run: npm run build
+        env:
+          NEXT_PUBLIC_TEST_MODE: "true"
+
+      - name: Install Playwright browsers
+        run: |
+          getent hosts azure.archive.ubuntu.com >/dev/null || echo 'http://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+          npx playwright install --with-deps chromium webkit || npx playwright install chromium webkit
+
+      - name: Pixel measurements (no retries)
+        run: npm run test:e2e:glyph -- --project=${{ matrix.project }}
+        env:
+          NEXT_PUBLIC_TEST_MODE: "true"
+          CI: "true"
 
   mobile:
     name: mobile · format + codegen + analyze + test

@@ -122,7 +122,10 @@ const EPIC: WalkerLook = {
   ...WALKER_LOOKS["soweto-fashion-week"],
   grain: 1.5,
 };
-const MATTE: WalkerLook = { ...WALKER_LOOKS["nigeria-fashion-week"], grain: 0 };
+const MATTE: WalkerLook = {
+  ...WALKER_LOOKS["nigeria-fashion-week"],
+  grain: 0,
+};
 
 describe("feetAt", () => {
   it("reads the foot table by loop fraction and clamps at both ends", () => {

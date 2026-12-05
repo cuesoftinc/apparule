@@ -19,7 +19,7 @@ import {
   type CSSProperties,
   type Ref,
 } from "react";
-import { captionScrimStrength } from "@/data/caption-scrim";
+import { captionScrimStrength, scrimBreakpoint } from "@/data/caption-scrim";
 import {
   blendAnchors,
   crossfadePair,
@@ -27,6 +27,7 @@ import {
   eventLocation,
   eventSlug,
   shadowOpacity,
+  shadowShift,
   slideshowEvents,
   walkerAnchor,
   walkerGrade,
@@ -39,6 +40,12 @@ import {
   pictureCover,
   screenPoint,
 } from "@/data/stage-geometry";
+import {
+  CAPTION_PARALLAX_PX,
+  CAPTION_ROOM_VAR,
+  captionClearance,
+  captionRoom,
+} from "@/data/caption-clearance";
 import { WALKER_SOLE_Y } from "@/data/walker-feet";
 import {
   CONTACT_FLOOR,
@@ -48,6 +55,7 @@ import {
   SHADOW_OCCLUSION_BOX,
   WALKER_H,
   WALKER_W,
+  walkerCanvasSize,
   createSurface,
   feetAt,
   paintWalker,
@@ -85,8 +93,6 @@ const PUSH = 0.03;
 const BASE_FEET = 88;
 // Frames per second of the walker's clip.
 const CLIP_FPS = 24;
-// Room kept between her shoes and the caption's top on phones and tablets.
-const CAPTION_CLEARANCE_PX = 24;
 // Sizes of a picture: the stage is cover-cropped 16:9, so when it is narrower
 // than 16:9 the picture is as wide as the stage is tall times 16/9.
 const STAGE_SIZES = "max(100vw, calc((100svh - 4rem) * 16 / 9))";
@@ -103,7 +109,7 @@ const GALLERY_SIZES =
 // (the 36 px Next dev badge sits there on `next dev`, plus 8 px), so it wraps
 // rather than run under it.
 const CAPTION_BOX =
-  "absolute inset-x-5 bottom-5 z-30 flex flex-col gap-1.5 text-white min-[744px]:gap-2 lg:inset-x-auto lg:bottom-10 lg:left-12 lg:max-w-[min(600px,44vw)]";
+  "absolute inset-x-5 bottom-5 z-30 flex flex-col gap-1.5 text-white min-[744px]:gap-2 lg:inset-x-auto lg:bottom-10 lg:left-12 lg:max-w-[min(600px,44vw,var(--cap-room,600px))]";
 // The scrim is a gradient on a layer of its own (utility `caption-scrim`,
 // generated from data/caption-scrim.ts): it holds full strength up to just
 // above the caption (`--scrim-p`, px above the stage's floor edge), eases out
@@ -111,7 +117,7 @@ const CAPTION_BOX =
 // between `--scrim-x0` and `--scrim-x1`. It runs 40 px below the stage's floor
 // edge, so a caption riding up on the scroll never lifts its strong end off it.
 const CAPTION_SCRIM =
-  "pointer-events-none absolute inset-x-0 -bottom-10 z-10 h-[min(calc(var(--scrim-p)_+_var(--scrim-ramp)_+_40px),calc(100%_+_40px))] [--scrim-p:142px] [--scrim-ramp:560px] [--scrim-x0:99999px] [--scrim-x1:99999px] min-[744px]:[--scrim-p:152px] lg:[--scrim-p:200px] lg:[--scrim-x0:660px] lg:[--scrim-x1:1250px] caption-scrim";
+  "pointer-events-none absolute inset-x-0 -bottom-10 z-10 h-[min(calc(var(--scrim-p)_+_var(--scrim-ramp)_+_40px),calc(100%_+_40px))] [--scrim-p:142px] [--scrim-ramp:560px] [--scrim-x0:99999px] [--scrim-x1:99999px] min-[744px]:[--scrim-p:152px] lg:[--scrim-p:240px] lg:[--scrim-x0:660px] lg:[--scrim-x1:1250px] caption-scrim";
 const META_ROW =
   "absolute inset-x-5 top-5 z-30 flex items-center justify-between text-micro text-white lg:inset-x-auto lg:bottom-10 lg:right-12 lg:top-auto lg:justify-end lg:gap-4";
 const METER_PILL =
@@ -126,7 +132,7 @@ const LABEL_PILL = "rounded-pill bg-scrim/65 px-2.5 py-1";
 const WALKER_BOX =
   "pointer-events-none absolute left-0 top-[calc(88%_-_var(--walker-h)_*_var(--sole)_/_100)] z-20 aspect-[9/16] h-(--walker-h) [--walker-h:67.81%] will-change-transform lg:[--walker-h:76.84%]";
 const WALKER_MOVE =
-  "translate3d(calc(var(--walker-x) * 1cqw - 50%), calc(var(--feet-dy) * 1cqh), 0)";
+  "translate3d(calc(var(--walker-x) * 1cqw - 50% + var(--snap-x, 0px)), calc(var(--feet-dy) * 1cqh + var(--snap-y, 0px)), 0)";
 const STAGE_BOX =
   "sticky top-16 isolate overflow-hidden bg-black [container-type:size]";
 // The picture scales about her feet, so the floor under them never slides.
@@ -154,7 +160,8 @@ const REFLECTION_CANVAS =
 // background inside the stage, which the reduced-motion media query hides, so
 // Reduce Motion never fetches it. The video is a hidden frame source for the
 // canvas: it is never painted, so no browser can lay its own start-playback
-// control over her (WebKit does that on a bare video while scripts are off).
+// control over her (WebKit does that on a bare video while scripts are off);
+// where no canvas can be had the poster stays and the video stays hidden.
 const POSTER_LAYER =
   "pointer-events-none absolute inset-0 bg-contain bg-center bg-no-repeat transition-[filter] duration-700 ease-out";
 
@@ -163,8 +170,10 @@ const POSTER_LAYER =
 // hairline bar sits top left, the Illustration pill top right and the caption
 // bottom left at every width; the scroll-progress indicator sits under the
 // carousel.
+// `isolate` keeps the card's z-10 and z-30 layers inside the card, so a card
+// scrolling under the sticky nav (z-10) never paints over it.
 const CARD_BOX =
-  "relative h-[460px] w-[300px] shrink-0 snap-start overflow-hidden rounded-3xl bg-black sm:w-[480px] lg:h-[540px] lg:w-[960px]";
+  "relative isolate h-[460px] w-[300px] shrink-0 snap-start overflow-hidden rounded-3xl bg-black sm:w-[480px] lg:h-[540px] lg:w-[960px]";
 const CARD_SCRIM_BOTTOM =
   "pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[230px] bg-gradient-to-b from-scrim/0 to-scrim opacity-72 lg:h-[297px]";
 const CARD_SCRIM_TOP =
@@ -254,7 +263,7 @@ function Caption({
         className={`${grotesk.className} font-bold ${
           card
             ? "text-[26px]/8 lg:text-[36px]/[42px]"
-            : "text-[26px]/8 min-[744px]:max-w-[520px] min-[744px]:text-[36px]/[42px] lg:max-w-none"
+            : "caption-halo text-[26px]/8 min-[744px]:max-w-[520px] min-[744px]:text-[36px]/[42px] lg:max-w-none"
         }`}
       >
         {event.name}
@@ -264,7 +273,7 @@ function Caption({
         className={`flex flex-wrap items-baseline gap-x-5 overflow-x-clip ${
           card
             ? "text-[14px]/[21px] text-white/90 lg:text-[18px]/7"
-            : "text-[14px]/[21px] text-white/[.88] max-[743px]:pr-11 min-[744px]:max-w-[520px] min-[744px]:text-[18px]/7 lg:max-w-none"
+            : "caption-halo text-[14px]/[21px] text-white/[.88] max-[743px]:pr-11 min-[744px]:max-w-[520px] min-[744px]:text-[18px]/7 lg:max-w-none"
         }`}
       >
         <span>{eventLocation(event)}</span>
@@ -410,6 +419,7 @@ function Pinned({
   const shadowRef = useRef<HTMLDivElement>(null);
   const occlusionRef = useRef<HTMLDivElement>(null);
   const contactRef = useRef<HTMLDivElement>(null);
+  const softRef = useRef<HTMLDivElement>(null);
   const posterRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
@@ -463,10 +473,8 @@ function Pinned({
       if (!video || !canvas || canvasBroken) return;
       surface ??= createSurface(canvas, reflectionRef.current);
       if (!surface) {
-        // No canvas: the clip itself stands in for her, as the poster stands down.
+        // No canvas: her poster frame stays; the bare clip is never shown.
         canvasBroken = true;
-        video.style.visibility = "visible";
-        if (posterRef.current) posterRef.current.style.opacity = "0";
         return;
       }
       const result = paintWalker(
@@ -477,7 +485,11 @@ function Pinned({
         pair.weight,
         canvas.width,
         canvas.height,
-        { cell: grainCell, frame: Math.round(video.currentTime * CLIP_FPS) },
+        {
+          cell: grainCell,
+          frame: Math.round(video.currentTime * CLIP_FPS),
+          wide: scrimBreakpoint(stage.offsetWidth) === "desktop",
+        },
       );
       if (result.drawn && !canvasLive) {
         canvasLive = true;
@@ -489,6 +501,25 @@ function Pinned({
           canvasLive ? (result.gloss * REFLECTION_MAX).toFixed(3) : 0,
         );
       }
+    };
+
+    // Her box lands on whole device pixels, so the canvas is drawn 1:1 and the
+    // browser never resamples her (a half-pixel shift halves the film grain).
+    const snapWalker = () => {
+      const walker = walkerRef.current;
+      if (!walker) return;
+      stage.style.setProperty("--snap-x", "0px");
+      stage.style.setProperty("--snap-y", "0px");
+      const rect = walker.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      stage.style.setProperty(
+        "--snap-x",
+        `${(Math.round(rect.left * dpr) / dpr - rect.left).toFixed(3)}px`,
+      );
+      stage.style.setProperty(
+        "--snap-y",
+        `${(Math.round(rect.top * dpr) / dpr - rect.top).toFixed(3)}px`,
+      );
     };
 
     const apply = () => {
@@ -535,18 +566,19 @@ function Pinned({
           else if (i === pair.from) strength = 1 - pair.weight;
           else if (i === pair.to) strength = pair.weight;
           scrim.style.opacity = String(strength);
-          scrim.style.transform = `translate3d(0, ${(-d * 40).toFixed(1)}px, 0)`;
+          scrim.style.transform = `translate3d(0, ${(-d * CAPTION_PARALLAX_PX).toFixed(1)}px, 0)`;
         }
         if (text) {
           const opacity = clamp((TEXT_START - distance) / TEXT_SPAN, 0, 1);
           text.style.opacity = String(opacity);
-          text.style.transform = `translate3d(0, ${(-d * 40).toFixed(1)}px, 0)`;
+          text.style.transform = `translate3d(0, ${(-d * CAPTION_PARALLAX_PX).toFixed(1)}px, 0)`;
         }
       }
 
       const pose = blendAnchors(t, poses);
       stage.style.setProperty("--walker-x", pose.x.toFixed(2));
       stage.style.setProperty("--feet-dy", (pose.feetY - BASE_FEET).toFixed(2));
+      snapWalker();
       const frac = t % 1;
       const feet = feetAt(frac);
       // Every ground layer rides her soles: dy is how far the sole line is from
@@ -557,11 +589,21 @@ function Pinned({
         shadowRef.current.style.opacity = String(shadowOpacity(pose.floorLuma));
         const dx = ((feet.x - 50) * boxW) / 100;
         shadowRef.current.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+        // The key light of the venue (blended across a cross-fade) drops the
+        // soft shadow to the side away from it; the contact ellipse follows a
+        // third of the way, as it stays under her soles.
+        const slide =
+          (shadowShift(looks[pair.from].light) * (1 - pair.weight) +
+            shadowShift(looks[pair.to].light) * pair.weight) *
+          ((SHADOW_BOX.w * boxW) / 100);
+        if (softRef.current) {
+          softRef.current.style.transform = `translate3d(${slide.toFixed(1)}px, 0, 0)`;
+        }
         if (occlusionRef.current) {
           occlusionRef.current.style.transform = `translate3d(${lowDx}px, 0, 0)`;
         }
         if (contactRef.current) {
-          contactRef.current.style.transform = `translate3d(${lowDx}px, 0, 0)`;
+          contactRef.current.style.transform = `translate3d(${(Number(lowDx) + slide / 3).toFixed(1)}px, 0, 0)`;
           contactRef.current.style.opacity = (
             CONTACT_FLOOR +
             (1 - CONTACT_FLOOR) * plantedAt(frac)
@@ -596,8 +638,22 @@ function Pinned({
       pinTop = Number.isFinite(top) ? top : NAV_FALLBACK_PX;
       boxW = walkerRef.current?.offsetWidth ?? 0;
       boxH = walkerRef.current?.offsetHeight ?? 0;
+      const dpr = window.devicePixelRatio || 1;
+      const canvas = canvasRef.current;
+      if (canvas && boxW > 0 && boxH > 0) {
+        const size = walkerCanvasSize(boxW, boxH, dpr);
+        for (const layer of [canvas, reflectionRef.current]) {
+          if (
+            layer &&
+            (layer.width !== size.width || layer.height !== size.height)
+          ) {
+            layer.width = size.width;
+            layer.height = size.height;
+          }
+        }
+      }
       grainCell = clamp(
-        WALKER_H / Math.max(1, boxH * (window.devicePixelRatio || 1)),
+        (canvas?.height ?? WALKER_H) / Math.max(1, boxH * dpr),
         1,
         8,
       );
@@ -611,11 +667,23 @@ function Pinned({
         const feet = screenPoint(anchor.feetY, coverY, 4, 96);
         let y = feet;
         const text = textRefs.current[index];
-        if (clearCaption && text && text.offsetHeight > 0) {
-          y = Math.min(
-            y,
-            ((text.offsetTop - CAPTION_CLEARANCE_PX) / height) * 100,
-          );
+        if (text && sized) {
+          if (clearCaption) {
+            // below lg the caption sits under her: her lowest sole of the loop stays a gap above it
+            text.style.removeProperty(CAPTION_ROOM_VAR);
+            if (text.offsetHeight > 0) {
+              y = Math.min(
+                y,
+                ((text.offsetTop - captionClearance(boxH)) / height) * 100,
+              );
+            }
+          } else {
+            // from lg it sits left of her: it takes the room left of her figure, a gap short of it
+            text.style.setProperty(
+              CAPTION_ROOM_VAR,
+              `${Math.max(0, captionRoom((x / 100) * width, boxW, text.offsetLeft))}px`,
+            );
+          }
         }
         const picture = pictureRefs.current[index];
         if (picture) picture.style.transformOrigin = `${x}% ${feet}%`;
@@ -743,7 +811,11 @@ function Pinned({
             }}
             className={GROUND_SHADOW}
           >
-            <div data-testid="fashion-shadow-soft" className={SHADOW_SOFT} />
+            <div
+              ref={softRef}
+              data-testid="fashion-shadow-soft"
+              className={SHADOW_SOFT}
+            />
             <div
               ref={contactRef}
               data-testid="fashion-shadow-contact"

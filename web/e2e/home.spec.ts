@@ -5,11 +5,6 @@
 // neutral "Star" label (no third-party fetch in CI).
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { soleAt } from "../src/components/home/walker-paint";
-import {
-  GRADIENT_DITHER_LEVELS,
-  scrimStepOverWhite,
-} from "../src/data/caption-scrim";
-import { SCRIM_DARK, SCRIM_LIGHT } from "../src/data/fashion-legibility";
 import { WALKER_SOLE_Y } from "../src/data/walker-feet";
 import {
   FASHION_EVENTS,
@@ -492,93 +487,9 @@ test.describe("Marketing site — home page", () => {
         expect(style.events).toBe("none");
         await context.close();
       });
-
-      for (const scheme of ["light", "dark"] as const) {
-        test(`${view.name}: the scrim has no visible edge at ${scheme}: no step above the modelled step plus gradient dither per 8 px over flat white, nothing left at the top`, async ({
-          browser,
-          baseURL,
-        }) => {
-          const { context, page } = await open(browser, baseURL, view, scheme);
-          await page.addStyleTag({
-            content:
-              '[data-testid="fashion-picture"],[data-testid="fashion-walker"],[data-testid="fashion-meta"],[data-testid="fashion-caption"],nextjs-portal{visibility:hidden !important}[data-testid="fashion-stage"]{background:#fff !important}[data-testid="fashion-scrim"]{--scrim-a:0.62 !important}',
-          });
-          const order = slideshowEvents(todayIso());
-          for (const i of [0, 12, order.length - 1]) {
-            await scrollToStep(page, i);
-            await page.waitForTimeout(200);
-            const g = await geometry(page, i);
-            const shot = (await page.screenshot({ type: "png" })).toString(
-              "base64",
-            );
-            const out = await page.evaluate(
-              async ({ data, stage }) => {
-                const blob = await (
-                  await fetch(`data:image/png;base64,${data}`)
-                ).blob();
-                const bitmap = await createImageBitmap(blob);
-                const canvas = document.createElement("canvas");
-                canvas.width = bitmap.width;
-                canvas.height = bitmap.height;
-                const ctx = canvas.getContext("2d")!;
-                ctx.drawImage(bitmap, 0, 0);
-                const px = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
-                const lum = (x: number, y: number) => {
-                  const k = (y * px.width + x) * 4;
-                  return (
-                    0.2126 * px.data[k] +
-                    0.7152 * px.data[k + 1] +
-                    0.0722 * px.data[k + 2]
-                  );
-                };
-                const top = Math.round(stage.top);
-                const bottom = Math.round(stage.bottom) - 40;
-                const left = Math.round(stage.left);
-                const right = Math.round(stage.right);
-                let up = 0;
-                let across = 0;
-                let reads = 0;
-                for (const frac of [0.08, 0.3, 0.5]) {
-                  const x = Math.round(left + (right - left) * frac);
-                  for (let y = top + 8; y < bottom; y++) {
-                    up = Math.max(up, Math.abs(lum(x, y) - lum(x, y - 8)));
-                    reads += 1;
-                  }
-                }
-                for (const rise of [60, 120, 40]) {
-                  const y = Math.round(stage.bottom) - rise;
-                  for (let x = left + 8; x < right - 8; x++) {
-                    across = Math.max(
-                      across,
-                      Math.abs(lum(x, y) - lum(x - 8, y)),
-                    );
-                    reads += 1;
-                  }
-                }
-                return { up, across, reads, topLum: lum(left + 30, top + 2) };
-              },
-              { data: shot, stage: g.stage },
-            );
-            const label = `${order[i].name} ${view.name} ${scheme}`;
-            expect(out.reads, label).toBeGreaterThan(1000);
-            // the step the model draws at this strength over white, plus the dither a browser adds to a gradient
-            const bound =
-              scrimStepOverWhite(
-                g.stage.right - g.stage.left,
-                g.stage.bottom - g.stage.top,
-                0.62,
-                scheme === "light" ? SCRIM_LIGHT : SCRIM_DARK,
-              ) + GRADIENT_DITHER_LEVELS;
-            expect(out.up, `${label} up`).toBeLessThanOrEqual(bound);
-            expect(out.across, `${label} across`).toBeLessThanOrEqual(bound);
-            expect(out.topLum, `${label} top`).toBeGreaterThanOrEqual(254);
-          }
-          await context.close();
-        });
-      }
     }
 
-    // The caption's contrast is proved on glyph pixels in caption-glyph-contrast.spec.ts.
+    // The scrim's edge is proved in scrim-step.spec.ts, its caption's contrast on glyph pixels in caption-glyph-contrast.spec.ts.
 
     test("one caption at a time, with at most a tenth of every scroll step empty", async ({
       page,

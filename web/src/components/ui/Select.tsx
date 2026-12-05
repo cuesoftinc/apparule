@@ -23,6 +23,8 @@ export interface SelectProps {
   /** Accessible name for the trigger. */
   "aria-label": string;
   className?: string;
+  /** `compact` is the footer's 32 px trigger in caption type. */
+  size?: "default" | "compact";
 }
 
 export function Select({
@@ -33,6 +35,7 @@ export function Select({
   error,
   disabled,
   className,
+  size = "default",
   ...rest
 }: SelectProps) {
   return (
@@ -50,7 +53,11 @@ export function Select({
           className={clsx(
             // Figma form-kit frame (74:801): 14px value, 1.5px error border,
             // 2px accent focus, 40% disabled.
-            "flex h-11 items-center justify-between gap-2 rounded-card bg-bg-elev px-3 text-body text-text",
+            "flex items-center justify-between gap-2 rounded-card bg-bg-elev text-text",
+            size === "compact"
+              ? "h-8 px-2 text-caption"
+              : "h-11 px-3 text-body",
+            "cursor-pointer disabled:cursor-not-allowed",
             "transition-colors duration-120 ease-standard motion-reduce:transition-none",
             "data-[placeholder]:text-text-2 disabled:opacity-40",
             error
@@ -61,7 +68,10 @@ export function Select({
         >
           <RadixSelect.Value placeholder={placeholder} />
           <RadixSelect.Icon>
-            <ChevronDown size={18} className="text-text-2" />
+            <ChevronDown
+              size={size === "compact" ? 14 : 18}
+              className="text-text-2"
+            />
           </RadixSelect.Icon>
         </RadixSelect.Trigger>
         <RadixSelect.Portal>

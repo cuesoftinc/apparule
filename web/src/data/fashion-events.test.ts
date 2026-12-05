@@ -6,6 +6,8 @@ import {
   CROSSFADE_SPAN,
   CROSSFADE_START,
   DEFAULT_FEET_Y,
+  KEY_STRENGTH_MAX,
+  SHADOW_SHIFT_MAX,
   NEUTRAL_ANCHOR,
   NEUTRAL_GRADE,
   NEUTRAL_LOOK,
@@ -24,6 +26,7 @@ import {
   blendAnchors,
   monthOf,
   shadowOpacity,
+  shadowShift,
   slideshowEvents,
   todayIso,
   walkerAnchor,
@@ -302,7 +305,7 @@ describe("slideshow order and asset names", () => {
 
 describe("walker grades", () => {
   const SHAPE =
-    /^brightness\((\d\.\d\d)\) contrast\((\d\.\d\d)\) saturate\((\d\.\d\d)\) sepia\((\d\.\d\d)\)$/;
+    /^blur\((\d\.\d\d)px\) brightness\((\d\.\d\d)\) contrast\((\d\.\d\d)\) saturate\((\d\.\d\d)\) sepia\((\d\.\d\d)\)$/;
 
   it("gives every event one grade and no grade without an event", () => {
     const slugs = FASHION_EVENTS.map((e) => eventSlug(e.name)).sort();
@@ -314,9 +317,12 @@ describe("walker grades", () => {
     for (const [slug, grade] of Object.entries(WALKER_GRADES)) {
       const match = SHAPE.exec(grade);
       expect(match, slug).not.toBeNull();
-      const [, brightness, contrast, saturate, sepia] = match!.map(Number);
-      expect(brightness, slug).toBeGreaterThanOrEqual(0.85);
-      expect(brightness, slug).toBeLessThanOrEqual(1.1);
+      const [, blur, brightness, contrast, saturate, sepia] =
+        match!.map(Number);
+      // her brightness is fitted on the render to the venue's lit surfaces (e2e/walker-look.spec.ts), so it runs from the darkest hall to the brightest floor; 1.15 is the fit's ceiling, past which her cream cloth clips and loses its texture (measured at Accra); 2px is the softening Toronto's clean picture needs, 1.5 left WebKit at phone 1.28 times its noise
+      expect(blur, slug).toBeLessThanOrEqual(2);
+      expect(brightness, slug).toBeGreaterThanOrEqual(0.55);
+      expect(brightness, slug).toBeLessThanOrEqual(1.15);
       expect(contrast, slug).toBeGreaterThanOrEqual(0.95);
       expect(contrast, slug).toBeLessThanOrEqual(1.1);
       expect(saturate, slug).toBeGreaterThanOrEqual(0.9);
@@ -354,10 +360,11 @@ describe("walker anchors", () => {
     expect(
       new Set(Object.values(WALKER_ANCHORS).map((a) => a.x)).size,
     ).toBeGreaterThan(15);
-    // Measured on the stills (walker-anchor.json): 21 runways run off the
-    // bottom of the picture, so her feet stand on the default line; only these
-    // five end above it, so their line is their own. That is 5 distinct lines,
-    // the most the measurement supports, and the set is pinned.
+    // The feet lines are read from an overlay of each 16:9 still (the values
+    // in WALKER_ANCHORS are the record): 21 runways run off the bottom of the
+    // picture, so her feet stand on the default line; only these five end above
+    // it, so their line is their own. The set of five and the five distinct
+    // lines are pinned here.
     const own = Object.entries(WALKER_ANCHORS)
       .filter(([, a]) => a.feetY !== DEFAULT_FEET_Y)
       .map(([slug]) => slug)
@@ -460,7 +467,7 @@ describe("walker looks", () => {
       expect(light.angle, slug).toBeGreaterThanOrEqual(0);
       expect(light.angle, slug).toBeLessThan(360);
       expect(light.strength, slug).toBeGreaterThan(0);
-      expect(light.strength, slug).toBeLessThanOrEqual(0.25);
+      expect(light.strength, slug).toBeLessThanOrEqual(KEY_STRENGTH_MAX);
     }
     expect(
       new Set(Object.values(WALKER_LOOKS).map((l) => l.light.angle)).size,
@@ -470,18 +477,39 @@ describe("walker looks", () => {
     ).toBeGreaterThan(8);
   });
 
-  it("carries no rim: nothing of her edge is lit apart from her own pixels", () => {
+  it("drops her shadow away from the key light: right for a light from the left, left for one from the right, none for one from above", () => {
+    const light = (angle: number, strength = KEY_STRENGTH_MAX) => ({
+      ...WALKER_LOOKS.mafest.light,
+      angle,
+      strength,
+    });
+    expect(shadowShift(light(90))).toBeCloseTo(-SHADOW_SHIFT_MAX, 9);
+    expect(shadowShift(light(270))).toBeCloseTo(SHADOW_SHIFT_MAX, 9);
+    expect(shadowShift(light(0))).toBeCloseTo(0, 9);
+    expect(shadowShift(light(180))).toBeCloseTo(0, 9);
+    expect(shadowShift(light(90, KEY_STRENGTH_MAX / 2))).toBeCloseTo(
+      -SHADOW_SHIFT_MAX / 2,
+      9,
+    );
     for (const [slug, look] of Object.entries(WALKER_LOOKS)) {
-      expect(Object.keys(look).sort(), slug).toEqual(
-        ["gloss", "grade", "grain", "light"].sort(),
+      expect(Math.abs(shadowShift(look.light)), slug).toBeLessThanOrEqual(
+        SHADOW_SHIFT_MAX,
       );
     }
   });
 
-  it("gives every event a faint film grain, at most 2 levels, zero where the picture is smooth", () => {
+  it("carries no rim: nothing of her edge is lit apart from her own pixels", () => {
+    for (const [slug, look] of Object.entries(WALKER_LOOKS)) {
+      expect(Object.keys(look).sort(), slug).toEqual(
+        ["gloss", "grade", "grain", "grainWide", "light"].sort(),
+      );
+    }
+  });
+
+  it("gives every event the film grain its still lacks, at most 10 levels (the noisiest still is 9), zero where the picture is smooth", () => {
     for (const [slug, { grain }] of Object.entries(WALKER_LOOKS)) {
       expect(grain, slug).toBeGreaterThanOrEqual(0);
-      expect(grain, slug).toBeLessThanOrEqual(2);
+      expect(grain, slug).toBeLessThanOrEqual(10);
     }
     expect(
       Object.values(WALKER_LOOKS).filter((l) => l.grain > 0).length,

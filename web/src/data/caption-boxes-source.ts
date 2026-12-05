@@ -9,6 +9,7 @@ const COMPONENT = join(__dirname, "../components/home/FashionCalendar.tsx");
 /** The pieces of the component that set the caption's size: the font, the caption box classes and the Caption function. */
 export function captionFontSettings(): string {
   const source = readFileSync(COMPONENT, "utf8");
+  const feet = readFileSync(join(__dirname, "walker-feet.ts"), "utf8");
   const piece = (from: string, to: string): string => {
     const start = source.indexOf(from);
     const end = source.indexOf(to, start);
@@ -21,6 +22,9 @@ export function captionFontSettings(): string {
     piece("const grotesk = Space_Grotesk(", "const ASSET_DIR"),
     piece("const CAPTION_BOX =", "// The scrim is a gradient"),
     piece("function Caption(", "function Meta("),
+    // the room she leaves the caption from lg
+    readFileSync(join(__dirname, "caption-clearance.ts"), "utf8"),
+    feet.slice(feet.indexOf("export const WALKER_BODY")),
   ].join("\n");
 }
 

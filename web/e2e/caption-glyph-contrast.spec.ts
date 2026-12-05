@@ -1,142 +1,90 @@
 // The stage caption's contrast, measured on the pixels of its glyphs as the
-// browser renders them: the text is rendered white, black and not at all over
-// the same picture; the pixels the text changes are the glyph pixels, and each
-// is scored as the text colour against the background under it (src/data/glyph-contrast.ts).
-// Date line 4.5 to 1 on 99.5% of its glyph pixels, name 3 to 1 (large bold) on
-// all of them, for every event at 390, 744, 834, 1024 and 1440 px, in Light
-// and Dark, at the caption's centre and at both ends of its shown window.
+// browser renders them, in Chromium and WebKit: the text is rendered white,
+// black and transparent over the same picture (its halo stays, as part of the
+// text); the pixels the text changes are the glyph pixels, and each is scored
+// as the text colour against the background under it (src/data/glyph-contrast.ts).
+// Date line 4.5 to 1 and name 3 to 1 (large bold) on EVERY glyph pixel, with no
+// share allowed under, for every event at 390, 744, 834, 1024 and 1440 px, in
+// Light and Dark, at the caption's centre and at both ends of its shown window.
+// A test is one width in one theme; it is the `glyph-*` Playwright projects, run
+// once per integration batch (`make web-glyph`), about 4 minutes per engine.
 import { appendFileSync } from "node:fs";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import sharp from "sharp";
+import { expect, test, type Page } from "@playwright/test";
 import {
   glyphPixels,
   reportGlyphs,
   strayPixels,
   type GlyphBox,
-  type RawImage,
 } from "../src/data/glyph-contrast";
+import { CAPTION_SCRIM_STRENGTH } from "../src/data/caption-scrim";
 import {
   slideshowEvents,
   todayIso,
   eventSlug,
 } from "../src/data/fashion-events";
+import { WIDTHS, frames, open, raw, scrollToStep } from "./slideshow-helpers";
 
-const WIDTHS = [
-  { name: "phone 390", width: 390, height: 844, touch: true },
-  { name: "iPad 744", width: 744, height: 1133, touch: true },
-  { name: "iPad 834", width: 834, height: 1194, touch: true },
-  { name: "iPad Pro 1024", width: 1024, height: 1366, touch: true },
-  { name: "desktop 1440", width: 1440, height: 900, touch: false },
-];
 // The caption is fully shown within 0.34 of a slide of its own.
 const DRIFTS = [-0.34, 0, 0.34];
 // The separator dot before the date is the one glyph outside the measured boxes.
 const MAX_STRAY = 16;
+// Hidden text is transparent, not removed: its halo stays in the render, so the
+// background under a glyph pixel is the picture, the scrim and the halo.
 const TOGGLE =
-  'html[data-glyph="hide"] [data-testid="fashion-caption"] h3,html[data-glyph="hide"] [data-testid="fashion-dateline"]{visibility:hidden !important}html[data-glyph="black"] [data-testid="fashion-caption"] h3,html[data-glyph="black"] [data-testid="fashion-dateline"]{color:#000 !important}nextjs-portal{visibility:hidden !important}';
-
-async function open(
-  browser: Browser,
-  baseURL: string | undefined,
-  view: (typeof WIDTHS)[number],
-  scheme: "light" | "dark",
-) {
-  const context = await browser.newContext({
-    baseURL,
-    viewport: { width: view.width, height: view.height },
-    deviceScaleFactor: 1,
-    hasTouch: view.touch,
-    isMobile: view.touch,
-    colorScheme: scheme,
-  });
-  await context.addInitScript((theme) => {
-    try {
-      localStorage.setItem("apparule.theme", theme);
-    } catch {
-      // storage blocked: the colour scheme still applies
-    }
-  }, scheme);
-  const page = await context.newPage();
-  await page.goto("/");
-  await page.getByTestId("fashion-track").waitFor();
-  await page.locator("video source").first().waitFor({ state: "attached" });
-  await page.addStyleTag({ content: TOGGLE });
-  return { context, page };
-}
-
-async function scrollToStep(page: Page, t: number) {
-  await page.evaluate(async (at) => {
-    const track = document.querySelector<HTMLElement>(
-      '[data-testid="fashion-track"]',
-    )!;
-    const height = track.querySelector<HTMLElement>(
-      '[data-testid="fashion-stage"]',
-    )!.offsetHeight;
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      const wanted = at * height;
-      const now = 64 - track.getBoundingClientRect().top;
-      if (attempt > 0 && Math.abs(now - wanted) < 0.5) break;
-      window.scrollTo(0, window.scrollY + wanted - now);
-      await new Promise((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(done)),
-      );
-    }
-  }, t);
-}
-
-const frames = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<void>((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => done())),
-      ),
-  );
-
-async function raw(
-  page: Page,
-  clip: { x: number; y: number; width: number; height: number },
-): Promise<RawImage> {
-  const { data, info } = await sharp(
-    await page.screenshot({ type: "png", clip }),
-  )
-    .removeAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  return { data, width: info.width, height: info.height, channels: 3 };
-}
+  'html[data-glyph="hide"] [data-testid="fashion-caption"] h3,html[data-glyph="hide"] [data-testid="fashion-dateline"]{color:transparent !important}html[data-glyph="black"] [data-testid="fashion-caption"] h3,html[data-glyph="black"] [data-testid="fashion-dateline"]{color:#000 !important}nextjs-portal{visibility:hidden !important}';
 
 /** Glyph-pixel report of the caption of slide `index` with the stage at `index + drift` slides. */
 async function measure(page: Page, index: number, drift: number) {
-  await scrollToStep(page, index + drift);
-  await page.waitForFunction((n) => {
-    const img = document.querySelectorAll<HTMLImageElement>(
-      '[data-testid="fashion-track"] [data-testid="fashion-picture"] img',
-    )[n];
-    return !!img && img.complete && img.naturalWidth > 0;
-  }, index);
-  const info = await page.evaluate((n) => {
-    const caption = document.querySelectorAll(
-      '[data-testid="fashion-track"] [data-testid="fashion-caption"]',
-    )[n]!;
-    const boxes: GlyphBox[] = [];
-    for (const el of caption.querySelectorAll(
-      'h3, [data-testid="fashion-dateline"] > span',
-    )) {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      for (const q of range.getClientRects()) {
-        boxes.push({
-          kind: el.tagName === "H3" ? "name" : "date",
-          x: q.left,
-          y: q.top,
-          w: q.width,
-          h: q.height,
-        });
-      }
-    }
-    return boxes;
-  }, index);
   const view = page.viewportSize()!;
+  let info: GlyphBox[] = [];
+  // a scroll that has not settled (a loaded machine) leaves the text off the screen: scroll again until it is on it
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    await scrollToStep(page, index + drift);
+    await page.waitForFunction((n) => {
+      const img = document.querySelectorAll<HTMLImageElement>(
+        '[data-testid="fashion-track"] [data-testid="fashion-picture"] img',
+      )[n];
+      return !!img && img.complete && img.naturalWidth > 0;
+    }, index);
+    info = await page.evaluate((n) => {
+      const caption = document.querySelectorAll(
+        '[data-testid="fashion-track"] [data-testid="fashion-caption"]',
+      )[n]!;
+      const boxes: GlyphBox[] = [];
+      for (const el of caption.querySelectorAll(
+        'h3, [data-testid="fashion-dateline"] > span',
+      )) {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        for (const q of range.getClientRects()) {
+          boxes.push({
+            kind: el.tagName === "H3" ? "name" : "date",
+            x: q.left,
+            y: q.top,
+            w: q.width,
+            h: q.height,
+          });
+        }
+      }
+      return boxes;
+    }, index);
+    const onScreen =
+      info.length > 0 &&
+      info.every(
+        (b) =>
+          b.y >= 0 &&
+          b.y + b.h <= view.height &&
+          b.x >= 0 &&
+          b.x + b.w <= view.width,
+      );
+    if (onScreen) break;
+    if (attempt === 5) {
+      throw new Error(
+        `caption of slide ${index} at drift ${drift} is not on the screen: ${JSON.stringify(info)}`,
+      );
+    }
+    await page.waitForTimeout(600);
+  }
   const left = Math.max(0, Math.floor(Math.min(...info.map((b) => b.x))) - 12);
   const top = Math.max(0, Math.floor(Math.min(...info.map((b) => b.y))) - 12);
   const clip = {
@@ -182,20 +130,30 @@ async function measure(page: Page, index: number, drift: number) {
   throw new Error("unreachable");
 }
 
+function browserName(page: Page): string {
+  return page.context().browser()?.browserType().name() ?? "browser";
+}
+
 function note(line: string) {
   if (process.env.GLYPH_OUT) appendFileSync(process.env.GLYPH_OUT, `${line}\n`);
 }
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`caption glyph pixels hold 4.5 to 1 (date line, 99.5%) and 3 to 1 (name) for all 26 events at 5 widths, ${scheme}`, async ({
-    browser,
-    baseURL,
-  }) => {
-    test.setTimeout(3_600_000);
-    const order = slideshowEvents(todayIso());
-    let cases = 0;
-    for (const view of WIDTHS) {
-      const { context, page } = await open(browser, baseURL, view, scheme);
+  for (const view of WIDTHS) {
+    test(`caption glyph pixels hold 4.5 to 1 (date line) and 3 to 1 (name) on every pixel for all 26 events at ${view.name}, ${scheme}`, async ({
+      browser,
+      baseURL,
+    }) => {
+      test.setTimeout(1_800_000);
+      const order = slideshowEvents(todayIso());
+      let cases = 0;
+      const { context, page } = await open(
+        browser,
+        baseURL,
+        view,
+        scheme,
+        TOGGLE,
+      );
       for (const [i, event] of order.entries()) {
         const slug = eventSlug(event.name);
         for (const drift of DRIFTS) {
@@ -203,7 +161,7 @@ for (const scheme of ["light", "dark"] as const) {
           const { report, stray } = await measure(page, i, drift);
           cases += 1;
           note(
-            `${scheme} ${view.width} ${slug} d${drift} name_px ${report.name.pixels} name_min ${report.name.min.toFixed(2)} date_px ${report.date.pixels} date_held ${(report.date.held * 100).toFixed(2)} date_min ${report.date.min.toFixed(2)} stray ${stray}`,
+            `${browserName(page)} ${scheme} ${view.width} ${slug} d${drift} name_px ${report.name.pixels} name_min ${report.name.min.toFixed(2)} date_px ${report.date.pixels} date_below ${report.date.below} date_min ${report.date.min.toFixed(2)} stray ${stray}`,
           );
           const label = `${slug} ${view.name} ${scheme} drift ${drift}`;
           expect(report.name.pixels, `${label} name pixels`).toBeGreaterThan(
@@ -221,29 +179,91 @@ for (const scheme of ["light", "dark"] as const) {
             `${label} name glyph pixels under 3 to 1 (lowest ${report.name.min.toFixed(2)})`,
           ).toBe(0);
           expect(
-            report.date.held,
-            `${label} date glyph pixels at 4.5 to 1 (lowest ${report.date.min.toFixed(2)})`,
-          ).toBeGreaterThanOrEqual(0.995);
+            report.date.below,
+            `${label} date glyph pixels under 4.5 to 1 (lowest ${report.date.min.toFixed(2)})`,
+          ).toBe(0);
         }
       }
       await context.close();
-    }
-    expect(cases).toBe(WIDTHS.length * (26 * 3 - 2));
-  });
+      expect(cases).toBe(26 * 3 - 2);
+    });
+  }
 }
 
-test("the glyph measurement fails where there is no scrim: a bright floor is read under 4.5 to 1", async ({
+// A scrim is darkening for nothing when a lighter one still passes: 0.07 less than each event's strength (0.03 of it headroom for dither) fails on a glyph pixel somewhere.
+const LESS = 0.07;
+const FLOOR_STRENGTH = 0.1;
+
+test(`each scrim is near the least that passes: ${LESS} less fails on a glyph pixel at some width, Light`, async ({
+  browser,
+  baseURL,
+  browserName: engine,
+}) => {
+  test.skip(
+    engine !== "webkit",
+    "WebKit needs the heavier scrim at every event; Chromium passes with less, so only WebKit shows the least",
+  );
+  test.setTimeout(1_800_000);
+  const order = slideshowEvents(todayIso());
+  const contexts = [];
+  const pages = [];
+  for (const view of WIDTHS) {
+    const opened = await open(browser, baseURL, view, "light", TOGGLE);
+    contexts.push(opened.context);
+    pages.push(opened.page);
+  }
+  const tested: string[] = [];
+  for (const [i, event] of order.entries()) {
+    const slug = eventSlug(event.name);
+    const strength = CAPTION_SCRIM_STRENGTH[slug];
+    if (strength < FLOOR_STRENGTH) continue;
+    tested.push(slug);
+    let failed = "";
+    for (const [w, page] of pages.entries()) {
+      await page.evaluate(
+        ([n, a]) =>
+          document
+            .querySelectorAll<HTMLElement>('[data-testid="fashion-scrim"]')
+            [n].style.setProperty("--scrim-a", String(a)),
+        [i, strength - LESS] as const,
+      );
+      for (const drift of [0, -0.34, 0.34]) {
+        if (i + drift < 0 || i + drift > order.length - 1) continue;
+        const { report } = await measure(page, i, drift);
+        if (report.name.below + report.date.below > 0) {
+          failed = `${WIDTHS[w].width} d${drift}`;
+          break;
+        }
+      }
+      if (failed) break;
+    }
+    note(
+      `${browserName(pages[0])} least ${slug} ${strength} fails at ${failed || "never"}`,
+    );
+    expect(
+      failed,
+      `${slug}: strength ${strength} less ${LESS} still passes at every width and drift, so it is darker than it needs to be`,
+    ).not.toBe("");
+  }
+  for (const context of contexts) await context.close();
+  expect(tested.length).toBeGreaterThan(15);
+});
+
+test("the glyph measurement fails where there is no scrim and no halo: a bright floor is read under 4.5 to 1", async ({
   browser,
   baseURL,
 }) => {
   const order = slideshowEvents(todayIso());
   const index = order.findIndex((e) => eventSlug(e.name) === "kafart");
-  const { context, page } = await open(browser, baseURL, WIDTHS[0], "light");
-  await page.addStyleTag({
-    content: '[data-testid="fashion-scrim"]{--scrim-a:0 !important}',
-  });
+  const { context, page } = await open(
+    browser,
+    baseURL,
+    WIDTHS[0],
+    "light",
+    `${TOGGLE}[data-testid="fashion-scrim"]{--scrim-a:0 !important}[data-testid="fashion-caption"] h3,[data-testid="fashion-dateline"]{text-shadow:none !important}`,
+  );
   const { report } = await measure(page, index, 0);
   expect(report.ok).toBe(false);
-  expect(report.date.held).toBeLessThan(0.9);
+  expect(report.date.below).toBeGreaterThan(100);
   await context.close();
 });

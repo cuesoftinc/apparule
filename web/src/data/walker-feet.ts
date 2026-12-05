@@ -138,3 +138,15 @@ export const WALKER_SOLES: readonly (readonly [number, number, 0 | 1])[] = [
 
 /** Sole line of the clip: the mean of soleY over the loop, as a percent of the clip height (v2/walker.json soleY.mean); the shadow, the reflection and the box offset are all laid out on it. */
 export const WALKER_SOLE_Y = 95.2656;
+
+/** The figure's box in the clip: the union of its pixels at alpha 128 or more over the 65 loop frames (v2/loop f000-f064: x 284 to 814, y 111 to 1862 of 1080 by 1920), as percents of the clip, rounded outward. */
+export const WALKER_BODY = {
+  left: 26.3,
+  right: 75.5,
+  top: 5.7,
+  bottom: 97.1,
+} as const;
+
+/** How far below the sole line the lowest sole of the loop reaches, as a percent of the clip height. */
+export const WALKER_SOLE_EXCESS =
+  Math.max(...WALKER_SOLES.map((row) => row[0])) - WALKER_SOLE_Y;

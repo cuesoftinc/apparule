@@ -20,12 +20,24 @@ import {
   eventLocation,
   eventSlug,
   shadowOpacity,
+  shadowShift,
   slideshowEvents,
   walkerAnchor,
   walkerGrade,
+  walkerLook,
 } from "@/data/fashion-events";
 import { FashionCalendar } from "./FashionCalendar";
 import { captionScrimStrength } from "@/data/caption-scrim";
+import {
+  CAPTION_GAP_PX,
+  CAPTION_PARALLAX_PX,
+  CAPTION_SHOWN,
+  CAPTION_MAX_PX,
+  CAPTION_MAX_VW,
+  CAPTION_ROOM_VAR,
+  captionRoom,
+  soleReach,
+} from "@/data/caption-clearance";
 import { WALKER_SOLE_Y } from "@/data/walker-feet";
 import {
   CONTACT_FLOOR,
@@ -53,7 +65,7 @@ const STAGE_SIZES = "max(100vw, calc((100svh - 4rem) * 16 / 9))";
 const GALLERY_SIZES =
   "(min-width: 1024px) 960px, (min-width: 640px) 480px, 300px";
 const WALKER_MOVE =
-  "translate3d(calc(var(--walker-x) * 1cqw - 50%), calc(var(--feet-dy) * 1cqh), 0)";
+  "translate3d(calc(var(--walker-x) * 1cqw - 50% + var(--snap-x, 0px)), calc(var(--feet-dy) * 1cqh + var(--snap-y, 0px)), 0)";
 
 const track = () => screen.getByTestId("fashion-track");
 const stage = () => screen.getByTestId("fashion-stage");
@@ -114,6 +126,7 @@ interface Layout {
   stageW?: number;
   stageH?: number;
   captionTop?: number;
+  captionLeft?: number;
   captionH?: number;
   walkerW?: number;
   walkerH?: number;
@@ -124,6 +137,7 @@ function layout({
   stageW = 0,
   stageH = STAGE_PX,
   captionTop = 0,
+  captionLeft = 0,
   captionH = 0,
   walkerW = 0,
   walkerH = 0,
@@ -152,6 +166,9 @@ function layout({
   );
   vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(
     sized({ "fashion-caption": captionTop }),
+  );
+  vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(
+    sized({ "fashion-caption": captionLeft }),
   );
   let scrolled = 0;
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
@@ -660,23 +677,117 @@ describe("FashionCalendar pinned slideshow", () => {
     );
   });
 
-  it("keeps her shoes 24 px above the caption on a phone, even with a three-line caption", () => {
+  it("keeps her lowest sole of the loop 24 px above the caption on a phone, even with a three-line caption", () => {
     for (const [captionTop, captionH] of [
       [640, 100],
       [560, 180],
     ]) {
-      const rig = layout({ stageW: 390, stageH: 780, captionTop, captionH });
+      const rig = layout({
+        stageW: 390,
+        stageH: 780,
+        captionTop,
+        captionH,
+        walkerW: 297,
+        walkerH: 529,
+      });
       const view = render(<FashionCalendar today={TODAY} />);
       rig.scrollTo(0);
       const feetPx = ((BASE_FEET + Number(walkerDy())) / 100) * 780;
-      expect(captionTop - feetPx, `top ${captionTop}`).toBeGreaterThanOrEqual(
-        24 - 0.5,
-      );
+      // the caption rides up by 0.34 of 40 px at the end of its shown window
+      expect(
+        captionTop -
+          CAPTION_SHOWN * CAPTION_PARALLAX_PX -
+          (feetPx + soleReach(529)),
+        `top ${captionTop}`,
+      ).toBeGreaterThanOrEqual(CAPTION_GAP_PX);
       view.unmount();
       vi.restoreAllMocks();
       loadSpy = stubLoad();
       vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     }
+  });
+
+  it("gives the caption from lg the room left of her figure, a gap short of it, for every event and the caption's own left edge", () => {
+    const rig = layout({
+      stageW: 1440,
+      stageH: 836,
+      captionLeft: 48,
+      walkerW: 361,
+      walkerH: 642,
+    });
+    render(<FashionCalendar today={TODAY} />);
+    rig.scrollTo(0);
+    const captions = within(track()).getAllByTestId("fashion-caption");
+    expect(captions).toHaveLength(26);
+    const widths = new Set<string>();
+    ORDER.forEach((event, index) => {
+      // the anchor's screen x on a 1440 by 836 stage (16:9 is 1486 wide, so the picture is wider than the stage)
+      const cover = 836 * (16 / 9);
+      const x = Math.min(
+        92,
+        Math.max(8, 50 + (walkerAnchor(event.name).x - 50) * (cover / 1440)),
+      );
+      const expected = `${captionRoom((x / 100) * 1440, 361, 48)}px`;
+      expect(
+        captions[index].style.getPropertyValue(CAPTION_ROOM_VAR),
+        event.name,
+      ).toBe(expected);
+      widths.add(expected);
+    });
+    expect(widths.size).toBeGreaterThan(10);
+    expect(
+      classesOf(captions[0]).filter((name) => name.startsWith("lg:max-w-")),
+    ).toEqual([
+      `lg:max-w-[min(${CAPTION_MAX_PX}px,${CAPTION_MAX_VW}vw,var(${CAPTION_ROOM_VAR},${CAPTION_MAX_PX}px))]`,
+    ]);
+  });
+
+  it("shows a caption fully to CAPTION_SHOWN slides from its own and not past it, the window the clearance is kept over", () => {
+    const rig = layout({
+      stageW: 1440,
+      stageH: 836,
+      walkerW: 361,
+      walkerH: 642,
+    });
+    render(<FashionCalendar today={TODAY} />);
+    const first = () => within(track()).getAllByTestId("fashion-caption")[0];
+    rig.scrollTo(CAPTION_SHOWN);
+    expect(first().style.opacity).toBe("1");
+    rig.scrollTo(CAPTION_SHOWN + 0.03);
+    expect(Number(first().style.opacity)).toBeLessThan(1);
+    expect(first().style.transform).toBe(
+      `translate3d(0px, ${(-(CAPTION_SHOWN + 0.03) * CAPTION_PARALLAX_PX).toFixed(1)}px, 0px)`,
+    );
+  });
+
+  it("lets the caption go back to its class width below lg", () => {
+    const rig = layout({
+      stageW: 1440,
+      stageH: 836,
+      walkerW: 361,
+      walkerH: 642,
+    });
+    const view = render(<FashionCalendar today={TODAY} />);
+    rig.scrollTo(0);
+    const first = within(track()).getAllByTestId("fashion-caption")[0];
+    expect(first.style.getPropertyValue(CAPTION_ROOM_VAR)).not.toBe("");
+    view.unmount();
+    vi.restoreAllMocks();
+    loadSpy = stubLoad();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const phone = layout({
+      stageW: 390,
+      stageH: 780,
+      walkerW: 297,
+      walkerH: 529,
+    });
+    render(<FashionCalendar today={TODAY} />);
+    phone.scrollTo(0);
+    expect(
+      within(track())
+        .getAllByTestId("fashion-caption")[0]
+        .style.getPropertyValue(CAPTION_ROOM_VAR),
+    ).toBe("");
   });
 
   it("leaves her on the feet line from lg, where the caption sits at the side", () => {
@@ -697,6 +808,7 @@ describe("FashionCalendar pinned slideshow", () => {
     const shadow = screen.getByTestId("fashion-shadow");
     const contact = screen.getByTestId("fashion-shadow-contact");
     const occlusion = screen.getByTestId("fashion-shadow-occlusion");
+    const soft = screen.getByTestId("fashion-shadow-soft");
     const reflection = screen.getByTestId("fashion-reflection");
     const seen = new Set<string>();
     for (const frac of [0.1, 0.3, 0.55, 0.8]) {
@@ -710,7 +822,11 @@ describe("FashionCalendar pinned slideshow", () => {
       );
       const lowDx = ((soleXAt(frac) - feet.x) * 600) / 100;
       expect(numbers(occlusion.style.transform)[0]).toBeCloseTo(lowDx, 1);
-      expect(numbers(contact.style.transform)[0]).toBeCloseTo(lowDx, 1);
+      // the contact ellipse follows a third of the soft shadow's slide off the key light
+      expect(numbers(contact.style.transform)[0]).toBeCloseTo(
+        lowDx + numbers(soft.style.transform)[0] / 3,
+        0,
+      );
       expect(Number(contact.style.opacity)).toBeCloseTo(
         CONTACT_FLOOR + (1 - CONTACT_FLOOR) * plantedAt(frac),
         2,
@@ -724,6 +840,34 @@ describe("FashionCalendar pinned slideshow", () => {
       seen.add(shadow.style.transform);
     }
     expect(seen.size).toBeGreaterThan(2);
+  });
+
+  it("slides the soft shadow away from the venue's key light, by the light's strength, and blends it across a cross-fade", () => {
+    const rig = layout({ walkerW: 600, walkerH: 1000 });
+    render(<FashionCalendar today={TODAY} />);
+    const soft = screen.getByTestId("fashion-shadow-soft");
+    const width = (SHADOW_BOX.w * 600) / 100;
+    const slide = () => numbers(soft.style.transform)[0];
+    const shifts = ORDER.map((event) =>
+      shadowShift(walkerLook(event.name).light),
+    );
+    for (const index of [0, 1, 2, 5, 9, 13, 20, 25]) {
+      rig.scrollTo(index);
+      expect(slide(), ORDER[index].name).toBeCloseTo(shifts[index] * width, 1);
+      const { angle } = walkerLook(ORDER[index].name).light;
+      // lit from the right (sin > 0): the shadow falls left, and the other way round
+      if (Math.sin((angle * Math.PI) / 180) > 0.2)
+        expect(slide()).toBeLessThan(0);
+      if (Math.sin((angle * Math.PI) / 180) < -0.2)
+        expect(slide()).toBeGreaterThan(0);
+    }
+    expect(Math.min(...shifts)).toBeLessThan(0);
+    expect(Math.max(...shifts)).toBeGreaterThan(0);
+    const from = shifts[3] * width;
+    const to = shifts[4] * width;
+    rig.scrollTo(3.5);
+    expect(slide()).toBeGreaterThan(Math.min(from, to) - 0.1);
+    expect(slide()).toBeLessThan(Math.max(from, to) + 0.1);
   });
 
   it("lays the shadow's top edge on or above the sole line in every frame, so no gap shows between a shoe and its shadow", () => {
@@ -807,7 +951,7 @@ describe("FashionCalendar pinned slideshow", () => {
     );
   });
 
-  it("shows the clip itself, and stands the poster down, only where no canvas can be had", () => {
+  it("keeps the poster up and the clip hidden where no canvas can be had", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
       (() => null) as never,
     );
@@ -817,8 +961,11 @@ describe("FashionCalendar pinned slideshow", () => {
     Object.defineProperty(video, "readyState", { value: 4 });
     expect(video.style.visibility).toBe("");
     rig.scrollTo(2);
-    expect(video.style.visibility).toBe("visible");
-    expect(poster().style.opacity).toBe("0");
+    rig.scrollTo(3);
+    expect(video.style.visibility).toBe("");
+    expect(video.className.split(" ")).toContain("invisible");
+    expect(poster().style.opacity).toBe("");
+    expect(screen.getByTestId("fashion-walker-canvas").style.opacity).toBe("");
   });
 
   it("stands her poster frame down only once the canvas draws her, not at the clip's first frame", () => {
@@ -875,7 +1022,7 @@ describe("FashionCalendar pinned slideshow", () => {
     expect(opacity()[8]).toBe(1);
   });
 
-  it("falls back to the plain video where canvas is unavailable", () => {
+  it("falls back to her poster frame where canvas is unavailable", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     const rig = layout();
     const { container } = render(<FashionCalendar today={TODAY} />);
@@ -1208,6 +1355,8 @@ describe("FashionCalendar Reduce Motion", () => {
           "rounded-3xl",
           "snap-start",
           "shrink-0",
+          // its z-10 and z-30 layers stay inside the card, under the sticky nav
+          "isolate",
         ]),
       );
     }
