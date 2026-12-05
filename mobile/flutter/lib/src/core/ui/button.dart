@@ -113,10 +113,10 @@ class Button extends StatelessWidget {
         foreground = colors.stateDanger;
         bordered = true;
     }
-    final labelStyle =
-        (ios && !compact ? typography.button : typography.bodyStrong).copyWith(
-          color: foreground,
-        );
+    final dark = theme.brightness == Brightness.dark;
+    final baseLabelStyle = ios && !compact
+        ? typography.button
+        : typography.bodyStrong;
     final edge = bordered ? 1.0 : 0.0;
 
     return AppPressable(
@@ -125,6 +125,11 @@ class Button extends StatelessWidget {
       semanticLabel: label,
       excludeSemantics: true,
       builder: (context, state) {
+        // A disabled filled button in Dark keeps the 40% face and reads its
+        // label in the secondary text colour, so the label holds 3:1 on it.
+        final mutedFace = !loading && !state.enabled && dark && fill != null;
+        final ink = mutedFace ? colors.textSecondary : foreground;
+        final labelStyle = baseLabelStyle.copyWith(color: ink);
         final content = loading
             ? SizedBox(
                 width: 18,
@@ -138,7 +143,7 @@ class Button extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   if (icon != null) ...<Widget>[
-                    Icon(icon, size: 20, color: foreground),
+                    Icon(icon, size: 20, color: ink),
                     const SizedBox(width: AppSpaceTokens.s8),
                   ],
                   Flexible(
@@ -160,7 +165,7 @@ class Button extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: horizontal),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: fill,
+                color: mutedFace ? fill.withValues(alpha: 0.4) : fill,
                 borderRadius: radius,
                 border: bordered ? Border.all(color: colors.lineStrong) : null,
               ),
@@ -178,7 +183,7 @@ class Button extends StatelessWidget {
         final sized = expand
             ? SizedBox(width: double.infinity, child: surface)
             : surface;
-        return loading ? sized : appDim(state, sized);
+        return loading || mutedFace ? sized : appDim(state, sized);
       },
     );
   }
