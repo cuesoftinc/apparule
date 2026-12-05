@@ -3,15 +3,18 @@ package wake
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -139,6 +142,80 @@ func TestSettleWhoseIDTokenFailsFailsAndWarns(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "level=WARN") {
 		t.Fatalf("an unsigned call must warn: %s", out)
+	}
+}
+
+// The metadata server hangs and the deadline ends the call before the settle request is written: nothing was
+// sent, so this is a failure and a warning, never a dispatch.
+func TestSettleWhoseIDTokenFetchHitsTheDeadlineBeforeTheRequestIsWrittenFailsAndWarns(t *testing.T) {
+	out := logs(t)
+	meta := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	defer meta.Close()
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
+	defer srv.Close()
+	w := New()
+	w.idTokens, w.identity, w.timeout = true, meta.URL, 100*time.Millisecond
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	res, err := w.Settle(ctx, srv.URL, "test")
+	if err == nil || res.Outcome != Failed || hits.Load() != 0 {
+		t.Fatalf("Settle = %+v, %v, %d hits; want Failed with nothing sent", res, err, hits.Load())
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("error = %v; want the deadline the token fetch ran into", err)
+	}
+	if !strings.Contains(out.String(), "level=WARN") || !strings.Contains(out.String(), "settle failed") || strings.Contains(out.String(), "settle dispatched") {
+		t.Fatalf("an unsigned call that ran out of time must warn as failed: %s", out)
+	}
+}
+
+// A target that answers with a client error refused the call: never settled, always a warning.
+func TestSettleAnsweredWithAClientErrorFailsAndWarns(t *testing.T) {
+	for _, code := range []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound} {
+		t.Run(strconv.Itoa(code), func(t *testing.T) {
+			out := logs(t)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(code) }))
+			defer srv.Close()
+			res, err := plain().Settle(context.Background(), srv.URL, "test")
+			if err == nil || res.Outcome != Failed || res.CaughtUp {
+				t.Fatalf("Settle on a %d = %+v, %v; want Failed with an error", code, res, err)
+			}
+			if !strings.Contains(out.String(), "level=WARN") || !strings.Contains(out.String(), "settle failed") || strings.Contains(out.String(), "settled service") {
+				t.Fatalf("a %d must warn as failed, never log a settle: %s", code, out)
+			}
+		})
+	}
+}
+
+func TestCallsAreSignedOnCloudRunServicesAndJobsOnly(t *testing.T) {
+	for _, c := range []struct {
+		name, service, job string
+		want               bool
+	}{
+		{"service", "apparule-api-common", "", true},
+		{"job", "", "apparule-migrate", true},
+		{"elsewhere", "", "", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("K_SERVICE", c.service)
+			t.Setenv("CLOUD_RUN_JOB", c.job)
+			if got := New().idTokens; got != c.want {
+				t.Fatalf("idTokens = %v with K_SERVICE=%q CLOUD_RUN_JOB=%q; want %v", got, c.service, c.job, c.want)
+			}
+		})
+	}
+}
+
+func TestOnlyARequestThatWasWrittenCountsAsSent(t *testing.T) {
+	var sent atomic.Bool
+	markSent(&sent, httptrace.WroteRequestInfo{Err: errors.New("broken pipe")})
+	if sent.Load() {
+		t.Fatal("a write that failed was counted as sent")
+	}
+	markSent(&sent, httptrace.WroteRequestInfo{})
+	if !sent.Load() {
+		t.Fatal("a request that was written was not counted as sent")
 	}
 }
 

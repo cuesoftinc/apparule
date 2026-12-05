@@ -1,11 +1,13 @@
 """The lifespan waits for the network before each Kafka client starts."""
 
 import asyncio
+import time
 
 import aiokafka.client
 import pytest
 
 from app import main
+from tests.bounded import hard_timeout
 
 
 class FakeClient:
@@ -19,9 +21,17 @@ class FakeClient:
         pass
 
 
+class Events(list):
+    """The calls the lifespan made, and the deadline it gave each probe."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.deadlines: list[float] = []
+
+
 @pytest.fixture
 def events(monkeypatch):
-    log: list[str] = []
+    log = Events()
     monkeypatch.setenv("KAFKA_BROKERS", "b1:9093,b2:9093")
     main.get_settings.cache_clear()
     monkeypatch.setattr(main, "Contract", lambda path: object())
@@ -36,6 +46,7 @@ def events(monkeypatch):
 
         async def wait_for_brokers(self, hosts, deadline):
             log.append(f"probe {','.join(hosts)}")
+            log.deadlines.append(deadline)
             return True
 
     monkeypatch.setattr(main, "BrokerGate", FakeGate)
@@ -43,12 +54,25 @@ def events(monkeypatch):
     main.get_settings.cache_clear()
 
 
+@hard_timeout
 async def test_each_client_starts_after_a_probe_of_the_brokers(events):
     async with main.lifespan(main.app):
         pass
     assert events == ["install", "probe b1:9093,b2:9093", "producer.start", "probe b1:9093,b2:9093", "consumer.start", "restore"]
 
 
+@hard_timeout
+async def test_the_probes_share_one_deadline_of_the_startup_budget(events, monkeypatch):
+    monkeypatch.setattr(main, "BUDGET_SECONDS", 1234.0)
+    before = time.monotonic()
+    async with main.lifespan(main.app):
+        pass
+    after = time.monotonic()
+    assert len(events.deadlines) == 2 and events.deadlines[0] == events.deadlines[1]
+    assert before + 1234.0 <= events.deadlines[0] <= after + 1234.0
+
+
+@hard_timeout
 async def test_the_connect_gate_is_removed_when_startup_fails(events, monkeypatch):
     async def broken(self):
         raise ValueError("bad config")
@@ -60,6 +84,7 @@ async def test_the_connect_gate_is_removed_when_startup_fails(events, monkeypatc
     assert events == ["install", "probe b1:9093,b2:9093", "restore"]
 
 
+@hard_timeout
 async def test_the_real_gate_sits_in_front_of_aiokafka_while_the_app_runs(events, monkeypatch):
     monkeypatch.undo()  # the fixture's fakes go; only the broker is local
     server = await asyncio.start_server(lambda r, w: w.close(), "127.0.0.1", 0)

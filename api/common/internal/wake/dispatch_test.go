@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -224,6 +226,31 @@ func TestRecheckWarnsOnlyWhenARowStaysUnhandledPastTheBound(t *testing.T) {
 				t.Fatalf("the report must be a warning: %s", out)
 			}
 		})
+	}
+}
+
+// The warning of one target counts that target's rows only: the other target's old rows are its own warning.
+func TestTheUnhandledWarningCountsOnlyTheRowsOfItsTarget(t *testing.T) {
+	out := logs(t)
+	commerce, segmentation := serve(t, 0, "false"), serve(t, 0, "false")
+	old := UnhandledAfter + time.Minute
+	l := &memLedger{rows: []Row{{1, evCommerce, old}, {2, evSegment, old}, {3, evCommerce, old + time.Minute}, {4, evSegment, UnhandledAfter - time.Minute}}}
+	dispatcher(l, commerce, segmentation, time.Second).Recheck(context.Background())
+	rows := map[string]string{}
+	for _, line := range strings.Split(out.String(), "\n") {
+		if !strings.Contains(line, "published rows still unhandled") {
+			continue
+		}
+		target := regexp.MustCompile(`target=(\S+)`).FindStringSubmatch(line)
+		count := regexp.MustCompile(`rows=(\d+)`).FindStringSubmatch(line)
+		if target == nil || count == nil {
+			t.Fatalf("unreadable warning: %s", line)
+		}
+		rows[target[1]] = count[1]
+	}
+	want := map[string]string{host(commerce.srv.URL): "2", host(segmentation.srv.URL): "1"}
+	if !maps.Equal(rows, want) {
+		t.Fatalf("warned %v; want each target's own rows %v", rows, want)
 	}
 }
 

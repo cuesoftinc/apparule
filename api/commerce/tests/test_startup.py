@@ -1,5 +1,6 @@
 import asyncio
 import time
+from types import SimpleNamespace
 
 import aiokafka.client
 import pytest
@@ -8,6 +9,7 @@ from aiokafka.errors import KafkaConnectionError
 
 from kafka import startup
 from kafka.startup import BrokerGate, connect_with_retry
+from tests.bounded import VirtualClockLoop, hard_timeout
 
 
 class Flaky:
@@ -22,12 +24,14 @@ class Flaky:
             raise self.error
 
 
+@hard_timeout
 async def test_it_retries_until_kafka_answers():
     flaky = Flaky(failures=2)
     await connect_with_retry("producer", flaky.start, time.monotonic() + 60, interval=0)
     assert flaky.calls == 3
 
 
+@hard_timeout
 async def test_it_gives_up_once_the_deadline_passes():
     flaky = Flaky(failures=100)
     with pytest.raises(KafkaConnectionError):
@@ -35,6 +39,7 @@ async def test_it_gives_up_once_the_deadline_passes():
     assert 1 <= flaky.calls < 100
 
 
+@hard_timeout
 async def test_other_errors_are_not_retried():
     flaky = Flaky(failures=1, error=ValueError("bad config"))
     with pytest.raises(ValueError):
@@ -78,12 +83,14 @@ def test_the_defaults_are_pinned():
     assert BrokerGate()._backoff == startup.PROBE_BACKOFF_SECONDS
 
 
+@hard_timeout
 async def test_the_probe_answers_at_once_when_the_network_is_up():
     net = DroppedSyns(0)
     assert await gate(net).wait_for_brokers(["b1:9093"], time.monotonic() + 5)
     assert net.dials == [("b1", 9093)]
 
 
+@hard_timeout
 async def test_the_probe_lands_just_after_the_network_is_ready_not_on_a_retransmit():
     net = DroppedSyns(0.3)
     started = time.monotonic()
@@ -93,12 +100,14 @@ async def test_the_probe_lands_just_after_the_network_is_ready_not_on_a_retransm
     assert len(net.dials) >= 4
 
 
+@hard_timeout
 async def test_the_probe_is_satisfied_by_any_one_broker():
     net = DroppedSyns(0, unreachable=("b1",))
     assert await gate(net).wait_for_brokers(["b1:9093", "b2:9093"], time.monotonic() + 5)
     assert ("b2", 9093) in net.dials
 
 
+@hard_timeout
 async def test_the_probe_gives_up_at_the_deadline_without_raising():
     net = DroppedSyns(3600)
     started = time.monotonic()
@@ -107,12 +116,14 @@ async def test_the_probe_gives_up_at_the_deadline_without_raising():
     assert net.open == 0
 
 
+@hard_timeout
 async def test_a_broker_without_a_port_gets_the_kafka_port():
     net = DroppedSyns(0)
     await gate(net).wait_for_brokers(["b1"], time.monotonic() + 5)
     assert net.dials == [("b1", 9092)]
 
 
+@hard_timeout
 async def test_an_answered_broker_is_not_probed_again():
     net = DroppedSyns(0)
     g = gate(net)
@@ -121,6 +132,7 @@ async def test_an_answered_broker_is_not_probed_again():
     assert net.dials == [("b1", 9093)]
 
 
+@hard_timeout
 async def test_only_one_probe_per_host_is_outstanding():
     net = DroppedSyns(3600)
     g = gate(net)
@@ -131,6 +143,7 @@ async def test_only_one_probe_per_host_is_outstanding():
     assert per_host["b1"] == per_host["b2"]
 
 
+@hard_timeout
 async def test_a_failed_probe_backs_off_before_the_next_one():
     timeout, backoff = 0.03, (0.05, 0.1, 0.2)
     net = DroppedSyns(3600)
@@ -141,17 +154,28 @@ async def test_a_failed_probe_backs_off_before_the_next_one():
         assert gap >= timeout + wait - 0.005, gaps
 
 
-async def test_unanswered_probes_use_at_most_eight_ports_per_host_in_the_first_thirty_seconds():
-    # The production constants at a tenth of the clock: 30 s becomes 3 s.
-    scale = 0.1
-    net = DroppedSyns(3600)
-    g = BrokerGate(net.dial, startup.PROBE_TIMEOUT_SECONDS * scale, tuple(b * scale for b in startup.PROBE_BACKOFF_SECONDS))
-    begin = time.monotonic()
-    await g.reach("b1", 9093, begin + 30 * scale)
-    in_window = [t for t in net.started if t - begin < 30 * scale]
-    assert 6 <= len(in_window) <= 8, [round(t - begin, 2) for t in net.started]
+def test_unanswered_probes_use_eight_ports_in_the_first_thirty_seconds_and_six_in_each_thirty_after(monkeypatch):
+    # The production constants on a virtual clock: a minute and a half passes in no time and the attempts land exactly.
+    started: list[float] = []
+
+    with asyncio.Runner(loop_factory=VirtualClockLoop) as runner:
+        loop = runner.get_loop()
+        monkeypatch.setattr(startup, "time", SimpleNamespace(monotonic=loop.time))
+
+        async def dial(host: str, port: int) -> None:
+            started.append(loop.time())
+            await asyncio.sleep(3600)
+
+        async def probe() -> bool:
+            async with asyncio.timeout(300):
+                return await BrokerGate(dial).reach("b1", 9093, 90.0)
+
+        assert not runner.run(probe())
+    assert started[:8] == [0.0, 1.5, 3.5, 6.5, 11.5, 16.5, 21.5, 26.5]
+    assert [sum(1 for t in started if lo <= t < lo + 30) for lo in (0, 30, 60)] == [8, 6, 6]
 
 
+@hard_timeout
 async def test_a_dead_network_is_not_probed_at_a_fixed_rate():
     net = DroppedSyns(3600)
     await gate(net, timeout=0.02, backoff=(0.1,)).reach("b1", 9093, time.monotonic() + 0.5)
@@ -175,6 +199,7 @@ class Connects:
         return outcome
 
 
+@hard_timeout
 async def test_a_gated_connect_probes_a_host_once_and_then_connects():
     net, real = DroppedSyns(0), Connects("c1", "c2")
     create = gate(net).create_conn(real)
@@ -184,6 +209,7 @@ async def test_a_gated_connect_probes_a_host_once_and_then_connects():
     assert real.calls == [("b1", 9093), ("b1", 9093)]
 
 
+@hard_timeout
 async def test_a_gated_connect_to_an_unanswering_host_raises_kafka_connection_error_without_connecting():
     net, real = DroppedSyns(3600), Connects()
     started = time.monotonic()
@@ -193,6 +219,7 @@ async def test_a_gated_connect_to_an_unanswering_host_raises_kafka_connection_er
     assert real.calls == []
 
 
+@hard_timeout
 async def test_a_failed_connect_backs_off_the_next_one_and_a_success_clears_it():
     net = DroppedSyns(0)
     real = Connects(KafkaConnectionError("reset"), "c1", KafkaConnectionError("reset"), "c2")
@@ -209,6 +236,7 @@ async def test_a_failed_connect_backs_off_the_next_one_and_a_success_clears_it()
     assert 0.15 - 0.005 <= real.started[3] - real.started[2] < 0.5
 
 
+@hard_timeout
 async def test_connects_to_one_host_never_overlap_across_clients():
     net = DroppedSyns(0)
     live = peak = 0
@@ -226,6 +254,7 @@ async def test_connects_to_one_host_never_overlap_across_clients():
     assert peak == 1
 
 
+@hard_timeout
 async def test_a_connect_that_times_out_is_probed_again_before_the_next_connect():
     net = DroppedSyns(0)
     real = Connects(TimeoutError(), "c1")
@@ -236,6 +265,7 @@ async def test_a_connect_that_times_out_is_probed_again_before_the_next_connect(
     assert net.dials == [("b1", 9093), ("b1", 9093)]
 
 
+@hard_timeout
 async def test_a_connect_that_fails_fast_is_not_probed_again():
     net = DroppedSyns(0)
     real = Connects(KafkaConnectionError("refused"), "c1")
@@ -246,6 +276,7 @@ async def test_a_connect_that_fails_fast_is_not_probed_again():
     assert net.dials == [("b1", 9093)]
 
 
+@hard_timeout
 async def test_install_routes_the_connects_of_an_aiokafka_client_through_the_gate():
     net, real = DroppedSyns(3600), Connects()
     original = aiokafka.client.create_conn
@@ -263,6 +294,7 @@ async def test_install_routes_the_connects_of_an_aiokafka_client_through_the_gat
     assert aiokafka.client.create_conn is original
 
 
+@hard_timeout
 async def test_a_reachable_broker_that_is_not_kafka_is_probed_once_and_then_backed_off():
     server = await asyncio.start_server(lambda r, w: w.close(), "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
@@ -281,6 +313,7 @@ async def test_a_reachable_broker_that_is_not_kafka_is_probed_once_and_then_back
         server.close()
 
 
+@hard_timeout
 async def test_restore_puts_back_the_connect_it_replaced():
     original = aiokafka.client.create_conn
     restore = BrokerGate().install()
@@ -289,6 +322,7 @@ async def test_restore_puts_back_the_connect_it_replaced():
     assert aiokafka.client.create_conn is original
 
 
+@hard_timeout
 async def test_every_connect_attempt_waits_for_the_network_first():
     events: list[str] = []
 
@@ -303,3 +337,50 @@ async def test_every_connect_attempt_waits_for_the_network_first():
 
     await connect_with_retry("producer", start, time.monotonic() + 60, interval=0, ready=ready)
     assert events == ["ready", "start"] * 3
+
+
+class Writer:
+    def __init__(self) -> None:
+        self.closed = False
+
+    def close(self) -> None:
+        self.closed = True
+
+
+@hard_timeout
+async def test_a_probe_closes_the_connection_it_opened(monkeypatch):
+    writer = Writer()
+
+    async def open_connection(host, port):
+        return object(), writer
+
+    monkeypatch.setattr(asyncio, "open_connection", open_connection)
+    await startup._dial("b1", 9093)
+    assert writer.closed
+
+
+@hard_timeout
+async def test_the_probes_of_the_other_brokers_are_cancelled_once_one_answers():
+    net = DroppedSyns(0, unreachable=("b1",))
+    g = BrokerGate(net.dial, 30.0, (0.01,))
+    started = time.monotonic()
+    assert await g.wait_for_brokers(["b1:9093", "b2:9093"], started + 60)
+    assert time.monotonic() - started < 1
+    assert net.open == 0  # b1's probe was cancelled, not left running
+    slow = g._hosts[("b1", 9093)]
+    assert not slow.lock.locked()
+    assert slow.failures == 0 and slow.next_at == 0.0  # and a cancelled probe is not a failed one
+    assert g.attempts == 2
+
+
+@hard_timeout
+async def test_a_cancelled_probe_leaves_no_backoff_behind():
+    net = DroppedSyns(3600)
+    g = BrokerGate(net.dial, 30.0, (5.0,))
+    task = asyncio.create_task(g.reach("b1", 9093, time.monotonic() + 60))
+    await asyncio.sleep(0.05)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    host = g._hosts[("b1", 9093)]
+    assert host.failures == 0 and not host.reached and not host.lock.locked()

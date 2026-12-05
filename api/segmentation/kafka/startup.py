@@ -77,18 +77,13 @@ class BrokerGate:
                 await asyncio.sleep(wait)
             if h.reached:
                 return True
-            answered = False
             self.attempts += 1
             try:
                 await asyncio.wait_for(self._dial(host, port), min(self._timeout, deadline - time.monotonic()))
-                answered = True
             except (TimeoutError, OSError):
-                pass
-            finally:
-                if answered:
-                    h.reached = True
-                else:
-                    self._fail(h)
+                self._fail(h)  # a cancelled probe is not a failed one: CancelledError passes through
+            else:
+                h.reached = True
 
     async def reach(self, host: str, port: int, deadline: float) -> bool:
         h = self._host(host, port)

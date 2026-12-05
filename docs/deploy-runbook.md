@@ -63,10 +63,10 @@ publishes its outbox before it answers, and each consumer drains inside a
 settle (deployment.md §4). `common`'s settle also drains its own consumers
 after settling downstream, so a result is applied in the same call. Cloud Run
 retires an idle instance after about 15 minutes. The `captures` sweep is the
-safety net: every minute it re-sends an overdue capture once, then runs a
-settle (drain, publish, settle segmentation and commerce). The first capture
-after a quiet period takes longer (cold start, MediaPipe load, consumer-group
-join); later ones take a few seconds.
+safety net: every minute (staging: every 15 minutes) it re-sends an overdue
+capture once, then runs a settle (drain, publish, settle segmentation and
+commerce). The first capture after a quiet period takes longer (cold start,
+MediaPipe load, consumer-group join); later ones take a few seconds.
 
 ## 2. Google sign-in and push
 

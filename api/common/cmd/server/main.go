@@ -27,10 +27,8 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/logging"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
-	"github.com/cuesoftinc/apparule/api/common/internal/outbox"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/router"
-	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
 
@@ -71,20 +69,6 @@ func run() error {
 		return err
 	}
 	defer producer.Close()
-	waker := wake.New()
-	wakeFor := func(event string) string {
-		if event == kafka.EventCaptureReady {
-			return cfg.Wake.Segmentation
-		}
-		return cfg.Wake.Commerce // every other request goes to commerce
-	}
-	// On request-based CPU nothing runs between requests: the publisher and
-	// the consumers work inside a request or a settle, and a flush settles
-	// the services it published for. Where CPU is always allocated they loop.
-	settleOnRequest := cfg.OnCloudRun
-	publisher := &outbox.Publisher{DB: a.DB, Producer: producer, Interval: time.Second}
-	dispatcher := &wake.Dispatcher{Waker: waker, Ledger: outbox.Ledger{DB: a.DB}, BaseFor: wakeFor}
-
 	s := a.Services
 	consumers := map[string]map[string]kafka.Handler{
 		kafka.TopicUploads: {
@@ -118,21 +102,7 @@ func run() error {
 	if a.Apple != nil {
 		sso.WithApple(a.Apple)
 	}
-	ready := func(ctx context.Context) error {
-		if err := a.DB.Ping(ctx); err != nil {
-			return err
-		}
-		if settleOnRequest {
-			return nil // consumers run inside a settle, not between requests
-		}
-		for _, c := range running {
-			if !c.Running() {
-				return errors.New("consumer stopped")
-			}
-		}
-		return nil
-	}
-	settle := wireSettle(settleOnRequest, publisher, dispatcher,
+	parts := newSettleWiring(cfg, a.DB, producer, handler.NewGoogleVerifier(),
 		func(ctx context.Context, budget time.Duration) bool {
 			caughtUp := make([]bool, len(running))
 			var dg errgroup.Group
@@ -148,15 +118,26 @@ func run() error {
 			}
 			_ = dg.Wait()
 			return !slices.Contains(caughtUp, false)
-		}, publisher.Flush)
-	jobs := &handler.Jobs{Run: a.Jobs(false, func(ctx context.Context) {
-		if !settle.run(ctx) {
-			slog.WarnContext(ctx, "settle did not catch up; the next pass continues", "step", "settle")
+		},
+		func(settle func(context.Context)) map[string]func(context.Context) error {
+			return a.Jobs(false, settle)
+		})
+	settleOnRequest, publisher := parts.onRequest, parts.publisher
+	ready := func(ctx context.Context) error {
+		if err := a.DB.Ping(ctx); err != nil {
+			return err
 		}
-	}), Verifier: handler.NewGoogleVerifier(), Audience: cfg.SchedulerAudience, Invoker: cfg.SchedulerInvokerEmail}
-	settles := &handler.Settle{Run: settle.run, Verifier: handler.NewGoogleVerifier(), Audience: cfg.SchedulerAudience,
-		Invokers: append([]string{cfg.SchedulerInvokerEmail}, cfg.SettleInvokerEmails...)}
-	var api http.Handler = router.New(&handler.Handlers{S: s}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins, ready, jobs, settles)
+		if settleOnRequest {
+			return nil // consumers run inside a settle, not between requests
+		}
+		for _, c := range running {
+			if !c.Running() {
+				return errors.New("consumer stopped")
+			}
+		}
+		return nil
+	}
+	var api http.Handler = router.New(&handler.Handlers{S: s}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins, ready, parts.jobs, parts.settles)
 	if settleOnRequest {
 		api = flushBeforeResponse(api, func(ctx context.Context) {
 			if _, err := publisher.Flush(ctx); err != nil {

@@ -116,11 +116,7 @@ func (w *Waker) call(ctx context.Context, base string, sent *atomic.Bool) (bool,
 }
 
 func (w *Waker) post(ctx context.Context, base, token string, sent *atomic.Bool) (bool, error) {
-	trace := &httptrace.ClientTrace{WroteRequest: func(info httptrace.WroteRequestInfo) {
-		if info.Err == nil {
-			sent.Store(true)
-		}
-	}}
+	trace := &httptrace.ClientTrace{WroteRequest: func(info httptrace.WroteRequestInfo) { markSent(sent, info) }}
 	req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, trace), http.MethodPost, base+"/internal/settle", nil)
 	if err != nil {
 		return false, err
@@ -142,6 +138,13 @@ func (w *Waker) post(ctx context.Context, base, token string, sent *atomic.Bool)
 	}
 	_ = json.Unmarshal(body, &answer)
 	return answer.CaughtUp, nil
+}
+
+// markSent records that the settle request reached the wire: a write that failed did not.
+func markSent(sent *atomic.Bool, info httptrace.WroteRequestInfo) {
+	if info.Err == nil {
+		sent.Store(true)
+	}
 }
 
 // idToken asks the metadata server for an ID token whose audience is the

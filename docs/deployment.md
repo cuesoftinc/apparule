@@ -112,10 +112,11 @@ runs after a response: no background publisher, consumer loop or timer
   `settle dispatched` (information); a call that could not be sent (including
   a failed ID token fetch) is `settle failed` (warning). That Cloud Run keeps
   running the request is observed, not a documented guarantee: on staging on
-  5 Dec 2026 `common` gave up on a cold `commerce` after 25 s (`settle failed`,
-  05:15:32Z) and `commerce`'s request log shows that request finishing with
-  200 after 104.5 s (`settled` at 05:16:52Z); none of the apparule services has
-  a 499 in 30 days of request logs.
+  5 Dec 2026 `common` gave up on a cold `commerce` after 25 s (05:15:32Z; the
+  event this code logs as `settle dispatched`) and `commerce`'s request log
+  shows that request finishing with 200 after 104.5 s (`settled` at
+  05:16:52Z); none of the apparule services has a 499 in 30 days of request
+  logs.
 - `common` keeps in the outbox (`settled_at`) which published rows a settle has
   covered: an answer with `caught_up` after the rows were published covers
   them. Every settle pass ends by settling again the target of any row still
@@ -145,10 +146,15 @@ runs after a response: no background publisher, consumer loop or timer
   most one probe or connect to a host is outstanding, and after each failed
   attempt the next waits 0.5, 1, 2, then 4 s. Every aiokafka connect goes
   through it, including the ones to the brokers the cluster advertises after
-  the bootstrap. Worst case, 8 ports per host are held in the first 30 s
-  and 6 in each 30 s after (10 if connects fail fast), so at most 16 % of the
-  64; a probe that answered holds one more for 120 s (`tcpTimeWaitTimeoutSec`)
-  once per host. Startup gives up after 150 s.
+  the bootstrap. The bound is per host, and the gate probes every bootstrap
+  host: N hosts hold N times it (staging has one). Worst case, 8 ports per
+  host are held in the first 30 s and 6 in each 30 s after, so at most 16 % of
+  the 64 per host; a refused connect that frees its port at once costs at most
+  10. A probe that answered holds one more port for 120 s
+  (`tcpTimeWaitTimeoutSec`) once per host, and so does every connect that
+  completes TCP and then fails (TLS, SASL or API version error): with the 4 s
+  backoff about 30 such ports are held at once per host. Startup gives up
+  after 150 s.
 - `commerce` sends the push summary of a closed social window inside a settle
   (or when the next social notification arrives), not on a timer.
 

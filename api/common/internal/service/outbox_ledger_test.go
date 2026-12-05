@@ -165,3 +165,19 @@ func TestMigration0011SettlesTheRowsPublishedBeforeIt(t *testing.T) {
 		t.Fatalf("outbox_unsettled indexes = %d, %v; want 1", index, err)
 	}
 }
+
+// An ALTER that cannot get its lock fails the revision's start within 10 s, and the running revision keeps serving.
+func TestMigrationsThatAlterTheOutboxWaitAtMostTenSecondsForTheLock(t *testing.T) {
+	for _, name := range []string{"0005_outbox_lease.sql", "0011_outbox_settled.sql"} {
+		src, err := os.ReadFile(filepath.Join("../../migrations", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sql := string(src)
+		lock := strings.Index(sql, "SET LOCAL lock_timeout = '10s';")
+		alter := strings.Index(sql, "ALTER TABLE outbox")
+		if lock < 0 || alter < 0 || lock > alter {
+			t.Fatalf("%s: lock_timeout at %d, ALTER TABLE at %d; want the 10 s lock_timeout before the ALTER", name, lock, alter)
+		}
+	}
+}
