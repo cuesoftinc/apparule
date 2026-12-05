@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/settings_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +20,29 @@ void main() {
     ('iOS', TargetPlatform.iOS, Size(393, 852), 54, 44),
     ('Android', TargetPlatform.android, Size(412, 915), 24, 52),
   ];
+
+  // The bundled faces, so layout is measured with the real glyph widths and
+  // not the test font's square em.
+  setUpAll(() async {
+    const faces = <String, List<String>>{
+      'Space Grotesk': <String>[
+        'assets/fonts/SpaceGrotesk-Medium.ttf',
+        'assets/fonts/SpaceGrotesk-Bold.ttf',
+      ],
+      'Plus Jakarta Sans': <String>[
+        'assets/fonts/PlusJakartaSans-Regular.ttf',
+        'assets/fonts/PlusJakartaSans-SemiBold.ttf',
+        'assets/fonts/PlusJakartaSans-Bold.ttf',
+      ],
+    };
+    for (final MapEntry(:key, :value) in faces.entries) {
+      final loader = FontLoader(key);
+      for (final asset in value) {
+        loader.addFont(rootBundle.load(asset));
+      }
+      await loader.load();
+    }
+  });
 
   for (final (name, platform, size, status, header) in frames) {
     testWidgets('Settings $name rows sit where the frame puts them', (
