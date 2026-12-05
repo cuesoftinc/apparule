@@ -41,7 +41,10 @@ void main() {
           matching: find.bySemanticsLabel('Reels'),
         ),
       );
-      await tester.pump(const Duration(seconds: 1));
+      // The track repeats, so never settle: let the Reels read land.
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 400));
+      }
       expect(find.byType(ReelsScreen), findsOneWidget);
 
       final pager = tester.getRect(find.byType(PageView));
