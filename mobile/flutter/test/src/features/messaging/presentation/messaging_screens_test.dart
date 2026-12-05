@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/screen_variants.dart';
@@ -120,7 +121,12 @@ void main() {
   for (final variant in screenVariants) {
     group('Messages (${variant.name})', () {
       testWidgets('inbox rows follow the Figma Inbox frame', (tester) async {
-        await pump(tester, const MessagesScreen(), repo: _Repo(), variant: variant);
+        await pump(
+          tester,
+          const MessagesScreen(),
+          repo: _Repo(),
+          variant: variant,
+        );
         expect(tester.takeException(), isNull);
         final ios = variant.platform == TargetPlatform.iOS;
         // Figma frame y minus the 54 px status bar: the tools block starts
