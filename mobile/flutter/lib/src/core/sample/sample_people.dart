@@ -186,7 +186,8 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     city: 'Lyon',
     role: SampleRole.shopper,
     bio:
-        "Lyon. Caftans for my family's weddings in Algiers, robes du "
+        // ignore: avoid_escaping_inner_quotes, no straight ' in double quotes.
+        'Lyon. Caftans for my family\u0027s weddings in Algiers, robes du '
         'soir for '
         'the rest.',
   ),
