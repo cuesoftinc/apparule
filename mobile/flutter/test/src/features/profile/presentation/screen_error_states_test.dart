@@ -175,7 +175,12 @@ void main() {
       const NotificationsScreen(),
       notificationRepository: _FailingNotifications(500),
     );
-    await expectDesignedError(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Couldn’t load notifications'), findsOneWidget);
+    expect(find.text('Check your connection and try again.'), findsOneWidget);
+    expect(find.text('Try Again'), findsOneWidget);
+    expect(find.textContaining('DioException'), findsNothing);
   });
 
   final postScreens = <String, Widget Function()>{

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
-import 'package:apparule/src/core/ui/caught_up_divider.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -60,12 +59,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('groups the seeded activity by day with the caught-up '
-      'divider', (tester) async {
+  testWidgets('groups the seeded activity into New and Earlier', (
+    tester,
+  ) async {
     await boot(tester);
     await openNotifications(tester);
 
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('New'), findsOneWidget);
     expect(find.text('Earlier'), findsOneWidget);
     expect(
       find.textContaining('quoted your request #APR-1033'),
@@ -75,7 +75,6 @@ void main() {
       find.textContaining('started work on your order #APR-1042'),
       findsOneWidget,
     );
-    expect(find.byType(CaughtUpDivider), findsOneWidget);
   });
 
   testWidgets('opening the sheet marks everything read in the repository '
@@ -109,7 +108,7 @@ void main() {
     await boot(tester, notificationRepository: repository);
     await openNotifications(tester);
 
-    final row = find.textContaining('chloe.mr liked your comment');
+    final row = find.textContaining('liked your comment on Night set');
     expect(row, findsOneWidget);
     await tester.drag(row, const Offset(-500, 0));
     await tester.pumpAndSettle();
@@ -146,12 +145,12 @@ void main() {
     // The follow row's actor (ines.benali) isn't followed yet → gradient
     // "Follow" (NotificationRow contract trailing).
     expect(find.textContaining('started following you'), findsOneWidget);
-    expect(find.text('Follow'), findsOneWidget);
+    expect(find.text('Follow Back'), findsOneWidget);
 
-    await tester.tap(find.text('Follow'));
+    await tester.tap(find.text('Follow Back'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Follow'), findsNothing);
+    expect(find.text('Follow Back'), findsNothing);
     expect(find.text('Following'), findsOneWidget);
   });
 
@@ -218,8 +217,7 @@ void main() {
           tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
           colors.bgGround,
         );
-        expect(find.text('Today'), findsOneWidget);
-        expect(find.byType(CaughtUpDivider), findsOneWidget);
+        expect(find.text('New'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
