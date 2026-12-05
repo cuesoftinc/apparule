@@ -76,6 +76,9 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 /// Empty states on a phone: Reels over the state fake, never the API.
 const bool _reelStates = String.fromEnvironment('SAMPLE_REELS') == 'states';
 
+/// Phone pictures of the story states (StoryRepositoryFake.states).
+const String _storyStates = String.fromEnvironment('SAMPLE_STORIES');
+
 /// `--dart-define=SAMPLE_MESSAGES=states` draws the Messages Loading, Error,
 /// Empty and No Access states on a phone: messaging over the state fake.
 const bool _messageStates =
@@ -281,13 +284,16 @@ List<Override> fakeRepositoryOverrides({
   storyRepositoryProvider.overrideWith(
     (ref) =>
         storyRepository ??
-        (apiSocial
+        (apiSocial && _storyStates.isEmpty
             ? StoryRepositoryApi(
                 dio: _socialDio(ref),
                 viewer: ref.watch(apiViewerProvider),
               )
             : StoryRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
+                // The define is invisible to the analyzer.
+                // ignore: avoid_redundant_argument_values
+                states: _storyStates,
               )),
   ),
   reelRepositoryProvider.overrideWith(

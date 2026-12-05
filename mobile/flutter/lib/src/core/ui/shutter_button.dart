@@ -20,6 +20,7 @@ class AppShutterButton extends StatelessWidget {
     this.recording = false,
     this.progress = 0,
     this.focusNode,
+    this.onMedia = false,
     super.key,
   });
 
@@ -29,6 +30,10 @@ class AppShutterButton extends StatelessWidget {
   final bool recording;
   final double progress;
   final FocusNode? focusNode;
+
+  /// The camera-chrome look over a live viewfinder: a white 4 px ring and a
+  /// white 56 px disc (the Figma `Camera Chrome` Shutter), not the accent.
+  final bool onMedia;
 
   @override
   Widget build(BuildContext context) {
@@ -50,18 +55,23 @@ class AppShutterButton extends StatelessWidget {
             children: <Widget>[
               DecoratedBox(
                 decoration: BoxDecoration(
-                  border: Border.all(color: colors.accentDefault, width: 3),
+                  border: Border.all(
+                    color: onMedia ? colors.textOnMedia : colors.accentDefault,
+                    width: onMedia ? 4 : 3,
+                  ),
                   borderRadius: radius,
                 ),
                 child: Center(
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 150),
-                    width: recording ? 28 : 54,
-                    height: recording ? 28 : 54,
+                    width: recording ? 28 : (onMedia ? 56 : 54),
+                    height: recording ? 28 : (onMedia ? 56 : 54),
                     decoration: BoxDecoration(
                       color: kind == ShutterKind.video
                           ? colors.stateLiveBadge
-                          : colors.accentDefault,
+                          : (onMedia
+                                ? colors.textOnMedia
+                                : colors.accentDefault),
                       borderRadius: recording
                           ? BorderRadius.circular(radii.sm)
                           : radius,

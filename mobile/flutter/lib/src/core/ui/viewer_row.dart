@@ -1,10 +1,12 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// ViewerRow — the Figma `Viewer Row` (276:1064): a 36 pt avatar, the name,
-/// when they saw it, their reaction and a violet "Replied" tag.
+/// ViewerRow — the Figma `Viewer Row` (276:1064): a 44 pt avatar, the name,
+/// when they saw it, a violet heart when they reacted and a violet "Replied"
+/// tag, over a hairline.
 class ViewerRow extends StatelessWidget {
   const ViewerRow({
     required this.name,
@@ -33,13 +35,15 @@ class ViewerRow extends StatelessWidget {
       onPressed: onPressed,
       radius: BorderRadius.circular(context.appRadii.md),
       semanticLabel: '$name, $seenAgo',
-      builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 65),
+      builder: (context, state) => DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: colors.lineHairline)),
+        ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
+          padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: <Widget>[
-              Avatar(name: name, size: AvatarSize.s32, image: image),
+              Avatar(name: name, size: AvatarSize.s44, image: image),
               const SizedBox(width: AppSpaceTokens.s12),
               Expanded(
                 child: Column(
@@ -53,6 +57,7 @@ class ViewerRow extends StatelessWidget {
                         color: colors.textPrimary,
                       ),
                     ),
+                    const SizedBox(height: AppSpaceTokens.s2),
                     Text(
                       seenAgo,
                       style: type.caption.copyWith(color: colors.textSecondary),
@@ -79,7 +84,7 @@ class ViewerRow extends StatelessWidget {
                 const SizedBox(width: AppSpaceTokens.s8),
               ],
               if (reaction != null)
-                Text(reaction!, style: const TextStyle(fontSize: 20)),
+                Icon(AppIcons.heart, size: 20, color: colors.accentDefault),
             ],
           ),
         ),
