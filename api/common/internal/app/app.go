@@ -29,6 +29,8 @@ type App struct {
 	Services *service.Services
 	// Apple is the Sign in with Apple client; nil where Apple is off.
 	Apple *auth.Apple
+	// Rooms is the Redis live presence; nil where Redis is off.
+	Rooms *ratelimit.Presence
 }
 
 func New(ctx context.Context, cfg *config.Config) (*App, error) {
@@ -51,6 +53,11 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	if pings := realtime.New(cfg.Redis); pings != nil {
 		services.Pings = pings
 	}
+	// Live rooms count in Redis where it is configured, else in process.
+	var rooms *ratelimit.Presence
+	if rooms = ratelimit.NewPresence(cfg.Redis, service.PresenceWindow); rooms != nil {
+		services.Presence = rooms
+	}
 	// The server signs in with Apple and the retention job revokes Apple on
 	// purge, so both get the client.
 	if cfg.Auth.AppleEnabled() {
@@ -64,7 +71,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 		}
 		services.Apple, appleClient = apple, apple
 	}
-	return &App{Config: cfg, DB: db, Store: store, Limiter: limiter, Contract: contract, Services: services, Apple: appleClient}, nil
+	return &App{Config: cfg, DB: db, Store: store, Limiter: limiter, Contract: contract, Services: services, Apple: appleClient, Rooms: rooms}, nil
 }
 
 // mailer is Brevo when its key is set, the logging stub only when a local run
@@ -96,4 +103,7 @@ func (a *App) Jobs(withMigrate bool, settle func(context.Context)) map[string]fu
 func (a *App) Close() {
 	a.DB.Close()
 	_ = a.Limiter.Close()
+	if a.Rooms != nil {
+		_ = a.Rooms.Close()
+	}
 }

@@ -16,7 +16,7 @@
       "required": ["kind", "id"],
       "additionalProperties": false,
       "properties": {
-        "kind": { "enum": ["request", "post", "session", "account", "conversation"] },
+        "kind": { "enum": ["request", "post", "session", "account", "conversation", "event", "live"] },
         "id": { "type": "string", "minLength": 1 }
       }
     },

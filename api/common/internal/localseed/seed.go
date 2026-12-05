@@ -78,6 +78,8 @@ type Result struct {
 	PostsSkipped []string
 	// Social is what stories and Reels this run created and what the seed holds afterwards.
 	Social, SocialTotals SocialCounts
+	// Live is what the live and event set holds afterwards (live_events.go).
+	Live LiveCounts
 }
 
 type photo struct {
@@ -182,6 +184,17 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 			return err
 		}
 		if err := r.social(tx); err != nil {
+			return err
+		}
+		if err := r.liveEvents(tx); err != nil {
+			return err
+		}
+		for _, w := range walkers {
+			if err := r.walkerSocial(tx, w.id); err != nil {
+				return fmt.Errorf("walker %s: %w", w.username, err)
+			}
+		}
+		if err := r.liveTotals(tx); err != nil {
 			return err
 		}
 		if err := r.socialTotals(tx); err != nil {

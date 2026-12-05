@@ -2,16 +2,6 @@ package model
 
 import "time"
 
-// AccountRef is how a conversation, a message or a recipient list names a person.
-type AccountRef struct {
-	ID          string  `json:"id"`
-	Username    string  `json:"username"`
-	DisplayName string  `json:"display_name"`
-	AvatarURL   *string `json:"avatar_url"`
-	IsDesigner  bool    `json:"is_designer"`
-	Verified    bool    `json:"verified"`
-}
-
 type LastMessage struct {
 	Preview  string    `json:"preview"`
 	At       time.Time `json:"at"`

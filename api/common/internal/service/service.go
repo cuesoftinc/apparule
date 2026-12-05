@@ -70,9 +70,12 @@ type Services struct {
 	// Apple revokes Apple authorizations on account deletion; nil where Apple
 	// sign-in is off.
 	Apple AppleRevoker
-	Now   func() time.Time
 	// Pings sends the realtime pointer after a message; nil where there is no Redis.
 	Pings Pinger
+	// Presence counts live viewers and carries pings to api/realtime; nil uses a
+	// process-local one (no Redis).
+	Presence Presence
+	Now      func() time.Time
 	// PaystackHTTPClient and PaystackBaseURL allow deterministic provider
 	// tests; production uses the bounded default client and official API URL.
 	PaystackHTTPClient *http.Client

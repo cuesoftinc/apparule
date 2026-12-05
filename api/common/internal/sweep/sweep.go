@@ -40,13 +40,15 @@ const defaultPaymentVerificationBatchSize = 25
 // Jobs maps the job names to their functions.
 func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 	return map[string]func(context.Context) error{
-		"captures":  s.Captures,
-		"orders":    s.Orders,
-		"retention": s.Retention,
-		"reconcile": s.Reconcile,
-		"payments":  s.Payments,
-		"stories":   s.Stories,
-		"media":     s.Media,
+		"captures":        s.Captures,
+		"orders":          s.Orders,
+		"retention":       s.Retention,
+		"reconcile":       s.Reconcile,
+		"payments":        s.Payments,
+		"stories":         s.Stories,
+		"media":           s.Media,
+		"live_reaper":     s.Services.LiveReaper,
+		"event_reminders": s.Services.EventReminders,
 	}
 }
 

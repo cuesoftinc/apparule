@@ -15,7 +15,7 @@ import (
 // keyedByRef are the activity kinds whose text carries an amount: a rerun finds
 // the row by what it is about and rewrites its text, so a change in how an
 // amount is written never adds a second row.
-var keyedByRef = map[string]bool{"quote": true}
+var keyedByRef = map[string]bool{"quote": true, "event_reminder": true, "live_started": true}
 
 // noteOnce writes one activity row unless the account already has it, then
 // sets its age and read state, so a rerun keeps the sheet as it was.
