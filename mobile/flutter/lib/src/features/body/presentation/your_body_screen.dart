@@ -122,7 +122,7 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
             header: _header(context, withRetake: false),
             children: <Widget>[
               const Spacer(),
-              EmptyState(kind: EmptyStateKind.body, onCta: _retake),
+              EmptyState(kind: EmptyStateKind.yourBody, onCta: _retake),
             ],
           );
         }

@@ -81,7 +81,7 @@ enum EmptyStateKind {
     'No activity yet',
     'Payouts and escrow holds will show up here once you are commissioned.',
   ),
-  body(
+  yourBody(
     AppIcons.user,
     'No 3D body yet',
     'Take your measurements to build one.',
