@@ -380,7 +380,10 @@ mobile CI lane today):
    (`mocktail`, not `mockito`) cover ViewModels, repositories, and
    services; widget tests cover every screen rendered over its `*Fake`
    repositories (the phase-3 deliverable, §1); golden tests (`alchemist`)
-   cover every `core/ui` module (§7).
+   cover every `core/ui` module (§7). Every displayed price goes through
+   `core/utils/money.dart` `formatMoney` and shows its currency symbol;
+   `money_display_guard_test.dart` fails the build on a price written as an
+   ISO code or a letter N (C60).
 5. **E2E smoke** — `patrol` journeys covering the pages.md §8.4-equivalent
    critical paths (sign-in → feed → request → capture → vault), run
    **nightly**, not per-PR (patrol's device-farm cost profile).
