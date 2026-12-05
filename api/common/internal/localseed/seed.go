@@ -70,6 +70,8 @@ type Result struct {
 	Totals  Counts
 	// Retired is what the earlier seed left and this run removed.
 	Retired Retired
+	// Ads is what the ads part of the seed wrote (ads.go).
+	Ads AdsResult
 	// Walkers are the usernames that were followed, ordered and notified.
 	Walkers []string
 	// AvatarsSkipped counts avatars left unset because the store would not serve them.
@@ -166,6 +168,9 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 			return err
 		}
 		if err := r.shopperOrders(tx); err != nil {
+			return err
+		}
+		if err := r.ads(tx); err != nil {
 			return err
 		}
 		walkers, err := r.walkers(tx)

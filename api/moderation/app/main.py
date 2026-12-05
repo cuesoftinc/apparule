@@ -16,12 +16,14 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 import classifier as classifier_mod
 from app.auth import internal_caller
 from app.config import get_settings, policy_of
 from app.limits import BodyLimit
 from contract import Contract
+from gate import ad_policy
 from gate.service import Gate, GateError
 from health import router as health_router
 from telemetry import configure as configure_logging
@@ -82,3 +84,17 @@ async def moderate(request: Request, kind: Annotated[str, Form()], items: Annota
         return error(exc.status, exc.code, exc.message, exc.details)
     log.info("moderate answered", extra={"step": "moderate", "ms": round((time.monotonic() - started) * 1000)})
     return verdict
+
+
+class AdPolicyRequest(BaseModel):
+    campaign_id: str = Field(min_length=1, max_length=64)
+    creative_id: str = Field(min_length=1, max_length=64)
+    kind: str = Field(pattern="^(promoted_post|story_ad)$")
+    headline: str = Field(default="", max_length=200)
+    caption: str = Field(default="", max_length=2000)
+
+
+@app.post("/v1/ad-policy", dependencies=[Depends(internal_caller)])
+async def ad_policy_check(body: AdPolicyRequest):
+    """The text policy of an ad (docs/flows/ads.md section 4): allowed, refused with one reason, or unsure."""
+    return ad_policy.check(body.campaign_id, body.creative_id, body.kind, body.headline, body.caption).body()

@@ -6,6 +6,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/ads"
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
@@ -58,6 +59,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	if rooms = ratelimit.NewPresence(cfg.Redis, service.PresenceWindow); rooms != nil {
 		services.Presence = rooms
 	}
+	services.Ads = adsDeps(cfg, limiter)
 	// The server signs in with Apple and the retention job revokes Apple on
 	// purge, so both get the client.
 	if cfg.Auth.AppleEnabled() {
@@ -72,6 +74,20 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 		services.Apple, appleClient = apple, apple
 	}
 	return &App{Config: cfg, DB: db, Store: store, Limiter: limiter, Contract: contract, Services: services, Apple: appleClient, Rooms: rooms}, nil
+}
+
+// adsDeps wires the ads domain's outside parts. Without Redis nothing is
+// counted or served (fails closed); without a moderation URL nothing is submitted.
+func adsDeps(cfg *config.Config, limiter *ratelimit.Limiter) service.AdsDeps {
+	var deps service.AdsDeps
+	if client, prefix := limiter.Client(); client != nil {
+		deps.Counters = ads.NewRedis(client, prefix)
+	}
+	deps.Serve = ads.NewSigner(cfg.Ticket.PrivateKey)
+	if cfg.Ads.ModerationURL != "" {
+		deps.Policy = service.NewAdPolicyHTTP(cfg.Ads.ModerationURL)
+	}
+	return deps
 }
 
 // mailer is Brevo when its key is set, the logging stub only when a local run

@@ -106,6 +106,7 @@ func run() error {
 			kafka.EventPaymentsOutcome:      s.OnPaymentOutcome,
 			kafka.EventMediaTranscodeResult: s.OnTranscodeResult,
 			kafka.EventLiveState:            s.OnLiveState,
+			kafka.EventAdsCampaignState:     s.OnAdsCampaignState,
 		},
 	}
 	failures := map[string]kafka.Failure{

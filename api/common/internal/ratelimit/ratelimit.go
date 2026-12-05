@@ -37,6 +37,15 @@ func New(cfg config.Redis) *Limiter {
 	return &Limiter{client: redis.NewClient(opts), prefix: cfg.KeyPrefix}
 }
 
+// Client is the Redis client the limiter uses, for the counters that share
+// it; nil where limits are off.
+func (l *Limiter) Client() (*redis.Client, string) {
+	if l == nil {
+		return nil, ""
+	}
+	return l.client, l.prefix
+}
+
 func (l *Limiter) Close() error {
 	if l == nil {
 		return nil

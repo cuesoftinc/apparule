@@ -701,8 +701,16 @@ func (s *Services) ReceiveWebhook(ctx context.Context, body []byte, signature st
 		if err != nil || !stored {
 			return err // a redelivery: already handed off
 		}
-		var order any
-		if data.Reference != "" {
+		var order, adCharge any
+		if strings.HasPrefix(data.Reference, "adc_") {
+			c, err := adChargeLookup(ctx, tx, data.Reference)
+			if err != nil {
+				return err
+			}
+			if c != nil {
+				adCharge = c
+			}
+		} else if data.Reference != "" {
 			if o, err := repository.OrderByReference(ctx, tx, data.Reference); err == nil && o.QuoteCents != nil {
 				amount, currency, err := repository.PaymentAttemptAmount(ctx, tx, data.Reference)
 				if err != nil {
@@ -718,10 +726,14 @@ func (s *Services) ReceiveWebhook(ctx context.Context, body []byte, signature st
 		if len(payload) == 0 || payload[0] != '{' {
 			payload = json.RawMessage(`{}`)
 		}
-		return repository.EnqueueRequest(ctx, tx, kafka.EventPaymentsProviderEvent, id, id, map[string]any{
+		msg := map[string]any{
 			"provider_event_id": id, "provider": "paystack", "event": evt.Event,
 			"received_at": received.UTC().Format(time.RFC3339Nano), "payload": payload, "order": order,
-		})
+		}
+		if adCharge != nil {
+			msg["ad_charge"] = adCharge
+		}
+		return repository.EnqueueRequest(ctx, tx, kafka.EventPaymentsProviderEvent, id, id, msg)
 	})
 }
 
@@ -746,6 +758,9 @@ type outcomeMsg struct {
 		Last4         string `json:"last4"`
 	} `json:"recipient"`
 	Reason *string `json:"reason"`
+	// The ad_* kinds name a campaign and carry the amount in its currency.
+	CampaignID *string `json:"campaign_id"`
+	AdAmount   *money  `json:"ad_amount"`
 }
 
 // OnPaymentOutcome stores a money decision as made (S-6), once.
@@ -760,6 +775,9 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 			if first, err := s.firstResult(ctx, tx, kafka.EventPaymentsOutcome); err != nil || !first {
 				return err
 			}
+		}
+		if strings.HasPrefix(m.Kind, "ad_") {
+			return s.onAdOutcome(ctx, tx, m, raw)
 		}
 		if m.Kind == "charge_duplicate" {
 			if m.ProviderEventID == nil || m.RequestID == nil || m.Reference == nil || m.ProviderRef == nil || m.Amount == nil {
@@ -907,6 +925,11 @@ func (s *Services) OnPaymentOutcomeFailed(ctx context.Context, raw json.RawMessa
 		// Acknowledgements are not payment outcomes. Keep the provider event
 		// unprocessed for operational recovery, without inventing an outcome row.
 		return nil
+	}
+	if strings.HasPrefix(m.Kind, "ad_") && m.CampaignID != nil {
+		return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+			return repository.RecordUnappliedAdOutcome(ctx, tx, m.OutcomeID, m.Kind, *m.CampaignID, m.Reason, raw)
+		})
 	}
 	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		return repository.RecordUnappliedOutcome(ctx, tx, m.OutcomeID, m.Kind, m.RequestID, m.DesignerID, m.Reason, raw)

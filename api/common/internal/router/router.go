@@ -141,6 +141,28 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"GET /api/v1/fashion-weeks/{slug}":       h.FashionWeek,
 		"POST /api/v1/staff/fashion-weeks":       h.CreateFashionWeek,
 		"PATCH /api/v1/staff/fashion-weeks/{id}": h.UpdateFashionWeek,
+		// Ads (flows/ads.md, api.md §2.10).
+		"GET /api/v1/ads/rate-card":                          h.AdRateCard,
+		"POST /api/v1/ads/estimate":                          h.AdEstimate,
+		"POST /api/v1/ads/campaigns":                         h.CreateAdCampaign,
+		"GET /api/v1/ads/campaigns":                          h.AdCampaigns,
+		"GET /api/v1/ads/campaigns/{id}":                     h.AdCampaign,
+		"PATCH /api/v1/ads/campaigns/{id}":                   h.PatchAdCampaign,
+		"DELETE /api/v1/ads/campaigns/{id}":                  h.DeleteAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/submit":             h.SubmitAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/pay":                h.PayAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/verify-payment":     h.VerifyAdPayment,
+		"POST /api/v1/ads/campaigns/{id}/pause":              h.PauseAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/resume":             h.ResumeAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/end":                h.EndAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/cancel":             h.CancelAdCampaign,
+		"GET /api/v1/ads/campaigns/{id}/report":              h.AdCampaignReport,
+		"GET /api/v1/ads/receipts":                           h.AdReceipts,
+		"GET /api/v1/ads/receipts/{id}":                      h.AdReceipt,
+		"POST /api/v1/ads/events":                            h.AdEvents,
+		"POST /api/v1/ads/serves/{serve_id}/hide":            h.HideAd,
+		"GET /api/v1/ads/serves/{serve_id}/why":              h.WhyAd,
+		"POST /api/v1/moderation/ads/{creative_id}/decision": h.DecideAd,
 	}
 	maps.Copy(routes, messagingRoutes(h))
 	for pattern, fn := range routes {
