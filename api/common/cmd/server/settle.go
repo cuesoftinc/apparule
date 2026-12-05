@@ -8,14 +8,15 @@ import (
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 )
 
 const (
 	// flushTimeout bounds publishing and settling before a response.
 	flushTimeout = 30 * time.Second
-	// settleBudget is one settle's time: the captures job (60 s attempt
-	// deadline) runs its sweep first.
-	settleBudget = 40 * time.Second
+	// settleBudget is one settle's time, enough for a wake to a cold target;
+	// the captures job's attempt deadline (Cloud Scheduler) must exceed it.
+	settleBudget = wake.SettleTimeout + 10*time.Second
 	// settleRounds caps the drain-then-publish rounds of one settle.
 	settleRounds = 4
 )

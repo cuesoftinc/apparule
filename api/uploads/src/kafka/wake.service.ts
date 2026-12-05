@@ -14,7 +14,7 @@ const METADATA_IDENTITY =
  * consumer read the message and publish what that causes. Awaited inside the
  * upload request, because this service's CPU is only allocated while a
  * request runs. Best-effort: a missed settle leaves the message in Kafka, and
- * common's captures job settles it within a minute.
+ * common's next captures pass settles it.
  */
 @Injectable()
 export class WakeService {

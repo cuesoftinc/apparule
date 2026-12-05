@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 )
 
 // A write is answered only after its outbox rows are published: the client
@@ -192,5 +193,11 @@ func TestEachDrainGetsHalfOfWhatIsLeft(t *testing.T) {
 	s.settler(10 * time.Second).run(context.Background())
 	if len(s.budgets) != 1 || s.budgets[0] > 5*time.Second || s.budgets[0] < 4*time.Second {
 		t.Fatalf("drain budget = %v; want about 5s of a 10s settle", s.budgets)
+	}
+}
+
+func TestSettleBudgetOutlastsAWakeToAColdTarget(t *testing.T) {
+	if settleBudget <= wake.SettleTimeout {
+		t.Fatalf("settleBudget %s must outlast one wake, %s", settleBudget, wake.SettleTimeout)
 	}
 }

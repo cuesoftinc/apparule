@@ -6,7 +6,7 @@
 // handled what is waiting for it.
 //
 // Settling is best-effort: a missed settle leaves the message in Kafka, and
-// the every-minute captures job settles the services again.
+// the next captures pass settles the target again (Retry).
 package wake
 
 import (
@@ -19,23 +19,46 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/sync/errgroup"
 )
 
-// settleTimeout covers a cold start, a consumer-group join and the target's
-// own settle budget (20 s).
-const settleTimeout = 25 * time.Second
+const (
+	// coldStart is the longest start-to-ready measured on staging behind Direct VPC egress
+	// (112 s over 139 cold starts, 28 Nov to 5 Dec 2026).
+	coldStart = 115 * time.Second
+	// targetBudget is the settle budget of commerce and segmentation (BUDGET_SECONDS in their settle.py).
+	targetBudget = 20 * time.Second
+	settleMargin = 5 * time.Second
+	// SettleTimeout is one call's deadline: a cold start, then the target's own budget.
+	SettleTimeout = coldStart + targetBudget + settleMargin
+	// retryAfter spaces the retries of a target whose settle failed.
+	retryAfter = 30 * time.Second
+)
 
 const metadataIdentity = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
 
 type Waker struct {
-	client *http.Client
+	client  *http.Client
+	timeout time.Duration
+	now     func() time.Time
 	// idTokens: on Cloud Run, sign each call with the service account's ID
 	// token, because the processing services only accept authenticated calls.
 	idTokens bool
 	identity string
+
+	mu sync.Mutex
+	// missed holds the targets whose last settle failed, by base URL.
+	missed map[string]miss
+}
+
+type miss struct {
+	reason string
+	at     time.Time
+	// retrying: a Retry call has this target in flight.
+	retrying bool
 }
 
 // New returns a Waker. On Cloud Run (a service sets K_SERVICE, a job
@@ -44,28 +67,66 @@ type Waker struct {
 func New() *Waker {
 	return &Waker{
 		client:   &http.Client{},
+		timeout:  SettleTimeout,
+		now:      time.Now,
+		missed:   map[string]miss{},
 		idTokens: os.Getenv("K_SERVICE") != "" || os.Getenv("CLOUD_RUN_JOB") != "",
 		identity: metadataIdentity,
 	}
 }
 
 // Settle asks base to handle everything waiting for it and waits for the
-// answer, up to settleTimeout. An empty base (compose, Helm: the services
+// answer, up to SettleTimeout or the caller's earlier deadline. A failed
+// settle is remembered for Retry. An empty base (compose, Helm: the services
 // always run) does nothing.
 func (w *Waker) Settle(ctx context.Context, base, reason string) error {
 	if base == "" {
 		return nil
 	}
 	base = strings.TrimRight(base, "/")
-	ctx, cancel := context.WithTimeout(ctx, settleTimeout)
+	ctx, cancel := context.WithTimeout(ctx, w.timeout)
 	defer cancel()
 	caughtUp, err := w.call(ctx, base)
+	w.record(base, reason, err)
 	if err != nil {
 		slog.WarnContext(ctx, "settle failed", "step", "settle", "target", host(base), "reason", reason, "error", err)
 		return err
 	}
 	slog.InfoContext(ctx, "settled service", "step", "settle", "target", host(base), "reason", reason, "caught_up", caughtUp)
 	return nil
+}
+
+func (w *Waker) record(base, reason string, err error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if err == nil {
+		delete(w.missed, base)
+		return
+	}
+	w.missed[base] = miss{reason: reason, at: w.now()}
+}
+
+// Retry settles again every target whose last settle failed at least
+// retryAfter ago and is not already being retried, and waits for all of them.
+func (w *Waker) Retry(ctx context.Context) {
+	due := map[string]string{}
+	w.mu.Lock()
+	for base, m := range w.missed {
+		if !m.retrying && w.now().Sub(m.at) >= retryAfter {
+			m.retrying = true
+			w.missed[base] = m
+			due[base] = m.reason
+		}
+	}
+	w.mu.Unlock()
+	if len(due) > 0 {
+		slog.InfoContext(ctx, "retrying missed settles", "step", "settle", "targets", len(due))
+	}
+	var g errgroup.Group
+	for base, reason := range due {
+		g.Go(func() error { return w.Settle(ctx, base, reason) })
+	}
+	_ = g.Wait()
 }
 
 // SettleAll settles every distinct non-empty base at once and returns when

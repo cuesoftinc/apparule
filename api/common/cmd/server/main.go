@@ -165,6 +165,7 @@ func run() error {
 		if !settle.run(ctx) {
 			slog.WarnContext(ctx, "settle did not catch up; the next pass continues", "step", "settle")
 		}
+		waker.Retry(ctx)
 	}), Verifier: handler.NewGoogleVerifier(), Audience: cfg.SchedulerAudience, Invoker: cfg.SchedulerInvokerEmail}
 	settles := &handler.Settle{Run: settle.run, Verifier: handler.NewGoogleVerifier(), Audience: cfg.SchedulerAudience,
 		Invokers: append([]string{cfg.SchedulerInvokerEmail}, cfg.SettleInvokerEmails...)}

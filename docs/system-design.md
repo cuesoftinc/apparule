@@ -541,8 +541,8 @@ settles it with `POST /internal/settle` inside the request that caused it
 (shared-messaging.md "Scale to zero"): `uploads` settles `common`;
 `common` publishes its outbox before it answers and settles `segmentation` or
 `commerce`; and `common`'s own settle drains its consumers again for the
-results it caused. The `captures` sweep runs a settle every minute, so
-stuck work drains.
+results it caused. The `captures` sweep runs a settle every minute and settles again every
+service whose last settle failed, so stuck work drains.
 The web proxies `/api/v1/*` to common (§7.1); there is no load balancer. Provisioning goes through the infrastructure-as-code stack.
 
 ### 10.2 Self-host (compose + Helm)

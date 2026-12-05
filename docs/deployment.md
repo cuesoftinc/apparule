@@ -105,13 +105,19 @@ runs after a response: no background publisher, consumer loop or timer
 - Settling is `POST /internal/settle` on the consumer, answered only after it
   has drained its consumer group within its budget (`caught_up` says whether it
   finished). `common` settles `segmentation` or `commerce`; `uploads` settles
-  `common` after each upload. Base URLs come from `WAKE_<TARGET>_URL`; a call
-  waits at most 25 s (uploads: 30 s) and a failed one is only logged.
+  `common` after each upload. Base URLs come from `WAKE_<TARGET>_URL`. A call
+  from a job waits at most 140 s: a cold start (115 s, the longest measured
+  behind Direct VPC egress) and the target's 20 s budget. A request's flush
+  stops waiting at 30 s and uploads at 30 s, because a user never waits on a
+  cold start; a failed call is logged and `common` retries it at the next
+  captures pass.
 - `POST /internal/settle` on `common` drains its own consumers, publishes the
-  outbox and settles downstream, for up to four rounds in 40 s, so the
+  outbox and settles downstream, for up to four rounds in 150 s, so the
   results a settle caused are handled in the same call.
-- The `captures` job runs a settle after its sweep, so work stuck anywhere
-  drains within a minute.
+- The `captures` job runs a settle after its sweep, then settles again every
+  target whose last settle failed, so work stuck anywhere drains at the next
+  pass (every minute; staging runs the jobs every 15 minutes). The job's
+  attempt deadline is 180 s.
 - `commerce` sends the push summary of a closed social window inside a settle
   (or when the next social notification arrives), not on a timer.
 
