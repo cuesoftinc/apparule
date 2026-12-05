@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	_ "time/tzdata" // the runtime image has no zoneinfo
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
