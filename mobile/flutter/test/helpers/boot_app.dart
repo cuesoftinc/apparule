@@ -1,5 +1,6 @@
 import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
@@ -52,6 +53,7 @@ Future<void> pumpBootedApp(
   });
   await tester.pumpWidget(
     ProviderScope(
+      retry: appProviderRetry,
       overrides: <Override>[
         ...fakeRepositoryOverrides(
           authRepository: authRepository,

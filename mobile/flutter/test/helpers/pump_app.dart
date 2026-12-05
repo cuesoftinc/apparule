@@ -1,4 +1,5 @@
 import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
@@ -46,6 +47,7 @@ extension PumpApp on WidgetTester {
   }) {
     return pumpWidget(
       ProviderScope(
+        retry: appProviderRetry,
         overrides: <Override>[
           ...fakeRepositoryOverrides(
             authRepository: authRepository,
