@@ -157,7 +157,7 @@ class _Overlay extends StatelessWidget {
               children: <Widget>[
                 for (final (index, item) in <ChatThreadItem>[
                   message,
-                  ...following.take(3),
+                  ...following.take(1),
                 ].indexed)
                   _bubble(
                     item,
