@@ -115,7 +115,8 @@ func TestLoadRefusesABrokenSpec(t *testing.T) {
 				}
 			}
 		},
-		"follow of a shopper": func(s *Spec) { s.Follows[0].Designer = "temi.adeyemi" },
+		"follow of a shopper":     func(s *Spec) { s.Follows[0].Designer = "temi.adeyemi" },
+		"currency with no symbol": func(s *Spec) { s.Currencies["XYZ"] = Currency{Provider: "stripe"} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, err := Load()
@@ -127,26 +128,5 @@ func TestLoadRefusesABrokenSpec(t *testing.T) {
 				t.Fatal("a broken spec passed")
 			}
 		})
-	}
-}
-
-func TestFmtMoney(t *testing.T) {
-	s, err := Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range []struct {
-		minor int64
-		cur   string
-		want  string
-	}{
-		{245_000_000, "NGN", "₦2,450,000"}, {8_500, "USD", "$85"}, {4_250, "GBP", "£42.50"}, {145_050, "EUR", "€1,450.50"},
-		{185_000, "XOF", "CFA 185,000"}, {420_000, "JPY", "¥420,000"}, {950_000, "KRW", "₩950,000"}, {65_000, "GHS", "GH₵650"},
-		{1_200_000, "KES", "KSh 12,000"}, {45_000, "AED", "AED 450"}, {450_000, "ZAR", "R 4,500"},
-	} {
-		got := fmtMoney(c.minor, s.Currencies[c.cur])
-		if got != c.want {
-			t.Errorf("%d %s: %q, want %q", c.minor, c.cur, got, c.want)
-		}
 	}
 }

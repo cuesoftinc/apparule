@@ -12,8 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -653,27 +651,6 @@ func (r *run) forWalker(tx pgx.Tx, w walkerAccount) error {
 }
 
 // ── Orders ──────────────────────────────────────────────────────────────
-
-// fmtMoney writes an amount in minor units with the currency's symbol; a
-// zero-decimal currency (JPY, KRW, XOF) has no fraction.
-func fmtMoney(minor int64, c Currency) string {
-	div := int64(1)
-	for i := 0; i < c.Exponent; i++ {
-		div *= 10
-	}
-	whole, frac := minor/div, minor%div
-	s := fmt.Sprintf("%d", whole)
-	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + "," + s[i:]
-	}
-	if frac != 0 {
-		s += fmt.Sprintf(".%0*d", c.Exponent, frac)
-	}
-	if last, _ := utf8.DecodeLastRuneInString(c.Symbol); unicode.IsLetter(last) {
-		return c.Symbol + " " + s
-	}
-	return c.Symbol + s
-}
 
 // orderPlan is one order to write: a spec order for a shopper, or a copy of one
 // for a walker.

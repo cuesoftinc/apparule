@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 )
 
 // specJSON is the international seed (rulings C37 and C47): fictional
@@ -28,10 +30,9 @@ type Spec struct {
 	Orders       []SpecOrder         `json:"orders"`
 }
 
-// Currency is how an amount in one currency is stored and shown.
+// Currency is how an amount in one currency is paid; how it is shown is the
+// currency package's (C60).
 type Currency struct {
-	Exponent int    `json:"exponent"`
-	Symbol   string `json:"symbol"`
 	Provider string `json:"provider"`
 }
 
@@ -206,7 +207,18 @@ func Load() (*Spec, error) {
 	return &s, nil
 }
 
+// knows is a currency the seed pays in and the app can show.
+func (s *Spec) knows(code string) bool {
+	_, ok := s.Currencies[code]
+	return ok && currency.Known(code)
+}
+
 func (s *Spec) validate() error {
+	for code := range s.Currencies {
+		if !currency.Known(code) {
+			return fmt.Errorf("currency %q has no symbol in the currency package", code)
+		}
+	}
 	acc := map[string]*SpecAccount{}
 	for i := range s.Accounts {
 		a := &s.Accounts[i]
@@ -219,7 +231,7 @@ func (s *Spec) validate() error {
 			return fmt.Errorf("account %q: email %q is not on %s", a.Username, a.Email, EmailDomain)
 		case a.Kind != "designer" && a.Kind != "shopper":
 			return fmt.Errorf("account %q: kind %q", a.Username, a.Kind)
-		case a.Kind == "designer" && (a.Payout == nil || s.Currencies[a.Currency].Symbol == ""):
+		case a.Kind == "designer" && (a.Payout == nil || !s.knows(a.Currency)):
 			return fmt.Errorf("designer %q has no payout details or a currency outside the table", a.Username)
 		}
 		acc[a.Username] = a
@@ -243,7 +255,7 @@ func (s *Spec) validate() error {
 		if !p.Seedable() {
 			continue
 		}
-		cur, ok := s.Currencies[deref(p.Currency)]
+		ok := s.knows(deref(p.Currency))
 		switch {
 		case !designer(*p.Designer):
 			return fmt.Errorf("post %q: %q is not a designer", p.Key, *p.Designer)
@@ -251,7 +263,7 @@ func (s *Spec) validate() error {
 			return fmt.Errorf("post %q: turnaround or currency is missing", p.Key)
 		case *p.Currency != acc[*p.Designer].Currency:
 			return fmt.Errorf("post %q: priced in %s, not its designer's %s", p.Key, *p.Currency, acc[*p.Designer].Currency)
-		case p.PriceMinor != nil && *p.PriceMinor <= 0, len(p.Caption) > 500, cur.Exponent < 0:
+		case p.PriceMinor != nil && *p.PriceMinor <= 0, len(p.Caption) > 500:
 			return fmt.Errorf("post %q: price or caption out of range", p.Key)
 		}
 	}
