@@ -52,6 +52,21 @@ describe("check:currency (C60)", () => {
     expect(result.code).toBe(3);
   });
 
+  it("skips the generated folder", () => {
+    const root = mkdtempSync(join(tmpdir(), "check-currency-"));
+    roots.push(root);
+    mkdirSync(join(root, "src/generated"), { recursive: true });
+    writeFileSync(join(root, "src/sample.tsx"), 'const a = "₦45,000";');
+    writeFileSync(
+      join(root, "src/generated/openapi.ts"),
+      'const a = "GBP 85";',
+    );
+    const stdout = execFileSync("node", [SCRIPT, "--root", root], {
+      encoding: "utf8",
+    });
+    expect(stdout).toContain("0 findings");
+  });
+
   it("passes symbols, data fields, comments and hex", () => {
     const result = run(
       [
