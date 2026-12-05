@@ -105,8 +105,10 @@ void main() {
       );
       expect(find.byType(HomeScreen), findsOneWidget);
 
-      // B7 Account & data → Log out (the one sign-out affordance).
-      routerOf(tester).go('/settings/account');
+      // The Settings root holds Log Out (the one sign-out affordance).
+      routerOf(tester).go('/settings');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Log Out'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Log Out'));
       await tester.pumpAndSettle();
