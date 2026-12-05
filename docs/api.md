@@ -40,7 +40,7 @@ account-scoped with row-level security behind it; cross-account access is
 | `POST /auth/sso/exchange` · `POST /auth/logout` | public: trade `{handoff, verifier}` for the session (`{access_token, expires_in}` plus the session cookie); end the session |
 | `GET /me` · `PATCH /me` | the caller's account; `PATCH` takes `username` (unique, 1×/30 days → `409 name_taken` / `rename_too_soon`), `display_name`, `profile_location` (or `null`), `notification_prefs` (partial), `measurement_template` (`women` \| `men`, never cleared) |
 | `GET /me/export` · `POST /me/deletion` | data export; in-app account deletion (`409 account_has_active_orders` while money is in flight; signing in within 30 days cancels it; the final sweep revokes any Apple authorization) |
-| `PUT /me/age-band` **[Contracted 2026-12-05]** | `{band: 13_17 \| 18_plus, parent_consent?}` from the Age and Parent Consent screen (D72); `13_17` needs `parent_consent: true` (`422 parent_consent_required`); the date of birth is never sent or stored; `13_17` cannot be raised to `18_plus` by the account (`409 age_band_locked`); `GET /me` gains `age_band` (null until answered, held to the `13_17` rules) |
+| `PUT /me/age-band` **[Built 2026-12-05]** | `{band: 13_17 \| 18_plus, parent_consent?}` from the Age and Parent Consent screen (D72); `13_17` needs `parent_consent: true` (`422 parent_consent_required`); the date of birth is never sent or stored; `13_17` cannot be raised to `18_plus` by the account (`409 age_band_locked`); `GET /me` gains `age_band` (null until answered, held to the `13_17` rules) |
 | `GET /me/saved` | saved posts |
 | `POST /me/devices` · `DELETE /me/devices/{token}` | FCM device tokens `{token, platform}` |
 | `GET /consent` · `POST /consent` | consent records `{document: tos \| privacy, version}` |
@@ -64,20 +64,20 @@ account-scoped with row-level security behind it; cross-account access is
 
 | Method & path | Purpose |
 | --- | --- |
-| `GET /feed` | followed designers' posts, ranked; cursor = frozen rank snapshot (24 h). Following also carries posts and Reels reposted by followed accounts (once each, with `reposted_by {account, others}`, one followed name and how many other followed accounts did too; **[Contracted 2026-12-05]**); For You never does |
+| `GET /feed` | `?tab=following\|for_you` (default `for_you`: every visible look and ready Reel of someone else, engagement over age, followed designers ahead); Following is followed designers' posts and Reels, ranked; cursor = frozen rank snapshot (24 h). Following also carries posts and Reels reposted by followed accounts (once each, with `reposted_by {account, others}`, one followed name and how many other followed accounts did too; **[Built 2026-12-05]**); For You never does |
 | `GET /explore?q&tags&price_band&max_turnaround_days&near_me` | filtered posts; bands `budget` < ₦25k, `mid` ₦25k–₦100k, `premium` > ₦100k match only posts priced in naira (no exchange rate until C37's daily rate lands); `near_me=1` ranks by proximity tier (city > state > country), never a gate |
 | `POST /media/tickets` · `GET /media/batches/{id}` | reserve a composer upload `{count}` (designers) and poll it; items carry a preview URL; a refused batch carries `moderation {outcome, message, appeal, can_appeal}` |
 | `POST /media/appeals` | Ask for Review `{appeal_token}`: send a photo the upload gate was unsure about to staff, once, by the account that was refused (`404 appeal_not_found` · `409 appeal_closed` · `410 appeal_expired`) |
 | `POST /posts` · `GET /posts/{id}` · `DELETE /posts/{id}` | create (`media: [{media_id \| url, alt_text}]`, 1–10 images; a designer profile is needed, KYC is not); read; delete (author) |
 | `POST/DELETE /posts/{id}/like` · `POST/DELETE /posts/{id}/save` | idempotent toggles |
-| `POST/DELETE /posts/{id}/repost` **[Contracted 2026-12-05]** | Repost after comment (C43): idempotent toggle, any signed-in account, on a post or a Reel that is `ready` and visible to the caller (`404 not_found` otherwise, as for a block); answers `{reposted, repost_count}`. A story, an ad serve, a message and a live have no repost route, and a sponsored card carries no control, so the app never calls it from one; a `serve_id` is never accepted here. No notification is sent (D82 has no repost kind) |
-| `GET /profiles/{username}/reposts?cursor` **[Contracted 2026-12-05]** | the account's Reposts tab: posts and Reels it reposted, newest repost first, as tiles |
+| `POST/DELETE /posts/{id}/repost` **[Built 2026-12-05]** | Repost after comment (C43): idempotent toggle, any signed-in account, on a post or a Reel that is `ready` and visible to the caller (`404 not_found` otherwise, as for a block); answers `{reposted, repost_count}`. A story, an ad serve, a message and a live have no repost route, and a sponsored card carries no control, so the app never calls it from one; a `serve_id` is never accepted here. No notification is sent (D82 has no repost kind) |
+| `GET /profiles/{username}/reposts?cursor` **[Built 2026-12-05]** | the account's Reposts tab: posts and Reels it reposted, newest repost first, as tiles |
 | `GET/POST /posts/{id}/comments` | comments (≤ 500 chars) |
 | `POST/DELETE /follows/{designer}` | follow a designer (idempotent) |
 | `GET /profiles/{username}` · `/posts` · `/followers` · `/following` | public profiles with derived counts; the profile, `/posts`, `/followers` and `/following` share one visibility rule: `404` for a missing, suspended or blocked profile, otherwise `200`, with an empty `items` for a profile with nothing to list (a regular user has no posts and no followers) |
 | `GET /designers?q=` · `GET /designers/suggested` | designer search and suggestions |
-| `POST /reports` · `POST/DELETE /blocks/{account}` | reports (`post \| comment \| account`); silent blocks |
-| `GET /moderation/queue` · `POST /moderation/reports/{id}/action` | staff: queue; `hide_post \| suspend_account \| dismiss`, and `approve_upload` on an appeal (a report with subject `upload`) |
+| `POST /reports` · `POST/DELETE /blocks/{account}` | reports on `post \| comment \| account \| story \| reel \| live \| event \| message \| conversation \| ad` (`{subject_kind, subject_id, reason, detail?}`; `404 not_found` for what the reporter cannot see; a second report on the same subject from the same account is the same report; `live_comment:{id}` reports a chat message; an ad is reported by campaign, creative or serve id; `429` past 20 an hour); silent blocks (`{account}` is a username or an id) |
+| `GET /moderation/queue` · `POST /moderation/reports/{id}/action` | staff: queue (`?subject_kind=`; open reports one row per subject with `report_count`, `due_at`, `source`, `preview`, `evidence_hold_until`, sorted by the D86 target then count; the answered ones follow as the audit trail); action `hide_post \| hide_story \| hide_event \| cut_live \| pause_ad \| restrict_messaging` (`days` 7 or 30) `\| suspend_account \| dismiss`, and `approve_upload` on an appeal; one action settles every open report on the subject; `409 already_actioned`, `409 live_not_open` |
 
 The upload gate (ruling C25, [flows/upload-gate.md](flows/upload-gate.md)) sits in front of post media and thread attachments: `POST /uploads` answers a refused photo with `422 refused_not_fashion \| refused_unsure \| refused_unsafe` (`details {outcome, index, decision_id}`, plus `appeal_token` when unsure) and stores nothing; a slow or absent gate is `503 service_unavailable` with `details.reason: moderation_unavailable`, never an allow.
 
@@ -184,7 +184,7 @@ Likes, saves, comments, shares, requests ("Request this look") and reports are t
 | `POST /conversations/{id}/accept` · `POST /conversations/{id}/decline` | recipient of a request: accept moves it to Primary; decline hides it and mutes that sender for 30 days |
 | `POST /conversations/{id}/members` · `DELETE /conversations/{id}/members/{account}` | group: the owner adds (`409 messaging_unavailable` per rule) or removes; any member may remove themself (leave) |
 | `POST /conversations/{id}/attachments/tickets` | `{count: 1}` → a ticket for one image through the `attachment` gate kind; the message then carries `media_id` |
-| `GET /blocks?cursor` | the caller's blocked accounts (new; `POST/DELETE /blocks/{account}` exist); owned by the safety and feed glue domain |
+| `GET /blocks?cursor` | the caller's blocked accounts **[Built 2026-12-05]** ( `POST/DELETE /blocks/{account}` exist); owned by the safety and feed glue domain |
 
 ### 2.9 Live and events **[Contracted 2026-12-05]**
 
