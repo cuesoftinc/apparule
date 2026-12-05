@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/chat_thread_view.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -61,11 +62,11 @@ Future<MessageActionResult?> showMessageActionsOverlay(
   List<ChatThreadItem> following = const <ChatThreadItem>[],
 }) {
   final l10n = context.l10n;
-  return Navigator.of(context).push<MessageActionResult>(
+  return Navigator.of(context, rootNavigator: true).push<MessageActionResult>(
     PageRouteBuilder<MessageActionResult>(
       opaque: false,
       barrierDismissible: true,
-      barrierColor: context.appColors.overlayScrim.withValues(alpha: 0.5),
+      barrierColor: kModalDim,
       barrierLabel: l10n.chatActionsTitle,
       transitionDuration: context.reduceMotion
           ? Duration.zero
@@ -156,7 +157,7 @@ class _Overlay extends StatelessWidget {
               children: <Widget>[
                 for (final (index, item) in <ChatThreadItem>[
                   message,
-                  ...following.take(3),
+                  ...following.take(1),
                 ].indexed)
                   _bubble(
                     item,
@@ -220,8 +221,9 @@ Future<T?> showMessageActions<T>(
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: true,
     backgroundColor: Colors.transparent,
-    barrierColor: context.appColors.overlayScrim.withValues(alpha: 0.5),
+    barrierColor: kModalDim,
     builder: (sheet) => _ActionsSheet(
       title: title,
       children: <Widget>[

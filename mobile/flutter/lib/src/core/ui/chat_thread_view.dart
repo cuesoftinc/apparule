@@ -63,6 +63,7 @@ class ChatThreadView extends StatelessWidget {
     this.composerHint = 'Message',
     this.composerDisabledHint = 'You can’t message this account',
     this.showComposer = true,
+    this.showDates = true,
     this.composerFocus,
     this.empty,
     this.todayLabel = 'Today',
@@ -93,6 +94,9 @@ class ChatThreadView extends StatelessWidget {
 
   /// False draws no composer (a request waiting to be accepted).
   final bool showComposer;
+
+  /// False draws no date dividers (the one message of a request).
+  final bool showDates;
   final FocusNode? composerFocus;
 
   /// Drawn in place of the list when there are no items.
@@ -117,10 +121,11 @@ class ChatThreadView extends StatelessWidget {
       final item = items[i];
       final previous = i == 0 ? null : items[i - 1];
       final next = i == items.length - 1 ? null : items[i + 1];
-      if (previous == null ||
-          previous.at.year != item.at.year ||
-          previous.at.month != item.at.month ||
-          previous.at.day != item.at.day) {
+      if (showDates &&
+          (previous == null ||
+              previous.at.year != item.at.year ||
+              previous.at.month != item.at.month ||
+              previous.at.day != item.at.day)) {
         rows.add(
           Padding(
             padding: const EdgeInsets.only(

@@ -323,6 +323,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               todayLabel: l10n.chatToday,
               yesterdayLabel: l10n.chatYesterday,
               showComposer: false,
+              showDates: false,
             ),
           ),
           RequestBanner(
