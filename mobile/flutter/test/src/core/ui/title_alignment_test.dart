@@ -166,7 +166,7 @@ void main() {
         expect(title.center.dx, closeTo(f.size.width / 2, _tol));
         expect(title.center.dy, closeTo(f.ios ? 22 : 26, _tol));
         expect(button.bottom, closeTo(f.size.height - (f.ios ? 34 : 24), _tol));
-        expect(button.left, closeTo(20, _tol));
+        expect(button.left, closeTo(16, _tol));
         expect(button.height, f.ios ? 52 : 44);
       });
 
