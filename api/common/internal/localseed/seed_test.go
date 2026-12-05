@@ -503,7 +503,7 @@ func TestRunIsIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if skipped.AvatarsSkipped != 40 || count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`) != 0 {
+	if skipped.AvatarsSkipped != 41 || count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`) != 0 {
 		t.Fatalf("unreachable avatars were stored: skipped %d", skipped.AvatarsSkipped)
 	}
 	o.Reachable = func(string) bool { return true }
@@ -896,6 +896,36 @@ func TestRunWritesEveryProfile(t *testing.T) {
 		}
 		if bio != face || avatar == nil {
 			t.Fatalf("%s wears bio %q avatar %v, want the face of %s", id, bio, avatar, walker.FaceOf)
+		}
+	}
+	// A Reel is not a grid post: the header count equals the grid behind it.
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE post SET kind = 'reel', duration_ms = 5000 WHERE id =
+			(SELECT p.id FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
+			 WHERE a.username = 'maisonadaora' LIMIT 1)`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range spec.Accounts {
+		if a.Kind != "designer" {
+			continue
+		}
+		var header, grid int
+		if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+			d, err := repository.DesignerByUsername(ctx, tx, a.Username)
+			if err != nil {
+				return err
+			}
+			header = d.PostsCount
+			posts, err := repository.PostsByDesigner(ctx, tx, d.AccountID, d.ID, 0, 100, nil)
+			grid = len(posts)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if header != grid || grid == 0 {
+			t.Fatalf("%s: header counts %d posts, the grid holds %d", a.Username, header, grid)
 		}
 	}
 	cast := map[string]bool{}

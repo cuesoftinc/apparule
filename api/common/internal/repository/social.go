@@ -31,7 +31,7 @@ const designerCols = `d.id, d.account_id, a.username, d.display_name, d.bio, a.a
 	d.payout_attempt_id, a.profile_location,
 	(SELECT count(*) FROM follow f WHERE f.designer_id = d.id),
 	(SELECT count(*) FROM follow f WHERE f.follower_id = d.account_id),
-	(SELECT count(*) FROM post p WHERE p.designer_id = d.id AND p.hidden_at IS NULL AND p.playback_state = 'ready')`
+	(SELECT count(*) FROM post p WHERE p.designer_id = d.id AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND p.kind = 'image')`
 
 func scanDesigner(r pgx.Row) (*DesignerRow, error) {
 	var d DesignerRow
