@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
 import 'package:apparule/src/features/stories/presentation/own_story_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
@@ -19,11 +18,7 @@ Future<void> _pump(
   addTearDown(tester.view.reset);
   await tester.pumpApp(
     screen,
-    overrides: [
-      storyRepositoryProvider.overrideWithValue(
-        StoryRepositoryFake(states: states),
-      ),
-    ],
+    storyRepository: StoryRepositoryFake(states: states),
   );
   await tester.pump(const Duration(milliseconds: 100));
   await tester.pump(const Duration(milliseconds: 100));
@@ -101,11 +96,7 @@ void main() {
   testWidgets('the creator takes a photo, edits and follows the posting', (
     tester,
   ) async {
-    await _pump(
-      tester,
-      const StoryCreatorScreen(),
-      states: 'post-uploading',
-    );
+    await _pump(tester, const StoryCreatorScreen(), states: 'post-uploading');
     expect(
       find.text('Tap for photo, hold for video · up to 15 s'),
       findsOneWidget,
