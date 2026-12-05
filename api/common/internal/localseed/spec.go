@@ -28,12 +28,21 @@ type Spec struct {
 	Saves        []SpecSaves         `json:"saves"`
 	Measurements []SpecMeasurements  `json:"measurements"`
 	Orders       []SpecOrder         `json:"orders"`
+	Reels        []SpecReel          `json:"reels"`
 }
 
 // Currency is how an amount in one currency is paid; how it is shown is the
 // currency package's (C60).
 type Currency struct {
 	Provider string `json:"provider"`
+}
+
+// SpecReel is a seed Reel: a clip of a designer's work (rulings C38, C47).
+type SpecReel struct {
+	Key      string `json:"key"`
+	Designer string `json:"designer"`
+	Kind     string `json:"kind"`
+	Caption  string `json:"caption"`
 }
 
 type SpecLocation struct {

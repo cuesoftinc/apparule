@@ -32,6 +32,8 @@ type Config struct {
 	// (avatars), such as http://192.168.100.30:8333.
 	MediaBaseURL string
 	ImagesDir    string
+	// ReelsDir is optional: the seed Reels' ladders (make seed-reels).
+	ReelsDir string
 	// DetectAccounts also follows, orders and notifies for every account that
 	// is not a seeded one (the account a phone signed in with).
 	DetectAccounts bool
@@ -58,6 +60,7 @@ func FromEnv(getenv func(string) string) (*Config, error) {
 		StorageSecret:   getenv("STORAGE_SECRET_KEY"),
 		MediaBaseURL:    strings.TrimRight(getenv("SEED_MEDIA_BASE_URL"), "/"),
 		ImagesDir:       getenv("SEED_IMAGES_DIR"),
+		ReelsDir:        getenv("SEED_REELS_DIR"),
 		DetectAccounts:  getenv("SEED_DETECT_ACCOUNTS") != "0",
 	}
 	for name, v := range map[string]string{"DATABASE_URL": cfg.DatabaseURL, "STORAGE_BUCKET": cfg.StorageBucket,

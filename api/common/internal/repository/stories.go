@@ -209,7 +209,7 @@ func StoriesInWindow(ctx context.Context, tx pgx.Tx, authorID string) (n int, ol
 func InsertStory(ctx context.Context, tx pgx.Tx, s NewStory) error {
 	_, err := tx.Exec(ctx, `INSERT INTO story_item (id, author_id, media_id, object_key, poster_object_key, kind, width, height,
 			duration_ms, audience, text_overlay, look_post_id, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now() + interval '24 hours')`,
+		VALUES ($1, $2, nullif($3, '')::uuid, $4, $5, $6, $7, $8, $9, $10, $11, $12, now() + interval '24 hours')`,
 		s.ID, s.AuthorID, s.MediaID, s.Key, s.PosterKey, s.Kind, s.Width, s.Height, s.DurationMS, s.Audience, s.Text, s.LookID)
 	return err
 }
