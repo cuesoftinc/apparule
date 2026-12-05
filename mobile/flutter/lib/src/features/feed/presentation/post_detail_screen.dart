@@ -175,7 +175,15 @@ class _PostDetailFrameState extends ConsumerState<_PostDetailFrame> {
     final l10n = context.l10n;
     return Column(
       children: <Widget>[
-        Expanded(child: widget.list),
+        // Figma: Android leaves 8 dp between the header and the post.
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(
+              top: AppPlatform.resolve(context).isIos ? 0 : 8,
+            ),
+            child: widget.list,
+          ),
+        ),
         ColoredBox(
           color: context.appColors.bgSurface,
           child: SafeArea(
