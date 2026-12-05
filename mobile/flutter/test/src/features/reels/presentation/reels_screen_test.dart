@@ -12,10 +12,7 @@ Future<void> _pump(WidgetTester tester, ReelRepository repository) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpApp(
-    const ReelsScreen(),
-    overrides: [reelRepositoryProvider.overrideWithValue(repository)],
-  );
+  await tester.pumpApp(const ReelsScreen(), reelRepository: repository);
   // The track repeats, so never settle.
   await tester.pump(const Duration(milliseconds: 400));
 }
@@ -60,11 +57,14 @@ void main() {
     await _pump(tester, ReelRepositoryFake(states: true));
     expect(find.byType(Skeleton), findsNWidgets(10));
 
+    // The failed read lands one frame after the tab switch builds it.
     await tester.tap(find.text('Following').first);
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Couldn’t load Reels'), findsOneWidget);
 
     await tester.tap(find.text('Try Again'));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Follow designers to see their Reels'), findsOneWidget);
     expect(find.text('Find Designers'), findsOneWidget);
