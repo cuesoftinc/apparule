@@ -60,7 +60,9 @@ class MenuItem extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: (dense ? type.body : type.bodyStrong).copyWith(color: ink),
+                      style: (dense ? type.body : type.bodyStrong).copyWith(
+                        color: ink,
+                      ),
                     ),
                     if (detail != null)
                       Text(
