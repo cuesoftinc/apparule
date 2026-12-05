@@ -265,7 +265,7 @@ class _SilhouettePainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.miter;
 
     final path = (front ? _front : _side)
-        .transform(Matrix4.identity().scaled(scale, scale).storage)
+        .transform(Matrix4.diagonal3Values(scale, scale, 1).storage)
         .shift(rect.topLeft);
     canvas.drawPath(dashed ? _dashPath(path) : path, paint);
   }
