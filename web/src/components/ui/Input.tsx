@@ -1,7 +1,7 @@
 "use client";
 
 // Input — design.md §8.2 + §8.2b extension: kind text / numeric+unit-toggle
-// (cm-in) / search / textarea (0–500 counter) / currency (₦ prefix, tabular
+// (cm-in) / search / textarea (0–500 counter) / currency (currency symbol prefix, tabular
 // numerals) · state default / focus / error / disabled.
 // MI-13: the cm/in unit toggle flips with a 200ms x-rotation.
 import {
@@ -12,6 +12,7 @@ import {
 } from "react";
 import clsx from "clsx";
 import { Search } from "lucide-react";
+import { currencySymbol } from "@/lib/format";
 
 export type InputKind = "text" | "numeric" | "search" | "textarea" | "currency";
 export type MeasureUnit = "cm" | "in";
@@ -29,6 +30,8 @@ export interface InputProps
   /** numeric kind: controlled unit + toggle callback (MI-13). */
   unit?: MeasureUnit;
   onUnitChange?: (unit: MeasureUnit) => void;
+  /** currency kind: ISO 4217 code whose symbol prefixes the field. */
+  currency?: string;
   /** textarea kind uses TextareaProps instead. */
   kind?: Exclude<InputKind, "textarea">;
 }
@@ -109,6 +112,7 @@ export function Input(props: InputProps | TextareaProps) {
     unit,
     onUnitChange,
     disabled,
+    currency = "NGN",
     ...rest
   } = props;
   /* eslint-enable @typescript-eslint/no-unused-vars */
@@ -121,7 +125,7 @@ export function Input(props: InputProps | TextareaProps) {
         ) : null}
         {kind === "currency" ? (
           <span className="shrink-0 text-body font-semibold text-text-2">
-            ₦
+            {currencySymbol(currency)}
           </span>
         ) : null}
         <input
@@ -144,11 +148,6 @@ export function Input(props: InputProps | TextareaProps) {
           )}
           {...rest}
         />
-        {kind === "currency" ? (
-          <span className="shrink-0 text-micro font-semibold text-text-2">
-            NGN
-          </span>
-        ) : null}
         {kind === "numeric" && unit && onUnitChange ? (
           <UnitToggle
             unit={unit}

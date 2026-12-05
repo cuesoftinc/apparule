@@ -1,20 +1,52 @@
 import { describe, expect, it } from "vitest";
 import {
+  currencySymbol,
   formatAgo,
   formatAgoPhrase,
   formatCm,
   formatDateTimeUtc,
   formatDateUtc,
-  formatNaira,
+  formatMoney,
   formatTimeUtc,
   isSameUtcDay,
 } from "./format";
 
 describe("format utilities", () => {
   it("formats kobo to naira", () => {
-    expect(formatNaira(4_500_000)).toBe("₦45,000");
-    expect(formatNaira(6_200_000)).toBe("₦62,000");
-    expect(formatNaira(-620_000)).toBe("−₦6,200");
+    expect(formatMoney(4_500_000)).toBe("₦45,000");
+    expect(formatMoney(6_200_000)).toBe("₦62,000");
+    expect(formatMoney(-620_000)).toBe("−₦6,200");
+  });
+
+  it("writes the currency symbol, never an ISO code (C60)", () => {
+    expect(formatMoney(8_500, "GBP")).toBe("£85");
+    expect(formatMoney(12_000, "EUR")).toBe("€120");
+    expect(formatMoney(8_500, "USD")).toBe("$85");
+    expect(formatMoney(8_500, "CAD")).toBe("$85");
+    expect(formatMoney(8_550, "GBP")).toBe("£85.50");
+    expect(formatMoney(-8_500, "GBP")).toBe("−£85");
+    expect(formatMoney(8_500, "GHS")).toBe("GH₵85");
+    expect(formatMoney(8_500, "gbp")).toBe("£85");
+  });
+
+  it("disambiguates dollar currencies only when asked", () => {
+    const mixed = { disambiguate: true };
+    expect(formatMoney(8_500, "USD", mixed)).toBe("US$85");
+    expect(formatMoney(8_500, "CAD", mixed)).toBe("CA$85");
+    expect(formatMoney(8_500, "AUD", mixed)).toBe("A$85");
+    expect(formatMoney(8_500, "GBP", mixed)).toBe("£85");
+    expect(formatMoney(4_500_000, "NGN", mixed)).toBe("₦45,000");
+    expect(formatMoney(8_500, "SGD", mixed)).toBe("$85");
+  });
+
+  it("never throws on an unknown code and never prints it", () => {
+    expect(formatMoney(8_500, "not-a-code")).toBe("¤85");
+  });
+
+  it("gives the bare symbol for field prefixes", () => {
+    expect(currencySymbol()).toBe("₦");
+    expect(currencySymbol("GBP")).toBe("£");
+    expect(currencySymbol("USD")).toBe("$");
   });
 
   it("defaults to inches (A-9) — always one decimal (Figma '58.0 cm' idiom)", () => {

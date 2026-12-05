@@ -6,7 +6,7 @@
 import clsx from "clsx";
 import { CreditCard, Info, ShieldCheck } from "lucide-react";
 import type { Earnings, EarningsEntry } from "@/models";
-import { formatAgo, formatNaira } from "@/lib/format";
+import { formatAgo, formatMoney } from "@/lib/format";
 
 export interface EarningsSummaryProps {
   earnings: Earnings;
@@ -23,7 +23,7 @@ export function EarningsSummary({ earnings, className }: EarningsSummaryProps) {
         {/* Figma master (97:1249): "Available" / "In escrow", green value */}
         <span className="text-caption text-text-2">Available</span>
         <span className="tnum text-title-lg font-bold text-success">
-          {formatNaira(earnings.balance_cents, earnings.currency)}
+          {formatMoney(earnings.balance_cents, earnings.currency)}
         </span>
       </div>
       <div
@@ -32,7 +32,7 @@ export function EarningsSummary({ earnings, className }: EarningsSummaryProps) {
       >
         <span className="text-caption text-text-2">In escrow</span>
         <span className="tnum text-title-lg font-bold text-warn">
-          {formatNaira(earnings.pending_cents, earnings.currency)}
+          {formatMoney(earnings.pending_cents, earnings.currency)}
         </span>
       </div>
     </div>
@@ -100,7 +100,7 @@ export function TransactionRow({
         )}
       >
         {negative ? "" : "+"}
-        {formatNaira(entry.amount_cents, entry.currency)}
+        {formatMoney(entry.amount_cents, entry.currency)}
       </span>
     </div>
   );
