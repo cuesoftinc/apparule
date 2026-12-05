@@ -283,6 +283,28 @@ void main() {
     ]);
   });
 
+  test('repostsOf reads the reposts endpoint and drops Reels', () async {
+    arrange(
+      (_, _) => _json(200, {
+        'items': [
+          {..._post(), 'kind': 'image'},
+          {..._post(), 'id': 'reel-1', 'kind': 'reel'},
+        ],
+        'next_cursor': null,
+      }),
+    );
+
+    final posts = await repository.repostsOf('maisonadaora');
+
+    expect(
+      adapter.requests.single.options.path,
+      '/api/v1/profiles/maisonadaora/reposts',
+    );
+    expect(posts.map((p) => p.id), <String>['post-1']);
+    expect(await repository.taggedIn('maisonadaora'), isEmpty);
+    expect(adapter.requests, hasLength(1));
+  });
+
   test('stories have no endpoint and answer from the fallback', () async {
     arrange((_, _) => _empty());
 
