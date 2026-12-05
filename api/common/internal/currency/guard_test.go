@@ -134,6 +134,9 @@ var formatterOutput = map[string]bool{
 
 var skipDir = map[string]bool{"node_modules": true, ".git": true, "vendor": true, "dist": true, "__pycache__": true, ".venv": true, "venv": true}
 
+// skipPath is generated seed media (photographs and HLS segments), never source text.
+var skipPath = map[string]bool{"dev/seed/images": true, "dev/seed/reels": true}
+
 func testPath(rel string) bool {
 	base := filepath.Base(rel)
 	for _, part := range strings.Split(filepath.ToSlash(rel), "/") {
@@ -154,7 +157,7 @@ func walk(t *testing.T, root string, roots []string, visit func(rel string, data
 				return err
 			}
 			if d.IsDir() {
-				if skipDir[d.Name()] {
+				if rel, _ := filepath.Rel(root, path); skipDir[d.Name()] || skipPath[filepath.ToSlash(rel)] {
 					return filepath.SkipDir
 				}
 				return nil
