@@ -87,17 +87,21 @@ class StoryRing extends StatelessWidget {
           ),
           if (kind == StoryRingKind.ownAdd)
             Positioned(
-              right: 0,
-              bottom: 0,
+              right: -2,
+              bottom: -2,
               child: Container(
-                width: 22,
-                height: 22,
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: colors.textPrimary,
                   shape: BoxShape.circle,
-                  border: Border.all(color: colors.bgGround, width: 2),
+                  border: Border.all(color: colors.bgSurface, width: 2),
                 ),
-                child: Icon(Icons.add, size: 12, color: colors.bgSurface),
+                child: CustomPaint(
+                  size: const Size.square(12),
+                  painter: _PlusPainter(color: colors.bgSurface),
+                ),
               ),
             ),
           if (kind == StoryRingKind.live && large)
@@ -112,6 +116,28 @@ class StoryRing extends StatelessWidget {
       builder: (context, state) => body,
     );
   }
+}
+
+/// The 12 px Add Plus: a 7 px cross on a 1.75 px round stroke.
+class _PlusPainter extends CustomPainter {
+  const _PlusPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 1.75;
+    canvas
+      ..drawLine(const Offset(6, 2.5), const Offset(6, 9.5), paint)
+      ..drawLine(const Offset(2.5, 6), const Offset(9.5, 6), paint);
+  }
+
+  @override
+  bool shouldRepaint(_PlusPainter old) => old.color != color;
 }
 
 class _RingPainter extends CustomPainter {

@@ -115,19 +115,68 @@ class SkeletonRow extends StatelessWidget {
           ),
         );
       case SkeletonRowKind.feedPost:
+        // The Figma `Skeleton Row` Feed Post (625:24386): header, 4:5 media,
+        // three action discs, two caption lines.
         return const Column(
           children: <Widget>[
-            Padding(
-              padding: EdgeInsets.all(AppSpaceTokens.s12),
-              child: Row(
-                children: <Widget>[
-                  Skeleton(kind: SkeletonKind.avatar),
-                  SizedBox(width: AppSpaceTokens.s8),
-                  SizedBox(width: 120, child: Skeleton()),
-                ],
+            SizedBox(
+              height: 48,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s16,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Skeleton.block(width: 36, height: 36, round: true),
+                    SizedBox(width: AppSpaceTokens.s12),
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Skeleton.block(width: 120, height: 12),
+                        SizedBox(height: AppSpaceTokens.s6),
+                        Skeleton.block(width: 80, height: 10),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
             Skeleton(kind: SkeletonKind.photo),
+            SizedBox(
+              height: 44,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s16,
+                  vertical: AppSpaceTokens.s12,
+                ),
+                child: Row(
+                  spacing: AppSpaceTokens.s16,
+                  children: <Widget>[
+                    Skeleton.block(width: 24, height: 24, round: true),
+                    Skeleton.block(width: 24, height: 24, round: true),
+                    Skeleton.block(width: 24, height: 24, round: true),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16,
+                0,
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s16,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  Skeleton.block(width: 200, height: 12),
+                  Skeleton.block(width: 140, height: 12),
+                ],
+              ),
+            ),
           ],
         );
       case SkeletonRowKind.grid:

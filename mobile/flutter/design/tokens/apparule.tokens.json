@@ -53,6 +53,8 @@
     "glass-bar": { "light": "#FFFFFF", "dark": "#242B3B" },
     "glass-pill": { "light": "#0E1220A6", "dark": "#0E1220A6" },
     "glass-rim": { "light": "#FFFFFF33", "dark": "#FFFFFF33" },
+    "glass-tint": { "light": "#FFFFFF80", "dark": "#242B3B80" },
+    "glass-edge": { "light": "#FFFFFFBF", "dark": "#FFFFFF38" },
     "bg-immersive": { "light": "#0E1220", "dark": "#242B3B" },
     "overlay-shadow": { "light": "#0E122024", "dark": "#0E122024" },
     "bg-surface-clear": { "light": "#FFFFFF00", "dark": "#242B3B00" },

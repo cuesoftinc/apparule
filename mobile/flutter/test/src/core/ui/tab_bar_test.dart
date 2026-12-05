@@ -87,8 +87,18 @@ void main() {
           await pump(tester, AppTab.home);
           final size = tester.getSize(find.byType(AppTabBar));
           if (platform == TargetPlatform.iOS) {
-            expect(size.height, greaterThanOrEqualTo(24 + 58 + 19));
-            expect(find.byType(BackdropFilter), findsOneWidget);
+            // The 58 pill 19 above the bottom edge, no fade under it.
+            expect(size.height, 58 + 19);
+            expect(tester.getSize(find.byType(BackdropFilter)).width, 358);
+            expect(
+              find.byWidgetPredicate(
+                (w) =>
+                    w is DecoratedBox &&
+                    w.decoration is BoxDecoration &&
+                    (w.decoration as BoxDecoration).gradient != null,
+              ),
+              findsNothing,
+            );
           } else {
             expect(size.height, 64);
             expect(find.byType(BackdropFilter), findsNothing);

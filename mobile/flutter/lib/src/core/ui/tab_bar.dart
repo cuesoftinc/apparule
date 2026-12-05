@@ -4,6 +4,9 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:cupertino_native_better/cupertino_native_better.dart'
+    show LiquidGlassConfig, LiquidGlassContainer, PlatformVersion;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Tab Bar` Active axis (17:269): Home, Reels, Messages,
@@ -24,9 +27,10 @@ enum AppTab {
 }
 
 /// AppTabBar — the Figma `Tab Bar` set (17:269). iOS: a floating glass pill
-/// (glass/bar, hairline, Glass/Elevation) over a surface fade, the active
-/// tab in a 64 x 42 accent-tint capsule. Android: a flat docked bar with a
-/// 56 x 32 accent-tint indicator (C42). The Messages icon carries a violet
+/// over the content, which shows through and around it (C61), the active tab
+/// in a 64 x 42 accent-tint capsule; native Liquid Glass on iOS 26 and
+/// later (C62). Android: a flat docked bar with a 56 x 32 accent-tint
+/// indicator. The Messages icon carries a violet
 /// dot when [messagesUnread]; the You tab shows the viewer's avatar.
 class AppTabBar extends StatelessWidget {
   const AppTabBar({
@@ -61,81 +65,76 @@ class _IosBar extends StatelessWidget {
 
   final AppTabBar bar;
 
+  /// The Figma pill: 58 high, five 68 x 50 tabs inside a 9 and 4 inset, 19
+  /// above the screen's bottom edge.
+  static const double _pillWidth = 358;
+  static const double _pillHeight = 58;
+  static const double _bottomGap = 19;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final bottom = MediaQuery.paddingOf(context).bottom;
     final radius = BorderRadius.circular(context.appRadii.full);
-    return SizedBox(
-      height: 24 + 58 + (bottom > 19 ? bottom : 19),
-      child: Stack(
+    final native =
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        PlatformVersion.isIOS26OrLater;
+    final items = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      child: Row(
         children: <Widget>[
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const <double>[0, 0.24, 1],
-                  colors: <Color>[
-                    colors.bgSurfaceClear,
-                    colors.bgSurface,
-                    colors.bgSurface,
-                  ],
-                ),
-              ),
+          for (final tab in AppTab.values)
+            Expanded(
+              child: _TabItem(bar: bar, tab: tab, ios: true),
             ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 24,
-            child: Center(
-              child: Container(
-                width: 358,
-                height: 58,
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: colors.overlayShadow,
-                      blurRadius: 20,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+        ],
+      ),
+    );
+    final pill = native
+        // iOS 26: the system's Liquid Glass behind Apparule's own tab items
+        // (C62); nothing is drawn under it, so the feed shows through and
+        // around it (C61).
+        ? LiquidGlassContainer(
+            autoHideOnModal: false,
+            config: const LiquidGlassConfig(interactive: true),
+            child: SizedBox(
+              width: _pillWidth,
+              height: _pillHeight,
+              child: items,
+            ),
+          )
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: colors.overlayShadow,
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
                 ),
-                child: ClipRRect(
-                  borderRadius: radius,
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.glassBar.withValues(alpha: 0.92),
-                        borderRadius: radius,
-                        border: Border.all(color: colors.lineHairline),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
-                        ),
-                        child: Row(
-                          children: <Widget>[
-                            for (final tab in AppTab.values)
-                              Expanded(
-                                child: _TabItem(bar: bar, tab: tab, ios: true),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.glassTint,
+                    borderRadius: radius,
+                    border: Border.all(color: colors.glassEdge),
+                  ),
+                  child: SizedBox(
+                    width: _pillWidth,
+                    height: _pillHeight,
+                    child: items,
                   ),
                 ),
               ),
             ),
-          ),
-        ],
-      ),
+          );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: _bottomGap),
+      child: Center(heightFactor: 1, child: pill),
     );
   }
 }
@@ -157,13 +156,16 @@ class _AndroidBar extends StatelessWidget {
         top: false,
         child: SizedBox(
           height: 64,
-          child: Row(
-            children: <Widget>[
-              for (final tab in AppTab.values)
-                Expanded(
-                  child: _TabItem(bar: bar, tab: tab, ios: false),
-                ),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              children: <Widget>[
+                for (final tab in AppTab.values)
+                  Expanded(
+                    child: _TabItem(bar: bar, tab: tab, ios: false),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -230,14 +232,12 @@ class _TabItem extends StatelessWidget {
                   child: glyph,
                 ),
                 if (tab == AppTab.messages && bar.messagesUnread)
-                  Positioned(
-                    top: ios ? 3 : -1,
-                    right: ios ? 12 : 8,
+                  Transform.translate(
+                    offset: const Offset(8, -9),
                     child: ExcludeSemantics(
                       child: Container(
                         width: 12,
                         height: 12,
-                        alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: colors.accentDefault,
                           shape: BoxShape.circle,

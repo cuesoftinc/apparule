@@ -3,9 +3,10 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AppFeedTabs — the Figma `Feed Tabs` row (29:654): text tabs such as
-/// Following, For You and Runways, each a 72 x 48 Tab Item with a 20 x 2
-/// accent indicator above the label. The tabs sit centred, 8 px apart.
+/// AppFeedTabs — the Figma `Feed Tabs` row (483:2470): text tabs such as
+/// Following and For You, each 44 high with 10 px sides, the label in Body
+/// Strong and a 24 x 3 accent underline below it. The tabs sit centred, side
+/// by side.
 class AppFeedTabs<T> extends StatelessWidget {
   const AppFeedTabs({
     required this.tabs,
@@ -23,7 +24,6 @@ class AppFeedTabs<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
-      spacing: AppSpaceTokens.s8,
       children: <Widget>[
         for (final (value, label) in tabs)
           _FeedTab(
@@ -53,7 +53,7 @@ class _FeedTab extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
-    final radius = BorderRadius.circular(radii.md);
+    final radius = BorderRadius.circular(12);
 
     return AppPressable(
       onPressed: onPressed,
@@ -61,35 +61,29 @@ class _FeedTab extends StatelessWidget {
       selected: active,
       excludeSemantics: true,
       builder: (context, state) => SizedBox(
-        width: 72,
-        height: 48,
+        height: 44,
         child: Stack(
           clipBehavior: Clip.none,
           children: <Widget>[
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s4,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  Container(
-                    width: 20,
-                    height: 2,
-                    decoration: BoxDecoration(
-                      color: active ? colors.accentDefault : null,
-                      borderRadius: BorderRadius.circular(radii.full),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpaceTokens.s4),
                   Text(
                     label,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: typography.label.copyWith(
-                      color: active
-                          ? colors.accentPressed
-                          : colors.textSecondary,
+                    style: typography.bodyStrong.copyWith(
+                      color: active ? colors.textPrimary : colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s4),
+                  Container(
+                    width: 24,
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: active ? colors.accentDefault : null,
+                      borderRadius: BorderRadius.circular(radii.full),
                     ),
                   ),
                 ],

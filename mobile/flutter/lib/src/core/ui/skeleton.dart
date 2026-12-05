@@ -4,7 +4,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Skeleton` set's `kind` axis (54:464).
-enum SkeletonKind { line, avatar, media, card, tile, photo }
+enum SkeletonKind { line, avatar, media, card, tile, photo, block }
 
 /// The Figma `Skeleton` Tone axis (274:874): Default on the page, On Media
 /// over a dark picture.
@@ -20,10 +20,25 @@ class Skeleton extends StatelessWidget {
     this.kind = SkeletonKind.line,
     this.tone = SkeletonTone.defaultTone,
     super.key,
-  });
+  }) : width = null,
+       height = null,
+       round = false;
+
+  /// A block of an exact size, 4 px corners (Figma Line) or round (Avatar
+  /// at a size other than 44).
+  const Skeleton.block({
+    required double this.width,
+    required double this.height,
+    this.round = false,
+    super.key,
+  }) : kind = SkeletonKind.block,
+       tone = SkeletonTone.defaultTone;
 
   final SkeletonKind kind;
   final SkeletonTone tone;
+  final double? width;
+  final double? height;
+  final bool round;
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +46,12 @@ class Skeleton extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
 
     switch (kind) {
+      case SkeletonKind.block:
+        return _Shimmer(
+          height: height,
+          width: width,
+          radius: round ? radii.pill : 4,
+        );
       case SkeletonKind.line:
         return _Shimmer(height: 16, width: double.infinity, radius: radii.card);
       case SkeletonKind.avatar:
@@ -161,7 +182,7 @@ class _ShimmerState extends State<_Shimmer>
     final colors = theme.extension<AppColors>()!;
     final base = widget.onMedia
         ? colors.overlayMediaTrack
-        : colors.border.withValues(alpha: 0.5);
+        : colors.lineHairline;
 
     return ExcludeSemantics(
       child: ClipRRect(

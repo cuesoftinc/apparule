@@ -48,6 +48,8 @@ abstract final class AppColorTokensLight {
   static const Color glassBar = Color(0xFFFFFFFF);
   static const Color glassPill = Color(0xA60E1220);
   static const Color glassRim = Color(0x33FFFFFF);
+  static const Color glassTint = Color(0x80FFFFFF);
+  static const Color glassEdge = Color(0xBFFFFFFF);
   static const Color bgImmersive = Color(0xFF0E1220);
   static const Color overlayShadow = Color(0x240E1220);
   static const Color bgSurfaceClear = Color(0x00FFFFFF);
@@ -97,6 +99,8 @@ abstract final class AppColorTokensDark {
   static const Color glassBar = Color(0xFF242B3B);
   static const Color glassPill = Color(0xA60E1220);
   static const Color glassRim = Color(0x33FFFFFF);
+  static const Color glassTint = Color(0x80242B3B);
+  static const Color glassEdge = Color(0x38FFFFFF);
   static const Color bgImmersive = Color(0xFF242B3B);
   static const Color overlayShadow = Color(0x240E1220);
   static const Color bgSurfaceClear = Color(0x00242B3B);

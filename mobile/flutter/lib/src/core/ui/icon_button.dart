@@ -44,6 +44,7 @@ class AppIconButton extends StatelessWidget {
     this.selected = false,
     this.iconColor,
     this.focusNode,
+    this.unreadDot = false,
     super.key,
   });
 
@@ -62,6 +63,10 @@ class AppIconButton extends StatelessWidget {
   /// Glyph colour override (on-media rails); text primary when null.
   final Color? iconColor;
   final FocusNode? focusNode;
+
+  /// A 12 px accent dot on the glyph's top right (the Home bell's unread
+  /// mark).
+  final bool unreadDot;
 
   @override
   Widget build(BuildContext context) {
@@ -125,6 +130,22 @@ class AppIconButton extends StatelessWidget {
                   layerInset: bare ? 0 : 1,
                   ringInset: bare ? 0 : 1,
                 ),
+                if (unreadDot)
+                  Positioned(
+                    left: size.box / 2 + 6,
+                    top: size.box / 2 - 13,
+                    child: ExcludeSemantics(
+                      child: Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: colors.accentDefault,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: colors.bgSurface, width: 2),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

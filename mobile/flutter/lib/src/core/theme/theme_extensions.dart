@@ -58,6 +58,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.glassBar,
     required this.glassPill,
     required this.glassRim,
+    required this.glassTint,
+    required this.glassEdge,
     required this.bgImmersive,
     required this.overlayShadow,
     required this.bgSurfaceClear,
@@ -105,6 +107,8 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color glassBar;
   final Color glassPill;
   final Color glassRim;
+  final Color glassTint;
+  final Color glassEdge;
   final Color bgImmersive;
   final Color overlayShadow;
   final Color bgSurfaceClear;
@@ -152,6 +156,8 @@ class AppColors extends ThemeExtension<AppColors> {
     glassBar: AppColorTokensLight.glassBar,
     glassPill: AppColorTokensLight.glassPill,
     glassRim: AppColorTokensLight.glassRim,
+    glassTint: AppColorTokensLight.glassTint,
+    glassEdge: AppColorTokensLight.glassEdge,
     bgImmersive: AppColorTokensLight.bgImmersive,
     overlayShadow: AppColorTokensLight.overlayShadow,
     bgSurfaceClear: AppColorTokensLight.bgSurfaceClear,
@@ -200,6 +206,8 @@ class AppColors extends ThemeExtension<AppColors> {
     glassBar: AppColorTokensDark.glassBar,
     glassPill: AppColorTokensDark.glassPill,
     glassRim: AppColorTokensDark.glassRim,
+    glassTint: AppColorTokensDark.glassTint,
+    glassEdge: AppColorTokensDark.glassEdge,
     bgImmersive: AppColorTokensDark.bgImmersive,
     overlayShadow: AppColorTokensDark.overlayShadow,
     bgSurfaceClear: AppColorTokensDark.bgSurfaceClear,
@@ -279,6 +287,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? glassBar,
     Color? glassPill,
     Color? glassRim,
+    Color? glassTint,
+    Color? glassEdge,
     Color? bgImmersive,
     Color? overlayShadow,
     Color? bgSurfaceClear,
@@ -326,6 +336,8 @@ class AppColors extends ThemeExtension<AppColors> {
       glassBar: glassBar ?? this.glassBar,
       glassPill: glassPill ?? this.glassPill,
       glassRim: glassRim ?? this.glassRim,
+      glassTint: glassTint ?? this.glassTint,
+      glassEdge: glassEdge ?? this.glassEdge,
       bgImmersive: bgImmersive ?? this.bgImmersive,
       overlayShadow: overlayShadow ?? this.overlayShadow,
       bgSurfaceClear: bgSurfaceClear ?? this.bgSurfaceClear,
@@ -390,6 +402,8 @@ class AppColors extends ThemeExtension<AppColors> {
       glassBar: Color.lerp(glassBar, other.glassBar, t)!,
       glassPill: Color.lerp(glassPill, other.glassPill, t)!,
       glassRim: Color.lerp(glassRim, other.glassRim, t)!,
+      glassTint: Color.lerp(glassTint, other.glassTint, t)!,
+      glassEdge: Color.lerp(glassEdge, other.glassEdge, t)!,
       bgImmersive: Color.lerp(bgImmersive, other.bgImmersive, t)!,
       overlayShadow: Color.lerp(overlayShadow, other.overlayShadow, t)!,
       bgSurfaceClear: Color.lerp(bgSurfaceClear, other.bgSurfaceClear, t)!,

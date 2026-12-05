@@ -419,9 +419,7 @@ class _FeedPostState extends State<FeedPost> {
 
   Widget _caption(BuildContext context) {
     final colors = context.appColors;
-    final style = context.appType.bodyStrong.copyWith(
-      color: colors.textPrimary,
-    );
+    final style = context.appType.body.copyWith(color: colors.textPrimary);
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(

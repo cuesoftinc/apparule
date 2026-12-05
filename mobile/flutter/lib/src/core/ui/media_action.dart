@@ -11,7 +11,7 @@ enum MediaActionKind {
   comment(AppIcons.comment),
   repost(AppIcons.repost),
   share(AppIcons.messages),
-  save(AppIcons.bookmark),
+  save(AppIcons.tryOn),
   menu(AppIcons.filter),
   close(AppIcons.close);
 
@@ -24,13 +24,25 @@ enum MediaActionKind {
 /// (primary ink), Rail stacks over media (on-media ink).
 enum MediaActionLayout { inline, rail }
 
-const String _bookmarkPath =
-    'm19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z';
+const String _menuPath = 'M4 8H20M4 15H14';
+
+const String _hangerPath =
+    'M12 8V6.6C12.4549 6.6 12.8996 6.46511 13.2778 6.21238C13.656 5.95965 '
+    '13.9508 5.60044 14.1249 5.18017C14.299 4.7599 14.3446 4.29745 14.2558 '
+    '3.85129C14.1671 3.40514 13.948 2.99532 13.6263 2.67365C13.3047 2.35199 '
+    '12.8949 2.13294 12.4487 2.04419C12.0026 1.95545 11.5401 2.001 11.1198 '
+    '2.17508C10.6996 2.34916 10.3403 2.64396 10.0876 3.02219C9.83489 3.40042 '
+    '9.7 3.8451 9.7 4.3M12 8L20.4 14.2C20.6248 14.3764 20.7903 14.6173 '
+    '20.8742 14.8905C20.9581 15.1637 20.9563 15.456 20.8692 15.7282C20.7821 '
+    '16.0003 20.6139 16.2393 20.387 16.413C20.1601 16.5868 19.8855 16.6869 '
+    '19.6 16.7H4.4C4.11454 16.6869 3.83992 16.5868 3.61303 16.413C3.38615 '
+    '16.2393 3.21785 16.0003 3.13076 15.7282C3.04367 15.456 3.04195 15.1637 '
+    '3.12583 14.8905C3.20971 14.6173 3.37517 14.3764 3.6 14.2L12 8Z';
 
 /// MediaAction — the Figma `Media Action` set (465:5079): one control for
 /// like, comment, repost, share, save, menu and close, in the Inline and
 /// Rail layouts. [count] is the already formatted figure (`4.7k`). Active
-/// fills the like heart and the save bookmark and turns repost violet
+/// fills the like heart and the save hanger and turns repost violet
 /// (SI-8). Not drawn on sponsored posts (the caller leaves it out).
 class MediaAction extends StatelessWidget {
   const MediaAction({
@@ -68,7 +80,12 @@ class MediaAction extends StatelessWidget {
       ),
       MediaActionKind.like => LucideHeart(color: glyphColor),
       MediaActionKind.save => SvgPicture.string(
-        _bookmark(glyphColor, active),
+        _glyph(_hangerPath, glyphColor, filled: active),
+        width: 24,
+        height: 24,
+      ),
+      MediaActionKind.menu => SvgPicture.string(
+        _glyph(_menuPath, glyphColor),
         width: 24,
         height: 24,
       ),
@@ -132,12 +149,12 @@ class MediaAction extends StatelessWidget {
     );
   }
 
-  static String _bookmark(Color color, bool filled) {
+  static String _glyph(String path, Color color, {bool filled = false}) {
     final hex =
         '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
-        'fill="${filled ? hex : 'none'}" stroke="$hex" stroke-width="2" '
+        'fill="${filled ? hex : 'none'}" stroke="$hex" stroke-width="1.75" '
         'stroke-linecap="round" stroke-linejoin="round">'
-        ' <path d="$_bookmarkPath"/></svg>';
+        ' <path d="$path"/></svg>';
   }
 }

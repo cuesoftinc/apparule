@@ -120,10 +120,10 @@ class AppHeader extends StatelessWidget {
     final centred =
         ios || style == AppHeaderStyle.home || style == AppHeaderStyle.reels;
     final bar = SizedBox(
-      height: 48,
+      height: 44,
       child: Row(
         children: <Widget>[
-          SizedBox(width: centred ? 52 : null, child: lead),
+          SizedBox(width: centred ? 44 : null, child: lead),
           if (centred)
             Expanded(child: Center(child: mid))
           else
@@ -134,14 +134,14 @@ class AppHeader extends StatelessWidget {
               ),
             ),
           SizedBox(
-            width: centred ? 52 : null,
+            width: centred ? 44 : null,
             child: Align(alignment: Alignment.centerRight, child: trailing),
           ),
         ],
       ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

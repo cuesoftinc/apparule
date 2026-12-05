@@ -36,12 +36,18 @@ class StoryTray extends StatelessWidget {
     required this.items,
     required this.onOpen,
     this.state = StoryTrayState.defaultState,
+    this.emptyHint,
     super.key,
   });
 
   final List<StoryTrayItem> items;
   final ValueChanged<StoryTrayItem> onOpen;
   final StoryTrayState state;
+
+  /// Empty: the line beside the own ring.
+  final String? emptyHint;
+
+  bool get _showHint => state == StoryTrayState.empty && emptyHint != null;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +58,7 @@ class StoryTray extends StatelessWidget {
         ? items.where((i) => i.kind == StoryRingKind.ownAdd).toList()
         : items;
     return SizedBox(
-      height: 104,
+      height: 100,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(
@@ -61,10 +67,19 @@ class StoryTray extends StatelessWidget {
           AppSpaceTokens.s16,
           AppSpaceTokens.s2,
         ),
-        itemCount: loading ? 5 : shown.length,
+        itemCount: loading ? 5 : shown.length + (_showHint ? 1 : 0),
         separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s12),
         itemBuilder: (context, index) {
           if (loading) return const _TrayItemSkeleton();
+          if (index == shown.length) {
+            return Padding(
+              padding: const EdgeInsets.only(top: 13),
+              child: Text(
+                emptyHint!,
+                style: type.caption.copyWith(color: colors.textSecondary),
+              ),
+            );
+          }
           final item = shown[index];
           final seen = item.kind == StoryRingKind.seen;
           return SizedBox(

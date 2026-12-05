@@ -1577,5 +1577,98 @@
   "postMoreOptions": "More options",
   "@postMoreOptions": {
     "description": "Post detail top bar: opens the post options sheet."
+  },
+  "homeCreateLabel": "Create",
+  "@homeCreateLabel": {
+    "description": "Home header: opens the create sheet (Figma Header Home, leading plus)."
+  },
+  "homeViewAllComments": "View all {count} comments",
+  "@homeViewAllComments": {
+    "description": "Feed post: link to the comments sheet; count is already formatted.",
+    "placeholders": {
+      "count": {"type": "String"}
+    }
+  },
+  "homeCaptionMore": "more",
+  "@homeCaptionMore": {
+    "description": "Feed post: the tail that expands a long caption."
+  },
+  "homeAuthorSubtitle": "{city} · Made to Measure",
+  "@homeAuthorSubtitle": {
+    "description": "Feed post header, second line: the designer's city and what they do.",
+    "placeholders": {
+      "city": {"type": "String"}
+    }
+  },
+  "homeStoryYours": "Your Story",
+  "@homeStoryYours": {
+    "description": "Story tray: the viewer's own ring."
+  },
+  "homeStoriesEmptyHint": "Follow designers to see their stories here",
+  "@homeStoriesEmptyHint": {
+    "description": "Story tray, Empty: the line beside Your Story."
+  },
+  "homeEmptyTitle": "Follow designers to fill your feed",
+  "@homeEmptyTitle": {
+    "description": "Home Empty State title (Figma Empty State)."
+  },
+  "homeEmptyBody": "Posts, Reels and looks from designers you follow show up here.",
+  "@homeEmptyBody": {
+    "description": "Home Empty State body."
+  },
+  "homeFindDesigners": "Find Designers",
+  "@homeFindDesigners": {
+    "description": "Home Empty State button: opens Discover."
+  },
+  "homeErrorTitle": "Couldn't load your feed",
+  "@homeErrorTitle": {
+    "description": "Home Error State title (Figma Error State)."
+  },
+  "homeErrorBody": "Check your connection and try again.",
+  "@homeErrorBody": {
+    "description": "Home Error State body."
+  },
+  "homeTryAgain": "Try Again",
+  "@homeTryAgain": {
+    "description": "Home Error State button."
+  },
+  "homeRepostedBy": "Reposted by {name}",
+  "@homeRepostedBy": {
+    "description": "Feed post: the repost row above the header.",
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "homeAgoNow": "Just now",
+  "@homeAgoNow": {
+    "description": "Feed post age under a minute."
+  },
+  "homeAgoMinutes": "{count, plural, =1{1 minute ago} other{{count} minutes ago}}",
+  "@homeAgoMinutes": {
+    "description": "Feed post age in minutes.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "homeAgoHours": "{count, plural, =1{1 hour ago} other{{count} hours ago}}",
+  "@homeAgoHours": {
+    "description": "Feed post age in hours.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "homeAgoDays": "{count, plural, =1{1 day ago} other{{count} days ago}}",
+  "@homeAgoDays": {
+    "description": "Feed post age in days.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "homeAgoWeeks": "{count, plural, =1{1 week ago} other{{count} weeks ago}}",
+  "@homeAgoWeeks": {
+    "description": "Feed post age in weeks.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
   }
 }

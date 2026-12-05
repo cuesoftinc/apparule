@@ -24,6 +24,9 @@ dependencies:
   # ride `CameraServiceFake` (bundled sample frame, no hardware).
   camera: ^0.12.2
   crypto: ^3.0.8
+  # iOS 26 Liquid Glass surface under the floating tab bar (C62): the native
+  # glass behind Apparule's own tab items, the technique cueprise-mobile uses.
+  cupertino_native_better: 2.12.0
   dio: ^5.11.1
   firebase_core: ^5.2.0
   flutter:
