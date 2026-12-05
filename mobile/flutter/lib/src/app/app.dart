@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show PlatformDispatcher;
 
 import 'package:apparule/src/app/boot_screen.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -45,8 +44,11 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
   static const ValueKey<String> _bootKey = ValueKey<String>('boot');
   static const ValueKey<String> _routerKey = ValueKey<String>('router');
 
-  late final bool _reduceMotion =
-      PlatformDispatcher.instance.accessibilityFeatures.disableAnimations;
+  late final bool _reduceMotion = WidgetsBinding
+      .instance
+      .platformDispatcher
+      .accessibilityFeatures
+      .disableAnimations;
   Timer? _hold;
   bool _splashSettled = false;
 

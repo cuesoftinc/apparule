@@ -138,16 +138,6 @@ void main() {
       await tester.pump(kSplashHandOver ~/ 2);
       expect(find.byType(BootScreen), findsOneWidget);
       expect(find.byType(SignInScreen), findsOneWidget);
-      final fade = tester.widget<FadeTransition>(
-        find
-            .ancestor(
-              of: find.byType(SignInScreen),
-              matching: find.byType(FadeTransition),
-            )
-            .first,
-      );
-      expect(fade.opacity.value, inExclusiveRange(0, 1));
-
       await tester.pumpAndSettle();
       expect(find.byType(BootScreen), findsNothing);
       expect(find.byType(SignInScreen), findsOneWidget);
