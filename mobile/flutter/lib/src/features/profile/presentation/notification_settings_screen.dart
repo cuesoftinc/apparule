@@ -80,9 +80,9 @@ class _PrefsList extends ConsumerWidget {
     Widget row(
       IconData icon,
       String label,
-      bool value,
-      NotificationPrefs flipped,
-    ) => AppFlatRow.toggle(
+      NotificationPrefs flipped, {
+      required bool value,
+    }) => AppFlatRow.toggle(
       icon: icon,
       title: label,
       value: value,
@@ -96,46 +96,46 @@ class _PrefsList extends ConsumerWidget {
         row(
           AppIcons.heart,
           l10n.notifPrefLikesComments,
-          prefs.likesComments,
           prefs.copyWith(likesComments: !prefs.likesComments),
+          value: prefs.likesComments,
         ),
         row(
           AppIcons.users,
           l10n.notifPrefNewFollowers,
-          prefs.newFollowers,
           prefs.copyWith(newFollowers: !prefs.newFollowers),
+          value: prefs.newFollowers,
         ),
         row(
           AppIcons.bag,
           l10n.notifPrefQuotesOrderStatus,
-          prefs.quotesOrderStatus,
           prefs.copyWith(quotesOrderStatus: !prefs.quotesOrderStatus),
+          value: prefs.quotesOrderStatus,
         ),
         row(
           AppIcons.messages,
           l10n.notifPrefNewRequests,
-          prefs.newRequests,
           prefs.copyWith(newRequests: !prefs.newRequests),
+          value: prefs.newRequests,
         ),
         AppSectionHead(l10n.notifSectionUpdates),
         row(
           AppIcons.sparkles,
           l10n.notifPrefFreshOutfits,
-          prefs.freshOutfits,
           prefs.copyWith(freshOutfits: !prefs.freshOutfits),
+          value: prefs.freshOutfits,
         ),
         row(
           AppIcons.ruler,
           l10n.notifPrefFreshnessReminders,
-          prefs.freshnessReminders,
           prefs.copyWith(freshnessReminders: !prefs.freshnessReminders),
+          value: prefs.freshnessReminders,
         ),
         AppSectionHead(l10n.notifSectionEmail),
         row(
           AppIcons.mail,
           l10n.notifPrefEmailDigest,
-          prefs.emailDigest,
           prefs.copyWith(emailDigest: !prefs.emailDigest),
+          value: prefs.emailDigest,
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(

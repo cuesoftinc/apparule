@@ -34,6 +34,7 @@ Future<void> main() => bootstrap(
     apiAuth: const String.fromEnvironment('API_URL') != '',
     // SOCIAL_FAKE=true keeps the sample posts and social world on a dev phone.
     apiPosts:
+        // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
         const String.fromEnvironment('API_URL') != '' &&
         const String.fromEnvironment('SOCIAL_FAKE') != 'true',
     // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.

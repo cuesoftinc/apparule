@@ -253,14 +253,13 @@ void main() {
 
 /// The seeded profile with its template and sign-in method replaced.
 class _TemplateProfile extends ProfileRepositoryFake {
-  _TemplateProfile(this.template, {this.signIn = SignInMethod.google});
+  _TemplateProfile(this.template);
 
   final MeasurementTemplate? template;
-  final SignInMethod? signIn;
 
   @override
   Future<Profile?> me() async => (await super.me())?.copyWith(
     measurementTemplate: template,
-    signInMethod: signIn,
+    signInMethod: SignInMethod.google,
   );
 }

@@ -31,7 +31,8 @@ void main() {
         );
         for (final text in <String>[
           'Delete Account',
-          'Are you sure? Type DELETE below to confirm. You will be signed out everywhere.',
+          'Are you sure? Type DELETE below to confirm. '
+              'You will be signed out everywhere.',
           'Confirmation',
           'You have 30 days to change your mind. Sign in to cancel.',
           'Delete My Account',
