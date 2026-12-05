@@ -11,6 +11,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
+	"github.com/cuesoftinc/apparule/api/common/internal/realtime"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
@@ -47,6 +48,9 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	signer := ticket.NewSigner(cfg.Ticket.KeyID, cfg.Ticket.PrivateKey, cfg.Ticket.TTL)
 	var appleClient *auth.Apple
 	services := &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now, Mailer: mailer(cfg)}
+	if pings := realtime.New(cfg.Redis); pings != nil {
+		services.Pings = pings
+	}
 	// The server signs in with Apple and the retention job revokes Apple on
 	// purge, so both get the client.
 	if cfg.Auth.AppleEnabled() {

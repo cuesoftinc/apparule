@@ -5,6 +5,7 @@ package router
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"time"
 
@@ -98,6 +99,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"POST /api/v1/moderation/reports/{id}/action":   h.ActOnReport,
 		"POST /api/v1/moderation/requests/{id}/resolve": h.ResolveDispute,
 	}
+	maps.Copy(routes, messagingRoutes(h))
 	for pattern, fn := range routes {
 		api.Handle(pattern, fn)
 	}
