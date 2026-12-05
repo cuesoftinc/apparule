@@ -69,7 +69,7 @@ Future<void> _doubleTap(WidgetTester tester, [Offset at = _tap]) async {
 Future<void> _finishBurst(WidgetTester tester) async {
   // The ticker starts on the frame after the burst is built.
   await tester.pump();
-  await tester.pump(HeartBurst.duration);
+  await tester.pump(HeartBurst.duration + const Duration(milliseconds: 1));
   await tester.pump();
 }
 
