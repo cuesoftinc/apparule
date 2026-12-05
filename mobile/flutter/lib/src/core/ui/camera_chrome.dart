@@ -24,8 +24,8 @@ class CreatorToolSpec {
   final bool active;
 }
 
-/// CreatorTool — the Figma `Creator Tool`: a 44 px target, glyph on a
-/// glass disc, a caption underneath.
+/// CreatorTool — the Figma `Creator Tool` and capture `Tool` parts: a 48 px
+/// column holding a 44 px target with a 22 px glyph on the media, no disc.
 class CreatorTool extends StatelessWidget {
   const CreatorTool({required this.spec, super.key});
 
@@ -36,46 +36,40 @@ class CreatorTool extends StatelessWidget {
     final colors = context.appColors;
     return AppTapArea(
       onPressed: spec.onPressed,
-      radius: BorderRadius.circular(context.appRadii.md),
+      radius: BorderRadius.circular(context.appRadii.full),
       semanticLabel: spec.label,
       selected: spec.active ? true : null,
       builder: (context, state) => SizedBox(
-        width: 56,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: spec.active ? colors.accentDefault : colors.glassPill,
-                shape: BoxShape.circle,
-                border: Border.all(color: colors.glassRim),
-              ),
+        width: 48,
+        height: 48,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox.square(
+            dimension: 44,
+            child: Center(
               child: Icon(
                 spec.icon,
-                size: 20,
-                color: spec.active ? colors.textOnAccent : colors.textOnMedia,
+                size: 22,
+                color: spec.active ? colors.accentDefault : colors.textOnMedia,
+                shadows: <Shadow>[
+                  Shadow(
+                    color: colors.overlayShadow,
+                    offset: const Offset(0, 1),
+                    blurRadius: 3,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: AppSpaceTokens.s2),
-            Text(
-              spec.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.appType.caption.copyWith(
-                color: colors.textOnMedia,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// CameraMode — the Figma `Camera Mode` (494:3130): a row of mode labels
-/// (Photo, Video; Story, Reel) with the chosen one in a white pill.
+/// CameraMode — the Figma `Mode Strip` (494:8477): a media pill of mode
+/// labels (Story, Reel; Photo, Video) with the chosen one semibold over a
+/// 4 px dot.
 class CameraMode extends StatelessWidget {
   const CameraMode({
     required this.modes,
@@ -91,48 +85,78 @@ class CameraMode extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        for (var i = 0; i < modes.length; i++)
-          AppTapArea(
-            onPressed: () => onSelect(i),
-            radius: BorderRadius.circular(context.appRadii.full),
-            semanticLabel: modes[i],
-            selected: i == selected,
-            builder: (context, state) => Container(
-              height: 44,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Container(
-                height: 32,
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: i == selected ? colors.textOnMedia : null,
-                  borderRadius: BorderRadius.circular(context.appRadii.full),
-                ),
-                child: Text(
-                  modes[i],
-                  style: context.appType.label.copyWith(
-                    color: i == selected
-                        ? const Color(0xFF1E2433)
-                        : colors.textOnMedia,
+    final type = context.appType;
+    final shadow = <Shadow>[
+      Shadow(
+        color: colors.overlayShadow,
+        offset: const Offset(0, 1),
+        blurRadius: 3,
+      ),
+    ];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.mediaPill,
+        borderRadius: BorderRadius.circular(context.appRadii.full),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (var i = 0; i < modes.length; i++)
+            AppTapArea(
+              onPressed: () => onSelect(i),
+              radius: BorderRadius.circular(context.appRadii.full),
+              semanticLabel: modes[i],
+              selected: i == selected,
+              builder: (context, state) => ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s12,
+                    0,
+                    AppSpaceTokens.s12,
+                    AppSpaceTokens.s4,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        modes[i],
+                        style: (i == selected ? type.bodyStrong : type.body)
+                            .copyWith(
+                              color: colors.textOnMedia,
+                              shadows: shadow,
+                            ),
+                      ),
+                      if (i == selected) ...<Widget>[
+                        const SizedBox(height: AppSpaceTokens.s2),
+                        Container(
+                          width: 4,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: colors.textOnMedia,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 /// CameraChrome — the Figma `Camera Chrome` set (277:2285): everything
 /// drawn over the live viewfinder for a Story (photo to 15 s) or a Reel
-/// (to 90 s). Close top left, the elapsed chip top centre, the side tools,
-/// the mode row, the gallery thumb, the shutter ([shutter] slot, an
-/// `AppShutterButton`) and a flip control. The viewfinder is behind it.
+/// (to 90 s). Close top left, the elapsed chip top centre, the tool stack
+/// under the close, the hint, the mode strip, the shutter ([shutter] slot,
+/// an `AppShutterButton`) with the gallery thumb and a flip control either
+/// side. The viewfinder and its scrims are behind it. The bottom controls
+/// sit [bottomInset] above the screen edge (Figma 68 iOS, 131 Android).
 class CameraChrome extends StatelessWidget {
   const CameraChrome({
     required this.kind,
@@ -147,6 +171,9 @@ class CameraChrome extends StatelessWidget {
     this.galleryImage,
     this.elapsedLabel,
     this.limitLabel,
+    this.hint,
+    this.topInset = 0,
+    this.bottomInset = 68,
     super.key,
   });
 
@@ -167,114 +194,168 @@ class CameraChrome extends StatelessWidget {
   /// The limit, `0:15` for a Story and `1:30` for a Reel.
   final String? limitLabel;
 
+  /// The line in the pill over the mode strip.
+  final String? hint;
+
+  /// The status bar height the top row clears; the close sits 2 px under it.
+  final double topInset;
+  final double bottomInset;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-        child: Stack(
-          children: <Widget>[
-            Align(
-              alignment: Alignment.topLeft,
-              child: MediaAction(
-                kind: MediaActionKind.close,
-                layout: MediaActionLayout.rail,
-                onPressed: onClose,
-                semanticLabel: 'Close',
-              ),
-            ),
-            if (elapsedLabel != null)
-              Align(
-                alignment: Alignment.topCenter,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
-                  child: IntrinsicWidth(
-                    child: Container(
-                      height: 26,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      alignment: Alignment.center,
+    final type = context.appType;
+    return Stack(
+      children: <Widget>[
+        Positioned(
+          left: 8,
+          top: topInset + 2,
+          child: MediaAction(
+            kind: MediaActionKind.close,
+            layout: MediaActionLayout.rail,
+            onPressed: onClose,
+            semanticLabel: 'Close',
+          ),
+        ),
+        if (elapsedLabel != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: topInset + 12,
+            child: Center(
+              child: Container(
+                height: 26,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: colors.glassPill,
+                  border: Border.all(color: colors.glassRim),
+                  borderRadius: BorderRadius.circular(context.appRadii.full),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: AppSpaceTokens.s6,
+                  children: <Widget>[
+                    Container(
+                      width: 8,
+                      height: 8,
                       decoration: BoxDecoration(
-                        color: colors.stateLiveBadge,
-                        borderRadius: BorderRadius.circular(
-                          context.appRadii.full,
-                        ),
-                      ),
-                      child: Text(
-                        limitLabel == null
-                            ? elapsedLabel!
-                            : '$elapsedLabel / $limitLabel',
-                        style: context.appType.count.copyWith(
-                          color: colors.textOnMedia,
-                        ),
+                        color: colors.accentDefault,
+                        shape: BoxShape.circle,
                       ),
                     ),
-                  ),
-                ),
-              ),
-            Align(
-              alignment: Alignment.topRight,
-              child: Padding(
-                padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    for (final tool in tools) ...<Widget>[
-                      CreatorTool(spec: tool),
-                      const SizedBox(height: AppSpaceTokens.s12),
-                    ],
+                    Text(
+                      limitLabel == null
+                          ? elapsedLabel!
+                          : '$elapsedLabel / $limitLabel',
+                      style: type.label.copyWith(color: colors.textOnMedia),
+                    ),
                   ],
                 ),
               ),
             ),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: <Widget>[
-                      AppTapArea(
+          ),
+        Positioned(
+          left: 8,
+          top: topInset + 58,
+          child: Column(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              for (final tool in tools) CreatorTool(spec: tool),
+            ],
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: bottomInset,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (hint != null) ...<Widget>[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: AppSpaceTokens.s6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.mediaPill,
+                    borderRadius: BorderRadius.circular(context.appRadii.full),
+                  ),
+                  child: Text(
+                    hint!,
+                    textAlign: TextAlign.center,
+                    style: type.body.copyWith(
+                      color: colors.textOnMedia,
+                      shadows: <Shadow>[
+                        Shadow(
+                          color: colors.overlayShadow,
+                          offset: const Offset(0, 1),
+                          blurRadius: 3,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 19),
+              ],
+              CameraMode(
+                modes: modes,
+                selected: selectedMode,
+                onSelect: onMode,
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                height: 72,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: <Widget>[
+                    shutter,
+                    Positioned(
+                      left: 22,
+                      child: AppTapArea(
                         onPressed: onGallery,
-                        radius: BorderRadius.circular(context.appRadii.md),
+                        radius: BorderRadius.circular(context.appRadii.full),
                         semanticLabel: 'Gallery',
-                        builder: (context, state) => AppPhoto(
-                          image: galleryImage,
-                          width: 44,
-                          height: 44,
-                          radius: context.appRadii.md,
+                        builder: (context, state) => SizedBox.square(
+                          dimension: 48,
+                          child: galleryImage == null
+                              ? Icon(
+                                  AppIcons.image,
+                                  size: 22,
+                                  color: colors.textOnMedia,
+                                )
+                              : ClipOval(
+                                  child: Image(
+                                    image: galleryImage!,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
                         ),
                       ),
-                      shutter,
-                      AppTapArea(
+                    ),
+                    Positioned(
+                      right: 18,
+                      child: AppTapArea(
                         onPressed: onFlip,
                         radius: BorderRadius.circular(context.appRadii.full),
                         semanticLabel: 'Flip camera',
                         builder: (context, state) => SizedBox.square(
-                          dimension: 44,
+                          dimension: 48,
                           child: Icon(
                             AppIcons.flip,
-                            size: 24,
+                            size: 22,
                             color: colors.textOnMedia,
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpaceTokens.s8),
-                  CameraMode(
-                    modes: modes,
-                    selected: selectedMode,
-                    onSelect: onMode,
-                  ),
-                  const SizedBox(height: AppSpaceTokens.s8),
-                ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

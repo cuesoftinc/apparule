@@ -281,6 +281,10 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
         displayName: designer['display_name'] as String,
         avatarUrl: designer['avatar_url'] as String?,
         verified: designer['verified'] as bool? ?? false,
+        locality: _designers
+            .where((entry) => entry.username == designer['username'])
+            .firstOrNull
+            ?.locality,
       ),
       caption: json['caption'] as String,
       styleTags: (json['style_tags'] as List<dynamic>).cast<String>(),

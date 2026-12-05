@@ -613,6 +613,80 @@
     "description": "SOC-009 report confirmation (web PostOptionsSheet copy parity)."
   },
   "reportFailedToast": "Couldn’t send the report",
+  "discoverSearchHint": "Search designers, looks and events",
+  "@discoverSearchHint": {
+    "description": "Discover search field placeholder."
+  },
+  "discoverFilterLabel": "Filter",
+  "@discoverFilterLabel": {
+    "description": "Discover search field filter control; opens the filter sheet."
+  },
+  "discoverChipFitsYou": "Fits You",
+  "discoverChipAll": "All",
+  "discoverChipWomen": "Women",
+  "discoverChipMen": "Men",
+  "discoverChipAnkara": "Ankara",
+  "discoverChipAsoOke": "Aso Oke",
+  "discoverChipLagos": "Lagos",
+  "discoverChipTop": "Top",
+  "discoverChipLooks": "Looks",
+  "discoverChipDesigners": "Designers",
+  "discoverChipReels": "Reels",
+  "discoverChipLive": "Live",
+  "discoverRunwaysTitle": "Runways and Events",
+  "discoverSeeAll": "See All",
+  "discoverLooksForYou": "Looks for You",
+  "discoverLooksTitle": "Looks",
+  "discoverDesignersTitle": "Designers",
+  "discoverReelsTitle": "Reels",
+  "discoverLiveTitle": "Runways and Events",
+  "discoverEmptyTitle": "No results found",
+  "discoverEmptyBody": "Try a different word, or clear a filter.",
+  "discoverEmptyAction": "Clear Filters",
+  "discoverErrorTitle": "Couldn’t load Discover",
+  "discoverErrorBody": "Check your connection and try again.",
+  "discoverErrorAction": "Try Again",
+  "discoverFilterTitle": "Filters",
+  "discoverFilterFitsYou": "Fits You",
+  "discoverFilterFitsYouBody": "Rank looks by your measurements and city",
+  "discoverFilterCategory": "Category",
+  "discoverFilterPrice": "Price",
+  "discoverFilterPriceBudget": "Under {price}",
+  "@discoverFilterPriceBudget": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "discoverFilterPriceMid": "{from} to {to}",
+  "@discoverFilterPriceMid": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "discoverFilterPricePremium": "Over {price}",
+  "@discoverFilterPricePremium": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "discoverFilterCity": "City",
+  "discoverFilterSort": "Sort By",
+  "discoverSortBestMatch": "Best Match",
+  "discoverSortNewest": "Newest",
+  "discoverSortMostLiked": "Most Liked",
+  "discoverSortPriceLow": "Price: Low to High",
+  "discoverSortPriceHigh": "Price: High to Low",
+  "discoverFilterApply": "Show Results",
+  "discoverFilterReset": "Reset",
   "exploreSearchHint": "Search designers, styles, tags...",
   "exploreRecentSearches": "Recent Searches",
   "@exploreRecentSearches": {
@@ -2105,5 +2179,245 @@
   "newMessageFilterLabel": "Show designers only",
   "@newMessageFilterLabel": {
     "description": "New Message filter button label."
+  },
+  "storyLoadErrorTitle": "Couldn't load this story",
+  "@storyLoadErrorTitle": {
+    "description": "Story viewer, Error title."
+  },
+  "storyLoadErrorBody": "Check your connection and try again.",
+  "@storyLoadErrorBody": {
+    "description": "Story viewer and viewers sheet, Error body."
+  },
+  "storyOwnLoadErrorTitle": "Couldn't load your story",
+  "@storyOwnLoadErrorTitle": {
+    "description": "Own story viewer, Error title."
+  },
+  "storyGoneTitle": "This story isn't available",
+  "@storyGoneTitle": {
+    "description": "Story viewer, No Access title."
+  },
+  "storyGoneBody": "It may have expired or been removed.",
+  "@storyGoneBody": {
+    "description": "Story viewer, No Access body."
+  },
+  "storyBackHome": "Back to Home",
+  "@storyBackHome": {
+    "description": "Story and creator No Access button."
+  },
+  "storyViewersTitle": "Viewers",
+  "@storyViewersTitle": {
+    "description": "Viewers sheet title."
+  },
+  "storySeenBy": "Seen by {count}",
+  "@storySeenBy": {
+    "description": "Own story strip and viewers sheet head.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "storyReactions": "{count} reactions",
+  "@storyReactions": {
+    "description": "Own story strip and viewers sheet head.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "storyViewedAgo": "Viewed {ago} ago",
+  "@storyViewedAgo": {
+    "description": "Viewer row time.",
+    "placeholders": {
+      "ago": {"type": "String"}
+    }
+  },
+  "storyViewersEmptyTitle": "No viewers yet",
+  "@storyViewersEmptyTitle": {
+    "description": "Viewers sheet, Empty title."
+  },
+  "storyViewersEmptyBody": "People who watch your story show up here.",
+  "@storyViewersEmptyBody": {
+    "description": "Viewers sheet, Empty body."
+  },
+  "storyViewersErrorTitle": "Couldn't load viewers",
+  "@storyViewersErrorTitle": {
+    "description": "Viewers sheet, Error title."
+  },
+  "storyDelete": "Delete This Story",
+  "@storyDelete": {
+    "description": "Viewers sheet destructive row."
+  },
+  "storyDeleteTitle": "Delete this story?",
+  "@storyDeleteTitle": {
+    "description": "Delete confirm sheet title."
+  },
+  "storyDeleteBody": "It and its views go at once.",
+  "@storyDeleteBody": {
+    "description": "Delete confirm sheet body."
+  },
+  "storyDeleteConfirm": "Delete",
+  "@storyDeleteConfirm": {
+    "description": "Delete confirm sheet button."
+  },
+  "storyDeleteCancel": "Cancel",
+  "@storyDeleteCancel": {
+    "description": "Delete confirm sheet cancel."
+  },
+  "storyReplyHint": "Send message",
+  "@storyReplyHint": {
+    "description": "Story reply field placeholder."
+  },
+  "storyReplySent": "Sent",
+  "@storyReplySent": {
+    "description": "Story reply bar after sending."
+  },
+  "storyLikeLabel": "Like story",
+  "@storyLikeLabel": {
+    "description": "Story like control."
+  },
+  "storyShareLabel": "Share story",
+  "@storyShareLabel": {
+    "description": "Story share control."
+  },
+  "storyMenuLabel": "More",
+  "@storyMenuLabel": {
+    "description": "Story header menu."
+  },
+  "storyCloseLabel": "Close",
+  "@storyCloseLabel": {
+    "description": "Story close control."
+  },
+  "storyMute": "Sound off",
+  "@storyMute": {
+    "description": "Story sound toggle, muted."
+  },
+  "storyUnmute": "Sound on",
+  "@storyUnmute": {
+    "description": "Story sound toggle, unmuted."
+  },
+  "storyCaptureHint": "Tap for photo, hold for video · up to 15 s",
+  "@storyCaptureHint": {
+    "description": "Story capture hint."
+  },
+  "storyModeStory": "Story",
+  "@storyModeStory": {
+    "description": "Capture mode."
+  },
+  "storyModeReel": "Reel",
+  "@storyModeReel": {
+    "description": "Capture mode."
+  },
+  "storyCameraStarting": "Starting the camera",
+  "@storyCameraStarting": {
+    "description": "Capture Loading label."
+  },
+  "storyCameraErrorTitle": "Couldn't open the camera",
+  "@storyCameraErrorTitle": {
+    "description": "Capture Error title."
+  },
+  "storyCameraErrorBody": "Close other apps that use the camera and try again.",
+  "@storyCameraErrorBody": {
+    "description": "Capture Error body."
+  },
+  "storyCameraDeniedTitle": "Allow camera access",
+  "@storyCameraDeniedTitle": {
+    "description": "Capture No Access title."
+  },
+  "storyCameraDeniedBody": "Turn on camera and microphone access in Settings.",
+  "@storyCameraDeniedBody": {
+    "description": "Capture No Access body."
+  },
+  "storyOpenSettings": "Open Settings",
+  "@storyOpenSettings": {
+    "description": "Capture No Access button."
+  },
+  "storyPhotoErrorTitle": "Couldn't open this photo",
+  "@storyPhotoErrorTitle": {
+    "description": "Edit Error title."
+  },
+  "storyPhotoErrorBody": "Pick another photo or try again.",
+  "@storyPhotoErrorBody": {
+    "description": "Edit Error body."
+  },
+  "storyAddText": "Add text",
+  "@storyAddText": {
+    "description": "Edit text overlay placeholder."
+  },
+  "storyAudienceFollowers": "Followers",
+  "@storyAudienceFollowers": {
+    "description": "Edit audience chip."
+  },
+  "storyAudienceEveryone": "Everyone",
+  "@storyAudienceEveryone": {
+    "description": "Edit audience chip."
+  },
+  "storyPostLabel": "Post story",
+  "@storyPostLabel": {
+    "description": "Edit post control."
+  },
+  "storyPostingTitle": "Posting",
+  "@storyPostingTitle": {
+    "description": "Posting screen title."
+  },
+  "storyPostingCardTitle": "Your story",
+  "@storyPostingCardTitle": {
+    "description": "Processing card title."
+  },
+  "storyUploading": "Uploading · {percent}%",
+  "@storyUploading": {
+    "description": "Processing card uploading line.",
+    "placeholders": {
+      "percent": {"type": "int"}
+    }
+  },
+  "storyChecking": "Checking it follows our rules",
+  "@storyChecking": {
+    "description": "Processing card checking line."
+  },
+  "storyPostFailedCard": "Couldn't process this photo",
+  "@storyPostFailedCard": {
+    "description": "Processing card failed line."
+  },
+  "storyPostFailedNote": "Your story was saved as a draft. Try again when you are back online.",
+  "@storyPostFailedNote": {
+    "description": "Posting error note."
+  },
+  "storyPostNote": "You can leave this screen. We will tell you when it is live.",
+  "@storyPostNote": {
+    "description": "Posting note."
+  },
+  "storyPostDone": "Done",
+  "@storyPostDone": {
+    "description": "Posting done button."
+  },
+  "storyPostCancel": "Cancel upload",
+  "@storyPostCancel": {
+    "description": "Posting cancel control."
+  },
+  "storyPostingGoneTitle": "Stories are not available",
+  "@storyPostingGoneTitle": {
+    "description": "Posting No Access title."
+  },
+  "storyPostingGoneBody": "Try again in a moment, or check your account.",
+  "@storyPostingGoneBody": {
+    "description": "Posting No Access body."
+  },
+  "storyPostingLimitBody": "You've reached today's limit of 30 stories.",
+  "@storyPostingLimitBody": {
+    "description": "Posting limit body."
+  },
+  "storyLookTagLabel": "Tag a look",
+  "@storyLookTagLabel": {
+    "description": "Edit look tag tool."
+  },
+  "storyTextLabel": "Text",
+  "@storyTextLabel": {
+    "description": "Edit text tool."
+  },
+  "storyGalleryLabel": "Gallery",
+  "@storyGalleryLabel": {
+    "description": "Capture gallery."
+  },
+  "storyBackLabel": "Back",
+  "@storyBackLabel": {
+    "description": "Posting back."
   }
 }

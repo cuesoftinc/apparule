@@ -16,8 +16,19 @@ abstract class StoryRepository {
   /// Who saw an own item.
   Future<List<StoryViewer>> viewers(String itemId);
 
-  /// Posts an own story from a look still or a picked photo.
-  Future<StoryItem> post({required String mediaAsset, String? caption});
+  /// Posts an own story from a look still or a picked photo. [onStage] hears
+  /// the file going up (with its share, 0 to 1) and then the gate judging it.
+  Future<StoryItem> post({
+    required String mediaAsset,
+    String? caption,
+    String? lookPostId,
+    StoryAudience audience = StoryAudience.followers,
+    void Function(StoryPostStage stage, double? fraction)? onStage,
+  });
+
+  /// Answers an item with a message or one quick reaction: a direct message
+  /// with a story reference, never a public comment (D67).
+  Future<void> reply(String itemId, {String? body, String? reaction});
 
   /// Deletes an own item.
   Future<void> delete(String itemId);

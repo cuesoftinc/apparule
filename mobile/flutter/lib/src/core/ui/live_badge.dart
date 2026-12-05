@@ -20,7 +20,7 @@ class LiveBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final live = kind == LiveBadgeKind.live;
-    final text = label ?? (live ? 'LIVE' : 'REPLAY');
+    final text = label ?? (live ? 'LIVE' : 'Replay');
     return Semantics(
       label: text,
       excludeSemantics: true,
@@ -28,23 +28,21 @@ class LiveBadge extends StatelessWidget {
         height: 24,
         padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
         decoration: BoxDecoration(
-          color: live ? colors.stateLiveBadge : colors.mediaPill,
+          color: live ? colors.stateLiveBadge : colors.overlayScrim,
           borderRadius: BorderRadius.circular(context.appRadii.full),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            if (live) ...<Widget>[
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: colors.textOnMedia,
-                  shape: BoxShape.circle,
-                ),
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: colors.textOnMedia,
+                shape: BoxShape.circle,
               ),
-              const SizedBox(width: AppSpaceTokens.s4),
-            ],
+            ),
+            const SizedBox(width: AppSpaceTokens.s4),
             Text(
               text,
               maxLines: 1,

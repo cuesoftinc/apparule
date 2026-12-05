@@ -103,24 +103,47 @@ class StoryRepositoryApi implements StoryRepository {
   );
 
   @override
-  Future<StoryItem> post({required String mediaAsset, String? caption}) async {
+  Future<StoryItem> post({
+    required String mediaAsset,
+    String? caption,
+    String? lookPostId,
+    StoryAudience audience = StoryAudience.followers,
+    void Function(StoryPostStage stage, double? fraction)? onStage,
+  }) async {
     final me = await _viewer.me();
+    onStage?.call(StoryPostStage.uploading, 0);
     final mediaId = await _uploader.upload(
       UploadSource(mediaAsset),
       kind: 'story',
+      onProgress: (fraction) =>
+          onStage?.call(StoryPostStage.uploading, fraction),
+      onChecking: () => onStage?.call(StoryPostStage.checking, null),
     );
     final response = await mapApiErrors(
       () => _dio.post<Map<String, dynamic>>(
         '/api/v1/stories',
         data: <String, Object?>{
           'media_id': mediaId,
-          'audience': 'followers',
+          'audience': audience.name,
           if (caption != null && caption.isNotEmpty) 'text_overlay': caption,
+          'look_post_id': ?lookPostId,
         },
       ),
     );
     return storyFromJson(response.data!, viewer: me.username);
   }
+
+  @override
+  Future<void> reply(String itemId, {String? body, String? reaction}) =>
+      mapApiErrors(
+        () => _dio.post<void>(
+          '/api/v1/stories/$itemId/reply',
+          data: <String, Object?>{
+            if (body != null && body.isNotEmpty) 'body': body,
+            'reaction': ?reaction,
+          },
+        ),
+      );
 
   @override
   Future<void> delete(String itemId) =>

@@ -22,6 +22,7 @@ class Skeleton extends StatelessWidget {
     super.key,
   }) : width = null,
        height = null,
+       radius = null,
        round = false;
 
   /// A block of an exact size, 4 px corners (Figma Line) or round (Avatar
@@ -30,6 +31,7 @@ class Skeleton extends StatelessWidget {
     required double this.width,
     required double this.height,
     this.round = false,
+    this.radius,
     super.key,
   }) : kind = SkeletonKind.block,
        tone = SkeletonTone.defaultTone;
@@ -39,6 +41,9 @@ class Skeleton extends StatelessWidget {
   final double? width;
   final double? height;
   final bool round;
+
+  /// Corner radius of a block; 4 when null.
+  final double? radius;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +55,7 @@ class Skeleton extends StatelessWidget {
         return _Shimmer(
           height: height,
           width: width,
-          radius: round ? radii.pill : 4,
+          radius: round ? radii.pill : radius ?? 4,
         );
       case SkeletonKind.line:
         return _Shimmer(height: 16, width: double.infinity, radius: radii.card);

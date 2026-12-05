@@ -51,6 +51,7 @@ import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_api.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
+import 'package:apparule/src/features/stories/data/story_proof.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository_api.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
@@ -76,6 +77,9 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 /// Empty states on a phone: Reels over the state fake, never the API.
 const bool _reelStates = String.fromEnvironment('SAMPLE_REELS') == 'states';
 
+/// Phone pictures of the story states (StoryRepositoryFake.states).
+const String _storyStates = String.fromEnvironment('SAMPLE_STORIES');
+
 /// `--dart-define=SAMPLE_MESSAGES=states` draws the Messages Loading, Error,
 /// Empty and No Access states on a phone: messaging over the state fake.
 const bool _messageStates =
@@ -86,6 +90,11 @@ const bool _messageStates =
 /// deletion request wait, then fail.
 const bool _settingsStates =
     String.fromEnvironment('SAMPLE_SETTINGS') == 'states';
+
+/// `--dart-define=SAMPLE_DISCOVER=states` draws Discover's Loading and Error
+/// states on a phone: the live read fails once, then waits.
+const bool _discoverStates =
+    String.fromEnvironment('SAMPLE_DISCOVER') == 'states';
 
 /// `--dart-define=SAMPLE_NOTIFICATIONS=states` draws the Notifications
 /// Loading, Error, Empty and Order Load Error states on a phone, one per
@@ -248,8 +257,6 @@ List<Override> fakeRepositoryOverrides({
         (apiAuth
             ? NotificationRepositoryApi(dio: ref.watch(apiClientProvider))
             : NotificationRepositoryFake());
-    // The define is invisible to the analyzer.
-    // ignore: dead_code
     return _notificationStates ? NotificationRepositoryStates() : inner;
   }),
   // [profileRepository]/[earningsRepository] are the profile/earnings
@@ -283,13 +290,17 @@ List<Override> fakeRepositoryOverrides({
   storyRepositoryProvider.overrideWith(
     (ref) =>
         storyRepository ??
-        (apiSocial
+        (apiSocial && _storyStates.isEmpty
             ? StoryRepositoryApi(
                 dio: _socialDio(ref),
                 viewer: ref.watch(apiViewerProvider),
               )
             : StoryRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
+                // The define is invisible to the analyzer.
+                // ignore: avoid_redundant_argument_values
+                states: _storyStates == 'file' ? '' : _storyStates,
+                stateOf: _storyStates == 'file' ? storyProofState : null,
               )),
   ),
   reelRepositoryProvider.overrideWith(
@@ -300,7 +311,6 @@ List<Override> fakeRepositoryOverrides({
             : ReelRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
                 // The define is invisible to the analyzer.
-                // ignore: avoid_redundant_argument_values
                 states: _reelStates,
               )),
   ),
@@ -338,10 +348,13 @@ List<Override> fakeRepositoryOverrides({
   liveRepositoryProvider.overrideWith(
     (ref) =>
         liveRepository ??
-        (apiSocial
+        (apiSocial && !_discoverStates
             ? LiveRepositoryApi(dio: _socialDio(ref))
             : LiveRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
+                // The define is invisible to the analyzer.
+                // ignore: avoid_redundant_argument_values
+                states: _discoverStates,
               )),
   ),
   eventRepositoryProvider.overrideWith(

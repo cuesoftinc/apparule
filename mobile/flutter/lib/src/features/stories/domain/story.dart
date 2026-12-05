@@ -4,6 +4,12 @@ import 'package:flutter/foundation.dart';
 /// then unseen, then seen.
 enum StoryTrayKind { live, own, unseen, seen }
 
+/// Who sees a story (D67): followers by default, everyone for designers.
+enum StoryAudience { followers, everyone }
+
+/// Where a posting story is: the file going up, then the gate judging it.
+enum StoryPostStage { uploading, checking }
+
 /// One story item (24 hours; photo 5 s, video its length).
 @immutable
 class StoryItem {
@@ -18,6 +24,10 @@ class StoryItem {
     this.caption,
     this.lookPostId,
     this.sponsoredCampaignId,
+    this.lookLabel,
+    this.viewCount,
+    this.video = false,
+    this.duration,
     this.seen = false,
     this.isOwn = false,
   });
@@ -34,10 +44,24 @@ class StoryItem {
 
   /// Set on a sponsored story; the Story Ad frame draws it.
   final String? sponsoredCampaignId;
+
+  /// The tagged look as the chip reads it, such as `Teal Kaftan · £72`.
+  final String? lookLabel;
+
+  /// How many accounts saw it; only the author is told.
+  final int? viewCount;
+
+  /// A clip: [mediaAsset] is its poster and [duration] its length.
+  final bool video;
+  final Duration? duration;
   final bool seen;
   final bool isOwn;
 
   bool get sponsored => sponsoredCampaignId != null;
+
+  /// How long the item plays: 5 s a photo, the clip length a video (SI-1).
+  Duration get playFor =>
+      video && duration != null ? duration! : const Duration(seconds: 5);
 
   bool expiredAt(DateTime now) => !expiresAt.isAfter(now);
 
@@ -52,6 +76,10 @@ class StoryItem {
     caption: caption,
     lookPostId: lookPostId,
     sponsoredCampaignId: sponsoredCampaignId,
+    lookLabel: lookLabel,
+    viewCount: viewCount,
+    video: video,
+    duration: duration,
     seen: seen ?? this.seen,
     isOwn: isOwn,
   );

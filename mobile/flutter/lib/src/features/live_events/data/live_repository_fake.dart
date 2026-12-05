@@ -10,7 +10,7 @@ LiveState _state(String value) => switch (value) {
 
 /// The TEST_MODE live fake over the sample world.
 class LiveRepositoryFake implements LiveRepository {
-  LiveRepositoryFake({this.viewer = 'maisonadaora'}) {
+  LiveRepositoryFake({this.viewer = 'maisonadaora', this.states = false}) {
     for (final s in sampleLiveStreams) {
       final host = sampleOf(s.host);
       _streams.add(
@@ -33,14 +33,26 @@ class LiveRepositoryFake implements LiveRepository {
   }
 
   final String viewer;
+
+  /// Phone pictures of Discover's Loading and Error states: the first
+  /// [liveNow] read fails and the second waits before answering.
+  final bool states;
+  static const Duration _stateWait = Duration(seconds: 40);
+  int _liveCalls = 0;
   final List<LiveStream> _streams = <LiveStream>[];
   final Map<String, List<LiveComment>> _comments =
       <String, List<LiveComment>>{};
 
   @override
-  Future<List<LiveStream>> liveNow() async =>
-      List<LiveStream>.of(_streams)
-        ..sort((a, b) => a.state.index.compareTo(b.state.index));
+  Future<List<LiveStream>> liveNow() async {
+    if (states) {
+      final call = _liveCalls++;
+      if (call == 0) throw StateError('Live unavailable');
+      if (call == 1) await Future<void>.delayed(_stateWait);
+    }
+    return List<LiveStream>.of(_streams)
+      ..sort((a, b) => a.state.index.compareTo(b.state.index));
+  }
 
   @override
   Future<LiveStream> stream(String id) async =>
