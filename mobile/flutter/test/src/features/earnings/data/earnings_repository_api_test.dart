@@ -24,8 +24,8 @@ void main() {
   setUp(() {
     me = {
       'id': 'u-1',
-      'username': 'tunde.o',
-      'display_name': 'Tunde Ojo',
+      'username': 'iyabo.asooke',
+      'display_name': 'Iyabo Ojo',
       'designer': {'enabled': true},
     };
     payoutReads = [
@@ -33,7 +33,7 @@ void main() {
         'kyc_state': 'verified',
         'bank_name': 'GTBank',
         'account_last4': '1234',
-        'account_name': 'TUNDE OJO',
+        'account_name': 'IYABO OJO',
         'provider_ref': 'RCP_1',
       },
     ];
@@ -92,7 +92,7 @@ void main() {
       final status = await build().status();
 
       expect(status.enabled, isTrue);
-      expect(status.username, 'tunde.o');
+      expect(status.username, 'iyabo.asooke');
       expect(status.payoutAccount?.kycState, KycState.verified);
       expect(status.payoutAccount?.bankCode, '058');
       expect(status.payoutAccount?.accountLast4, '1234');
@@ -127,7 +127,7 @@ void main() {
     () async {
       final status = await build().enableDesigner(
         username: 'ignored',
-        displayName: ' Tunde Ojo ',
+        displayName: ' Iyabo Ojo ',
         bio: 'Tailor',
       );
 
@@ -135,7 +135,7 @@ void main() {
         (r) => r.options.path == '/api/v1/designer-profile',
       );
       expect(jsonDecode(post.body), {
-        'display_name': 'Tunde Ojo',
+        'display_name': 'Iyabo Ojo',
         'bio': 'Tailor',
       });
       expect(status.enabled, isTrue);
@@ -166,12 +166,12 @@ void main() {
     test('polls past pending until the name arrives', () async {
       payoutReads = [
         {'kyc_state': 'pending'},
-        {'kyc_state': 'pending', 'account_name': 'TUNDE OJO'},
+        {'kyc_state': 'pending', 'account_name': 'IYABO OJO'},
       ];
 
       final resolution = await build().resolveBank('058', '0123456789');
 
-      expect(resolution.accountName, 'TUNDE OJO');
+      expect(resolution.accountName, 'IYABO OJO');
       final post = adapter.requests.firstWhere(
         (r) => r.options.path.endsWith('/resolve'),
       );

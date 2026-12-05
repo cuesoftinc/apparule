@@ -396,9 +396,8 @@ class _CommentRowState extends ConsumerState<_CommentRow> {
   /// every entity reference navigates to its entity screen).
   void _openAuthorProfile() {
     unawaited(
-      PublicProfileRoute(
-        username: widget.comment.author.username,
-      ).push<void>(context),
+      PublicProfileRoute(username: widget.comment.author.username)
+          .push<void>(context),
     );
   }
 

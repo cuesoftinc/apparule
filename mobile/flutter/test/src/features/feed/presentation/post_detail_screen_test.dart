@@ -18,7 +18,7 @@ void main() {
   Future<void> bootToPost(
     WidgetTester tester, {
     PostRepositoryFake? postRepository,
-    String postId = 'post-agbada',
+    String postId = 'post-iyabo-agbada-royal',
   }) async {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1.0;
@@ -38,7 +38,7 @@ void main() {
     await bootToPost(tester);
 
     expect(find.text('Post'), findsOneWidget);
-    expect(find.text('tunde.o'), findsOneWidget);
+    expect(find.text('iyabo.asooke'), findsOneWidget);
     expect(find.text('Made to Measure'), findsOneWidget);
     expect(find.text('₦55,000'), findsOneWidget);
     expect(find.text('27 likes'), findsOneWidget);
@@ -56,7 +56,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('28 likes'), findsOneWidget);
 
-    final post = await repository.post('post-agbada');
+    final post = await repository.post('post-iyabo-agbada-royal');
     expect(post.liked, isTrue);
     expect(post.likeCount, 28);
   });
@@ -68,13 +68,13 @@ void main() {
 
     // Web PostDetailView parity: header (and caption) username link the
     // designer profile — the live-QA sweep wired the shared PostCard.
-    await tester.tap(find.bySemanticsLabel('View tunde.o profile').first);
+    await tester.tap(find.bySemanticsLabel('View iyabo.asooke profile').first);
     await tester.pumpAndSettle();
 
     final profile = tester.widget<PublicProfileScreen>(
       find.byType(PublicProfileScreen),
     );
-    expect(profile.username, 'tunde.o');
+    expect(profile.username, 'iyabo.asooke');
   });
 
   testWidgets('the comments entry opens the C11 sheet', (tester) async {
@@ -114,7 +114,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pumpAndSettle();
 
-    final post = await repository.post('post-agbada');
+    final post = await repository.post('post-iyabo-agbada-royal');
     expect(post.liked, isTrue);
   });
 
@@ -128,7 +128,7 @@ void main() {
   });
 
   testWidgets('a look with several photos shows page dots', (tester) async {
-    await bootToPost(tester, postId: 'post-fabric-drop');
+    await bootToPost(tester, postId: 'post-adaora-blush-ballgown');
 
     expect(find.bySemanticsLabel('1 / 2'), findsOneWidget);
   });
@@ -149,7 +149,7 @@ void main() {
           Builder(
             builder: (context) => Theme(
               data: Theme.of(context).copyWith(platform: platform),
-              child: const PostDetailScreen(postId: 'post-agbada'),
+              child: const PostDetailScreen(postId: 'post-iyabo-agbada-royal'),
             ),
           ),
           themeMode: mode,

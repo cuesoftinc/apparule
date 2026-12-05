@@ -15,8 +15,8 @@ void main() {
         Column(
           children: <Widget>[
             UserRow(
-              username: 'amara.designs',
-              meta: 'Amara Okafor · designer',
+              username: 'maisonadaora',
+              meta: 'Adaora Okafor · designer',
               verified: true,
               trailing: UserRowTrailing.following,
               onTap: () => opened++,
@@ -24,23 +24,23 @@ void main() {
               onFollowingTap: () => followingTapped++,
             ),
             UserRow(
-              username: 'tunde.o',
-              meta: 'Tunde Okonkwo · designer',
+              username: 'iyabo.asooke',
+              meta: 'Iyabo Aso-Oke House · designer',
               trailing: UserRowTrailing.follow,
               onFollow: () => followed++,
             ),
-            const UserRow(username: 'ada.eze', meta: 'Ada Eze'),
+            const UserRow(username: 'chloe.mr', meta: 'Chloe Mensah-Roberts'),
           ],
         ),
       );
 
-      expect(find.text('amara.designs'), findsOneWidget);
-      expect(find.text('Amara Okafor · designer'), findsOneWidget);
+      expect(find.text('maisonadaora'), findsOneWidget);
+      expect(find.text('Adaora Okafor · designer'), findsOneWidget);
       expect(find.text('Following'), findsOneWidget);
       expect(find.text('Follow'), findsOneWidget);
 
       // `none` renders no trailing control at all.
-      expect(find.text('ada.eze'), findsOneWidget);
+      expect(find.text('chloe.mr'), findsOneWidget);
 
       await tester.tap(find.text('Following'));
       expect(followingTapped, 1);
@@ -49,7 +49,7 @@ void main() {
       await tester.tap(find.text('Follow'));
       expect(followed, 1);
 
-      await tester.tap(find.text('amara.designs'));
+      await tester.tap(find.text('maisonadaora'));
       expect(opened, 1);
     });
 
@@ -61,9 +61,12 @@ void main() {
           await tester.pumpApp(
             const Column(
               children: <Widget>[
-                UserRow(username: 'tunde.o', trailing: UserRowTrailing.follow),
                 UserRow(
-                  username: 'amara.designs',
+                  username: 'iyabo.asooke',
+                  trailing: UserRowTrailing.follow,
+                ),
+                UserRow(
+                  username: 'maisonadaora',
                   trailing: UserRowTrailing.following,
                 ),
               ],

@@ -173,16 +173,17 @@ List<_Literal> _literals(String src) {
   return out;
 }
 
-Iterable<File> _dartFiles(String dir) => Directory(dir)
-    .listSync(recursive: true)
-    .whereType<File>()
-    .where(
-      (f) =>
-          f.path.endsWith('.dart') &&
-          !f.path.endsWith('.freezed.dart') &&
-          !f.path.endsWith('.g.dart') &&
-          !f.path.contains('lib/l10n/generated/'),
-    );
+Iterable<File> _dartFiles(String dir) =>
+    Directory(dir)
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where(
+          (f) =>
+              f.path.endsWith('.dart') &&
+              !f.path.endsWith('.freezed.dart') &&
+              !f.path.endsWith('.g.dart') &&
+              !f.path.contains('lib/l10n/generated/'),
+        );
 
 List<_Finding> _scanText(String where, String text, {int line = 0}) {
   final findings = <_Finding>[];
@@ -255,9 +256,9 @@ void main() {
       }
     }
 
-    final arb =
-        jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync())
-            as Map<String, Object?>;
+    final arb = jsonDecode(
+      File('lib/l10n/app_en.arb').readAsStringSync(),
+    ) as Map<String, Object?>;
     var arbStrings = 0;
     _walkJson(arb, null, (value) {
       arbStrings++;
@@ -281,9 +282,10 @@ void main() {
 
     var seedStrings = 0;
     var seedFiles = 0;
-    final seeds = Directory(
-      'assets/seed/dev',
-    ).listSync().whereType<File>().where((f) => f.path.endsWith('.json'));
+    final seeds = Directory('assets/seed/dev')
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.json'));
     for (final file in seeds) {
       seedFiles++;
       _walkJson(jsonDecode(file.readAsStringSync()), null, (value) {

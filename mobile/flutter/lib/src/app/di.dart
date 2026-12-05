@@ -199,7 +199,7 @@ List<Override> fakeRepositoryOverrides({
   ),
   // [profileRepository]/[earningsRepository] are the profile/earnings
   // wave's seams: tests pin the fake's clock or switch the seeded viewer
-  // (`amara.designs` renders the populated C14 canvas story).
+  // (`maisonadaora` renders the populated C14 canvas story).
   profileRepositoryProvider.overrideWith(
     (ref) =>
         profileRepository ??

@@ -18,7 +18,7 @@ import '../../../../helpers/open_create_chooser.dart';
 void main() {
   Future<void> bootAndOpenChooser(
     WidgetTester tester, {
-    String viewer = 'kiki.adeyemi',
+    String viewer = 'temi.adeyemi',
     Map<String, Object> preferences = const <String, Object>{},
   }) async {
     await pumpBootedApp(
@@ -90,7 +90,7 @@ void main() {
 
   testWidgets('Post an outfit (designer) carries the fit-data subtitle and '
       'routes to the C15 composer', (tester) async {
-    await bootAndOpenChooser(tester, viewer: 'amara.designs');
+    await bootAndOpenChooser(tester, viewer: 'maisonadaora');
 
     expect(find.text('Share a look with its fit data'), findsOneWidget);
     expect(find.text('Become a designer to post'), findsNothing);

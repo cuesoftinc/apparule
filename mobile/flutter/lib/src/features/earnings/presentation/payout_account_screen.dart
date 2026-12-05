@@ -61,9 +61,8 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
         .read(payoutAccountViewModelProvider.notifier)
         .save();
     if (saved && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.payoutSavedToast)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.payoutSavedToast)));
       if (context.canPop()) {
         context.pop();
       } else {

@@ -41,10 +41,10 @@ void main() {
               height: 852,
               child: ReelPlayer(
                 video: const ColoredBox(color: Color(0xFF8E9AB5)),
-                authorName: 'Atelier Zainab',
+                authorName: 'Atelier Ifeoma',
                 authorImage: null,
                 caption: 'Walking the Ankara look from fitting to street',
-                audioLabel: 'Original audio · Atelier Zainab',
+                audioLabel: 'Original audio · Atelier Ifeoma',
                 lookLabel: 'Ankara Suit · ₦142,000',
                 likeCount: '18.4k',
                 commentCount: '342',
@@ -68,7 +68,7 @@ void main() {
             ),
           );
           expect(find.text('18.4k'), findsOneWidget);
-          expect(find.text('Original audio · Atelier Zainab'), findsOneWidget);
+          expect(find.text('Original audio · Atelier Ifeoma'), findsOneWidget);
           for (final label in <String>[
             'Like',
             'Comment',
@@ -107,7 +107,7 @@ void main() {
               height: 852,
               child: ReelPlayer(
                 video: ColoredBox(color: Color(0xFF8E9AB5)),
-                authorName: 'Atelier Zainab',
+                authorName: 'Atelier Ifeoma',
                 authorImage: null,
                 caption: 'Fitting',
                 audioLabel: 'Original audio',
@@ -342,7 +342,7 @@ void main() {
               height: 852,
               child: StoryAdFrame(
                 media: const ColoredBox(color: Color(0xFF8E9AB5)),
-                advertiser: 'House of Ade',
+                advertiser: 'Kemi Aso-Ebi House',
                 advertiserImage: null,
                 headline: 'Aso Oke, cut to your measure',
                 ctaLabel: 'Learn More',

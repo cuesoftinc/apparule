@@ -4,8 +4,8 @@ import 'package:apparule/src/core/sample/sample_people.dart';
 /// designer, so designer-only screens (Create Reel, Go Live, Event Create,
 /// Ads Manager) can be opened on a device.
 enum ViewerPersona {
-  shopper('kiki.adeyemi'),
-  designer('amara.designs');
+  shopper('temi.adeyemi'),
+  designer('maisonadaora');
 
   const ViewerPersona(this.username);
 

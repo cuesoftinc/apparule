@@ -12,14 +12,14 @@ void main() {
       ProfileRepositoryFake(now: () => DateTime.utc(2026, 7, 22, 12));
 
   group('seed narrative (web parity)', () {
-    test('me() carries the acc-kiki account block', () async {
+    test('me() carries the acc-temi account block', () async {
       final me = await fake().me();
 
       expect(me, isNotNull);
-      expect(me!.id, 'acc-kiki');
-      expect(me.username, 'kiki.adeyemi');
-      expect(me.displayName, 'Kiki Adeyemi');
-      expect(me.email, 'kiki.adeyemi@example.com');
+      expect(me!.id, 'acc-temi');
+      expect(me.username, 'temi.adeyemi');
+      expect(me.displayName, 'Temitope Adeyemi');
+      expect(me.email, 'temi.adeyemi@example.com');
       expect(me.bio, 'aso-ebi sets & bridal');
       expect(me.location?.city, 'Lagos');
       expect(me.deletionPending, isFalse);
@@ -55,7 +55,7 @@ void main() {
     test('updateMe edits display fields and the optional location', () async {
       final repository = fake();
       await repository.updateMe(
-        displayName: 'Kiki A.',
+        displayName: 'Temitope A.',
         bio: 'bridal only',
         location: const ProfileLocation(
           city: 'Ikeja',
@@ -65,7 +65,7 @@ void main() {
       );
       final me = await repository.me();
 
-      expect(me!.displayName, 'Kiki A.');
+      expect(me!.displayName, 'Temitope A.');
       expect(me.bio, 'bridal only');
       expect(me.location?.city, 'Ikeja');
 
@@ -80,10 +80,7 @@ void main() {
         me!.notificationPrefs.copyWith(emailDigest: true),
       );
 
-      expect(
-        (await repository.me())!.notificationPrefs.emailDigest,
-        isTrue,
-      );
+      expect((await repository.me())!.notificationPrefs.emailDigest, isTrue);
     });
 
     test('setPrivacyPrefs persists the AI/nearby consents', () async {
@@ -109,8 +106,8 @@ void main() {
       final export = await repository.exportData();
       final account = export['account']! as Map<String, Object?>;
 
-      expect(account['username'], 'kiki.adeyemi');
-      expect(account['email'], 'kiki.adeyemi@example.com');
+      expect(account['username'], 'temi.adeyemi');
+      expect(account['email'], 'temi.adeyemi@example.com');
       expect(export['consent'], hasLength(2));
       expect(export['generated_at'], isNotNull);
     });
@@ -121,14 +118,14 @@ void main() {
     final repository = fake()..failNext = Exception('server 500');
 
     await expectLater(
-      repository.updateMe(displayName: 'Kiki A.'),
+      repository.updateMe(displayName: 'Temitope A.'),
       throwsException,
     );
 
     // Disarmed — and the failed call left the profile untouched.
     final me = await repository.me();
-    expect(me?.displayName, isNot('Kiki A.'));
-    final updated = await repository.updateMe(displayName: 'Kiki A.');
-    expect(updated.displayName, 'Kiki A.');
+    expect(me?.displayName, isNot('Temitope A.'));
+    final updated = await repository.updateMe(displayName: 'Temitope A.');
+    expect(updated.displayName, 'Temitope A.');
   });
 }

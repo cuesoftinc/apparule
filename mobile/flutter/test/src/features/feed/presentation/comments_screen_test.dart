@@ -27,21 +27,18 @@ void main() {
       ),
       postRepository: postRepository,
     );
-    routerOf(tester).go(
-      const PostCommentsRoute(id: 'post-ankara-gown').location,
-    );
+    routerOf(tester)
+        .go(const PostCommentsRoute(id: 'post-adaora-ivory-mermaid').location);
     await tester.pumpAndSettle();
   }
 
-  testWidgets('lists the seeded comments with their authors', (
-    tester,
-  ) async {
+  testWidgets('lists the seeded comments with their authors', (tester) async {
     await bootToComments(tester);
 
     expect(find.text('Comments · 3'), findsOneWidget);
     expect(find.textContaining('Obsessed with this print'), findsOneWidget);
-    expect(find.textContaining('maisonbisi '), findsOneWidget);
-    expect(find.textContaining('funmi.b '), findsOneWidget);
+    expect(find.textContaining('yabathreadclub '), findsOneWidget);
+    expect(find.textContaining('ines.benali '), findsOneWidget);
   });
 
   testWidgets('the composer appends through the repository (MI-18) and '
@@ -56,8 +53,8 @@ void main() {
     expect(find.text('Comments · 4'), findsOneWidget);
     expect(find.textContaining('Gorgeous work!'), findsOneWidget);
 
-    final post = await repository.post('post-ankara-gown');
-    final comments = await repository.comments('post-ankara-gown');
+    final post = await repository.post('post-adaora-ivory-mermaid');
+    final comments = await repository.comments('post-adaora-ivory-mermaid');
     expect(post.commentCount, 4);
     expect(comments, hasLength(4));
   });
@@ -67,37 +64,37 @@ void main() {
     final repository = PostRepositoryFake();
     await bootToComments(tester, postRepository: repository);
 
-    await tester.tap(find.bySemanticsLabel('Reply to maisonbisi'));
+    await tester.tap(find.bySemanticsLabel('Reply to yabathreadclub'));
     await tester.pumpAndSettle();
 
     // Prefill + the replying-to chip.
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller?.text,
-      '@maisonbisi ',
+      '@yabathreadclub ',
     );
-    expect(find.text('Replying to @maisonbisi'), findsOneWidget);
+    expect(find.text('Replying to @yabathreadclub'), findsOneWidget);
 
     await tester.enterText(
       find.byType(TextField),
-      '@maisonbisi so good right?',
+      '@yabathreadclub so good right?',
     );
     await tester.tap(find.bySemanticsLabel('Post comment'));
     await tester.pumpAndSettle();
 
     // The reply landed threaded under its parent at the repository.
-    final comments = await repository.comments('post-ankara-gown');
+    final comments = await repository.comments('post-adaora-ivory-mermaid');
     final reply = comments.singleWhere(
-      (comment) => comment.body == '@maisonbisi so good right?',
+      (comment) => comment.body == '@yabathreadclub so good right?',
     );
     final parent = comments.singleWhere(
       (comment) => comment.id == reply.parentId,
     );
-    expect(parent.author.username, 'maisonbisi');
+    expect(parent.author.username, 'yabathreadclub');
 
     // …and renders indented one avatar column deep.
     expect(find.textContaining('so good right?'), findsOneWidget);
     // The chip disarmed after the successful post.
-    expect(find.text('Replying to @maisonbisi'), findsNothing);
+    expect(find.text('Replying to @yabathreadclub'), findsNothing);
   });
 
   testWidgets('a failed post toasts and keeps the composer text '
@@ -121,20 +118,20 @@ void main() {
     expect(find.text('Comments · 3'), findsOneWidget);
   });
 
-  testWidgets('a commenter identity opens their C9 profile', (
-    tester,
-  ) async {
+  testWidgets('a commenter identity opens their C9 profile', (tester) async {
     await bootToComments(tester);
 
     // Avatar and username-span are both labelled profile affordances
     // (live-QA sweep: every entity reference navigates).
-    await tester.tap(find.bySemanticsLabel('View maisonbisi profile').first);
+    await tester.tap(
+      find.bySemanticsLabel('View yabathreadclub profile').first,
+    );
     await tester.pumpAndSettle();
 
     final profile = tester.widget<PublicProfileScreen>(
       find.byType(PublicProfileScreen),
     );
-    expect(profile.username, 'maisonbisi');
+    expect(profile.username, 'yabathreadclub');
   });
 
   testWidgets('the heart toggles a comment like', (tester) async {
@@ -174,7 +171,7 @@ void main() {
           Builder(
             builder: (context) => Theme(
               data: Theme.of(context).copyWith(platform: platform),
-              child: const CommentsScreen(postId: 'post-ankara-gown'),
+              child: const CommentsScreen(postId: 'post-adaora-ivory-mermaid'),
             ),
           ),
           themeMode: mode,

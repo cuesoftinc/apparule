@@ -30,9 +30,7 @@ void main() {
       );
     }
 
-    testWidgets('quoted × customer itemizes the fee and pays', (
-      tester,
-    ) async {
+    testWidgets('quoted × customer itemizes the fee and pays', (tester) async {
       var pays = 0;
       await tester.pumpApp(
         box(
@@ -43,10 +41,7 @@ void main() {
       );
 
       expect(find.text('Quote · ₦45,000'), findsOneWidget);
-      expect(
-        find.text('Includes 10% platform fee · ₦4,500'),
-        findsOneWidget,
-      );
+      expect(find.text('Includes 10% platform fee · ₦4,500'), findsOneWidget);
 
       await tester.tap(find.text('Pay ₦45,000'));
       await tester.pump(const Duration(milliseconds: 200));

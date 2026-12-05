@@ -109,7 +109,7 @@ void main() {
     await boot(tester, notificationRepository: repository);
     await openNotifications(tester);
 
-    final row = find.textContaining('ada.eze liked your comment');
+    final row = find.textContaining('chloe.mr liked your comment');
     expect(row, findsOneWidget);
     await tester.drag(row, const Offset(-500, 0));
     await tester.pumpAndSettle();
@@ -133,17 +133,17 @@ void main() {
   testWidgets('a follow row carries the MI-7 Follow trailing whose morph '
       'mutates the graph', (tester) async {
     // Follow rows live in the designer-side stream (the seed's follow
-    // notification belongs to des-tunde's audience).
+    // notification belongs to des-iyabo's audience).
     await boot(
       tester,
       notificationRepository: NotificationRepositoryFake(
         now: fixedNow,
-        audienceIds: const <String>{'des-tunde'},
+        audienceIds: const <String>{'des-iyabo'},
       ),
     );
     await openNotifications(tester);
 
-    // The follow row's actor (funmi.b) isn't followed yet → gradient
+    // The follow row's actor (ines.benali) isn't followed yet → gradient
     // "Follow" (NotificationRow contract trailing).
     expect(find.textContaining('started following you'), findsOneWidget);
     expect(find.text('Follow'), findsOneWidget);
@@ -162,7 +162,7 @@ void main() {
       tester,
       notificationRepository: NotificationRepositoryFake(
         now: fixedNow,
-        audienceIds: const <String>{'des-tunde'},
+        audienceIds: const <String>{'des-iyabo'},
       ),
     );
     await openNotifications(tester);

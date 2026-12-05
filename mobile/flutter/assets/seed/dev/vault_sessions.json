@@ -1,9 +1,9 @@
 {
- "_comment": "§6 vault seed — kiki.adeyemi's measurement sessions, the same story (ids, values, methods, freshness states) as the web mock seed (web/src/mocks/seed.ts seedSessions) so phone and dashboard tell one coherent world. A-10 women template ONLY (the tailor vocabulary is the product vocabulary for every method; scans map the full template, mock-ahead of the pipeline recalibration — A-10b). Shape parity with the web MeasurementSession type, except created_at: the web seed computes daysAgo() in code, so this file carries created_days_ago and the fake derives the timestamp the same way (static ISO dates would silently age out of their freshness states).",
+ "_comment": "§6 vault seed — temi.adeyemi's measurement sessions, the same story (ids, values, methods, freshness states) as the web mock seed (web/src/mocks/seed.ts seedSessions) so phone and dashboard tell one coherent world. A-10 women template ONLY (the tailor vocabulary is the product vocabulary for every method; scans map the full template, mock-ahead of the pipeline recalibration — A-10b). Shape parity with the web MeasurementSession type, except created_at: the web seed computes daysAgo() in code, so this file carries created_days_ago and the fake derives the timestamp the same way (static ISO dates would silently age out of their freshness states).",
  "sessions": [
   {
    "id": "sess-recent-scan",
-   "customer_id": "acc-kiki",
+   "customer_id": "acc-temi",
    "method": "mediapipe_2d_v2",
    "input_height_cm": 168,
    "status": "complete",
@@ -153,7 +153,7 @@
   },
   {
    "id": "sess-manual-tape",
-   "customer_id": "acc-kiki",
+   "customer_id": "acc-temi",
    "method": "manual",
    "input_height_cm": null,
    "status": "complete",
@@ -228,7 +228,7 @@
   },
   {
    "id": "sess-old-scan",
-   "customer_id": "acc-kiki",
+   "customer_id": "acc-temi",
    "method": "mediapipe_2d",
    "input_height_cm": 168,
    "status": "complete",

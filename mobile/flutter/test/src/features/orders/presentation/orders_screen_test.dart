@@ -100,25 +100,25 @@ void main() {
   ) async {
     await bootToOrders(
       tester,
-      orderRepository: OrderRepositoryFake(viewer: 'tunde.o'),
+      orderRepository: OrderRepositoryFake(viewer: 'iyabo.asooke'),
     );
 
     expect(find.text('As Customer'), findsOneWidget);
     expect(find.text('As Designer'), findsOneWidget);
 
-    // Customer side: tunde commissioned nothing.
+    // Customer side: iyabo commissioned nothing.
     expect(find.byType(EmptyState), findsOneWidget);
 
     await tester.tap(find.text('As Designer'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Customer · kiki.adeyemi'), findsNWidgets(3));
+    expect(find.textContaining('Customer · temi.adeyemi'), findsNWidgets(3));
     expect(find.text('Send Quote'), findsOneWidget); // requested #APR-1031
   });
 
   testWidgets('a lapsed payout account raises the persistent C13 KYC '
       'banner over the designer book (canvas 205:6614)', (tester) async {
     final earnings = EarningsRepositoryFake(
-      viewer: 'tunde.o',
+      viewer: 'iyabo.asooke',
       resolveDelay: Duration.zero,
     );
     // Pre-pump arrangement loads seed assets — real async, so it must
@@ -128,7 +128,7 @@ void main() {
     );
     await bootToOrders(
       tester,
-      orderRepository: OrderRepositoryFake(viewer: 'tunde.o'),
+      orderRepository: OrderRepositoryFake(viewer: 'iyabo.asooke'),
       earningsRepository: earnings,
     );
 

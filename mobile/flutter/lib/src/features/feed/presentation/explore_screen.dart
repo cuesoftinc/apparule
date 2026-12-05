@@ -430,9 +430,7 @@ class _ExploreResultsView extends ConsumerWidget {
             sliver: SliverToBoxAdapter(
               child: Text(
                 l10n.exploreNoDesigners(query),
-                style: typography.caption.copyWith(
-                  color: colors.textSecondary,
-                ),
+                style: typography.caption.copyWith(color: colors.textSecondary),
               ),
             ),
           )
@@ -485,9 +483,8 @@ class _DesignerRow extends ConsumerWidget {
       image: seedMediaImageOrNull(designer.avatarUrl),
       verified: designer.verified,
       trailing: follows ? UserRowTrailing.following : UserRowTrailing.follow,
-      onTap: () => PublicProfileRoute(
-        username: designer.username,
-      ).push<void>(context),
+      onTap: () =>
+          PublicProfileRoute(username: designer.username).push<void>(context),
       onFollow: () => unawaited(
         runAction(
           context,

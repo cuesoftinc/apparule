@@ -11,7 +11,7 @@ Widget _plate({double progress = 0.38, bool slots = true}) => SizedBox(
   width: 393,
   height: 673,
   child: AppVideoPlate(
-    designer: 'Atelier Zainab',
+    designer: 'Atelier Ifeoma',
     city: 'Abuja',
     caption: 'Hand-woven aso oke agbada, made to your measurements.',
     price: '₦186,000',
@@ -48,7 +48,7 @@ void main() {
           brightness: brightness,
           size: const Size(393, 673),
         );
-        expect(find.text('Atelier Zainab'), findsOneWidget);
+        expect(find.text('Atelier Ifeoma'), findsOneWidget);
         expect(find.text('Abuja'), findsOneWidget);
         expect(find.text('₦186,000'), findsOneWidget);
         expect(

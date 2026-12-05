@@ -153,9 +153,7 @@ class _PostDetailBodyState extends ConsumerState<_PostDetailBody> {
           child: GestureDetector(
             onVerticalDragEnd: (details) {
               if ((details.primaryVelocity ?? 0) < -600) {
-                unawaited(
-                  PostCommentsRoute(id: post.id).push<void>(context),
-                );
+                unawaited(PostCommentsRoute(id: post.id).push<void>(context));
               }
             },
             child: ListView(
@@ -217,9 +215,9 @@ class _PostDetailBodyState extends ConsumerState<_PostDetailBody> {
                               wasSaved: post.saved,
                             ),
                           ),
-                          onComment: () => PostCommentsRoute(
-                            id: post.id,
-                          ).push<void>(context),
+                          onComment: () =>
+                              PostCommentsRoute(id: post.id)
+                                  .push<void>(context),
                           onShare: () =>
                               unawaited(sharePostLink(context, ref, post.id)),
                         ),
@@ -254,9 +252,9 @@ class _PostDetailBodyState extends ConsumerState<_PostDetailBody> {
                     spacing: AppSpaceTokens.s8,
                     children: <Widget>[
                       AppPressable(
-                        onPressed: () => PublicProfileRoute(
-                          username: post.designer.username,
-                        ).push<void>(context),
+                        onPressed: () =>
+                            PublicProfileRoute(username: post.designer.username)
+                                .push<void>(context),
                         semanticLabel: l10n.feedViewProfile(
                           post.designer.username,
                         ),
@@ -324,9 +322,9 @@ class _PostDetailBodyState extends ConsumerState<_PostDetailBody> {
                       ),
                       if (post.commentCount > 0)
                         AppPressable(
-                          onPressed: () => PostCommentsRoute(
-                            id: post.id,
-                          ).push<void>(context),
+                          onPressed: () =>
+                              PostCommentsRoute(id: post.id)
+                                  .push<void>(context),
                           builder: (context, state) => Stack(
                             clipBehavior: Clip.none,
                             children: <Widget>[

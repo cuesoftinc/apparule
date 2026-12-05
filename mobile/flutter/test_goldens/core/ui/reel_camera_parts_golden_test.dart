@@ -19,11 +19,11 @@ Widget _player({bool paused = false, bool liked = false}) => SizedBox(
   height: 852,
   child: ReelPlayer(
     video: _media,
-    authorName: 'Atelier Zainab',
+    authorName: 'Atelier Ifeoma',
     authorImage: null,
     caption:
         'Walking the Ankara look from fitting to street, all cut to measure',
-    audioLabel: 'Original audio · Atelier Zainab',
+    audioLabel: 'Original audio · Atelier Ifeoma',
     lookLabel: 'Ankara Suit · ₦142,000',
     likeCount: '18.4k',
     commentCount: '342',
@@ -236,7 +236,7 @@ void main() {
         height: 852,
         child: StoryAdFrame(
           media: _media,
-          advertiser: 'House of Ade',
+          advertiser: 'Kemi Aso-Ebi House',
           advertiserImage: null,
           headline: 'Aso Oke, cut to your measure',
           ctaLabel: 'Learn More',

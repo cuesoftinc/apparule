@@ -37,7 +37,7 @@ void main() {
       () async {
         final tray = await StoryRepositoryFake().tray();
         expect(tray.first.kind, StoryTrayKind.live);
-        expect(tray.first.username, 'atelier.zainab');
+        expect(tray.first.username, 'atelier.ifeoma');
         expect(tray[1].kind, StoryTrayKind.own);
         final kinds = tray.skip(2).map((e) => e.kind).toList();
         final firstSeen = kinds.indexOf(StoryTrayKind.seen);
@@ -54,27 +54,27 @@ void main() {
         var now = sampleNow;
         final fake = StoryRepositoryFake(now: () => now);
         final posted = await fake.post(
-          mediaAsset: sampleLookAsset('kente-dress'),
+          mediaAsset: sampleLookAsset('kwabena-kente-dress'),
         );
         expect(
           posted.expiresAt.difference(posted.createdAt),
           const Duration(hours: 24),
         );
         expect(
-          (await fake.group('kiki.adeyemi')).items.map((i) => i.id),
+          (await fake.group('temi.adeyemi')).items.map((i) => i.id),
           contains(posted.id),
         );
         now = sampleNow.add(const Duration(hours: 25));
-        expect((await fake.group('kiki.adeyemi')).items, isEmpty);
+        expect((await fake.group('temi.adeyemi')).items, isEmpty);
       },
     );
 
     test('markSeen turns a ring grey; delete removes an own item', () async {
       final fake = StoryRepositoryFake();
-      await fake.markSeen('story-zainab-1');
-      expect((await fake.group('atelier.zainab')).hasUnseen, isFalse);
+      await fake.markSeen('story-ifeoma-1');
+      expect((await fake.group('atelier.ifeoma')).hasUnseen, isFalse);
       await fake.delete('story-own-1');
-      expect((await fake.group('kiki.adeyemi')).items, isEmpty);
+      expect((await fake.group('temi.adeyemi')).items, isEmpty);
       expect((await fake.viewers('story-own-1')).length, 3);
     });
   });
@@ -82,7 +82,7 @@ void main() {
   group('reels', () {
     test('like and repost toggles move the counts and undo', () async {
       final fake = ReelRepositoryFake();
-      const id = 'reel-zainab-ankara-street';
+      const id = 'reel-ifeoma-studio';
       final before = await fake.reel(id);
       final liked = await fake.toggleLike(id);
       expect(liked.liked, isTrue);
@@ -104,7 +104,7 @@ void main() {
         expect(times[i].isAfter(times[i - 1]), isFalse);
       }
       final posted = await fake.post(
-        posterAsset: sampleLookAsset('kente-dress'),
+        posterAsset: sampleLookAsset('kwabena-kente-dress'),
         duration: const Duration(seconds: 200),
       );
       expect(posted.durationMs, 90000);
@@ -154,7 +154,7 @@ void main() {
         inbox.where((c) => c.orderId != null).map((c) => c.orderId),
         everyElement(isIn(sampleOrders.map((o) => o.id))),
       );
-      expect((await fake.requests()).single.title, 'Tolu Adeyemi');
+      expect((await fake.requests()).single.title, 'Akosua Boateng');
     });
 
     test('the request preview equals the thread text; accept moves it to '
@@ -171,16 +171,16 @@ void main() {
     test('send is optimistic: Sent normally, Failed on a forced error, then '
         'Retry makes it Sent', () async {
       final fake = ConversationRepositoryFake();
-      final ok = await fake.send('conv-nneka', 'On my way');
+      final ok = await fake.send('conv-obi', 'On my way');
       expect(ok.state, MessageState.sent);
-      fake.failNextSendIn.add('conv-nneka');
-      final failed = await fake.send('conv-nneka', 'Hello again');
+      fake.failNextSendIn.add('conv-obi');
+      final failed = await fake.send('conv-obi', 'Hello again');
       expect(failed.state, MessageState.failed);
       expect(
-        (await fake.retry('conv-nneka', failed.id)).state,
+        (await fake.retry('conv-obi', failed.id)).state,
         MessageState.sent,
       );
-      final thread = await fake.thread('conv-nneka');
+      final thread = await fake.thread('conv-obi');
       expect(thread.messages.last.text, 'Hello again');
     });
 
@@ -188,13 +188,13 @@ void main() {
       final fake = ConversationRepositoryFake();
       final before = await fake.unreadCount();
       expect(before, greaterThan(0));
-      await fake.thread('conv-nneka');
+      await fake.thread('conv-obi');
       expect(await fake.unreadCount(), before - 1);
     });
 
     test('create starts a conversation once, listed in Primary', () async {
       final fake = ConversationRepositoryFake();
-      final created = await fake.create(<String>['femi', 'chidi.okafor']);
+      final created = await fake.create(<String>['lerato.dlm', 'chinedu.ok']);
       expect(created.kind, ConversationKind.group);
       expect((await fake.inbox()).map((c) => c.id), contains(created.id));
     });
@@ -217,9 +217,9 @@ void main() {
 
     test('comments, goLive and end turn a stream into a replay', () async {
       final fake = LiveRepositoryFake();
-      final before = (await fake.comments('live-zainab-fittings')).length;
-      await fake.sendComment('live-zainab-fittings', 'Beautiful');
-      expect((await fake.comments('live-zainab-fittings')).length, before + 1);
+      final before = (await fake.comments('live-ifeoma-fittings')).length;
+      await fake.sendComment('live-ifeoma-fittings', 'Beautiful');
+      expect((await fake.comments('live-ifeoma-fittings')).length, before + 1);
       final own = await fake.goLive(title: 'Fitting night');
       expect(own.state, LiveState.live);
       expect((await fake.end(own.id)).state, LiveState.replay);
@@ -227,11 +227,11 @@ void main() {
 
     test('RSVP moves the going count and returns to Not Going', () async {
       final fake = EventRepositoryFake();
-      final event = await fake.event('evt-aso-oke-runway');
+      final event = await fake.event('evt-bridal-runway');
       final going = await fake.rsvp(event.id, Rsvp.going);
       expect(going.going, event.going + 1);
       expect((await fake.rsvp(event.id, Rsvp.interested)).going, event.going);
-      expect((await fake.events()).first.id, 'evt-aso-oke-runway');
+      expect((await fake.events()).first.id, 'evt-bridal-runway');
       expect(await fake.events(fashionWeekId: 'fw-afw-nigeria'), hasLength(2));
       expect(await fake.fashionWeeks(), isNotEmpty);
     });
@@ -281,16 +281,19 @@ void main() {
       );
       expect(accepted.status, CampaignStatus.inReview);
       expect(
-        (await fake.pause('cmp-amara-suit')).status,
+        (await fake.pause('cmp-adaora-mermaid')).status,
         CampaignStatus.paused,
       );
       expect(
-        (await fake.resume('cmp-amara-suit')).status,
+        (await fake.resume('cmp-adaora-mermaid')).status,
         CampaignStatus.active,
       );
-      final more = await fake.addBudget('cmp-amara-suit', 100000);
+      final more = await fake.addBudget('cmp-adaora-mermaid', 100000);
       expect(more.budgetMinor, 1350000);
-      expect((await fake.end('cmp-amara-suit')).status, CampaignStatus.ended);
+      expect(
+        (await fake.end('cmp-adaora-mermaid')).status,
+        CampaignStatus.ended,
+      );
     });
 
     test('receipts equal each campaign payment; servedFor reads an active '
@@ -313,17 +316,17 @@ void main() {
     test('reports are filed; block and unblock flip isBlocked', () async {
       final fake = SafetyRepositoryFake();
       await fake.report(
-        const ReportSubject(ReportSubjectKind.story, 'story-kola-1'),
+        const ReportSubject(ReportSubjectKind.story, 'story-marchetti-1'),
         ReportReason.scam,
         detail: 'Looks fake',
       );
       expect(fake.filedReports.single.reason, ReportReason.scam);
       expect(ReportReason.minorSafety.wireName, 'minor_safety');
       expect(ReportReason.postReasons, hasLength(5));
-      await fake.block('femi');
-      expect(await fake.isBlocked('femi'), isTrue);
-      await fake.unblock('femi');
-      expect(await fake.isBlocked('femi'), isFalse);
+      await fake.block('lerato.dlm');
+      expect(await fake.isBlocked('lerato.dlm'), isTrue);
+      await fake.unblock('lerato.dlm');
+      expect(await fake.isBlocked('lerato.dlm'), isFalse);
     });
   });
 
@@ -363,7 +366,7 @@ void main() {
       addTearDown(container.dispose);
       expect(container.read(viewerPersonaProvider).isDesigner, isTrue);
       final campaigns = await container.read(adsRepositoryProvider).campaigns();
-      expect(campaigns.map((c) => c.owner).toSet(), <String>{'amara.designs'});
+      expect(campaigns.map((c) => c.owner).toSet(), <String>{'maisonadaora'});
     });
   });
 }

@@ -173,9 +173,8 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
           ),
     );
     if (saved && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.tryOnSaved)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.tryOnSaved)));
     }
   }
 

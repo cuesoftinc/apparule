@@ -5,9 +5,7 @@ import '../../../helpers/pump_app.dart';
 
 void main() {
   group('AppBanner', () {
-    testWidgets('persistent banners carry no dismiss control', (
-      tester,
-    ) async {
+    testWidgets('persistent banners carry no dismiss control', (tester) async {
       await tester.pumpApp(
         const AppBanner(message: 'Measurements are 47 days old.'),
       );

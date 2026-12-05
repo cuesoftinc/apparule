@@ -20,7 +20,7 @@ void main() {
 
   Future<EarningsRepositoryFake> pump(
     WidgetTester tester, {
-    String viewer = 'amara.designs',
+    String viewer = 'maisonadaora',
     EarningsRepositoryFake? repository,
     ScreenVariant? variant,
   }) async {
@@ -59,7 +59,7 @@ void main() {
     expect(find.text('₦82,500'), findsOneWidget);
     expect(find.text('₦45,000'), findsOneWidget);
     expect(find.text('GTBank ••• 4521'), findsOneWidget);
-    expect(find.text('AMARA OKAFOR'), findsOneWidget);
+    expect(find.text('ADAORA OKAFOR'), findsOneWidget);
     expect(find.text('Verified'), findsOneWidget);
     expect(find.text('Change →'), findsOneWidget);
     expect(find.text('Recent Activity'), findsOneWidget);
@@ -94,7 +94,7 @@ void main() {
 
   testWidgets('non-designers get the become-a-designer empty state '
       '(web parity)', (tester) async {
-    await pump(tester, viewer: 'kiki.adeyemi');
+    await pump(tester, viewer: 'temi.adeyemi');
 
     expect(
       find.text(
@@ -108,7 +108,7 @@ void main() {
 
   testWidgets('a designer with no history reads the empty ledger + the '
       'add-account link', (tester) async {
-    await pump(tester, viewer: 'tunde.o');
+    await pump(tester, viewer: 'iyabo.asooke');
 
     expect(
       find.text(
@@ -138,8 +138,8 @@ void main() {
     // run outside the FakeAsync test zone.
     await tester.runAsync(() async {
       await lapsed.enableDesigner(
-        username: 'kiki.adeyemi',
-        displayName: 'Kiki Adeyemi',
+        username: 'temi.adeyemi',
+        displayName: 'Temitope Adeyemi',
       );
       await lapsed.attachPayoutAccount('058', '9999999999');
     });
@@ -184,7 +184,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final fake = EarningsRepositoryFake(
-      viewer: 'amara.designs',
+      viewer: 'maisonadaora',
       now: () => pinned,
       resolveDelay: Duration.zero,
     );

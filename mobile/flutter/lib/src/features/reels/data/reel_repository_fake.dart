@@ -5,13 +5,13 @@ import 'package:apparule/src/features/reels/domain/reel.dart';
 /// The TEST_MODE Reel fake over the sample world.
 class ReelRepositoryFake implements ReelRepository {
   ReelRepositoryFake({
-    this.viewer = 'kiki.adeyemi',
+    this.viewer = 'temi.adeyemi',
     this.followed = const <String>{
-      'atelier.zainab',
-      'kola.studio',
-      'house.of.ade',
-      'amara.designs',
-      'maisonbisi',
+      'atelier.ifeoma',
+      'sartoria.marchetti',
+      'kemi.asoebi',
+      'maisonadaora',
+      'yabathreadclub',
     },
   }) {
     for (final r in sampleReels) {

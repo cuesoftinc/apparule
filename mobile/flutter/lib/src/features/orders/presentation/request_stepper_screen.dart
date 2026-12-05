@@ -622,9 +622,9 @@ class _DetailsStep extends StatelessWidget {
                     .extension<AppTypography>()!
                     .caption
                     .copyWith(
-                      color: Theme.of(
-                        context,
-                      ).extension<AppColors>()!.textSecondary,
+                      color: Theme.of(context)
+                          .extension<AppColors>()!
+                          .textSecondary,
                     ),
               ),
             ],

@@ -82,6 +82,6 @@ Future<void> pumpBootedApp(
 }
 
 /// The booted app's router — drives typed-route navigation in tests.
-GoRouter routerOf(WidgetTester tester) => ProviderScope.containerOf(
-  tester.element(find.byType(ApparuleApp)),
-).read(routerProvider);
+GoRouter routerOf(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(ApparuleApp)))
+        .read(routerProvider);

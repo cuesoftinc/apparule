@@ -18,7 +18,7 @@ void main() {
         'assets/seed/dev/me.json': (_) {},
         'assets/seed/dev/designers.json': (_) {},
         'assets/seed/dev/earnings.json': (seed) {
-          final amara = (seed['designers'] as Map)['amara.designs'] as Map;
+          final amara = (seed['designers'] as Map)['maisonadaora'] as Map;
           amara['currency'] = 'USD';
           final rows = (amara['transactions'] as List)
               .cast<Map<String, dynamic>>();
@@ -32,7 +32,7 @@ void main() {
     await tester.pumpApp(
       const EarningsScreen(),
       earningsRepository: EarningsRepositoryFake(
-        viewer: 'amara.designs',
+        viewer: 'maisonadaora',
         bundle: bundle,
         resolveDelay: Duration.zero,
       ),

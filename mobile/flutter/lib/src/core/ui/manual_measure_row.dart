@@ -260,10 +260,7 @@ class _ValueFieldState extends State<_ValueField> {
               onTap: () => widget.onUnitChanged(nextUnit),
               radius: 16,
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 // MI-13: the label flips with the 200ms x-rotation
                 // (shared primitive — keyed by unit so the switcher
                 // sees the swap).
@@ -443,11 +440,7 @@ class _PreviewSparklinePainter extends CustomPainter {
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
       )
-      ..drawCircle(
-        point(values.length - 1),
-        2.5,
-        Paint()..color = endDot,
-      );
+      ..drawCircle(point(values.length - 1), 2.5, Paint()..color = endDot);
   }
 
   @override

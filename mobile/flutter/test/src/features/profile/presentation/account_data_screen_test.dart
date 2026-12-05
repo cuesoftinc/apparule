@@ -35,7 +35,7 @@ void main() {
     await pump(tester);
 
     expect(find.text('Signed in with Google'), findsOneWidget);
-    expect(find.text('kiki.adeyemi@example.com'), findsOneWidget);
+    expect(find.text('temi.adeyemi@example.com'), findsOneWidget);
     expect(find.text('Download My Data'), findsOneWidget);
     expect(
       find.text(

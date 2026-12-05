@@ -35,7 +35,10 @@ class FeedRepositoryFake implements FeedRepository {
     for (var i = 0; i < slice.length; i++) {
       final overall = start + i;
       out.add(
-        FeedPostItem(slice[i], repostedBy: overall == 1 ? 'Kola Studio' : null),
+        FeedPostItem(
+          slice[i],
+          repostedBy: overall == 1 ? 'Sartoria Marchetti' : null,
+        ),
       );
       if (overall == 1 && reelList.isNotEmpty) {
         out.add(FeedReelItem(reelList.first));

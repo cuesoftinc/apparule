@@ -65,14 +65,14 @@ void main() {
     await search(tester, 'ankara');
 
     expect(find.text('Designers'), findsOneWidget);
-    expect(find.text('amara.designs'), findsOneWidget);
-    // kiki already follows amara — the morph starts at Following.
+    expect(find.text('maisonadaora'), findsOneWidget);
+    // temi already follows adaora — the morph starts at Following.
     expect(find.text('Following'), findsOneWidget);
 
     // MI-7: unfollow is never a blind toggle — the confirm sheet arms it.
     await tester.tap(find.text('Following'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Unfollow @amara.designs'));
+    await tester.tap(find.text('Unfollow @maisonadaora'));
     await tester.pumpAndSettle();
     expect(find.text('Follow'), findsOneWidget);
   });
@@ -83,13 +83,13 @@ void main() {
 
     // The row body is the profile affordance (live-QA sweep: the
     // bespoke row it replaced navigated nowhere).
-    await tester.tap(find.text('amara.designs'));
+    await tester.tap(find.text('maisonadaora'));
     await tester.pumpAndSettle();
 
     final profile = tester.widget<PublicProfileScreen>(
       find.byType(PublicProfileScreen),
     );
-    expect(profile.username, 'amara.designs');
+    expect(profile.username, 'maisonadaora');
   });
 
   testWidgets('a no-match query renders the search empty state', (
@@ -155,7 +155,7 @@ void main() {
     await tester.tap(find.text('ankara'));
     await tester.pumpAndSettle();
     expect(find.text('Designers'), findsOneWidget);
-    expect(find.text('amara.designs'), findsOneWidget);
+    expect(find.text('maisonadaora'), findsOneWidget);
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (

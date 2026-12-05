@@ -24,7 +24,7 @@ void main() {
           child: screenFrame(
             const PayoutAccountScreen(),
             earningsRepository: EarningsRepositoryFake(
-              viewer: 'amara.designs',
+              viewer: 'maisonadaora',
               now: () => pinned,
               resolveDelay: Duration.zero,
             ),

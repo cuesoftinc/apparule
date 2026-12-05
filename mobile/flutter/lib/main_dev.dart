@@ -10,7 +10,5 @@ import 'package:apparule/src/core/utils/app_flavor.dart';
 /// persists its session, so later launches restore straight into the tab
 /// shell; sign out (Settings → Account & data) purges it and lands back
 /// on C1.
-Future<void> main() => bootstrap(
-  flavor: AppFlavor.dev,
-  overrides: fakeRepositoryOverrides(),
-);
+Future<void> main() =>
+    bootstrap(flavor: AppFlavor.dev, overrides: fakeRepositoryOverrides());

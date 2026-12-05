@@ -337,9 +337,9 @@ class _PostCardState extends ConsumerState<_PostCard> {
       likeCount: formatCount(post.likeCount),
       commentCount: formatCount(post.commentCount),
       moreLabel: l10n.homeCaptionMore,
-      onAuthor: () => PublicProfileRoute(
-        username: post.designer.username,
-      ).push<void>(context),
+      onAuthor: () =>
+          PublicProfileRoute(username: post.designer.username)
+              .push<void>(context),
       onMenu: () => unawaited(showPostOptionsSheet(context, postId: post.id)),
       onLike: () => unawaited(
         runAction(

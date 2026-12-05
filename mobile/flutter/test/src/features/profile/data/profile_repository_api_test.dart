@@ -8,9 +8,9 @@ import '../../../../helpers/recording_dio.dart';
 
 const Map<String, Object?> _account = <String, Object?>{
   'id': 'acct-1',
-  'email': 'kiki.adeyemi@example.com',
-  'username': 'kiki.adeyemi',
-  'display_name': 'Kiki Adeyemi',
+  'email': 'temi.adeyemi@example.com',
+  'username': 'temi.adeyemi',
+  'display_name': 'Temitope Adeyemi',
   'avatar_url': null,
   'profile_location': <String, String>{
     'city': 'Lagos',
@@ -40,7 +40,7 @@ void main() {
     final profile = await ProfileRepositoryApi(dio: rig.dio).me();
 
     expect(rig.requests.single.options.path, '/api/v1/me');
-    expect(profile?.username, 'kiki.adeyemi');
+    expect(profile?.username, 'temi.adeyemi');
     expect(profile?.location?.city, 'Lagos');
     expect(profile?.measurementTemplate, MeasurementTemplate.women);
     expect(profile?.consent.single.document, 'terms');
@@ -82,7 +82,7 @@ void main() {
     final repository = ProfileRepositoryApi(dio: rig.dio);
 
     final profile = await repository.updateMe(
-      displayName: 'Kiki A.',
+      displayName: 'Temitope A.',
       bio: 'bridal',
       location: const ProfileLocation(
         city: 'Abuja',
@@ -94,7 +94,7 @@ void main() {
     final request = rig.requests.single;
     expect(request.options.method, 'PATCH');
     expect(jsonDecode(request.body), <String, Object?>{
-      'display_name': 'Kiki A.',
+      'display_name': 'Temitope A.',
       'profile_location': <String, String>{
         'city': 'Abuja',
         'state': 'FCT',

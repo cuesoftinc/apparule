@@ -211,25 +211,28 @@ void main() {
     await pumpBootedApp(tester, authRepository: _signedIn());
     final routes = <(GoRouteData, Type)>[
       (const NewMessageRoute(), NewMessageScreen),
-      (const ChatRoute(id: 'conv-nneka'), ChatScreen),
+      (const ChatRoute(id: 'conv-obi'), ChatScreen),
       (const OrderThreadRoute(orderId: 'req-apr-1042'), OrderThreadScreen),
       (const OwnStoryRoute(), OwnStoryScreen),
-      (const StoryViewerRoute(username: 'kola.studio'), StoryViewerScreen),
+      (
+        const StoryViewerRoute(username: 'sartoria.marchetti'),
+        StoryViewerScreen,
+      ),
       (const StoryCreatorRoute(), StoryCreatorScreen),
       (const ReelRecordRoute(), ReelRecordScreen),
       (const ReelDetailsRoute(), ReelDetailsScreen),
       (const ReelPostingRoute(), ReelPostingScreen),
       (const RunwaysRoute(), RunwaysScreen),
       (const GoLiveRoute(), GoLiveScreen),
-      (const LiveViewerRoute(id: 'live-zainab-fittings'), LiveViewerScreen),
+      (const LiveViewerRoute(id: 'live-ifeoma-fittings'), LiveViewerScreen),
       (const EventCreateRoute(), EventCreateScreen),
-      (const EventRoute(id: 'evt-aso-oke-runway'), EventScreen),
+      (const EventRoute(id: 'evt-bridal-runway'), EventScreen),
       (const FashionWeeksRoute(), FashionWeeksScreen),
       (const FashionWeekRoute(id: 'fw-afw-nigeria'), FashionWeekScreen),
       (const AdsManagerRoute(), AdsManagerScreen),
       (const AdsCreateRoute(), AdsCreateScreen),
       (const AdReceiptsRoute(), AdReceiptsScreen),
-      (const AdsCampaignRoute(id: 'cmp-amara-suit'), AdsCampaignScreen),
+      (const AdsCampaignRoute(id: 'cmp-adaora-mermaid'), AdsCampaignScreen),
     ];
     final router = routerOf(tester);
     for (final (route, screen) in routes) {

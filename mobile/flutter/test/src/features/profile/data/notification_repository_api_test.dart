@@ -36,7 +36,10 @@ void main() {
         _note(
           'n1',
           'follow',
-          actor: <String, Object?>{'username': 'tunde.o', 'avatar_url': null},
+          actor: <String, Object?>{
+            'username': 'iyabo.asooke',
+            'avatar_url': null,
+          },
         ),
         _note('n2', 'quote'),
         _note('n9', 'deletion_cancelled'),
@@ -47,12 +50,11 @@ void main() {
 
   test('lists every page and skips kinds the app has no row for', () async {
     final server = rig();
-    final list = await NotificationRepositoryApi(
-      dio: server.dio,
-    ).notifications();
+    final list = await NotificationRepositoryApi(dio: server.dio)
+        .notifications();
 
     expect(list.map((note) => note.id), <String>['n1', 'n2', 'n3']);
-    expect(list.first.actorUsername, 'tunde.o');
+    expect(list.first.actorUsername, 'iyabo.asooke');
     expect(list[1].actorUsername, 'Apparule');
     expect(list.first.kind, NotificationKind.follow);
     expect(list.first.unread, isTrue);

@@ -43,7 +43,7 @@ void main() {
                 LiveTile(
                   kind: kind,
                   title: 'Ankara Fittings Live',
-                  host: 'Atelier Zainab',
+                  host: 'Atelier Ifeoma',
                   hostImage: null,
                   image: null,
                   meta: kind == LiveTileKind.upcoming ? 'Sat 7 PM' : '1.2k',
@@ -74,7 +74,7 @@ void main() {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     const LiveCommentRow(
-                      name: 'Atelier Zainab',
+                      name: 'Atelier Ifeoma',
                       image: null,
                       text: 'Five days, cut to your measurements.',
                       kind: LiveCommentKind.host,
@@ -167,7 +167,7 @@ void main() {
                         day: '12',
                         timeLine: 'Sat 12 Dec, 7 PM',
                         venueLine: 'Eko Hotel, Lagos',
-                        host: 'House of Ade',
+                        host: 'Kemi Aso-Ebi House',
                         goingLabel: '1.2k going',
                       ),
                       EventCard(

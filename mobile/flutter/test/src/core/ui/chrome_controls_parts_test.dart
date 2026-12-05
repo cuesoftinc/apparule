@@ -86,7 +86,7 @@ void main() {
                         style == AppHeaderStyle.chat ||
                             style == AppHeaderStyle.chatGroup
                         ? ChatHeaderIdentity(
-                            name: 'Nneka Obi',
+                            name: 'Obiageli Nnamdi',
                             status: 'Active now',
                             image: null,
                             group: style == AppHeaderStyle.chatGroup,
@@ -440,7 +440,7 @@ void main() {
                     ),
                     ChipRow.recipient(
                       people: const <(String, ImageProvider<Object>?)>[
-                        ('Femi', null),
+                        ('Lerato Dlamini', null),
                       ],
                       onRemove: taps.add,
                     ),
@@ -454,7 +454,7 @@ void main() {
               ),
             );
             await tester.tap(find.text('Reels'));
-            await tester.tap(find.text('Femi'));
+            await tester.tap(find.text('Lerato Dlamini'));
             await tester.tap(find.text('Ankara'));
             expect(taps, <int>[1, 0, 1]);
           });

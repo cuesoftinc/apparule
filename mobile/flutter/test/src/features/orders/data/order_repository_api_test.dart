@@ -25,8 +25,8 @@ Map<String, dynamic> _order({
   'quote_cents': 4000000,
   'due_at': '2026-12-20T00:00:00Z',
   'post': {'id': 'p-1', 'caption': 'Ankara gown', 'thumb_url': 'https://x/y'},
-  'customer': {'id': customer, 'username': 'kiki'},
-  'designer': {'id': 'u-designer', 'username': 'tunde.o'},
+  'customer': {'id': customer, 'username': 'temi'},
+  'designer': {'id': 'u-designer', 'username': 'iyabo.asooke'},
   'snapshot': {
     'values': {
       'method': 'scan',
@@ -37,10 +37,10 @@ Map<String, dynamic> _order({
     },
   },
   'events': [
-    {'kind': 'requested', 'actor': 'kiki', 'created_at': createdAt},
+    {'kind': 'requested', 'actor': 'temi', 'created_at': createdAt},
   ],
   'delivery': {
-    'recipient_name': 'Kiki Adeyemi',
+    'recipient_name': 'Temitope Adeyemi',
     'phone': '+2348000000000',
     'line1': '1 Marina',
     'city': 'Lagos',
@@ -236,14 +236,17 @@ void main() {
     Future<Order> submit({String? sessionId = 'vault-1'}) =>
         build().submitRequest(
           post: const OrderPostSummary(id: 'p-1', caption: 'c', thumbUrl: ''),
-          designer: const OrderParty(id: 'u-designer', username: 'tunde.o'),
+          designer: const OrderParty(
+            id: 'u-designer',
+            username: 'iyabo.asooke',
+          ),
           snapshot: OrderSnapshot(
             method: 'scan',
             measuredAt: DateTime(2026, 11, 20),
             measurements: const [],
           ),
           delivery: const DeliveryAddress(
-            recipientName: 'Kiki Adeyemi',
+            recipientName: 'Temitope Adeyemi',
             phone: '+2348000000000',
             line1: '1 Marina',
             city: 'Lagos',
@@ -269,7 +272,7 @@ void main() {
         expect(body['session_id'], 'vault-1');
         expect(body['target_date'], '2026-12-20');
         expect(body['budget_cents'], 4000000);
-        expect((body['delivery'] as Map)['recipient_name'], 'Kiki Adeyemi');
+        expect((body['delivery'] as Map)['recipient_name'], 'Temitope Adeyemi');
       },
     );
 

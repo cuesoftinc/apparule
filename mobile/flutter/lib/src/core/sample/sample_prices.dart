@@ -29,12 +29,14 @@ class SamplePrice {
   }
 }
 
-/// Naira per unit of [currency]; dollars when it is neither pounds nor euros.
-double _rate(String currency) {
-  if (currency == 'GBP') return 1650;
-  if (currency == 'EUR') return 1400;
-  return 1300;
-}
+/// Naira per unit of [currency]; dollars when it is not in the table.
+double _rate(String currency) => switch (currency) {
+  'GBP' => 1650,
+  'EUR' => 1400,
+  'GHS' => 90,
+  'KES' => 10,
+  _ => 1300,
+};
 
 String _compactNaira(double naira) {
   final symbol = currencySymbol('NGN');

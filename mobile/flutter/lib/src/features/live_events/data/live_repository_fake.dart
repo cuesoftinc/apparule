@@ -10,7 +10,7 @@ LiveState _state(String value) => switch (value) {
 
 /// The TEST_MODE live fake over the sample world.
 class LiveRepositoryFake implements LiveRepository {
-  LiveRepositoryFake({this.viewer = 'amara.designs'}) {
+  LiveRepositoryFake({this.viewer = 'maisonadaora'}) {
     for (final s in sampleLiveStreams) {
       final host = sampleOf(s.host);
       _streams.add(
@@ -51,9 +51,9 @@ class LiveRepositoryFake implements LiveRepository {
     final stream = _streams.firstWhere((s) => s.id == id);
     return _comments.putIfAbsent(id, () {
       const lines = <(String, String)>[
-        ('chidi.okafor', 'That Ankara suit is beautiful, how long to make it?'),
+        ('chinedu.ok', 'That Ankara suit is beautiful, how long to make it?'),
         ('host', 'Five days, cut to your measurements.'),
-        ('nneka.obi', 'Is it priced in pounds too?'),
+        ('obi.nnamdi', 'Is it priced in pounds too?'),
       ];
       return <LiveComment>[
         for (var i = 0; i < lines.length; i++)
@@ -95,7 +95,7 @@ class LiveRepositoryFake implements LiveRepository {
       hostAvatarAsset: host.avatarAsset,
       title: title,
       state: LiveState.live,
-      posterAsset: sampleLookAsset('wax-ensemble'),
+      posterAsset: sampleLookAsset('adaora-ivory-mermaid'),
       watching: 1,
       peak: 1,
       lookPostId: lookPostId,
@@ -126,7 +126,7 @@ class LiveRepositoryFake implements LiveRepository {
 
 /// The TEST_MODE event fake over the sample world.
 class EventRepositoryFake implements EventRepository {
-  EventRepositoryFake({this.viewer = 'kiki.adeyemi'}) {
+  EventRepositoryFake({this.viewer = 'temi.adeyemi'}) {
     for (final e in sampleEvents) {
       final host = sampleOf(e.host);
       _events.add(
@@ -183,7 +183,7 @@ class EventRepositoryFake implements EventRepository {
       title: title,
       host: viewer,
       hostName: host.displayName,
-      coverAsset: sampleLookAsset('wax-ensemble'),
+      coverAsset: sampleLookAsset('adaora-ivory-mermaid'),
       startsAt: startsAt,
       venue: venue,
       city: city,
@@ -195,9 +195,9 @@ class EventRepositoryFake implements EventRepository {
 
   @override
   Future<List<String>> attendees(String id) async => <String>[
-    'nneka.obi',
-    'chidi.okafor',
-    'femi',
+    'obi.nnamdi',
+    'chinedu.ok',
+    'lerato.dlm',
   ];
 
   @override

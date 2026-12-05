@@ -40,10 +40,10 @@ void main() {
 
   testWidgets('renders the B6 designer header: story ring, graph '
       'counts, bio, grid', (tester) async {
-    await pump(tester, 'amara.designs');
+    await pump(tester, 'maisonadaora');
 
-    expect(find.text('amara.designs'), findsWidgets);
-    expect(find.text('Amara Designs · Lagos'), findsOneWidget);
+    expect(find.text('maisonadaora'), findsWidgets);
+    expect(find.text('Maison Adaora · Lagos'), findsOneWidget);
     expect(
       find.text(
         'Ankara & contemporary tailoring. Lagos. '
@@ -60,7 +60,7 @@ void main() {
     expect(avatar.ring, AvatarRing.gradient);
     // The published grid renders beneath.
     expect(find.byType(Image), findsNWidgets(3));
-    // kiki follows amara → quiet Following + the request CTA.
+    // temi follows adaora → quiet Following + the request CTA.
     expect(find.text('Following'), findsOneWidget);
     expect(find.text('Request an Outfit'), findsOneWidget);
   });
@@ -68,7 +68,7 @@ void main() {
   testWidgets('MI-7: Follow morphs to Following through the graph', (
     tester,
   ) async {
-    await pump(tester, 'tunde.o');
+    await pump(tester, 'iyabo.asooke');
 
     expect(find.text('Follow'), findsOneWidget);
     await tester.tap(find.text('Follow'));
@@ -84,7 +84,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpApp(
-      const PublicProfileScreen(username: 'tunde.o'),
+      const PublicProfileScreen(username: 'iyabo.asooke'),
       postRepository: _GatedPostRepository(pinned),
       overrides: <Override>[
         clockProvider.overrideWith(
@@ -101,12 +101,12 @@ void main() {
       expectMorphed: () => expect(find.text('Following'), findsOneWidget),
     );
     // The header stayed rendered through the optimistic frame.
-    expect(find.text('tunde.o'), findsWidgets);
+    expect(find.text('iyabo.asooke'), findsWidgets);
   });
 
   testWidgets('unfollow is never a blind toggle — the confirm sheet '
       'gates it', (tester) async {
-    await pump(tester, 'amara.designs');
+    await pump(tester, 'maisonadaora');
 
     await tester.tap(find.text('Following'));
     await tester.pumpAndSettle();
@@ -124,7 +124,7 @@ void main() {
     // Confirm morphs back to the gradient Follow.
     await tester.tap(find.text('Following'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Unfollow @amara.designs'));
+    await tester.tap(find.text('Unfollow @maisonadaora'));
     await tester.pumpAndSettle();
     expect(find.text('Follow'), findsOneWidget);
   });
@@ -132,9 +132,9 @@ void main() {
   testWidgets('a regular account renders the private-vault variant', (
     tester,
   ) async {
-    await pump(tester, 'zainab.k');
+    await pump(tester, 'hessa.almarri');
 
-    expect(find.text('Zainab Kassim'), findsOneWidget);
+    expect(find.text('Hessa Al Marri'), findsOneWidget);
     expect(
       find.text('Measurements are private — shared only inside a request.'),
       findsOneWidget,
@@ -165,7 +165,7 @@ void main() {
     tester,
   ) async {
     applyNotchedView(tester);
-    await pump(tester, 'amara.designs');
+    await pump(tester, 'maisonadaora');
     await expectContentClearOfTopInsets(tester);
   });
 
@@ -173,7 +173,7 @@ void main() {
     for (final variant in kScreenVariants) {
       testWidgets(variant.name, (tester) async {
         await tester.pumpVariant(
-          const PublicProfileScreen(username: 'tunde.o'),
+          const PublicProfileScreen(username: 'iyabo.asooke'),
           variant,
           postRepository: PostRepositoryFake(now: () => pinned),
           overrides: <Override>[
@@ -188,7 +188,7 @@ void main() {
         final colors = variant.mode == ThemeMode.dark
             ? AppColors.dark
             : AppColors.light;
-        final handle = tester.widget<Text>(find.text('tunde.o').first);
+        final handle = tester.widget<Text>(find.text('iyabo.asooke').first);
         expect(handle.style?.color, colors.textPrimary);
         expect(tester.takeException(), isNull);
       });

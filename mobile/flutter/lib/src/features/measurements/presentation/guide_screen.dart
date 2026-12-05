@@ -84,9 +84,10 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
     if (!mounted) return;
     // Opened from the viewfinder's Help: go back to it. From the launcher
     // there is no viewfinder yet, so the guide is replaced by one.
-    final open = GoRouter.of(
-      context,
-    ).routerDelegate.currentConfiguration.matches;
+    final open = GoRouter.of(context)
+        .routerDelegate
+        .currentConfiguration
+        .matches;
     if (open.any((m) => m.matchedLocation == const CaptureRoute().location)) {
       context.pop();
     } else {
@@ -154,10 +155,7 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
                 spacing: AppSpaceTokens.s16,
                 children: <Widget>[
                   Semantics(
-                    label: l10n.guidePageLabel(
-                      _currentIndex + 1,
-                      steps.length,
-                    ),
+                    label: l10n.guidePageLabel(_currentIndex + 1, steps.length),
                     // The dots are presentational; the label carries the
                     // position.
                     excludeSemantics: true,

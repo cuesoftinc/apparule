@@ -23,7 +23,7 @@ void main() {
           : onPlatform(variant.platform, const PayoutAccountScreen()),
       themeMode: variant?.mode ?? ThemeMode.light,
       earningsRepository: EarningsRepositoryFake(
-        viewer: 'amara.designs',
+        viewer: 'maisonadaora',
         resolveDelay: Duration.zero,
       ),
     );

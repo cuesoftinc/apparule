@@ -7,7 +7,7 @@ import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:flutter/services.dart';
 
 /// Seed-backed fake (mobile-implementation.md §6): the designer-
-/// monetization story over `earnings.json` — `amara.designs` carries the
+/// monetization story over `earnings.json` — `maisonadaora` carries the
 /// ratified C14 canvas ledger (₦82,500 available / ₦45,000 escrow) — with
 /// the web store's SEMANTICS as real mutations: `enableDesigner` opens
 /// the designer surface, the Paystack resolution script fails
@@ -18,14 +18,14 @@ import 'package:flutter/services.dart';
 /// lifetime.
 class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   /// [viewer] switches the seeded perspective over the same narrative:
-  /// the default §6 test user (`kiki.adeyemi`) is a non-designer — dev
-  /// walks C13 to open the surface; tests/goldens pass `amara.designs`
+  /// the default §6 test user (`temi.adeyemi`) is a non-designer — dev
+  /// walks C13 to open the surface; tests/goldens pass `maisonadaora`
   /// to render the populated C14 story. [resolveDelay] paces the C13
   /// "Checking with your bank…" state (zero in tests).
   EarningsRepositoryFake({
     AssetBundle? bundle,
     DateTime Function()? now,
-    this.viewer = 'kiki.adeyemi',
+    this.viewer = 'temi.adeyemi',
     this.resolveDelay = const Duration(milliseconds: 1200),
   }) : _bundle = bundle ?? PlatformAssetBundle(),
        _now = now ?? DateTime.now;
@@ -111,9 +111,7 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
               bankName: account['bank_name'] as String,
               accountLast4: account['account_last4'] as String,
               accountName: account['account_name'] as String,
-              kycState: KycState.values.byName(
-                account['kyc_state'] as String,
-              ),
+              kycState: KycState.values.byName(account['kyc_state'] as String),
             ),
           );
         }

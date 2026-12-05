@@ -1,6 +1,7 @@
-# Social sample media
+# Seed media
 
-Stills are resized copies (avatars 320 px, looks 1080 px, JPEG 80) of the
-C47 sample pool in `~/work/apparule-seed-intl/images`. They stand in for
-people and looks in the TEST_MODE sample world only. Names follow the person's
-username (`avatars/<username>.jpg`) or the look (`looks/<slug>.jpg`).
+Every photograph of a person or a look in the seed is from the C47 international set (Higgsfield
+Soul 2, fictional people, `~/work/apparule-seed-intl/images`), resized to 480 px (avatars) and 900 px
+(looks), JPEG 78 to 80. One person keeps one face in the sample world, the fakes and the local stack's seed
+(`api/common/internal/localseed/spec.json`). Names follow the person's username
+(`avatars/<username>.jpg`) or the post key (`looks/<post key>.jpg`).

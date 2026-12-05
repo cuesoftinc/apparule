@@ -21,12 +21,12 @@ class MediaPickerServiceFake implements MediaPickerService {
 
   /// The §6 demo pool, rotated round-robin across invocations.
   static const List<String> samplePool = <String>[
-    '/demo/outfit-w16.jpg',
-    '/demo/outfit-w17.jpg',
-    '/demo/outfit-w18.jpg',
-    '/demo/outfit-w19.jpg',
-    '/demo/outfit-w00.jpg',
-    '/demo/outfit-w01.jpg',
+    '/social/looks/adaora-lace-aso-ebi.jpg',
+    '/social/looks/iyabo-agbada-royal.jpg',
+    '/social/looks/aisha-linen-kaftan.jpg',
+    '/social/looks/ytc-co-ord.jpg',
+    '/social/looks/ytc-varsity.jpg',
+    '/social/looks/adaora-ivory-mermaid.jpg',
   ];
 
   final Queue<List<PickedMedia>> _scripted = Queue<List<PickedMedia>>();

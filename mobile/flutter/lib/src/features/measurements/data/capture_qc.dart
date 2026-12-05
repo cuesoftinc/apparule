@@ -148,10 +148,7 @@ class CaptureFrameMetrics {
       decodable: json['decodable'] as bool? ?? defaults.decodable,
       shortEdgePx: read('short_edge_px', defaults.shortEdgePx),
       meanLuma: read('mean_luma', defaults.meanLuma),
-      laplacianVariance: read(
-        'laplacian_variance',
-        defaults.laplacianVariance,
-      ),
+      laplacianVariance: read('laplacian_variance', defaults.laplacianVariance),
       posesDetected:
           (json['poses_detected'] as num?)?.toInt() ?? defaults.posesDetected,
       minKeyVisibility: read('min_key_visibility', defaults.minKeyVisibility),

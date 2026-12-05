@@ -243,9 +243,7 @@ class _SkeletonBlock extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
       child: Column(
         spacing: AppSpaceTokens.s8,
-        children: <Widget>[
-          for (var i = 0; i < height; i++) const Skeleton(),
-        ],
+        children: <Widget>[for (var i = 0; i < height; i++) const Skeleton()],
       ),
     );
   }
@@ -699,9 +697,8 @@ Future<void> _deleteSession(
     () => ref.read(vaultActionsProvider.notifier).deleteSession(sessionId),
   );
   if (ok && context.mounted) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(l10n.vaultSessionDeleted)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l10n.vaultSessionDeleted)));
   }
 }
 
@@ -762,9 +759,8 @@ Future<void> _export(
         final csv = await repository.exportSessionCsv(session.id);
         await Clipboard.setData(ClipboardData(text: csv));
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(l10n.vaultExportedToast)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(l10n.vaultExportedToast)));
         }
       }
     }
@@ -909,9 +905,7 @@ class _RightsLink extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s6),
           child: Text(
             label,
-            style: typography.bodyStrong.copyWith(
-              color: colors.accentPressed,
-            ),
+            style: typography.bodyStrong.copyWith(color: colors.accentPressed),
           ),
         ),
       ),

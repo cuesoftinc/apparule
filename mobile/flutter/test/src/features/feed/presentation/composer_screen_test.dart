@@ -47,7 +47,7 @@ void main() {
       // The designer perspective (the chooser's C15 gate) — the seeded
       // §6 viewer stays the post author.
       earningsRepository: EarningsRepositoryFake(
-        viewer: 'amara.designs',
+        viewer: 'maisonadaora',
         resolveDelay: Duration.zero,
       ),
       mediaPickerService: mediaPicker,
@@ -166,7 +166,7 @@ void main() {
   });
 
   // The fake picker's first three samples are w16, w17 and w18.
-  const refusedUrl = '/demo/outfit-w17.jpg';
+  const refusedUrl = '/social/looks/iyabo-agbada-royal.jpg';
   const unsureSentence =
       "We couldn't tell if this photo shows fashion. You can ask us to look.";
 
@@ -294,19 +294,19 @@ void main() {
     final mediaPicker = MediaPickerServiceFake()
       ..enqueue(const <PickedMedia>[
         PickedMedia(
-          url: '/demo/outfit-w16.jpg',
+          url: '/social/looks/adaora-lace-aso-ebi.jpg',
           sizeBytes: 11 * 1024 * 1024,
           mimeType: 'image/jpeg',
         ),
         PickedMedia(
-          url: '/demo/outfit-w17.jpg',
+          url: '/social/looks/iyabo-agbada-royal.jpg',
           sizeBytes: 1024,
           mimeType: 'image/jpeg',
         ),
       ])
       ..enqueue(const <PickedMedia>[
         PickedMedia(
-          url: '/demo/outfit-w18.jpg',
+          url: '/social/looks/aisha-linen-kaftan.jpg',
           sizeBytes: 1024,
           mimeType: 'image/heic',
         ),
@@ -370,7 +370,7 @@ void main() {
     var feed = await tester.runAsync(postRepository.homeFeed);
     expect(feed!.first.snapshotSessionId, newestSessionId);
     // Required alt text defaulted per design.md §5.
-    expect(feed.first.media.first.altText, 'Outfit by Kiki Adeyemi');
+    expect(feed.first.media.first.altText, 'Outfit by Temitope Adeyemi');
 
     // Second publish with the toggle OFF.
     unawaited(routerOf(tester).push(const ComposerRoute().location));
@@ -395,7 +395,7 @@ void main() {
         initialSession: AuthRepositoryFake.seedSession,
       ),
       earningsRepository: EarningsRepositoryFake(
-        viewer: 'amara.designs',
+        viewer: 'maisonadaora',
         resolveDelay: Duration.zero,
       ),
     );
@@ -419,12 +419,12 @@ void main() {
 
   const media = <PickedMedia>[
     PickedMedia(
-      url: '/demo/outfit-w16.jpg',
+      url: '/social/looks/adaora-lace-aso-ebi.jpg',
       sizeBytes: 1024,
       mimeType: 'image/jpeg',
     ),
     PickedMedia(
-      url: '/demo/outfit-w17.jpg',
+      url: '/social/looks/iyabo-agbada-royal.jpg',
       sizeBytes: 1024,
       mimeType: 'image/jpeg',
     ),

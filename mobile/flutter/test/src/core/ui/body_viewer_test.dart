@@ -143,9 +143,8 @@ void main() {
           ),
         ),
       );
-      final colors = Theme.of(
-        tester.element(find.byType(BodyViewer3D)),
-      ).extension<AppColors>()!;
+      final colors = Theme.of(tester.element(find.byType(BodyViewer3D)))
+          .extension<AppColors>()!;
       final stage = tester.widget<Container>(
         find
             .ancestor(

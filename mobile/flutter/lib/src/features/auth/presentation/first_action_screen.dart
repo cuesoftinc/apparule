@@ -28,8 +28,8 @@ class FirstActionScreen extends ConsumerWidget {
   /// Override the platform drawing; the theme platform when null.
   final AppPlatform? platform;
 
-  /// First name from the Google-asserted profile ("Kiki Adeyemi" →
-  /// "Kiki"); the bare username fallback keeps the greeting personal
+  /// First name from the Google-asserted profile ("Temitope Adeyemi" →
+  /// "Temitope"); the bare username fallback keeps the greeting personal
   /// even when the profile carries no display name.
   static String _firstName(String? displayName) {
     final name = displayName?.trim() ?? '';

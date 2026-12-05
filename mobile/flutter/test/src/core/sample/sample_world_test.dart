@@ -157,16 +157,16 @@ void main() {
       final look = post.lookName!;
       expect(byLook.putIfAbsent(look, () => post.designer), post.designer);
     }
-    expect(byLook['Ankara Suit'], 'kola.studio');
+    expect(byLook['Agbada Suit'], 'sartoria.marchetti');
     for (final p in samplePosts) {
       expect(sampleOf(p.designer).isDesigner, isTrue, reason: p.id);
     }
   });
 
   test('one status per order across every projection', () {
-    final seed =
-        jsonDecode(File('assets/seed/dev/orders.json').readAsStringSync())
-            as Map<String, dynamic>;
+    final seed = jsonDecode(
+      File('assets/seed/dev/orders.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
     final rows = (seed['orders'] as List<dynamic>).cast<Map<String, dynamic>>();
     expect(rows, hasLength(sampleOrders.length));
     for (final row in rows) {
@@ -210,7 +210,7 @@ void main() {
 
   test('the tray has six distinct faces', () {
     final tray = <String>{
-      'house.of.ade',
+      'kemi.asoebi',
       ...sampleStories
           .where((s) => s.sponsoredCampaignId == null)
           .map((s) => s.author),
@@ -259,7 +259,7 @@ void main() {
       sampleEvents.map((e) => e.going).toSet(),
       hasLength(sampleEvents.length),
     );
-    final runway = sampleEvents.firstWhere((e) => e.id == 'evt-aso-oke-runway');
+    final runway = sampleEvents.firstWhere((e) => e.id == 'evt-bridal-runway');
     expect(runway.startsAt.hour, 19);
     expect(runway.startsAt.day, 5);
   });
@@ -273,7 +273,9 @@ void main() {
         greaterThanOrEqualTo(0),
       );
     }
-    final active = sampleCampaigns.firstWhere((c) => c.id == 'cmp-amara-suit');
+    final active = sampleCampaigns.firstWhere(
+      (c) => c.id == 'cmp-adaora-mermaid',
+    );
     expect((active.spendFraction * 100).round(), 67);
   });
 
@@ -289,10 +291,101 @@ void main() {
   });
 
   test('the viewer personas are the seeded accounts', () {
-    expect(ViewerPersona.shopper.username, 'kiki.adeyemi');
-    expect(ViewerPersona.designer.username, 'amara.designs');
+    expect(ViewerPersona.shopper.username, 'temi.adeyemi');
+    expect(ViewerPersona.designer.username, 'maisonadaora');
     expect(ViewerPersona.parse('designer'), ViewerPersona.designer);
     expect(ViewerPersona.parse(''), ViewerPersona.shopper);
     expect(ViewerPersona.designer.person.isDesigner, isTrue);
+  });
+
+  test('every person reads the same in the sample world, the fakes and the '
+      'local stack seed', () {
+    Map<String, dynamic> read(String path) =>
+        jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
+    final spec = read('../../api/common/internal/localseed/spec.json');
+    final seeded = <String, Map<String, dynamic>>{
+      for (final a
+          in (spec['accounts'] as List<dynamic>).cast<Map<String, dynamic>>())
+        a['username'] as String: a,
+    };
+    String city(Map<String, dynamic> a) =>
+        (a['location'] as Map<String, dynamic>)['city'] as String;
+
+    for (final person in samplePeople) {
+      final account = seeded[person.username];
+      expect(account, isNotNull, reason: person.username);
+      expect(person.displayName, account!['display_name']);
+      expect(person.city, city(account));
+      expect(person.bio, account['bio']);
+      expect(person.bio, isNotEmpty);
+      expect(person.isDesigner, account['kind'] == 'designer');
+    }
+
+    final fakes = <Map<String, dynamic>>[
+      read('assets/seed/dev/me.json'),
+      for (final d
+          in (read('assets/seed/dev/designers.json')['designers']
+                  as List<dynamic>)
+              .cast<Map<String, dynamic>>())
+        d,
+      for (final a
+          in (read('assets/seed/dev/accounts.json')['accounts']
+                  as List<dynamic>)
+              .cast<Map<String, dynamic>>())
+        a,
+    ];
+    expect(fakes, hasLength(greaterThan(20)));
+    for (final fake in fakes) {
+      final username = fake['username'] as String;
+      final account = seeded[username];
+      expect(account, isNotNull, reason: username);
+      expect(fake['display_name'], account!['display_name'], reason: username);
+      expect(fake['bio'], account['bio'], reason: username);
+      final where =
+          (fake['location'] ?? fake['profile_location'])
+              as Map<String, dynamic>;
+      expect(where['city'], city(account), reason: username);
+      expect(fake['avatar_url'], '/social/avatars/$username.jpg');
+      expect(
+        File('assets/seed/dev${fake['avatar_url']}').existsSync(),
+        isTrue,
+        reason: username,
+      );
+    }
+  });
+
+  test('no outdated picture is left in the bundle', () {
+    for (final dir in <String>[
+      'assets/seed/dev/social/avatars',
+      'assets/seed/dev/social/looks',
+    ]) {
+      final names = Directory(dir)
+          .listSync()
+          .whereType<File>()
+          .map((f) => f.path.split('/').last)
+          .where((n) => n.endsWith('.jpg'))
+          .toList();
+      expect(names, isNotEmpty, reason: dir);
+    }
+    final avatars = samplePeople.map((p) => '${p.username}.jpg').toSet();
+    final onDisk = Directory('assets/seed/dev/social/avatars')
+        .listSync()
+        .map((f) => f.path.split('/').last)
+        .where((n) => n.endsWith('.jpg'))
+        .toSet();
+    expect(onDisk, avatars);
+    final looks = Directory('assets/seed/dev/social/looks')
+        .listSync()
+        .map((f) => f.path.split('/').last)
+        .where((n) => n.endsWith('.jpg'))
+        .toSet();
+    expect(looks, sampleLookStills.map((k) => '$k.jpg').toSet());
+    expect(
+      Directory('assets/seed/dev/demo')
+          .listSync()
+          .map((f) => f.path.split('/').last)
+          .where((n) => n.startsWith('outfit-')),
+      isEmpty,
+    );
   });
 }

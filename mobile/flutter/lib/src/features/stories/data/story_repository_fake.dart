@@ -5,7 +5,7 @@ import 'package:apparule/src/features/stories/domain/story.dart';
 /// The TEST_MODE story fake over the sample world. Its clock defaults to
 /// the fixed sample instant; items past `expiresAt` are never returned.
 class StoryRepositoryFake implements StoryRepository {
-  StoryRepositoryFake({DateTime Function()? now, this.viewer = 'kiki.adeyemi'})
+  StoryRepositoryFake({DateTime Function()? now, this.viewer = 'temi.adeyemi'})
     : _now = now ?? (() => sampleNow) {
     for (final s in sampleStories) {
       final person = sampleOf(s.author);

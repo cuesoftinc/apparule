@@ -31,9 +31,8 @@ Future<void> _bootToAge(WidgetTester tester) async {
 }
 
 AgeConsentRepositoryFake _repositoryOf(WidgetTester tester) =>
-    ProviderScope.containerOf(
-          tester.element(find.byType(ApparuleApp)),
-        ).read(ageConsentRepositoryProvider)
+    ProviderScope.containerOf(tester.element(find.byType(ApparuleApp)))
+            .read(ageConsentRepositoryProvider)
         as AgeConsentRepositoryFake;
 
 void main() {

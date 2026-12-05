@@ -71,7 +71,7 @@ void main() {
           tester,
           const OrdersScreen(),
           variant,
-          orders: OrderRepositoryFake(viewer: 'tunde.o'),
+          orders: OrderRepositoryFake(viewer: 'iyabo.asooke'),
         );
 
         expect(find.byType(AppSegmentedControl<OrderRole>), findsOneWidget);
@@ -135,7 +135,7 @@ void main() {
       ) async {
         await pump(
           tester,
-          const RequestStepperScreen(postId: 'post-ankara-gown'),
+          const RequestStepperScreen(postId: 'post-adaora-ivory-mermaid'),
           variant,
         );
 

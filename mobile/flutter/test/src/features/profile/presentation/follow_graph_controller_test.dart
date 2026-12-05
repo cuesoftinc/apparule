@@ -19,7 +19,7 @@ import '../../../../helpers/in_memory_persistence.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const designer = 'tunde.o';
+  const designer = 'iyabo.asooke';
 
   late ProviderContainer container;
   late PostRepositoryFake repository;
@@ -66,10 +66,7 @@ void main() {
     final pending = controller.setFollow(designer, follow: true);
     // BEFORE the repository answers: the local graph already says
     // following.
-    expect(
-      container.read(followGraphControllerProvider)[designer],
-      isTrue,
-    );
+    expect(container.read(followGraphControllerProvider)[designer], isTrue);
     await pending;
   });
 
@@ -78,7 +75,7 @@ void main() {
         .read(followGraphControllerProvider.notifier)
         .setFollow(designer, follow: true);
 
-    // D02: the mounted Home branch re-derives — tunde's posts join.
+    // D02: the mounted Home branch re-derives — iyabo's posts join.
     final feed = await container.read(homeFeedViewModelProvider.future);
     expect(
       feed.posts.map((post) => post.designer.username).toSet(),
@@ -92,7 +89,7 @@ void main() {
         kind: FollowListKind.followers,
       ).future,
     );
-    expect(followers.map((user) => user.username), contains('kiki.adeyemi'));
+    expect(followers.map((user) => user.username), contains('temi.adeyemi'));
 
     // C9 public header morph + count.
     final publicProfile = await container.read(
@@ -102,7 +99,7 @@ void main() {
 
     // C9 own following count.
     final ownProfile = await container.read(profileViewModelProvider.future);
-    expect(ownProfile?.followingCount, 3); // 2 seeded + tunde
+    expect(ownProfile?.followingCount, 3); // 2 seeded + iyabo
 
     // C3 sections.
     final explore = await container.read(

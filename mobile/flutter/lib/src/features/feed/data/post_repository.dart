@@ -63,11 +63,7 @@ abstract class PostRepository {
 
   /// SOC-009 moderation report on a post (web store `fileReport('post',…)`
   /// parity) — the PostCard ⋯ overflow's report flow.
-  Future<void> reportPost(
-    String postId,
-    ReportReason reason, {
-    String? detail,
-  });
+  Future<void> reportPost(String postId, ReportReason reason, {String? detail});
 
   /// The C9 `/profile/{username}` header — counts derive from the same
   /// follow graph the feed re-derives from (the web store's P1 realism

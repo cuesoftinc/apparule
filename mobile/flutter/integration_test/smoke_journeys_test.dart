@@ -42,14 +42,14 @@ void main() {
       await $('Continue with Google').tap();
       await $('I am 18 or older').tap();
       await $('Continue').tap();
-      await $('Welcome, Kiki 👋').waitUntilVisible();
+      await $('Welcome, Temitope 👋').waitUntilVisible();
       await $('Take Your First Measurement').waitUntilVisible();
 
       // Skip for now → the home feed, telling the seeded §6 story:
-      // kiki's followed designers on the story rail and their posts in
+      // temi's followed designers on the story rail and their posts in
       // the column.
       await $('Skip for Now').tap();
-      await $('amara.designs').waitUntilVisible();
+      await $('maisonadaora').waitUntilVisible();
       await $(PostCard).waitUntilVisible();
     },
   );
@@ -67,7 +67,7 @@ void main() {
           bundle: EmptyVaultSeedBundle(),
         ),
       );
-      await $('amara.designs').waitUntilVisible();
+      await $('maisonadaora').waitUntilVisible();
 
       // ➕ → the M-11 create chooser.
       await $(find.bySemanticsLabel('Create')).tap();
@@ -125,7 +125,7 @@ void main() {
     config: journeyConfig,
     ($) async {
       await bootJourneyApp($);
-      await $('amara.designs').waitUntilVisible();
+      await $('maisonadaora').waitUntilVisible();
 
       // Explore grid → the seeded ankara post's C4 detail.
       await $(find.bySemanticsLabel('Explore')).tap();
@@ -148,9 +148,8 @@ void main() {
 
       // Step 3 — review retells the request, then submit.
       await $('Review Your Request').waitUntilVisible();
-      await $(
-        'Ankara maxi skirt with structured waistband — amara.designs',
-      ).waitUntilVisible();
+      await $('Ankara maxi skirt with structured waistband — maisonadaora')
+          .waitUntilVisible();
       await $('Submit Request').tap();
 
       // Success: the MI-10 confetti burst over "Request sent".
@@ -173,16 +172,16 @@ void main() {
     'and a payout request MOVES the balance into a processing row',
     config: journeyConfig,
     ($) async {
-      // The §6 designer perspective: amara.designs carries the ratified
+      // The §6 designer perspective: maisonadaora carries the ratified
       // C14 canvas ledger (₦82,500 available / ₦45,000 escrow).
       await bootJourneyApp(
         $,
         earningsRepository: EarningsRepositoryFake(
-          viewer: 'amara.designs',
+          viewer: 'maisonadaora',
           resolveDelay: Duration.zero,
         ),
       );
-      await $('amara.designs').waitUntilVisible();
+      await $('maisonadaora').waitUntilVisible();
 
       // Profile tab → B7 settings → the creator section's earnings row.
       await $(find.bySemanticsLabel('Profile')).tap();
@@ -211,7 +210,7 @@ void main() {
     config: journeyConfig,
     ($) async {
       await bootJourneyApp($);
-      await $('amara.designs').waitUntilVisible();
+      await $('maisonadaora').waitUntilVisible();
 
       // Profile tab → B7 settings → Account & data (the danger ladder
       // screen — log out lives here).

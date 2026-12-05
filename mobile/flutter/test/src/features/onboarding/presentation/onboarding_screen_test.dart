@@ -444,9 +444,7 @@ void main() {
 
     testWidgets(
       'iOS: 52 px md-radius button, full-width picture, 224 px copy',
-      (
-        tester,
-      ) async {
+      (tester) async {
         await pump(tester);
         final next = find.widgetWithText(Button, 'Next');
         final size = tester.getSize(next);
@@ -518,9 +516,8 @@ void main() {
             await tester.pumpApp(
               Builder(
                 builder: (context) => MediaQuery(
-                  data: MediaQuery.of(
-                    context,
-                  ).copyWith(textScaler: TextScaler.linear(scale)),
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: TextScaler.linear(scale)),
                   child: OnboardingScreen(platform: platform),
                 ),
               ),

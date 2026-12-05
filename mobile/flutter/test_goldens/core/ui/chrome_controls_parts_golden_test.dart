@@ -45,7 +45,7 @@ Widget _headerOf(AppHeaderStyle style) => AppHeader(
       : null,
   center: style == AppHeaderStyle.chat || style == AppHeaderStyle.chatGroup
       ? ChatHeaderIdentity(
-          name: 'Nneka Obi',
+          name: 'Obiageli Nnamdi',
           status: style == AppHeaderStyle.chat ? 'Active now' : '4 members',
           image: null,
           group: style == AppHeaderStyle.chatGroup,
@@ -204,8 +204,8 @@ void main() {
       ),
       'recipients': () => ChipRow.recipient(
         people: const <(String, ImageProvider<Object>?)>[
-          ('Femi', null),
-          ('Chidi', null),
+          ('Lerato Dlamini', null),
+          ('Chinedu', null),
         ],
         onRemove: (_) {},
       ),

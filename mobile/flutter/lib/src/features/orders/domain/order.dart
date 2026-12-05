@@ -165,10 +165,8 @@ abstract class OrderEvent with _$OrderEvent {
 /// The dispute record while an order is `disputed`.
 @freezed
 abstract class OrderDispute with _$OrderDispute {
-  const factory OrderDispute({
-    required DisputeReason reason,
-    String? detail,
-  }) = _OrderDispute;
+  const factory OrderDispute({required DisputeReason reason, String? detail}) =
+      _OrderDispute;
 }
 
 /// Escrow state (order-lifecycle.md §3; web `Payment.state` parity).

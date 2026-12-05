@@ -14,11 +14,11 @@ class NotificationRepositoryFake
     with FailNextSeam
     implements NotificationRepository {
   /// [audienceIds] scopes the seed to a viewer — defaults to the §6 test
-  /// user; tests pass `{'des-tunde'}` to walk the designer-side rows.
+  /// user; tests pass `{'des-iyabo'}` to walk the designer-side rows.
   NotificationRepositoryFake({
     AssetBundle? bundle,
     DateTime Function()? now,
-    this.audienceIds = const <String>{'acc-kiki'},
+    this.audienceIds = const <String>{'acc-temi'},
   }) : _bundle = bundle ?? PlatformAssetBundle(),
        _now = now ?? DateTime.now;
 

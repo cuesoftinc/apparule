@@ -43,9 +43,9 @@ void main() {
     final repository = await bootToEdit(tester);
 
     expect(find.byType(EditProfileScreen), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Kiki Adeyemi'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Temitope Adeyemi'), findsOneWidget);
     // Bio is designer-only (web parity: no account-level bio edit) —
-    // kiki is the seeded non-designer.
+    // temi is the seeded non-designer.
     expect(find.text('Bio'), findsNothing);
     expect(find.widgetWithText(TextField, 'Lagos'), findsNWidgets(2));
     expect(
@@ -54,14 +54,14 @@ void main() {
     );
 
     await tester.enterText(
-      find.widgetWithText(TextField, 'Kiki Adeyemi'),
-      'Kiki A.',
+      find.widgetWithText(TextField, 'Temitope Adeyemi'),
+      'Temitope A.',
     );
     await tester.tap(find.text('Save Changes'));
     await tester.pumpAndSettle();
 
     final me = await repository.me();
-    expect(me!.displayName, 'Kiki A.');
+    expect(me!.displayName, 'Temitope A.');
     expect(me.location?.city, 'Lagos');
     // The hidden bio saves back unchanged.
     expect(me.bio, 'aso-ebi sets & bridal');
@@ -72,7 +72,7 @@ void main() {
   ) async {
     final repository = await bootToEdit(
       tester,
-      earningsRepository: EarningsRepositoryFake(viewer: 'amara.designs'),
+      earningsRepository: EarningsRepositoryFake(viewer: 'maisonadaora'),
     );
 
     expect(find.text('Bio'), findsOneWidget);

@@ -49,8 +49,8 @@ Map<String, Object?> _post({bool liked = false, bool saved = false}) => {
   'id': 'post-1',
   'designer': {
     'id': 'des-1',
-    'username': 'amara.designs',
-    'display_name': 'Amara Designs',
+    'username': 'maisonadaora',
+    'display_name': 'Maison Adaora',
     'avatar_url': null,
     'verified': true,
   },
@@ -77,10 +77,7 @@ void main() {
     adapter = _Adapter(reply);
     final dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'))
       ..httpClientAdapter = adapter;
-    repository = PostRepositoryApi(
-      dio: dio,
-      fallback: PostRepositoryFake(),
-    );
+    repository = PostRepositoryApi(dio: dio, fallback: PostRepositoryFake());
   }
 
   test('homeFeed reads GET /feed and maps the post JSON', () async {
@@ -122,8 +119,8 @@ void main() {
         return _json(200, {
           'items': [
             {
-              'username': 'amara.designs',
-              'display_name': 'Amara Designs',
+              'username': 'maisonadaora',
+              'display_name': 'Maison Adaora',
               'avatar_url': null,
               'verified': true,
               'is_designer': true,
@@ -157,12 +154,7 @@ void main() {
   });
 
   test('an empty query skips the designer search', () async {
-    arrange(
-      (_, _) => _json(200, {
-        'items': <Object?>[],
-        'next_cursor': null,
-      }),
-    );
+    arrange((_, _) => _json(200, {'items': <Object?>[], 'next_cursor': null}));
 
     final results = await repository.explore();
 
@@ -216,14 +208,14 @@ void main() {
   test('setFollow POSTs and DELETEs /follows/{designer}', () async {
     arrange((_, _) => _empty());
 
-    await repository.setFollow('amara.designs', follow: true);
-    await repository.setFollow('amara.designs', follow: false);
+    await repository.setFollow('maisonadaora', follow: true);
+    await repository.setFollow('maisonadaora', follow: false);
 
     expect(
       adapter.requests.map((r) => '${r.options.method} ${r.options.path}'),
       <String>[
-        'POST /api/v1/follows/amara.designs',
-        'DELETE /api/v1/follows/amara.designs',
+        'POST /api/v1/follows/maisonadaora',
+        'DELETE /api/v1/follows/maisonadaora',
       ],
     );
   });
@@ -232,7 +224,7 @@ void main() {
     Map<String, Object?> comment(String id, {bool hidden = false}) => {
       'id': id,
       'post_id': 'post-1',
-      'author': {'id': 'u1', 'username': 'kiki', 'avatar_url': null},
+      'author': {'id': 'u1', 'username': 'temi', 'avatar_url': null},
       'body': 'Lovely',
       'like_count': 1,
       'liked': false,
@@ -283,11 +275,11 @@ void main() {
     );
 
     await repository.savedPosts();
-    await repository.postsBy('amara.designs');
+    await repository.postsBy('maisonadaora');
 
     expect(adapter.requests.map((r) => r.options.path), <String>[
       '/api/v1/me/saved',
-      '/api/v1/profiles/amara.designs/posts',
+      '/api/v1/profiles/maisonadaora/posts',
     ]);
   });
 

@@ -67,13 +67,10 @@ Stream<AuthSession?> authSession(Ref ref) {
   final repository = ref.watch(authRepositoryProvider);
   final controller = StreamController<AuthSession?>();
   var sawChange = false;
-  final subscription = repository.sessionChanges().listen(
-    (session) {
-      sawChange = true;
-      controller.add(session);
-    },
-    onError: controller.addError,
-  );
+  final subscription = repository.sessionChanges().listen((session) {
+    sawChange = true;
+    controller.add(session);
+  }, onError: controller.addError);
   Future<void> restore() async {
     try {
       final session = await repository.restoreSession();

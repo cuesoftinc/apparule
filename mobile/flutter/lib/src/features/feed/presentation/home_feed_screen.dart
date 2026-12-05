@@ -625,9 +625,9 @@ class _FeedPlateState extends ConsumerState<_FeedPlate> {
             label: l10n.feedViewProfile(post.designer.username),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => PublicProfileRoute(
-                username: post.designer.username,
-              ).push<void>(context),
+              onTap: () =>
+                  PublicProfileRoute(username: post.designer.username)
+                      .push<void>(context),
             ),
           ),
         ),
