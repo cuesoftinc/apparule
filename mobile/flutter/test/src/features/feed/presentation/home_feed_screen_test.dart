@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/caught_up_divider.dart';
 import 'package:apparule/src/core/ui/double_tap_like.dart';
@@ -85,7 +87,7 @@ void main() {
     final plate = firstPlate(tester);
     expect(plate.designer, 'Maison Adaora');
     expect(plate.city, 'Lagos');
-    expect(plate.price, '₦38,000');
+    expect(plate.price, '₦420,000');
     expect(plate.madeLabel, 'Made to Measure');
     expect(find.text('18'), findsOneWidget);
   });
@@ -99,7 +101,11 @@ void main() {
   });
 
   testWidgets('Runways narrows to the runway looks', (tester) async {
-    await bootToFeed(tester, following: false);
+    await bootToFeed(
+      tester,
+      postRepository: PostRepositoryFake(bundle: _RunwayAssetBundle()),
+      following: false,
+    );
 
     await tester.tap(find.bySemanticsLabel('Runways').first);
     await tester.pumpAndSettle();
@@ -177,11 +183,21 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Like').first);
     await tester.pumpAndSettle();
 
+    // The full-bleed feed is pushed over the app: close it, then open C9.
+    Navigator.of(
+      tester.element(find.byType(HomeFeedScreen)),
+      rootNavigator: true,
+    ).pop();
+    await tester.pumpAndSettle();
     routerOf(tester).go(const ProfileRoute().location);
     await tester.pumpAndSettle();
 
     expect(
-      find.bySemanticsLabel('Couple wearing matching African print outfits'),
+      find.bySemanticsLabel(
+        'Matching champagne lace bridesmaid gowns in four different cuts, '
+        'one-shoulder, sweetheart, high neck and off-the-shoulder, a hotel '
+        'suite with morning light on a white bed, getting-ready atmosphere',
+      ),
       findsOneWidget,
     );
   });
@@ -333,7 +349,12 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Messages').first);
     await tester.pumpAndSettle();
 
-    expect(find.byType(MessagesScreen), findsOneWidget);
+    // The full-bleed feed is pushed over the app, so Messages sits beneath it.
+    expect(
+      routerOf(tester).routerDelegate.currentConfiguration.uri.path,
+      const MessagesRoute().location,
+    );
+    expect(find.byType(MessagesScreen, skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('an empty follow graph renders the feed empty state', (
@@ -388,6 +409,31 @@ void main() {
 }
 
 /// Simulates a prod bundle: every seed lookup is a missing asset.
+/// The seed with one look tagged `runway`, so the Runways tab has one to
+/// narrow to (the C47 seed carries no runway-tagged look).
+class _RunwayAssetBundle extends PlatformAssetBundle {
+  static const String _postsAsset = 'assets/seed/dev/posts.json';
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async {
+    final raw = await super.loadString(key, cache: cache);
+    if (key != _postsAsset) {
+      return raw;
+    }
+    final seed = jsonDecode(raw) as Map<String, dynamic>;
+    for (final post in seed['posts'] as List<dynamic>) {
+      final map = post as Map<String, dynamic>;
+      if (map['id'] == 'post-ytc-night-set') {
+        map['style_tags'] = <Object?>[
+          ...map['style_tags'] as List<dynamic>,
+          'runway',
+        ];
+      }
+    }
+    return jsonEncode(seed);
+  }
+}
+
 class _EmptyAssetBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) async {
