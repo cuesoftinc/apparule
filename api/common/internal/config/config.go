@@ -38,6 +38,9 @@ type Config struct {
 	// UploadsURL is the public URL of POST /api/v1/uploads, returned with
 	// every ticket so clients needn't know the routing (§7.1).
 	UploadsURL string
+	// RealtimeURL is the public wss URL of api/realtime, returned with every
+	// ws_ticket; empty means no sockets and the app polls (api.md §2.5).
+	RealtimeURL string
 
 	Paystack Paystack
 
@@ -241,6 +244,7 @@ func Load() (*Config, error) {
 		CORSOrigins: split(or(os.Getenv("CORS_ORIGINS"), "http://localhost:3000")),
 		DatabaseURL: need("DATABASE_URL"),
 		UploadsURL:  or(os.Getenv("UPLOADS_URL"), "/api/v1/uploads"),
+		RealtimeURL: strings.TrimSpace(os.Getenv("REALTIME_URL")),
 
 		SchedulerAudience:     strings.TrimRight(strings.TrimSpace(os.Getenv("SCHEDULER_AUDIENCE")), "/"),
 		SchedulerInvokerEmail: strings.TrimSpace(os.Getenv("SCHEDULER_INVOKER_EMAIL")),

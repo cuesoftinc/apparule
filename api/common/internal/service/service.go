@@ -71,6 +71,8 @@ type Services struct {
 	// sign-in is off.
 	Apple AppleRevoker
 	Now   func() time.Time
+	// Pings sends the realtime pointer after a message; nil where there is no Redis.
+	Pings Pinger
 	// PaystackHTTPClient and PaystackBaseURL allow deterministic provider
 	// tests; production uses the bounded default client and official API URL.
 	PaystackHTTPClient *http.Client

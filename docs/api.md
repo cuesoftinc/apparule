@@ -167,7 +167,7 @@ New error codes of the social set (each is added to the catalog in the flow doc 
 
 Likes, saves, comments, shares, requests ("Request this look") and reports are the existing post endpoints.
 
-### 2.8 Messages **[Contracted 2026-12-05]**
+### 2.8 Messages **[Built 2026-12-05]**
 
 | Method & path | Purpose |
 | --- | --- |
@@ -185,6 +185,19 @@ Likes, saves, comments, shares, requests ("Request this look") and reports are t
 | `POST /conversations/{id}/members` · `DELETE /conversations/{id}/members/{account}` | group: the owner adds (`409 messaging_unavailable` per rule) or removes; any member may remove themself (leave) |
 | `POST /conversations/{id}/attachments/tickets` | `{count: 1}` → a ticket for one image through the `attachment` gate kind; the message then carries `media_id` |
 | `GET /blocks?cursor` | the caller's blocked accounts (new; `POST/DELETE /blocks/{account}` exist); owned by the safety and feed glue domain |
+
+Dated defaults of the build (5 Dec 2026), each changed by saying so:
+
+- Someone counts as known to the recipient when the recipient follows them or they share an order (either role, any status); a first message from anyone else is a request. A group add follows the same test: a follower joins at once, anyone else sees the group in Requests (accept joins, decline mutes the adder for 30 days), and a minor takes no group from someone they do not follow.
+- A request holds one message from its sender until accepted (`request_pending`); declining hides it and mutes the sender 30 days, and the sender's next try still answers `request_pending`. After the 30 days one more message re-asks. A reply by the recipient accepts; so does sending after hiding.
+- Requests folder: an image has no `image_url` and a link in text reads `[link removed]` until accepted; the sender sees their own message unchanged.
+- A direct conversation with an account the caller blocked is gone for the caller (`404`) and locked for the blocked side (`locked: true`, every send `409 messaging_unavailable`). An unknown, suspended or deleted account answers `messaging_unavailable` too.
+- A restricted sender (`restrict_messaging`) can start no conversation and write only where every other active member follows them.
+- Message limits are counted in Postgres: 30 a minute, 20 new conversations a day, 10 an hour to accounts that do not follow the sender, the same text to more than 10 such accounts an hour. Flagging at 25 for staff review is not built.
+- Group lines (`system`, no sender): created, added, removed, left, renamed. A member sees messages from when they joined to when they left. When the owner leaves the longest-standing member becomes owner.
+- The Inbox lists a direct conversation once it has a message; an order row carries unread as its unread order notifications; `GET /inbox/unread` counts rows with something unread. Pings are published to Redis `rt:acct:<account>`, `{"t":"inbox.updated","conversation_id","message_id"}` only.
+- `POST /realtime/ticket` answers `503 realtime_unavailable` while `REALTIME_URL` is unset; the ticket is `ws1.<claims>.<signature>` signed with the upload key and recorded in `ws_ticket`. `api/realtime` is not built.
+- A story reply is `SendDirect` in `api/common` (kinds `story_reply`, optional `reaction`); `POST /stories/{id}/reply` calls it.
 
 ### 2.9 Live and events **[Contracted 2026-12-05]**
 

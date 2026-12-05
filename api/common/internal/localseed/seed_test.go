@@ -21,6 +21,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
@@ -319,7 +320,15 @@ func TestRunIsIdempotent(t *testing.T) {
 	if c.Notifications == 0 || c.Messages == 0 {
 		t.Fatalf("first run wrote no notifications or order messages: %+v", c)
 	}
-	c.Notifications, c.Messages = 0, 0
+	lines := 0
+	for _, sc := range seedChats {
+		lines += len(sc.Lines)
+	}
+	if c.Conversations != walkers*len(seedChats) || c.ChatMessages != walkers*lines || c.ChatPeople != len(chatCast) {
+		t.Fatalf("first run wrote %d conversations, %d chat messages and %d friends; want %d, %d and %d", c.Conversations, c.ChatMessages, c.ChatPeople,
+			walkers*len(seedChats), walkers*lines, len(chatCast))
+	}
+	c.Notifications, c.Messages, c.Conversations, c.ChatMessages, c.ChatPeople = 0, 0, 0, 0, 0
 	if c != exp {
 		t.Fatalf("first run created %+v, want %+v", c, exp)
 	}
@@ -411,6 +420,7 @@ func TestRunIsIdempotent(t *testing.T) {
 	if n := count(t, db, `SELECT count(*) FROM notification WHERE account_id = $1`, phone); n == 0 {
 		t.Fatal("phone account has no notifications")
 	}
+	checkInbox(t, db, store, phone)
 	followed := map[string]bool{}
 	for _, d := range walkerFollows {
 		followed[d] = true
@@ -739,5 +749,106 @@ func TestQuoteNotesWriteSharedSymbolsApart(t *testing.T) {
 	}
 	if got := quoteText("Ada", "9", 8_500, "USD", false); got != "Ada quoted your request #9 — $85" {
 		t.Errorf("plain USD note: %q", got)
+	}
+}
+
+// checkInbox reads the phone account's Inbox through the service, as the app
+// does, and checks the sample world is one consistent set of threads.
+func checkInbox(t *testing.T, db *repository.DB, store storage.Store, phone string) {
+	t.Helper()
+	ctx := context.Background()
+	s := &service.Services{DB: db, Store: store, Now: time.Now}
+	var p *repository.Principal
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) (err error) { p, err = repository.LoadPrincipal(ctx, tx, phone); return err }); err != nil {
+		t.Fatal(err)
+	}
+	primary, err := s.Inbox(ctx, p, "primary", "", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var chats, orders int
+	titles := map[string]bool{}
+	for _, row := range primary.Items {
+		if titles[row.Kind+row.Title] && row.Kind != "order" {
+			t.Errorf("two rows for %s %q", row.Kind, row.Title)
+		}
+		titles[row.Kind+row.Title] = true
+		switch row.Kind {
+		case "order":
+			orders++
+			if row.Order == nil || row.Order.OrderNumber == "" || row.Order.StatusLabel == "" {
+				t.Errorf("an order row without its card: %+v", row)
+			}
+		default:
+			chats++
+			if row.Order != nil {
+				t.Errorf("an order card on a %s conversation", row.Kind)
+			}
+		}
+	}
+	if chats != 4 || orders != len(walkerOrderStatuses) {
+		t.Fatalf("Primary holds %d conversations and %d order threads, want 4 and %d", chats, orders, len(walkerOrderStatuses))
+	}
+	for _, want := range []string{"directNneka Obi", "directTunde Bello", "groupAtelier Fans", "groupLagos Fashion Week Crew"} {
+		if !titles[want] {
+			t.Errorf("Primary has no %s: %v", want, titles)
+		}
+	}
+	requests, err := s.Inbox(ctx, p, "requests", "", 100)
+	if err != nil || len(requests.Items) != 2 {
+		t.Fatalf("requests: %v %+v", err, requests)
+	}
+	for _, row := range requests.Items {
+		if row.Kind != "direct" || row.LastMessage == nil || row.Unread != 1 {
+			t.Errorf("a request row: %+v", row)
+		}
+	}
+	unread, err := s.InboxUnread(ctx, p)
+	if err != nil || unread.Requests != 2 || unread.Primary < 2 {
+		t.Fatalf("unread: %v %+v", err, unread)
+	}
+	for _, row := range primary.Items {
+		if row.Kind == "order" {
+			continue
+		}
+		msgs, err := s.ListMessages(ctx, p, row.ID, "", "", 100)
+		if err != nil || len(msgs.Items) == 0 {
+			t.Fatalf("messages of %s: %v", row.Title, err)
+		}
+		members, err := s.Conversation(ctx, p, row.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		in := map[string]bool{}
+		for _, m := range members.Members {
+			in[m.Account.ID] = true
+		}
+		// Newest first: each message is no newer than the one before it, and from a member.
+		for i, m := range msgs.Items {
+			if i > 0 && m.CreatedAt.After(msgs.Items[i-1].CreatedAt) {
+				t.Errorf("%s is not chronological", row.Title)
+			}
+			if (m.Kind == "system") != (m.Sender == nil) || (m.Sender != nil && !in[m.Sender.ID]) {
+				t.Errorf("%s: message %q from a non-member or a system line with a sender", row.Title, deref(m.Body))
+			}
+			if m.Kind == "shared_post" && (m.SharedRef == nil || m.SharedRef.Available == nil || !*m.SharedRef.Available) {
+				t.Errorf("%s: a shared look that is not available", row.Title)
+			}
+		}
+		if row.Title == "Nneka Obi" && row.Unread != 2 {
+			t.Errorf("Nneka Obi has %d unread, want 2", row.Unread)
+		}
+		if row.Title == "Tunde Bello" && (msgs.Items[len(msgs.Items)-1].Kind != "shared_post" || row.Unread != 0) {
+			t.Errorf("Tunde Bello opens with a shared look and is read: %+v", row)
+		}
+	}
+	// Text is unique to a thread: no line repeats across one account's chats.
+	var dup int
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*) FROM (SELECT m.body FROM message m
+			JOIN conversation_member cm ON cm.conversation_id = m.conversation_id AND cm.account_id = $1
+			WHERE m.kind = 'text' GROUP BY m.body HAVING count(DISTINCT m.conversation_id) > 1) d`, phone).Scan(&dup)
+	}); err != nil || dup != 0 {
+		t.Errorf("a line repeats across chats: %d %v", dup, err)
 	}
 }
