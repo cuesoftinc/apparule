@@ -75,7 +75,15 @@ class AppScreen extends StatelessWidget {
               trailing: headerAction,
               platform: platform,
             ),
-            Expanded(child: body),
+            Expanded(
+              child: bottomBar == null && actions.isEmpty
+                  ? body
+                  : MediaQuery.removePadding(
+                      context: context,
+                      removeBottom: true,
+                      child: body,
+                    ),
+            ),
             if (bottomBar != null)
               bottomBar!
             else if (actions.isNotEmpty)

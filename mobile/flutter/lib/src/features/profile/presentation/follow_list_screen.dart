@@ -8,6 +8,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tabs.dart';
 import 'package:apparule/src/core/ui/user_row.dart';
@@ -113,14 +114,14 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                 message: l10n.screenLoadFailed,
                 retryLabel: l10n.screenRetry,
                 onRetry: () => ref.invalidate(
-                  followListProvider(
-                    username: widget.username,
-                    kind: _kind,
-                  ),
+                  followListProvider(username: widget.username, kind: _kind),
                 ),
               ),
               _ => ListView(
-                padding: const EdgeInsets.all(AppSpaceTokens.s16),
+                padding: appScrollPadding(
+                  context,
+                  const EdgeInsets.all(AppSpaceTokens.s16),
+                ),
                 children: const <Widget>[
                   _RowSkeleton(),
                   _RowSkeleton(),
@@ -165,7 +166,10 @@ class _FollowList extends ConsumerWidget {
     // graph lands behind it.
     final overlay = ref.watch(followGraphControllerProvider);
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+      ),
       itemCount: rows.length,
       itemBuilder: (context, index) {
         final row = rows[index];

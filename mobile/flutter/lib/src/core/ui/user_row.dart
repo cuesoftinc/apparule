@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/trailing_cap.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `UserRow` set's `trailing` axis — Follow (gradient) /
@@ -117,17 +118,19 @@ class UserRow extends StatelessWidget {
           const SizedBox(width: AppSpaceTokens.s12),
           // MI-7: the state swap cross-morphs 150ms (D55), labels off
           // the l10n catalog like every consumer surface (D69).
-          MorphSwap(
-            child: Button(
-              key: ValueKey<UserRowTrailing>(trailing),
-              label: trailing == UserRowTrailing.follow
-                  ? context.l10n.exploreFollow
-                  : context.l10n.exploreFollowing,
-              kind: trailing == UserRowTrailing.follow
-                  ? ButtonKind.primary
-                  : ButtonKind.secondary,
-              size: ButtonSize.sm,
-              onPressed: _trailingHandler,
+          AppTrailingCap(
+            child: MorphSwap(
+              child: Button(
+                key: ValueKey<UserRowTrailing>(trailing),
+                label: trailing == UserRowTrailing.follow
+                    ? context.l10n.exploreFollow
+                    : context.l10n.exploreFollowing,
+                kind: trailing == UserRowTrailing.follow
+                    ? ButtonKind.primary
+                    : ButtonKind.secondary,
+                size: ButtonSize.sm,
+                onPressed: _trailingHandler,
+              ),
             ),
           ),
         ],

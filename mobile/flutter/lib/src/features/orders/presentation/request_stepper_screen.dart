@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/confetti_burst.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/step_slide.dart';
@@ -328,10 +329,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
             // primitive, keyed by step so the switcher sees the swap.
             child: StepSlide(
               reverse: _steppedBack,
-              child: KeyedSubtree(
-                key: ValueKey<int>(_step),
-                child: body,
-              ),
+              child: KeyedSubtree(key: ValueKey<int>(_step), child: body),
             ),
           ),
         ],
@@ -349,11 +347,14 @@ class _StepperSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s12,
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s24,
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s12,
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s24,
+        ),
       ),
       children: const <Widget>[
         AppBone(height: 20, width: 220),
@@ -416,7 +417,7 @@ class _SnapshotStep extends ConsumerWidget {
     if (sessions.isEmpty) {
       return Center(
         child: SingleChildScrollView(
-          padding: _stepPadding,
+          padding: appScrollPadding(context, _stepPadding),
           child: EmptyState(
             kind: EmptyStateKind.vault,
             line: l10n.requestEmptyVaultLine,
@@ -448,7 +449,7 @@ class _SnapshotStep extends ConsumerWidget {
     }
 
     return ListView(
-      padding: _stepPadding,
+      padding: appScrollPadding(context, _stepPadding),
       children: <Widget>[
         Text(
           l10n.requestStep1Heading,
@@ -545,7 +546,7 @@ class _DetailsStep extends StatelessWidget {
     final l10n = context.l10n;
 
     return ListView(
-      padding: _stepPadding,
+      padding: appScrollPadding(context, _stepPadding),
       children: <Widget>[
         AppTextField(
           label: l10n.requestNotesLabel,
@@ -564,10 +565,7 @@ class _DetailsStep extends StatelessWidget {
         ),
         if (budgetBelowBase) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s8),
-          AppBanner(
-            message: l10n.requestBudgetWarning,
-            tone: BannerTone.warn,
-          ),
+          AppBanner(message: l10n.requestBudgetWarning, tone: BannerTone.warn),
         ],
         const SizedBox(height: AppSpaceTokens.s16),
         AppSelectField(
@@ -695,7 +693,7 @@ class _ReviewStepState extends State<_ReviewStep> {
     const tnum = <FontFeature>[FontFeature.tabularFigures()];
 
     return ListView(
-      padding: _stepPadding,
+      padding: appScrollPadding(context, _stepPadding),
       children: <Widget>[
         Text(
           l10n.requestStep3Heading,
@@ -862,9 +860,7 @@ class _ReviewStepState extends State<_ReviewStep> {
               ),
               Text(
                 l10n.requestBudgetExplainer,
-                style: typography.caption.copyWith(
-                  color: colors.textSecondary,
-                ),
+                style: typography.caption.copyWith(color: colors.textSecondary),
               ),
             ],
           ),

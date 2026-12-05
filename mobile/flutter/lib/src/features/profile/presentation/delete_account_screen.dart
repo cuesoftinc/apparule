@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/info_row.dart';
 import 'package:apparule/src/core/ui/list_group.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/features/profile/presentation/delete_confirm_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -43,11 +44,14 @@ class DeleteAccountScreen extends StatelessWidget {
       backLabel: l10n.settingsBack,
       onBack: () => Navigator.of(context).pop(false),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s12,
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s12,
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s12,
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s12,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

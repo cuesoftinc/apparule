@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -89,9 +90,12 @@ class _NotificationsSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView.builder(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpaceTokens.s16,
-        vertical: AppSpaceTokens.s12,
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s16,
+          vertical: AppSpaceTokens.s12,
+        ),
       ),
       itemCount: 6,
       itemBuilder: (context, index) => const Padding(
@@ -129,7 +133,10 @@ class _NotificationsBody extends ConsumerWidget {
     if (notifications.isEmpty) {
       return Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpaceTokens.s16),
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.all(AppSpaceTokens.s16),
+          ),
           child: EmptyState(
             kind: EmptyStateKind.notifications,
             onCta: () {
@@ -156,7 +163,10 @@ class _NotificationsBody extends ConsumerWidget {
       rows.add(_NotificationRow(notification: notification, now: now));
     }
     rows.add(const CaughtUpDivider());
-    return ListView(children: rows);
+    return ListView(
+      padding: appScrollPadding(context, EdgeInsets.zero),
+      children: rows,
+    );
   }
 }
 

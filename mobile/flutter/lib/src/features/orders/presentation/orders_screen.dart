@@ -6,8 +6,10 @@ import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
+import 'package:apparule/src/core/ui/trailing_cap.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
@@ -79,11 +81,14 @@ class _OrdersSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView.separated(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s12,
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s24,
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s12,
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s24,
+        ),
       ),
       itemCount: 4,
       separatorBuilder: (context, index) =>
@@ -167,7 +172,10 @@ class _OrdersBody extends ConsumerWidget {
           child: visible.isEmpty
               ? Center(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(AppSpaceTokens.s20),
+                    padding: appScrollPadding(
+                      context,
+                      const EdgeInsets.all(AppSpaceTokens.s20),
+                    ),
                     child: EmptyState(
                       kind: EmptyStateKind.orders,
                       onCta: () => const ExploreRoute().go(context),
@@ -177,11 +185,14 @@ class _OrdersBody extends ConsumerWidget {
               : RefreshIndicator(
                   onRefresh: ref.read(ordersViewModelProvider.notifier).refresh,
                   child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpaceTokens.s20,
-                      AppSpaceTokens.s12,
-                      AppSpaceTokens.s20,
-                      AppSpaceTokens.s24,
+                    padding: appScrollPadding(
+                      context,
+                      const EdgeInsets.fromLTRB(
+                        AppSpaceTokens.s20,
+                        AppSpaceTokens.s12,
+                        AppSpaceTokens.s20,
+                        AppSpaceTokens.s24,
+                      ),
                     ),
                     itemCount: visible.length,
                     separatorBuilder: (context, index) =>
@@ -297,7 +308,9 @@ class _OrderCard extends StatelessWidget {
                   ],
                 ),
               ),
-              StatusPill(status: statusPillOf(order.status)),
+              AppTrailingCap(
+                child: StatusPill(status: statusPillOf(order.status)),
+              ),
             ],
           ),
           if (action != null)

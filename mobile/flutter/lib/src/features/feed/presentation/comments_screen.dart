@@ -466,17 +466,21 @@ class _CommentRowState extends ConsumerState<_CommentRow> {
                 const SizedBox(height: 4),
                 Row(
                   children: <Widget>[
-                    Text(
-                      <String>[
-                        formatAgo(
-                          comment.createdAt,
-                          now: ref.watch(clockProvider)(),
+                    Flexible(
+                      child: Text(
+                        <String>[
+                          formatAgo(
+                            comment.createdAt,
+                            now: ref.watch(clockProvider)(),
+                          ),
+                          if (comment.likeCount > 0)
+                            l10n.commentsLikeCount(comment.likeCount),
+                        ].join('   '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: typography.caption.copyWith(
+                          color: colors.textSecondary,
                         ),
-                        if (comment.likeCount > 0)
-                          l10n.commentsLikeCount(comment.likeCount),
-                      ].join('   '),
-                      style: typography.caption.copyWith(
-                        color: colors.textSecondary,
                       ),
                     ),
                     const SizedBox(width: 12),

@@ -2,6 +2,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,11 +43,14 @@ class _DeleteConfirmScreenState extends State<DeleteConfirmScreen> {
       backLabel: l10n.settingsBack,
       onBack: () => Navigator.of(context).pop(),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s12,
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s12,
+          ),
         ),
         child: AppTextField(
           label: l10n.deleteConfirmFieldLabel,

@@ -10,9 +10,11 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/payment_box.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
+import 'package:apparule/src/core/ui/trailing_cap.dart';
 import 'package:apparule/src/core/ui/typing_bubble.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -74,11 +76,14 @@ class _OrderDetailSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s12,
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s24,
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s12,
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s24,
+        ),
       ),
       children: const <Widget>[
         AppBone(height: 80),
@@ -166,11 +171,14 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
       children: <Widget>[
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s12,
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s24,
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s20,
+                AppSpaceTokens.s12,
+                AppSpaceTokens.s20,
+                AppSpaceTokens.s24,
+              ),
             ),
             children: <Widget>[
               _SummaryCard(order: order),
@@ -222,9 +230,8 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                 _MessageBubble(
                   entry: entry,
                   onRetry: entry.sendState == ThreadSendState.failed
-                      ? () => unawaited(
-                          _viewModel.retryMessage(entry.message.id),
-                        )
+                      ? () =>
+                            unawaited(_viewModel.retryMessage(entry.message.id))
                       : null,
                 ),
               // MI-17 (D13): the counterparty "responding…" pulse while
@@ -403,7 +410,7 @@ class _SummaryCard extends StatelessWidget {
               ],
             ),
           ),
-          StatusPill(status: statusPillOf(order.status)),
+          AppTrailingCap(child: StatusPill(status: statusPillOf(order.status))),
         ],
       ),
     );
@@ -596,11 +603,7 @@ class _SnapshotCard extends StatelessWidget {
           Row(
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
-              Icon(
-                LucideIcons.ruler,
-                size: 18,
-                color: colors.textSecondary,
-              ),
+              Icon(LucideIcons.ruler, size: 18, color: colors.textSecondary),
               Expanded(
                 child: Text(
                   l10n.orderSnapshotHeading,
@@ -732,10 +735,7 @@ class _Actions extends StatelessWidget {
   Future<void> _ship(BuildContext context) async {
     final result = await showShipSheet(context);
     if (result != null && context.mounted) {
-      await runAction(
-        context,
-        () => viewModel.ship(tracking: result.tracking),
-      );
+      await runAction(context, () => viewModel.ship(tracking: result.tracking));
     }
   }
 

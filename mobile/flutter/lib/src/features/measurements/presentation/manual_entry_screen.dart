@@ -4,6 +4,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
@@ -60,6 +61,7 @@ class ManualEntryScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: colors.bgGround,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: <Widget>[
             AppHeader(
@@ -79,7 +81,10 @@ class ManualEntryScreen extends ConsumerWidget {
                   // persists to the profile, then the rows swap in place.
                   // Also covers the brief profile read.
                   ? ListView(
-                      padding: const EdgeInsets.all(AppSpaceTokens.s20),
+                      padding: appScrollPadding(
+                        context,
+                        const EdgeInsets.all(AppSpaceTokens.s20),
+                      ),
                       children: <Widget>[
                         Text(
                           l10n.manualTemplateBody,
@@ -93,9 +98,8 @@ class ManualEntryScreen extends ConsumerWidget {
                           kind: ButtonKind.secondary,
                           expand: true,
                           loading: state.saving,
-                          onPressed: () => viewModel.pickTemplate(
-                            MeasurementTemplate.women,
-                          ),
+                          onPressed: () =>
+                              viewModel.pickTemplate(MeasurementTemplate.women),
                         ),
                         const SizedBox(height: AppSpaceTokens.s12),
                         Button(
@@ -109,7 +113,10 @@ class ManualEntryScreen extends ConsumerWidget {
                       ],
                     )
                   : ListView(
-                      padding: const EdgeInsets.all(AppSpaceTokens.s20),
+                      padding: appScrollPadding(
+                        context,
+                        const EdgeInsets.all(AppSpaceTokens.s20),
+                      ),
                       children: <Widget>[
                         Text(
                           l10n.manualEntryBody,
