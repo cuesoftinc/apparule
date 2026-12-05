@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -38,8 +39,9 @@ Future<void> showReelCommentsSheet(
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
+  useRootNavigator: true,
   backgroundColor: Colors.transparent,
-  barrierColor: const Color(0x80000000),
+  barrierColor: kModalDim,
   builder: (_) => Theme(
     data: AppTheme.dark(),
     child: ReelCommentsSheet(reelId: reelId, now: now),

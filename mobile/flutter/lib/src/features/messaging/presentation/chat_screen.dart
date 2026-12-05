@@ -323,6 +323,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               todayLabel: l10n.chatToday,
               yesterdayLabel: l10n.chatYesterday,
               showComposer: false,
+              showDates: false,
             ),
           ),
           RequestBanner(
@@ -349,6 +350,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         context,
       ).showSnackBar(SnackBar(content: Text(l10n.chatPhotosLater))),
       onRetry: (id) => unawaited(_retry(id)),
+      deliveryLabels: <ui.MessageDelivery, String>{
+        ui.MessageDelivery.sending: l10n.chatSending,
+        ui.MessageDelivery.sent: l10n.chatDelivered,
+        ui.MessageDelivery.failed: l10n.chatNotSent,
+        ui.MessageDelivery.read: l10n.chatDelivered,
+      },
       onLongPress: (id) => unawaited(_longPress(context, thread, all, id)),
       composerState: composerState,
       composerHint: l10n.chatComposerHint,
@@ -429,11 +436,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       return;
     }
     final l10n = context.l10n;
+    final index = all.indexWhere((m) => m.id == id);
     final result = await showMessageActionsOverlay(
       context,
       message: _item(context, thread, message),
       mine: message.mine,
       canCopy: message.text != null,
+      following: <ChatThreadItem>[
+        for (final m in all.skip(index + 1))
+          if (m.kind != MessageKind.system) _item(context, thread, m),
+      ],
     );
     if (!mounted || result == null) return;
     switch (result.action) {

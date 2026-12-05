@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/api_client.dart';
+import 'package:apparule/src/core/data/api_viewer.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
@@ -15,6 +16,7 @@ import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_api.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
+import 'package:apparule/src/features/feed/data/feed_repository_api.dart';
 import 'package:apparule/src/features/feed/data/feed_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_fake.dart';
@@ -22,6 +24,7 @@ import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository_api.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
+import 'package:apparule/src/features/live_events/data/live_repository_api.dart';
 import 'package:apparule/src/features/live_events/data/live_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
@@ -29,6 +32,7 @@ import 'package:apparule/src/features/measurements/data/measurement_repository.d
 import 'package:apparule/src/features/measurements/data/measurement_repository_api.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
+import 'package:apparule/src/features/messaging/data/conversation_repository_api.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository_api.dart';
@@ -40,11 +44,16 @@ import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
+import 'package:apparule/src/features/safety/data/safety_repository_api.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
+import 'package:apparule/src/features/stories/data/story_repository_api.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'di.g.dart';
@@ -61,6 +70,21 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
   'entrypoint',
 );
 
+/// The signed-in account for the social API repositories. It rebuilds when
+/// the session's account changes, so no repository keeps another account's
+/// identity or per-session caches across a sign-out and a sign-in.
+final Provider<ApiViewer> apiViewerProvider = Provider<ApiViewer>((ref) {
+  ref.watch(authSessionProvider);
+  return ApiViewer(ref.watch(apiClientProvider));
+});
+
+/// The client every social API repository shares, bound to the signed-in
+/// account so each repository rebuilds with it.
+Dio _socialDio(Ref ref) {
+  ref.watch(apiViewerProvider);
+  return ref.watch(apiClientProvider);
+}
+
 /// The `*Fake` repository set — dev runs entirely on these (§6); prod
 /// carries them too until the auth/API waves swap in the real
 /// implementations (API auth behind `API_URL`, `*Remote` at §1 phase 4).
@@ -76,6 +100,10 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 /// API implementations (the entrypoints pass it when `API_URL` is defined).
 /// [apiOrders] and [apiEarnings] do the same for the orders and
 /// designer-money repositories.
+///
+/// [apiSocial] swaps the social fakes (stories, Reels, the feed, messages,
+/// live, events and safety) for the API repositories; ads stay on the fake
+/// until the API's campaign flow can carry the app's creative step.
 ///
 /// [apiMeasurements] swaps the measurement fake for [MeasurementRepositoryApi]:
 /// the vault, the capture upload and its processing, saves and exports.
@@ -109,6 +137,7 @@ List<Override> fakeRepositoryOverrides({
   bool apiOrders = false,
   bool apiEarnings = false,
   bool apiMeasurements = false,
+  bool apiSocial = false,
   PersistenceService? persistenceService,
   CameraService? cameraService,
   MediaPickerService? mediaPickerService,
@@ -227,17 +256,28 @@ List<Override> fakeRepositoryOverrides({
   storyRepositoryProvider.overrideWith(
     (ref) =>
         storyRepository ??
-        StoryRepositoryFake(viewer: ref.watch(viewerPersonaProvider).username),
+        (apiSocial
+            ? StoryRepositoryApi(
+                dio: _socialDio(ref),
+                viewer: ref.watch(apiViewerProvider),
+              )
+            : StoryRepositoryFake(
+                viewer: ref.watch(viewerPersonaProvider).username,
+              )),
   ),
   reelRepositoryProvider.overrideWith(
     (ref) =>
         reelRepository ??
-        ReelRepositoryFake(
-          viewer: ref.watch(viewerPersonaProvider).username,
-          // A define the analyzer cannot see; off in every normal build.
-          // ignore: avoid_redundant_argument_values
-          states: const String.fromEnvironment('SAMPLE_REELS') == 'states',
-        ),
+        (apiSocial
+            ? ReelRepositoryApi(dio: _socialDio(ref))
+            : ReelRepositoryFake(
+                viewer: ref.watch(viewerPersonaProvider).username,
+                // A define the analyzer cannot see; off in every normal build.
+                states:
+                    // The define is invisible to the analyzer.
+                    // ignore: avoid_redundant_argument_values
+                    const String.fromEnvironment('SAMPLE_REELS') == 'states',
+              )),
   ),
   adsRepositoryProvider.overrideWith(
     (ref) =>
@@ -247,31 +287,50 @@ List<Override> fakeRepositoryOverrides({
   feedRepositoryProvider.overrideWith(
     (ref) =>
         feedRepository ??
-        FeedRepositoryFake(
-          posts: ref.watch(postRepositoryProvider),
-          reels: ref.watch(reelRepositoryProvider),
-          ads: ref.watch(adsRepositoryProvider),
-        ),
+        (apiSocial
+            ? FeedRepositoryApi(dio: _socialDio(ref))
+            : FeedRepositoryFake(
+                posts: ref.watch(postRepositoryProvider),
+                reels: ref.watch(reelRepositoryProvider),
+                ads: ref.watch(adsRepositoryProvider),
+              )),
   ),
   conversationRepositoryProvider.overrideWith(
     (ref) =>
         conversationRepository ??
-        ConversationRepositoryFake(
-          viewer: ref.watch(viewerPersonaProvider).username,
-        ),
+        (apiSocial
+            ? ConversationRepositoryApi(
+                dio: _socialDio(ref),
+                viewer: ref.watch(apiViewerProvider),
+              )
+            : ConversationRepositoryFake(
+                viewer: ref.watch(viewerPersonaProvider).username,
+              )),
   ),
   liveRepositoryProvider.overrideWith(
     (ref) =>
         liveRepository ??
-        LiveRepositoryFake(viewer: ref.watch(viewerPersonaProvider).username),
+        (apiSocial
+            ? LiveRepositoryApi(dio: _socialDio(ref))
+            : LiveRepositoryFake(
+                viewer: ref.watch(viewerPersonaProvider).username,
+              )),
   ),
   eventRepositoryProvider.overrideWith(
     (ref) =>
         eventRepository ??
-        EventRepositoryFake(viewer: ref.watch(viewerPersonaProvider).username),
+        (apiSocial
+            ? EventRepositoryApi(dio: _socialDio(ref))
+            : EventRepositoryFake(
+                viewer: ref.watch(viewerPersonaProvider).username,
+              )),
   ),
   safetyRepositoryProvider.overrideWith(
-    (ref) => safetyRepository ?? SafetyRepositoryFake(),
+    (ref) =>
+        safetyRepository ??
+        (apiSocial
+            ? SafetyRepositoryApi(dio: _socialDio(ref))
+            : SafetyRepositoryFake()),
   ),
 ];
 

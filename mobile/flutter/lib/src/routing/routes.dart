@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/sample/sample_media.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/features/ads/presentation/ad_receipts_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ads_campaign_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ads_create_screen.dart';
@@ -366,8 +367,7 @@ class PostCommentsRoute extends GoRouteData with $PostCommentsRoute {
     return CustomTransitionPage<void>(
       key: state.pageKey,
       opaque: false,
-      // Figma overlay/modal-dim: black at 36%.
-      barrierColor: const Color(0x5C000000),
+      barrierColor: kModalDim,
       transitionsBuilder: (context, animation, secondaryAnimation, child) =>
           SlideTransition(
             position: animation.drive(

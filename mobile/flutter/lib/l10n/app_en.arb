@@ -2106,5 +2106,9 @@
   "reelsCommentsSend": "Send",
   "@reelsCommentsSend": {
     "description": "Reels comments composer send button."
+  },
+  "chatLookUnavailable": "This look is no longer available",
+  "@chatLookUnavailable": {
+    "description": "Shared Look bubble whose look cannot be loaded."
   }
 }

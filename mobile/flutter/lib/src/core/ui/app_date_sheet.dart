@@ -26,14 +26,16 @@ Future<DateTime?> showAppDateSheet(
   return Sheet.show<DateTime>(
     context,
     title: title,
-    child: AppDateGrid(
-      initial: initial,
-      first: first,
-      last: last,
-      confirmLabel: confirmLabel,
-      previousMonthLabel: previousMonthLabel,
-      nextMonthLabel: nextMonthLabel,
-      onConfirm: (date) => Navigator.of(context).pop(date),
+    child: Builder(
+      builder: (sheetContext) => AppDateGrid(
+        initial: initial,
+        first: first,
+        last: last,
+        confirmLabel: confirmLabel,
+        previousMonthLabel: previousMonthLabel,
+        nextMonthLabel: nextMonthLabel,
+        onConfirm: (date) => Navigator.of(sheetContext).pop(date),
+      ),
     ),
   );
 }

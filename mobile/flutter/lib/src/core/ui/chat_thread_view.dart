@@ -59,9 +59,11 @@ class ChatThreadView extends StatelessWidget {
     this.composerState = ChatComposerState.empty,
     this.banner,
     this.onLongPress,
+    this.deliveryLabels,
     this.composerHint = 'Message',
     this.composerDisabledHint = 'You can’t message this account',
     this.showComposer = true,
+    this.showDates = true,
     this.composerFocus,
     this.empty,
     this.todayLabel = 'Today',
@@ -84,11 +86,17 @@ class ChatThreadView extends StatelessWidget {
 
   /// Long press on a message, by its id.
   final ValueChanged<String>? onLongPress;
+
+  /// Delivery wording under sent bubbles; the part's English when null.
+  final Map<MessageDelivery, String>? deliveryLabels;
   final String composerHint;
   final String composerDisabledHint;
 
   /// False draws no composer (a request waiting to be accepted).
   final bool showComposer;
+
+  /// False draws no date dividers (the one message of a request).
+  final bool showDates;
   final FocusNode? composerFocus;
 
   /// Drawn in place of the list when there are no items.
@@ -113,10 +121,11 @@ class ChatThreadView extends StatelessWidget {
       final item = items[i];
       final previous = i == 0 ? null : items[i - 1];
       final next = i == items.length - 1 ? null : items[i + 1];
-      if (previous == null ||
-          previous.at.year != item.at.year ||
-          previous.at.month != item.at.month ||
-          previous.at.day != item.at.day) {
+      if (showDates &&
+          (previous == null ||
+              previous.at.year != item.at.year ||
+              previous.at.month != item.at.month ||
+              previous.at.day != item.at.day)) {
         rows.add(
           Padding(
             padding: const EdgeInsets.only(
@@ -143,6 +152,7 @@ class ChatThreadView extends StatelessWidget {
           avatarName: item.authorName,
           avatarImage: item.authorImage,
           reaction: item.reaction,
+          deliveryLabels: deliveryLabels ?? MessageBubble.defaultDeliveryLabels,
           onLongPress: onLongPress == null ? null : () => onLongPress!(item.id),
           onRetry: onRetry == null ? null : () => onRetry!(item.id),
         ),
@@ -175,7 +185,6 @@ class ChatThreadView extends StatelessWidget {
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisAlignment: MainAxisAlignment.start,
                         spacing: AppSpaceTokens.s4,
                         children: rows,
                       ),

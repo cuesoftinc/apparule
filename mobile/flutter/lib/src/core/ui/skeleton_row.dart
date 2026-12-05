@@ -118,13 +118,14 @@ class SkeletonRow extends StatelessWidget {
         // The Figma `Skeleton Row` Feed Post (625:24386): header, 4:5 media,
         // three action discs, two caption lines.
         return const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             SizedBox(
               height: 48,
               child: Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: AppSpaceTokens.s16,
-                  vertical: 10,
+                  vertical: 6,
                 ),
                 child: Row(
                   children: <Widget>[
@@ -149,7 +150,7 @@ class SkeletonRow extends StatelessWidget {
               child: Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: AppSpaceTokens.s16,
-                  vertical: AppSpaceTokens.s12,
+                  vertical: 10,
                 ),
                 child: Row(
                   spacing: AppSpaceTokens.s16,

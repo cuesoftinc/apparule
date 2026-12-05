@@ -99,9 +99,10 @@ class StateMessage extends StatelessWidget {
   }
 }
 
-/// The 160 x 44 state button; a longer label widens it rather than clips.
-/// iOS draws the 12 px radius, 20 px sides and Button label; Android the
-/// pill, 24 px sides and Body Strong label (the Figma Android frames).
+/// The 160 x 44 state button, the Figma fixed width: a label up to 144 px
+/// wide sits centred in it, a longer one widens it rather than clips. iOS
+/// draws the 12 px radius and Button label; Android the pill and Body Strong
+/// label (the Figma Android frames).
 class _StateButton extends StatelessWidget {
   const _StateButton({
     required this.label,
@@ -129,9 +130,7 @@ class _StateButton extends StatelessWidget {
       semanticLabel: label,
       builder: (context, state) => Container(
         constraints: const BoxConstraints(minWidth: 160, minHeight: 44),
-        padding: EdgeInsets.symmetric(
-          horizontal: ios ? AppSpaceTokens.s20 : AppSpaceTokens.s24,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
         decoration: BoxDecoration(
           color: filled
               ? colors.accentDefault

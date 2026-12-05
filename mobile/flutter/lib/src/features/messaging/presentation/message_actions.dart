@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -5,6 +8,7 @@ import 'package:apparule/src/core/ui/chat_thread_view.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -55,13 +59,14 @@ Future<MessageActionResult?> showMessageActionsOverlay(
   required ChatThreadItem message,
   required bool mine,
   required bool canCopy,
+  List<ChatThreadItem> following = const <ChatThreadItem>[],
 }) {
   final l10n = context.l10n;
-  return Navigator.of(context).push<MessageActionResult>(
+  return Navigator.of(context, rootNavigator: true).push<MessageActionResult>(
     PageRouteBuilder<MessageActionResult>(
       opaque: false,
       barrierDismissible: true,
-      barrierColor: context.appColors.overlayScrim.withValues(alpha: 0.5),
+      barrierColor: kModalDim,
       barrierLabel: l10n.chatActionsTitle,
       transitionDuration: context.reduceMotion
           ? Duration.zero
@@ -71,7 +76,12 @@ Future<MessageActionResult?> showMessageActionsOverlay(
           : const Duration(milliseconds: 140),
       pageBuilder: (context, animation, secondary) => FadeTransition(
         opacity: animation,
-        child: _Overlay(message: message, mine: mine, canCopy: canCopy),
+        child: _Overlay(
+          message: message,
+          mine: mine,
+          canCopy: canCopy,
+          following: following,
+        ),
       ),
     ),
   );
@@ -82,11 +92,28 @@ class _Overlay extends StatelessWidget {
     required this.message,
     required this.mine,
     required this.canCopy,
+    required this.following,
   });
 
   final ChatThreadItem message;
   final bool mine;
   final bool canCopy;
+  final List<ChatThreadItem> following;
+
+  Widget _bubble(ChatThreadItem item, bool sent) => MessageBubble(
+    side: sent ? MessageSide.sent : MessageSide.received,
+    kind: item.kind,
+    text: item.text,
+    card: item.card,
+    storyImage: item.storyImage,
+    showAvatar: !sent,
+    avatarName: item.authorName,
+    avatarImage: item.authorImage,
+    reaction: item.reaction,
+    deliveryLabels: const <MessageDelivery, String>{
+      MessageDelivery.sent: 'Sent',
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -97,6 +124,13 @@ class _Overlay extends StatelessWidget {
       type: MaterialType.transparency,
       child: Stack(
         children: <Widget>[
+          Positioned(
+            left: 0,
+            right: 0,
+            top: top + 56,
+            bottom: 0,
+            child: ColoredBox(color: context.appColors.bgSurface),
+          ),
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -117,16 +151,19 @@ class _Overlay extends StatelessWidget {
             left: 0,
             right: 0,
             top: top + 166,
-            child: MessageBubble(
-              side: mine ? MessageSide.sent : MessageSide.received,
-              kind: message.kind,
-              text: message.text,
-              card: message.card,
-              storyImage: message.storyImage,
-              showAvatar: !mine,
-              avatarName: message.authorName,
-              avatarImage: message.authorImage,
-              deliveryLabels: const <MessageDelivery, String>{},
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpaceTokens.s4,
+              children: <Widget>[
+                for (final (index, item) in <ChatThreadItem>[
+                  message,
+                  ...following.take(1),
+                ].indexed)
+                  _bubble(
+                    item,
+                    index == 0 ? mine : item.side == MessageSide.sent,
+                  ),
+              ],
             ),
           ),
           Align(
@@ -135,6 +172,7 @@ class _Overlay extends StatelessWidget {
               title: l10n.chatActionsTitle,
               children: <Widget>[
                 MenuItem(
+                  dense: true,
                   icon: AppIcons.comment,
                   label: l10n.chatActionReply,
                   onPressed: () =>
@@ -142,6 +180,7 @@ class _Overlay extends StatelessWidget {
                 ),
                 if (canCopy)
                   MenuItem(
+                    dense: true,
                     icon: AppIcons.link,
                     label: l10n.chatActionCopy,
                     onPressed: () =>
@@ -149,6 +188,7 @@ class _Overlay extends StatelessWidget {
                   ),
                 if (mine)
                   MenuItem(
+                    dense: true,
                     icon: AppIcons.close,
                     label: l10n.chatActionDelete,
                     kind: MenuItemKind.destructive,
@@ -157,6 +197,7 @@ class _Overlay extends StatelessWidget {
                   )
                 else
                   MenuItem(
+                    dense: true,
                     icon: AppIcons.flag,
                     label: l10n.chatActionReport,
                     kind: MenuItemKind.destructive,
@@ -180,13 +221,15 @@ Future<T?> showMessageActions<T>(
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: true,
     backgroundColor: Colors.transparent,
-    barrierColor: context.appColors.overlayScrim.withValues(alpha: 0.5),
+    barrierColor: kModalDim,
     builder: (sheet) => _ActionsSheet(
       title: title,
       children: <Widget>[
         for (final action in actions)
           MenuItem(
+            dense: true,
             icon: action.icon,
             label: action.label,
             kind: action.destructive
@@ -208,39 +251,59 @@ class _ActionsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.bgSurface,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(context.appRadii.xxl),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const SizedBox(height: AppSpaceTokens.s8),
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: colors.lineStrong,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
-              child: Text(
-                title,
-                style: context.appType.heading.copyWith(
-                  color: colors.textPrimary,
+    final radius = BorderRadius.vertical(
+      top: Radius.circular(context.appRadii.xl),
+    );
+    return ClipRRect(
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.bgSurface.withValues(alpha: 0.94),
+            border: Border(top: BorderSide(color: colors.lineHairline)),
+            borderRadius: radius,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              SizedBox(
+                height: 28,
+                child: Center(
+                  child: Container(
+                    width: 36,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: colors.lineStrong,
+                      borderRadius: BorderRadius.circular(
+                        context.appRadii.full,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            ...children,
-            const SizedBox(height: AppSpaceTokens.s8),
-          ],
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s16,
+                  vertical: AppSpaceTokens.s8,
+                ),
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: context.appType.heading.copyWith(
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+              ...children,
+              SizedBox(
+                height: math.max(
+                  AppSpaceTokens.s24,
+                  MediaQuery.paddingOf(context).bottom,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

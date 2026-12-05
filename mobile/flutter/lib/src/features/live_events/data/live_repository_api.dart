@@ -1,0 +1,191 @@
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/features/live_events/data/live_json.dart';
+import 'package:apparule/src/features/live_events/data/live_repository.dart';
+import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:dio/dio.dart';
+
+/// The real live calls over `/api/v1` (api.md §2.9): the Live ring and the
+/// Runways list, one stream (counting the viewer once on join), its comments,
+/// and a designer going live and ending.
+class LiveRepositoryApi implements LiveRepository {
+  LiveRepositoryApi({required this._dio});
+
+  final Dio _dio;
+  final Map<String, String> _hostIds = <String, String>{};
+  final Set<String> _joined = <String>{};
+
+  @override
+  Future<List<LiveStream>> liveNow() => mapApiErrors(() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/v1/live');
+    final data = response.data ?? const <String, dynamic>{};
+    for (final json in <Map<String, dynamic>>[
+      ...listOf(data['now']),
+      ...listOf(data['upcoming']),
+    ]) {
+      _hostIds[json['id'] as String] = AccountRef.fromJson(
+        mapOf(json['host']),
+      ).id;
+    }
+    return <LiveStream>[
+      for (final json in listOf(data['now'])) liveStreamFromJson(json),
+      for (final json in listOf(data['upcoming'])) liveStreamFromJson(json),
+      for (final json in listOf(data['replays'])) replayFromJson(json),
+    ];
+  });
+
+  @override
+  Future<LiveStream> stream(String id) => mapApiErrors(() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/v1/live/$id');
+    final json = response.data!;
+    _hostIds[id] = AccountRef.fromJson(mapOf(json['host'])).id;
+    final stream = liveStreamFromJson(json);
+    if (stream.state == LiveState.live && _joined.add(id)) {
+      await _dio.post<void>('/api/v1/live/$id/join');
+    }
+    return stream;
+  });
+
+  Future<String> _hostId(String id) async {
+    final known = _hostIds[id];
+    if (known != null) return known;
+    final response = await _dio.get<Map<String, dynamic>>('/api/v1/live/$id');
+    return _hostIds[id] = AccountRef.fromJson(mapOf(response.data!['host'])).id;
+  }
+
+  @override
+  Future<List<LiveComment>> comments(String id) => mapApiErrors(() async {
+    final host = await _hostId(id);
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/v1/live/$id/comments',
+      queryParameters: const <String, Object?>{'limit': 100},
+    );
+    return <LiveComment>[
+      for (final json in listOf(response.data?['items']))
+        liveCommentFromJson(json, hostId: host),
+    ];
+  });
+
+  @override
+  Future<LiveComment> sendComment(String id, String text) =>
+      mapApiErrors(() async {
+        final host = await _hostId(id);
+        final response = await _dio.post<Map<String, dynamic>>(
+          '/api/v1/live/$id/comments',
+          data: <String, Object?>{'body': text},
+        );
+        return liveCommentFromJson(response.data!, hostId: host);
+      });
+
+  @override
+  Future<LiveStream> goLive({required String title, String? lookPostId}) =>
+      mapApiErrors(() async {
+        final response = await _dio.post<Map<String, dynamic>>(
+          '/api/v1/live',
+          data: <String, Object?>{'title': title},
+        );
+        return liveStreamFromJson(response.data!);
+      });
+
+  @override
+  Future<LiveStream> end(String id) => mapApiErrors(() async {
+    await _dio.post<void>('/api/v1/live/$id/end');
+    final response = await _dio.get<Map<String, dynamic>>('/api/v1/live/$id');
+    return liveStreamFromJson(response.data!);
+  });
+}
+
+/// The real event calls over `/api/v1` (api.md §2.9): the events list, one
+/// event, RSVP, creating an event, attendees and fashion weeks. A fashion
+/// week's id is its slug.
+class EventRepositoryApi implements EventRepository {
+  EventRepositoryApi({required this._dio});
+
+  final Dio _dio;
+
+  @override
+  Future<List<Event>> events({String? fashionWeekId}) => mapApiErrors(
+    () async => <Event>[
+      for (final json in await fetchAll(
+        _dio,
+        '/api/v1/events',
+        query: <String, Object?>{'fashion_week': ?fashionWeekId},
+      ))
+        eventFromJson(json),
+    ],
+  );
+
+  @override
+  Future<Event> event(String id) => mapApiErrors(() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/v1/events/$id');
+    return eventFromJson(response.data!);
+  });
+
+  @override
+  Future<Event> rsvp(String id, Rsvp value) => mapApiErrors(() async {
+    if (value == Rsvp.notGoing) {
+      await _dio.delete<void>('/api/v1/events/$id/rsvp');
+      return event(id);
+    }
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/events/$id/rsvp',
+      data: <String, Object?>{
+        'state': value == Rsvp.going ? 'going' : 'interested',
+      },
+    );
+    return eventFromJson(response.data!);
+  });
+
+  @override
+  Future<Event> create({
+    required String title,
+    required DateTime startsAt,
+    required String venue,
+    required String city,
+  }) => mapApiErrors(() async {
+    final created = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/events',
+      data: <String, Object?>{
+        'kind': 'runway_show',
+        'title': title,
+        'starts_at': startsAt.toUtc().toIso8601String(),
+        'ends_at': startsAt
+            .toUtc()
+            .add(const Duration(hours: 2))
+            .toIso8601String(),
+        'timezone': 'UTC',
+        'venue': <String, Object?>{'name': venue, 'city': city, 'country': ''},
+      },
+    );
+    final id = created.data!['id'] as String;
+    final published = await _dio.patch<Map<String, dynamic>>(
+      '/api/v1/events/$id',
+      data: <String, Object?>{'status': 'published'},
+    );
+    return eventFromJson(published.data ?? created.data!);
+  });
+
+  @override
+  Future<List<String>> attendees(String id) => mapApiErrors(
+    () async => <String>[
+      for (final json in await fetchAll(_dio, '/api/v1/events/$id/attendees'))
+        AccountRef.fromJson(mapOf(json['account'])).username,
+    ],
+  );
+
+  @override
+  Future<List<FashionWeek>> fashionWeeks() => mapApiErrors(
+    () async => <FashionWeek>[
+      for (final json in await fetchAll(_dio, '/api/v1/fashion-weeks'))
+        fashionWeekFromJson(json),
+    ],
+  );
+
+  @override
+  Future<FashionWeek> fashionWeek(String id) => mapApiErrors(() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/v1/fashion-weeks/$id',
+    );
+    return fashionWeekFromJson(response.data!);
+  });
+}

@@ -79,13 +79,15 @@ void main() {
             expect(
               find.text(
                 const <MessageDelivery, String>{
-                  MessageDelivery.sending: 'Sending',
+                  MessageDelivery.sending: 'Sending…',
                   MessageDelivery.sent: 'Sent',
-                  MessageDelivery.failed: 'Not sent',
-                  MessageDelivery.read: 'Read',
+                  MessageDelivery.failed: 'Not sent. Tap to retry',
+                  MessageDelivery.read: 'Sent',
                 }[delivery]!,
               ),
-              findsOneWidget,
+              delivery == MessageDelivery.sending
+                  ? findsNothing
+                  : findsOneWidget,
             );
           }
           await pump(
@@ -131,7 +133,7 @@ void main() {
               ),
             ),
           );
-          await tester.tap(find.text('Retry'));
+          await tester.tap(find.text('Not sent. Tap to retry'));
           expect(retried, 1);
         });
 
@@ -173,8 +175,13 @@ void main() {
               ),
             ),
           );
-          expect(tester.getSize(find.byType(SharedLookCard)).width, 180);
-          expect(tester.getSize(find.byType(SharedLookCard)).height, 320);
+          final card = tester.getSize(
+            find.descendant(
+              of: find.byType(SharedLookCard),
+              matching: find.byType(ClipRRect),
+            ),
+          );
+          expect(card, const Size(180, 320));
           expect(find.text('Sartoria Marchetti'), findsOneWidget);
           expect(find.text('Fits You'), findsOneWidget);
           await tester.tap(find.text('Ankara Suit'));
@@ -264,7 +271,7 @@ void main() {
           expect(find.text('Yesterday'), findsOneWidget);
           expect(find.text('Today'), findsOneWidget);
           expect(find.bySemanticsLabel('Responding'), findsOneWidget);
-          await tester.tap(find.text('Retry'));
+          await tester.tap(find.text('Not sent. Tap to retry'));
           expect(retried, <String>['b']);
         });
 
