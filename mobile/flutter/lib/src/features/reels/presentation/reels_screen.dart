@@ -3,9 +3,9 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/feed_tabs.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -17,11 +17,11 @@ import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
-import 'package:apparule/src/features/feed/presentation/comments_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
+import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -141,39 +141,40 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   @override
   Widget build(BuildContext context) {
     final dark = AppTheme.dark();
-    return Theme(
-      data: dark,
-      child: Builder(
-        builder: (context) {
-          final colors = context.appColors;
-          final feed = ref.watch(reelsListProvider(_tab));
-          return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: SystemUiOverlayStyle.light,
-            child: ColoredBox(
-              color: colors.bgImmersive,
-              child: Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  switch (feed) {
-                    AsyncValue(:final value?) when value.isEmpty => _stateOf(
-                      context,
-                      empty: true,
-                    ),
-                    AsyncValue(:final value?) => _pager(context, value),
-                    AsyncError() => _stateOf(context, empty: false),
-                    _ => const _ReelsLoading(),
-                  },
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 0,
-                    child: SafeArea(bottom: false, child: _header(context)),
-                  ),
-                ],
+    final ground = dark.extension<AppColors>()!.bgImmersive;
+    final feed = ref.watch(reelsListProvider(_tab));
+    // The video, its scrims and the rail follow the app's theme (Figma
+    // Light and Dark rows differ in the scrim); the header and the states
+    // are always on the dark immersive ground.
+    Widget onDark(Widget child) => Theme(data: dark, child: child);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: ColoredBox(
+        color: ground,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            switch (feed) {
+              AsyncValue(:final value?) when value.isEmpty => onDark(
+                Builder(builder: (context) => _stateOf(context, empty: true)),
+              ),
+              AsyncValue(:final value?) => _pager(context, value),
+              AsyncError() => onDark(
+                Builder(builder: (context) => _stateOf(context, empty: false)),
+              ),
+              _ => onDark(const _ReelsLoading()),
+            },
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: SafeArea(
+                bottom: false,
+                child: onDark(Builder(builder: _header)),
               ),
             ),
-          );
-        },
+          ],
+        ),
       ),
     );
   }
@@ -314,12 +315,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               runAction(context, () => _apply((r) => r.toggleLike(reel.id))),
             ),
             onComment: () => unawaited(
-              showCommentsSheet(
-                context,
-                subject: CommentsSubject(CommentsSubjectKind.reel, reel.id),
-                surface: CommentSurface.reels,
-                now: now,
-              ),
+              showReelCommentsSheet(context, reelId: reel.id, now: now),
             ),
             onRepost: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleRepost(reel.id))),
