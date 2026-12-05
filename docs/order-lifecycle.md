@@ -102,5 +102,7 @@ email mirrors only money events (paid, payout, refund) **[Proposed]**.
 Each request carries one message thread (SOC-005), open from `requested`
 until 30 days after terminal state. Attachments: images only (reference
 photos, progress shots). No payment links in threads (anti-fee-evasion +
-safety); the pay CTA is only ever the order's own payment box. Full DMs
-outside orders remain out of scope (SOC-010).
+safety); the pay CTA is only ever the order's own payment box. On the phone
+the thread is a row of kind Order in the Messages Inbox, next to direct
+conversations (D71, C43), and keeps its own tables and endpoints; full DMs
+outside orders are SOC-010 (Phase 8).

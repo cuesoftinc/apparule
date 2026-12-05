@@ -310,3 +310,175 @@ is the source of truth).
   there is no reconciliation job.
 - Draft captures on device use the platform keystore
   (Keychain / Android Keystore via `flutter_secure_storage`).
+
+---
+
+## 7. The social set: stories, Reels, messages, live, events, ads (2026-12-04) **[Specified, not built]**
+
+> Ruling C38; defaults D64 to D86 in the handoff rulings. The code has none of
+> these tables (migrations stop at `0009`). Every table is owned by `api/common`
+> (D3); `api/media` and `api/realtime` own no store (system-design.md §4). Money
+> is an integer in minor units with an ISO 4217 `currency` on every amount
+> (ruling C37); today's commerce tables are NGN-only until L22 lands.
+
+```mermaid
+erDiagram
+    ACCOUNT ||--o{ STORY_ITEM : posts
+    STORY_ITEM ||--o{ STORY_VIEW : "seen by"
+    DESIGNER_PROFILE ||--o{ POST : publishes
+    POST ||--o| MEDIA_JOB : "transcoded by"
+    ACCOUNT ||--o{ REPOST : makes
+    POST ||--o{ REPOST : "passed on by"
+    ACCOUNT ||--o{ CONVERSATION_MEMBER : joins
+    CONVERSATION ||--o{ CONVERSATION_MEMBER : has
+    CONVERSATION ||--o{ MESSAGE : holds
+    DESIGNER_PROFILE ||--o{ LIVE_STREAM : hosts
+    LIVE_STREAM ||--o{ LIVE_COMMENT : receives
+    EVENT ||--o| LIVE_STREAM : "airs on"
+    EVENT ||--o{ EVENT_RSVP : receives
+    FASHION_WEEK ||--o{ EVENT : groups
+    DESIGNER_PROFILE ||--o{ AD_CAMPAIGN : runs
+    AD_CAMPAIGN ||--|| AD_CREATIVE : shows
+    AD_CREATIVE ||--o{ AD_REVIEW : "judged by"
+    AD_CAMPAIGN ||--o{ AD_CHARGE : "paid by"
+    AD_CAMPAIGN ||--o{ AD_ROLLUP : "counted in"
+    ACCOUNT ||--o{ AD_HIDE : hides
+```
+
+### 7.0 Account additions
+
+| Column | Meaning |
+| --- | --- |
+| `ACCOUNT.age_band` | `13_17` \| `18_plus`, set from the Age and Parent Consent screen; the date of birth itself is not stored. Null until answered, and a null account is held to the `13_17` rules (D72). No such column exists in the code yet |
+| `ACCOUNT.age_checked_at` | when the band was last set |
+
+### 7.1 Stories
+
+| Table | Columns |
+| --- | --- |
+| `STORY_ITEM` | `id`, `author_id`, `media_id`, `kind` (`photo` \| `video`), `duration_ms` (video, at most 15000), `audience` (`followers` \| `everyone`, `everyone` only for designer accounts), `text_overlay` (at most 80 characters, nullable), `look_post_id` (nullable, the tagged look), `view_count`, `hidden_by_moderation`, `created_at`, `expires_at` (`created_at` + 24 h), `deleted_at` |
+| `STORY_VIEW` | `story_id`, `viewer_id`, `viewed_at`; composite primary key, so a second view is the same row |
+
+Expiry: every read filters `expires_at > now()`, so an item is invisible the
+second it expires; the sweep `stories_purge` (every 10 minutes) deletes rows,
+views and the object in `media/stories/` older than `expires_at + 1 h`. There is no archive.
+The ring state is derived at read time (unseen = an unexpired item with no
+`STORY_VIEW` for the viewer), never stored. A reported item is copied to the
+evidence hold (§7.8) before the purge. The author's viewer list is `STORY_VIEW`
+newest first, each row joined at read time to that viewer's `story_reply` messages (§7.3)
+for the reaction and the replied flag; nothing more is stored, and the list ends with the story. Cap: 30 items per author in any rolling
+24 hours, counted in Redis and checked again in Postgres.
+
+### 7.2 Reels and media jobs
+
+`POST` gains: `kind` (`image` \| `reel` \| `replay`, default `image`),
+`duration_ms` (null for images), `view_count` (qualifying views, §7.7),
+`playback_state` (`processing` \| `ready` \| `failed`, `ready` for images). A
+post with `playback_state != ready` is excluded from every feed, explore and
+search query and visible only to its author, who sees its stage.
+`POST_MEDIA` gains `kind` (`image` \| `video`), `duration_ms`, `poster_object_key`
+and `hls_prefix` (`media/video/<id>/`, outputs of the ladder).
+
+| Table | Columns |
+| --- | --- |
+| `MEDIA_JOB` | `id`, `owner_id`, `post_id` (nullable), `kind` (`transcode`), `source_object_key`, `state` (`queued` \| `processing` \| `ready` \| `failed`), `provider_job` (the Transcoder job name or the ffmpeg run id), `error_code` (`transcode_failed`, `unsupported_codec`, `provider_unavailable`), `attempts` (at most 3), `created_at`, `finished_at` |
+
+`common` writes the row from `media.uploaded` and updates it from
+`media.transcode_result` (system-design.md §5.3); the sweep re-sends a `queued`
+job older than 10 minutes. The source file is deleted 24 hours after `ready`.
+
+### 7.3 Conversations and messages
+
+| Table | Columns |
+| --- | --- |
+| `CONVERSATION` | `id`, `kind` (`direct` \| `group`), `title` (groups, at most 60 characters), `created_by`, `direct_key` (the two account ids sorted and joined; unique, null for groups; makes a direct conversation idempotent by pair), `last_message_id`, `last_message_at`, `created_at` |
+| `CONVERSATION_MEMBER` | `conversation_id`, `account_id`, `role` (`owner` \| `member`), `state` (`active` \| `requested` \| `left` \| `removed`), `muted_until`, `last_read_message_id`, `joined_at`; composite primary key. `requested` is the recipient's Requests folder (D71) |
+| `MESSAGE` | `id`, `conversation_id`, `sender_id`, `kind` (`text` \| `image` \| `shared_post` \| `shared_story` \| `story_reply` \| `system`), `body` (at most 1000 characters), `media_id` (one image), `shared_ref` (`{type: post \| reel \| story, id}`), `reply_to_id`, `idempotency_key` (unique per sender), `created_at`, `deleted_at` (a tombstone: the body and media are erased, the row stays so replies and read markers keep their place) |
+
+Row-level security: a member reads a conversation and its messages (including
+`requested` and `left` members for what they saw before leaving); a non-member
+reads nothing; staff read a message only through the evidence hold (§7.8).
+Order threads stay in `THREAD_MESSAGE` (§6.5) and are never copied; the Inbox
+union is a query. Message bodies are classified sensitive and sit on the
+never-log list already (engineering.md §5); no message value rides the bus or any ping: the Redis ping carries
+`{conversation_id, message_id}` only (D70). Retention: until
+deleted; deleting an account tombstones its messages and removes it from its
+groups; a direct conversation with no active member left is purged after 30 days.
+
+### 7.4 Live
+
+| Table | Columns |
+| --- | --- |
+| `LIVE_STREAM` | `id`, `host_id`, `event_id` (nullable), `title` (at most 80 characters), `cover_media_id`, `status` (`scheduled` \| `preparing` \| `live` \| `ended` \| `cut`), `provider_channel` (the Live Stream API channel or the MediaMTX path), `stream_key_hash` (SHA-256; the key itself is shown once), `playback_manifest` (object or URL prefix, signed on read), `scheduled_at`, `started_at`, `ended_at`, `peak_viewers`, `unique_viewers` (flushed), `cut_reason` (nullable, internal), `recording_media_id` (nullable), `replay_post_id` (nullable) |
+| `LIVE_COMMENT` | `id`, `stream_id`, `author_id`, `body` (at most 200 characters), `pinned`, `hidden_by_moderation`, `created_at`; purged 7 days after `ended_at` unless on the evidence hold |
+
+One `live` or `preparing` stream per host (partial unique index). Current viewer
+count lives in Redis only. Hearts are never stored.
+
+### 7.5 Events and fashion weeks
+
+| Table | Columns |
+| --- | --- |
+| `EVENT` | `id`, `host_id` (a designer profile; null for staff events), `kind` (`runway_show` \| `fashion_week` \| `launch` \| `popup` \| `workshop`), `title`, `description`, `cover_media_id`, `starts_at`, `ends_at`, `timezone` (IANA), `venue` (`{name, city, country}` or `null`), `online` (bool), `fashion_week_id` (nullable), `live_stream_id` (nullable), `status` (`draft` \| `published` \| `cancelled`), `going_count`, `interested_count`, `created_at` |
+| `EVENT_RSVP` | `event_id`, `account_id`, `state` (`going` \| `interested`), `remind` (bool, default true), `created_at`; composite primary key |
+| `FASHION_WEEK` | `id`, `slug` (unique), `name`, `city`, `country`, `starts_on`, `ends_on`, `source_url`, `created_by` (staff) |
+
+A minor's event has no `venue` (D72). A cancelled event keeps its RSVPs and
+notifies them once. `FASHION_WEEK` is empty until the fashion-weeks research
+exists (D74).
+
+### 7.6 Ads
+
+| Table | Columns |
+| --- | --- |
+| `AD_CAMPAIGN` | `id`, `designer_id`, `name`, `placements` (`feed`, `story`, one or both), `audience` (`{kind: everyone \| followers \| interests, regions: [{country, state?, city?}], style_tags: []}`), `currency` (ISO 4217), `budget_minor`, `spent_minor`, `daily_cap_minor` (nullable), `cpm_minor` (the rate-card price frozen at approval), `frequency_cap_per_day` (1 to 3 for feed, 1 to 2 for story), `starts_at`, `ends_at`, `status` (`draft` \| `in_review` \| `rejected` \| `approved` \| `scheduled` \| `active` \| `paused` \| `budget_used` \| `ended` \| `cancelled`), `idempotency_key` (unique per account), `created_at` |
+| `AD_CREATIVE` | `id`, `campaign_id` (one creative per campaign in the first release), `kind` (`promoted_post` \| `story_ad`), `post_id` (promoted post: an own post or Reel), `media_id` (story ad), `headline` (story ad, at most 40 characters), `cta` (`view_look` \| `request_look` \| `view_profile`), `review_state` (`pending` \| `approved` \| `rejected`), `rejection_reason` |
+| `AD_REVIEW` | `id`, `creative_id`, `outcome` (`approved` \| `rejected`), `reason`, `decided_by` (`system` or a staff id), `gate_decision_id`, `created_at` |
+| `AD_RATE_CARD` | `placement`, `region_tier`, `currency`, `cpm_minor`, `effective_from`; the seed is in D75 |
+| `AD_CHARGE` | `id`, `campaign_id`, `provider` (`paystack` \| `stripe`), `provider_reference`, `amount_minor`, `currency`, `state` (`pending` \| `held` \| `refunded` \| `partly_refunded`), `refunded_minor`, `created_at`; settled through the same provider-event path as order payments (system-design.md §6.3) |
+| `AD_ROLLUP` | `campaign_id`, `day`, `placement`, `impressions`, `reach_est` (distinct viewers, estimated), `clicks`, `spend_minor`; composite primary key; written only by the one-minute flush |
+| `AD_HIDE` | `account_id`, `campaign_id`, `created_at`; a hidden campaign never serves to that account |
+
+Ledger: `ledger_entry` gains the accounts `ad_escrow` (budget held), `ad_revenue`
+(recognised spend) and `ad_refund`; each outcome still sums to zero. Serve tokens
+(`serve_id`: campaign, viewer, placement, expiry, single use) are signed and held
+in Redis only; an ad is never stored per impression (D80).
+`spent_minor = SUM(AD_ROLLUP.spend_minor)` and never exceeds `budget_minor`.
+
+### 7.7 Counters and expiry, in one place
+
+| Counter or clock | Where it counts | Flushed to | Loss on a Redis outage |
+| --- | --- | --- | --- |
+| Reel qualifying views (`POST.view_count`) | Redis set per post and account, 24 h | one-minute sweep | at most a minute of views |
+| Story views (`STORY_VIEW`, `view_count`) | Redis, then rows | one-minute sweep | at most a minute |
+| Live viewers now, peak and unique | Redis | at the end, and every minute for peak | the live number only |
+| Ad impressions, clicks, reach | Redis with the single-use `serve_id` | `AD_ROLLUP`, one-minute sweep | under-billed, never over-billed (D80) |
+| Frequency caps (per viewer, campaign, day) | Redis | not stored | a lost count fails closed: no ad is served |
+| Likes, saves, comments, follows, reposts (`POST.repost_count`) | Postgres, same transaction (S-10) | n/a | none |
+| Story item, story views | `expires_at` + 1 h purge | n/a | n/a |
+| Live comments | `ended_at` + 7 days purge | n/a | n/a |
+| Evidence hold | 30 days | n/a | n/a |
+
+### 7.8 Reports and the evidence hold
+
+`REPORT.subject_kind` gains `story`, `reel` (a post of kind `reel`), `live`, `event`,
+`message`, `conversation`, `ad` (the existing `post`, `comment`, `account`, `upload`
+stay) and `REPORT.reason` gains `minor_safety`, `scam`, `impersonation`,
+`misleading_ad`, `intellectual_property`. `EVIDENCE_HOLD` is `{id, report_id,
+subject_kind, subject_id, object_key (copied media), messages (the reported
+message and the 20 around it, as JSON), held_until (30 days), created_at}`;
+the hold is the only place staff read message text, and it is deleted at
+`held_until` or when the report is dismissed, whichever is first.
+
+### 7.9 Reposts (C43)
+
+Repost after comment, with a count, on posts and Reels (dated default 4 Dec 2026 from the handoff pattern sheet (modern-social-ui.md §3.25)).
+
+| Table | Columns |
+| --- | --- |
+| `REPOST` | `post_id`, `account_id`, `created_at`; composite primary key (`post_id`, `account_id`), so a second repost is the same row and the toggle is idempotent |
+
+`POST` gains `repost_count`, updated in the same transaction as the `REPOST` row (S-10). Reads: the Following feed and `GET /reels/following` add the posts and Reels
+reposted by followed accounts, once each, attributed to one followed name plus the number of other followed accounts that did too; For You and the reposter's Looks grid never carry a repost,
+and the reposter's Reposts tab lists their own rows newest first. A repost is hidden whenever its post is (a hold, a delete, a Reel not `ready`, a block either way) and its rows go with the post.
+Only a post or a Reel can be reposted: there is no repost of a story, an ad serve (`AD_CREATIVE` promotes a post, and the sponsored card carries no control), a message or a live. `NOTIFICATION.kind` gains nothing: D82 has no repost kind.
