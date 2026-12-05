@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -120,11 +121,8 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
           return FitScreenFrame(
             header: _header(context, withRetake: false),
             children: <Widget>[
-              FitStateMessage(
-                line: l10n.yourBodyEmptyLine,
-                ctaLabel: l10n.yourBodyEmptyCta,
-                onCta: _retake,
-              ),
+              const Spacer(),
+              EmptyState(kind: EmptyStateKind.body, onCta: _retake),
             ],
           );
         }

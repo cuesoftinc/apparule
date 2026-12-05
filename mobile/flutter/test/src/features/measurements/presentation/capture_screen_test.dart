@@ -589,11 +589,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.text('Camera access is off'), findsOneWidget);
       expect(
-        find.text(
-          'Camera access is off — enable it in Settings to measure '
-          'automatically',
-        ),
+        find.text('Enable it in Settings to measure automatically.'),
         findsOneWidget,
       );
 

@@ -77,10 +77,8 @@ class PostDetailScreen extends ConsumerWidget {
       body: switch (state) {
         AsyncValue(:final value?) => _PostDetailBody(post: value),
         AsyncError(:final error) when isNotFound(error) => NotFoundState(
-          title: l10n.postNotFoundTitle,
-          line: l10n.postNotFound,
-          backLabel: l10n.screenBackLabel,
-          onBack: () => leaveScreen(context),
+          kind: EmptyStateKind.postUnavailable,
+          onBack: () => const HomeRoute().go(context),
         ),
         AsyncError() => AppLoadFailed(
           message: l10n.screenLoadFailed,

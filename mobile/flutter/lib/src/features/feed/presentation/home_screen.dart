@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/brand_wordmark.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/feed_tabs.dart';
 import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
@@ -153,13 +154,11 @@ class _HomeList extends ConsumerWidget {
           trayWidget(StoryTrayState.empty),
           Padding(
             padding: const EdgeInsets.only(top: 76, left: 16, right: 16),
-            child: StateMessage(
-              kind: StateMessageKind.empty,
-              icon: AppIcons.users,
-              title: l10n.homeEmptyTitle,
-              body: l10n.homeEmptyBody,
-              actionLabel: l10n.homeFindDesigners,
-              onAction: () => const ExploreRoute().go(context),
+            child: EmptyState(
+              kind: tab == FeedTab.forYou
+                  ? EmptyStateKind.forYouFeed
+                  : EmptyStateKind.followingFeed,
+              onCta: () => const ExploreRoute().go(context),
             ),
           ),
         ],

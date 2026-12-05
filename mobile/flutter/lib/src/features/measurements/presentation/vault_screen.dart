@@ -243,9 +243,7 @@ class _SkeletonBlock extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
       child: Column(
         spacing: AppSpaceTokens.s8,
-        children: <Widget>[
-          for (var i = 0; i < height; i++) const Skeleton(),
-        ],
+        children: <Widget>[for (var i = 0; i < height; i++) const Skeleton()],
       ),
     );
   }
@@ -305,15 +303,9 @@ class _VaultBody extends ConsumerWidget {
         children: <Widget>[
           _inlineHeader(context),
           Expanded(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpaceTokens.s16),
-                child: EmptyState(
-                  kind: EmptyStateKind.vault,
-                  onCta: () =>
-                      unawaited(_showCaptureOptionsSheet(context, ref)),
-                ),
-              ),
+            child: EmptyStateBody(
+              kind: EmptyStateKind.vault,
+              onCta: () => unawaited(_showCaptureOptionsSheet(context, ref)),
             ),
           ),
         ],
@@ -909,9 +901,7 @@ class _RightsLink extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s6),
           child: Text(
             label,
-            style: typography.bodyStrong.copyWith(
-              color: colors.accentPressed,
-            ),
+            style: typography.bodyStrong.copyWith(color: colors.accentPressed),
           ),
         ),
       ),

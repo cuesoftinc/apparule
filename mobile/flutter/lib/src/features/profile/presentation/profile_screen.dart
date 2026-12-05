@@ -73,9 +73,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
         AsyncError(:final error) when isNotFound(error) => NotFoundState(
-          title: l10n.profileNotFoundTitle,
-          line: l10n.profileNotFoundOwn,
-          backLabel: l10n.screenBackLabel,
+          kind: EmptyStateKind.profileUnavailable,
           onBack: () => leaveScreen(context),
         ),
         AsyncError() => AppLoadFailed(
@@ -276,17 +274,15 @@ class _ProfileBody extends ConsumerWidget {
           ),
         ),
         if (gridPosts.isEmpty)
-          SliverPadding(
-            padding: const EdgeInsets.all(AppSpaceTokens.s16),
-            sliver: SliverToBoxAdapter(
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
               child: EmptyState(
-                kind: EmptyStateKind.explore,
-                line: tab == AppTabsActive.second
-                    ? l10n.profileSavedEmpty
+                kind: tab == AppTabsActive.second
+                    ? EmptyStateKind.saved
                     : state.designerEnabled
-                    ? l10n.profilePostsEmpty
-                    : l10n.profileLikedEmpty,
-                onCta: () => const ExploreRoute().go(context),
+                    ? EmptyStateKind.looks
+                    : EmptyStateKind.liked,
               ),
             ),
           )

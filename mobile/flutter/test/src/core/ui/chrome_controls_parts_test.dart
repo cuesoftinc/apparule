@@ -174,18 +174,14 @@ void main() {
               expect(find.text('Posting'), findsOneWidget);
             }
             for (final kind in <EmptyStateKind>[
-              EmptyStateKind.reels,
-              EmptyStateKind.messages,
-              EmptyStateKind.requests,
               EmptyStateKind.comments,
               EmptyStateKind.looks,
-              EmptyStateKind.live,
-              EmptyStateKind.events,
-              EmptyStateKind.campaigns,
-              EmptyStateKind.stories,
+              EmptyStateKind.liked,
+              EmptyStateKind.saved,
+              EmptyStateKind.notifications,
             ]) {
               await pump(tester, EmptyState(kind: kind, onCta: () {}));
-              expect(find.text(kind.line), findsOneWidget);
+              expect(find.text(kind.title), findsOneWidget);
             }
           });
 

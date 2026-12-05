@@ -175,17 +175,9 @@ class _OrdersBody extends ConsumerWidget {
           ),
         Expanded(
           child: visible.isEmpty
-              ? Center(
-                  child: SingleChildScrollView(
-                    padding: appScrollPadding(
-                      context,
-                      const EdgeInsets.all(AppSpaceTokens.s20),
-                    ),
-                    child: EmptyState(
-                      kind: EmptyStateKind.orders,
-                      onCta: () => const ExploreRoute().go(context),
-                    ),
-                  ),
+              ? EmptyStateBody(
+                  kind: EmptyStateKind.orders,
+                  onCta: () => const ExploreRoute().go(context),
                 )
               : RefreshIndicator(
                   onRefresh: ref.read(ordersViewModelProvider.notifier).refresh,

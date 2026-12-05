@@ -149,9 +149,9 @@ void main() {
     await pump(tester, 'nobody.here');
 
     expect(find.byType(NotFoundState), findsOneWidget);
-    expect(find.text('Profile Not Found'), findsOneWidget);
+    expect(find.text('This profile is not available'), findsOneWidget);
     expect(
-      find.text('@nobody.here doesn’t exist (or isn’t visible).'),
+      find.text('It may have been removed or made private.'),
       findsOneWidget,
     );
     expect(find.text('Back'), findsWidgets);

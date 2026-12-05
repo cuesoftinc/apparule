@@ -205,8 +205,9 @@ void main() {
             repo: const BodyRepositoryFake(body: null),
             onRetake: () => calls.add('retake'),
           );
+          expect(find.text('No 3D body yet'), findsOneWidget);
           expect(
-            find.text('No 3D body yet. Take your measurements to build one.'),
+            find.text('Take your measurements to build one.'),
             findsOneWidget,
           );
           expect(find.byType(YourBodyStage), findsNothing);

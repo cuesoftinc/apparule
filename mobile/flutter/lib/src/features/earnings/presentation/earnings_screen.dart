@@ -82,19 +82,9 @@ class EarningsScreen extends ConsumerWidget {
         ),
         // Null is the expected non-designer case: the become-a-designer
         // empty state, never an error surface.
-        AsyncData() => Center(
-          child: SingleChildScrollView(
-            padding: appScrollPadding(
-              context,
-              const EdgeInsets.all(AppSpaceTokens.s20),
-            ),
-            child: EmptyState(
-              kind: EmptyStateKind.orders,
-              line: l10n.earningsBecomeDesignerLine,
-              ctaLabel: l10n.settingsBecomeDesigner,
-              onCta: () => const DesignerOnboardingRoute().push<void>(context),
-            ),
-          ),
+        AsyncData() => EmptyStateBody(
+          kind: EmptyStateKind.earningsDesigner,
+          onCta: () => const DesignerOnboardingRoute().push<void>(context),
         ),
         AsyncError() => AppLoadFailed(
           message: l10n.screenLoadFailed,
@@ -246,11 +236,7 @@ class _EarningsBody extends ConsumerWidget {
         AppSectionLabel(l10n.earningsRecentActivity),
         const SizedBox(height: AppSpaceTokens.s12),
         if (earnings.transactions.isEmpty)
-          EmptyState(
-            kind: EmptyStateKind.orders,
-            line: l10n.earningsEmptyLedger,
-            onCta: () => const ExploreRoute().go(context),
-          )
+          const EmptyState(kind: EmptyStateKind.earningsLedger)
         else
           AppSurface(
             padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),

@@ -259,6 +259,7 @@ void main() {
             body: const BodyRepositoryFake(body: null),
             onTakeMeasurements: () => calls.add('measure'),
           );
+          expect(find.text('No 3D body yet'), findsOneWidget);
           expect(
             find.text('Build your 3D body first, then try looks on it.'),
             findsOneWidget,

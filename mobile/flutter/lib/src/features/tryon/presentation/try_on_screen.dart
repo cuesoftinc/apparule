@@ -6,6 +6,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
@@ -229,9 +230,9 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
           return FitScreenFrame(
             header: _header(context, look: look),
             children: <Widget>[
-              FitStateMessage(
-                line: l10n.tryOnNeedsBodyLine,
-                ctaLabel: l10n.tryOnNeedsBodyCta,
+              const Spacer(),
+              EmptyState(
+                kind: EmptyStateKind.tryOnBody,
                 onCta: _takeMeasurements,
               ),
             ],
