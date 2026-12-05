@@ -40,6 +40,7 @@ import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_api.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
+import 'package:apparule/src/features/profile/data/notification_repository_states.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
@@ -85,6 +86,12 @@ const bool _messageStates =
 /// deletion request wait, then fail.
 const bool _settingsStates =
     String.fromEnvironment('SAMPLE_SETTINGS') == 'states';
+
+/// `--dart-define=SAMPLE_NOTIFICATIONS=states` draws the Notifications
+/// Loading, Error, Empty and Order Load Error states on a phone, one per
+/// visit.
+const bool _notificationStates =
+    String.fromEnvironment('SAMPLE_NOTIFICATIONS') == 'states';
 
 /// The signed-in account for the social API repositories. It rebuilds when
 /// the session's account changes, so no repository keeps another account's
@@ -235,13 +242,16 @@ List<Override> fakeRepositoryOverrides({
             ? OrderRepositoryApi(dio: ref.watch(apiClientProvider))
             : OrderRepositoryFake()),
   ),
-  notificationRepositoryProvider.overrideWith(
-    (ref) =>
+  notificationRepositoryProvider.overrideWith((ref) {
+    final inner =
         notificationRepository ??
         (apiAuth
             ? NotificationRepositoryApi(dio: ref.watch(apiClientProvider))
-            : NotificationRepositoryFake()),
-  ),
+            : NotificationRepositoryFake());
+    // The define is invisible to the analyzer.
+    // ignore: dead_code
+    return _notificationStates ? NotificationRepositoryStates() : inner;
+  }),
   // [profileRepository]/[earningsRepository] are the profile/earnings
   // wave's seams: tests pin the fake's clock or switch the seeded viewer
   // (`maisonadaora` renders the populated C14 canvas story).

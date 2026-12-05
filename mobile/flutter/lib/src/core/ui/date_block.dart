@@ -1,8 +1,8 @@
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// DateBlock — the Figma `Date Block` (282:1869): a 52 x 56 tile with the
-/// month over the day number, the date lead of an event row.
+/// DateBlock — the Figma `Date Block` (282:1869): a 52 x 56 block with the
+/// month over the day number, no fill, the date lead of an event row.
 class DateBlock extends StatelessWidget {
   const DateBlock({required this.month, required this.day, super.key});
 
@@ -17,19 +17,15 @@ class DateBlock extends StatelessWidget {
     return Semantics(
       label: '$day $month',
       excludeSemantics: true,
-      child: Container(
+      child: SizedBox(
         width: 52,
         height: 56,
-        decoration: BoxDecoration(
-          color: colors.accentTint,
-          borderRadius: BorderRadius.circular(context.appRadii.md),
-        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             Text(
               month.toUpperCase(),
-              style: type.label.copyWith(color: colors.accentPressed),
+              style: type.label.copyWith(color: colors.textSecondary),
             ),
             Text(day, style: type.heading.copyWith(color: colors.textPrimary)),
           ],

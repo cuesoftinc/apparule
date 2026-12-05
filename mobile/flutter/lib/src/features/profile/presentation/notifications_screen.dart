@@ -3,20 +3,22 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
-import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/caught_up_divider.dart';
+import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/follow_chip.dart';
+import 'package:apparule/src/core/ui/live_badge.dart';
+import 'package:apparule/src/core/ui/notification_row.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
-import 'package:apparule/src/core/ui/morph_swap.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/notification_route.dart';
@@ -28,10 +30,10 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// C10 — the notifications sheet (pages.md: activity list grouped by
-/// day, swipe-to-clear). Unread rows tint + dot for THIS visit; opening
-/// the screen marks everything read in the repository, so the state
-/// persists to the next visit and clears the MI-16 Orders-tab badge.
+/// The notifications list (Figma `Notifications`, 563:33585): New over
+/// Earlier, one `Notification Row` each. Opening the screen marks everything
+/// read in the repository, so the state persists to the next visit and clears
+/// the Orders-tab badge; this visit's snapshot keeps its unread dots.
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -48,8 +50,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final l10n = context.l10n;
     final state = ref.watch(notificationsViewModelProvider);
 
-    // Mark read once the list has loaded — the loaded snapshot keeps its
-    // unread tints; the repository (and tab badge) flip immediately.
+    // Mark read once the list has loaded; the loaded snapshot keeps its
+    // unread dots, the repository (and tab badge) flip immediately.
     if (!_markedRead && state.hasValue) {
       _markedRead = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -71,10 +73,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       },
       body: switch (state) {
         AsyncData(:final value) => _NotificationsBody(notifications: value),
-        AsyncError() => AppLoadFailed(
-          message: l10n.screenLoadFailed,
-          retryLabel: l10n.screenRetry,
-          onRetry: () => ref.invalidate(notificationsViewModelProvider),
+        AsyncError() => Center(
+          child: StateMessage(
+            kind: StateMessageKind.error,
+            icon: LucideIcons.circleAlert,
+            title: l10n.notificationsLoadFailedTitle,
+            body: l10n.notificationsLoadFailedBody,
+            actionLabel: l10n.notificationsLoadFailedRetry,
+            onAction: () => ref.invalidate(notificationsViewModelProvider),
+          ),
         ),
         _ => const _NotificationsSkeleton(),
       },
@@ -82,7 +89,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   }
 }
 
-/// The C10-loading frame: avatar + line rows.
+/// The Figma `Notifications · Loading` frame: eight skeleton rows.
 class _NotificationsSkeleton extends StatelessWidget {
   const _NotificationsSkeleton();
 
@@ -90,24 +97,10 @@ class _NotificationsSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView.builder(
       physics: const NeverScrollableScrollPhysics(),
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s16,
-          vertical: AppSpaceTokens.s12,
-        ),
-      ),
-      itemCount: 6,
-      itemBuilder: (context, index) => const Padding(
-        padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
-        child: Row(
-          children: <Widget>[
-            Skeleton(kind: SkeletonKind.avatar),
-            SizedBox(width: AppSpaceTokens.s12),
-            Expanded(child: Skeleton()),
-          ],
-        ),
-      ),
+      padding: EdgeInsets.zero,
+      itemCount: 8,
+      itemBuilder: (context, index) =>
+          const SkeletonRow(kind: SkeletonRowKind.notification),
     );
   }
 }
@@ -117,68 +110,72 @@ class _NotificationsBody extends ConsumerWidget {
 
   final List<AppNotification> notifications;
 
-  /// Calendar-day grouping: Today · Yesterday · Earlier.
-  static String _groupOf(BuildContext context, DateTime at, DateTime now) {
-    final l10n = context.l10n;
-    final today = DateTime(now.year, now.month, now.day);
-    final day = DateTime(at.year, at.month, at.day);
-    final delta = today.difference(day).inDays;
-    if (delta <= 0) return l10n.notificationsToday;
-    if (delta == 1) return l10n.notificationsYesterday;
-    return l10n.notificationsEarlier;
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (notifications.isEmpty) {
+    final l10n = context.l10n;
+    final repository = ref.read(notificationRepositoryProvider);
+    final ordersFailed =
+        repository is NotificationOrdersStatus &&
+        (repository as NotificationOrdersStatus).orderUpdatesFailed;
+    if (notifications.isEmpty && !ordersFailed) {
       return const EmptyStateBody(kind: EmptyStateKind.notifications);
     }
 
     final now = ref.watch(clockProvider)();
-    final rows = <Widget>[];
-    String? group;
-    for (final notification in notifications) {
-      final rowGroup = _groupOf(context, notification.createdAt, now);
-      if (rowGroup != group) {
-        group = rowGroup;
-        rows.add(_GroupHeader(label: rowGroup));
-      }
-      rows.add(_NotificationRow(notification: notification, now: now));
-    }
-    rows.add(const CaughtUpDivider());
+    final fresh = <AppNotification>[
+      for (final n in notifications)
+        if (n.unread) n,
+    ];
+    final earlier = <AppNotification>[
+      for (final n in notifications)
+        if (!n.unread) n,
+    ];
     return ListView(
       padding: appScrollPadding(context, EdgeInsets.zero),
-      children: rows,
+      children: <Widget>[
+        if (ordersFailed)
+          AppBannerRow(
+            title: l10n.notificationsOrdersFailedTitle,
+            message: l10n.notificationsOrdersFailedBody,
+            icon: LucideIcons.circleAlert,
+            tone: BannerTone.error,
+          ),
+        if (fresh.isNotEmpty) ...<Widget>[
+          AppSectionHead(l10n.notificationsNew),
+          for (final n in fresh) _NotificationRow(notification: n, now: now),
+        ],
+        if (earlier.isNotEmpty) ...<Widget>[
+          AppSectionHead(l10n.notificationsEarlier),
+          for (final n in earlier) _NotificationRow(notification: n, now: now),
+        ],
+      ],
     );
   }
 }
 
-class _GroupHeader extends StatelessWidget {
-  const _GroupHeader({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s16,
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s8,
-      ),
-      child: Semantics(
-        header: true,
-        child: Text(
-          label,
-          style: typography.bodyStrong.copyWith(color: colors.textPrimary),
-        ),
-      ),
-    );
+/// The name and the rest of the sentence of one row. A sentence that leads
+/// with the actor splits there; an event reminder leads with the event's
+/// title; a system notice shows the sender over the whole sentence.
+({String name, String detail}) _split(AppNotification n) {
+  var text = n.text.trim();
+  if (text.endsWith('.')) text = text.substring(0, text.length - 1);
+  if (n.kind == NotificationKind.eventReminder) {
+    for (final cue in const <String>[
+      ' starts ',
+      ' is live',
+      ' was cancelled',
+    ]) {
+      final at = text.indexOf(cue);
+      if (at > 0) {
+        return (name: text.substring(0, at), detail: text.substring(at + 1));
+      }
+    }
   }
+  if (n.actorUsername.isNotEmpty && text.startsWith(n.actorUsername)) {
+    final rest = text.substring(n.actorUsername.length).trim();
+    if (rest.isNotEmpty) return (name: n.actorUsername, detail: rest);
+  }
+  return (name: n.actorUsername, detail: text);
 }
 
 class _NotificationRow extends ConsumerWidget {
@@ -188,99 +185,42 @@ class _NotificationRow extends ConsumerWidget {
   final DateTime now;
 
   void _open(BuildContext context) {
-    // CLASS 7: one exhaustive kind→route mapping — payout can never
-    // silently ride a grouping getter into OrderDetail again (D21).
+    // One exhaustive kind to route mapping: payout can never silently ride a
+    // grouping getter into OrderDetail (D21).
     unawaited(notificationRoute(notification).push<void>(context));
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
+    final colors = Theme.of(context).extension<AppColors>()!;
+    final parts = _split(notification);
+    final isEvent = notification.kind == NotificationKind.eventReminder;
+    final eventDay = notification.text.contains('tomorrow')
+        ? notification.createdAt.add(const Duration(days: 1))
+        : notification.createdAt;
+    final thumb = notification.thumbUrl;
 
-    // Bold the leading actor username segment (canvas anatomy).
-    final text = notification.text;
-    final actor = notification.actorUsername;
-    final leadsWithActor = text.startsWith(actor);
-    final ago = formatAgo(notification.createdAt, now: now);
-
-    final dot = SizedBox(
-      width: AppSpaceTokens.s12,
-      child: notification.unread
-          ? Center(
-              child: Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: colors.accentDefault,
-                  borderRadius: BorderRadius.circular(radii.full),
-                ),
-              ),
+    final row = NotificationRow(
+      name: parts.name,
+      detail:
+          '${parts.detail} · ${formatAgo(notification.createdAt, now: now)}',
+      image: seedMediaImageOrNull(notification.actorAvatarUrl),
+      unread: notification.unread,
+      thumb: thumb == null ? null : seedMediaImage(thumb),
+      date: isEvent
+          ? (
+              month: formatDayMonth(eventDay).split(' ').last,
+              day: '${eventDay.day}',
             )
           : null,
-    );
-
-    final content = Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpaceTokens.s16,
-        vertical: AppSpaceTokens.s12,
-      ),
-      child: Row(
-        children: <Widget>[
-          dot,
-          const SizedBox(width: AppSpaceTokens.s4),
-          Avatar(
-            name: actor,
-            image: seedMediaImageOrNull(notification.actorAvatarUrl),
-          ),
-          const SizedBox(width: AppSpaceTokens.s12),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: <InlineSpan>[
-                  if (leadsWithActor) ...<InlineSpan>[
-                    TextSpan(
-                      text: actor,
-                      style: typography.bodyStrong.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    TextSpan(text: text.substring(actor.length)),
-                  ] else
-                    TextSpan(text: text),
-                  TextSpan(
-                    text: '  $ago',
-                    style: typography.caption.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-              style: typography.body.copyWith(color: colors.textPrimary),
-            ),
-          ),
-          // Trailing per the NotificationRow contract (design.md §8.2b):
-          // Follow morph on follow kinds / post thumb / none.
-          if (notification.kind == NotificationKind.follow) ...<Widget>[
-            const SizedBox(width: AppSpaceTokens.s12),
-            _FollowBackButton(username: actor),
-          ] else if (notification.thumbUrl case final thumb?) ...<Widget>[
-            const SizedBox(width: AppSpaceTokens.s12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(radii.md),
-              child: Image(
-                image: seedMediaImage(thumb),
-                width: 44,
-                height: 44,
-                fit: BoxFit.cover,
-              ),
-            ),
-          ],
-        ],
-      ),
+      trailing: switch (notification.kind) {
+        NotificationKind.follow => _FollowBackChip(
+          username: notification.actorUsername,
+        ),
+        NotificationKind.liveStarted => const LiveBadge(),
+        _ => null,
+      },
+      onPressed: () => _open(context),
     );
 
     return Dismissible(
@@ -292,35 +232,20 @@ class _NotificationRow extends ConsumerWidget {
       background: Container(
         color: colors.stateDanger.withValues(alpha: 0.12),
         alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: AppSpaceTokens.s24),
+        padding: const EdgeInsets.only(right: 24),
         child: Icon(LucideIcons.trash2, color: colors.stateDanger),
       ),
-      child: AppPressable(
-        onPressed: () => _open(context),
-        semanticLabel: '${notification.text}. ${l10n.notificationsClearLabel}',
-        builder: (context, state) => ColoredBox(
-          color: notification.unread ? colors.accentTint : Colors.transparent,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              content,
-              ...appControlOverlays(context, state, radius: BorderRadius.zero),
-            ],
-          ),
-        ),
-      ),
+      child: row,
     );
   }
 }
 
-/// The follow-kind trailing morph (MI-7): gradient "Follow" until the
-/// viewer follows back, then quiet "Following" whose tap opens the
-/// unfollow confirm — one mutation path through FollowGraphController,
-/// so C12/C9/C3 re-derive with this row. The optimistic overlay morphs
-/// the button THIS frame (`overlay[username] ?? serverValue`, D58),
-/// cross-morphing 150ms; failure rolls back and toasts via runAction.
-class _FollowBackButton extends ConsumerWidget {
-  const _FollowBackButton({required this.username});
+/// The follow-kind trailing chip: "Follow Back" until the viewer follows,
+/// then quiet "Following" whose tap opens the unfollow confirm. One mutation
+/// path through FollowGraphController, so every follow surface re-derives
+/// with this row; failure rolls back and toasts via runAction.
+class _FollowBackChip extends ConsumerWidget {
+  const _FollowBackChip({required this.username});
 
   final String username;
 
@@ -346,21 +271,18 @@ class _FollowBackButton extends ConsumerWidget {
       }
     }
 
-    return MorphSwap(
-      child: Button(
-        key: ValueKey<bool>(follows),
-        label: follows ? l10n.exploreFollowing : l10n.exploreFollow,
-        kind: follows ? ButtonKind.quiet : ButtonKind.gradientPrimary,
-        size: ButtonSize.sm,
-        onPressed: follows
-            ? () => unawaited(unfollow())
-            : () => unawaited(
-                runAction(
-                  context,
-                  () => controller.setFollow(username, follow: true),
-                ),
+    return FollowChip(
+      key: ValueKey<bool>(follows),
+      label: follows ? l10n.exploreFollowing : l10n.notificationsFollowBack,
+      following: follows,
+      onPressed: follows
+          ? () => unawaited(unfollow())
+          : () => unawaited(
+              runAction(
+                context,
+                () => controller.setFollow(username, follow: true),
               ),
-      ),
+            ),
     );
   }
 }
