@@ -51,7 +51,7 @@ describe("Input (§8.2 + §8.2b kinds)", () => {
   });
 
   it("currency kind shows the ₦ prefix and no ISO code", () => {
-    render(<Input kind="currency" aria-label="budget" />);
+    render(<Input kind="currency" currency="NGN" aria-label="budget" />);
     expect(screen.getByText("₦")).toBeInTheDocument();
     expect(screen.queryByText("NGN")).not.toBeInTheDocument();
   });

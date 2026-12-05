@@ -27,6 +27,7 @@ class TransactionRow extends StatelessWidget {
     required this.kind,
     required this.amountCents,
     required this.currency,
+    this.disambiguate = false,
     this.label,
     this.orderNumber,
     this.providerRef,
@@ -41,6 +42,9 @@ class TransactionRow extends StatelessWidget {
   final int amountCents;
 
   final String currency;
+
+  /// Two currencies sharing a symbol are on the screen: write `US$`, `CA$`.
+  final bool disambiguate;
 
   /// First-line override; defaults to `{kind label} · {orderNumber}`.
   final String? label;
@@ -65,6 +69,11 @@ class TransactionRow extends StatelessWidget {
     final typography = theme.extension<AppTypography>()!;
 
     final negative = amountCents < 0;
+    final amount = formatMoney(
+      amountCents,
+      currency: currency,
+      disambiguate: disambiguate,
+    );
     final line =
         label ??
         (orderNumber == null ? kind.label : '${kind.label} · $orderNumber');
@@ -118,8 +127,7 @@ class TransactionRow extends StatelessWidget {
             ),
             const SizedBox(width: AppSpaceTokens.s12),
             Text(
-              '${negative ? '' : '+'}'
-              '${formatMoney(amountCents, currency: currency)}',
+              '${negative ? '' : '+'}$amount',
               style: typography.bodyStrong.copyWith(
                 color: negative ? colors.textPrimary : colors.stateFits,
                 fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],

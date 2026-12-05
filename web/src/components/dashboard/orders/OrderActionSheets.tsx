@@ -13,6 +13,7 @@ import { FormRow } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Sheet } from "@/components/ui/Sheet";
+import { inputToMinor, minorToInput } from "@/lib/format";
 
 interface ActionSheetProps<T> {
   open: boolean;
@@ -40,16 +41,18 @@ export function QuoteSheet({
   onOpenChange,
   onSubmit,
   initialQuoteCents,
+  currency,
 }: ActionSheetProps<{ quoteCents: number; dueAt: string }> & {
   initialQuoteCents?: number | null;
+  currency: string;
 }) {
   const [amount, setAmount] = useState(
-    initialQuoteCents ? String(initialQuoteCents / 100) : "",
+    initialQuoteCents ? minorToInput(initialQuoteCents, currency) : "",
   );
   const [dueAt, setDueAt] = useState<Date | null>(null);
   const [busy, setBusy] = useState(false);
-  const parsed = Number(amount.replace(/[^\d.]/g, ""));
-  const valid = Number.isFinite(parsed) && parsed > 0 && dueAt !== null;
+  const quoteCents = inputToMinor(amount, currency);
+  const valid = quoteCents !== null && quoteCents > 0 && dueAt !== null;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Send a quote">
@@ -60,7 +63,7 @@ export function QuoteSheet({
           if (!valid || !dueAt) return;
           setBusy(true);
           onSubmit({
-            quoteCents: Math.round(parsed * 100),
+            quoteCents: quoteCents!,
             dueAt: dueAt.toISOString().slice(0, 10),
           }).finally(() => setBusy(false));
         }}
@@ -68,6 +71,7 @@ export function QuoteSheet({
         <FormRow label="Quote" required>
           <Input
             kind="currency"
+            currency={currency}
             aria-label="Quote amount"
             placeholder="45,000"
             value={amount}

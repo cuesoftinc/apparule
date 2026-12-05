@@ -35,7 +35,7 @@ void main() {
           expect(
             find.text(
               'Share two photos and get your measurements. Order from '
-              'Nigerian designers who sew to them, priced in naira.',
+              'Nigerian designers who sew to them, priced in any currency.',
             ),
             findsOneWidget,
           );
@@ -74,6 +74,10 @@ void main() {
           tester,
         ) async {
           final launched = <String>[];
+          // A phone's height: the links sit below the 600 px default fold.
+          tester.view.physicalSize = const Size(390, 844);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
           tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
             const MethodChannel('plugins.flutter.io/url_launcher'),
             (call) async {

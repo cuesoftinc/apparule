@@ -464,6 +464,26 @@ func TestRunIsIdempotent(t *testing.T) {
 	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url LIKE 'http://192.168.100.30:8333/test/%'`); n != 40 {
 		t.Fatalf("%d accounts carry a public avatar URL, want 40", n)
 	}
+	// An earlier seed spelled the amount in a quote note another way: a rerun rewrites that row, never adds a second.
+	quotes := count(t, db, `SELECT count(*) FROM notification WHERE kind = 'quote'`)
+	if quotes == 0 {
+		t.Fatal("the seed wrote no quote notes")
+	}
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE notification SET text = regexp_replace(text, ' — .*$', ' — KSh 12,000') WHERE kind = 'quote'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(ctx, db, store, o); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, db, `SELECT count(*) FROM notification WHERE kind = 'quote'`); n != quotes {
+		t.Fatalf("a rerun left %d quote notes, want %d", n, quotes)
+	}
+	if n := count(t, db, `SELECT count(*) FROM notification WHERE kind = 'quote' AND text LIKE '% — KSh 12,000'`); n != 0 {
+		t.Fatalf("%d quote notes kept the earlier spelling", n)
+	}
 	// A store that does not serve avatars leaves them unset, and a later run sets them.
 	o.Reachable = func(string) bool { return false }
 	skipped, err := Run(ctx, db, store, o)
@@ -687,5 +707,37 @@ func TestRunStopsOnAnOrderTheSeedDidNotWrite(t *testing.T) {
 	}
 	if count(t, db, `SELECT count(*) FROM request WHERE id = $1`, request) != 1 || count(t, db, `SELECT count(*) FROM account WHERE username = 'amara.designs'`) != 1 {
 		t.Fatal("a failed run removed rows")
+	}
+}
+
+func TestQuoteNotesWriteSharedSymbolsApart(t *testing.T) {
+	usd, cad, gbp := "USD", "CAD", "GBP"
+	r := &run{posts: map[string]*postState{"a": {spec: &SpecPost{Currency: &usd}}, "b": {spec: &SpecPost{Currency: &cad}}, "c": {spec: &SpecPost{Currency: &gbp}}}}
+	quoted := func(posts ...string) []SpecOrder {
+		var out []SpecOrder
+		for _, p := range posts {
+			out = append(out, SpecOrder{Post: p, Status: "quoted"})
+		}
+		return out
+	}
+	for _, c := range []struct {
+		orders []SpecOrder
+		want   bool
+	}{
+		{quoted("a", "b"), true}, {quoted("a", "c"), false}, {quoted("a", "a"), false},
+		{append(quoted("a"), SpecOrder{Post: "b", Status: "paid"}), false}, {nil, false},
+	} {
+		if got := r.amountsClash(c.orders); got != c.want {
+			t.Errorf("amountsClash(%v) = %v, want %v", c.orders, got, c.want)
+		}
+	}
+	if got := quoteText("Ada", "7", 8_500, "USD", true); got != "Ada quoted your request #7 — US$85" {
+		t.Errorf("qualified USD note: %q", got)
+	}
+	if got := quoteText("Ada", "8", 12_000, "CAD", true); got != "Ada quoted your request #8 — CA$120" {
+		t.Errorf("qualified CAD note: %q", got)
+	}
+	if got := quoteText("Ada", "9", 8_500, "USD", false); got != "Ada quoted your request #9 — $85" {
+		t.Errorf("plain USD note: %q", got)
 	}
 }

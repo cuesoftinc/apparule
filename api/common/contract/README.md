@@ -83,6 +83,14 @@ event: `api/uploads` waits for it before it stores anything) is
 [moderation.verdict.schema.json](moderation.verdict.schema.json); the decision
 it becomes is `moderation.decided`.
 
+## Currency table
+
+[currency/currencies.json](currency/currencies.json) is the one table of ISO
+code, symbol, disambiguated symbol and minor-unit exponent (ruling C60). Go
+embeds it; `make gen-currencies` writes the web and Flutter copies and
+[currency/golden.json](currency/golden.json), the cases every platform's tests
+format and compare. `make check-currencies` fails when a generated file drifts.
+
 ## Changing a schema
 
 1. Additive change (new optional field): edit the schema and bump the

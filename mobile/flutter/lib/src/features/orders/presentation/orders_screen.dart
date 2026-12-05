@@ -116,6 +116,11 @@ class _OrdersBody extends ConsumerWidget {
       for (final order in orders)
         if (!hasDesignerSide || order.viewerRole == role) order,
     ];
+    // Two currencies sharing a symbol on this list read US$ and CA$ (C60).
+    final disambiguate = currenciesClash(<String>[
+      for (final order in visible)
+        if (order.displayAmountCents != null) order.currency,
+    ]);
     // The C13 KYC-lapse banner: persistent until the payout account
     // re-verifies, since posts stop accepting requests and payouts queue.
     final kycLapsed =
@@ -186,8 +191,10 @@ class _OrdersBody extends ConsumerWidget {
                     itemCount: visible.length,
                     separatorBuilder: (context, index) =>
                         const SizedBox(height: AppSpaceTokens.s12),
-                    itemBuilder: (context, index) =>
-                        _OrderCard(order: visible[index]),
+                    itemBuilder: (context, index) => _OrderCard(
+                      order: visible[index],
+                      disambiguate: disambiguate,
+                    ),
                   ),
                 ),
         ),
@@ -197,9 +204,10 @@ class _OrdersBody extends ConsumerWidget {
 }
 
 class _OrderCard extends StatelessWidget {
-  const _OrderCard({required this.order});
+  const _OrderCard({required this.order, required this.disambiguate});
 
   final Order order;
+  final bool disambiguate;
 
   /// The contextual list action per state and role (canvas C8-orders).
   (String, ButtonKind)? _action(BuildContext context) {
@@ -208,7 +216,11 @@ class _OrderCard extends StatelessWidget {
       return switch (order.status) {
         OrderStatus.quoted when order.quoteCents != null => (
           l10n.ordersPayCta(
-            formatMoney(order.quoteCents!, currency: order.currency),
+            formatMoney(
+              order.quoteCents!,
+              currency: order.currency,
+              disambiguate: disambiguate,
+            ),
           ),
           ButtonKind.primary,
         ),
@@ -285,7 +297,11 @@ class _OrderCard extends StatelessWidget {
                     if (amount != null) ...<Widget>[
                       const SizedBox(height: AppSpaceTokens.s4),
                       Text(
-                        formatMoney(amount, currency: order.currency),
+                        formatMoney(
+                          amount,
+                          currency: order.currency,
+                          disambiguate: disambiguate,
+                        ),
                         style: typography.bodyStrong.copyWith(
                           color: colors.textPrimary,
                           fontFeatures: const <FontFeature>[

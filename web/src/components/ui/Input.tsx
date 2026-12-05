@@ -30,10 +30,21 @@ export interface InputProps
   /** numeric kind: controlled unit + toggle callback (MI-13). */
   unit?: MeasureUnit;
   onUnitChange?: (unit: MeasureUnit) => void;
-  /** currency kind: ISO 4217 code whose symbol prefixes the field. */
-  currency?: string;
-  /** textarea kind uses TextareaProps instead. */
-  kind?: Exclude<InputKind, "textarea">;
+  /** textarea kind uses TextareaProps instead; currency kind uses CurrencyInputProps. */
+  kind?: Exclude<InputKind, "textarea" | "currency">;
+  currency?: never;
+}
+
+/** The currency kind always names its currency: no field falls back to naira. */
+export interface CurrencyInputProps
+  extends
+    BaseProps,
+    Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "kind"> {
+  kind: "currency";
+  /** ISO 4217 code whose symbol prefixes the field. */
+  currency: string;
+  unit?: never;
+  onUnitChange?: never;
 }
 
 export interface TextareaProps
@@ -55,7 +66,7 @@ const frame = (error: boolean, disabled: boolean, multiline = false) =>
     disabled && "opacity-40",
   );
 
-export function Input(props: InputProps | TextareaProps) {
+export function Input(props: InputProps | CurrencyInputProps | TextareaProps) {
   const errorId = useId();
   const { kind = "text", error, className } = props;
 
@@ -112,7 +123,7 @@ export function Input(props: InputProps | TextareaProps) {
     unit,
     onUnitChange,
     disabled,
-    currency = "NGN",
+    currency,
     ...rest
   } = props;
   /* eslint-enable @typescript-eslint/no-unused-vars */
@@ -123,7 +134,7 @@ export function Input(props: InputProps | TextareaProps) {
         {kind === "search" ? (
           <Search size={18} className="shrink-0 text-text-2" aria-hidden />
         ) : null}
-        {kind === "currency" ? (
+        {kind === "currency" && currency !== undefined ? (
           <span className="shrink-0 text-body font-semibold text-text-2">
             {currencySymbol(currency)}
           </span>

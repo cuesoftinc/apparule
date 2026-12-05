@@ -15,12 +15,18 @@ import {
 } from "@/components/ui/EarningsSummary";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { moneyOptionsFor } from "@/lib/format";
 
 export function EarningsView() {
   const { account } = useAuth();
   const router = useRouter();
   const { earnings, loading, error, errorCode, payoutAccount, reload } =
     useEarnings(account?.designer.enabled ? account.username : null);
+  const money = moneyOptionsFor(
+    earnings
+      ? [earnings.currency, ...earnings.transactions.map((t) => t.currency)]
+      : [],
+  );
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6">
@@ -56,7 +62,7 @@ export function EarningsView() {
         <>
           <div className="grid gap-4 md:grid-cols-[1fr_auto]">
             <section aria-label="Balances">
-              <EarningsSummary earnings={earnings} />
+              <EarningsSummary earnings={earnings} {...money} />
             </section>
             {/* Figma 210:3: payout-account card with the Verified chip, fee
                 note, and the change link → B8. */}
@@ -135,7 +141,7 @@ export function EarningsView() {
               <ul data-testid="transactions-list">
                 {earnings.transactions.map((entry) => (
                   <li key={entry.id}>
-                    <TransactionRow entry={entry} />
+                    <TransactionRow entry={entry} {...money} />
                   </li>
                 ))}
               </ul>

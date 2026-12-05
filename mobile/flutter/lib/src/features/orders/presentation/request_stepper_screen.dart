@@ -168,7 +168,10 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
             notes: _notes.text.trim(),
             // CLASS 8: the one shared money parser (with the C8 quote
             // sheet) — grouping/symbols never invalidate a budget.
-            budgetCents: parseAmountMinor(_budget.text),
+            budgetCents: parseAmountMinor(
+              _budget.text,
+              currency: requestContext.post.currency,
+            ),
             targetDate: _needBy,
           );
       // MI-20 medium: request submitted.
@@ -257,7 +260,10 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
           onPressed: session == null ? null : () => _goToStep(1),
         );
       case 1:
-        final budgetKobo = parseAmountMinor(_budget.text);
+        final budgetKobo = parseAmountMinor(
+          _budget.text,
+          currency: requestContext.post.currency,
+        );
         final basePrice = requestContext.post.basePriceCents;
         body = _DetailsStep(
           notes: _notes,
@@ -559,7 +565,10 @@ class _DetailsStep extends StatelessWidget {
           controller: budget,
           keyboardType: TextInputType.number,
           onChanged: (_) => onFieldChanged(),
-          hintText: formatMoney(4500000, currency: currency),
+          hintText: formatMoney(
+            majorToMinor(45000, currency: currency),
+            currency: currency,
+          ),
           unit: currencySymbol(currency),
         ),
         if (budgetBelowBase) ...<Widget>[
@@ -671,7 +680,7 @@ class _ReviewStepState extends State<_ReviewStep> {
     final session = widget.session;
     final needBy = widget.needBy;
     final notes = widget.notes;
-    final budgetKobo = parseAmountMinor(widget.budget);
+    final budgetKobo = parseAmountMinor(widget.budget, currency: post.currency);
 
     Widget reviewRow(String label, String value) => Row(
       crossAxisAlignment: CrossAxisAlignment.start,

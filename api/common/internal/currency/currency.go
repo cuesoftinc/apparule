@@ -1,43 +1,62 @@
 // Package currency writes an amount for a person: the currency symbol joined
 // to the number (£85, ₦45,000, €120, $85), never an ISO code (ruling C60).
 // Storage and APIs keep the ISO 4217 code and minor units; only display goes
-// through here.
+// through here. The table and the golden cases are shared with the web and
+// Flutter formatters (contract/currency).
 package currency
 
 import (
+	"encoding/json"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/cuesoftinc/apparule/api/common/contract"
 )
 
-const nbsp = " "
+const (
+	nbsp  = "\u00a0"
+	minus = "\u2212"
+)
 
 type info struct {
 	symbol    string // what a person sees; "$" alone for the dollar
-	qualified string // what a person sees where two currencies share symbol
+	qualified string // what a person sees where two currencies share a symbol
 	exponent  int
 }
 
-// table covers every currency the app prices in (C37, C47) plus CAD and AUD,
-// the dollars a UK or Australian designer brings. A currency whose symbol is
-// its own code (AED) has no distinct symbol in CLDR and keeps the code.
-var table = map[string]info{
-	"NGN": {"₦", "₦", 2},
-	"GHS": {"GH₵", "GH₵", 2},
-	"KES": {"KSh", "KSh", 2},
-	"ZAR": {"R", "R", 2},
-	"XOF": {"CFA", "CFA", 0},
-	"USD": {"$", "US$", 2},
-	"CAD": {"$", "CA$", 2},
-	"AUD": {"$", "A$", 2},
-	"GBP": {"£", "£", 2},
-	"EUR": {"€", "€", 2},
-	"AED": {"AED", "AED", 2},
-	"KRW": {"₩", "₩", 0},
-	"JPY": {"¥", "JP¥", 0},
+// table is the canonical currency table (contract/currency/currencies.json),
+// shared with the web and Flutter formatters. A currency CLDR has no symbol
+// for keeps its code as the symbol; the table lists those as symbolSource
+// "code".
+var table = load()
+
+func load() map[string]info {
+	raw, err := contract.Currency.ReadFile("currency/currencies.json")
+	if err != nil {
+		panic(err)
+	}
+	var doc struct {
+		Currencies []struct {
+			Code          string `json:"code"`
+			Symbol        string `json:"symbol"`
+			Disambiguated string `json:"disambiguated"`
+			Exponent      int    `json:"exponent"`
+		} `json:"currencies"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		panic(err)
+	}
+	out := make(map[string]info, len(doc.Currencies))
+	for _, c := range doc.Currencies {
+		out[c.Code] = info{c.Symbol, c.Disambiguated, c.Exponent}
+	}
+	return out
 }
+
+func normalize(code string) string { return strings.ToUpper(strings.TrimSpace(code)) }
 
 // Option changes how Format writes a symbol.
 type Option func(*options)
@@ -51,7 +70,7 @@ type options struct{ qualified bool }
 func Disambiguated() Option { return func(o *options) { o.qualified = true } }
 
 func lookup(code string) (info, bool) {
-	i, ok := table[strings.ToUpper(code)]
+	i, ok := table[normalize(code)]
 	return i, ok
 }
 
@@ -86,7 +105,7 @@ func Symbol(code string, opts ...Option) string {
 	i, ok := lookup(code)
 	switch {
 	case !ok:
-		return strings.ToUpper(code)
+		return normalize(code)
 	case o.qualified:
 		return i.qualified
 	}
@@ -102,7 +121,7 @@ func Clash(codes ...string) bool {
 		if !ok {
 			continue
 		}
-		c = strings.ToUpper(c)
+		c = normalize(c)
 		if prev, dup := seen[i.symbol]; dup && prev != c {
 			return true
 		}
@@ -138,7 +157,7 @@ func Format(minor int64, code string, opts ...Option) string {
 		sym += nbsp
 	}
 	if neg {
-		return "-" + sym + s
+		return minus + sym + s
 	}
 	return sym + s
 }

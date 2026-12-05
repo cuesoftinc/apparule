@@ -34,6 +34,9 @@ const SKIP_FILES = new Set([
 ]);
 const SKIP_PATHS = [/^public\/.*openapi.*\.json$/];
 
+const CUR = String.raw`[\w.?\[\]]*[cC]urrency[\w.?]*`;
+const AMT = String.raw`[\w.?\[\]]*(?:[aA]mount|[pP]rice|[tT]otal|[fF]ee|[qQ]uote|[bB]udget|[bB]alance|[cC]ents|[mM]inor|[pP]ending|[nN]et)[\w.?]*`;
+
 const RULES = [
   {
     id: "iso-code-price",
@@ -50,10 +53,34 @@ const RULES = [
     ),
   },
   {
+    id: "iso-code-display-prop",
+    why: "ISO code given to a label, unit or text prop; show the symbol",
+    pattern: new RegExp(
+      `\\b(?:label|text|title|unit|suffix|prefix|hint|placeholder|caption|description|helper|subtitle|heading|aria-label)\\s*[=:]\\s*\\{?\\s*["'\`]${CODE}["'\`]`,
+    ),
+  },
+  {
     id: "code-interpolation",
-    why: "currency code interpolated as a price prefix; use formatMoney",
-    pattern:
-      /\$\{\s*[\w.?]*[cC]urrency[\w.?]*\s*\}[ \u00a0]?(?:\$\{|\d)|\$\{\s*[\w.?]*[cC]urrency[\w.?]*\s*\}[ \u00a0]["'`]/,
+    why: "currency and amount side by side; use formatMoney",
+    pattern: new RegExp(
+      [
+        String.raw`\$\{\s*${CUR}\s*\}[ \u00a0]?(?:\$\{|\d)`,
+        String.raw`\$\{\s*${CUR}\s*\}[ \u00a0]["'\`]`,
+        String.raw`\$\{[^}]*${AMT}[^}]*\}[ \u00a0]?\$\{\s*${CUR}\s*\}`,
+        String.raw`\{\s*${CUR}\s*\}[ \u00a0]*\{[^{}]*${AMT}[^{}]*\}`,
+        String.raw`\{[^{}]*${AMT}[^{}]*\}[ \u00a0]*\{\s*${CUR}\s*\}`,
+      ].join("|"),
+    ),
+  },
+  {
+    id: "currency-display-code",
+    why: "currency written as its code or name; use formatMoney",
+    pattern: /currencyDisplay\s*[:=]\s*["'`](?:code|name)["'`]/,
+  },
+  {
+    id: "intl-currency-style",
+    why: "Intl currency style bypasses formatMoney; use formatMoney",
+    pattern: /style\s*:\s*["'`]currency["'`]/,
   },
   {
     id: "letter-n-price",
@@ -68,12 +95,42 @@ const RULES = [
   },
 ];
 
-/** Findings for one file's text; comment-only lines and trailing // comments are skipped. */
-export function scanText(text) {
+const KIND = [
+  [/\.(md|mdx|txt)$/, "prose"],
+  [/\.(ts|tsx|js|jsx|mjs|cjs)$/, "code"],
+  [/\.ya?ml$/, "yaml"],
+];
+
+/**
+ * Findings for one file's text. Markdown and text are read in full, bullets
+ * and headings included; code skips comment lines and trailing // comments;
+ * yaml skips # comments.
+ */
+export function scanText(text, path = "sample.tsx") {
+  const kind = KIND.find(([pattern]) => pattern.test(path))?.[1] ?? "data";
   const findings = [];
+  let inBlock = false;
   text.split("\n").forEach((raw, index) => {
-    if (/^\s*(\/\/|\*|\/\*|#)/.test(raw)) return;
-    const line = raw.replace(/\s\/\/.*$/, "");
+    let line = raw;
+    if (kind === "code") {
+      if (inBlock) {
+        const end = line.indexOf("*/");
+        if (end === -1) return;
+        inBlock = false;
+        line = line.slice(end + 2);
+      }
+      if (/^\s*\/\//.test(line)) return;
+      line = line.replace(/\/\*.*?\*\//g, "");
+      const open = line.indexOf("/*");
+      if (open !== -1) {
+        inBlock = true;
+        line = line.slice(0, open);
+      }
+      line = line.replace(/\s\/\/.*$/, "");
+    } else if (kind === "yaml") {
+      if (/^\s*#/.test(raw)) return;
+      line = line.replace(/\s#.*$/, "");
+    }
     for (const rule of RULES) {
       if (rule.pattern.test(line)) {
         findings.push({
@@ -113,7 +170,14 @@ function main() {
       ? resolve(process.argv[rootIndex + 1])
       : fileURLToPath(new URL("..", import.meta.url));
   const files = [];
-  for (const dir of SCAN_DIRS) walk(join(root, dir), files);
+  for (const dir of SCAN_DIRS) {
+    const before = files.length;
+    walk(join(root, dir), files);
+    if (files.length === before) {
+      console.error(`check:currency read 0 files in ${dir}`);
+      process.exit(1);
+    }
+  }
   for (const file of SCAN_FILES) {
     try {
       statSync(join(root, file));
@@ -133,7 +197,7 @@ function main() {
   }
   let count = 0;
   for (const path of scanned) {
-    for (const f of scanText(readFileSync(join(root, path), "utf8"))) {
+    for (const f of scanText(readFileSync(join(root, path), "utf8"), path)) {
       count += 1;
       console.error(`${path}:${f.line} [${f.rule}] ${f.why}\n    ${f.text}`);
     }

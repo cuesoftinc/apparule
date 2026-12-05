@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:apparule/src/core/utils/currencies.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Ruling C60: a displayed price shows its currency symbol, never an ISO
@@ -53,6 +54,9 @@ final Map<String, RegExp> _literalRules = <String, RegExp>{
     r'\$\{?[\w.?!]*[cC]urrency(?:Code)?\w*\}?',
   ),
 };
+
+/// A copy string that takes a currency code as a placeholder writes a code.
+final RegExp _currencyPlaceholder = RegExp(r'\{\w*[cC]urrency\w*\}');
 
 final RegExp _moneyApi = RegExp(
   r'NumberFormat\s*\.\s*(?:currency|simpleCurrency|compactCurrency|'
@@ -216,10 +220,12 @@ void main() {
     final findings = <_Finding>[];
     var literals = 0;
     var files = 0;
+    final filesPerRoot = <String, int>{};
 
     for (final dir in <String>['lib', 'test_goldens']) {
       for (final file in _dartFiles(dir)) {
         files++;
+        filesPerRoot.update(dir, (n) => n + 1, ifAbsent: () => 1);
         final path = file.path;
         final src = file.readAsStringSync();
         final lines = src.split('\n');
@@ -255,6 +261,15 @@ void main() {
     var arbStrings = 0;
     _walkJson(arb, null, (value) {
       arbStrings++;
+      if (_currencyPlaceholder.hasMatch(value)) {
+        findings.add(
+          _Finding(
+            'lib/l10n/app_en.arb',
+            'currency placeholder in copy',
+            value,
+          ),
+        );
+      }
       final copy = value.replaceAll(RegExp(r'\{\w+\}'), '');
       findings.addAll(_scanText('lib/l10n/app_en.arb', copy));
       if (_anyCode.hasMatch(copy)) {
@@ -287,12 +302,19 @@ void main() {
       '$arbStrings arb strings, $seedFiles seed files, $seedStrings seed '
       'strings; ${findings.length} findings',
     );
+    for (final dir in <String>['lib', 'test_goldens']) {
+      expect(filesPerRoot[dir] ?? 0, greaterThan(0), reason: 'read 0 in $dir');
+    }
     expect(files, greaterThan(100), reason: 'the guard read no source');
     expect(literals, greaterThan(1000));
     expect(arbStrings, greaterThan(500));
     expect(seedFiles, greaterThan(5));
     expect(seedStrings, greaterThan(100));
     expect(findings, isEmpty, reason: findings.join('\n'));
+  });
+
+  test('the guard knows every currency in the shared table', () {
+    expect(kCurrencies.keys.toSet().difference(_isoCodes.toSet()), isEmpty);
   });
 
   group('the guard patterns', () {
@@ -335,6 +357,14 @@ void main() {
         expect(_scanText('x', text), isEmpty);
       });
     }
+
+    test('an ARB placeholder that takes a currency code is flagged', () {
+      expect(
+        _currencyPlaceholder.hasMatch('Total {amount} {currency}'),
+        isTrue,
+      );
+      expect(_currencyPlaceholder.hasMatch('Total {price}'), isFalse);
+    });
 
     test('the scanner finds literals and skips comments', () {
       final found = _literals(

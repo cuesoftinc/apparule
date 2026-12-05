@@ -14,7 +14,7 @@ SEED_DETECT       ?= 1
 SEED_IMAGES_DIR   ?= $(CURDIR)/dev/seed/images
 SEED_IMAGES_SRC   ?= $(HOME)/work/apparule-seed-intl/images
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        seed-images seed-local deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model run-segmentation run-commerce run-web run-mobile \
+        seed-images seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model run-segmentation run-commerce run-web run-mobile \
         test-common-short verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
@@ -63,6 +63,14 @@ seed-local: ## Fill the running local stack with the international synthetic see
 		SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_DETECT_ACCOUNTS=$(SEED_DETECT) go run ./cmd/seedlocal
 	@docker compose exec -T common printenv STORAGE_ENDPOINT 2>/dev/null | grep -qx '$(SEED_HOST):8333' || \
 		echo "seed-local: phones load post images from the API's STORAGE_ENDPOINT; set STORAGE_ENDPOINT=$(SEED_HOST):8333 in .env and run: docker compose up -d common"
+
+gen-currencies: ## Regenerate the web and Flutter currency tables and the golden cases from api/common/contract/currency/currencies.json
+	node scripts/gen-currencies.mjs
+	cd web && npx prettier --write src/lib/currencies.generated.ts
+	cd mobile/flutter && dart format lib/src/core/utils/currencies.g.dart
+
+check-currencies: gen-currencies ## Fail when the generated currency tables or golden cases differ from the canonical table
+	git diff --exit-code -- web/src/lib/currencies.generated.ts mobile/flutter/lib/src/core/utils/currencies.g.dart api/common/contract/currency/golden.json
 
 tf-init: ## Init terraform (deploy/terraform)
 	terraform -chdir=deploy/terraform init
