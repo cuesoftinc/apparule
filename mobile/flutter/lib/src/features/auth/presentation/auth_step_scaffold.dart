@@ -30,16 +30,20 @@ class AuthStepScaffold extends StatelessWidget {
             header,
             lead,
             Expanded(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s8,
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s16,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s16,
+                    AppSpaceTokens.s8,
+                    AppSpaceTokens.s16,
+                    AppSpaceTokens.s16,
+                  ),
+                  child: body,
                 ),
-                child: body,
               ),
             ),
             Padding(
