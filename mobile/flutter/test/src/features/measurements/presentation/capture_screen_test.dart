@@ -21,7 +21,7 @@ import '../../../../helpers/notched.dart';
 
 /// C6 two-pose capture over the fake camera (mobile-implementation.md
 /// §10, M-10), in the new design: front "Step 1 of 2 · Front Photo" → side
-/// "Step 2 of 2 · Side Photo" → processing → measurements list, the height
+/// "Step 1 of 2 · Side Photo" → processing → measurements list, the height
 /// field and step, per-pose first-failure Photo Check with
 /// retry-never-advances semantics, the permission-denied fallback, and
 /// save-to-vault (C7).
@@ -70,7 +70,7 @@ void main() {
   Future<void> shootBothPosesThroughProcessing(WidgetTester tester) async {
     expect(find.text('Step 1 of 2 · Front Photo'), findsOneWidget);
     await shootPose(tester);
-    expect(find.text('Step 2 of 2 · Side Photo'), findsOneWidget);
+    expect(find.text('Step 1 of 2 · Side Photo'), findsOneWidget);
     await shootPose(tester);
     // The side capture's async take-photo → submit chain, then the
     // fake pipeline's simulated latency (the processing constellation
@@ -118,10 +118,10 @@ void main() {
 
       await shootPose(tester);
 
-      expect(find.text('Step 2 of 2 · Side Photo'), findsOneWidget);
+      expect(find.text('Step 1 of 2 · Side Photo'), findsOneWidget);
       expect(
         tester.widget<AppStepIndicator>(find.byType(AppStepIndicator)).step,
-        2,
+        1,
       );
       expect(find.text('Arms relaxed at your sides'), findsOneWidget);
       expect(find.text('Turn your right side to the camera'), findsOneWidget);
@@ -194,7 +194,8 @@ void main() {
 
       // The height step (canvas 530:4) — no stored height to prefill.
       expect(find.text('Your height'), findsOneWidget);
-      expect(find.text('Step 2 of 2 · Your Height'), findsOneWidget);
+      expect(find.text('Step 1 of 2 · Your Height'), findsOneWidget);
+      expect(find.textContaining('Step 2 of 2'), findsNothing);
 
       // Entry is inches by default (A-9): 30 in = 76.2 cm, under the
       // canonical 100 cm floor — the gate copy renders the band in the
@@ -269,7 +270,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Step 2 of 2 · Side Photo'), findsOneWidget);
+      expect(find.text('Step 1 of 2 · Side Photo'), findsOneWidget);
       expect(find.bySemanticsLabel('Capturing in 3'), findsNothing);
     });
 
@@ -286,7 +287,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Take Photo'));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Step 2 of 2 · Side Photo'), findsOneWidget);
+      expect(find.text('Step 1 of 2 · Side Photo'), findsOneWidget);
       // The side step stays manual.
       await tester.pump(kCaptureAlignDelay * 2);
       expect(find.bySemanticsLabel('Capturing in 3'), findsNothing);
@@ -429,6 +430,7 @@ void main() {
 
       expect(find.byType(PhotoCheckView), findsOneWidget);
       expect(find.text('Step 2 of 2 · Quality Check'), findsOneWidget);
+      expect(find.textContaining('Step 1 of 2'), findsNothing);
       expect(find.text('One Small Fix Needed'), findsOneWidget);
       expect(find.text('We can’t see you in the photo'), findsOneWidget);
       expect(
@@ -487,7 +489,7 @@ void main() {
       await tester.tap(find.text('Retake Side Photo'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Step 2 of 2 · Side Photo'), findsOneWidget);
+      expect(find.text('Step 1 of 2 · Side Photo'), findsOneWidget);
       expect(find.text('Step 1 of 2 · Front Photo'), findsNothing);
 
       // One side shot later the session resolves — the kept front frame
@@ -537,7 +539,7 @@ void main() {
       expect(find.text('Step 1 of 2 · Front Photo'), findsOneWidget);
 
       await shootPose(tester);
-      expect(find.text('Step 2 of 2 · Side Photo'), findsOneWidget);
+      expect(find.text('Step 1 of 2 · Side Photo'), findsOneWidget);
       await shootPose(tester);
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 700));
