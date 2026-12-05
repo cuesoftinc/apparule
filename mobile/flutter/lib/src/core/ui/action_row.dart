@@ -16,13 +16,18 @@ const String _heartPath =
 const String _bookmarkPath =
     'm19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z';
 
-String _lucideSvg(String path, {required Color stroke, Color? fill}) {
+String _lucideSvg(
+  String path, {
+  required Color stroke,
+  Color? fill,
+  double strokeWidth = 2,
+}) {
   String hex(Color color) =>
       '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
       'fill="${fill == null ? 'none' : hex(fill)}" stroke="${hex(stroke)}" '
-      'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-      ' <path d="$path"/></svg>';
+      'stroke-width="$strokeWidth" stroke-linecap="round" '
+      'stroke-linejoin="round"> <path d="$path"/></svg>';
 }
 
 /// The DS Lucide heart with a fillable body — the liked state FILLS the
@@ -33,6 +38,8 @@ class LucideHeart extends StatelessWidget {
     required this.color,
     this.filled = false,
     this.size = 24,
+    this.edgeColor,
+    this.edgeWidth = 1,
     super.key,
   });
 
@@ -40,10 +47,20 @@ class LucideHeart extends StatelessWidget {
   final bool filled;
   final double size;
 
+  /// A filled heart with an edge in this colour (the on-media hairline).
+  final Color? edgeColor;
+  final double edgeWidth;
+
   @override
   Widget build(BuildContext context) {
+    final edge = filled ? edgeColor : null;
     return SvgPicture.string(
-      _lucideSvg(_heartPath, stroke: color, fill: filled ? color : null),
+      _lucideSvg(
+        _heartPath,
+        stroke: edge ?? color,
+        fill: filled ? color : null,
+        strokeWidth: edge == null ? 2 : edgeWidth,
+      ),
       width: size,
       height: size,
     );
