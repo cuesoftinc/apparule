@@ -234,6 +234,7 @@ List<Override> fakeRepositoryOverrides({
         reelRepository ??
         ReelRepositoryFake(
           viewer: ref.watch(viewerPersonaProvider).username,
+          // A define the analyzer cannot see; off in every normal build.
           // ignore: avoid_redundant_argument_values
           states: const String.fromEnvironment('SAMPLE_REELS') == 'states',
         ),
