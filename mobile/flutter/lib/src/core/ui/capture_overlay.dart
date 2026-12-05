@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/badge.dart';
+import 'package:apparule/src/core/ui/capture_outline_paths.dart';
 import 'package:apparule/src/core/ui/countdown_ring.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
@@ -21,8 +22,9 @@ enum CaptureGuide { searching, aligned, countdown, qcHint }
 /// swaps the pill for the green "Ready to Capture" Ready Chip at the bottom;
 /// the countdown shows the same chip under the ring.
 /// `pose` swaps the silhouette and the pill copy (side: the right-profile
-/// outline, "Turn your right side to the camera"). The silhouette keeps its
-/// 200 x 300 guide space, drawn at 70% of the viewport height.
+/// outline, "Turn your right side to the camera"). The silhouette is the
+/// Figma `Capture Guide` full-body outline (head to feet), placed by
+/// fractions of the viewport so it scales with it.
 class CaptureOverlay extends StatelessWidget {
   const CaptureOverlay({
     required this.guide,
@@ -78,20 +80,15 @@ class CaptureOverlay extends StatelessWidget {
             painter: _CornerMarksPainter(color: colors.textSecondary),
           ),
         ),
-        // Standing silhouette, 70% of the viewport height; dashed accent
-        // while searching, solid green when aligned (MI-12).
-        Center(
-          child: FractionallySizedBox(
-            heightFactor: 0.7,
-            child: AspectRatio(
-              aspectRatio: 200 / 300,
-              child: _PulsingSilhouette(
-                pose: pose,
-                pulsing: guide == CaptureGuide.searching,
-                color: aligned ? colors.stateFits : colors.accentDefault,
-                dashed: !aligned,
-              ),
-            ),
+        // Full-body outline placed by viewport fractions (Figma Capture
+        // Guide); dashed accent while searching, solid green when aligned
+        // (MI-12).
+        Positioned.fill(
+          child: _PulsingSilhouette(
+            pose: pose,
+            pulsing: guide == CaptureGuide.searching,
+            color: aligned ? colors.stateFits : colors.accentDefault,
+            dashed: !aligned,
           ),
         ),
         // Below the over-media bar and clear of the notch (Alignment y =
@@ -237,8 +234,9 @@ class _PulsingSilhouetteState extends State<_PulsingSilhouette>
   }
 }
 
-/// The 200×300 guide-space silhouette paths (web sibling's SVG + the
-/// 539:2 side variant, MI-12) — 2.5 stroke, 6/6 dash when not aligned.
+/// The Figma Capture Guide outline: a full-body silhouette, 2 px stroke,
+/// 6/5 dash when not aligned, sized by the viewport's height fractions and
+/// centred across it.
 class _SilhouettePainter extends CustomPainter {
   const _SilhouettePainter({
     required this.pose,
@@ -250,84 +248,32 @@ class _SilhouettePainter extends CustomPainter {
   final Color color;
   final bool dashed;
 
+  static final Path _front = captureOutlinePath(captureOutlineFront);
+  static final Path _side = captureOutlinePath(captureOutlineSide);
+
   @override
   void paint(Canvas canvas, Size size) {
-    final scaleX = size.width / 200;
-    final scaleY = size.height / 300;
-    canvas.scale(scaleX, scaleY);
+    final front = pose == CapturePose.front;
+    final box = front ? captureOutlineFrontBox : captureOutlineSideBox;
+    final rect = captureOutlineRect(size, pose);
+    final scale = rect.height / box.height;
 
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5 / scaleX
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
+      ..strokeWidth = 2
+      ..strokeJoin = StrokeJoin.miter;
 
-    for (final path in pose == CapturePose.front ? _front() : _side()) {
-      canvas.drawPath(dashed ? _dashPath(path) : path, paint);
-    }
+    final path = (front ? _front : _side)
+        .transform(Matrix4.identity().scaled(scale, scale).storage)
+        .shift(rect.topLeft);
+    canvas.drawPath(dashed ? _dashPath(path) : path, paint);
   }
 
-  /// Front: head circle + torso/arms-out/legs (capture-qc.md arms
-  /// clearance).
-  static List<Path> _front() {
-    final head = Path()
-      ..addOval(Rect.fromCircle(center: const Offset(100, 38), radius: 22));
-    final body = Path()
-      // torso + arms slightly out (capture-qc.md arms clearance)
-      ..moveTo(100, 60)
-      ..cubicTo(78, 64, 68, 74, 66, 92)
-      ..lineTo(46, 148)
-      ..moveTo(100, 60)
-      ..cubicTo(122, 64, 132, 74, 134, 92)
-      ..lineTo(154, 148)
-      ..moveTo(72, 88)
-      ..cubicTo(72, 120, 76, 142, 80, 160)
-      ..lineTo(76, 232)
-      ..lineTo(72, 284)
-      ..moveTo(128, 88)
-      ..cubicTo(128, 120, 124, 142, 120, 160)
-      ..lineTo(124, 232)
-      ..lineTo(128, 284)
-      ..moveTo(80, 160)
-      ..cubicTo(92, 168, 108, 168, 120, 160);
-    return <Path>[head, body];
-  }
-
-  /// Side (539:2): right profile — head slightly forward of the torso
-  /// axis, one narrow torso capsule with the near arm hanging inside it,
-  /// overlapped legs reading as a single dashed column.
-  static List<Path> _side() {
-    final head = Path()
-      ..addOval(Rect.fromCircle(center: const Offset(102, 38), radius: 22));
-    final torso = Path()
-      // The foreshortened trunk — a tall capsule (not_side_profile's
-      // passing shape: shoulders stacked in depth, not spread in x).
-      ..moveTo(100, 62)
-      ..cubicTo(112, 62, 118, 72, 118, 88)
-      ..lineTo(116, 160)
-      ..cubicTo(116, 176, 110, 184, 100, 184)
-      ..cubicTo(90, 184, 84, 176, 84, 160)
-      ..lineTo(82, 88)
-      ..cubicTo(82, 72, 88, 62, 100, 62);
-    final arm = Path()
-      // The near arm hangs relaxed inside the trunk outline
-      // (capture-qc.md side arms rule: wrists within 5% of the hips).
-      ..moveTo(100, 78)
-      ..lineTo(100, 168);
-    final legs = Path()
-      // Overlapped legs — two near-vertical lines close together.
-      ..moveTo(97, 184)
-      ..lineTo(93, 284)
-      ..moveTo(103, 184)
-      ..lineTo(107, 284);
-    return <Path>[head, torso, arm, legs];
-  }
-
-  /// 6/6 dash pattern along the path.
+  /// 6 on / 5 off dash along the path.
   Path _dashPath(Path source) {
     const dash = 6.0;
-    const gap = 6.0;
+    const gap = 5.0;
     final dashed = Path();
     for (final metric in source.computeMetrics()) {
       var distance = 0.0;
