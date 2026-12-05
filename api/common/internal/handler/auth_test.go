@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -88,17 +89,22 @@ func (f *fakeAuthService) RevokeSession(_ context.Context, id string, epoch int6
 	return true, nil
 }
 
-type fakeGoogle struct{}
+type fakeGoogle struct {
+	err error
+}
 
-func (fakeGoogle) AuthorizeURL(redirectURI, state, challenge string) string {
+func (f fakeGoogle) AuthorizeURL(redirectURI, state, challenge string) string {
 	return "https://accounts.example.test/auth?" + url.Values{"redirect_uri": {redirectURI}, "state": {state}, "code_challenge": {challenge}}.Encode()
 }
 
-func (fakeGoogle) ExchangeCode(context.Context, string, string, string) (*auth.Identity, error) {
+func (f fakeGoogle) ExchangeCode(context.Context, string, string, string) (*auth.Identity, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
 	return &auth.Identity{Sub: "sub", Email: "a@example.com"}, nil
 }
 
-func testAuthHandler(svc *fakeAuthService) *AuthHandler {
+func testAuthHandler(svc *fakeAuthService, google ...fakeGoogle) *AuthHandler {
 	cfg := &config.Config{WebURL: testWeb, CORSOrigins: []string{testWeb, "https://second.example.com"}, AppReturnURLs: []string{"apparule://app"}}
 	cfg.Auth = config.Auth{
 		GoogleRedirectURI: "https://api.example.com/api/v1/auth/sso/google/callback",
@@ -107,7 +113,11 @@ func testAuthHandler(svc *fakeAuthService) *AuthHandler {
 		StartSourceRate: 2, StartGlobalRate: 100, StartSourcePending: 10, StartGlobalPending: 100,
 		EmailVerifySourceHour: 3, EmailVerifyGlobalHour: 5,
 	}
-	return NewAuthHandler(cfg, svc, ratelimit.NewMemorySSOStore(), fakeGoogle{})
+	g := fakeGoogle{}
+	if len(google) > 0 {
+		g = google[0]
+	}
+	return NewAuthHandler(cfg, svc, ratelimit.NewMemorySSOStore(), g)
 }
 
 func cookieNamed(rec *httptest.ResponseRecorder, name string) *http.Cookie {
@@ -242,6 +252,42 @@ func TestGoogleCallbackStateErrors(t *testing.T) {
 				t.Fatalf("location = %q", loc)
 			}
 		})
+	}
+}
+
+func TestGoogleCallbackOAuthFailed(t *testing.T) {
+	h := testAuthHandler(&fakeAuthService{})
+	start := httptest.NewRecorder()
+	h.GoogleLogin(start, httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/google?cv="+strings.Repeat("a", 43), nil))
+	state := cookieNamed(start, "state").Value
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/google/callback?error=provider_error&state="+state, nil)
+	req.AddCookie(&http.Cookie{Name: "state", Value: state})
+	rec := httptest.NewRecorder()
+	h.GoogleCallback(rec, req)
+	if rec.Code != http.StatusFound {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	if !strings.Contains(rec.Header().Get("Location"), testWeb+"/signin?error=oauth_failed") {
+		t.Fatalf("location = %q", rec.Header().Get("Location"))
+	}
+}
+
+func TestGoogleCallbackSSOFailed(t *testing.T) {
+	h := testAuthHandler(&fakeAuthService{}, fakeGoogle{err: errors.New("exchange failed")})
+	start := httptest.NewRecorder()
+	h.GoogleLogin(start, httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/google?cv="+strings.Repeat("a", 43), nil))
+	state := cookieNamed(start, "state").Value
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/google/callback?code=abc&state="+state, nil)
+	req.AddCookie(&http.Cookie{Name: "state", Value: state})
+	rec := httptest.NewRecorder()
+	h.GoogleCallback(rec, req)
+	if rec.Code != http.StatusFound {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	if !strings.Contains(rec.Header().Get("Location"), testWeb+"/signin?error=sso_failed") {
+		t.Fatalf("location = %q", rec.Header().Get("Location"))
 	}
 }
 
