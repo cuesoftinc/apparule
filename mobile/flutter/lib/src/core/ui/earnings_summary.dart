@@ -12,6 +12,7 @@ class EarningsSummary extends StatelessWidget {
     required this.balanceCents,
     required this.pendingCents,
     required this.currency,
+    this.disambiguate = false,
     super.key,
   });
 
@@ -23,6 +24,9 @@ class EarningsSummary extends StatelessWidget {
 
   final String currency;
 
+  /// Two currencies sharing a symbol are on the screen: write `US$`, `CA$`.
+  final bool disambiguate;
+
   @override
   Widget build(BuildContext context) {
     Widget card(String label, int cents) => AppSurface(
@@ -32,7 +36,11 @@ class EarningsSummary extends StatelessWidget {
         ),
         child: AppStat(
           label: label,
-          value: formatMoney(cents, currency: currency),
+          value: formatMoney(
+            cents,
+            currency: currency,
+            disambiguate: disambiguate,
+          ),
         ),
       ),
     );

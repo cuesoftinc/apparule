@@ -28,7 +28,8 @@ export interface PaymentBoxProps {
   state: PaymentBoxState;
   role: "customer" | "designer";
   quoteCents: number;
-  currency?: string;
+  /** ISO 4217 code of quoteCents; shown as its symbol. */
+  currency: string;
   /** MI-15: escrow explainer expands beneath on first payment. */
   showEscrowExplainer?: boolean;
   onPay?: () => void;
@@ -144,7 +145,7 @@ export function PaymentBox({
   state,
   role,
   quoteCents,
-  currency = "NGN",
+  currency,
   showEscrowExplainer = false,
   onPay,
   onAction,

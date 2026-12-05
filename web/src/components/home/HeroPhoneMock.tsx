@@ -130,6 +130,7 @@ function RequestScene() {
           state="escrow-held"
           role="customer"
           quoteCents={4_500_000}
+          currency="NGN"
         />
       </div>
       <TabBar

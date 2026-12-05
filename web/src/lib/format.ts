@@ -1,70 +1,103 @@
 // Formatting utilities — money and measurements render with tabular
 // numerals (design.md §2 Type); pair these with the `tnum` class.
 
+import { CURRENCIES, type CurrencyInfo } from "@/lib/currencies.generated";
+
 export interface MoneyOptions {
-  /** Two dollar currencies on one screen: US$, CA$, A$ instead of a bare $. */
+  /** Two currencies sharing a symbol on one screen: US$, CA$, A$ instead of a bare $. */
   disambiguate?: boolean;
 }
 
-const MONEY_LOCALE = "en-NG";
+const NBSP = "\u00a0";
+const MINUS = "\u2212";
 
-function currencyPart(
-  currency: string,
-  currencyDisplay: "symbol" | "narrowSymbol",
-): string | undefined {
-  return new Intl.NumberFormat(MONEY_LOCALE, {
-    style: "currency",
-    currency,
-    currencyDisplay,
-  })
-    .formatToParts(0)
-    .find((part) => part.type === "currency")?.value;
+const normalize = (currency: string): string => currency.trim().toUpperCase();
+
+function infoOf(currency: string): CurrencyInfo | undefined {
+  return CURRENCIES[normalize(currency)];
+}
+
+/** Minor-unit digits of an ISO 4217 code (2 for pence, 0 for yen); 2 when unknown. */
+export function currencyExponent(currency: string): number {
+  return infoOf(currency)?.exponent ?? 2;
 }
 
 /**
- * The currency's own symbol ("₦", "£", "€", "$"), never an ISO code.
- * Currencies with no distinct CLDR symbol return what CLDR gives.
+ * The currency's own symbol ("₦", "£", "€", "$"); a currency CLDR has no
+ * symbol for keeps its code, and so does a code outside the table. The table
+ * is api/common/contract/currency/currencies.json, shared with Go and Flutter.
  */
-export function currencySymbol(currency = "NGN"): string {
-  try {
-    return currencyPart(currency, "narrowSymbol") ?? "¤";
-  } catch {
-    return "¤";
+export function currencySymbol(
+  currency: string,
+  { disambiguate = false }: MoneyOptions = {},
+): string {
+  const info = infoOf(currency);
+  if (!info) return normalize(currency);
+  return disambiguate ? info.disambiguated : info.symbol;
+}
+
+/**
+ * True when two different currencies in `currencies` share a plain symbol (a
+ * USD and a CAD price are both "$"), the case that needs `disambiguate`.
+ * Compute it from the currencies actually on the screen.
+ */
+export function currenciesClash(currencies: readonly string[]): boolean {
+  const seen = new Map<string, string>();
+  for (const currency of currencies) {
+    const info = infoOf(currency);
+    if (!info) continue;
+    const code = normalize(currency);
+    const previous = seen.get(info.symbol);
+    if (previous !== undefined && previous !== code) return true;
+    seen.set(info.symbol, code);
   }
+  return false;
+}
+
+/** The `formatMoney` options for a screen showing amounts in `currencies`. */
+export function moneyOptionsFor(currencies: readonly string[]): MoneyOptions {
+  return { disambiguate: currenciesClash(currencies) };
 }
 
 /**
  * Minor units → "₦45,000" / "£85" / "$85" (C60: the symbol joined to the
- * number, never an ISO code). Whole units drop the decimals. `disambiguate`
- * writes US$ / CA$ / A$ for a dollar currency; use it only where two dollar
- * currencies share a screen or message.
+ * number, never an ISO code). The minor-unit exponent follows the currency
+ * (yen and CFA francs have none). Whole units drop the decimals; a negative
+ * amount leads with "−". `disambiguate` writes US$ / CA$ / A$ where two
+ * currencies sharing a symbol are on one screen or message.
  */
 export function formatMoney(
-  cents: number,
-  currency = "NGN",
+  minor: number,
+  currency: string,
   { disambiguate = false }: MoneyOptions = {},
 ): string {
-  const units = cents / 100;
-  const digits = units % 1 === 0 ? 0 : 2;
-  const sign = cents < 0 ? "−" : "";
-  try {
-    const narrow = currencyPart(currency, "narrowSymbol");
-    const wide = currencyPart(currency, "symbol");
-    const currencyDisplay =
-      disambiguate && narrow === "$" && wide !== currency.toUpperCase()
-        ? "symbol"
-        : "narrowSymbol";
-    const formatted = new Intl.NumberFormat(MONEY_LOCALE, {
-      style: "currency",
-      currency,
-      currencyDisplay,
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    }).format(Math.abs(units));
-    return `${sign}${formatted}`;
-  } catch {
-    return `${sign}¤${Math.abs(units)}`;
+  const divisor = 10 ** currencyExponent(currency);
+  const abs = Math.abs(minor);
+  const fraction = abs % divisor;
+  let units = String(Math.floor(abs / divisor));
+  for (let i = units.length - 3; i > 0; i -= 3) {
+    units = `${units.slice(0, i)},${units.slice(i)}`;
   }
+  const digits = String(divisor).length - 1;
+  const number =
+    fraction === 0
+      ? units
+      : `${units}.${String(fraction).padStart(digits, "0")}`;
+  let symbol = currencySymbol(currency, { disambiguate });
+  if (/\p{L}$/u.test(symbol)) symbol += NBSP;
+  return `${minor < 0 ? MINUS : ""}${symbol}${number}`;
+}
+
+/** Minor units → the text of an amount field ("45000", "42.5"); "" for null. */
+export function minorToInput(minor: number | null, currency: string): string {
+  return minor === null ? "" : String(minor / 10 ** currencyExponent(currency));
+}
+
+/** What a person typed in an amount field → minor units; null when it is not a number. */
+export function inputToMinor(text: string, currency: string): number | null {
+  const parsed = Number(text.replace(/[^\d.]/g, ""));
+  if (text === "" || !Number.isFinite(parsed)) return null;
+  return Math.round(parsed * 10 ** currencyExponent(currency));
 }
 
 /** Unit-toggle conversion canon (MI-13): storage is always cm. */

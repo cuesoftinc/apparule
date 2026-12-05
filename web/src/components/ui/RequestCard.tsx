@@ -7,7 +7,7 @@
 import clsx from "clsx";
 import Image from "next/image";
 import type { CommissionRequest, OrderStatus } from "@/models";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, type MoneyOptions } from "@/lib/format";
 import { Button } from "./Button";
 import { StatusPill } from "./StatusPill";
 
@@ -45,7 +45,7 @@ const NEXT_ACTION: Record<
   },
 };
 
-export interface RequestCardProps {
+export interface RequestCardProps extends MoneyOptions {
   order: CommissionRequest;
   role: RequestCardRole;
   onOpen?: () => void;
@@ -59,6 +59,7 @@ export function RequestCard({
   onOpen,
   onAction,
   className,
+  disambiguate,
 }: RequestCardProps) {
   const counterparty =
     role === "customer" ? order.designer.username : order.customer.username;
@@ -73,7 +74,10 @@ export function RequestCard({
     action = { label: "View order" };
   }
   const amount = order.quote_cents ?? order.budget_cents;
-  const price = amount !== null ? formatMoney(amount, order.currency) : null;
+  const price =
+    amount !== null
+      ? formatMoney(amount, order.currency, { disambiguate })
+      : null;
 
   return (
     <div

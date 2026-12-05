@@ -147,6 +147,11 @@ class _EarningsBody extends ConsumerWidget {
     final l10n = context.l10n;
     final account = status?.payoutAccount;
     final now = ref.watch(clockProvider)();
+    // Two currencies sharing a symbol on this screen read US$ and CA$ (C60).
+    final disambiguate = currenciesClash(<String>[
+      earnings.currency,
+      for (final entry in earnings.transactions) entry.currency,
+    ]);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -164,6 +169,7 @@ class _EarningsBody extends ConsumerWidget {
           balanceCents: earnings.availableCents,
           pendingCents: earnings.pendingCents,
           currency: earnings.currency,
+          disambiguate: disambiguate,
         ),
         const SizedBox(height: AppSpaceTokens.s16),
         if (account != null)
@@ -250,6 +256,7 @@ class _EarningsBody extends ConsumerWidget {
                     },
                     amountCents: entry.amountCents,
                     currency: entry.currency,
+                    disambiguate: disambiguate,
                     label: entry.label,
                     orderNumber: entry.orderNumber,
                     providerRef: entry.providerRef,

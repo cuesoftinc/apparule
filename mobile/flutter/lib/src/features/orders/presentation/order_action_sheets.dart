@@ -386,7 +386,7 @@ class _QuoteFormState extends State<_QuoteForm> {
   late final TextEditingController _price = TextEditingController(
     text: widget.suggestedCents == null
         ? ''
-        : (widget.suggestedCents! ~/ 100).toString(),
+        : minorToInput(widget.suggestedCents!, currency: widget.currency),
   );
   DateTime _dueAt = DateTime.now().add(const Duration(days: 14));
 
@@ -417,7 +417,7 @@ class _QuoteFormState extends State<_QuoteForm> {
     final l10n = context.l10n;
     // CLASS 8/D05: the shared parser — the sheet's own "45,000" hint
     // format must never disable the CTA.
-    final kobo = parseAmountMinor(_price.text);
+    final kobo = parseAmountMinor(_price.text, currency: widget.currency);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

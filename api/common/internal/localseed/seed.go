@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
@@ -635,19 +636,37 @@ func (r *run) forWalker(tx pgx.Tx, w walkerAccount) error {
 			return err
 		}
 	}
+	var picked []SpecOrder
 	for _, status := range walkerOrderStatuses {
 		for _, so := range r.spec.Orders {
-			if so.Status != status || r.posts[so.Post] == nil {
-				continue
+			if so.Status == status && r.posts[so.Post] != nil {
+				picked = append(picked, so)
+				break
 			}
-			plan := r.plan(so, "walker-"+so.Key, walkerDelivery, walkerMeasures[:6], 12*24)
-			if err := r.order(tx, w.id, plan); err != nil {
-				return fmt.Errorf("order %s: %w", plan.Key, err)
-			}
-			break
+		}
+	}
+	qualified := r.amountsClash(picked)
+	for _, so := range picked {
+		plan := r.plan(so, "walker-"+so.Key, walkerDelivery, walkerMeasures[:6], 12*24)
+		plan.Qualified = qualified
+		if err := r.order(tx, w.id, plan); err != nil {
+			return fmt.Errorf("order %s: %w", plan.Key, err)
 		}
 	}
 	return nil
+}
+
+// amountsClash reports whether the notifications of one customer's orders show
+// two currencies that share a symbol ($ for dollars), so their amounts are
+// written US$, CA$ (ruling C60).
+func (r *run) amountsClash(orders []SpecOrder) bool {
+	var codes []string
+	for _, so := range orders {
+		if so.Status == "quoted" {
+			codes = append(codes, deref(r.posts[so.Post].spec.Currency))
+		}
+	}
+	return currency.Clash(codes...)
 }
 
 // ── Orders ──────────────────────────────────────────────────────────────
@@ -657,6 +676,7 @@ func (r *run) forWalker(tx pgx.Tx, w walkerAccount) error {
 type orderPlan struct {
 	SpecOrder
 	Key         string // with the customer, names the order across runs
+	Qualified   bool   // the customer's notifications mix currencies that share a symbol
 	Delivery    model.Delivery
 	Measures    []Measure
 	MeasuredAge float64
@@ -673,11 +693,18 @@ func (r *run) shopperOrders(tx pgx.Tx) error {
 	for _, m := range r.spec.Measurements {
 		measures[m.Account] = m.Values
 	}
+	byShopper := map[string][]SpecOrder{}
+	for _, so := range r.spec.Orders {
+		if r.posts[so.Post] != nil {
+			byShopper[so.Shopper] = append(byShopper[so.Shopper], so)
+		}
+	}
 	for _, so := range r.spec.Orders {
 		if r.posts[so.Post] == nil {
 			continue
 		}
 		plan := r.plan(so, so.Key, so.Delivery, measures[so.Shopper], so.Events[0].AgeHours+72)
+		plan.Qualified = r.amountsClash(byShopper[so.Shopper])
 		if err := r.order(tx, r.account[so.Shopper], plan); err != nil {
 			return fmt.Errorf("order %s: %w", so.Key, err)
 		}

@@ -28,6 +28,7 @@ import type {
 } from "@/models";
 import { canTransition } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
+import { currencyExponent } from "@/lib/format";
 import { MockApiError } from "./http";
 import {
   daysAgo,
@@ -543,10 +544,10 @@ export class MockStore {
       // bands: budget <25k, mid 25–100k, premium >100k NGN (api.md §5)
       posts = posts.filter((p) => {
         if (p.base_price_cents === null) return false;
-        const naira = p.base_price_cents / 100;
-        if (priceBand === "budget") return naira < 25_000;
-        if (priceBand === "mid") return naira >= 25_000 && naira <= 100_000;
-        return naira > 100_000;
+        const major = p.base_price_cents / 10 ** currencyExponent(p.currency);
+        if (priceBand === "budget") return major < 25_000;
+        if (priceBand === "mid") return major >= 25_000 && major <= 100_000;
+        return major > 100_000;
       });
     }
     if (maxTurnaroundDays !== undefined) {

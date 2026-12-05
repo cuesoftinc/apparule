@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { RequestCard } from "@/components/ui/RequestCard";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Tabs } from "@/components/ui/Tabs";
+import { moneyOptionsFor } from "@/lib/format";
 
 export function OrdersView() {
   const { account } = useAuth();
@@ -20,6 +21,11 @@ export function OrdersView() {
   const role: OrdersRole =
     designerEnabled && tab === "second" ? "designer" : "customer";
   const { orders, loading, error, reload } = useOrders(role);
+  const money = moneyOptionsFor(
+    orders
+      .filter((o) => (o.quote_cents ?? o.budget_cents) !== null)
+      .map((o) => o.currency),
+  );
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-6">
@@ -70,6 +76,7 @@ export function OrdersView() {
               <RequestCard
                 order={order}
                 role={role}
+                {...money}
                 onOpen={() => router.push(`/dashboard/orders/${order.id}`)}
                 onAction={() => router.push(`/dashboard/orders/${order.id}`)}
               />

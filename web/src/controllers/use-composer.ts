@@ -33,6 +33,9 @@ export interface ComposerMediaItem {
   refusal: ComposerRefusal | null;
 }
 
+// The posts API takes no currency: a new post is priced in NGN.
+export const POST_CURRENCY = "NGN";
+
 export interface ComposerDetails {
   caption: string;
   styleTags: string[];

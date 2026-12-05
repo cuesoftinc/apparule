@@ -21,7 +21,7 @@
   "@welcomeHeading": {
     "description": "Welcome screen: the Display heading under the hero."
   },
-  "welcomePromise": "Share two photos and get your measurements. Order from Nigerian designers who sew to them, priced in naira.",
+  "welcomePromise": "Share two photos and get your measurements. Order from Nigerian designers who sew to them, priced in any currency.",
   "@welcomePromise": {
     "description": "Welcome screen: the promise paragraph under the heading."
   },
