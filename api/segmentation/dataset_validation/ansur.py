@@ -7,9 +7,11 @@ from pathlib import Path
 
 import numpy as np
 
-from dataset_validation.measure_map import MAP, UNMATCHED, ansur_columns
+from dataset_validation.measure_map import EXTRA, MAP, UNMATCHED, ansur_columns
 
 FILES = {"women": "ANSUR_II_FEMALE_Public.csv", "men": "ANSUR_II_MALE_Public.csv"}
+SEGMENT_COLUMNS = ("acromionradialelength", "radialestylionlength", "sleeveoutseam")
+LB_KG = 0.45359237
 DOD_RACE = {1: "white", 2: "black", 3: "hispanic", 4: "asian", 5: "native american", 6: "pacific islander", 8: "other"}
 
 
@@ -25,7 +27,9 @@ class Table:
     weight_kg: np.ndarray
     age: np.ndarray
     race: np.ndarray  # DODRace code per subject
-    cm: dict[str, np.ndarray]  # every matched template measure, nan where a source column is blank
+    cm: dict[str, np.ndarray]  # every matched template measure and the extra mesh measures, nan where a source column is blank
+    weight_self_kg: np.ndarray  # the weight the person reported (Weightlbs), what a customer would type
+    segments: dict[str, np.ndarray]  # acromion to radiale, radiale to stylion and the sleeve outseam, cm
 
     @property
     def bmi(self) -> np.ndarray:
@@ -52,7 +56,7 @@ def _number(text: str) -> float:
 
 def read_csv(path: Path) -> dict[str, np.ndarray]:
     """The columns the map needs plus stature, weight, age and race, as float arrays (blank cells are nan)."""
-    wanted = set(ansur_columns()) | {"stature", "weightkg", "Age", "DODRace"}
+    wanted = set(ansur_columns()) | {"stature", "weightkg", "Weightlbs", "Age", "DODRace", *SEGMENT_COLUMNS}
     with path.open(encoding="latin-1", newline="") as f:
         reader = csv.DictReader(f)
         missing = wanted - set(reader.fieldnames or ())
@@ -79,12 +83,13 @@ def load(folder: Path) -> dict[str, Table]:
         if not 140 <= np.nanmedian(height) <= 190:
             raise DatasetError(f"{path}: median stature {np.nanmedian(height):.0f} is not millimetres of an adult")
         cm: dict[str, np.ndarray] = {}
-        for measure, m in MAP.items():
+        for measure, m in {**MAP, **EXTRA}.items():
             if m.tier == UNMATCHED:
                 continue
             total = np.zeros(len(height))
             for col, coef in m.columns:
                 total = total + coef * raw[col]
             cm[measure] = total / 10.0
-        out[sex] = Table(sex, len(height), height, raw["weightkg"] / 10.0, raw["Age"], raw["DODRace"], cm)
+        segments = {c: raw[c] / 10.0 for c in SEGMENT_COLUMNS}
+        out[sex] = Table(sex, len(height), height, raw["weightkg"] / 10.0, raw["Age"], raw["DODRace"], cm, raw["Weightlbs"] * LB_KG, segments)
     return out

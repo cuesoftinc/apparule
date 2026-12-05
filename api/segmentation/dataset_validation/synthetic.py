@@ -18,6 +18,7 @@ class SynTable:
     bmi: np.ndarray  # Anny's own estimate (mass at a fixed density)
     cm: dict[str, np.ndarray]
     phenotype: dict[str, np.ndarray]
+    levels: dict[str, np.ndarray] | None = None  # the navel girth and landmark heights of the rebuilt bodies (levels.py), once attached
 
     @property
     def weight_kg(self) -> np.ndarray:

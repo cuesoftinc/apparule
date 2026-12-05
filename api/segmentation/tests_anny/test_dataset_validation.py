@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from benchmark.fields import ALL_NAMES, TEMPLATES
-from dataset_validation import ansur, measure_map, prior
+from dataset_validation import analysis, ansur, landmarks, measure_map, prior
 from dataset_validation.fit import stratified_sample
 from dataset_validation.report import substitute
 
@@ -20,12 +20,26 @@ def test_every_template_measure_is_in_exactly_one_tier():
 
 
 def test_unmatched_measures_have_no_columns_and_matched_ones_have_some():
-    for name, m in measure_map.MAP.items():
+    for name, m in {**measure_map.MAP, **measure_map.EXTRA}.items():
         assert bool(m.columns) == (m.tier != measure_map.UNMATCHED), name
 
 
+def test_only_the_measures_no_public_tape_covers_are_unmatched():
+    assert measure_map.unmatched("women") == ("under_bust", "bust_span", "shoulder_to_under_bust")
+    assert measure_map.unmatched("men") == ()
+    assert measure_map.MAP["gown_length"].tier == measure_map.PROXY and measure_map.MAP["knee"].tier == measure_map.PROXY
+
+
+def test_a_fit_is_told_the_navel_girth_and_not_the_natural_waist():
+    for sex in ("women", "men"):
+        names = measure_map.fit_names(sex, "all")
+        assert "waist_navel" in names and "waist" not in names
+        assert measure_map.fit_names(sex, "direct") == measure_map.measures(sex, "direct")
+        assert measure_map.target_of("waist_navel") == 2.0 and measure_map.target_of("sleeve_length") == 1.5
+
+
 def fake_ansur(folder, rows=40):
-    cols = list(measure_map.ansur_columns()) + ["stature", "weightkg", "Age", "DODRace", "Gender"]
+    cols = list(dict.fromkeys(list(measure_map.ansur_columns()) + list(ansur.SEGMENT_COLUMNS) + ["stature", "weightkg", "Weightlbs", "Age", "DODRace", "Gender"]))
     for sex, name in ansur.FILES.items():
         rng = np.random.default_rng(1 if sex == "men" else 2)
         with (folder / name).open("w", encoding="latin-1", newline="") as f:
@@ -33,7 +47,7 @@ def fake_ansur(folder, rows=40):
             w.writerow(cols)
             for _ in range(rows):
                 row = {c: 1000 + int(rng.integers(0, 50)) for c in cols}
-                row["stature"], row["weightkg"], row["Age"], row["DODRace"], row["Gender"] = 1700, 700, 30, 2, sex
+                row["stature"], row["weightkg"], row["Weightlbs"], row["Age"], row["DODRace"], row["Gender"] = 1700, 700, 154, 30, 2, sex
                 row["cervicaleheight"], row["chestheight"] = 1450, 1250
                 w.writerow([row[c] for c in cols])
 
@@ -44,6 +58,8 @@ def test_ansur_loader_derives_lengths_from_heights_in_centimetres(tmp_path):
     assert t["women"].n == t["men"].n == 40
     assert np.allclose(t["men"].cm["shoulder_to_bust_point"], 20.0)  # (1450 - 1250) mm
     assert np.allclose(t["men"].height_cm, 170.0) and np.allclose(t["men"].weight_kg, 70.0)
+    assert np.allclose(t["men"].weight_self_kg, 154 * 0.45359237)  # the reported weight, in pounds in the file
+    assert "waist_navel" in t["men"].cm and "knee" in t["men"].cm and "gown_length" in t["women"].cm
 
 
 def test_ansur_loader_refuses_a_missing_file_and_a_wrong_unit(tmp_path):
@@ -83,7 +99,7 @@ def test_stratified_sample_weights_sum_to_one_and_over_sample_the_tails():
     n = 3000
     h = rng.normal(170, 8, n)
     w = rng.normal(70, 12, n)
-    t = ansur.Table("men", n, h, w, np.full(n, 30.0), np.full(n, 1.0), {"waist": rng.normal(90, 8, n)})
+    t = ansur.Table("men", n, h, w, np.full(n, 30.0), np.full(n, 1.0), {"waist": rng.normal(90, 8, n)}, w, {})
     rows, weights = stratified_sample(t, 10, 1, ("waist",))
     assert len(rows) == len(set(rows)) and 150 <= len(rows) <= 180  # a thin stratum gives all it has
     assert weights.sum() == pytest.approx(1.0)
@@ -100,3 +116,70 @@ def test_report_substitution_fails_closed():
         substitute(doc, {"a": "x", "extra": "y"})
     with pytest.raises(ValueError):
         substitute("no blocks", {"a": "x"})
+
+
+def test_a_measure_misses_only_when_its_interval_lies_above_the_target():
+    assert analysis.verdict([1.2, 1.9], 2.0) == "meets"
+    assert analysis.verdict([1.8, 2.3], 2.0) == "unresolved"
+    assert analysis.verdict([2.1, 2.6], 2.0) == "misses"
+
+
+def test_weighted_interval_brackets_the_weighted_mean_and_shrinks_with_more_subjects():
+    rng = np.random.default_rng(0)
+    small, big = np.abs(rng.normal(0, 2, 60)), np.abs(rng.normal(0, 2, 600))
+    a = analysis.weighted_stat(small, np.ones(60), analysis.boot_indices(60))
+    b = analysis.weighted_stat(big, np.ones(600), analysis.boot_indices(600))
+    assert a["ci"][0] < a["value"] < a["ci"][1] and b["ci"][0] < b["value"] < b["ci"][1]
+    assert b["ci"][1] - b["ci"][0] < a["ci"][1] - a["ci"][0]
+
+
+def test_group_effect_vanishes_when_weight_explains_it():
+    rng = np.random.default_rng(1)
+    n = 800
+    black = rng.random(n) < 0.3
+    weight = rng.normal(80, 10, n) + 6 * black  # the group is heavier
+    height = rng.normal(170, 8, n)
+    y = 0.5 * weight + rng.normal(0, 1, n)  # the measure follows weight alone
+    e = analysis.group_effect(y, weight, height, black)
+    assert e["raw"]["ci"][0] > 1.0  # raw: looks like a group effect of about 3 cm
+    assert e["controlled"]["ci"][0] < 0.0 < e["controlled"]["ci"][1]  # held at the same weight: none
+
+
+def test_the_taut_tape_spans_a_hollow_and_follows_a_bulge():
+    hollow = np.array([[0.0, 0.0], [0.1, -0.05], [0.2, 0.0]])
+    assert landmarks.polyline_length(landmarks._upper_chain(hollow)) == pytest.approx(0.2)  # straight across
+    bulge = np.array([[0.0, 0.0], [0.1, 0.05], [0.2, 0.0]])
+    assert landmarks.polyline_length(landmarks._upper_chain(bulge)) == pytest.approx(2 * np.hypot(0.1, 0.05))
+
+
+def _arm_tube(radius=0.04, length=0.6, rings=48, around=32):
+    """A closed arm hanging straight: a cylinder under a hemispherical shoulder, apex at z = length (a revolved surface, rings from the apex down)."""
+    zs = [length + radius * np.cos(t) for t in np.linspace(0.0, np.pi / 2, rings // 2, endpoint=False)[1:]] + list(np.linspace(length, 0.0, rings))
+    rs = [radius * np.sin(t) for t in np.linspace(0.0, np.pi / 2, rings // 2, endpoint=False)[1:]] + [radius] * rings
+    ang = np.linspace(0.0, 2 * np.pi, around, endpoint=False)
+    verts = [[0.0, 0.0, length + radius]] + [[r * np.cos(a), r * np.sin(a), z] for z, r in zip(zs, rs, strict=True) for a in ang] + [[0.0, 0.0, 0.0]]
+    faces = [[0, 1 + i, 1 + (i + 1) % around] for i in range(around)]
+    for k in range(len(zs) - 1):
+        for i in range(around):
+            a, b = 1 + k * around + i, 1 + k * around + (i + 1) % around
+            faces += [[a, a + around, b], [b, a + around, b + around]]
+    last = 1 + (len(zs) - 1) * around
+    faces += [[len(verts) - 1, last + (i + 1) % around, last + i] for i in range(around)]
+    return np.array(verts), np.array(faces)
+
+
+def test_sleeve_outseam_follows_the_outside_of_the_arm_from_the_acromion_to_the_wrist():
+    from types import SimpleNamespace
+
+    from benchmark.slicing import Mesh
+
+    radius, length = 0.04, 0.6
+    v, f = _arm_tube(radius, length)
+    acromion = np.array([0.0, 0.0, length + radius])
+    wrist = np.array([0.0, 0.0, 0.05])  # above the tube's closed end
+    tape = SimpleNamespace(mesh=Mesh(v, f), acromion=lambda side: acromion, j={"wrist_l": wrist, "wrist_r": wrist})
+    chord = float(np.linalg.norm(acromion - wrist)) * 100
+    surface = landmarks.sleeve_outseam_side(tape, "l")
+    quarter_arc_excess = (np.pi / 2 - 1.0) * radius * 100  # the shoulder's dome: a quarter circle of the radius against its straight drop
+    assert surface == pytest.approx(chord + quarter_arc_excess, abs=0.15)
+    assert landmarks.sleeve_outseam(tape) == pytest.approx(surface, abs=0.15)

@@ -4,13 +4,16 @@ import numpy as np
 
 from benchmark.fields import TEMPLATES
 from dataset_validation.ansur import Table
-from dataset_validation.measure_map import MAP, UNMATCHED
+from dataset_validation.measure_map import EXTRA, MAP, UNMATCHED
 from dataset_validation.synthetic import SynTable
 
 PERCENTILES = (1, 5, 50, 95, 99)
 BOX_CM = 3.0  # a real subject is covered when a synthetic one lies within this in every axis of the joint
-JOINTS = {"height_chest_hip": ("chest", "hip"), "height_chest_waist_hip": ("chest", "waist", "hip")}
-RATIOS = {"waist_over_hip": ("waist", "hip"), "waist_over_chest": ("waist", "chest")}  # shape, not size: the omphalion waist against the natural waist
+JOINTS = {
+    "height_chest_hip": ("chest", "hip"),
+    "height_chest_navel_hip": ("chest", "waist_navel", "hip"),
+}  # the waist ANSUR tapes is at the navel: the synthetic navel girth is measured on the rebuilt bodies (levels.py)
+RATIOS = {"waist_over_hip": ("waist_navel", "hip"), "waist_over_chest": ("waist_navel", "chest")}  # shape, not size
 BMI_BINS = (0.0, 18.5, 25.0, 30.0, 35.0, 100.0)
 GRID_CM = 5.0
 
@@ -38,7 +41,7 @@ def marginals(real: dict[str, Table], syn: dict[str, SynTable]) -> dict:
     for sex, r in real.items():
         s = syn[sex]
         rows = {}
-        for name in ("height", "bmi", *RATIOS, *TEMPLATES[sex]):
+        for name in ("height", "bmi", *RATIOS, *TEMPLATES[sex], *EXTRA):
             if name == "height":
                 rv, sv = r.height_cm, s.height_cm
             elif name == "bmi":
@@ -47,13 +50,13 @@ def marginals(real: dict[str, Table], syn: dict[str, SynTable]) -> dict:
                 top, bottom = RATIOS[name]
                 rv = r.cm[axis_name(top, sex)] / r.cm[axis_name(bottom, sex)]
                 sv = s.cm[axis_name(top, sex)] / s.cm[axis_name(bottom, sex)]
-            elif MAP[name].tier == UNMATCHED:
+            elif name in MAP and MAP[name].tier == UNMATCHED:
                 continue
             else:
                 rv, sv = r.cm[name], s.cm[name]
             rv = rv[np.isfinite(rv)]
             rows[name] = {
-                "tier": "direct" if name in ("height", "bmi") else "proxy" if name in RATIOS else MAP[name].tier,
+                "tier": "direct" if name in ("height", "bmi") else "proxy" if name in RATIOS else (MAP | EXTRA)[name].tier,
                 "real": pct(rv),
                 "synthetic": pct(sv),
                 "real_outside_minmax": float(((rv < sv.min()) | (rv > sv.max())).mean()),
@@ -109,8 +112,9 @@ def joints(real: dict[str, Table], syn: dict[str, SynTable]) -> dict:
                 "uncovered_median": {"height": float(np.median(rp[~hit, 0])) if (~hit).any() else None, "bmi": float(np.median(bmi[~hit])) if (~hit).any() else None},
                 "uncovered_n": int((~hit).sum()),
             }
-            if jname == "height_chest_hip":  # the waist of the nearest synthetic neighbour by height, chest and hip alone
-                gap = column(r, "waist", sex)[ok][hit] - column(s, "waist", sex)[nearest[hit]]
+            if jname == "height_chest_hip":  # the navel girth of the nearest synthetic neighbour by height, chest and hip alone
+                gap = column(r, "waist_navel", sex)[ok][hit] - column(s, "waist_navel", sex)[nearest[hit]]
+                gap = gap[np.isfinite(gap)]
                 entry["waist_real_minus_neighbour"] = {
                     "median": float(np.median(gap)),
                     "p10": float(np.percentile(gap, 10)),
@@ -118,6 +122,21 @@ def joints(real: dict[str, Table], syn: dict[str, SynTable]) -> dict:
                     "n": int(hit.sum()),
                 }
             out[sex][jname] = entry
+    return out
+
+
+def navel_offset(syn: dict[str, SynTable]) -> dict:
+    """On the synthetic bodies, one mesh each: the girth at the navel minus the girth at the natural waist, and the navel's height minus the waist ring's."""
+    out = {}
+    for sex, s in syn.items():
+        d = s.cm["waist_navel"] - s.cm["waist"]
+        level = s.levels["navel"] - s.levels["waist_ring"]
+        d, level = d[np.isfinite(d)], level[np.isfinite(level)]
+        out[sex] = {
+            "n": int(len(d)),
+            "girth_cm": {"median": float(np.median(d)), "p10": float(np.percentile(d, 10)), "p90": float(np.percentile(d, 90)), "mean": float(d.mean())},
+            "level_cm": {"median": float(np.median(level)), "p10": float(np.percentile(level, 10)), "p90": float(np.percentile(level, 90))},
+        }
     return out
 
 

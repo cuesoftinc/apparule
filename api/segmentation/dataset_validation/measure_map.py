@@ -8,7 +8,7 @@ Derived columns are sums of the dataset's columns with a coefficient each (heigh
 
 from dataclasses import dataclass
 
-from benchmark.fields import ALL_NAMES, TEMPLATES
+from benchmark.fields import ALL_NAMES, TARGET_CM, TEMPLATES, kind
 
 DIRECT, PROXY, UNMATCHED = "direct", "proxy", "unmatched"
 
@@ -82,7 +82,12 @@ MAP: dict[str, Match] = {
         "mesh follows the side outline from the natural waist to the knee joint",
         "WaistToKnee",
     ),
-    "gown_length": Match((), UNMATCHED, "the mesh's path runs over the bust apex then plumb to the ankle; no ANSUR II dimension follows it"),
+    "gown_length": Match(
+        _c(("cervicaleheight", 1), ("lateralmalleolusheight", -1)),
+        PROXY,
+        "the vertical drop from cervicale to the lateral malleolus; the mesh's gown runs down the front over the bust apex then plumb to the ankle joint,"
+        " longer by the bust's arc (the same proxy construction as `top_length` and `half_length`)",
+    ),
     "skirt_length": Match(
         _c(("waistheightomphalion", 1), ("lateralmalleolusheight", -1)),
         PROXY,
@@ -100,7 +105,12 @@ MAP: dict[str, Match] = {
         DIRECT,
         "girth at the gluteal furrow, square to the thigh, standing with the legs apart; the mesh takes 5 cm below the crotch, square to the thigh",
     ),
-    "knee": Match((), UNMATCHED, "ANSUR II has no knee girth (only heights and lengths at the knee)"),
+    "knee": Match(
+        _c(("lowerthighcircumference", 1)),
+        PROXY,
+        "girth of the thigh at the suprapatella (the top of the kneecap), horizontal, standing; the mesh tapes the girth at the knee joint, square to the leg,"
+        " a few centimetres lower where the leg is narrower (the level gap is measured on the fitted meshes in C)",
+    ),
     "sleeve_length": Match(
         _c(("sleeveoutseam", 1)),
         DIRECT,
@@ -140,6 +150,15 @@ MAP: dict[str, Match] = {
 }
 assert set(MAP) == set(ALL_NAMES), set(MAP) ^ set(ALL_NAMES)
 
+# Mesh measures that are not template measures but match an ANSUR column by definition: scored and fitted beside the template's.
+EXTRA: dict[str, Match] = {
+    "waist_navel": Match(
+        _c(("waistcircumference", 1)),
+        DIRECT,
+        "the girth at the navel (omphalion) on both sides; the mesh's navel is its ring of finely meshed vertices on the front midline (`landmarks.NAVEL_VERTICES`)",
+    ),
+}
+
 # Mendeley columns (inches; trailing spaces in the file's headers are stripped on load).
 MENDELEY_COLUMNS = ("ShoulderWidth", "Waist", "Hips", "ArmLength", "ShoulderToWaist", "WaistToKnee", "LegLength")
 
@@ -147,10 +166,32 @@ MENDELEY_COLUMNS = ("ShoulderWidth", "Waist", "Hips", "ArmLength", "ShoulderToWa
 def ansur_columns() -> tuple[str, ...]:
     """Every ANSUR II column the map needs, in a stable order."""
     seen: dict[str, None] = {}
-    for m in MAP.values():
+    for m in (*MAP.values(), *EXTRA.values()):
         for col, _ in m.columns:
             seen[col] = None
     return tuple(seen)
+
+
+def kind_of(name: str) -> str:
+    """`circumference` or `length`, as benchmark.fields.kind for the template's measures and the extras."""
+    return "circumference" if name in EXTRA or kind(name) == "circumference" else "length"
+
+
+def target_of(name: str) -> float:
+    return TARGET_CM[kind_of(name)]
+
+
+def fit_names(sex: str, which: str) -> tuple[str, ...]:
+    """The measures a fit is told. `all`: every matched template measure but the natural waist, plus the navel girth ANSUR's waist is taken at
+    (the natural waist is then read off the fitted body); `direct`: the five direct measures only."""
+    if which == "direct":
+        return measures(sex, DIRECT)
+    return tuple(n for n in measures(sex) if n != "waist") + tuple(EXTRA)
+
+
+def scored_names(sex: str) -> tuple[str, ...]:
+    """Every measure scored against ANSUR: the matched template measures and the extra mesh measures."""
+    return measures(sex) + tuple(EXTRA)
 
 
 def measures(sex: str, tier: str | None = None) -> tuple[str, ...]:

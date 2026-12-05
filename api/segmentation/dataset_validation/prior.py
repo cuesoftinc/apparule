@@ -5,19 +5,19 @@ A photo estimator is useful only where it beats this."""
 
 import numpy as np
 
-from benchmark.fields import TEMPLATES, target_cm
+from benchmark.fields import TEMPLATES
 from dataset_validation.ansur import Table
-from dataset_validation.measure_map import MAP, UNMATCHED
+from dataset_validation.measure_map import MAP, scored_names, target_of
 
 FOLDS = 5
 SEED = 20261205
-MODELS = ("sex_mean", "height", "height_weight", "height_weight_quadratic")
+MODELS = ("sex_mean", "height", "height_weight", "height_weight_self", "height_weight_quadratic")  # `_self`: the weight the person reported, as a customer would type it
 
 
 def design(model: str, height: np.ndarray, weight: np.ndarray) -> np.ndarray:
     """Centred features (height in dm, weight in 10 kg) so the fit is well conditioned; the first column is the constant."""
     h, w = (height - 170.0) / 10.0, (weight - 70.0) / 10.0
-    cols = {"sex_mean": [], "height": [h], "height_weight": [h, w], "height_weight_quadratic": [h, w, w * w, h * w]}[model]
+    cols = {"sex_mean": [], "height": [h], "height_weight": [h, w], "height_weight_self": [h, w], "height_weight_quadratic": [h, w, w * w, h * w]}[model]
     return np.column_stack([np.ones_like(h), *cols])
 
 
@@ -47,23 +47,40 @@ def summarise(err: np.ndarray, name: str) -> dict:
         "p90": float(np.percentile(a, 90)),
         "bias": float(err.mean()),
         "sd": float(err.std()),
-        "within_target": float((a <= target_cm(name)).mean()),
+        "within_target": float((a <= target_of(name)).mean()),
     }
 
 
+def weight_of(t: Table, model: str) -> np.ndarray:
+    return t.weight_self_kg if model == "height_weight_self" else t.weight_kg
+
+
+def complete_rows(t: Table, sex: str) -> np.ndarray:
+    """The subjects every model can score: height, both weights and every scored measure present."""
+    return t.complete(scored_names(sex)) & np.isfinite(t.weight_self_kg)
+
+
+def cv_errors(t: Table, sex: str) -> tuple[np.ndarray, dict[str, dict[str, np.ndarray]]]:
+    """The rows scored and, per measure and model, the held-out error (prediction minus tape) of every row."""
+    ok = complete_rows(t, sex)
+    out: dict[str, dict[str, np.ndarray]] = {}
+    for n in scored_names(sex):
+        y = t.cm[n][ok]
+        out[n] = {model: cross_validate(model, t.height_cm[ok], weight_of(t, model)[ok], y) - y for model in MODELS}
+    return ok, out
+
+
 def on_table(tables: dict[str, Table]) -> dict:
-    """Per sex, per matched measure, per model: held-out error on the whole table and on the Black subjects (DODRace 2)."""
+    """Per sex, per scored measure, per model: held-out error on the whole table and on the Black subjects (DODRace 2)."""
     out: dict = {}
     for sex, t in tables.items():
-        names = tuple(n for n in TEMPLATES[sex] if MAP[n].tier != UNMATCHED)
-        ok = t.complete(names)
+        ok, errors = cv_errors(t, sex)
         black = (t.race == 2)[ok]
         out[sex] = {"n": int(ok.sum()), "n_black": int(black.sum()), "measures": {}}
-        for n in names:
+        for n, errs in errors.items():
             y = t.cm[n][ok]
-            row = {"tier": MAP[n].tier, "sd": float(y.std())}
-            for model in MODELS:
-                err = cross_validate(model, t.height_cm[ok], t.weight_kg[ok], y) - y
+            row = {"tier": MAP[n].tier if n in MAP else "direct", "sd": float(y.std())}
+            for model, err in errs.items():
                 row[model] = summarise(err, n) | {"black": summarise(err[black], n)}
             out[sex]["measures"][n] = row
     return out

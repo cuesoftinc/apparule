@@ -132,10 +132,10 @@ VALIDATION_OUT ?= $(HOME)/work/apparule-datasets-out/run
 DV_PY = $(BENCH_PY) -I -c "import sys; sys.path.insert(0, '.'); from dataset_validation.$(1) import main; raise SystemExit(main())"
 DV_ARGS = --ansur $(ANSUR) --mendeley $(MENDELEY) --synth-train $(SYNTH_TRAIN) --synth-heldout $(SYNTH_HELDOUT) --out $(VALIDATION_OUT)
 
-dataset-validation-fast: ## Measure map, coverage and prior baseline against ANSUR II and Mendeley (numpy only, about a minute): make dataset-validation-fast [VALIDATION_OUT=...]
-	cd api/segmentation && for s in map coverage prior; do $(call DV_PY,run) $$s $(DV_ARGS) || exit 1; done
+dataset-validation-fast: ## Navel girths and landmark heights of the synthetic bodies (about 3 minutes), then measure map, coverage and prior baseline against ANSUR II and Mendeley: make dataset-validation-fast [VALIDATION_OUT=...] [WORKERS=4]
+	cd api/segmentation && for s in levels map coverage prior; do $(call DV_PY,run) $$s $(DV_ARGS) --workers $(or $(WORKERS),4) || exit 1; done
 
-dataset-validation: ## Everything above plus the definition check (Anny fitted to 432 real subjects, about 75 minutes on 5 workers): make dataset-validation [WORKERS=5 PER_STRATUM=12]
+dataset-validation: ## Everything above plus the definition check (Anny fitted to 432 real subjects under three runs, hours: about 4.5 on 8 workers on a loaded machine): make dataset-validation [WORKERS=5 PER_STRATUM=12]
 	cd api/segmentation && $(call DV_PY,run) all $(DV_ARGS) --workers $(or $(WORKERS),5) --per-stratum $(or $(PER_STRATUM),12)
 
 dataset-validation-report: ## Write the numbers into docs/measurement/dataset-validation.md

@@ -6,13 +6,18 @@
 
 ## Summary
 
-- **Map (A).** Of the 24 template measures (women 18, men 14), 5 per sex match an ANSUR II column directly, 8 per sex match as a stated proxy, and 6 have no public tape and are not validated: women's under bust, bust span, shoulder to under bust, gown length and knee, men's knee.
-- **Coverage (B).** The 4,000-body training set covers 98.6% of real women and 98.0% of real men on height, chest and hip (79.2% and 83.5% with the waist added); the 64-body benchmark covers 29.4% and 33.4% (11.7% and 14.6% with the waist), too thin to say whether a score on it holds on real people. Misses are heavy bodies (BMI of 35 or more covered 89.5% of women, 86.1% of men), broad-chested men and pear-shaped women; real arms run longer than any synthetic arm (10.4% of real women above the synthetic 99th percentile) and men's thighs larger (4.8%).
-- **Definition check (C).** 432 real subjects (216 per sex, stratified by height and BMI, 1,296 fits in three runs), each fitted to its own tape values and re-measured with the estimator's tape code. Fitted to every matched measure, 12 of 13 women's measures and 8 of 13 men's meet the target error (2.0 cm girths, 1.5 cm lengths). The misses are arm length (`sleeve_length`, mesh short by 3.7 cm for women and 3.0 cm for men), men's thigh (short by 3.3 cm) and three men's proxies: `top_length` (long by 1.6), `trouser_inseam` (long by 1.1) and `shin` (long by 1.2). The fit saw the tape values it is scored on, so these are floors for any estimator that reports mesh measures, not forecasts.
-- **Prior baseline (D).** Height and sex alone leave 5.6 to 8.9 cm on bust or chest, waist and hip and 4.2 to 4.4 cm on thigh, but only 1.1 to 1.9 cm on lengths, so the 1.5 cm length target is barely tighter than the guess. A typed weight cuts the girths to 1.8 to 3.8 cm. Real lengths spread twice as much around height as the synthetic ones (height-only error on skirt and trouser length 1.7 to 1.9 cm real, 0.8 synthetic), so the estimator's 0.37 cm length error on the synthetic benchmark is partly an easy benchmark.
-- **Mesh against prior.** On `sleeve_length` (women 3.67 against 1.43 cm, men 3.12 against 1.45), men's `shin` (1.55 against 1.12) and `top_length` (1.93 against 1.79) even the fit-to-the-answer mesh is no better than guessing from height; women's and men's `shoulder` tie it.
+Every figure carries its source in the section it comes from; fitted errors are upper bounds on an oracle fit (C1), and a measure is called a miss only when the 95% interval over subjects sits wholly above its target.
+
+- **Map (A).** Of the 24 template measures (women 18, men 14), 5 per sex match an ANSUR II column directly, 10 women's and 9 men's match as a stated proxy, and 3 have no public tape and are not validated: women's under bust, bust span and shoulder to under bust. Gown length (cervicale height minus malleolus height) and knee (suprapatella girth, `lowerthighcircumference`) are proxies with their level or path differences stated.
+- **Coverage (B).** The 4,000-body training set covers 98.6% of real women and 98.0% of real men on height, chest and hip (81.1% and 83.0% with the girth at the navel added, taped on the synthetic bodies the way ANSUR tapes it); the 64-body benchmark covers 29.4% and 33.4% (11.0% and 14.4% with the navel girth), too thin to say whether a score on it holds on real people. Misses are heavy bodies (BMI of 35 or more covered 89.5% of women, 86.1% of men), broad-chested men and pear-shaped women.
+- **Definition check (C).** 432 real subjects (216 per sex, stratified by height and BMI, all 1,296 fits read), each fitted to its own tape values and re-taped by the estimator's code; the errors are **upper bounds** on what an oracle fit could reach (the search stops on a 3% tolerance but the best two starts agree within 3% for only 33% to 67% of subjects). In ANSUR's posture (arms hanging) women have no miss: 6 of 9 counted rows meet the target and 3 are unresolved (hip 1.85, chord sleeve 1.51, girth above the knee 1.86 cm). Men have three misses: chest (2.37 cm), thigh (2.97) and the surface-tape sleeve (1.93); widening the shape ranges brings men's thigh to 1.91 and women's hip to 1.28 and leaves the chest.
+- **The arm gap was pose.** The first pass's 3.0 to 3.7 cm short sleeve is 2.8 (women) and 3.1 cm (men) of arm raise: the estimator tapes its mesh with the arms 45 degrees out, and the same fitted bodies read the chord sleeve -1.31 [-1.53, -1.10] (women) and -0.08 [-0.35, +0.19] cm (men) from ANSUR with the arms hanging, against -4.11 and -3.16 at 45 degrees. ANSUR's surface tape on the mesh differs from the chord by +1.10 (women) and +1.46 cm (men). Men's chest girth also grows 2.07 cm between the two poses.
+- **Prior baseline (D).** Height alone leaves 5.6 to 8.9 cm on bust or chest, waist and hip, 4.2 to 4.4 on thigh and 2.0 to 2.7 on the knee, arm and neck girths (every girth 2.0 to 8.9 cm against a 2.0 cm target), but only 0.9 to 1.9 cm on lengths, so the 1.5 cm length target is barely tighter than the guess. The measured weight cuts the girths to 1.1 to 3.8 cm (women) and 1.2 to 3.5 (men); the weight people report, to 1.2 to 4.2 and 1.2 to 4.0.
+- **Mesh against prior (C4).** With the weights and population of the fit's own 216 subjects per sex, the oracle mesh beats the guess from height on every girth and on most proxy lengths, and ties or loses on the direct lengths (shoulder, sleeve, men's shin and neck) and women's gown length (1.88 against 0.84).
+- **Navel against natural waist (C2).** On the same fitted mesh the girth at the navel exceeds the natural waist's by +0.62 [+0.53, +0.72] cm (women) and +0.04 [+0.02, +0.07] (men); the natural waist read off the fitted bodies meets the target (1.73 and 1.56). The +1.3 and +1.0 cm gap between real navel waists and the nearest synthetic body's is the population.
+- **Not shown here.** Whether synthetic lengths are too easy (D: the direct lengths show no such gap), and any effect of group on the mesh other than Black men's thigh, hip and chest, which rests on 26 men (C7).
 - **Data.** ANSUR II (US Army, 6,068 people) is the ground truth; Mendeley "Body Measurements" was screened and rejected (whole inches, widths labelled as girths, 92 of 242 "adults" under 130 cm). BodyM and NOMO were not downloaded.
-- **Fixes the numbers point to** are listed in the section "What the numbers point to": an arm-length and landmark fix, the thigh level, length variation in training, a larger real-shaped benchmark, length targets stated against the prior, and weight as an input.
+- **Fixes the numbers support** are ranked at the end, in "What the numbers point to".
 
 ## Data used
 
@@ -71,8 +76,8 @@ How the 24 template measures (women 18, men 14, `docs/flows/vault.md` §2) meet 
 <!-- table:map_counts -->
 | Template | Measures | Direct | Proxy | Unmatched |
 | --- | ---: | ---: | ---: | --- |
-| women | 18 | 5 | 8 | 5: under_bust, bust_span, shoulder_to_under_bust, gown_length, knee |
-| men | 14 | 5 | 8 | 1: knee |
+| women | 18 | 5 | 10 | 3: under_bust, bust_span, shoulder_to_under_bust |
+| men | 14 | 5 | 9 | 0:  |
 <!-- /table:map_counts -->
 
 Women (18):
@@ -91,11 +96,11 @@ Women (18):
 | `shoulder_to_waist` | proxy | `waistbacklength` | ShoulderToWaist | the surface length down the back from cervicale to the omphalion level; the mesh measures down the front to the natural waist, and the front adds the bust or belly |
 | `half_length` | proxy | `cervicaleheight -buttockheight` | none | the vertical drop from cervicale to the level of the fullest buttock, the mesh's hip level; the mesh measures the front surface arc, longer by the bust and belly |
 | `waist_to_knee` | proxy | `waistheightomphalion -lateralfemoralepicondyleheight` | WaistToKnee | the vertical drop from the navel to the knee joint axis (the standing lateral femoral epicondyle); the mesh follows the side outline from the natural waist to the knee joint |
-| `gown_length` | unmatched | none | none | the mesh's path runs over the bust apex then plumb to the ankle; no ANSUR II dimension follows it |
+| `gown_length` | proxy | `cervicaleheight -lateralmalleolusheight` | none | the vertical drop from cervicale to the lateral malleolus; the mesh's gown runs down the front over the bust apex then plumb to the ankle joint, longer by the bust's arc (the same proxy construction as `top_length` and `half_length`) |
 | `skirt_length` | proxy | `waistheightomphalion -lateralmalleolusheight` | none | navel height minus lateral malleolus height, plumb as the mesh's skirt line; the mesh starts at the natural waist and ends at the ankle joint |
 | `trouser_length` | proxy | `waistheightomphalion -lateralmalleolusheight` | LegLength | navel height minus lateral malleolus height, a vertical drop; the mesh follows the side outline over the hip, longer by about a centimetre or two, from the natural waist to the ankle joint |
 | `thigh` | direct | `thighcircumference` | none | girth at the gluteal furrow, square to the thigh, standing with the legs apart; the mesh takes 5 cm below the crotch, square to the thigh |
-| `knee` | unmatched | none | none | ANSUR II has no knee girth (only heights and lengths at the knee) |
+| `knee` | proxy | `lowerthighcircumference` | none | girth of the thigh at the suprapatella (the top of the kneecap), horizontal, standing; the mesh tapes the girth at the knee joint, square to the leg, a few centimetres lower where the leg is narrower (the level gap is measured on the fitted meshes in C) |
 | `sleeve_length` | direct | `sleeveoutseam` | ArmLength | acromion to stylion straight along the arm, arms straight, palms forward; the mesh sums acromion to elbow joint and elbow to wrist joint, a few millimetres longer |
 | `sleeve_width` | proxy | `bicepscircumferenceflexed` | none | girth of the upper arm with the elbow bent and the fist clenched hard (a flexed muscle); the mesh tapes the relaxed arm halfway to the elbow, so the dataset reads high |
 <!-- /table:map_women -->
@@ -111,7 +116,7 @@ Men (14):
 | `top_length` | proxy | `cervicaleheight -crotchheight` | none | the vertical drop from cervicale to the crotch; the mesh measures the surface arc down the front from the neck base, longer by the chest and belly |
 | `thigh` | direct | `thighcircumference` | none | girth at the gluteal furrow, square to the thigh, standing with the legs apart; the mesh takes 5 cm below the crotch, square to the thigh |
 | `hip` | direct | `buttockcircumference` | Hips | horizontal girth at the maximum protrusion of the buttock, the mesh's own hip definition |
-| `knee` | unmatched | none | none | ANSUR II has no knee girth (only heights and lengths at the knee) |
+| `knee` | proxy | `lowerthighcircumference` | none | girth of the thigh at the suprapatella (the top of the kneecap), horizontal, standing; the mesh tapes the girth at the knee joint, square to the leg, a few centimetres lower where the leg is narrower (the level gap is measured on the fitted meshes in C) |
 | `shin` | proxy | `lateralfemoralepicondyleheight -lateralmalleolusheight` | none | the vertical distance from the knee joint axis to the lateral malleolus; the mesh measures the straight distance between its knee and ankle joint centres |
 | `waist_to_knee` | proxy | `waistheightomphalion -lateralfemoralepicondyleheight` | WaistToKnee | the vertical drop from the navel to the knee joint axis (the standing lateral femoral epicondyle); the mesh follows the side outline from the natural waist to the knee joint |
 | `trouser_length` | proxy | `waistheightomphalion -lateralmalleolusheight` | LegLength | navel height minus lateral malleolus height, a vertical drop; the mesh follows the side outline over the hip, longer by about a centimetre or two, from the natural waist to the ankle joint |
@@ -121,11 +126,19 @@ Men (14):
 | `neck` | proxy | `neckcircumference` | none | girth at the Adam's apple (infrathyroid), square to the neck; the mesh takes the narrowest girth between the neck base and the skull base |
 <!-- /table:map_men -->
 
-Notes. `skirt_length` and `trouser_length` read the same ANSUR difference (navel height minus lateral malleolus height), so the two cannot be told apart by this data. Under-bust, bust span, shoulder to under bust, gown length and women's knee girth have no public column here and wait for a set that tapes them (NOMO and BodyM, if permission comes; or the owner's own tape, H12). Mendeley carries a label for seven measures, none with a stated landmark, and none can be checked.
+Mesh measure that is not a template measure but has its own ANSUR column; it is fitted and scored beside the template's (the natural waist of the template is then read off the fitted body):
+
+<!-- table:map_extra -->
+| Mesh measure | Match | ANSUR II column | Definition |
+| --- | --- | --- | --- |
+| `waist_navel` | direct | `waistcircumference` | the girth at the navel (omphalion) on both sides; the mesh's navel is its ring of finely meshed vertices on the front midline (`landmarks.NAVEL_VERTICES`) |
+<!-- /table:map_extra -->
+
+Notes. `skirt_length` and `trouser_length` read the same ANSUR difference (navel height minus lateral malleolus height), so the two cannot be told apart by this data. `gown_length` uses the construction `top_length` and `half_length` use (cervicale height minus a lower landmark's height, here the lateral malleolus), and `knee` the girth of the thigh at the suprapatella (`lowerthighcircumference`, handbook 6.4.61); both are proxies whose level or path differs from the mesh's, stated in the rows. Only under bust, bust span and shoulder to under bust (women) have no column in this data and wait for a set that tapes them (NOMO and BodyM, if permission comes; or the owner's own tape, H12). Mendeley carries a label for seven measures, none with a stated landmark, and none can be checked.
 
 ## B. Coverage: does the synthetic population span real bodies
 
-Real bodies are ANSUR II. Two synthetic sets are compared: train-v3 (4,000, what the estimator learns from) and v2-heldout (64, what it is scored on). "Covered" means a synthetic body lies within 3 cm of the real one on every axis of the joint. Proxy rows differ in definition as well as in population (the synthetic waist is the natural waist, ANSUR's is at the navel), so a gap on a proxy row is a population gap and a definition gap together.
+Real bodies are ANSUR II. Two synthetic sets are compared: train-v3 (4,000, what the estimator learns from) and v2-heldout (64, what it is scored on). "Covered" means a synthetic body lies within 3 cm of the real one on every axis of the joint. Proxy rows differ in definition as well as in population, so a gap on a proxy row is a population gap and a definition gap together. ANSUR's waist is taped at the navel and the training truth's waist is the natural waist; so that the joint with the waist compares like with like, the girth at the navel is measured on every synthetic body (rebuilt from its recorded phenotype; `levels.py`) and the joint uses that.
 
 ### Joint coverage
 
@@ -133,12 +146,12 @@ Real bodies are ANSUR II. Two synthetic sets are compared: train-v3 (4,000, what
 | Sex | Joint | Real subjects | Covered by train-v3 (4000) | Not covered | Covered by v2-heldout (64) | Not covered | Median BMI of those train-v3 misses |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | women | height x chest x hip | 1986 | 98.6% | 27 | 29.4% | 1402 | 28.9 |
-| women | height x chest x waist x hip | 1986 | 79.2% | 414 | 11.7% | 1753 | 26.7 |
+| women | height x chest x waist at the navel x hip | 1986 | 81.1% | 375 | 11.0% | 1767 | 27.4 |
 | men | height x chest x hip | 4082 | 98.0% | 83 | 33.4% | 2717 | 32.9 |
-| men | height x chest x waist x hip | 4082 | 83.5% | 675 | 14.6% | 3488 | 29.9 |
+| men | height x chest x waist at the navel x hip | 4082 | 83.0% | 693 | 14.4% | 3496 | 29.8 |
 <!-- /table:joint_cover -->
 
-The 64-subject benchmark set covers 29.4% of real women and 33.4% of real men on height, chest and hip, and 11.7% and 14.6% once the waist is added: it is too thin to say whether a score on it holds on real bodies, whatever the score is. The 4,000-subject training set covers 98.6% of women and 98.0% of men on height, chest and hip. Coverage falls with weight: women with a BMI of 35 or more are covered 89.5% (19 subjects) and men 86.1% (187 subjects), against 99% for a BMI of 18.5 to 25. The bodies it misses are the corners of the chest-by-hip plane: broad-chested men (chest 125 to 140 cm over a hip of 105 to 125 cm; 18 men) and pear-shaped women (a hip of 115 to 120 cm under a chest of 90 to 95 cm; 5 women), 0.4% of each sex. With the waist added the set covers 79.2% of women and 83.5% of men; the real waist differs from the waist of the nearest synthetic body by a median of +2.3 cm (women) and +1.0 cm (men), with a spread from -6 to +11 cm (p10 to p90, women) and -6 to +9 cm (men), so the miss is a mix of the definition (navel against natural waist) and bodies with a larger or smaller waist than any synthetic body of the same chest and hip (the abdomen: C shows which).
+The 64-subject benchmark set covers 29.4% of real women and 33.4% of real men on height, chest and hip, and 11.0% and 14.4% once the waist at the navel is added: it is too thin to say whether a score on it holds on real bodies, whatever the score is. The 4,000-subject training set covers 98.6% of women and 98.0% of men on height, chest and hip. Coverage falls with weight: women with a BMI of 35 or more are covered 89.5% (19 subjects) and men 86.1% (187 subjects), against 99% for a BMI of 18.5 to 25. The bodies it misses are the corners of the chest-by-hip plane: broad-chested men (chest 125 to 140 cm over a hip of 105 to 125 cm; 18 men) and pear-shaped women (a hip of 115 to 120 cm under a chest of 90 to 95 cm; 5 women), 0.4% of each sex. With the waist at the navel added the set covers 81.1% of women and 83.0% of men.
 
 The training set also has a different mix of weights from ANSUR II: 21.9% of its women have a BMI under 18.5 against 0.7% of real women, and 20.6% have a BMI of 25 to 30 against 42.6%; for men the 18.5 to 25 band is 48.5% against 26.0%. That is no hole, but it spends most of the training on bodies the survey rarely sees (Anny's BMI is its own mass estimate at a fixed density, ANSUR's is weighed mass, so the comparison is approximate).
 
@@ -168,16 +181,29 @@ The training set also has a different mix of weights from ANSUR II: 21.9% of its
 | men | chest x hip | 18 | 0.4% | chest 125-130 / hip 105-110 (6); chest 135-140 / hip 120-125 (3); chest 130-135 / hip 115-120 (3) |
 <!-- /table:holes -->
 
-The waist of the nearest synthetic body by height, chest and hip alone, against the real waist (real minus synthetic):
+The navel girth of the nearest synthetic body by height, chest and hip alone, against the real waist (real minus synthetic); this mixes the population (real abdomens against synthetic ones of the same chest and hip) with nothing else, because both sides are taped at the navel:
 
 <!-- table:waist_offset -->
 | Sex | Synthetic set | Matched subjects | p10 (cm) | Median (cm) | p90 (cm) |
 | --- | --- | ---: | ---: | ---: | ---: |
-| women | train | 1959 | -5.9 | 2.3 | 11.3 |
-| women | heldout | 584 | -4.1 | 2.9 | 10.2 |
-| men | train | 3999 | -6.3 | 1.0 | 8.6 |
-| men | heldout | 1365 | -5.6 | 1.2 | 9.0 |
+| women | train | 1959 | -7.2 | 1.3 | 10.9 |
+| women | heldout | 584 | -4.7 | 2.6 | 10.0 |
+| men | train | 3999 | -6.3 | 1.0 | 8.5 |
+| men | heldout | 1365 | -5.8 | 1.2 | 9.0 |
 <!-- /table:waist_offset -->
+
+The definition effect on its own is measured on one mesh at a time: each synthetic body's girth at the navel minus its girth at the natural waist, and the navel's height minus the natural waist ring's:
+
+<!-- table:navel_offset -->
+| Sex | Synthetic set | Bodies | Navel girth minus natural waist girth, same body (cm): p10 / median / p90 | Navel height minus waist ring height (cm): p10 / median / p90 |
+| --- | --- | ---: | ---: | ---: |
+| women | train | 2000 | -0.35 / +0.65 / +1.84 | -1.24 / -0.44 / +0.27 |
+| women | heldout | 32 | -0.29 / +0.35 / +1.44 | -1.00 / -0.30 / +0.24 |
+| men | train | 2000 | -0.26 / +0.13 / +0.56 | -1.69 / -0.70 / +0.10 |
+| men | heldout | 32 | -0.08 / +0.13 / +0.57 | -1.61 / -0.55 / +0.12 |
+<!-- /table:navel_offset -->
+
+The navel is 0.65 cm (women) and 0.13 cm (men) wider than the natural waist on the same mesh at the median (0.35 and 0.13 on the 64 benchmark bodies), and 0.44 and 0.70 cm lower on the body, so the definition difference is under a centimetre on the synthetic bodies and the +1.3 cm (women) and +1.0 cm (men) of the table above, with a spread of -7 to +11 cm, is the population: real abdomens against synthetic ones of the same chest and hip. C repeats the measurement on the 432 fitted real bodies.
 
 ### Per-measure distributions
 
@@ -190,8 +216,8 @@ Women:
 | --- | --- | ---: | ---: | ---: | ---: |
 | `height` | direct | 148.3 / 152.5 / 162.6 / 174.0 / 177.8 | 141.9 / 148.5 / 163.5 / 178.3 / 183.7 | 0.0% | 0.1% |
 | `bmi` | direct | 18.8 / 20.3 / 25.3 / 31.7 / 34.8 | 14.9 / 16.1 / 22.8 / 35.7 / 40.5 | 0.0% | 0.1% |
-| `waist_over_hip` | proxy | 0.72 / 0.75 / 0.84 / 0.95 / 0.99 | 0.75 / 0.76 / 0.79 / 0.94 / 0.98 | 2.3% | 5.9% |
-| `waist_over_chest` | proxy | 0.79 / 0.82 / 0.91 / 1.00 / 1.05 | 0.65 / 0.70 / 0.86 / 1.04 / 1.12 | 0.0% | 0.1% |
+| `waist_over_hip` | proxy | 0.72 / 0.75 / 0.84 / 0.95 / 0.99 | 0.74 / 0.75 / 0.80 / 0.96 / 0.99 | 1.4% | 4.5% |
+| `waist_over_chest` | proxy | 0.79 / 0.82 / 0.91 / 1.00 / 1.05 | 0.65 / 0.70 / 0.88 / 1.05 / 1.14 | 0.0% | 0.1% |
 | `shoulder` | direct | 32.2 / 33.5 / 36.5 / 39.6 / 40.6 | 32.1 / 33.1 / 35.6 / 38.2 / 39.0 | 0.5% | 9.4% |
 | `bust` | direct | 78.4 / 82.4 / 94.0 / 109.4 / 116.0 | 70.7 / 75.9 / 93.3 / 119.0 / 126.7 | 0.0% | 0.1% |
 | `waist` | proxy | 66.5 / 71.0 / 85.2 / 104.0 / 111.5 | 59.7 / 62.8 / 78.2 / 118.9 / 132.7 | 0.0% | 0.1% |
@@ -200,11 +226,14 @@ Women:
 | `shoulder_to_waist` | proxy | 36.5 / 38.4 / 42.5 / 47.0 / 49.4 | 34.6 / 36.2 / 41.0 / 48.6 / 52.2 | 0.0% | 0.2% |
 | `half_length` | proxy | 49.5 / 51.1 / 56.1 / 61.1 / 63.5 | 45.4 / 47.8 / 54.3 / 63.7 / 67.4 | 0.0% | 0.0% |
 | `waist_to_knee` | proxy | 44.7 / 46.5 / 51.3 / 56.6 / 58.6 | 41.6 / 45.0 / 53.1 / 61.5 / 64.9 | 0.0% | 0.0% |
+| `gown_length` | proxy | 120.4 / 124.1 / 133.1 / 143.3 / 146.7 | 112.7 / 118.3 / 131.1 / 144.3 / 149.9 | 0.0% | 0.3% |
 | `skirt_length` | proxy | 81.0 / 84.1 / 91.5 / 99.9 / 103.2 | 77.5 / 82.0 / 91.8 / 102.0 / 105.8 | 0.0% | 0.6% |
 | `trouser_length` | proxy | 81.0 / 84.1 / 91.5 / 99.9 / 103.2 | 78.5 / 83.0 / 92.9 / 103.3 / 106.8 | 0.1% | 0.4% |
 | `thigh` | direct | 49.5 / 52.7 / 61.3 / 71.1 / 75.7 | 39.1 / 43.5 / 57.8 / 75.0 / 80.2 | 0.1% | 0.3% |
+| `knee` | proxy | 32.9 / 34.7 / 39.8 / 46.5 / 50.1 | 30.2 / 31.7 / 37.8 / 47.8 / 52.2 | 0.1% | 0.4% |
 | `sleeve_length` | direct | 47.8 / 49.7 / 54.2 / 59.4 / 61.1 | 41.1 / 43.4 / 49.5 / 55.4 / 58.0 | 0.9% | 10.4% |
 | `sleeve_width` | proxy | 24.4 / 25.9 / 30.4 / 36.0 / 38.8 | 19.7 / 21.9 / 30.5 / 44.8 / 50.7 | 0.0% | 0.0% |
+| `waist_navel` | direct | 66.5 / 71.0 / 85.2 / 104.0 / 111.5 | 60.1 / 63.3 / 78.8 / 120.7 / 134.7 | 0.0% | 0.0% |
 <!-- /table:marginals_train_women -->
 
 Men:
@@ -214,14 +243,15 @@ Men:
 | --- | --- | ---: | ---: | ---: | ---: |
 | `height` | direct | 160.2 / 164.8 / 175.5 / 187.0 / 192.7 | 156.7 / 161.7 / 176.7 / 192.1 / 198.9 | 0.0% | 0.1% |
 | `bmi` | direct | 19.5 / 21.4 / 27.5 / 34.8 / 38.2 | 16.5 / 18.1 / 24.1 / 35.3 / 39.8 | 0.1% | 0.5% |
-| `waist_over_hip` | proxy | 0.80 / 0.83 / 0.92 / 1.02 / 1.06 | 0.80 / 0.83 / 0.89 / 1.00 / 1.02 | 1.1% | 5.5% |
-| `waist_over_chest` | proxy | 0.77 / 0.80 / 0.89 / 0.97 / 1.01 | 0.70 / 0.77 / 0.89 / 1.04 / 1.08 | 0.0% | 0.0% |
+| `waist_over_hip` | proxy | 0.80 / 0.83 / 0.92 / 1.02 / 1.06 | 0.80 / 0.83 / 0.89 / 0.99 / 1.01 | 1.0% | 7.8% |
+| `waist_over_chest` | proxy | 0.77 / 0.80 / 0.89 / 0.97 / 1.01 | 0.70 / 0.77 / 0.90 / 1.03 / 1.07 | 0.0% | 0.1% |
 | `shoulder` | direct | 37.1 / 38.4 / 41.5 / 44.7 / 46.3 | 36.0 / 37.1 / 40.6 / 45.1 / 46.8 | 0.0% | 0.8% |
 | `chest` | direct | 87.3 / 92.2 / 105.6 / 120.7 / 127.6 | 80.9 / 84.8 / 99.8 / 122.4 / 130.7 | 0.0% | 0.3% |
 | `waist` | proxy | 72.5 / 76.8 / 93.7 / 113.1 / 121.4 | 67.3 / 72.0 / 87.2 / 122.7 / 132.4 | 0.0% | 0.2% |
 | `top_length` | proxy | 59.8 / 61.9 / 67.2 / 72.4 / 74.8 | 62.7 / 64.9 / 70.8 / 81.6 / 90.3 | 0.7% | 7.9% |
 | `thigh` | direct | 49.7 / 53.2 / 62.4 / 72.3 / 77.4 | 42.6 / 46.5 / 56.9 / 69.2 / 72.5 | 1.5% | 4.8% |
 | `hip` | direct | 86.2 / 89.9 / 101.7 / 114.9 / 121.8 | 80.5 / 85.1 / 98.6 / 123.3 / 131.6 | 0.0% | 0.1% |
+| `knee` | proxy | 34.3 / 35.9 / 40.8 / 46.3 / 49.1 | 31.4 / 32.7 / 37.7 / 45.2 / 47.5 | 0.4% | 3.0% |
 | `shin` | proxy | 36.6 / 37.9 / 41.8 / 46.0 / 47.9 | 38.4 / 39.7 / 43.4 / 47.8 / 49.4 | 0.6% | 8.3% |
 | `waist_to_knee` | proxy | 49.3 / 51.5 / 56.5 / 61.5 / 63.9 | 44.9 / 47.8 / 56.6 / 65.3 / 68.6 | 0.0% | 0.0% |
 | `trouser_length` | proxy | 87.5 / 90.2 / 98.2 / 106.7 / 110.9 | 86.4 / 90.0 / 100.0 / 110.5 / 115.6 | 0.0% | 0.7% |
@@ -229,9 +259,10 @@ Men:
 | `biceps` | proxy | 28.0 / 30.3 / 35.7 / 41.8 / 44.8 | 21.7 / 24.3 / 34.3 / 46.9 / 51.4 | 0.0% | 0.0% |
 | `sleeve_length` | direct | 52.3 / 54.5 / 59.2 / 64.5 / 67.0 | 47.2 / 49.2 / 55.4 / 61.7 / 64.6 | 0.1% | 4.8% |
 | `neck` | proxy | 34.6 / 36.0 / 39.5 / 44.3 / 46.7 | 31.4 / 34.9 / 40.8 / 50.2 / 52.0 | 0.0% | 0.0% |
+| `waist_navel` | direct | 72.5 / 76.8 / 93.7 / 113.1 / 121.4 | 67.3 / 72.2 / 87.3 / 122.0 / 130.8 | 0.0% | 0.3% |
 <!-- /table:marginals_train_men -->
 
-Where the synthetic population is short of the real one on a measure that matches directly: arm length (`sleeve_length`: real median 54.2 cm against 49.5 cm synthetic for women and 59.2 against 55.4 for men; 10.4% of real women and 4.8% of real men lie above the synthetic 99th percentile), women's shoulder breadth (9.4% of real women outside the synthetic 1st to 99th percentile: the synthetic shoulders are narrower, 39.0 against 40.6 cm at p99), and men's thigh girth (synthetic p99 72.5 cm against 77.4 cm real; 4.8% above). Girths otherwise sit inside the synthetic range with room (bust, waist, hip and the arm girths: 0.0% to 0.3% outside). The proxy rows that miss are definition gaps: men's `top_length` (7.9% of real men outside) and `shin` (8.3%) read shorter on a real tape than on the mesh, by the surface-against-vertical and joint-against-landmark differences named in the map. The arm length gap is the one to chase, because it is a direct match; C tests it.
+Where the synthetic population is short of the real one on a measure that matches directly: arm length (`sleeve_length`: real median 54.2 cm against 49.5 cm synthetic for women and 59.2 against 55.4 for men; 10.4% of real women and 4.8% of real men lie above the synthetic 99th percentile), women's shoulder breadth (9.4% of real women outside the synthetic 1st to 99th percentile: the synthetic shoulders are narrower, 39.0 against 40.6 cm at p99), and men's thigh girth (synthetic p99 72.5 cm against 77.4 cm real; 4.8% above). The arm-length row compares ANSUR's arms-hanging tape with the mesh's chord in the training set's pose, and C3 shows that pose alone moves the chord by 2.8 to 3.1 cm, so this row is not evidence that Anny's arms are short. Girths otherwise sit inside the synthetic range with room (bust, waist, hip and the arm girths: 0.0% to 0.3% outside). The proxy rows that miss are definition gaps: men's `top_length` (7.9% of real men outside) and `shin` (8.3%) read shorter on a real tape than on the mesh, by the surface-against-vertical and joint-against-landmark differences named in the map.
 
 v2-heldout, women:
 
@@ -240,8 +271,8 @@ v2-heldout, women:
 | --- | --- | ---: | ---: | ---: | ---: |
 | `height` | direct | 148.3 / 152.5 / 162.6 / 174.0 / 177.8 | 143.8 / 146.2 / 162.2 / 172.1 / 174.9 | 2.6% | 3.5% |
 | `bmi` | direct | 18.8 / 20.3 / 25.3 / 31.7 / 34.8 | 16.2 / 17.7 / 22.9 / 34.3 / 38.6 | 0.1% | 0.2% |
-| `waist_over_hip` | proxy | 0.72 / 0.75 / 0.84 / 0.95 / 0.99 | 0.75 / 0.76 / 0.80 / 0.92 / 0.98 | 6.5% | 7.8% |
-| `waist_over_chest` | proxy | 0.79 / 0.82 / 0.91 / 1.00 / 1.05 | 0.71 / 0.74 / 0.86 / 1.01 / 1.10 | 0.1% | 0.2% |
+| `waist_over_hip` | proxy | 0.72 / 0.75 / 0.84 / 0.95 / 0.99 | 0.75 / 0.76 / 0.80 / 0.93 / 0.98 | 5.2% | 6.4% |
+| `waist_over_chest` | proxy | 0.79 / 0.82 / 0.91 / 1.00 / 1.05 | 0.71 / 0.74 / 0.87 / 1.02 / 1.11 | 0.0% | 0.2% |
 | `shoulder` | direct | 32.2 / 33.5 / 36.5 / 39.6 / 40.6 | 32.7 / 33.1 / 35.6 / 37.5 / 37.6 | 28.3% | 30.6% |
 | `bust` | direct | 78.4 / 82.4 / 94.0 / 109.4 / 116.0 | 77.8 / 80.4 / 94.1 / 117.1 / 120.6 | 0.7% | 1.0% |
 | `waist` | proxy | 66.5 / 71.0 / 85.2 / 104.0 / 111.5 | 64.0 / 66.4 / 78.6 / 110.5 / 124.5 | 0.4% | 0.5% |
@@ -250,11 +281,14 @@ v2-heldout, women:
 | `shoulder_to_waist` | proxy | 36.5 / 38.4 / 42.5 / 47.0 / 49.4 | 36.8 / 37.7 / 40.5 / 48.5 / 53.5 | 1.1% | 1.4% |
 | `half_length` | proxy | 49.5 / 51.1 / 56.1 / 61.1 / 63.5 | 42.9 / 49.7 / 54.1 / 65.3 / 68.9 | 0.0% | 0.0% |
 | `waist_to_knee` | proxy | 44.7 / 46.5 / 51.3 / 56.6 / 58.6 | 42.6 / 43.9 / 51.2 / 57.9 / 59.9 | 0.2% | 0.4% |
+| `gown_length` | proxy | 120.4 / 124.1 / 133.1 / 143.3 / 146.7 | 114.5 / 116.3 / 130.8 / 139.3 / 141.5 | 7.3% | 8.8% |
 | `skirt_length` | proxy | 81.0 / 84.1 / 91.5 / 99.9 / 103.2 | 77.5 / 79.8 / 90.7 / 97.4 / 100.1 | 2.9% | 4.7% |
 | `trouser_length` | proxy | 81.0 / 84.1 / 91.5 / 99.9 / 103.2 | 78.5 / 80.8 / 91.6 / 98.5 / 101.3 | 1.7% | 2.7% |
 | `thigh` | direct | 49.5 / 52.7 / 61.3 / 71.1 / 75.7 | 41.8 / 46.6 / 56.9 / 78.3 / 79.2 | 0.3% | 0.4% |
+| `knee` | proxy | 32.9 / 34.7 / 39.8 / 46.5 / 50.1 | 32.9 / 33.5 / 38.3 / 45.1 / 46.8 | 3.9% | 5.0% |
 | `sleeve_length` | direct | 47.8 / 49.7 / 54.2 / 59.4 / 61.1 | 42.1 / 44.6 / 49.2 / 53.6 / 55.7 | 22.6% | 30.5% |
 | `sleeve_width` | proxy | 24.4 / 25.9 / 30.4 / 36.0 / 38.8 | 21.3 / 23.7 / 31.8 / 41.3 / 42.7 | 0.1% | 0.1% |
+| `waist_navel` | direct | 66.5 / 71.0 / 85.2 / 104.0 / 111.5 | 63.8 / 66.2 / 79.1 / 111.3 / 125.4 | 0.4% | 0.5% |
 <!-- /table:marginals_heldout_women -->
 
 v2-heldout, men:
@@ -264,14 +298,15 @@ v2-heldout, men:
 | --- | --- | ---: | ---: | ---: | ---: |
 | `height` | direct | 160.2 / 164.8 / 175.5 / 187.0 / 192.7 | 157.1 / 164.8 / 175.5 / 195.1 / 196.6 | 0.2% | 0.5% |
 | `bmi` | direct | 19.5 / 21.4 / 27.5 / 34.8 / 38.2 | 17.4 / 18.7 / 24.4 / 33.5 / 38.8 | 0.2% | 0.7% |
-| `waist_over_hip` | proxy | 0.80 / 0.83 / 0.92 / 1.02 / 1.06 | 0.81 / 0.82 / 0.89 / 0.97 / 0.99 | 12.8% | 15.4% |
-| `waist_over_chest` | proxy | 0.77 / 0.80 / 0.89 / 0.97 / 1.01 | 0.79 / 0.80 / 0.91 / 1.02 / 1.03 | 2.5% | 3.1% |
+| `waist_over_hip` | proxy | 0.80 / 0.83 / 0.92 / 1.02 / 1.06 | 0.81 / 0.83 / 0.89 / 0.98 / 0.99 | 13.1% | 14.9% |
+| `waist_over_chest` | proxy | 0.77 / 0.80 / 0.89 / 0.97 / 1.01 | 0.79 / 0.80 / 0.91 / 1.02 / 1.03 | 2.7% | 3.2% |
 | `shoulder` | direct | 37.1 / 38.4 / 41.5 / 44.7 / 46.3 | 37.3 / 37.8 / 40.3 / 44.5 / 44.9 | 5.3% | 5.6% |
 | `chest` | direct | 87.3 / 92.2 / 105.6 / 120.7 / 127.6 | 84.4 / 87.3 / 99.2 / 115.5 / 129.7 | 0.2% | 0.7% |
 | `waist` | proxy | 72.5 / 76.8 / 93.7 / 113.1 / 121.4 | 70.4 / 73.4 / 88.8 / 118.1 / 132.0 | 0.4% | 0.5% |
 | `top_length` | proxy | 59.8 / 61.9 / 67.2 / 72.4 / 74.8 | 63.5 / 66.5 / 70.1 / 84.3 / 97.0 | 7.4% | 12.9% |
 | `thigh` | direct | 49.7 / 53.2 / 62.4 / 72.3 / 77.4 | 44.8 / 48.6 / 57.4 / 67.5 / 74.8 | 1.0% | 2.7% |
 | `hip` | direct | 86.2 / 89.9 / 101.7 / 114.9 / 121.8 | 84.3 / 88.2 / 99.6 / 121.5 / 135.7 | 0.3% | 0.4% |
+| `knee` | proxy | 34.3 / 35.9 / 40.8 / 46.3 / 49.1 | 32.7 / 33.8 / 38.7 / 44.7 / 48.5 | 0.7% | 1.5% |
 | `shin` | proxy | 36.6 / 37.9 / 41.8 / 46.0 / 47.9 | 40.8 / 41.1 / 43.8 / 46.8 / 47.3 | 35.1% | 35.1% |
 | `waist_to_knee` | proxy | 49.3 / 51.5 / 56.5 / 61.5 / 63.9 | 44.7 / 48.8 / 55.2 / 65.4 / 65.9 | 0.0% | 0.1% |
 | `trouser_length` | proxy | 87.5 / 90.2 / 98.2 / 106.7 / 110.9 | 86.3 / 91.9 / 98.5 / 109.4 / 112.3 | 0.5% | 1.0% |
@@ -279,300 +314,433 @@ v2-heldout, men:
 | `biceps` | proxy | 28.0 / 30.3 / 35.7 / 41.8 / 44.8 | 23.8 / 25.6 / 35.4 / 44.3 / 46.9 | 0.0% | 0.2% |
 | `sleeve_length` | direct | 52.3 / 54.5 / 59.2 / 64.5 / 67.0 | 51.0 / 51.8 / 56.3 / 62.5 / 63.1 | 11.0% | 11.5% |
 | `neck` | proxy | 34.6 / 36.0 / 39.5 / 44.3 / 46.7 | 33.6 / 36.1 / 41.3 / 49.0 / 51.2 | 0.1% | 0.3% |
+| `waist_navel` | direct | 72.5 / 76.8 / 93.7 / 113.1 / 121.4 | 70.7 / 73.8 / 88.8 / 118.4 / 133.1 | 0.4% | 0.5% |
 <!-- /table:marginals_heldout_men -->
 
 ## C. Definition check: an Anny body fitted to real tape values, taped by the estimator's code
 
-**Sample.** 216 women and 216 men drawn from ANSUR II (seed 20261205): three height terciles by six BMI bands (cuts at the 5th, 25th, 50th, 75th and 95th percentile of BMI, so each 5% tail is a band of its own), 12 subjects per cell. The tails are over-sampled on purpose; the "Weighted MAE" column weights each subject by its cell's population share over its share of the sample. Subjects need every matched column, so no value is imputed.
+**What this measures.** For each real subject an Anny body is fitted to the subject's own tape values (the "oracle": it is given the answers), then the fitted mesh is taped again by the estimator's tape code (`benchmark/body_truth.py` `BodyTape`, the code `anny_fit.tape.tape_measure` calls) and compared with the subject's tape. The error left is the definition gap (the mesh's tape against the dataset's), plus what the Anny shape space cannot do, plus what the search did not find, plus ANSUR's own repeatability (under 1 cm, above). It is therefore an **upper bound** on what an oracle fit could reach and on the mesh's definition error, never a floor: a better search can only lower it. A photo estimator is not bounded by it in either direction (it can be worse, and it can read measures the oracle was not told).
 
-**Fit.** The stature is solved exactly, as the estimator's `BodyBuilder` does. The other shape parameters (gender within its side, age, muscle, weight, proportions, and for women cup size and firmness, plus two ethnicity shares) are then fitted to the subject's matched tape values with a damped Gauss-Newton step (bounded least squares, Huber weights beyond 2.5 sigma, sigma 2.0 cm for a girth and 1.5 cm for a length, a finite-difference Jacobian updated by Broyden's rule, 10 iterations, a weak pull of 0.15 sigma towards the middle of each range to settle directions no measure sees). The mesh is measured by the estimator's own tape (`anny_fit.tape.tape_measure`) in the front-photo pose, arms 45 degrees out. Each subject is fitted from the three bodies of train-v3 nearest to the tape values and the lowest-cost fit is kept (a single start was tried first and stuck in local minima). The final body is measured once more with arms posed on its own, and that value, minus the subject's tape value, is the error. Bias is mesh minus tape: a negative figure means the mesh reads smaller than the tape.
+**Sample.** 216 women and 216 men drawn from ANSUR II (seed 20261205): three height terciles by six BMI bands (cuts at the 5th, 25th, 50th, 75th and 95th percentile of BMI, so each 5% tail is a band of its own), 12 subjects per cell. All 1,986 women and 4,082 men have every column used, so no subject is excluded from the frame and no value is imputed. The tails are over-sampled on purpose; every figure below is weighted, each subject by its cell's population share over its share of the sample, so it estimates the population's value and the tails count only their share. The same 432 subjects are fitted under every run.
 
-**Three runs.** `all_matched` fits every matched measure of the template in the parameter ranges the estimator is trained on (`benchmark/synth/generate.py` `TRAIN`: gender 0.9 to 1.0 for women and 0.0 to 0.1 for men). Its error is the definition gap plus what the Anny shape space cannot do at those ranges plus ANSUR's own measuring error (under 1 cm, above). `direct_only` fits only the five direct measures and holds the eight proxies out, so a proxy's error there is what a body that matches the five direct measures does to it, and tests the proxy definitions without fitting to them. `all_matched_wide` repeats `all_matched` with the wider ranges `BodyBuilder` allows (gender 0.5 to 1.0 and 0.0 to 0.5, age, muscle and proportions 0 to 1), to see whether the training ranges are what caps the fit.
+**Intervals and results.** Every MAE and bias carries a 95% interval from a bootstrap over subjects (2,000 resamples of the subjects, the weights carried with them). A measure **meets** the target when its whole MAE interval is at or under the target (2.0 cm for a girth, 1.5 cm for a length), **misses** it only when the whole interval is above, and is **unresolved** when the interval spans it. A measure the fit was told in its proxy form (for example the flexed biceps tape for the relaxed arm girth) is scored but not counted as a pass or a miss, because the fit absorbed that definition gap; it counts only where it was held out (`direct_only`).
 
-Summary of the runs (fits at a range limit exclude the ethnicity corners, which are normal fits; "fixed against own arm pose" compares the same body taped in the capture pose and in its own pose, largest gap over the template's measures per subject):
+**Fit.** The stature is solved exactly, as the estimator's `BodyBuilder` does. The other shape parameters (gender within its side, age, muscle, weight, proportions, and for women cup size and firmness, plus two ethnicity shares) are fitted to the subject's tape values with a damped Gauss-Newton step (bounded least squares, Huber weights beyond 2.5 sigma, sigma 2.0 cm for a girth and 1.5 cm for a length, a finite-difference Jacobian updated by Broyden's rule and measured afresh after two refused steps, at most 40 iterations, a weak pull of 0.15 sigma towards the middle of each range to settle directions no measure sees). The mesh is taped with the arms hanging 5 degrees from the sides, ANSUR's posture (the arms are kept off the hips of heavy bodies), and also, for the pose check, with the arms 45 degrees out, the capture guide's front pose. The waist is fitted as the girth at the navel, which is ANSUR's waist, so the template's natural waist is read off the fitted body rather than fitted to a navel tape.
 
-<!-- table:fit_summary -->
-| Run | Sex | Subjects fitted | Tape failed | Fits with a shape parameter at its range limit (ethnicity corners excluded) | Most often at a limit (share of fits) | Seconds per fit | Fixed against own arm pose, largest gap per subject: median / max (cm) |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| all_matched | women | 216 | 0 | 93.5% | gender 78%, firmness 58%, proportions 21% | 23.1 | 0.04 / 1.34 |
-| all_matched | men | 216 | 0 | 76.9% | gender 75%, proportions 15%, age 3% | 15.0 | 0.05 / 0.30 |
-| direct_only | women | 216 | 0 | 84.3% | gender 56%, cupsize 48%, proportions 45% | 5.7 | 0.05 / 1.68 |
-| direct_only | men | 216 | 10 | 47.2% | gender 40%, weight 10%, muscle 9% | 5.3 | 0.12 / 0.51 |
-| all_matched_wide | women | 216 | 0 | 77.8% | firmness 57%, gender 32%, proportions 14% | 37.2 | 0.05 / 0.94 |
-| all_matched_wide | men | 216 | 0 | 43.1% | gender 28%, proportions 17%, muscle 2% | 14.1 | 0.06 / 0.36 |
-<!-- /table:fit_summary -->
+**Starts and convergence.** The search starts from the bodies of train-v3 nearest to the tape values (heights scaled), three at a time. After each batch of three the best cost so far is compared with the one before; the search stops when a batch lowers it by 3% or less (at least two batches, at most twelve starts). The cost is the sum of the Huber squared standardised residuals and the weak pull. The convergence table gives, per run, how many subjects stopped on the tolerance, how many starts were used, how often the best two starts agree within 3%, and how far the best start is from the second best. The error of a measure is the best-cost fit's.
 
-The 10 men missing from `direct_only` are the heaviest of the sample (BMI 32 to 41): the single start taken from the training set was a body the tape returned no value for (the cost is the same sentinel on every evaluation), so the fit never began. Nothing in `all_matched`, with three starts, failed. The cause is not diagnosed here; it is in the findings below.
+**Three runs.** `all_matched` fits every matched measure of the template in the parameter ranges the estimator is trained on (`benchmark/synth/generate.py` `TRAIN`: gender 0.9 to 1.0 for women and 0.0 to 0.1 for men). `direct_only` fits only the five direct measures and holds the proxies out, so a proxy's error there is what a body that matches the direct measures does to it, and it tests the proxy definitions without fitting to them. `all_matched_wide` repeats `all_matched` with the wider ranges `BodyBuilder` allows (gender 0.5 to 1.0 and 0.0 to 0.5, age, muscle, weight and proportions 0 to 1), to see whether the training ranges cap the fit.
 
-**Fitted to every matched measure (`all_matched`).** Women:
+### C1. Did the search converge
+
+<!-- table:fit_conv -->
+| Run | Sex | Subjects read | Search stopped on the tolerance | Starts: median / most | Best two starts within 3% of each other | Gap from best to second best start: median / p90 | Lower cost than the first three starts: median / p90 | Fits with a parameter at its range limit (ethnicity corners excluded) | Most often at a limit | Seconds per subject |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| all_matched | women | 216 of 216 | 98.6% | 6 / 12 | 53.2% | 2.8% / 13.3% | 0.8% / 19.9% | 92.1% | gender 81%, firmness 55%, proportions 21% | 177 |
+| all_matched | men | 216 of 216 | 99.1% | 6 / 12 | 66.7% | 1.4% / 13.4% | 0.0% / 12.1% | 77.8% | gender 72%, proportions 18%, weight 2% | 98 |
+| direct_only | women | 216 of 216 | 99.1% | 6 / 12 | 32.9% | 7.6% / 114.0% | 0.2% / 58.8% | 64.8% | gender 44%, proportions 38%, cupsize 37% | 270 |
+| direct_only | men | 216 of 216 | 100.0% | 6 / 13 | 41.2% | 4.7% / 70.8% | 0.0% / 37.9% | 74.5% | gender 56%, age 21%, proportions 19% | 174 |
+| all_matched_wide | women | 216 of 216 | 99.1% | 6 / 12 | 40.3% | 4.2% / 17.5% | 0.0% / 22.8% | 69.0% | firmness 52%, gender 27%, proportions 10% | 217 |
+| all_matched_wide | men | 216 of 216 | 100.0% | 6 / 12 | 63.0% | 1.8% / 13.9% | 0.0% / 11.3% | 42.6% | gender 24%, proportions 21%, muscle 1% | 160 |
+<!-- /table:fit_conv -->
+
+The search stops on its tolerance (a batch of three more starts lowered the best cost by 3% or less) for 98.6% to 100% of subjects in every run, a median of 6 starts, never more than 13. All 1,296 fits were read: every subject of every run has a fitted body that the tape could read in both poses, so no subject is dropped from any table (the first pass lost the ten heaviest men in `direct_only` to a single unreadable start body; with the best of several starts none is lost, and no table here is renormalised over survivors).
+
+The starts do not all land in one place, so the fit is a good fit and not a proven best one. In `all_matched` the two best starts of a subject agree within 3% of each other for 53% of women and 67% of men; the second best is a median 2.8% (women) and 1.4% (men) of the cost behind the best, and 13% behind or more for one subject in ten. In `direct_only`, where only five measures constrain nine parameters, the two best starts agree within 3% for 33% (women) and 41% (men), and the second best is a median 7.6% and 4.7% behind and more than 114% and 71% behind for one subject in ten: many bodies fit the five direct measures about equally and the weak pull towards the middle of each range decides between them, so the held-out proxy errors of `direct_only` are the errors of the bodies this search settles on, not of every body that matches those five measures. The first three starts alone leave a median 0.8% (women) and 0.0% (men) of the final cost on the table in `all_matched`, up to 19.9% and 12.1% at the 90th percentile, which is what further starts bought. Every error in C is therefore an **upper bound** on the oracle error (and on the mesh's definition error): a better search can only lower it, by an amount this run cannot size beyond that spread. Across runs, a difference of up to about 0.4 cm on one measure is inside this search noise (women's thigh reads 1.50 [1.33, 1.68] in the trained ranges and 1.87 [1.66, 2.11] in the wide ranges, which contain the trained ones).
+
+About nine women in ten sit at a range limit on some shape parameter in the trained ranges (gender 81%, firmness 55%, proportions 21% of fits) against 69% in the wide ranges: at the trained ranges the shape space, not the search, is binding for them.
+
+### C2. Fitted to every matched measure
+
+Counts of measures meeting, missing or unresolved against the target, decided by the interval only. The rows counted in `all_matched` are those not fitted in their proxy form: the five direct measures, the navel waist, the natural waist read off the fitted body (never fitted), and the two unfitted mesh measures (the sleeve's surface tape and the girth above the knee). `waist` and `waist_navel` read one ANSUR column and `sleeve_length` and `sleeve_outseam` read one column on two mesh definitions, so the nine counted rows are seven distinct measures. In `direct_only` every measure but the five direct ones is held out, so all of them count.
+
+<!-- table:fit_counts -->
+| Run | Sex | Measures counted | Meet the target | Interval spans the target | Miss the target |
+| --- | --- | ---: | ---: | ---: | ---: |
+| all_matched | women | 9 | 6 | 3 | 0 |
+| all_matched | men | 9 | 4 | 2 | 3 |
+| direct_only | women | 18 | 6 | 1 | 11 |
+| direct_only | men | 17 | 5 | 1 | 11 |
+| all_matched_wide | women | 9 | 6 | 3 | 0 |
+| all_matched_wide | men | 9 | 4 | 4 | 1 |
+<!-- /table:fit_counts -->
+
+Women (arms hanging is ANSUR's posture and decides the result; the 45 degree columns are the capture guide's pose, taped on the same fitted bodies):
 
 <!-- table:fit_all_matched_women -->
-| Measure | Match | Fitted to | n | MAE (cm) | p90 (cm) | Bias (cm) | SD (cm) | Weighted MAE | Within target | Tape SD (cm) |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `shoulder` | direct | yes | 216 | 1.20 | 2.38 | -0.58 | 1.37 | 1.19 | 67.1% | 1.9 |
-| `bust` | direct | yes | 216 | 1.45 | 3.11 | +0.78 | 1.82 | 1.40 | 75.0% | 10.5 |
-| `waist` | proxy | yes | 216 | 1.49 | 2.88 | -0.47 | 1.88 | 1.52 | 71.8% | 12.6 |
-| `hip` | direct | yes | 216 | 1.98 | 3.95 | +1.18 | 2.36 | 1.95 | 59.7% | 9.6 |
-| `shoulder_to_bust_point` | proxy | yes | 216 | 1.16 | 2.64 | -0.12 | 1.59 | 1.09 | 74.5% | 2.5 |
-| `shoulder_to_waist` | proxy | yes | 216 | 1.36 | 2.67 | -0.22 | 1.66 | 1.38 | 59.7% | 2.9 |
-| `half_length` | proxy | yes | 216 | 1.31 | 2.54 | -0.54 | 1.60 | 1.16 | 63.9% | 3.1 |
-| `waist_to_knee` | proxy | yes | 216 | 1.10 | 2.32 | +0.68 | 1.16 | 1.08 | 77.3% | 3.3 |
-| `skirt_length` | proxy | yes | 216 | 0.85 | 1.93 | +0.08 | 1.13 | 0.80 | 82.4% | 5.0 |
-| `trouser_length` | proxy | yes | 216 | 1.16 | 2.14 | +0.95 | 1.09 | 1.12 | 72.7% | 5.0 |
-| `thigh` | direct | yes | 216 | 1.56 | 3.21 | -1.35 | 1.38 | 1.52 | 72.2% | 7.1 |
-| `sleeve_length` | direct | yes | 216 | 3.67 | 5.83 | -3.67 | 1.69 | 3.65 | 9.7% | 3.0 |
-| `sleeve_width` | proxy | yes | 216 | 1.14 | 2.49 | -0.08 | 1.45 | 1.10 | 84.3% | 3.8 |
+| Measure | Match | Fitted to | MAE, arms down (cm) [95% CI] | Bias, arms down (cm) [95% CI] | Within target | MAE, arms at 45 degrees [95% CI] | Bias, arms at 45 degrees [95% CI] | Target MAE | Result, arms down | Result, 45 degrees |
+| --- | --- | --- | --- | --- | ---: | --- | --- | ---: | --- | --- |
+| `shoulder` | direct | yes | 1.17 [1.04, 1.30] | -0.58 [-0.78, -0.37] | 66.9% | 1.17 [1.04, 1.30] | -0.58 [-0.78, -0.37] | 1.5 | meets | meets |
+| `bust` | direct | yes | 1.30 [1.12, 1.51] | +0.95 [+0.73, +1.19] | 78.9% | 1.55 [1.36, 1.76] | +1.37 [+1.14, +1.60] | 2.0 | meets | meets |
+| `waist` | proxy | no | 1.73 [1.56, 1.92] | -0.82 [-1.09, -0.53] | 65.3% | 1.73 [1.56, 1.92] | -0.82 [-1.09, -0.53] | 2.0 | meets | meets |
+| `hip` | direct | yes | 1.85 [1.63, 2.09] | +1.30 [+1.01, +1.60] | 63.2% | 1.85 [1.63, 2.09] | +1.30 [+1.01, +1.60] | 2.0 | unresolved | unresolved |
+| `shoulder_to_bust_point` | proxy | yes | 0.93 [0.80, 1.08] | -0.02 [-0.22, +0.18] | 80.3% | 1.01 [0.87, 1.15] | +0.08 [-0.14, +0.28] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `shoulder_to_waist` | proxy | yes | 1.30 [1.16, 1.45] | +0.02 [-0.22, +0.28] | 63.2% | 1.38 [1.22, 1.55] | +0.11 [-0.15, +0.39] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `half_length` | proxy | yes | 1.00 [0.90, 1.11] | -0.05 [-0.23, +0.13] | 76.7% | 1.05 [0.94, 1.17] | +0.04 [-0.14, +0.23] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `waist_to_knee` | proxy | yes | 1.04 [0.91, 1.16] | +0.55 [+0.37, +0.72] | 74.0% | 1.04 [0.91, 1.16] | +0.55 [+0.37, +0.72] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `gown_length` | proxy | yes | 1.88 [1.75, 2.02] | -1.86 [-2.00, -1.72] | 37.9% | 1.83 [1.69, 1.97] | -1.77 [-1.93, -1.61] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `skirt_length` | proxy | yes | 0.74 [0.65, 0.84] | -0.01 [-0.15, +0.13] | 86.8% | 0.74 [0.65, 0.84] | -0.01 [-0.15, +0.13] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `trouser_length` | proxy | yes | 1.02 [0.91, 1.12] | +0.82 [+0.68, +0.96] | 80.6% | 1.02 [0.91, 1.12] | +0.82 [+0.68, +0.96] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `thigh` | direct | yes | 1.50 [1.33, 1.68] | -1.26 [-1.47, -1.05] | 74.5% | 1.50 [1.33, 1.68] | -1.26 [-1.47, -1.05] | 2.0 | meets | meets |
+| `knee` | proxy | yes | 1.89 [1.67, 2.14] | -1.53 [-1.81, -1.25] | 62.5% | 1.89 [1.67, 2.14] | -1.53 [-1.81, -1.25] | 2.0 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `sleeve_length` | direct | yes | 1.51 [1.34, 1.71] | -1.31 [-1.53, -1.10] | 57.4% | 4.11 [3.90, 4.33] | -4.11 [-4.33, -3.90] | 1.5 | unresolved | misses |
+| `sleeve_width` | proxy | yes | 1.12 [0.99, 1.26] | +0.02 [-0.18, +0.25] | 83.6% | 1.13 [1.01, 1.27] | +0.09 [-0.12, +0.31] | 2.0 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `waist_navel` | direct | yes | 1.38 [1.23, 1.55] | -0.19 [-0.44, +0.07] | 77.4% | 1.38 [1.23, 1.55] | -0.19 [-0.44, +0.07] | 2.0 | meets | meets |
+| `sleeve_outseam` | output | no | 1.10 [0.97, 1.24] | -0.21 [-0.43, -0.00] | 74.3% | 4.11 [3.90, 4.33] | -4.11 [-4.33, -3.90] | 1.5 | meets | misses |
+| `knee_above` | output | no | 1.86 [1.64, 2.08] | +0.55 [+0.22, +0.88] | 59.7% | 1.86 [1.64, 2.08] | +0.55 [+0.22, +0.88] | 2.0 | unresolved | unresolved |
 <!-- /table:fit_all_matched_women -->
 
 Men:
 
 <!-- table:fit_all_matched_men -->
-| Measure | Match | Fitted to | n | MAE (cm) | p90 (cm) | Bias (cm) | SD (cm) | Weighted MAE | Within target | Tape SD (cm) |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `shoulder` | direct | yes | 216 | 1.19 | 2.34 | -0.00 | 1.45 | 1.15 | 71.3% | 2.1 |
-| `chest` | direct | yes | 216 | 1.78 | 4.00 | -1.28 | 2.01 | 1.76 | 68.5% | 11.1 |
-| `waist` | proxy | yes | 216 | 1.54 | 3.04 | +0.78 | 1.93 | 1.44 | 74.5% | 13.4 |
-| `top_length` | proxy | yes | 216 | 1.93 | 3.80 | +1.63 | 1.94 | 1.80 | 47.7% | 3.4 |
-| `thigh` | direct | yes | 216 | 3.49 | 7.46 | -3.28 | 3.13 | 3.28 | 35.6% | 7.7 |
-| `hip` | direct | yes | 216 | 1.89 | 3.91 | +0.71 | 2.36 | 1.93 | 62.0% | 9.6 |
-| `shin` | proxy | yes | 216 | 1.55 | 2.97 | +1.21 | 1.49 | 1.45 | 54.6% | 2.6 |
-| `waist_to_knee` | proxy | yes | 216 | 1.31 | 2.77 | -0.72 | 1.60 | 1.31 | 66.2% | 3.1 |
-| `trouser_length` | proxy | yes | 216 | 1.44 | 3.06 | +0.45 | 1.75 | 1.45 | 62.0% | 5.1 |
-| `trouser_inseam` | proxy | yes | 216 | 1.72 | 3.63 | +1.12 | 1.83 | 1.70 | 52.3% | 4.6 |
-| `biceps` | proxy | yes | 216 | 1.80 | 3.70 | +0.68 | 2.19 | 1.76 | 63.4% | 4.5 |
-| `sleeve_length` | direct | yes | 216 | 3.12 | 5.86 | -3.01 | 1.93 | 3.05 | 19.4% | 3.0 |
-| `neck` | proxy | yes | 216 | 1.70 | 3.21 | +1.42 | 1.44 | 1.70 | 68.1% | 3.2 |
+| Measure | Match | Fitted to | MAE, arms down (cm) [95% CI] | Bias, arms down (cm) [95% CI] | Within target | MAE, arms at 45 degrees [95% CI] | Bias, arms at 45 degrees [95% CI] | Target MAE | Result, arms down | Result, 45 degrees |
+| --- | --- | --- | --- | --- | ---: | --- | --- | ---: | --- | --- |
+| `shoulder` | direct | yes | 1.09 [0.98, 1.22] | +0.47 [+0.28, +0.66] | 72.4% | 1.09 [0.98, 1.22] | +0.47 [+0.28, +0.66] | 1.5 | meets | meets |
+| `chest` | direct | yes | 2.37 [2.08, 2.67] | -2.19 [-2.52, -1.85] | 52.0% | 1.68 [1.47, 1.89] | -0.12 [-0.45, +0.22] | 2.0 | misses | meets |
+| `waist` | proxy | no | 1.56 [1.40, 1.75] | +0.85 [+0.59, +1.11] | 71.2% | 1.56 [1.40, 1.75] | +0.85 [+0.59, +1.11] | 2.0 | meets | meets |
+| `top_length` | proxy | yes | 1.60 [1.41, 1.80] | +1.37 [+1.14, +1.60] | 58.5% | 1.60 [1.41, 1.80] | +1.37 [+1.14, +1.60] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `thigh` | direct | yes | 2.97 [2.66, 3.29] | -2.74 [-3.11, -2.38] | 39.6% | 2.97 [2.66, 3.29] | -2.74 [-3.11, -2.38] | 2.0 | misses | misses |
+| `hip` | direct | yes | 1.88 [1.67, 2.09] | +1.03 [+0.72, +1.33] | 62.9% | 1.88 [1.67, 2.09] | +1.03 [+0.72, +1.33] | 2.0 | unresolved | unresolved |
+| `knee` | proxy | yes | 1.90 [1.71, 2.09] | -1.64 [-1.88, -1.40] | 57.7% | 1.90 [1.71, 2.09] | -1.64 [-1.88, -1.40] | 2.0 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `shin` | proxy | yes | 1.41 [1.25, 1.57] | +1.15 [+0.95, +1.35] | 60.4% | 1.41 [1.25, 1.57] | +1.15 [+0.95, +1.35] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `waist_to_knee` | proxy | yes | 1.33 [1.18, 1.49] | -0.75 [-0.98, -0.52] | 64.6% | 1.33 [1.18, 1.49] | -0.75 [-0.98, -0.52] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `trouser_length` | proxy | yes | 1.43 [1.27, 1.60] | +0.37 [+0.11, +0.63] | 63.5% | 1.43 [1.27, 1.60] | +0.37 [+0.11, +0.63] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `trouser_inseam` | proxy | yes | 1.70 [1.52, 1.90] | +1.24 [+0.98, +1.49] | 50.6% | 1.70 [1.52, 1.90] | +1.24 [+0.98, +1.49] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `biceps` | proxy | yes | 1.64 [1.46, 1.83] | +0.87 [+0.60, +1.14] | 67.1% | 1.65 [1.47, 1.84] | +0.91 [+0.64, +1.18] | 2.0 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `sleeve_length` | direct | yes | 1.45 [1.27, 1.62] | -0.08 [-0.35, +0.19] | 60.3% | 3.23 [2.98, 3.47] | -3.16 [-3.42, -2.90] | 1.5 | unresolved | misses |
+| `neck` | proxy | yes | 1.95 [1.77, 2.15] | +1.84 [+1.65, +2.06] | 59.8% | 1.83 [1.65, 2.02] | +1.68 [+1.49, +1.90] | 2.0 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `waist_navel` | direct | yes | 1.59 [1.42, 1.78] | +0.90 [+0.63, +1.16] | 71.0% | 1.59 [1.42, 1.78] | +0.90 [+0.63, +1.16] | 2.0 | meets | meets |
+| `sleeve_outseam` | output | no | 1.93 [1.73, 2.14] | +1.38 [+1.11, +1.66] | 46.5% | 3.30 [3.06, 3.55] | -3.24 [-3.50, -2.98] | 1.5 | misses | misses |
+| `knee_above` | output | no | 1.48 [1.31, 1.65] | -0.35 [-0.63, -0.08] | 73.5% | 1.48 [1.31, 1.65] | -0.35 [-0.63, -0.08] | 2.0 | meets | meets |
 <!-- /table:fit_all_matched_men -->
 
-"Within target" is the share of subjects whose error is at or under the 2.0 cm (girth) or 1.5 cm (length) target; the table's MAE is the mean absolute error. "Tape SD" is the spread of the real values, to see how much of it the fit removes.
+- **Women: nothing misses.** Of nine counted rows six meet the target (shoulder, bust, natural waist, navel waist, thigh, and the surface-tape sleeve) and three are unresolved: hip (1.85 cm [1.63, 2.09]), the chord sleeve (1.51 [1.34, 1.71]) and the girth above the knee (1.86 [1.64, 2.08]). The fit reproduces every proxy length it was told but `gown_length`, which stays 1.9 cm short (bias -1.86 [-2.00, -1.72]; MAE 1.88, worse than the height-only guess of 0.84): the gown proxy (cervicale height minus malleolus height) does not describe the mesh's gown line, and the cause is not isolated here.
+- **Men: three misses, in the arms-down pose.** Chest (2.37 [2.08, 2.67], bias -2.19 [-2.52, -1.85]), thigh (2.97 [2.66, 3.29], bias -2.74 [-3.11, -2.38]) and the surface-tape sleeve (1.93 [1.73, 2.14], bias +1.38 [+1.11, +1.66]) miss; hip and the chord sleeve are unresolved. The chest is a trade, not a limit: when only the five direct measures compete (`direct_only`) the same shape space reads men's chest at 0.58 [0.49, 0.67], and it gives up 2 cm of it to hold neck, arm and thigh girths together. The same bodies' chest girth also changes with the pose (C3).
+- **Proxy lengths, fitted to their own tape, are not counted and come within 0.7 to 1.7 cm of it** (largest: men's `trouser_inseam` 1.70 [1.52, 1.90] and `top_length` 1.60 [1.41, 1.80]; women's `gown_length` 1.88). That shows the shape space can carry these lengths; it says nothing about how well a photo reads them.
+- **The mesh knee is a level difference.** The girth at the knee joint reads 1.5 to 1.6 cm under ANSUR's suprapatella girth (bias -1.53 women, -1.64 men); the girth 3 cm above the joint reads +0.55 [+0.22, +0.88] (women, unresolved) and -0.35 [-0.63, -0.08] (men, meets). On the same fitted mesh the girth above the knee exceeds the joint's by +2.08 [+1.95, +2.21] (women) and +1.29 [+1.16, +1.41] cm (men), so the level accounts for the gap.
+- **The navel against the natural waist, on one mesh, is small.** Girth at the navel minus girth at the natural waist on the same fitted body is +0.62 [+0.53, +0.72] cm (women) and +0.04 [+0.02, +0.07] (men), and the navel lies 0.40 and 0.53 cm below the waist ring, so the definition moves the waist by under 0.7 cm. The natural waist read off the fitted bodies, which the fit was never told, meets the target for both sexes (1.73 [1.56, 1.92] women, 1.56 [1.40, 1.75] men). The gap between real navel waists and the nearest synthetic body's in B (median +1.3 cm women, +1.0 men, both sides taped at the navel) is therefore the population, not the definition.
 
-What the numbers say.
+<!-- table:fit_offsets -->
+| Sex | Same fitted mesh, arms down (cm) | Mean [95% CI] | p10 / p90 | Bodies |
+| --- | --- | --- | ---: | ---: |
+| women | navel minus natural waist girth | +0.62 [+0.53, +0.72] | -0.17 / +1.38 | 216 |
+| women | navel minus waist level | -0.40 [-0.46, -0.34] | -0.84 / +0.14 | 216 |
+| women | knee above minus knee girth | +2.08 [+1.95, +2.21] | +0.72 / +3.97 | 216 |
+| women | sleeve surface minus chord | +1.10 [+1.07, +1.13] | +0.79 / +1.64 | 216 |
+| men | navel minus natural waist girth | +0.04 [+0.02, +0.07] | -0.07 / +0.32 | 216 |
+| men | navel minus waist level | -0.53 [-0.60, -0.46] | -1.00 / -0.00 | 216 |
+| men | knee above minus knee girth | +1.29 [+1.16, +1.41] | +0.27 / +2.46 | 216 |
+| men | sleeve surface minus chord | +1.46 [+1.40, +1.51] | +1.05 / +1.94 | 216 |
+<!-- /table:fit_offsets -->
 
-- **Most of the template is within reach of the mesh.** Fitted to the tape, 12 of 13 women's measures and 8 of 13 men's have a mean error at or under target. Women miss only the arm (`sleeve_length`, 3.67 cm against 1.5). Men miss five: `sleeve_length` (3.12), `thigh` (3.49 against 2.0), `top_length` (1.93), `trouser_inseam` (1.72) and `shin` (1.55 against 1.5). Where the mean passes, a quarter to 40% of subjects can still be beyond target: women's hip has 59.7% within it and `shoulder_to_waist` 59.7%.
-- **The arm is the largest gap, and it is not the landmark.** The mesh's arm reads 3.7 cm (women) and 3.0 cm (men) short of the tape even when fitted to it, and 1.8 and 2.2 cm short when only the five direct measures compete. ANSUR's own segments, acromion to elbow plus elbow to wrist, sum to 55.3 cm (women) and 60.3 cm (men) against a sleeve outseam of 54.4 and 59.3 (the sleeve outseam is the shorter, by 0.9 and 1.0 cm), so the dataset is self-consistent and the landmark path does not explain a 3 to 4 cm gap. The mesh ends at the wrist joint and ANSUR at the stylion, which may account for up to about a centimetre that this data cannot size. The rest is proportion: Anny's arms are short for their stature (B: real median 54.2 cm against 49.5 cm in the training set for women, 59.2 against 55.4 for men), and a length parameter that also moves the legs and trunk cannot lengthen them without breaking the other lengths.
-- **Men's thigh is too thin.** Bias -3.28 cm and MAE 3.49 in the trained ranges, 2.71 with the wider ranges, 2.29 when only the direct measures compete; Black men are further off (-6.13 cm, n = 26, below). Women's thigh is 1.35 cm short. The mesh tape takes the girth 5 cm below the crotch, square to the thigh; ANSUR takes it at the gluteal furrow, higher on the thigh where the girth is larger. Part is that definition and part is the shape space (men's thigh girth in train-v3 stops at 72.5 cm at the 99th percentile against 77.4 cm real).
-- **The proxy lengths carry biases of about one centimetre, with signs that change with the measure.** Women: `waist_to_knee` +0.68, `trouser_length` +0.95. Men: `top_length` +1.63, `shin` +1.21, `trouser_inseam` +1.12, `waist_to_knee` -0.72. The mesh takes front lengths along the surface and ANSUR takes a vertical drop between two landmark heights, and the mesh knee and ankle are joint centres where ANSUR's are bone landmarks; no single offset removes them, which is why they stay proxies.
-- **Fitting all measures at once costs about a centimetre on the girths.** Women's bust is 0.61 cm when only the five direct measures are fitted and 1.45 when every measure competes, hip 0.78 against 1.98 and thigh 0.67 against 1.56. The shape space cannot give a real body's lengths and girths together; real bodies are off the manifold the training set samples, and the training truth, being read off the mesh itself, never shows the conflict.
-- **The mesh pose is not the problem.** The same body taped in the capture pose and in its own pose differs by a median 0.04 to 0.12 cm (largest 1.7 cm, women's `direct_only`).
+### C3. The arm, and the pose
 
-Against the guess from height, for the measures the fit was told:
+ANSUR II's own arm segments (acromion to radiale plus radiale to stylion) against its own sleeve outseam, over all 6,068 subjects:
+
+<!-- table:segments -->
+| Sex | Subjects | Acromion to radiale (cm, median) | Radiale to stylion | Sum | Sleeve outseam | Sum minus outseam, mean [95% CI] |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| women | 1986 | 31.1 | 24.1 | 55.1 | 54.2 | +0.90 [+0.86, +0.93] |
+| men | 4082 | 33.5 | 26.7 | 60.2 | 59.2 | +1.00 [+0.97, +1.03] |
+<!-- /table:segments -->
+
+The outseam is the shorter by 0.9 cm (women) and 1.0 cm (men), so the dataset is self-consistent to about a centimetre; that cannot explain a larger gap and does not test the mesh's definition. ANSUR takes the outseam as a tape over the deltoid and around the elbow from the acromion to the stylion with the arms hanging; the mesh's `sleeve_length` is a chord, straight segments from an acromion point 2 cm outboard of the joint to the elbow and wrist joint centres (`benchmark/body_truth.py`). `landmarks.sleeve_outseam` takes ANSUR's definition on the mesh: a taut tape pulled over the outside of the arm in planes through the acromion and the wrist (-30, 0 and +30 degrees about that line, averaged), spanning the hollows (its behaviour is tested on a cylinder and dome in `tests_anny/test_dataset_validation.py`). Both definitions on the same fitted bodies, in both poses, against ANSUR:
+
+<!-- table:fit_sleeve -->
+| Sex | Mesh definition | Pose | Bias against ANSUR (cm) [95% CI] | MAE (cm) [95% CI] |
+| --- | --- | --- | --- | --- |
+| women | joint chord (acromion, elbow, wrist) | arms down | -1.31 [-1.53, -1.10] | 1.51 [1.34, 1.71] |
+| women | joint chord (acromion, elbow, wrist) | 45 degrees | -4.11 [-4.33, -3.90] | 4.11 [3.90, 4.33] |
+| women | surface tape (over the deltoid, spanning the elbow) | arms down | -0.21 [-0.43, -0.00] | 1.10 [0.97, 1.24] |
+| women | surface tape (over the deltoid, spanning the elbow) | 45 degrees | -4.11 [-4.33, -3.90] | 4.11 [3.90, 4.33] |
+| men | joint chord (acromion, elbow, wrist) | arms down | -0.08 [-0.35, +0.19] | 1.45 [1.27, 1.62] |
+| men | joint chord (acromion, elbow, wrist) | 45 degrees | -3.16 [-3.42, -2.90] | 3.23 [2.98, 3.47] |
+| men | surface tape (over the deltoid, spanning the elbow) | arms down | +1.38 [+1.11, +1.66] | 1.93 [1.73, 2.14] |
+| men | surface tape (over the deltoid, spanning the elbow) | 45 degrees | -3.24 [-3.50, -2.98] | 3.30 [3.06, 3.55] |
+<!-- /table:fit_sleeve -->
+
+Pose against pose on the same fitted bodies, for the measures that could change with it (the ANSUR value cancels in the first column):
+
+<!-- table:fit_pose -->
+| Sex | Measure | Same body: 45 degrees minus arms down (cm) [95% CI] | Against ANSUR, arms down: bias [95% CI] | Against ANSUR, 45 degrees: bias [95% CI] |
+| --- | --- | --- | --- | --- |
+| women | `bust` | +0.42 [+0.35, +0.49] | +0.95 [+0.73, +1.19] | +1.37 [+1.14, +1.60] |
+| women | `shoulder` | +0.00 [+0.00, +0.00] | -0.58 [-0.78, -0.37] | -0.58 [-0.78, -0.37] |
+| women | `sleeve_length` | -2.80 [-2.83, -2.77] | -1.31 [-1.53, -1.10] | -4.11 [-4.33, -3.90] |
+| women | `sleeve_outseam` | -3.90 [-3.95, -3.85] | -0.21 [-0.43, -0.00] | -4.11 [-4.33, -3.90] |
+| women | `sleeve_width` | +0.07 [+0.06, +0.08] | +0.02 [-0.18, +0.25] | +0.09 [-0.12, +0.31] |
+| women | `waist_navel` | +0.00 [+0.00, +0.00] | -0.19 [-0.44, +0.07] | -0.19 [-0.44, +0.07] |
+| men | `chest` | +2.07 [+1.98, +2.16] | -2.19 [-2.52, -1.85] | -0.12 [-0.45, +0.22] |
+| men | `shoulder` | -0.00 [-0.00, +0.00] | +0.47 [+0.28, +0.66] | +0.47 [+0.28, +0.66] |
+| men | `sleeve_length` | -3.08 [-3.15, -3.01] | -0.08 [-0.35, +0.19] | -3.16 [-3.42, -2.90] |
+| men | `sleeve_outseam` | -4.61 [-4.71, -4.52] | +1.38 [+1.11, +1.66] | -3.24 [-3.50, -2.98] |
+| men | `biceps` | +0.04 [+0.04, +0.04] | +0.87 [+0.60, +1.14] | +0.91 [+0.64, +1.18] |
+| men | `waist_navel` | +0.00 [+0.00, +0.00] | +0.90 [+0.63, +1.16] | +0.90 [+0.63, +1.16] |
+<!-- /table:fit_pose -->
+
+- **The 3 to 4 cm arm gap of the first pass was pose, not the arm.** Taped with the arms hanging, as ANSUR's tape is, the chord sleeve of the bodies fitted to the tape is -1.31 [-1.53, -1.10] cm (women, unresolved) and -0.08 [-0.35, +0.19] cm (men, unresolved) from it. Raised to 45 degrees the same bodies' chord is 2.80 [2.77, 2.83] cm (women) and 3.08 [3.01, 3.15] cm (men) shorter, which puts it 3.2 to 4.1 cm under ANSUR: raising the arm moves the elbow towards the acromion point on the shoulder cap. A body fitted to a real arm length reproduces it, so Anny's arm is not too short for the stature. The first pass's "Anny's arms are short" (B, real median 54.2 cm against 49.5 cm) read the same pose effect as a proportion; which pose the synthetic truth was taped in is not verified here.
+- **Definition is a smaller part.** The surface tape reads 1.10 [1.07, 1.13] cm (women) and 1.46 [1.40, 1.51] cm (men) longer than the chord on the same fitted mesh. Against ANSUR it is unbiased for women (-0.21 [-0.43, 0.00], meets) and overshoots for men (+1.38 [+1.11, +1.66], misses), so the chord, not the surface tape, is the better match for men.
+- **Proportion is the remainder, and it is small.** When only the five direct measures compete the chord sleeve is fitted to -0.23 [-0.33, -0.13] (women) and +0.61 [+0.41, +0.82] cm (men), so what is left in `all_matched` (women -1.31) is the trade with the other measures the shape space cannot hold together.
+- **Men's chest depends on pose; shoulder and arm girth do not.** The same body's chest girth is 2.07 [1.98, 2.16] cm larger with the arms at 45 degrees than hanging (women's bust 0.42 [0.35, 0.49]); shoulder breadth does not change (0.00) and the arm girths change by 0.04 to 0.07 cm. The estimator tapes its fitted mesh in the 45 degree pose, so its sleeve is read 2.8 to 3.9 cm shorter, and its men's chest about 2 cm larger, than the same body taped as ANSUR tapes it.
+
+<!-- table:fit_sleeve_runs -->
+| Sex | Run | Measure | Fitted to | Bias against ANSUR, arms down (cm) [95% CI] |
+| --- | --- | --- | --- | --- |
+| women | all_matched | `sleeve_length` | yes | -1.31 [-1.53, -1.10] |
+| women | all_matched | `sleeve_outseam` | no | -0.21 [-0.43, -0.00] |
+| women | direct_only | `sleeve_length` | yes | -0.23 [-0.33, -0.13] |
+| women | direct_only | `sleeve_outseam` | no | +1.20 [+1.08, +1.32] |
+| men | all_matched | `sleeve_length` | yes | -0.08 [-0.35, +0.19] |
+| men | all_matched | `sleeve_outseam` | no | +1.38 [+1.11, +1.66] |
+| men | direct_only | `sleeve_length` | yes | +0.61 [+0.41, +0.82] |
+| men | direct_only | `sleeve_outseam` | no | +2.83 [+2.57, +3.09] |
+<!-- /table:fit_sleeve_runs -->
+
+### C4. Against the guess from height
+
+The prior is computed on the same 216 subjects per sex the fit was scored on, with the same weights (it is the cross-validated prediction of D, read off these subjects), so fit and guess are on one population; every figure is a weighted MAE with a 95% interval from the same bootstrap, and the pass or miss above uses the weighted MAE.
 
 <!-- table:fit_vs_prior -->
-| Sex | Measure | Fitted to every matched measure, MAE | Height only, MAE | Height and weight, MAE | Fitted minus height only |
-| --- | --- | ---: | ---: | ---: | ---: |
-| women | `shoulder` | 1.20 | 1.18 | 1.15 | +0.02 |
-| women | `bust` | 1.45 | 6.42 | 3.39 | -4.97 |
-| women | `waist` | 1.49 | 7.79 | 3.84 | -6.29 |
-| women | `hip` | 1.98 | 5.60 | 2.33 | -3.62 |
-| women | `shoulder_to_bust_point` | 1.16 | 1.80 | 1.76 | -0.64 |
-| women | `shoulder_to_waist` | 1.36 | 1.80 | 1.65 | -0.44 |
-| women | `half_length` | 1.31 | 1.82 | 1.81 | -0.50 |
-| women | `waist_to_knee` | 1.10 | 1.56 | 1.46 | -0.46 |
-| women | `skirt_length` | 0.85 | 1.72 | 1.66 | -0.87 |
-| women | `trouser_length` | 1.16 | 1.72 | 1.66 | -0.56 |
-| women | `thigh` | 1.56 | 4.21 | 1.79 | -2.65 |
-| women | `sleeve_length` | 3.67 | 1.43 | 1.42 | +2.24 |
-| women | `sleeve_width` | 1.14 | 2.35 | 1.12 | -1.21 |
-| men | `shoulder` | 1.19 | 1.27 | 1.14 | -0.08 |
-| men | `chest` | 1.78 | 6.83 | 2.56 | -5.05 |
-| men | `waist` | 1.54 | 8.90 | 3.52 | -7.37 |
-| men | `top_length` | 1.93 | 1.79 | 1.67 | +0.14 |
-| men | `thigh` | 3.49 | 4.44 | 1.77 | -0.95 |
-| men | `hip` | 1.89 | 5.74 | 2.06 | -3.85 |
-| men | `shin` | 1.55 | 1.12 | 1.11 | +0.44 |
-| men | `waist_to_knee` | 1.31 | 1.47 | 1.39 | -0.16 |
-| men | `trouser_length` | 1.44 | 1.79 | 1.69 | -0.34 |
-| men | `trouser_inseam` | 1.72 | 1.94 | 1.89 | -0.22 |
-| men | `biceps` | 1.80 | 2.68 | 1.46 | -0.88 |
-| men | `sleeve_length` | 3.12 | 1.45 | 1.45 | +1.67 |
-| men | `neck` | 1.70 | 2.00 | 1.17 | -0.31 |
+| Sex | Measure | Fitted to every matched measure, MAE [95% CI] | Height only [95% CI] | Height and measured weight [95% CI] | Height and reported weight [95% CI] | Fitted to its own tape |
+| --- | --- | --- | --- | --- | --- | --- |
+| women | `shoulder` | 1.17 [1.04, 1.30] | 1.15 [1.02, 1.29] | 1.14 [1.01, 1.26] | 1.13 [1.01, 1.26] | yes |
+| women | `bust` | 1.30 [1.12, 1.51] | 6.37 [5.79, 6.96] | 3.40 [3.01, 3.77] | 3.77 [3.35, 4.16] | yes |
+| women | `waist` | 1.73 [1.56, 1.92] | 7.62 [6.90, 8.37] | 3.87 [3.48, 4.29] | 4.38 [3.89, 4.91] | no |
+| women | `hip` | 1.85 [1.63, 2.09] | 5.47 [4.95, 6.02] | 2.13 [1.90, 2.38] | 2.46 [2.19, 2.77] | yes |
+| women | `shoulder_to_bust_point` | 0.93 [0.80, 1.08] | 1.73 [1.52, 1.96] | 1.71 [1.49, 1.93] | 1.71 [1.49, 1.93] | yes |
+| women | `shoulder_to_waist` | 1.30 [1.16, 1.45] | 1.83 [1.65, 2.04] | 1.67 [1.49, 1.87] | 1.71 [1.53, 1.92] | yes |
+| women | `half_length` | 1.00 [0.90, 1.11] | 1.85 [1.64, 2.09] | 1.85 [1.63, 2.07] | 1.85 [1.63, 2.07] | yes |
+| women | `waist_to_knee` | 1.04 [0.91, 1.16] | 1.52 [1.37, 1.68] | 1.43 [1.29, 1.59] | 1.46 [1.32, 1.62] | yes |
+| women | `gown_length` | 1.88 [1.75, 2.02] | 0.84 [0.75, 0.95] | 0.85 [0.76, 0.95] | 0.85 [0.76, 0.95] | yes |
+| women | `skirt_length` | 0.74 [0.65, 0.84] | 1.47 [1.31, 1.64] | 1.40 [1.24, 1.57] | 1.41 [1.25, 1.58] | yes |
+| women | `trouser_length` | 1.02 [0.91, 1.12] | 1.47 [1.31, 1.64] | 1.40 [1.24, 1.57] | 1.41 [1.25, 1.58] | yes |
+| women | `thigh` | 1.50 [1.33, 1.68] | 4.08 [3.74, 4.46] | 1.69 [1.50, 1.87] | 1.88 [1.67, 2.11] | yes |
+| women | `knee` | 1.89 [1.67, 2.14] | 2.57 [2.32, 2.85] | 1.39 [1.24, 1.55] | 1.50 [1.34, 1.67] | yes |
+| women | `sleeve_length` | 1.51 [1.34, 1.71] | 1.39 [1.23, 1.57] | 1.38 [1.22, 1.57] | 1.38 [1.21, 1.56] | yes |
+| women | `sleeve_width` | 1.12 [0.99, 1.26] | 2.18 [1.96, 2.40] | 1.01 [0.89, 1.13] | 1.16 [1.03, 1.30] | yes |
+| women | `waist_navel` | 1.38 [1.23, 1.55] | 7.62 [6.90, 8.37] | 3.87 [3.48, 4.29] | 4.38 [3.89, 4.91] | yes |
+| men | `shoulder` | 1.09 [0.98, 1.22] | 1.19 [1.05, 1.33] | 1.08 [0.95, 1.20] | 1.07 [0.95, 1.20] | yes |
+| men | `chest` | 2.37 [2.08, 2.67] | 6.77 [6.19, 7.40] | 2.49 [2.20, 2.77] | 2.82 [2.48, 3.13] | yes |
+| men | `waist` | 1.56 [1.40, 1.75] | 8.43 [7.71, 9.15] | 3.18 [2.80, 3.55] | 3.57 [3.14, 4.04] | no |
+| men | `top_length` | 1.60 [1.41, 1.80] | 1.99 [1.78, 2.20] | 1.82 [1.63, 2.03] | 1.80 [1.61, 2.02] | yes |
+| men | `thigh` | 2.97 [2.66, 3.29] | 4.51 [4.05, 5.00] | 1.84 [1.67, 2.04] | 2.16 [1.97, 2.36] | yes |
+| men | `hip` | 1.88 [1.67, 2.09] | 5.63 [5.11, 6.22] | 2.07 [1.85, 2.31] | 2.40 [2.13, 2.69] | yes |
+| men | `knee` | 1.90 [1.71, 2.09] | 2.54 [2.29, 2.81] | 1.21 [1.08, 1.35] | 1.30 [1.17, 1.45] | yes |
+| men | `shin` | 1.41 [1.25, 1.57] | 1.21 [1.10, 1.34] | 1.19 [1.08, 1.32] | 1.19 [1.08, 1.32] | yes |
+| men | `waist_to_knee` | 1.33 [1.18, 1.49] | 1.51 [1.35, 1.67] | 1.50 [1.35, 1.67] | 1.49 [1.34, 1.65] | yes |
+| men | `trouser_length` | 1.43 [1.27, 1.60] | 1.83 [1.63, 2.05] | 1.78 [1.58, 1.98] | 1.77 [1.58, 1.97] | yes |
+| men | `trouser_inseam` | 1.70 [1.52, 1.90] | 1.97 [1.74, 2.21] | 1.91 [1.68, 2.14] | 1.90 [1.68, 2.13] | yes |
+| men | `biceps` | 1.64 [1.46, 1.83] | 2.73 [2.42, 3.04] | 1.47 [1.28, 1.67] | 1.51 [1.32, 1.71] | yes |
+| men | `sleeve_length` | 1.45 [1.27, 1.62] | 1.40 [1.25, 1.56] | 1.40 [1.25, 1.56] | 1.40 [1.25, 1.56] | yes |
+| men | `neck` | 1.95 [1.77, 2.15] | 1.88 [1.68, 2.09] | 1.13 [1.00, 1.28] | 1.19 [1.04, 1.34] | yes |
+| men | `waist_navel` | 1.59 [1.42, 1.78] | 8.43 [7.71, 9.15] | 3.18 [2.80, 3.55] | 3.57 [3.14, 4.04] | yes |
 <!-- /table:fit_vs_prior -->
 
-A fit that has been given the answer should beat a guess from height. It does on every girth (by 3.6 to 7.4 cm on bust or chest, waist and hip), but not on `sleeve_length` (worse by 2.2 cm women, 1.7 men), men's `shin` (+0.44), `top_length` (+0.14) or either `shoulder` (tie); on those the mesh is no better than height alone, whatever the photo shows. For the girths the typed-weight guess of D (1.8 to 3.8 cm) is the number to beat.
+- **On girths the fitted body beats the guess from height by 3 to 6 cm, and the guess from height and a reported weight by 1 to 3 cm in most places.** Bust 1.30 against 6.37 and 3.77, waist 1.73 against 7.62 and 4.38, hip 1.85 against 5.47 and 2.46 (women); men's chest 2.37 against 6.77 and 2.82, hip 1.88 against 5.63 and 2.40. Where the two meet the fit does not win: men's thigh (2.97 against 2.16 with a reported weight) and women's thigh (1.50 against 1.88, intervals overlapping).
+- **On lengths the oracle mesh is no better than the guess for the direct ones.** Shoulder (1.17 against 1.15 women, 1.09 against 1.19 men), sleeve (1.51 against 1.39, 1.45 against 1.40) and men's neck, shin (1.41 against 1.21, intervals overlapping) tie it or fall behind. It is clearly better on women's `shoulder_to_bust_point`, `half_length`, `skirt_length`, `trouser_length`, `waist_to_knee` and men's `trouser_length`, and clearly worse on women's `gown_length` (1.88 against 0.84), whose proxy the mesh does not follow.
 
-**Held out: the proxy definitions without fitting to them (`direct_only`).** The five direct measures are fitted and the eight proxies read off the resulting body:
+### C5. Held out: the proxy definitions without fitting to them (`direct_only`)
+
+The five direct measures (shoulder, chest or bust, hip, thigh, sleeve) are fitted and every other measure is read off the resulting body. The navel waist is also held out here (its definition is direct, but it is not among the five).
 
 <!-- table:fit_heldout -->
-| Sex | Measure | Match | Bias (cm) | SD (cm) | MAE (cm) | p90 (cm) | MAE when fitted to every matched measure |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| women | `waist` | proxy | -4.17 | 7.12 | 6.33 | 14.02 | 1.49 |
-| women | `shoulder_to_bust_point` | proxy | -2.71 | 3.04 | 3.44 | 6.55 | 1.16 |
-| women | `shoulder_to_waist` | proxy | -3.18 | 3.47 | 4.12 | 7.28 | 1.36 |
-| women | `half_length` | proxy | -3.08 | 5.09 | 5.09 | 8.93 | 1.31 |
-| women | `waist_to_knee` | proxy | +2.51 | 2.80 | 3.12 | 6.21 | 1.10 |
-| women | `skirt_length` | proxy | +1.13 | 2.04 | 1.92 | 3.79 | 0.85 |
-| women | `trouser_length` | proxy | +2.39 | 2.02 | 2.67 | 4.83 | 1.16 |
-| women | `sleeve_width` | proxy | +4.75 | 4.68 | 5.17 | 11.88 | 1.14 |
-| men | `waist` | proxy | -2.17 | 6.00 | 5.00 | 10.50 | 1.54 |
-| men | `top_length` | proxy | +3.34 | 3.64 | 3.96 | 7.83 | 1.93 |
-| men | `shin` | proxy | +2.72 | 2.53 | 3.09 | 5.72 | 1.55 |
-| men | `waist_to_knee` | proxy | -2.35 | 3.23 | 3.28 | 6.50 | 1.31 |
-| men | `trouser_length` | proxy | +0.54 | 2.44 | 1.96 | 3.77 | 1.44 |
-| men | `trouser_inseam` | proxy | +1.36 | 2.94 | 2.59 | 5.34 | 1.72 |
-| men | `biceps` | proxy | +5.03 | 5.11 | 5.91 | 11.89 | 1.80 |
-| men | `neck` | proxy | +5.13 | 3.40 | 5.24 | 9.67 | 1.70 |
+| Sex | Measure | Match | Bias (cm) [95% CI] | MAE (cm) | p90 (cm) | MAE when fitted to every matched measure [95% CI] |
+| --- | --- | --- | --- | ---: | ---: | --- |
+| women | `waist` | proxy | -4.46 [-5.33, -3.61] | 6.03 | 14.59 | 1.73 [1.56, 1.92] |
+| women | `shoulder_to_bust_point` | proxy | -2.45 [-2.84, -2.06] | 2.99 | 5.96 | 0.93 [0.80, 1.08] |
+| women | `shoulder_to_waist` | proxy | -2.72 [-3.24, -2.16] | 3.85 | 6.92 | 1.30 [1.16, 1.45] |
+| women | `half_length` | proxy | -2.61 [-3.24, -1.96] | 4.33 | 8.79 | 1.00 [0.90, 1.11] |
+| women | `waist_to_knee` | proxy | +0.90 [+0.46, +1.35] | 2.41 | 5.32 | 1.04 [0.91, 1.16] |
+| women | `gown_length` | proxy | -3.26 [-3.50, -3.02] | 3.32 | 5.32 | 1.88 [1.75, 2.02] |
+| women | `skirt_length` | proxy | +0.35 [+0.09, +0.61] | 1.46 | 3.10 | 0.74 [0.65, 0.84] |
+| women | `trouser_length` | proxy | +1.44 [+1.19, +1.69] | 1.85 | 3.74 | 1.02 [0.91, 1.12] |
+| women | `knee` | proxy | -1.24 [-1.69, -0.78] | 2.72 | 6.83 | 1.89 [1.67, 2.14] |
+| women | `sleeve_width` | proxy | +4.15 [+3.26, +5.39] | 4.58 | 9.79 | 1.12 [0.99, 1.26] |
+| women | `waist_navel` | direct | -3.62 [-4.58, -2.69] | 5.94 | 14.90 | 1.38 [1.23, 1.55] |
+| men | `waist` | proxy | -1.76 [-2.51, -0.95] | 4.54 | 9.67 | 1.56 [1.40, 1.75] |
+| men | `top_length` | proxy | +2.48 [+1.93, +3.05] | 3.58 | 8.82 | 1.60 [1.41, 1.80] |
+| men | `knee` | proxy | +0.11 [-0.24, +0.47] | 1.87 | 4.25 | 1.90 [1.71, 2.09] |
+| men | `shin` | proxy | +2.44 [+2.08, +2.79] | 2.84 | 5.76 | 1.41 [1.25, 1.57] |
+| men | `waist_to_knee` | proxy | -1.50 [-2.01, -0.96] | 3.04 | 6.13 | 1.33 [1.18, 1.49] |
+| men | `trouser_length` | proxy | +1.11 [+0.73, +1.50] | 2.21 | 4.44 | 1.43 [1.27, 1.60] |
+| men | `trouser_inseam` | proxy | +2.35 [+1.88, +2.81] | 3.25 | 6.15 | 1.70 [1.52, 1.90] |
+| men | `biceps` | proxy | +10.82 [+8.56, +13.38] | 11.05 | 14.32 | 1.64 [1.46, 1.83] |
+| men | `neck` | proxy | +6.26 [+5.79, +6.70] | 6.32 | 9.75 | 1.95 [1.77, 2.15] |
+| men | `waist_navel` | direct | -1.82 [-2.55, -1.07] | 4.31 | 8.85 | 1.59 [1.42, 1.78] |
 <!-- /table:fit_heldout -->
 
-The held-out errors are large (5.0 to 6.3 cm) on every girth that the five direct measures do not fix: waist (6.33 cm women, 5.00 men), arm girth (5.17 `sleeve_width`, 5.91 `biceps`) and men's neck (5.24), with SDs near the bias. A body that matches chest, hip, thigh, shoulder and arm does not predict its waist or arm to within 5 cm, as people do not; a photo has to see them. The signs are not read as definition gaps, since they mix the definition with what the other measures force; the definition gaps are the all-matched biases above. The lengths held out are 1.9 to 5.1 cm off, against 0.85 to 1.9 once fitted: the mesh does not get its trunk and leg lengths from height alone, so the photo estimator must read them too.
+The held-out errors are large for everything the five measures do not fix: waist (navel) 5.94 (women) and 4.31 (men), natural waist 6.03 and 4.54, women's `half_length` 4.33 and `shoulder_to_waist` 3.85, men's `shin` 2.84, `trouser_inseam` 3.25, `top_length` 3.58 and `waist_to_knee` 3.04. For the girths the sign says it is the shape space, not the definition: men's neck is +6.26 [+5.79, +6.70] and flexed biceps +10.82 [+8.56, +13.38] cm larger on the mesh than on the man, although a relaxed arm taped on the mesh is smaller than a flexed one on a man by definition, so a body that matches the five direct measures carries far too much arm and neck. A chest, hip and thigh do not determine a waist or arm girth in this shape space, which is the case for taking a waist measurement from the photo (or a typed weight) and not from the other girths. With every measure told (`all_matched`) the same measures are fitted to 1 to 2 cm, so the information is in the tape values, not in the mesh's shape space.
 
-**Wider parameter ranges.**
+### C6. Wider parameter ranges
+
+`all_matched_wide` repeats `all_matched` with the ranges `BodyBuilder` allows (gender 0.5 to 1.0 and 0.0 to 0.5, age, muscle, weight and proportions 0 to 1).
 
 <!-- table:fit_wide -->
-| Sex | Measure | MAE, trained ranges | MAE, wide ranges | p90, trained | p90, wide |
-| --- | --- | ---: | ---: | ---: | ---: |
-| women | `shoulder` | 1.20 | 1.18 | 2.38 | 2.36 |
-| women | `bust` | 1.45 | 1.40 | 3.11 | 3.05 |
-| women | `waist` | 1.49 | 1.20 | 2.88 | 2.33 |
-| women | `hip` | 1.98 | 1.40 | 3.95 | 2.78 |
-| women | `shoulder_to_bust_point` | 1.16 | 1.11 | 2.64 | 2.65 |
-| women | `shoulder_to_waist` | 1.36 | 1.47 | 2.67 | 3.06 |
-| women | `half_length` | 1.31 | 1.28 | 2.54 | 2.68 |
-| women | `waist_to_knee` | 1.10 | 0.95 | 2.32 | 1.98 |
-| women | `skirt_length` | 0.85 | 0.84 | 1.93 | 1.90 |
-| women | `trouser_length` | 1.16 | 1.00 | 2.14 | 1.92 |
-| women | `thigh` | 1.56 | 1.79 | 3.21 | 3.61 |
-| women | `sleeve_length` | 3.67 | 3.35 | 5.83 | 5.57 |
-| women | `sleeve_width` | 1.14 | 1.19 | 2.49 | 2.53 |
-| men | `shoulder` | 1.19 | 1.13 | 2.34 | 2.29 |
-| men | `chest` | 1.78 | 1.78 | 4.00 | 4.00 |
-| men | `waist` | 1.54 | 1.29 | 3.04 | 2.56 |
-| men | `top_length` | 1.93 | 1.75 | 3.80 | 3.44 |
-| men | `thigh` | 3.49 | 2.71 | 7.46 | 6.06 |
-| men | `hip` | 1.89 | 2.00 | 3.91 | 4.12 |
-| men | `shin` | 1.55 | 1.68 | 2.97 | 3.31 |
-| men | `waist_to_knee` | 1.31 | 1.21 | 2.77 | 2.55 |
-| men | `trouser_length` | 1.44 | 1.43 | 3.06 | 3.22 |
-| men | `trouser_inseam` | 1.72 | 1.74 | 3.63 | 3.51 |
-| men | `biceps` | 1.80 | 1.68 | 3.70 | 3.40 |
-| men | `sleeve_length` | 3.12 | 3.20 | 5.86 | 5.47 |
-| men | `neck` | 1.70 | 1.40 | 3.21 | 2.95 |
+| Sex | Measure | MAE (cm), trained ranges [95% CI] | MAE (cm), wide ranges [95% CI] |
+| --- | --- | --- | --- |
+| women | `shoulder` | 1.17 [1.04, 1.30] | 1.07 [0.95, 1.20] |
+| women | `bust` | 1.30 [1.12, 1.51] | 1.21 [1.05, 1.37] |
+| women | `waist` | 1.73 [1.56, 1.92] | 1.08 [0.95, 1.22] |
+| women | `hip` | 1.85 [1.63, 2.09] | 1.28 [1.13, 1.44] |
+| women | `shoulder_to_bust_point` | 0.93 [0.80, 1.08] | 0.95 [0.83, 1.08] |
+| women | `shoulder_to_waist` | 1.30 [1.16, 1.45] | 1.35 [1.21, 1.49] |
+| women | `half_length` | 1.00 [0.90, 1.11] | 1.00 [0.88, 1.13] |
+| women | `waist_to_knee` | 1.04 [0.91, 1.16] | 0.88 [0.79, 0.99] |
+| women | `gown_length` | 1.88 [1.75, 2.02] | 1.62 [1.48, 1.76] |
+| women | `skirt_length` | 0.74 [0.65, 0.84] | 0.71 [0.62, 0.79] |
+| women | `trouser_length` | 1.02 [0.91, 1.12] | 0.80 [0.72, 0.88] |
+| women | `thigh` | 1.50 [1.33, 1.68] | 1.87 [1.66, 2.11] |
+| women | `knee` | 1.89 [1.67, 2.14] | 1.81 [1.59, 2.03] |
+| women | `sleeve_length` | 1.51 [1.34, 1.71] | 1.37 [1.21, 1.55] |
+| women | `sleeve_width` | 1.12 [0.99, 1.26] | 1.15 [1.03, 1.29] |
+| women | `waist_navel` | 1.38 [1.23, 1.55] | 0.97 [0.86, 1.10] |
+| men | `shoulder` | 1.09 [0.98, 1.22] | 1.05 [0.93, 1.18] |
+| men | `chest` | 2.37 [2.08, 2.67] | 2.28 [1.98, 2.58] |
+| men | `waist` | 1.56 [1.40, 1.75] | 1.25 [1.11, 1.41] |
+| men | `top_length` | 1.60 [1.41, 1.80] | 1.38 [1.21, 1.56] |
+| men | `thigh` | 2.97 [2.66, 3.29] | 1.91 [1.69, 2.14] |
+| men | `hip` | 1.88 [1.67, 2.09] | 2.12 [1.93, 2.31] |
+| men | `knee` | 1.90 [1.71, 2.09] | 1.77 [1.58, 1.96] |
+| men | `shin` | 1.41 [1.25, 1.57] | 1.59 [1.43, 1.75] |
+| men | `waist_to_knee` | 1.33 [1.18, 1.49] | 1.19 [1.06, 1.33] |
+| men | `trouser_length` | 1.43 [1.27, 1.60] | 1.39 [1.22, 1.57] |
+| men | `trouser_inseam` | 1.70 [1.52, 1.90] | 1.72 [1.55, 1.90] |
+| men | `biceps` | 1.64 [1.46, 1.83] | 1.68 [1.45, 1.93] |
+| men | `sleeve_length` | 1.45 [1.27, 1.62] | 1.40 [1.23, 1.58] |
+| men | `neck` | 1.95 [1.77, 2.15] | 1.39 [1.23, 1.57] |
+| men | `waist_navel` | 1.59 [1.42, 1.78] | 1.21 [1.07, 1.37] |
 <!-- /table:fit_wide -->
 
-Widening the ranges (the weight range is already full in training) gives hip 1.98 to 1.40 cm (p90 3.95 to 2.78), waist 1.49 to 1.20, men's thigh 3.49 to 2.71 and men's neck 1.70 to 1.40, and moves no other measure by more than 0.35 cm; the sleeve stays at 3.35 and 3.20 cm. The trained gender range limits 78% of women's fits and 75% of men's (it is the parameter most often at a limit; 32% and 28% with the wide range). So the training ranges are part of the cap on hip, waist and men's thigh, and have nothing to do with the arm.
+Widening the ranges lowers women's hip from 1.85 to 1.28 and waist from 1.73 to 1.08, men's thigh from 2.97 to 1.91 (now meeting), neck 1.95 to 1.39 and waist 1.56 to 1.25, and leaves chest, sleeves and the other lengths inside search noise (women's thigh and men's hip and shin are a little worse, by up to 0.4 cm, inside the noise described in C1). The counts become women 6 meet and 3 unresolved, men 4 meet, 4 unresolved and 1 miss (chest). The trained ranges cap men's thigh and women's hip.
 
-**Black subjects (DODRace 2).** Women n = 73 (others 143), men n = 26 (others 190); bias is mesh minus tape:
+### C7. Black subjects (DODRace 2)
+
+Women n = 73 (others 143), men n = 26 (others 190); the fit's bias on the arms-down pose, Black minus other subjects, with height and weight held fixed, kept only where that interval excludes zero and the difference is at least 0.5 cm:
 
 <!-- table:fit_race -->
-| Sex | Measure | Black subjects | Bias (cm) | MAE (cm) | Other subjects | Bias (cm) | MAE (cm) |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| women | `shoulder` | 73 | -0.81 | 1.29 | 143 | -0.46 | 1.16 |
-| women | `bust` | 73 | +0.81 | 1.65 | 143 | +0.76 | 1.34 |
-| women | `waist` | 73 | -0.51 | 1.63 | 143 | -0.45 | 1.43 |
-| women | `hip` | 73 | +1.30 | 2.28 | 143 | +1.13 | 1.83 |
-| women | `shoulder_to_bust_point` | 73 | -0.17 | 1.11 | 143 | -0.09 | 1.18 |
-| women | `shoulder_to_waist` | 73 | -0.53 | 1.41 | 143 | -0.07 | 1.33 |
-| women | `half_length` | 73 | -0.16 | 1.24 | 143 | -0.74 | 1.35 |
-| women | `waist_to_knee` | 73 | +1.03 | 1.22 | 143 | +0.51 | 1.04 |
-| women | `skirt_length` | 73 | -0.27 | 1.00 | 143 | +0.25 | 0.78 |
-| women | `trouser_length` | 73 | +0.65 | 1.08 | 143 | +1.11 | 1.21 |
-| women | `thigh` | 73 | -1.24 | 1.46 | 143 | -1.41 | 1.60 |
-| women | `sleeve_length` | 73 | -4.12 | 4.12 | 143 | -3.43 | 3.43 |
-| women | `sleeve_width` | 73 | -0.20 | 1.31 | 143 | -0.02 | 1.05 |
-| men | `shoulder` | 26 | -0.15 | 1.52 | 190 | +0.02 | 1.14 |
-| men | `chest` | 26 | -0.39 | 1.30 | 190 | -1.40 | 1.85 |
-| men | `waist` | 26 | +2.08 | 2.26 | 190 | +0.61 | 1.44 |
-| men | `top_length` | 26 | +2.83 | 2.84 | 190 | +1.46 | 1.81 |
-| men | `thigh` | 26 | -6.13 | 6.13 | 190 | -2.90 | 3.13 |
-| men | `hip` | 26 | -1.78 | 2.08 | 190 | +1.06 | 1.86 |
-| men | `shin` | 26 | +0.34 | 1.54 | 190 | +1.33 | 1.56 |
-| men | `waist_to_knee` | 26 | -1.07 | 1.61 | 190 | -0.67 | 1.27 |
-| men | `trouser_length` | 26 | -0.82 | 1.54 | 190 | +0.63 | 1.43 |
-| men | `trouser_inseam` | 26 | -0.54 | 1.72 | 190 | +1.35 | 1.72 |
-| men | `biceps` | 26 | +0.79 | 1.96 | 190 | +0.67 | 1.78 |
-| men | `sleeve_length` | 26 | -4.04 | 4.04 | 190 | -2.87 | 2.99 |
-| men | `neck` | 26 | +1.54 | 1.81 | 190 | +1.40 | 1.68 |
+| Sex | Measure | Black subjects | Other subjects | Black minus other (cm), raw [95% CI] | Black minus other (cm), height and weight held fixed [95% CI] |
+| --- | --- | ---: | ---: | --- | --- |
+| women | `gown_length` | 73 | 143 | -0.48 [-0.76, -0.18] | -0.53 [-0.80, -0.24] |
+| women | `skirt_length` | 73 | 143 | -0.52 [-0.84, -0.17] | -0.54 [-0.86, -0.20] |
+| women | `knee` | 73 | 143 | -1.56 [-2.19, -0.97] | -1.32 [-1.90, -0.79] |
+| women | `knee_above` | 73 | 143 | -1.76 [-2.43, -1.10] | -1.65 [-2.30, -1.01] |
+| men | `chest` | 26 | 190 | +1.09 [+0.40, +1.74] | +1.33 [+0.65, +2.03] |
+| men | `waist` | 26 | 190 | +1.21 [+0.48, +2.01] | +1.11 [+0.41, +1.88] |
+| men | `top_length` | 26 | 190 | +1.38 [+0.30, +2.34] | +1.50 [+0.63, +2.36] |
+| men | `thigh` | 26 | 190 | -3.07 [-4.72, -1.64] | -2.60 [-3.74, -1.60] |
+| men | `hip` | 26 | 190 | -2.44 [-3.53, -1.54] | -2.55 [-3.71, -1.57] |
+| men | `shin` | 26 | 190 | -0.77 [-1.54, +0.05] | -0.92 [-1.46, -0.30] |
+| men | `trouser_length` | 26 | 190 | -1.44 [-2.17, -0.75] | -1.47 [-2.23, -0.77] |
+| men | `trouser_inseam` | 26 | 190 | -1.90 [-2.70, -1.00] | -2.00 [-2.76, -1.09] |
+| men | `sleeve_length` | 26 | 190 | -0.87 [-1.85, +0.18] | -1.14 [-1.82, -0.32] |
+| men | `waist_navel` | 26 | 190 | +1.34 [+0.67, +2.10] | +1.25 [+0.60, +1.99] |
 <!-- /table:fit_race -->
 
-Women are fitted about as well as the rest (hip +1.30 against +1.13, sleeve -4.12 against -3.43, MAE within 0.7 cm everywhere). Black men are not: thigh -6.13 cm against -2.90, waist +2.08 against +0.61, `top_length` +2.83 against +1.46, hip -1.78 against +1.06. Larger thighs, a shorter trunk and a smaller waist are what the height-only prior found in D, so the fit does not carry the African share far enough to reproduce them. With 26 men the figures are indicative, not settled.
+Women are fitted about as well as the rest on every girth; the differences that survive weight are in the knee girths (-1.3 to -1.7 cm) and half a centimetre on the gown and skirt proxies. Black men are fitted worse on thigh (-2.60 [-3.74, -1.60] cm), hip (-2.55), chest (+1.33), waist (+1.11 to +1.25), `top_length` (+1.50), `trouser_inseam` (-2.00) and `trouser_length` (-1.47), shin and sleeve (about -1 cm). These rest on 26 men, so each interval is wide and the sizes are indicative; after height and weight are held fixed the thigh and hip effects are no smaller than raw ones, so weight does not explain them (thigh -3.07 raw, -2.60 held fixed). The D comparison of the prior (people's tape) is the better evidence on how Black and other soldiers differ; here the question is only whether the mesh is off more for them, and for men it is.
 
-<details>
-<summary>Tables of the other two runs</summary>
+### C8. Full tables of the other two runs
 
 `direct_only`, women:
 
 <!-- table:fit_direct_only_women -->
-| Measure | Match | Fitted to | n | MAE (cm) | p90 (cm) | Bias (cm) | SD (cm) | Weighted MAE | Within target | Tape SD (cm) |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `shoulder` | direct | yes | 216 | 1.26 | 2.66 | -1.05 | 1.22 | 1.32 | 63.0% | 1.9 |
-| `bust` | direct | yes | 216 | 0.61 | 1.60 | +0.40 | 0.88 | 0.54 | 93.1% | 10.5 |
-| `waist` | proxy | no | 216 | 6.33 | 14.02 | -4.17 | 7.12 | 6.10 | 22.2% | 12.6 |
-| `hip` | direct | yes | 216 | 0.78 | 1.82 | -0.51 | 0.97 | 0.81 | 92.6% | 9.6 |
-| `shoulder_to_bust_point` | proxy | no | 216 | 3.44 | 6.55 | -2.71 | 3.04 | 3.43 | 19.9% | 2.5 |
-| `shoulder_to_waist` | proxy | no | 216 | 4.12 | 7.28 | -3.18 | 3.47 | 4.15 | 13.4% | 2.9 |
-| `half_length` | proxy | no | 216 | 5.09 | 8.93 | -3.08 | 5.09 | 4.77 | 12.5% | 3.1 |
-| `waist_to_knee` | proxy | no | 216 | 3.12 | 6.21 | +2.51 | 2.80 | 3.25 | 27.8% | 3.3 |
-| `skirt_length` | proxy | no | 216 | 1.92 | 3.79 | +1.13 | 2.04 | 1.95 | 42.6% | 5.0 |
-| `trouser_length` | proxy | no | 216 | 2.67 | 4.83 | +2.39 | 2.02 | 2.74 | 27.3% | 5.0 |
-| `thigh` | direct | yes | 216 | 0.67 | 1.48 | +0.15 | 0.88 | 0.67 | 98.1% | 7.1 |
-| `sleeve_length` | direct | yes | 216 | 1.78 | 3.98 | -1.76 | 1.63 | 1.60 | 55.6% | 3.0 |
-| `sleeve_width` | proxy | no | 216 | 5.17 | 11.88 | +4.75 | 4.68 | 5.38 | 31.0% | 3.8 |
+| Measure | Match | Fitted to | MAE, arms down (cm) [95% CI] | Bias, arms down (cm) [95% CI] | Within target | MAE, arms at 45 degrees [95% CI] | Bias, arms at 45 degrees [95% CI] | Target MAE | Result, arms down | Result, 45 degrees |
+| --- | --- | --- | --- | --- | ---: | --- | --- | ---: | --- | --- |
+| `shoulder` | direct | yes | 0.56 [0.45, 0.66] | -0.45 [-0.57, -0.33] | 86.4% | 0.56 [0.45, 0.66] | -0.45 [-0.57, -0.33] | 1.5 | meets | meets |
+| `bust` | direct | yes | 0.18 [0.14, 0.23] | +0.16 [+0.11, +0.21] | 100.0% | 1.24 [1.10, 1.39] | +1.24 [+1.10, +1.39] | 2.0 | meets | meets |
+| `waist` | proxy | no | 6.03 [5.34, 6.72] | -4.46 [-5.33, -3.61] | 20.9% | 6.03 [5.34, 6.72] | -4.46 [-5.33, -3.61] | 2.0 | misses | misses |
+| `hip` | direct | yes | 0.24 [0.20, 0.29] | -0.08 [-0.14, -0.02] | 99.8% | 0.24 [0.20, 0.29] | -0.08 [-0.14, -0.02] | 2.0 | meets | meets |
+| `shoulder_to_bust_point` | proxy | no | 2.99 [2.67, 3.30] | -2.45 [-2.84, -2.06] | 26.8% | 2.70 [2.39, 3.00] | -2.05 [-2.44, -1.66] | 1.5 | misses | misses |
+| `shoulder_to_waist` | proxy | no | 3.85 [3.50, 4.18] | -2.72 [-3.24, -2.16] | 18.8% | 3.57 [3.22, 3.92] | -2.31 [-2.84, -1.76] | 1.5 | misses | misses |
+| `half_length` | proxy | no | 4.33 [3.94, 4.73] | -2.61 [-3.24, -1.96] | 18.1% | 4.14 [3.76, 4.53] | -2.20 [-2.82, -1.56] | 1.5 | misses | misses |
+| `waist_to_knee` | proxy | no | 2.41 [2.14, 2.71] | +0.90 [+0.46, +1.35] | 43.1% | 2.41 [2.14, 2.71] | +0.90 [+0.46, +1.35] | 1.5 | misses | misses |
+| `gown_length` | proxy | no | 3.32 [3.10, 3.54] | -3.26 [-3.50, -3.02] | 12.4% | 2.95 [2.73, 3.18] | -2.85 [-3.11, -2.61] | 1.5 | misses | misses |
+| `skirt_length` | proxy | no | 1.46 [1.30, 1.62] | +0.35 [+0.09, +0.61] | 60.1% | 1.46 [1.30, 1.62] | +0.35 [+0.09, +0.61] | 1.5 | unresolved | unresolved |
+| `trouser_length` | proxy | no | 1.85 [1.66, 2.03] | +1.44 [+1.19, +1.69] | 46.6% | 1.85 [1.66, 2.03] | +1.44 [+1.19, +1.69] | 1.5 | misses | misses |
+| `thigh` | direct | yes | 0.27 [0.21, 0.33] | -0.02 [-0.09, +0.05] | 99.3% | 0.27 [0.21, 0.33] | -0.02 [-0.09, +0.05] | 2.0 | meets | meets |
+| `knee` | proxy | no | 2.72 [2.43, 3.00] | -1.24 [-1.69, -0.78] | 45.9% | 2.72 [2.43, 3.00] | -1.24 [-1.69, -0.78] | 2.0 | misses | misses |
+| `sleeve_length` | direct | yes | 0.42 [0.34, 0.51] | -0.23 [-0.33, -0.13] | 94.0% | 3.16 [3.04, 3.28] | -3.16 [-3.28, -3.04] | 1.5 | meets | misses |
+| `sleeve_width` | proxy | no | 4.58 [3.74, 5.80] | +4.15 [+3.26, +5.39] | 40.8% | 4.23 [3.71, 4.83] | +3.82 [+3.22, +4.47] | 2.0 | misses | misses |
+| `waist_navel` | direct | no | 5.94 [5.25, 6.64] | -3.62 [-4.58, -2.69] | 19.2% | 5.94 [5.25, 6.64] | -3.62 [-4.58, -2.69] | 2.0 | misses | misses |
+| `sleeve_outseam` | output | no | 1.29 [1.19, 1.39] | +1.20 [+1.08, +1.32] | 65.1% | 3.11 [2.99, 3.23] | -3.11 [-3.23, -2.99] | 1.5 | meets | misses |
+| `knee_above` | output | no | 3.22 [2.85, 3.61] | +1.05 [+0.46, +1.64] | 37.9% | 3.22 [2.85, 3.61] | +1.05 [+0.46, +1.64] | 2.0 | misses | misses |
 <!-- /table:fit_direct_only_women -->
 
 `direct_only`, men:
 
 <!-- table:fit_direct_only_men -->
-| Measure | Match | Fitted to | n | MAE (cm) | p90 (cm) | Bias (cm) | SD (cm) | Weighted MAE | Within target | Tape SD (cm) |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `shoulder` | direct | yes | 206 | 0.80 | 1.76 | -0.30 | 1.07 | 0.74 | 86.4% | 2.1 |
-| `chest` | direct | yes | 206 | 1.43 | 3.77 | +0.10 | 2.29 | 1.26 | 78.6% | 11.1 |
-| `waist` | proxy | no | 206 | 5.00 | 10.50 | -2.17 | 6.00 | 4.85 | 26.7% | 13.4 |
-| `top_length` | proxy | no | 206 | 3.96 | 7.83 | +3.34 | 3.64 | 3.74 | 23.8% | 3.4 |
-| `thigh` | direct | yes | 206 | 2.29 | 5.38 | -1.38 | 3.05 | 1.92 | 63.6% | 7.7 |
-| `hip` | direct | yes | 206 | 1.01 | 2.75 | +0.04 | 1.56 | 0.82 | 83.0% | 9.6 |
-| `shin` | proxy | no | 206 | 3.09 | 5.72 | +2.72 | 2.53 | 3.09 | 26.2% | 2.6 |
-| `waist_to_knee` | proxy | no | 206 | 3.28 | 6.50 | -2.35 | 3.23 | 3.32 | 26.7% | 3.1 |
-| `trouser_length` | proxy | no | 206 | 1.96 | 3.77 | +0.54 | 2.44 | 1.85 | 47.1% | 5.1 |
-| `trouser_inseam` | proxy | no | 206 | 2.59 | 5.34 | +1.36 | 2.94 | 2.55 | 31.1% | 4.6 |
-| `biceps` | proxy | no | 206 | 5.91 | 11.89 | +5.03 | 5.11 | 6.36 | 21.8% | 4.5 |
-| `sleeve_length` | direct | yes | 206 | 2.37 | 4.74 | -2.19 | 1.96 | 2.19 | 37.9% | 3.0 |
-| `neck` | proxy | no | 206 | 5.24 | 9.67 | +5.13 | 3.40 | 5.98 | 18.4% | 3.2 |
+| Measure | Match | Fitted to | MAE, arms down (cm) [95% CI] | Bias, arms down (cm) [95% CI] | Within target | MAE, arms at 45 degrees [95% CI] | Bias, arms at 45 degrees [95% CI] | Target MAE | Result, arms down | Result, 45 degrees |
+| --- | --- | --- | --- | --- | ---: | --- | --- | ---: | --- | --- |
+| `shoulder` | direct | yes | 0.31 [0.27, 0.36] | -0.04 [-0.11, +0.02] | 98.5% | 0.31 [0.27, 0.36] | -0.04 [-0.11, +0.02] | 1.5 | meets | meets |
+| `chest` | direct | yes | 0.58 [0.49, 0.67] | -0.03 [-0.15, +0.10] | 96.6% | 1.83 [1.71, 1.96] | +1.76 [+1.62, +1.90] | 2.0 | meets | meets |
+| `waist` | proxy | no | 4.54 [4.03, 5.11] | -1.76 [-2.51, -0.95] | 30.0% | 4.54 [4.03, 5.11] | -1.76 [-2.51, -0.95] | 2.0 | misses | misses |
+| `top_length` | proxy | no | 3.58 [3.19, 4.01] | +2.48 [+1.93, +3.05] | 24.3% | 3.58 [3.19, 4.01] | +2.47 [+1.93, +3.04] | 1.5 | misses | misses |
+| `thigh` | direct | yes | 1.41 [1.20, 1.63] | -0.68 [-0.99, -0.43] | 74.9% | 1.41 [1.20, 1.63] | -0.68 [-0.99, -0.43] | 2.0 | meets | meets |
+| `hip` | direct | yes | 0.38 [0.31, 0.47] | +0.16 [+0.07, +0.26] | 97.2% | 0.38 [0.31, 0.47] | +0.16 [+0.07, +0.26] | 2.0 | meets | meets |
+| `knee` | proxy | no | 1.87 [1.65, 2.09] | +0.11 [-0.24, +0.47] | 63.4% | 1.87 [1.65, 2.09] | +0.11 [-0.24, +0.47] | 2.0 | unresolved | unresolved |
+| `shin` | proxy | no | 2.84 [2.55, 3.13] | +2.44 [+2.08, +2.79] | 31.7% | 2.84 [2.55, 3.13] | +2.44 [+2.08, +2.79] | 1.5 | misses | misses |
+| `waist_to_knee` | proxy | no | 3.04 [2.72, 3.36] | -1.50 [-2.01, -0.96] | 28.9% | 3.04 [2.72, 3.36] | -1.50 [-2.01, -0.96] | 1.5 | misses | misses |
+| `trouser_length` | proxy | no | 2.21 [1.97, 2.48] | +1.11 [+0.73, +1.50] | 44.5% | 2.21 [1.97, 2.48] | +1.11 [+0.73, +1.50] | 1.5 | misses | misses |
+| `trouser_inseam` | proxy | no | 3.25 [2.93, 3.59] | +2.35 [+1.88, +2.81] | 26.1% | 3.25 [2.93, 3.59] | +2.35 [+1.88, +2.81] | 1.5 | misses | misses |
+| `biceps` | proxy | no | 11.05 [8.80, 13.60] | +10.82 [+8.56, +13.38] | 15.1% | 7.77 [7.05, 8.48] | +7.55 [+6.80, +8.28] | 2.0 | misses | misses |
+| `sleeve_length` | direct | yes | 1.09 [0.92, 1.27] | +0.61 [+0.41, +0.82] | 74.0% | 2.86 [2.68, 3.04] | -2.76 [-2.96, -2.53] | 1.5 | meets | misses |
+| `neck` | proxy | no | 6.32 [5.87, 6.76] | +6.26 [+5.79, +6.70] | 10.9% | 6.21 [5.75, 6.64] | +6.14 [+5.67, +6.59] | 2.0 | misses | misses |
+| `waist_navel` | direct | no | 4.31 [3.83, 4.83] | -1.82 [-2.55, -1.07] | 31.8% | 4.31 [3.83, 4.83] | -1.82 [-2.55, -1.07] | 2.0 | misses | misses |
+| `sleeve_outseam` | output | no | 2.96 [2.72, 3.21] | +2.83 [+2.57, +3.09] | 19.1% | 2.83 [2.64, 3.01] | -2.71 [-2.92, -2.48] | 1.5 | misses | misses |
+| `knee_above` | output | no | 3.48 [3.10, 3.89] | +2.40 [+1.87, +2.93] | 35.9% | 3.48 [3.10, 3.89] | +2.40 [+1.87, +2.93] | 2.0 | misses | misses |
 <!-- /table:fit_direct_only_men -->
 
 `all_matched_wide`, women:
 
 <!-- table:fit_all_matched_wide_women -->
-| Measure | Match | Fitted to | n | MAE (cm) | p90 (cm) | Bias (cm) | SD (cm) | Weighted MAE | Within target | Tape SD (cm) |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `shoulder` | direct | yes | 216 | 1.18 | 2.36 | -0.25 | 1.43 | 1.19 | 68.1% | 1.9 |
-| `bust` | direct | yes | 216 | 1.40 | 3.05 | +0.61 | 1.87 | 1.37 | 77.3% | 10.5 |
-| `waist` | proxy | yes | 216 | 1.20 | 2.33 | -0.01 | 1.54 | 1.17 | 82.4% | 12.6 |
-| `hip` | direct | yes | 216 | 1.40 | 2.78 | +0.43 | 1.88 | 1.37 | 77.8% | 9.6 |
-| `shoulder_to_bust_point` | proxy | yes | 216 | 1.11 | 2.65 | +0.02 | 1.51 | 1.05 | 74.5% | 2.5 |
-| `shoulder_to_waist` | proxy | yes | 216 | 1.47 | 3.06 | -0.35 | 1.80 | 1.49 | 59.3% | 2.9 |
-| `half_length` | proxy | yes | 216 | 1.28 | 2.68 | -0.41 | 1.59 | 1.10 | 69.9% | 3.1 |
-| `waist_to_knee` | proxy | yes | 216 | 0.95 | 1.98 | +0.49 | 1.14 | 0.95 | 80.1% | 3.3 |
-| `skirt_length` | proxy | yes | 216 | 0.84 | 1.90 | -0.11 | 1.13 | 0.74 | 84.3% | 5.0 |
-| `trouser_length` | proxy | yes | 216 | 1.00 | 1.92 | +0.71 | 1.09 | 0.93 | 83.3% | 5.0 |
-| `thigh` | direct | yes | 216 | 1.79 | 3.61 | -1.62 | 1.52 | 1.76 | 63.9% | 7.1 |
-| `sleeve_length` | direct | yes | 216 | 3.35 | 5.57 | -3.33 | 1.61 | 3.36 | 9.7% | 3.0 |
-| `sleeve_width` | proxy | yes | 216 | 1.19 | 2.53 | +0.62 | 1.35 | 1.21 | 81.9% | 3.8 |
+| Measure | Match | Fitted to | MAE, arms down (cm) [95% CI] | Bias, arms down (cm) [95% CI] | Within target | MAE, arms at 45 degrees [95% CI] | Bias, arms at 45 degrees [95% CI] | Target MAE | Result, arms down | Result, 45 degrees |
+| --- | --- | --- | --- | --- | ---: | --- | --- | ---: | --- | --- |
+| `shoulder` | direct | yes | 1.07 [0.95, 1.20] | -0.13 [-0.32, +0.07] | 71.8% | 1.07 [0.95, 1.20] | -0.13 [-0.32, +0.07] | 1.5 | meets | meets |
+| `bust` | direct | yes | 1.21 [1.05, 1.37] | +0.81 [+0.60, +1.03] | 75.7% | 1.54 [1.38, 1.71] | +1.38 [+1.18, +1.58] | 2.0 | meets | meets |
+| `waist` | proxy | no | 1.08 [0.95, 1.22] | -0.10 [-0.29, +0.10] | 86.1% | 1.08 [0.95, 1.22] | -0.10 [-0.29, +0.10] | 2.0 | meets | meets |
+| `hip` | direct | yes | 1.28 [1.13, 1.44] | +0.70 [+0.48, +0.91] | 82.9% | 1.28 [1.13, 1.44] | +0.70 [+0.48, +0.91] | 2.0 | meets | meets |
+| `shoulder_to_bust_point` | proxy | yes | 0.95 [0.83, 1.08] | +0.06 [-0.13, +0.26] | 82.2% | 1.07 [0.93, 1.21] | +0.20 [-0.01, +0.41] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `shoulder_to_waist` | proxy | yes | 1.35 [1.21, 1.49] | -0.19 [-0.44, +0.07] | 61.5% | 1.46 [1.31, 1.63] | -0.06 [-0.33, +0.22] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `half_length` | proxy | yes | 1.00 [0.88, 1.13] | +0.09 [-0.09, +0.28] | 76.2% | 1.13 [1.01, 1.26] | +0.23 [+0.02, +0.42] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `waist_to_knee` | proxy | yes | 0.88 [0.79, 0.99] | +0.18 [+0.02, +0.35] | 82.5% | 0.88 [0.79, 0.99] | +0.18 [+0.02, +0.35] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `gown_length` | proxy | yes | 1.62 [1.48, 1.76] | -1.58 [-1.73, -1.43] | 47.6% | 1.53 [1.38, 1.67] | -1.45 [-1.61, -1.29] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `skirt_length` | proxy | yes | 0.71 [0.62, 0.79] | -0.26 [-0.38, -0.14] | 88.8% | 0.71 [0.62, 0.79] | -0.26 [-0.38, -0.14] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `trouser_length` | proxy | yes | 0.80 [0.72, 0.88] | +0.50 [+0.38, +0.62] | 87.8% | 0.80 [0.72, 0.88] | +0.50 [+0.38, +0.62] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `thigh` | direct | yes | 1.87 [1.66, 2.11] | -1.70 [-1.96, -1.45] | 61.9% | 1.87 [1.66, 2.11] | -1.70 [-1.96, -1.45] | 2.0 | unresolved | unresolved |
+| `knee` | proxy | yes | 1.81 [1.59, 2.03] | -1.40 [-1.67, -1.12] | 65.7% | 1.81 [1.59, 2.03] | -1.40 [-1.67, -1.12] | 2.0 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `sleeve_length` | direct | yes | 1.37 [1.21, 1.55] | -1.04 [-1.26, -0.83] | 61.7% | 3.92 [3.71, 4.13] | -3.92 [-4.13, -3.70] | 1.5 | unresolved | misses |
+| `sleeve_width` | proxy | yes | 1.15 [1.03, 1.29] | +0.77 [+0.59, +0.94] | 81.6% | 1.20 [1.07, 1.35] | +0.85 [+0.66, +1.02] | 2.0 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `waist_navel` | direct | yes | 0.97 [0.86, 1.10] | +0.23 [+0.06, +0.43] | 90.0% | 0.97 [0.86, 1.10] | +0.23 [+0.06, +0.43] | 2.0 | meets | meets |
+| `sleeve_outseam` | output | no | 1.11 [0.99, 1.24] | +0.06 [-0.15, +0.27] | 74.0% | 3.95 [3.74, 4.16] | -3.95 [-4.16, -3.74] | 1.5 | meets | misses |
+| `knee_above` | output | no | 1.95 [1.73, 2.17] | +0.86 [+0.53, +1.20] | 57.9% | 1.95 [1.73, 2.17] | +0.86 [+0.53, +1.20] | 2.0 | unresolved | unresolved |
 <!-- /table:fit_all_matched_wide_women -->
 
 `all_matched_wide`, men:
 
 <!-- table:fit_all_matched_wide_men -->
-| Measure | Match | Fitted to | n | MAE (cm) | p90 (cm) | Bias (cm) | SD (cm) | Weighted MAE | Within target | Tape SD (cm) |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `shoulder` | direct | yes | 216 | 1.13 | 2.29 | -0.32 | 1.38 | 1.08 | 72.7% | 2.1 |
-| `chest` | direct | yes | 216 | 1.78 | 4.00 | -1.32 | 2.00 | 1.74 | 65.3% | 11.1 |
-| `waist` | proxy | yes | 216 | 1.29 | 2.56 | +0.23 | 1.75 | 1.19 | 80.1% | 13.4 |
-| `top_length` | proxy | yes | 216 | 1.75 | 3.44 | +1.38 | 2.00 | 1.60 | 50.9% | 3.4 |
-| `thigh` | direct | yes | 216 | 2.71 | 6.06 | -2.29 | 2.93 | 2.48 | 50.9% | 7.7 |
-| `hip` | direct | yes | 216 | 2.00 | 4.12 | +1.42 | 2.07 | 1.98 | 62.0% | 9.6 |
-| `shin` | proxy | yes | 216 | 1.68 | 3.31 | +1.47 | 1.44 | 1.58 | 51.4% | 2.6 |
-| `waist_to_knee` | proxy | yes | 216 | 1.21 | 2.55 | -0.53 | 1.54 | 1.16 | 72.2% | 3.1 |
-| `trouser_length` | proxy | yes | 216 | 1.43 | 3.22 | +0.88 | 1.62 | 1.38 | 62.0% | 5.1 |
-| `trouser_inseam` | proxy | yes | 216 | 1.74 | 3.51 | +1.31 | 1.73 | 1.73 | 49.1% | 4.6 |
-| `biceps` | proxy | yes | 216 | 1.68 | 3.40 | +0.60 | 2.06 | 1.65 | 70.4% | 4.5 |
-| `sleeve_length` | direct | yes | 216 | 3.20 | 5.47 | -3.13 | 1.87 | 3.17 | 19.9% | 3.0 |
-| `neck` | proxy | yes | 216 | 1.40 | 2.95 | +0.95 | 1.45 | 1.37 | 77.3% | 3.2 |
+| Measure | Match | Fitted to | MAE, arms down (cm) [95% CI] | Bias, arms down (cm) [95% CI] | Within target | MAE, arms at 45 degrees [95% CI] | Bias, arms at 45 degrees [95% CI] | Target MAE | Result, arms down | Result, 45 degrees |
+| --- | --- | --- | --- | --- | ---: | --- | --- | ---: | --- | --- |
+| `shoulder` | direct | yes | 1.05 [0.93, 1.18] | +0.03 [-0.17, +0.22] | 77.3% | 1.05 [0.93, 1.18] | +0.03 [-0.17, +0.22] | 1.5 | meets | meets |
+| `chest` | direct | yes | 2.28 [1.98, 2.58] | -2.10 [-2.43, -1.77] | 56.3% | 1.63 [1.43, 1.85] | -0.02 [-0.36, +0.30] | 2.0 | unresolved | meets |
+| `waist` | proxy | no | 1.25 [1.11, 1.41] | -0.12 [-0.35, +0.10] | 79.3% | 1.25 [1.11, 1.41] | -0.12 [-0.35, +0.10] | 2.0 | meets | meets |
+| `top_length` | proxy | yes | 1.38 [1.21, 1.56] | +1.13 [+0.93, +1.34] | 63.2% | 1.38 [1.21, 1.56] | +1.13 [+0.93, +1.34] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `thigh` | direct | yes | 1.91 [1.69, 2.14] | -1.36 [-1.67, -1.07] | 61.6% | 1.91 [1.69, 2.14] | -1.36 [-1.67, -1.07] | 2.0 | unresolved | unresolved |
+| `hip` | direct | yes | 2.12 [1.93, 2.31] | +1.88 [+1.64, +2.13] | 53.6% | 2.12 [1.93, 2.31] | +1.88 [+1.64, +2.13] | 2.0 | unresolved | unresolved |
+| `knee` | proxy | yes | 1.77 [1.58, 1.96] | -1.51 [-1.75, -1.27] | 61.3% | 1.77 [1.58, 1.96] | -1.51 [-1.75, -1.27] | 2.0 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `shin` | proxy | yes | 1.59 [1.43, 1.75] | +1.42 [+1.21, +1.61] | 56.3% | 1.59 [1.43, 1.75] | +1.42 [+1.21, +1.61] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `waist_to_knee` | proxy | yes | 1.19 [1.06, 1.33] | -0.54 [-0.74, -0.33] | 69.1% | 1.19 [1.06, 1.33] | -0.54 [-0.74, -0.33] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `trouser_length` | proxy | yes | 1.39 [1.22, 1.57] | +0.83 [+0.59, +1.07] | 65.5% | 1.39 [1.22, 1.57] | +0.83 [+0.59, +1.07] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `trouser_inseam` | proxy | yes | 1.72 [1.55, 1.90] | +1.41 [+1.18, +1.64] | 48.5% | 1.72 [1.55, 1.90] | +1.41 [+1.18, +1.64] | 1.5 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `biceps` | proxy | yes | 1.68 [1.45, 1.93] | +1.01 [+0.72, +1.32] | 69.2% | 1.61 [1.44, 1.78] | +0.98 [+0.72, +1.23] | 2.0 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `sleeve_length` | direct | yes | 1.40 [1.23, 1.58] | -0.12 [-0.39, +0.14] | 62.0% | 3.33 [3.09, 3.57] | -3.28 [-3.53, -3.03] | 1.5 | unresolved | misses |
+| `neck` | proxy | yes | 1.39 [1.23, 1.57] | +1.15 [+0.96, +1.36] | 75.6% | 1.30 [1.14, 1.47] | +0.99 [+0.80, +1.21] | 2.0 | not counted (fitted to its own proxy tape) | not counted (fitted to its own proxy tape) |
+| `waist_navel` | direct | yes | 1.21 [1.07, 1.37] | -0.01 [-0.24, +0.21] | 80.7% | 1.21 [1.07, 1.37] | -0.01 [-0.24, +0.21] | 2.0 | meets | meets |
+| `sleeve_outseam` | output | no | 1.86 [1.65, 2.07] | +1.37 [+1.09, +1.64] | 49.1% | 3.38 [3.15, 3.62] | -3.33 [-3.59, -3.09] | 1.5 | misses | misses |
+| `knee_above` | output | no | 1.42 [1.26, 1.58] | -0.02 [-0.30, +0.26] | 76.4% | 1.42 [1.26, 1.58] | -0.02 [-0.30, +0.26] | 2.0 | meets | meets |
 <!-- /table:fit_all_matched_wide_men -->
-
-</details>
 
 ## D. Prior baseline: what height and sex alone predict
 
-Each matched measure is predicted by least squares per sex from height (and from height and weight, and from height and weight with squares), and every subject is predicted by a model fitted on the other four folds of a 5-fold split (seed 20261205), so the error is on people the model never saw. The estimator is given a typed height and no weight. The same models fitted on train-v3 and scored on the 64 v2-heldout subjects give the "same prior on synthetic" column, which shows how much easier or harder the synthetic bodies are to guess than real ones. The estimator's synthetic errors are the 4 Dec round 3 pass of `anny_fit_v1` on v2-heldout (`results_r3_heldout_exact` and `results_r3_heldout_typed`, 63 of 64 subjects scored): median 0.66 cm on circumferences and 0.37 cm on lengths at exact height, 0.71 and 0.56 typed (the L6 ledger row quotes 0.66 and 0.37 exact and 0.70 and 0.52 typed, from the pass before; round 7 is being edited as this is written and is not in these numbers). "MAE" is the mean absolute error in cm, "p90" the 90th percentile of the absolute error.
+Each matched measure is predicted by least squares per sex from height alone, from height and the measured weight (`weightkg`), from height and the weight the person reported (`Weightlbs`, which is what a customer would type; it differs from the measured weight by a mean absolute 1.8 kg for women and 2.0 kg for men, 0.9 kg low for women on average), and from height and weight with squares. Every subject is predicted by a model fitted on the other four folds of a 5-fold split (seed 20261205), so the error is on people the model never saw. The estimator is given a typed height and no weight. The same models fitted on train-v3 and scored on the 64 v2-heldout subjects give the "Same prior on synthetic" column. The estimator's synthetic columns are per sex, from the per-subject files of the 4 Dec round 3 pass of `anny_fit_v1` on v2-heldout (`results_r3_heldout_exact` and `results_r3_heldout_typed`; 32 women and 31 men scored, one man refused as unreadable); the pass's own summary, pooled over both sexes' subjects by measure name, is median 0.66 cm on circumferences and 0.37 cm on lengths at exact height and 0.71 and 0.56 typed (the L6 ledger row quotes 0.66 and 0.37 exact and 0.70 and 0.52 typed, from the pass before; round 7 is being edited as this is written and is not in these numbers). "MAE" is the mean absolute error in cm.
 
 <!-- table:prior_n -->
 | Sex | Subjects with every column | Of them Black (DODRace 2) |
@@ -584,81 +752,115 @@ Each matched measure is predicted by least squares per sex from height (and from
 Women:
 
 <!-- table:prior_women -->
-| Measure | Match | Tape SD (cm) | Sex only MAE | Height MAE | Height p90 | Height and weight MAE | Height and weight p90 | Same prior on synthetic MAE | Estimator, synthetic, exact height MAE | Estimator, synthetic, typed height MAE | Target MAE |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `shoulder` | direct | 1.8 | 1.45 | 1.18 | 2.47 | 1.15 | 2.44 | 0.67 | 0.25 | 0.28 | 1.5 |
-| `bust` | direct | 8.3 | 6.61 | 6.42 | 12.95 | 3.39 | 7.00 | 9.55 | 0.90 | 0.91 | 2.0 |
-| `waist` | proxy | 10.0 | 7.99 | 7.79 | 15.92 | 3.84 | 7.91 | 13.38 | 0.83 | 0.90 | 2.0 |
-| `hip` | direct | 7.6 | 6.03 | 5.60 | 11.46 | 2.33 | 4.73 | 10.65 | 0.78 | 0.84 | 2.0 |
-| `shoulder_to_bust_point` | proxy | 2.4 | 1.91 | 1.80 | 3.69 | 1.76 | 3.58 | 1.83 | 0.42 | 0.45 | 1.5 |
-| `shoulder_to_waist` | proxy | 2.6 | 2.09 | 1.80 | 3.68 | 1.65 | 3.45 | 2.81 | 0.42 | 0.42 | 1.5 |
-| `half_length` | proxy | 3.1 | 2.46 | 1.82 | 3.81 | 1.81 | 3.79 | 3.39 | 0.55 | 0.62 | 1.5 |
-| `waist_to_knee` | proxy | 3.1 | 2.46 | 1.56 | 3.20 | 1.46 | 2.99 | 1.84 | 0.33 | 0.57 | 1.5 |
-| `skirt_length` | proxy | 4.8 | 3.85 | 1.72 | 3.56 | 1.66 | 3.42 | 0.84 | 0.24 | 0.68 | 1.5 |
-| `trouser_length` | proxy | 4.8 | 3.85 | 1.72 | 3.56 | 1.66 | 3.42 | 0.77 | 0.25 | 0.61 | 1.5 |
-| `thigh` | direct | 5.6 | 4.42 | 4.21 | 8.61 | 1.79 | 3.77 | 7.27 | 0.49 | 0.53 | 2.0 |
-| `sleeve_length` | direct | 2.9 | 2.32 | 1.43 | 2.90 | 1.42 | 2.89 | 0.95 | 0.26 | 0.39 | 1.5 |
-| `sleeve_width` | proxy | 3.1 | 2.42 | 2.35 | 4.88 | 1.12 | 2.25 | 5.08 | 0.41 | 0.49 | 2.0 |
+| Measure | Match | Tape SD (cm) | Sex only MAE | Height MAE | Height and measured weight MAE | Height and reported weight MAE | Same prior on synthetic MAE | Estimator, synthetic women only, exact height MAE | Estimator, synthetic women only, typed height MAE | Target MAE |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: |
+| `shoulder` | direct | 1.8 | 1.45 | 1.18 | 1.15 | 1.16 | 0.67 | 0.18 (n 32) | 0.24 (n 32) | 1.5 |
+| `bust` | direct | 8.3 | 6.61 | 6.42 | 3.39 | 3.70 | 9.55 | 0.90 (n 32) | 0.91 (n 32) | 2.0 |
+| `waist` | proxy | 10.0 | 7.99 | 7.79 | 3.84 | 4.19 | 13.38 | 0.82 (n 32) | 0.90 (n 32) | 2.0 |
+| `hip` | direct | 7.6 | 6.03 | 5.60 | 2.33 | 2.72 | 10.65 | 0.83 (n 32) | 0.99 (n 32) | 2.0 |
+| `shoulder_to_bust_point` | proxy | 2.4 | 1.91 | 1.80 | 1.76 | 1.76 | 1.83 | 0.42 (n 32) | 0.45 (n 32) | 1.5 |
+| `shoulder_to_waist` | proxy | 2.6 | 2.09 | 1.80 | 1.65 | 1.66 | 2.81 | 0.42 (n 32) | 0.42 (n 32) | 1.5 |
+| `half_length` | proxy | 3.1 | 2.46 | 1.82 | 1.81 | 1.81 | 3.39 | 0.55 (n 32) | 0.62 (n 32) | 1.5 |
+| `waist_to_knee` | proxy | 3.1 | 2.46 | 1.56 | 1.46 | 1.46 | 1.84 | 0.32 (n 32) | 0.62 (n 32) | 1.5 |
+| `gown_length` | proxy | 5.8 | 4.58 | 0.94 | 0.94 | 0.94 | 1.45 | 0.44 (n 32) | 1.00 (n 32) | 1.5 |
+| `skirt_length` | proxy | 4.8 | 3.85 | 1.72 | 1.66 | 1.67 | 0.84 | 0.24 (n 32) | 0.68 (n 32) | 1.5 |
+| `trouser_length` | proxy | 4.8 | 3.85 | 1.72 | 1.66 | 1.67 | 0.77 | 0.25 (n 32) | 0.68 (n 32) | 1.5 |
+| `thigh` | direct | 5.6 | 4.42 | 4.21 | 1.79 | 2.07 | 7.27 | 0.52 (n 32) | 0.58 (n 32) | 2.0 |
+| `knee` | proxy | 3.5 | 2.74 | 2.57 | 1.50 | 1.61 | 3.23 | 0.30 (n 32) | 0.30 (n 32) | 2.0 |
+| `sleeve_length` | direct | 2.9 | 2.32 | 1.43 | 1.42 | 1.42 | 0.95 | 0.24 (n 32) | 0.41 (n 32) | 1.5 |
+| `sleeve_width` | proxy | 3.1 | 2.42 | 2.35 | 1.12 | 1.21 | 5.08 | 0.41 (n 32) | 0.49 (n 32) | 2.0 |
 <!-- /table:prior_women -->
 
 Men:
 
 <!-- table:prior_men -->
-| Measure | Match | Tape SD (cm) | Sex only MAE | Height MAE | Height p90 | Height and weight MAE | Height and weight p90 | Same prior on synthetic MAE | Estimator, synthetic, exact height MAE | Estimator, synthetic, typed height MAE | Target MAE |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `shoulder` | direct | 1.9 | 1.50 | 1.27 | 2.67 | 1.14 | 2.39 | 1.36 | 0.25 | 0.28 | 1.5 |
-| `chest` | direct | 8.7 | 7.03 | 6.83 | 13.95 | 2.56 | 5.30 | 8.84 | 0.74 | 0.91 | 2.0 |
-| `waist` | proxy | 11.2 | 9.07 | 8.90 | 17.52 | 3.52 | 7.26 | 11.08 | 0.83 | 0.90 | 2.0 |
-| `top_length` | proxy | 3.2 | 2.54 | 1.79 | 3.77 | 1.67 | 3.53 | 2.54 | 1.04 | 1.10 | 1.5 |
-| `thigh` | direct | 5.8 | 4.60 | 4.44 | 9.35 | 1.77 | 3.69 | 5.42 | 0.49 | 0.53 | 2.0 |
-| `hip` | direct | 7.7 | 6.09 | 5.74 | 11.80 | 2.06 | 4.37 | 7.80 | 0.78 | 0.84 | 2.0 |
-| `shin` | proxy | 2.5 | 1.95 | 1.12 | 2.29 | 1.11 | 2.28 | 1.09 | 0.30 | 0.34 | 1.5 |
-| `waist_to_knee` | proxy | 3.1 | 2.47 | 1.47 | 3.07 | 1.39 | 2.93 | 1.53 | 0.33 | 0.57 | 1.5 |
-| `trouser_length` | proxy | 5.0 | 4.00 | 1.79 | 3.71 | 1.69 | 3.53 | 0.75 | 0.25 | 0.61 | 1.5 |
-| `trouser_inseam` | proxy | 4.5 | 3.56 | 1.94 | 4.05 | 1.89 | 3.92 | 1.00 | 0.29 | 0.49 | 1.5 |
-| `biceps` | proxy | 3.5 | 2.74 | 2.68 | 5.62 | 1.46 | 3.04 | 5.89 | 0.57 | 0.57 | 2.0 |
-| `sleeve_length` | direct | 3.1 | 2.44 | 1.45 | 3.05 | 1.45 | 3.04 | 1.21 | 0.26 | 0.39 | 1.5 |
-| `neck` | proxy | 2.6 | 2.04 | 2.00 | 4.07 | 1.17 | 2.42 | 3.99 | 0.47 | 0.52 | 2.0 |
+| Measure | Match | Tape SD (cm) | Sex only MAE | Height MAE | Height and measured weight MAE | Height and reported weight MAE | Same prior on synthetic MAE | Estimator, synthetic men only, exact height MAE | Estimator, synthetic men only, typed height MAE | Target MAE |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: |
+| `shoulder` | direct | 1.9 | 1.50 | 1.27 | 1.14 | 1.14 | 1.36 | 0.33 (n 31) | 0.33 (n 31) | 1.5 |
+| `chest` | direct | 8.7 | 7.03 | 6.83 | 2.56 | 2.88 | 8.84 | 0.75 (n 31) | 0.91 (n 31) | 2.0 |
+| `waist` | proxy | 11.2 | 9.07 | 8.90 | 3.52 | 3.99 | 11.08 | 0.84 (n 31) | 0.89 (n 31) | 2.0 |
+| `top_length` | proxy | 3.2 | 2.54 | 1.79 | 1.67 | 1.68 | 2.54 | 1.04 (n 31) | 1.10 (n 31) | 1.5 |
+| `thigh` | direct | 5.8 | 4.60 | 4.44 | 1.77 | 2.04 | 5.42 | 0.46 (n 31) | 0.48 (n 31) | 2.0 |
+| `hip` | direct | 7.7 | 6.09 | 5.74 | 2.06 | 2.43 | 7.80 | 0.71 (n 31) | 0.70 (n 31) | 2.0 |
+| `knee` | proxy | 3.2 | 2.52 | 2.41 | 1.18 | 1.29 | 3.38 | 0.35 (n 31) | 0.36 (n 31) | 2.0 |
+| `shin` | proxy | 2.5 | 1.95 | 1.12 | 1.11 | 1.11 | 1.09 | 0.30 (n 31) | 0.34 (n 31) | 1.5 |
+| `waist_to_knee` | proxy | 3.1 | 2.47 | 1.47 | 1.39 | 1.39 | 1.53 | 0.34 (n 31) | 0.52 (n 31) | 1.5 |
+| `trouser_length` | proxy | 5.0 | 4.00 | 1.79 | 1.69 | 1.70 | 0.75 | 0.25 (n 31) | 0.55 (n 31) | 1.5 |
+| `trouser_inseam` | proxy | 4.5 | 3.56 | 1.94 | 1.89 | 1.89 | 1.00 | 0.29 (n 31) | 0.49 (n 31) | 1.5 |
+| `biceps` | proxy | 3.5 | 2.74 | 2.68 | 1.46 | 1.52 | 5.89 | 0.57 (n 31) | 0.57 (n 31) | 2.0 |
+| `sleeve_length` | direct | 3.1 | 2.44 | 1.45 | 1.45 | 1.45 | 1.21 | 0.27 (n 31) | 0.37 (n 31) | 1.5 |
+| `neck` | proxy | 2.6 | 2.04 | 2.00 | 1.17 | 1.21 | 3.99 | 0.47 (n 31) | 0.52 (n 31) | 2.0 |
 <!-- /table:prior_men -->
+
+The full range of each model's error, over every girth and every length scored (the ends named):
+
+<!-- table:prior_ranges -->
+| Sex | Model | Measures | Lowest MAE (cm) | Highest MAE (cm) |
+| --- | --- | --- | --- | --- |
+| women | height | girths | 2.35 (`sleeve_width`) | 7.79 (`waist`) |
+| women | height | lengths | 0.94 (`gown_length`) | 1.82 (`half_length`) |
+| women | height weight | girths | 1.12 (`sleeve_width`) | 3.84 (`waist`) |
+| women | height weight | lengths | 0.94 (`gown_length`) | 1.81 (`half_length`) |
+| women | height weight self | girths | 1.21 (`sleeve_width`) | 4.19 (`waist`) |
+| women | height weight self | lengths | 0.94 (`gown_length`) | 1.81 (`half_length`) |
+| men | height | girths | 2.00 (`neck`) | 8.90 (`waist`) |
+| men | height | lengths | 1.12 (`shin`) | 1.94 (`trouser_inseam`) |
+| men | height weight | girths | 1.17 (`neck`) | 3.52 (`waist`) |
+| men | height weight | lengths | 1.11 (`shin`) | 1.89 (`trouser_inseam`) |
+| men | height weight self | girths | 1.21 (`neck`) | 3.99 (`waist`) |
+| men | height weight self | lengths | 1.11 (`shin`) | 1.89 (`trouser_inseam`) |
+<!-- /table:prior_ranges -->
 
 What the numbers say.
 
-- **Girths are where a photo must earn its keep.** Height alone leaves a mean error of 5.6 to 6.8 cm on bust or chest and hip, 7.8 to 8.9 cm on waist and 4.2 to 4.4 cm on thigh, against a 2.0 cm target; no matched girth meets the target from height alone. The photo estimator has to be far better than that on real people to be worth anything, and on synthetic people it is (0.4 to 0.9 cm), but the synthetic bodies are a harder guess than real ones on girths (height-only error on bust 9.6 cm synthetic against 6.4 real, on hip 10.7 against 5.6), so the synthetic margin overstates the real one.
-- **A typed weight is a strong competitor.** Height and weight together bring the girths to 3.4 (bust), 2.6 (chest), 3.5 to 3.8 (waist), 2.1 to 2.3 (hip) and 1.8 (thigh) cm, and the arm girths and neck to 1.1 to 1.5 cm. The estimator takes no weight. A photo estimator that cannot beat about 2 to 3.5 cm on bust, chest, waist and hip adds nothing over asking the customer for one more number.
-- **Lengths are nearly free from height.** Height alone gives 1.1 to 1.9 cm on the matched lengths, so the 1.5 cm length target is barely tighter than the guess: height alone already meets it on 2 of the 8 women's matched lengths (shoulder, sleeve) and 4 of the 7 men's (shoulder, shin, waist to knee, sleeve). The p90 of the guess is 2.3 to 4.1 cm. A length target that means "better than the prior" is nearer 1.0 cm than 1.5 cm.
-- **The synthetic bodies' lengths are too easy.** Fitted to the synthetic set, the same height-only guess is off by 0.8 cm on skirt and trouser length and 1.0 cm on men's inseam; on real soldiers it is off by 1.7 to 1.9 cm, twice as much (real over synthetic: skirt 2.1, trouser 2.2 and 2.4, inseam 1.9, sleeve 1.2 to 1.5). Anny's leg and arm lengths follow height more tightly than real bodies' do, so the estimator's 0.2 to 0.4 cm on lengths in the synthetic benchmark is partly the benchmark being easy, and real lengths will spread about twice as much around height.
-- **Black soldiers differ in proportion.** The height-only guess is biased on Black subjects (prediction minus tape, so a negative figure means the tape is larger than predicted): legs and arms run longer than height predicts (men: inseam by 2.5 cm, trouser length 1.7, sleeve 1.3, shin 1.1; women: skirt and trouser length 1.1, sleeve 1.1), thighs are larger (1.4 cm, both sexes), and the trunk is shorter (men's `top_length` 1.9 cm shorter than predicted, women's `half_length` 1.6) with a smaller waist for men (2.3 cm). The estimator's shape space has an African share, and C reports the subgroup's fit error.
+- **Girths are where a photo must earn its keep.** Height alone leaves 5.6 to 6.8 cm on bust or chest and hip, 7.8 cm (women) and 8.9 cm (men) on waist, 4.2 and 4.4 cm on thigh, 2.4 to 2.6 cm on knee, 2.4 and 2.7 cm on the arm girth and 2.0 cm on men's neck: the whole range is 2.0 to 8.9 cm against a target of 2.0 cm, so no girth is under it from height alone (men's neck sits on it at 2.00). The photo estimator has to be far better than that on real people to be worth anything. On synthetic people it is (0.2 to 1.1 cm), but the synthetic bodies are a harder guess than real ones on girths (height-only error on bust 9.6 cm synthetic against 6.4 real, on hip 10.7 against 5.6), so the synthetic margin overstates the real one.
+- **A typed weight is a strong competitor, and a reported one a little weaker.** With the measured weight the girths fall to 1.1 to 3.8 cm (women; bust 3.4, waist 3.8, hip 2.3, thigh 1.8, knee 1.5, arm 1.1) and 1.2 to 3.5 cm (men; chest 2.6, waist 3.5, hip 2.1, thigh 1.8, knee 1.2, biceps 1.5, neck 1.2). With the weight people report (a pound figure that is 1.8 to 2.0 kg off on average) they are 1.2 to 4.2 cm (women: bust 3.7, waist 4.2, hip 2.7, thigh 2.1) and 1.2 to 4.0 cm (men: chest 2.9, waist 4.0, hip 2.4, thigh 2.0). The estimator takes no weight. A photo estimator that cannot beat about 2 to 4 cm on bust, chest, waist and hip adds nothing over asking the customer for one more number.
+- **Lengths are nearly free from height.** Height alone gives 0.9 to 1.8 cm on the matched lengths (women) and 1.1 to 1.9 cm (men), and weight adds almost nothing to a length. The 1.5 cm length target is barely tighter than the guess: height alone already meets it on 3 of the 9 women's matched lengths (shoulder, gown length, sleeve) and 4 of the 7 men's (shoulder, shin, waist to knee, sleeve). A length target that means "better than the prior" is nearer 1.0 cm than 1.5 cm.
+- **Whether the synthetic lengths are too easy is not settled by this data.** The table below takes the height-only error of vertical drops between landmark heights on the real soldiers and on the synthetic bodies, both between the same landmarks (the synthetic landmark heights are measured on the mesh: `levels.py`). Leg and trunk drops are 1.1 to 2.1 times as spread on real bodies for navel to ankle, crotch to ankle and neck to crotch (knee to ankle is not: 0.96 and 0.74 times), but a drop between two real landmark heights carries the survey's own placement error (a difference of two heights, 0.5 cm or more, above), and the synthetic landmarks are vertices of a model, so the gap is a variation in leg proportion and a definition effect together and they cannot be pulled apart with proxies. The direct lengths, where the mesh's definition is ANSUR's, show no such gap: the sleeve is more spread on the synthetic bodies than on the real ones (1.84 against 1.43 cm for women, 1.91 against 1.45 for men) and the shoulder breadth is more spread on the real women (1.18 against 0.75 cm) and less on the real men (1.27 against 1.77). A change to the training generator's length variation is therefore not supported here; it needs a direct length that shows it.
 
-<!-- table:prior_black -->
-| Sex | Measure | Height MAE, all subjects | Height MAE, Black subjects | Mean error, Black subjects (prediction minus tape) |
-| --- | --- | ---: | ---: | ---: |
-| women | `shoulder` | 1.18 | 1.25 | -0.34 |
-| women | `bust` | 6.42 | 6.90 | +0.08 |
-| women | `waist` | 7.79 | 8.32 | -0.01 |
-| women | `hip` | 5.60 | 6.12 | -0.66 |
-| women | `shoulder_to_bust_point` | 1.80 | 1.92 | +0.17 |
-| women | `shoulder_to_waist` | 1.80 | 2.00 | +0.45 |
-| women | `half_length` | 1.82 | 2.08 | +1.61 |
-| women | `waist_to_knee` | 1.56 | 1.60 | +0.01 |
-| women | `skirt_length` | 1.72 | 1.92 | -1.11 |
-| women | `trouser_length` | 1.72 | 1.92 | -1.11 |
-| women | `thigh` | 4.21 | 4.58 | -1.39 |
-| women | `sleeve_length` | 1.43 | 1.63 | -1.07 |
-| women | `sleeve_width` | 2.35 | 2.56 | -0.73 |
-| men | `shoulder` | 1.27 | 1.37 | -0.51 |
-| men | `chest` | 6.83 | 7.00 | +0.68 |
-| men | `waist` | 8.90 | 9.83 | +2.26 |
-| men | `top_length` | 1.79 | 2.44 | +1.86 |
-| men | `thigh` | 4.44 | 5.10 | -1.36 |
-| men | `hip` | 5.74 | 6.50 | -0.03 |
-| men | `shin` | 1.12 | 1.45 | -1.11 |
-| men | `waist_to_knee` | 1.47 | 1.49 | -0.54 |
-| men | `trouser_length` | 1.79 | 2.22 | -1.65 |
-| men | `trouser_inseam` | 1.94 | 2.86 | -2.46 |
-| men | `biceps` | 2.68 | 3.18 | -1.40 |
-| men | `sleeve_length` | 1.45 | 1.86 | -1.29 |
-| men | `neck` | 2.00 | 2.08 | -0.41 |
-<!-- /table:prior_black -->
+<!-- table:length_spread -->
+| Sex | Drop between landmarks | Real, height-only MAE (cm) | Synthetic, same landmarks | Real over synthetic | Synthetic, the mesh's own definition | Real over synthetic |
+| --- | --- | ---: | --- | --- | --- | --- |
+| women | `navel_to_ankle` | 1.72 | 0.98 | 1.77 | 1.07 | 1.61 |
+| women | `crotch_to_ankle` | 1.95 | 1.74 | 1.12 | none | none |
+| women | `neck_to_crotch` | 1.73 | 1.31 | 1.32 | none | none |
+| women | `knee_to_ankle` | 1.37 | 1.42 | 0.96 | none | none |
+| women | `sleeve_length` | 1.43 | none | none | 1.84 | 0.78 |
+| men | `navel_to_ankle` | 1.79 | 0.87 | 2.05 | none | none |
+| men | `crotch_to_ankle` | 1.94 | 1.10 | 1.77 | 1.08 | 1.80 |
+| men | `neck_to_crotch` | 1.79 | 1.07 | 1.68 | 2.43 | 0.74 |
+| men | `knee_to_ankle` | 1.12 | 1.51 | 0.74 | 1.53 | 0.73 |
+| men | `sleeve_length` | 1.45 | none | none | 1.91 | 0.76 |
+<!-- /table:length_spread -->
+
+- **Group differences are reported only where they survive weight.** The table gives the Black subjects' mean tape value minus the others' on every measure scored, raw and with height and weight held fixed (least squares, 95% interval from a bootstrap over subjects), and keeps a measure only where the interval with height and weight held fixed excludes zero and the difference is at least 0.5 cm (ANSUR's own repeatability for a derived length). Raw differences on the girths are mostly body composition: women's thigh +2.3 cm raw is +0.7 at the same height and weight, men's +1.8 is +0.9. What survives is mostly length: with height and weight held fixed Black women's legs (skirt and trouser length) are +1.9 cm longer and arms +1.6, Black men's inseam +3.0, trouser length +2.1, shin +1.3 and arms +1.5, and the trunk is shorter (women's `half_length` -2.4, men's `top_length` -2.3). At the same weight Black women have a smaller bust (-2.1) and waist (-2.5) and men a smaller chest (-1.9) and waist (-4.1), a larger flexed biceps (+1.3) and thigh (+0.7 women, +0.9 men). Each is a difference in the people's tape, not a mesh error; C reports the subgroup's fit error where it has enough subjects to say.
+
+<!-- table:prior_race -->
+| Sex | Measure | Black subjects | Other subjects | Black minus other (cm), raw [95% CI] | Black minus other (cm), height and weight held fixed [95% CI] |
+| --- | --- | ---: | ---: | --- | --- |
+| women | `bust` | 656 | 1330 | +0.11 [-0.71, +0.85] | -2.13 [-2.50, -1.74] |
+| women | `waist` | 656 | 1330 | +0.27 [-0.70, +1.18] | -2.48 [-2.88, -2.04] |
+| women | `hip` | 656 | 1330 | +1.32 [+0.57, +1.99] | -0.87 [-1.16, -0.59] |
+| women | `shoulder_to_waist` | 656 | 1330 | -0.51 [-0.73, -0.24] | -0.96 [-1.15, -0.75] |
+| women | `half_length` | 656 | 1330 | -2.16 [-2.42, -1.88] | -2.39 [-2.59, -2.18] |
+| women | `gown_length` | 656 | 1330 | +1.28 [+0.75, +1.80] | +0.63 [+0.52, +0.74] |
+| women | `skirt_length` | 656 | 1330 | +2.15 [+1.70, +2.57] | +1.86 [+1.66, +2.04] |
+| women | `trouser_length` | 656 | 1330 | +2.15 [+1.70, +2.57] | +1.86 [+1.66, +2.04] |
+| women | `thigh` | 656 | 1330 | +2.28 [+1.75, +2.73] | +0.71 [+0.51, +0.92] |
+| women | `sleeve_length` | 656 | 1330 | +1.86 [+1.59, +2.13] | +1.57 [+1.41, +1.74] |
+| men | `shoulder` | 642 | 3440 | +0.71 [+0.56, +0.87] | +0.51 [+0.39, +0.62] |
+| men | `chest` | 642 | 3440 | -0.59 [-1.31, +0.10] | -1.88 [-2.14, -1.61] |
+| men | `waist` | 642 | 3440 | -2.44 [-3.45, -1.59] | -4.05 [-4.40, -3.70] |
+| men | `top_length` | 642 | 3440 | -1.98 [-2.25, -1.70] | -2.32 [-2.48, -2.16] |
+| men | `thigh` | 642 | 3440 | +1.77 [+1.24, +2.24] | +0.92 [+0.73, +1.08] |
+| men | `hip` | 642 | 3440 | +0.30 [-0.42, +0.93] | -0.88 [-1.12, -0.69] |
+| men | `shin` | 642 | 3440 | +1.52 [+1.32, +1.70] | +1.34 [+1.23, +1.44] |
+| men | `waist_to_knee` | 642 | 3440 | +0.89 [+0.63, +1.13] | +0.73 [+0.58, +0.88] |
+| men | `trouser_length` | 642 | 3440 | +2.41 [+1.97, +2.78] | +2.07 [+1.90, +2.24] |
+| men | `trouser_inseam` | 642 | 3440 | +3.28 [+2.92, +3.62] | +3.00 [+2.81, +3.19] |
+| men | `biceps` | 642 | 3440 | +1.73 [+1.43, +2.02] | +1.28 [+1.13, +1.45] |
+| men | `sleeve_length` | 642 | 3440 | +1.77 [+1.51, +2.02] | +1.53 [+1.39, +1.69] |
+<!-- /table:prior_race -->
 
 Mendeley's height-only guess, for completeness (screened adults only; the spread is the noise of the file, not of people):
 
@@ -683,24 +885,25 @@ Mendeley's height-only guess, for completeness (screened adults only; the spread
 
 ## What the numbers point to
 
-Each line cites the numbers it rests on; none is made here (the estimator is being edited on another branch and these numbers describe `anny-fit-v1` at 1ece498 and the 4 Dec round 3 results).
+Ranked by the gain expected on real people, from the corrected numbers above; each row cites what it rests on. None is made here (the estimator is edited on another branch; these numbers describe `anny-fit-v1` at 1ece498 and the 4 Dec round 3 results). A fix that rests on a number inside the search noise of C1 (about 0.4 cm) is not listed.
 
 | # | Fix | Evidence | Where |
 | ---: | --- | --- | --- |
-| 1 | Lengthen Anny's arm for a given stature, or tape the sleeve to the stylion; widen arm-length variation in training | Mesh arm 3.0 to 3.7 cm short when fitted to the tape, 1.8 to 2.2 cm when only direct measures compete; synthetic median 3.8 to 4.7 cm below real; mesh no better than height alone (3.67 against 1.43 cm). The target of 1.5 cm cannot be met until this is done | `benchmark/body_truth.py` sleeve, `anny_fit/body.py` proportions |
-| 2 | Set the thigh tape's level by the template's definition (fullest, or the gluteal furrow) and widen men's thigh range | Men's thigh bias -3.28 cm, MAE 3.49, 35.6% within target; 2.71 with wide ranges; synthetic p99 72.5 against 77.4 cm; women -1.35 | `benchmark/body_truth.py` thigh (5 cm below the crotch), training muscle and weight range for men |
-| 3 | Vary leg, arm and trunk lengths independently of height in the training generator | Height-only error on skirt, trouser length and inseam is 0.8 to 1.0 cm on synthetic bodies and 1.7 to 1.9 cm on real; real lengths spread twice as much | `benchmark/synth/generate.py` `sample_params` |
-| 4 | Replace the 64-body benchmark with a real-shaped one: the 432 bodies fitted here (truth taped on the mesh, as the training truth is) plus a draw matched to ANSUR's height, chest, waist and hip, with coverage reported beside the score | The benchmark covers 29.4% and 33.4% of real bodies on height, chest and hip, 11.7% and 14.6% with the waist | `benchmark/` |
-| 5 | State each length target against the guess from height, and report the gain over it next to every error | Height alone is within 1.5 cm on 2 of 8 women's and 4 of 7 men's matched lengths; a length target meaning "better than the prior" is nearer 1.0 cm | `docs/` targets (C21) |
-| 6 | Take a typed weight as an optional input and gate a measure's release on beating the height-and-weight guess | Height and weight give 3.4 (bust), 2.6 (chest), 3.5 to 3.8 (waist), 2.1 to 2.3 (hip) and 1.8 (thigh) cm, a cost of one question | `anny_fit/` inputs |
-| 7 | Cover the heavy end and the corners of chest by hip in the training mix, and fix the BMI mix to the population Apparule serves | BMI of 35 or more covered 89.5% (women) and 86.1% (men); broad-chested men and pear-shaped women are the holes; train-v3 has 21.9% of women under BMI 18.5 against 0.7% real | `benchmark/synth/generate.py` TRAIN |
-| 8 | Decide which waist the template means (natural or navel) and say so in the vault; add the other as a second measure if both are wanted | Real navel waist differs from the nearest synthetic natural waist by +2.3 cm (women) and +1.0 (men), p10 to p90 -6 to +11 | `docs/flows/vault.md` §2; an owner decision |
-| 9 | Check the African share and proportions parameters on a larger sample of Black men | Fitted to the tape, Black men's thigh -6.13 cm, waist +2.08, `top_length` +2.83, hip -1.78 (n = 26 only) | rerun with a Black-men stratum |
-| 10 | Find why the tape returns no value for the heavy start bodies | 10 of 216 men (BMI 32 to 41) in `direct_only` began from a body the tape could not measure | `anny_fit/tape.py`, start bodies of weight 1.8 to 2.5 |
-| 11 | Treat the proxy lengths' biases of about 1 cm as a calibration to learn on real data, not a mesh error | `top_length` +1.63, `shin` +1.21, `trouser_inseam` +1.12, women's `trouser_length` +0.95 (all-matched bias) | an offset table fitted on the 432 subjects, cross-validated; untested on photos |
-| 12 | Tape the five unmatched women's measures and men's knee on real people | No public set here has them | NOMO and BodyM if permission comes, or the owner's own tape (H12) |
+| 1 | Read the sleeve (and men's chest) off the arms-down body, or correct for the arm raise, instead of the 45 degree front-pose mesh; keep the chord definition | The same fitted bodies read the chord sleeve 2.80 (women) and 3.08 cm (men) shorter at 45 degrees than hanging, and 4.11 and 3.16 cm under ANSUR, against -1.31 and -0.08 cm hanging (C3); men's chest is 2.07 cm larger at 45 degrees. Surface tape over chord is +1.10 and +1.46 cm and overshoots men (+1.38), so the chord is the better match. Gain: about 3 cm on both sexes' sleeve | `anny_fit/tape.py` `tape_measure` (taped on `posed_vertices`); which pose the synthetic truth is taped in is unchecked |
+| 2 | Take a typed weight as an optional input, and gate each girth's release on beating the height-and-weight guess | Height alone is 5.6 to 8.9 cm off on bust or chest, waist and hip; height and reported weight 3.7 (bust), 2.8 (chest), 4.2 and 4.0 (waist), 2.7 and 2.4 (hip), 2.1 and 2.0 (thigh); the oracle mesh holds men's chest and thigh no better than that guess (2.37 and 2.97 against 2.82 and 2.16, C4) | `anny_fit/` inputs; release gate |
+| 3 | Widen the training shape ranges (gender within its side, age, muscle, weight, proportions) to what `BodyBuilder` allows | Men's thigh 2.97 [2.66, 3.29] to 1.91 [1.69, 2.14] (miss to meets), women's hip 1.85 to 1.28, waist 1.73 to 1.08 and 1.56 to 1.25, men's neck 1.95 to 1.39 (C6); 92% of women's fits sit at a range limit at the trained ranges (C1) | `benchmark/synth/generate.py` `TRAIN` |
+| 4 | Replace the 64-body benchmark with a real-shaped one (the 432 fitted bodies plus a draw matched to ANSUR on height, chest, navel girth and hip) and report coverage beside every score | The benchmark covers 29.4% and 33.4% of real bodies on height, chest and hip, 11.0% and 14.4% with the navel girth; the training set 98.6% and 98.0% (B) | `benchmark/` |
+| 5 | State each length target against the guess from height and report the gain over it beside every error | Height alone is within 1.5 cm on 3 of 9 women's and 4 of 7 men's matched lengths; the oracle mesh is no better than the guess on shoulder, sleeve and men's shin (C4); a length target meaning better than the prior is nearer 1.0 cm | `docs/` targets (C21) |
+| 6 | Cover the heavy end and fix the BMI mix of the training set to the population Apparule serves | BMI of 35 or more covered 89.5% (women) and 86.1% (men); train-v3 has 21.9% of women under BMI 18.5 against 0.7% real (B) | `benchmark/synth/generate.py` `TRAIN` |
+| 7 | Say which level the knee measure means; tape the girth at the suprapatella level (about 3 cm above the joint) if that is the knee | The joint girth reads -1.53 and -1.64 cm under ANSUR's; the girth 3 cm above reads +0.55 [+0.22, +0.88] and -0.35 [-0.63, -0.08]; the level is worth +2.08 and +1.29 cm on the same mesh (C2) | `benchmark/body_truth.py` knee; an owner decision on the definition |
+| 8 | Do not validate `gown_length` against the ANSUR proxy; tape it on real people | The fit told the proxy stays 1.86 cm short (MAE 1.88 against 0.84 for the height guess); the proxy does not follow the mesh's gown line, cause not isolated (C2) | NOMO or BodyM if permission comes, or the owner's own tape (H12) |
+| 9 | Check the African share and proportions parameters on a larger sample of Black men | With height and weight fixed Black men's fitted thigh is -2.60 [-3.74, -1.60], hip -2.55, `trouser_inseam` -2.00 cm; n = 26 only (C7) | rerun with a Black-men stratum |
+| 10 | Treat the proxy lengths' biases of 1.1 to 1.4 cm (men's `top_length` +1.37, `trouser_inseam` +1.24, `shin` +1.15) as a calibration to learn on real data | Fitted to their own tape they still sit that far off (C2); untested on photos | an offset table fitted on the 432 subjects, cross-validated |
+| 11 | Tape the three women's measures with no public column on real people | Under bust, bust span and shoulder to under bust are in no public set here (A) | NOMO and BodyM if permission comes, or the owner's own tape (H12) |
 
-Not a fix: the girth targets. Fitted to the tape, girths are within 2.0 cm for most subjects (bust 75% within, waist 72%, hip 60%), so the mesh can carry them; the gap to close is the photo estimator's, and D gives the number to beat.
+Dropped from the first pass because the corrected numbers do not support them: lengthening Anny's arm or widening arm-length variation (the gap was pose, C3); varying leg, arm and trunk lengths in the training generator (the direct lengths show no such gap, D); deciding between a natural and a navel waist for definition reasons (under 0.7 cm on one mesh, C2); and finding why the tape returned no value for heavy start bodies (all 1,296 fits were read, C1). The thigh tape's level (5 cm below the crotch against ANSUR's gluteal furrow) was not tested here; wider ranges close most of men's thigh gap (C6).
+
+Not a fix: the girth targets. Fitted to the tape the girths are within 2.0 cm for most subjects, so the mesh can carry them; the gap to close is the photo estimator's, and D gives the number to beat.
 
 ## Rerun
 
@@ -708,8 +911,8 @@ All commands run from the repository root; they read the dataset folders (never 
 
 | Target | What it does | Time |
 | --- | --- | --- |
-| `make dataset-validation-fast` | measure map, coverage, prior baseline (numpy only) | about a minute |
-| `make dataset-validation` | the same plus the definition check (`WORKERS=5 PER_STRATUM=12`) | about 73 minutes on 5 workers (1,296 fits, niced, on a loaded machine) |
+| `make dataset-validation-fast` | the synthetic bodies' navel girths and landmark heights (torch and anny), then measure map, coverage and prior baseline | about 5 minutes |
+| `make dataset-validation` | the same plus the definition check (`WORKERS=5 PER_STRATUM=12`) | about 6 hours on 8 workers (1,296 fits, 40 iterations and up to 12 starts each, niced, on a loaded machine) |
 | `make dataset-validation-report` | writes the tables of this document from the numbers | seconds |
 | `make benchmark-test` | the module's tests (`tests_anny/test_dataset_validation.py`) with the rest of the Anny tests | seconds |
 
@@ -718,6 +921,8 @@ Paths default to `~/work/apparule-datasets/{ansur2,mendeley-bjv6c9pmp4}`, `~/wor
 ## What this does not show
 
 - No photo was involved: nothing here says how well the photos are read, only whether the mesh's measures mean what a tape means and how good a no-photo guess is.
-- ANSUR II is a US Army sample of 17 to 58 year olds. Its Black subgroup is large but is not a Nigerian customer base.
-- Proxy rows stand for the landmark gaps stated in the map; an error on one is a definition gap, a shape-space gap and ANSUR's own repeatability error together, and the held-out fit in C separates the first from the others only in part.
-- Five women's measures and one men's measure have no public tape and were not validated.
+- ANSUR II is a US Army sample of 17 to 58 year olds. Its Black subgroup is large but is not a Nigerian customer base; in the fit it is 26 men and 73 women.
+- Proxy rows stand for the landmark gaps stated in the map; an error on one is a definition gap, a shape-space gap, a search shortfall and ANSUR's own repeatability error together. Held out, the proxies are separated from the rest only as far as `direct_only`'s search settles (C1, C5).
+- The fitted errors are upper bounds on an oracle fit and on the definition error, not floors and not forecasts for the estimator.
+- Which pose the synthetic training truth is taped in, and how the estimator's sleeve compares with a tape on real arms, is not measured here.
+- Three women's measures (under bust, bust span, shoulder to under bust) have no public tape and were not validated; gown length is validated only against a proxy that does not follow its definition.
