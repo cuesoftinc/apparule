@@ -459,7 +459,18 @@ func (s *Services) Followers(ctx context.Context, p *Principal, username string,
 	var list []model.UserSummary
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		d, err := repository.DesignerByUsername(ctx, tx, username)
+		if errors.Is(err, repository.ErrNotFound) {
+			// A regular user has no followers, but exists.
+			id, _, err := repository.PublicAccount(ctx, tx, username)
+			if err != nil {
+				return err
+			}
+			return hidden(repository.Blocked(ctx, tx, p.AccountID, id))
+		}
 		if err != nil {
+			return err
+		}
+		if err := hidden(repository.Blocked(ctx, tx, p.AccountID, d.AccountID)); err != nil {
 			return err
 		}
 		list, err = repository.FollowersOf(ctx, tx, p.AccountID, d.ID, pg.Offset, pg.Limit+1)

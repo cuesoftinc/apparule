@@ -213,6 +213,23 @@ type ExploreFilter struct {
 	NearMe            bool
 }
 
+// priceBandCondition filters a band within its own currency: the bands are
+// NGN amounts (budget <25k, mid 25-100k, premium >100k, api.md §5), a post
+// in another currency is never compared against them, and no exchange rate
+// applies until C37's daily rate lands.
+func priceBandCondition(band string) string {
+	const ngn = `p.currency = 'NGN' AND `
+	switch band {
+	case "budget":
+		return ngn + `p.base_price_cents < 2500000`
+	case "mid":
+		return ngn + `p.base_price_cents BETWEEN 2500000 AND 10000000`
+	case "premium":
+		return ngn + `p.base_price_cents > 10000000`
+	}
+	return ""
+}
+
 // ExploreIDs ranks explore: filtered, newest first; near_me orders by
 // proximity tier (same city > state > country > none, X-10), recency within.
 func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter, home *model.Location, max int) ([]string, error) {
@@ -229,13 +246,8 @@ func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter
 	if len(f.Tags) > 0 {
 		add(`p.style_tags && ?`, f.Tags)
 	}
-	switch f.PriceBand { // NGN bands: budget <25k, mid 25-100k, premium >100k
-	case "budget":
-		where = append(where, `p.base_price_cents < 2500000`)
-	case "mid":
-		where = append(where, `p.base_price_cents BETWEEN 2500000 AND 10000000`)
-	case "premium":
-		where = append(where, `p.base_price_cents > 10000000`)
+	if cond := priceBandCondition(f.PriceBand); cond != "" {
+		where = append(where, cond)
 	}
 	if f.MaxTurnaroundDays > 0 {
 		add(`p.turnaround_days <= ?`, f.MaxTurnaroundDays)
