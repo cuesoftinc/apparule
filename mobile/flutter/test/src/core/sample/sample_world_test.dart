@@ -390,4 +390,18 @@ void main() {
       isEmpty,
     );
   });
+
+  test('no seed file is big enough to decode off the main isolate', () {
+    // `AssetBundle.loadString` decodes above 50 KB in an isolate, which a
+    // widget test never finishes: every screen over the file loads forever.
+    for (final file in Directory('assets/seed/dev').listSync()) {
+      if (file is File && file.path.endsWith('.json')) {
+        expect(
+          file.lengthSync(),
+          lessThan(50 * 1024),
+          reason: file.path,
+        );
+      }
+    }
+  });
 }
