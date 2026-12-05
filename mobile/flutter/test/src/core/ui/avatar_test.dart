@@ -10,9 +10,7 @@ void main() {
       expect(find.text('ES'), findsOneWidget);
     });
 
-    testWidgets('username separators drive the initials split', (
-      tester,
-    ) async {
+    testWidgets('username separators drive the initials split', (tester) async {
       await tester.pumpApp(const Avatar(name: 'eniola.stitches'));
       expect(find.text('ES'), findsOneWidget);
     });

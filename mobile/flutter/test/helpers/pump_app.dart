@@ -9,6 +9,7 @@ import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
+import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
@@ -42,6 +43,7 @@ extension PumpApp on WidgetTester {
     NotificationRepository? notificationRepository,
     ProfileRepository? profileRepository,
     EarningsRepository? earningsRepository,
+    ConversationRepository? conversationRepository,
     PersistenceService? persistenceService,
     ThemeMode themeMode = ThemeMode.light,
   }) {
@@ -63,6 +65,7 @@ extension PumpApp on WidgetTester {
             notificationRepository: notificationRepository,
             profileRepository: profileRepository,
             earningsRepository: earningsRepository,
+            conversationRepository: conversationRepository,
           ),
           ...overrides,
         ],

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/ui/chat_composer.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart' as ui;
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
@@ -10,10 +9,8 @@ import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_screen.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/screen_variants.dart';
@@ -106,9 +103,7 @@ void main() {
     final v = variant ?? screenVariants.first;
     await tester.pumpApp(
       onPlatform(v.platform, screen),
-      overrides: <Override>[
-        conversationRepositoryProvider.overrideWith((ref) => repo),
-      ],
+      conversationRepository: repo,
       themeMode: v.mode,
     );
     if (settle) {

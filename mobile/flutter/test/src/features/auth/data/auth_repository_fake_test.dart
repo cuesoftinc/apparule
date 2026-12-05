@@ -116,10 +116,7 @@ void main() {
         ..sessionToken = AuthRepositoryFake.fakeSessionToken;
       final relaunched = AuthRepositoryFake(persistenceService: persistence);
 
-      expect(
-        await relaunched.restoreSession(),
-        AuthRepositoryFake.seedSession,
-      );
+      expect(await relaunched.restoreSession(), AuthRepositoryFake.seedSession);
     });
 
     test('restore is null over empty persistence — first-ever launch is '
