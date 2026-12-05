@@ -1,12 +1,16 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppHeaderPage — the Figma page recipe of the Settings frames (68:870):
 /// ground colour, the large-title [AppHeader] under the status bar, a body
 /// that fills the middle and an optional [actions] stack pinned above the
-/// home indicator (20 px sides, 12 px gap).
+/// home indicator (20 px sides, 12 px gap). The body runs to the bottom edge
+/// of the screen and its scroller pads for the home indicator with
+/// `appScrollPadding`; content eases out under the header instead of being
+/// cut on a hard edge.
 class AppHeaderPage extends StatelessWidget {
   const AppHeaderPage({
     required this.heading,
@@ -42,6 +46,7 @@ class AppHeaderPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: colors.bgGround,
       body: SafeArea(
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -55,20 +60,33 @@ class AppHeaderPage extends StatelessWidget {
               backLabel: backLabel,
               trailing: trailing,
             ),
-            Expanded(child: body),
+            Expanded(
+              child: AppScrollEdgeFade(
+                child: actions.isEmpty
+                    ? body
+                    : MediaQuery.removePadding(
+                        context: context,
+                        removeBottom: true,
+                        child: body,
+                      ),
+              ),
+            ),
             if (actions.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpaceTokens.s20,
-                  AppSpaceTokens.s8,
-                  AppSpaceTokens.s20,
-                  AppSpaceTokens.s4,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpaceTokens.s12,
-                  children: actions,
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s20,
+                    AppSpaceTokens.s8,
+                    AppSpaceTokens.s20,
+                    AppSpaceTokens.s4,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpaceTokens.s12,
+                    children: actions,
+                  ),
                 ),
               ),
           ],

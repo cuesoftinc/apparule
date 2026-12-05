@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/info_row.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_view_model.dart';
@@ -184,7 +185,10 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
         ),
       ],
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        ),
         children: <Widget>[
           AppSelectField(
             label: l10n.payoutBankLabel,

@@ -36,21 +36,21 @@ void main() {
 
     expect(find.text('Signed in with Google'), findsOneWidget);
     expect(find.text('kiki.adeyemi@example.com'), findsOneWidget);
-    expect(find.text('Download my data'), findsOneWidget);
+    expect(find.text('Download My Data'), findsOneWidget);
     expect(
       find.text(
         'Measurements, sessions, posts and orders as JSON — '
-        "we'll email a link within 24 hours.",
+        'we’ll email a link within 24 hours.',
       ),
       findsOneWidget,
     );
-    expect(find.text('Danger zone'), findsOneWidget);
-    expect(find.text('Delete account & all data'), findsOneWidget);
-    expect(find.text('Log out'), findsOneWidget);
+    expect(find.text('Danger Zone'), findsOneWidget);
+    expect(find.text('Delete Account'), findsOneWidget);
+    expect(find.text('Log Out'), findsOneWidget);
 
     // The row-level rung is quiet-danger, never filled destructive.
     final deleteButton = tester.widget<Button>(
-      find.widgetWithText(Button, 'Delete account & all data'),
+      find.widgetWithText(Button, 'Delete Account'),
     );
     expect(deleteButton.kind, ButtonKind.quietDanger);
   });
@@ -108,10 +108,10 @@ void main() {
   testWidgets('export confirms with the email-a-link snack', (tester) async {
     await pump(tester);
 
-    await tester.tap(find.text('Download my data'));
+    await tester.tap(find.text('Download My Data'));
     await tester.pumpAndSettle();
     expect(
-      find.text("Export requested — we'll email a link within 24 hours."),
+      find.text('Export requested — we’ll email a link within 24 hours.'),
       findsOneWidget,
     );
   });
@@ -120,10 +120,10 @@ void main() {
       'confirming flips deletion-pending', (tester) async {
     final repository = await pump(tester);
 
-    await tester.tap(find.text('Delete account & all data'));
+    await tester.tap(find.text('Delete Account'));
     await tester.pumpAndSettle();
     expect(find.text('What Gets Deleted'), findsOneWidget);
-    expect(find.text('Export everything first'), findsOneWidget);
+    expect(find.text('Export Everything First'), findsOneWidget);
 
     await tester.tap(find.text('Delete My Account'));
     await tester.pumpAndSettle();
@@ -144,7 +144,7 @@ void main() {
     // The screen re-renders pending: banner + disarmed danger row.
     expect(find.textContaining('Account deletion requested'), findsOneWidget);
     final dangerRow = tester.widget<Button>(
-      find.widgetWithText(Button, 'Delete account & all data'),
+      find.widgetWithText(Button, 'Delete Account'),
     );
     expect(dangerRow.onPressed, isNull);
   });
@@ -154,30 +154,30 @@ void main() {
   ) async {
     final repository = await pump(tester);
 
-    await tester.tap(find.text('Delete account & all data'));
+    await tester.tap(find.text('Delete Account'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Keep My Account'));
     await tester.pumpAndSettle();
     expect((await repository.me())!.deletionPending, isFalse);
-    expect(find.text('Delete account & all data'), findsOneWidget);
+    expect(find.text('Delete Account'), findsOneWidget);
 
     // Keep on the confirm step ends the whole flow.
-    await tester.tap(find.text('Delete account & all data'));
+    await tester.tap(find.text('Delete Account'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete My Account'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Keep My Account'));
     await tester.pumpAndSettle();
     expect((await repository.me())!.deletionPending, isFalse);
-    expect(find.text('Delete account & all data'), findsOneWidget);
+    expect(find.text('Delete Account'), findsOneWidget);
 
-    await tester.tap(find.text('Delete account & all data'));
+    await tester.tap(find.text('Delete Account'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Export everything first'));
+    await tester.tap(find.text('Export Everything First'));
     await tester.pumpAndSettle();
     expect((await repository.me())!.deletionPending, isFalse);
     expect(
-      find.text("Export requested — we'll email a link within 24 hours."),
+      find.text('Export requested — we’ll email a link within 24 hours.'),
       findsOneWidget,
     );
   });
@@ -186,7 +186,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await tester.tap(find.text('Delete account & all data'));
+    await tester.tap(find.text('Delete Account'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete My Account'));
     await tester.pumpAndSettle();

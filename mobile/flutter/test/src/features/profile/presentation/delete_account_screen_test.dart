@@ -81,7 +81,7 @@ void main() {
         );
 
         // The export escape hatch survives.
-        await tester.tap(find.text('Export everything first'));
+        await tester.tap(find.text('Export Everything First'));
         await tester.pumpAndSettle();
         expect(exported, 1);
       });

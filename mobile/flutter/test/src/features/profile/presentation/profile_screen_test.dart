@@ -58,8 +58,8 @@ void main() {
     expect(find.text('followers'), findsOneWidget);
     expect(find.text('following'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
-    expect(find.text('Edit profile'), findsOneWidget);
-    expect(find.text('Measurement vault'), findsOneWidget);
+    expect(find.text('Edit Profile'), findsOneWidget);
+    expect(find.text('Measurement Vault'), findsOneWidget);
   });
 
   testWidgets('the header avatar carries the MI-11 freshness ring — the '
@@ -123,7 +123,7 @@ void main() {
         );
 
         expect(find.text('Kiki Adeyemi'), findsOneWidget);
-        expect(find.text('Edit profile'), findsOneWidget);
+        expect(find.text('Edit Profile'), findsOneWidget);
         final colors = variant.mode == ThemeMode.dark
             ? AppColors.dark
             : AppColors.light;

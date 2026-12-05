@@ -44,7 +44,7 @@ void main() {
       find.bySemanticsLabel('Model in an ankara maxi skirt on the runway'),
       findsOneWidget,
     );
-    expect(find.text('Near me'), findsOneWidget);
+    expect(find.text('Near Me'), findsOneWidget);
     expect(find.text('Ankara'), findsOneWidget);
   });
 
@@ -100,7 +100,7 @@ void main() {
 
     expect(find.byType(EmptyState), findsOneWidget);
     expect(find.text('No results for "zzzz"'), findsOneWidget);
-    expect(find.text('Clear search'), findsOneWidget);
+    expect(find.text('Clear Search'), findsOneWidget);
   });
 
   testWidgets('long-press peeks a grid tile: scale 0.97 + dim (D24)', (
@@ -141,7 +141,7 @@ void main() {
     await search(tester, 'ankara');
 
     // The in-field clear replaces the empty-state-only escape.
-    await tester.tap(find.bySemanticsLabel('Clear search'));
+    await tester.tap(find.bySemanticsLabel('Clear Search'));
     await tester.pumpAndSettle();
     expect(find.text('Designers'), findsNothing);
 
@@ -190,7 +190,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(AppChip), findsAtLeastNWidgets(4));
-        expect(find.text('Near me'), findsOneWidget);
+        expect(find.text('Near Me'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

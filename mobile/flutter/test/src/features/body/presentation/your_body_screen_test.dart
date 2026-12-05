@@ -88,7 +88,7 @@ void main() {
             '5 ft 8 in',
             'Shoulder',
             '15.0 in',
-            'Trouser length',
+            'Trouser Length',
             '40.0 in',
             'Within 0.6 in',
             'Fit read from your photos and height.',

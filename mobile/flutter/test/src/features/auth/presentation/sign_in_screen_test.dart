@@ -125,10 +125,7 @@ void main() {
       await tester.tap(find.text('Continue with Google'));
       await tester.pump();
 
-      expect(
-        await repository.restoreSession(),
-        AuthRepositoryFake.seedSession,
-      );
+      expect(await repository.restoreSession(), AuthRepositoryFake.seedSession);
     });
 
     testWidgets('Apple triggers the repository sign-in on Android too', (
@@ -144,10 +141,7 @@ void main() {
       await tester.tap(find.text('Continue with Apple'));
       await tester.pump();
 
-      expect(
-        await repository.restoreSession(),
-        AuthRepositoryFake.seedSession,
-      );
+      expect(await repository.restoreSession(), AuthRepositoryFake.seedSession);
     });
 
     testWidgets('a network failure renders the offline notice', (tester) async {
@@ -162,7 +156,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.text("You're offline — check your connection and try again."),
+        find.text('You’re offline — check your connection and try again.'),
         findsOneWidget,
       );
     });
@@ -195,7 +189,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.text("You're offline — check your connection and try again."),
+        find.text('You’re offline — check your connection and try again.'),
         findsNothing,
       );
       expect(

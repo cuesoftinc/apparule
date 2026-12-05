@@ -64,7 +64,7 @@ _pages = <({String eyebrow, String title, String body, String? badge})>[
     title: 'Sell Made to Measure without the Back and Forth',
     body:
         'Upload your designs, sketch new ones and take orders cut to each '
-        "customer's measurements.",
+        'customer’s measurements.',
     badge: null,
   ),
 ];

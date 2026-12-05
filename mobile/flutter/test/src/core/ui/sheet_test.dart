@@ -12,13 +12,13 @@ void main() {
       var closes = 0;
       await tester.pumpApp(
         Sheet(
-          title: 'Report post',
+          title: 'Report Post',
           onClose: () => closes++,
           child: const Text('Body'),
         ),
       );
 
-      expect(find.text('Report post'), findsOneWidget);
+      expect(find.text('Report Post'), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Close'));
       await tester.pump();
@@ -49,7 +49,7 @@ void main() {
               child: ElevatedButton(
                 onPressed: () => Sheet.show<void>(
                   context,
-                  title: 'Report post',
+                  title: 'Report Post',
                   child: const Text('Body'),
                 ),
                 child: const Text('Open'),

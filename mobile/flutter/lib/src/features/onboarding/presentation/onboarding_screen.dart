@@ -166,7 +166,7 @@ class _TopRow extends StatelessWidget {
 }
 
 /// One page: the full-width picture with its Media Pill, then the copy.
-class _PageBody extends StatelessWidget {
+class _PageBody extends StatefulWidget {
   const _PageBody({required this.page});
 
   final OnboardingPage page;
@@ -183,7 +183,26 @@ class _PageBody extends StatelessWidget {
   static const double _minMedia = 160;
 
   @override
+  State<_PageBody> createState() => _PageBodyState();
+}
+
+class _PageBodyState extends State<_PageBody> {
+  final GlobalKey _copyKey = GlobalKey();
+
+  /// The copy column's laid-out height; it replaces the estimate one frame
+  /// after the first build, so a line the estimate missed never hides copy.
+  double? _copyActual;
+
+  void _measure() {
+    final height = _copyKey.currentContext?.size?.height;
+    if (height != null && height != _copyActual) {
+      setState(() => _copyActual = height);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final page = widget.page;
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
@@ -197,10 +216,14 @@ class _PageBody extends StatelessWidget {
     final titleStyle = typography.title.copyWith(color: colors.textPrimary);
     final bodyStyle = typography.body.copyWith(color: colors.textSecondary);
 
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _measure();
+    });
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        // The copy is measured at the real width and text scale, so the
-        // picture gives up exactly the room the copy needs.
+        // The copy is estimated at the real width and text scale on the
+        // first frame, then read back from its laid-out box.
         final textWidth = constraints.maxWidth - 2 * AppSpaceTokens.s20;
         double textHeight(String text, TextStyle style) {
           final painter = TextPainter(
@@ -213,17 +236,20 @@ class _PageBody extends StatelessWidget {
           return height;
         }
 
-        final natural =
+        final content =
+            _copyActual ??
             textHeight(copy.eyebrow, eyebrowStyle) +
-            textHeight(copy.title, titleStyle) +
-            textHeight(copy.body, bodyStyle) +
-            2 * AppSpaceTokens.s6 +
-            _copyPadding;
-        final copyHeight = natural.ceilToDouble() < _minCopy
-            ? _minCopy
-            : natural.ceilToDouble();
+                textHeight(copy.title, titleStyle) +
+                textHeight(copy.body, bodyStyle) +
+                2 * AppSpaceTokens.s6;
+        final natural = content.ceilToDouble() + _PageBody._copyPadding;
+        final copyHeight = natural < _PageBody._minCopy
+            ? _PageBody._minCopy
+            : natural;
         final room = constraints.maxHeight - copyHeight;
-        final mediaHeight = room < _minMedia ? _minMedia : room;
+        final mediaHeight = room < _PageBody._minMedia
+            ? _PageBody._minMedia
+            : room;
 
         return SingleChildScrollView(
           child: ConstrainedBox(
@@ -253,7 +279,7 @@ class _PageBody extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  height: copyHeight,
+                  constraints: const BoxConstraints(minHeight: _PageBody._minCopy),
                   padding: const EdgeInsets.fromLTRB(
                     AppSpaceTokens.s20,
                     AppSpaceTokens.s20,
@@ -261,6 +287,8 @@ class _PageBody extends StatelessWidget {
                     AppSpaceTokens.s8,
                   ),
                   child: Column(
+                    key: _copyKey,
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: AppSpaceTokens.s6,
                     children: <Widget>[

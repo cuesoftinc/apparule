@@ -59,7 +59,7 @@ void main() {
   }
 
   Future<void> addPhotosAndCaption(WidgetTester tester) async {
-    await tester.tap(find.text('Add photos'));
+    await tester.tap(find.text('Add Photos'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), caption);
     await tester.pump();
@@ -69,18 +69,15 @@ void main() {
       'contract (canvas 551:2866)', (tester) async {
     await bootToComposer(tester);
 
-    expect(find.text('New post'), findsOneWidget);
+    expect(find.text('New Post'), findsOneWidget);
     expect(find.text('Photos (0/10)'), findsOneWidget);
-    expect(find.text('Add photos'), findsOneWidget);
+    expect(find.text('Add Photos'), findsOneWidget);
     expect(
       find.text('Up to 10 photos — JPEG, PNG or WebP, 10 MB max.'),
       findsOneWidget,
     );
     expect(find.text('Caption'), findsOneWidget);
-    expect(
-      find.text('Attach measurement snapshot'),
-      findsOneWidget,
-    );
+    expect(find.text('Attach Measurement Snapshot'), findsOneWidget);
     // The differentiator toggle is ON by default.
     expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).value, isTrue);
     expect(buttonEnabled(tester, 'Post'), isFalse);
@@ -90,7 +87,7 @@ void main() {
       'both together arm it', (tester) async {
     await bootToComposer(tester);
 
-    await tester.tap(find.text('Add photos'));
+    await tester.tap(find.text('Add Photos'));
     await tester.pumpAndSettle();
 
     // The fake picker serves the canvas ready-frame's 3 samples.
@@ -111,7 +108,7 @@ void main() {
     tester,
   ) async {
     await bootToComposer(tester);
-    await tester.tap(find.text('Add photos'));
+    await tester.tap(find.text('Add Photos'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.bySemanticsLabel('Remove photo 1'));
@@ -140,19 +137,13 @@ void main() {
     await tester.pump();
     expect(find.text('Photos (3/10)'), findsOneWidget);
     // …and the snapshot switch renders disabled.
-    expect(
-      tester.widget<AppSwitch>(find.byType(AppSwitch)).onChanged,
-      isNull,
-    );
+    expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).onChanged, isNull);
 
     await tester.pumpAndSettle();
 
     // Success → the author lands on the feed the post now leads.
     expect(find.byType(HomeFeedScreen), findsOneWidget);
-    expect(
-      find.textContaining('Agbada set', findRichText: true),
-      findsWidgets,
-    );
+    expect(find.textContaining('Agbada set', findRichText: true), findsWidgets);
   });
 
   testWidgets('a failed publish toasts and KEEPS the draft — media, '
@@ -282,7 +273,7 @@ void main() {
     await tester.tap(find.text('Ask for Review'));
     await tester.pumpAndSettle();
 
-    expect(find.text("Couldn't send it. Try again."), findsOneWidget);
+    expect(find.text('Couldn’t send it. Try again.'), findsOneWidget);
     expect(find.text('Something went wrong — try again.'), findsNothing);
     expect(postRepository.reviewRequests, isEmpty);
     expect(find.text('Ask for Review'), findsOneWidget);
@@ -295,7 +286,7 @@ void main() {
       find.text('Sent for review. Remove this photo to carry on.'),
       findsOneWidget,
     );
-    expect(find.text("Couldn't send it. Try again."), findsNothing);
+    expect(find.text('Couldn’t send it. Try again.'), findsNothing);
   });
 
   testWidgets('pick rejections voice the FIRST violation and keep the '
@@ -323,13 +314,13 @@ void main() {
     await bootToComposer(tester, mediaPicker: mediaPicker);
 
     // Oversize + valid: the valid one lands, the size copy toasts.
-    await tester.tap(find.text('Add photos'));
+    await tester.tap(find.text('Add Photos'));
     await tester.pumpAndSettle();
     expect(find.text('Images must be 10 MB or smaller'), findsOneWidget);
     expect(find.text('Photos (1/10)'), findsOneWidget);
 
     // Wrong type: rejected with the web copy, count holds.
-    await tester.tap(find.bySemanticsLabel('Add photos'));
+    await tester.tap(find.bySemanticsLabel('Add Photos'));
     await tester.pumpAndSettle();
     expect(find.text('Images must be JPEG, PNG, or WebP'), findsOneWidget);
     expect(find.text('Photos (1/10)'), findsOneWidget);
@@ -349,12 +340,12 @@ void main() {
       ]);
     await bootToComposer(tester, mediaPicker: mediaPicker);
 
-    await tester.tap(find.text('Add photos'));
+    await tester.tap(find.text('Add Photos'));
     await tester.pumpAndSettle();
 
     expect(find.text('Posts carry at most 10 images'), findsOneWidget);
     expect(find.text('Photos (10/10)'), findsOneWidget);
-    expect(find.bySemanticsLabel('Add photos'), findsNothing);
+    expect(find.bySemanticsLabel('Add Photos'), findsNothing);
   });
 
   testWidgets('the snapshot toggle ON stamps the vault-latest session '
@@ -417,7 +408,7 @@ void main() {
   testWidgets('tapping the snapshot card flips the switch', (tester) async {
     await bootToComposer(tester);
 
-    await tester.tap(find.text('Attach measurement snapshot'));
+    await tester.tap(find.text('Attach Measurement Snapshot'));
     await tester.pump();
     expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).value, isFalse);
 
@@ -477,7 +468,7 @@ void main() {
           );
           await tester.pump(const Duration(milliseconds: 300));
 
-          expect(find.text('New post'), findsOneWidget);
+          expect(find.text('New Post'), findsOneWidget);
           if (name == 'uploading') {
             expect(find.text('Uploading…'), findsNWidgets(2));
           } else {

@@ -100,7 +100,7 @@ void main() {
         expect(find.byIcon(backGlyph(platform)), findsOneWidget);
         expect(find.text('Body Capture'), findsOneWidget);
         expect(find.text('Help'), findsOneWidget);
-        expect(find.text('Step 1 of 2 · Front Photo'), findsOneWidget);
+        expect(find.text('Pose 1 of 2 · Front Photo'), findsOneWidget);
         expect(find.text('Timer 5s'), findsOneWidget);
         expect(find.bySemanticsLabel('Take Photo'), findsOneWidget);
         expect(find.text('Your Height'), findsOneWidget);

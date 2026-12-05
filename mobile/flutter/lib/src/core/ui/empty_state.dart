@@ -13,7 +13,7 @@ enum EmptyStateKind {
   feed(
     LucideIcons.house,
     'Follow designers to fill your feed',
-    'Explore outfits',
+    'Explore Outfits',
     ButtonKind.gradientPrimary,
   ),
   vault(
@@ -31,18 +31,18 @@ enum EmptyStateKind {
   explore(
     LucideIcons.search,
     'Nothing matches that search',
-    'Clear search',
+    'Clear Search',
     ButtonKind.quiet,
   ),
   notifications(
     LucideIcons.bell,
-    "You're all caught up",
+    'You’re all caught up',
     'Back to Feed',
     ButtonKind.quiet,
   ),
   notFound(
     LucideIcons.searchX,
-    "This doesn't exist (or isn't visible).",
+    'This doesn’t exist (or isn’t visible).',
     'Back',
     ButtonKind.quiet,
   ),

@@ -21,6 +21,9 @@ class AppSegmentedControl<T> extends StatelessWidget {
 
   /// Each segment's value mapped to its visible label, in order.
   final List<(T, String)> segments;
+
+  /// The selected segment's value; it must be one of [segments], so a
+  /// control never draws with nothing selected.
   final T selected;
 
   /// Called with the tapped segment's value; `null` disables the control.
@@ -29,6 +32,10 @@ class AppSegmentedControl<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    assert(
+      segments.any((segment) => segment.$1 == selected),
+      'selected must name one of the segments',
+    );
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;

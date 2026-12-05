@@ -1,3 +1,4 @@
+import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +32,7 @@ Future<void> pumpFitScreen(
       : AppTheme.light();
   await tester.pumpWidget(
     ProviderScope(
+      retry: appProviderRetry,
       overrides: overrides,
       child: MaterialApp(
         debugShowCheckedModeBanner: false,

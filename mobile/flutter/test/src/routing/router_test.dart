@@ -153,11 +153,11 @@ void main() {
     expect(find.byType(ExploreScreen), findsOneWidget);
 
     // ➕ is an entry gesture, not a branch switch (M-11): it opens the
-    // create chooser sheet; "Take measurements" pushes the full-screen
+    // create chooser sheet; "Take Measurements" pushes the full-screen
     // capture flow over the shell.
     await tester.tap(tab('Try On'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Take measurements'));
+    await tester.tap(find.text('Take Measurements'));
     // Bounded pumps: the viewfinder silhouette pulses (MI-12), so
     // pumpAndSettle would never settle on the capture screen.
     await tester.pump();
@@ -192,7 +192,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Take measurements'));
+      await tester.tap(find.text('Take Measurements'));
       await tester.pumpAndSettle();
 
       expect(find.byType(CaptureGuideScreen), findsOneWidget);

@@ -57,7 +57,7 @@ void main() {
       find.widgetWithText(TextField, 'Kiki Adeyemi'),
       'Kiki A.',
     );
-    await tester.tap(find.text('Save changes'));
+    await tester.tap(find.text('Save Changes'));
     await tester.pumpAndSettle();
 
     final me = await repository.me();
@@ -80,7 +80,7 @@ void main() {
       find.widgetWithText(TextField, 'aso-ebi sets & bridal'),
       'bridal & occasion wear',
     );
-    await tester.tap(find.text('Save changes'));
+    await tester.tap(find.text('Save Changes'));
     await tester.pumpAndSettle();
 
     final me = await repository.me();
@@ -119,8 +119,8 @@ void main() {
           tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
           colors.bgGround,
         );
-        expect(find.text('Display name'), findsOneWidget);
-        expect(find.text('Save changes'), findsOneWidget);
+        expect(find.text('Display Name'), findsOneWidget);
+        expect(find.text('Save Changes'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

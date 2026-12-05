@@ -52,8 +52,15 @@ class AppHeader extends StatelessWidget {
   final Widget? trailing;
   final AppPlatform? platform;
 
+  /// The header never grows past 1.5x text, so a pinned header leaves room
+  /// for the page under it at the largest text sizes.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.5,
+    child: Builder(builder: _content),
+  );
+
+  Widget _content(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
@@ -144,7 +151,7 @@ class AppHeader extends StatelessWidget {
             const SizedBox(height: AppSpaceTokens.s4),
             Text(
               heading!,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: typography.title.copyWith(color: colors.textPrimary),
             ),

@@ -179,7 +179,7 @@ void main() {
     await tester.pump();
 
     expect(
-      find.text("You're offline — check your connection and try again."),
+      find.text('You’re offline — check your connection and try again.'),
       findsOneWidget,
     );
     expect(

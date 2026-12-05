@@ -6,19 +6,14 @@ import '../../../helpers/pump_app.dart';
 
 void main() {
   group('EmptyState', () {
-    testWidgets('renders the canonical line and CTA per kind', (
-      tester,
-    ) async {
+    testWidgets('renders the canonical line and CTA per kind', (tester) async {
       await tester.pumpApp(
         const SingleChildScrollView(
           child: EmptyState(kind: EmptyStateKind.feed),
         ),
       );
-      expect(
-        find.text('Follow designers to fill your feed'),
-        findsOneWidget,
-      );
-      expect(find.text('Explore outfits'), findsOneWidget);
+      expect(find.text('Follow designers to fill your feed'), findsOneWidget);
+      expect(find.text('Explore Outfits'), findsOneWidget);
 
       await tester.pumpApp(
         const SingleChildScrollView(

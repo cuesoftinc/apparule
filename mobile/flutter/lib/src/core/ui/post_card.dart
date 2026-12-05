@@ -308,7 +308,7 @@ class _PostCardState extends State<PostCard> {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Button(
-                        label: 'Request this outfit',
+                        label: 'Request This Outfit',
                         kind: ButtonKind.quiet,
                         onPressed: widget.onRequest,
                         expand: true,

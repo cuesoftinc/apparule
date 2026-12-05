@@ -46,14 +46,8 @@ void main() {
     );
     expect(const PrivacySettingsRoute().location, '/settings/privacy');
     expect(const AccountDataRoute().location, '/settings/account');
-    expect(
-      const DesignerOnboardingRoute().location,
-      '/designer/onboarding',
-    );
-    expect(
-      const PayoutAccountRoute().location,
-      '/designer/onboarding/payout',
-    );
+    expect(const DesignerOnboardingRoute().location, '/designer/onboarding');
+    expect(const PayoutAccountRoute().location, '/designer/onboarding/payout');
     expect(const EarningsRoute().location, '/earnings');
   });
 
@@ -71,9 +65,7 @@ void main() {
     expect(find.byType(EditProfileScreen), findsOneWidget);
     expect(find.byType(PublicProfileScreen), findsNothing);
 
-    router.go(
-      const PublicProfileRoute(username: 'amara.designs').location,
-    );
+    router.go(const PublicProfileRoute(username: 'amara.designs').location);
     await tester.pumpAndSettle();
     expect(find.byType(PublicProfileScreen), findsOneWidget);
 
@@ -126,10 +118,7 @@ void main() {
       find.text('Post outfits. Get commissioned. Get paid.'),
       findsOneWidget,
     );
-    expect(
-      find.widgetWithText(TextField, 'kiki.adeyemi'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(TextField, 'kiki.adeyemi'), findsOneWidget);
     expect(
       find.text('Your page: apparule.cuesoft.io/kiki.adeyemi'),
       findsOneWidget,
@@ -152,18 +141,12 @@ void main() {
     await tester.enterText(find.byType(TextField), '0123454521');
     await tester.pumpAndSettle();
     expect(find.text('KIKI ADEYEMI'), findsOneWidget);
-    expect(
-      find.text('Account name matches your profile'),
-      findsOneWidget,
-    );
+    expect(find.text('Account name matches your profile'), findsOneWidget);
 
     await tester.tap(find.text('Save Payout Account'));
     await tester.pumpAndSettle();
     expect(find.text('Payout account saved'), findsOneWidget);
-    expect(
-      (await earnings.status()).payoutAccount?.accountLast4,
-      '4521',
-    );
+    expect((await earnings.status()).payoutAccount?.accountLast4, '4521');
   });
 
   testWidgets('the C13 failed state offers retry + the support link', (
@@ -202,7 +185,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '0012345678');
     await tester.pumpAndSettle();
 
-    expect(find.text("We couldn't verify that account"), findsOneWidget);
+    expect(find.text('We couldn’t verify that account'), findsOneWidget);
     expect(
       find.text('Check the bank and account number, then try again.'),
       findsOneWidget,

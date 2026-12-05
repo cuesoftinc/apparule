@@ -42,6 +42,48 @@ class AppMeasurementRow extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
+    // Enlarged text stacks the figures under the label and scales them down
+    // to the row, so no figure is squeezed out.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+
+    // The badge drops under the label when the two do not fit side by side.
+    final labelGroup = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpaceTokens.s8,
+      runSpacing: AppSpaceTokens.s4,
+      children: <Widget>[
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: typography.body.copyWith(color: colors.textPrimary),
+        ),
+        if (verify) AppBadge(label: verifyLabel!, kind: AppBadgeKind.tight),
+      ],
+    );
+    final figures = <Widget>[
+      Text(
+        inches,
+        style: typography.measureFigure.copyWith(color: colors.textPrimary),
+      ),
+      const SizedBox(width: AppSpaceTokens.s12),
+      SizedBox(
+        width: stacked ? null : 56,
+        child: Text(
+          centimetres,
+          textAlign: TextAlign.right,
+          style: typography.caption.copyWith(color: colors.textSecondary),
+        ),
+      ),
+    ];
+    final edit = onEdit == null
+        ? null
+        : AppIconButton(
+            icon: AppIcons.edit,
+            size: AppIconButtonSize.s,
+            onPressed: onEdit,
+            semanticLabel: editLabel!,
+          );
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -49,55 +91,45 @@ class AppMeasurementRow extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Row(
+        child: stacked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpaceTokens.s4,
                 children: <Widget>[
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: typography.body.copyWith(
-                        color: colors.textPrimary,
+                  labelGroup,
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: figures,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                      if (edit != null) ...<Widget>[
+                        const SizedBox(width: AppSpaceTokens.s12),
+                        edit,
+                      ],
+                    ],
                   ),
-                  if (verify) ...<Widget>[
-                    const SizedBox(width: AppSpaceTokens.s8),
-                    AppBadge(label: verifyLabel!, kind: AppBadgeKind.tight),
+                ],
+              )
+            : Row(
+                children: <Widget>[
+                  Expanded(child: labelGroup),
+                  const SizedBox(width: AppSpaceTokens.s12),
+                  ...figures,
+                  if (edit != null) ...<Widget>[
+                    const SizedBox(width: AppSpaceTokens.s12),
+                    edit,
                   ],
                 ],
               ),
-            ),
-            const SizedBox(width: AppSpaceTokens.s12),
-            Text(
-              inches,
-              style: typography.measureFigure.copyWith(
-                color: colors.textPrimary,
-              ),
-            ),
-            const SizedBox(width: AppSpaceTokens.s12),
-            SizedBox(
-              width: 56,
-              child: Text(
-                centimetres,
-                textAlign: TextAlign.right,
-                style: typography.caption.copyWith(color: colors.textSecondary),
-              ),
-            ),
-            if (onEdit != null) ...<Widget>[
-              const SizedBox(width: AppSpaceTokens.s12),
-              AppIconButton(
-                icon: AppIcons.edit,
-                size: AppIconButtonSize.s,
-                onPressed: onEdit,
-                semanticLabel: editLabel!,
-              ),
-            ],
-          ],
-        ),
       ),
     );
   }

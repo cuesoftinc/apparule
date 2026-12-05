@@ -169,7 +169,7 @@ void main() {
     await tester.pump(const Duration(minutes: 2));
     await tester.pumpAndSettle();
 
-    expect(find.text("We couldn't load this. Try again."), findsOneWidget);
+    expect(find.text('We couldn’t load this. Try again.'), findsOneWidget);
     expect(find.byType(AppBone), findsNothing);
     final calls = orders.calls;
 

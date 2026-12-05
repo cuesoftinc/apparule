@@ -94,7 +94,7 @@ class CaptureResults extends StatelessWidget {
           children: <Widget>[
             Expanded(
               child: Button(
-                label: 'Save to vault',
+                label: 'Save to Vault',
                 loading: saving,
                 onPressed: onSave,
                 expand: true,

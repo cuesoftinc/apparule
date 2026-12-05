@@ -202,7 +202,7 @@ void main() {
       );
       await tester.pumpAndSettle();
     }
-    expect(find.text("You're all caught up"), findsOneWidget);
+    expect(find.text('You’re all caught up'), findsOneWidget);
   });
 
   testWidgets('a long press opens the post options sheet, and the report CTA '
@@ -212,10 +212,10 @@ void main() {
 
     await tester.longPressAt(const Offset(100, 300));
     await tester.pumpAndSettle();
-    expect(find.text('Post options'), findsOneWidget);
-    expect(find.text('Copy link'), findsOneWidget);
+    expect(find.text('Post Options'), findsOneWidget);
+    expect(find.text('Copy Link'), findsOneWidget);
 
-    await tester.tap(find.text('Report post'));
+    await tester.tap(find.text('Report Post'));
     await tester.pumpAndSettle();
 
     final reportCta = find.widgetWithText(Button, 'Report');
@@ -238,10 +238,7 @@ void main() {
     expect(find.byType(AppVideoPlate), findsOneWidget);
 
     // Pull past the 72px threshold and release.
-    await tester.drag(
-      find.byType(AppVideoPlate).first,
-      const Offset(0, 160),
-    );
+    await tester.drag(find.byType(AppVideoPlate).first, const Offset(0, 160));
     await tester.pump();
 
     expect(find.byType(AppVideoPlate), findsOneWidget);
@@ -268,9 +265,7 @@ void main() {
   ) async {
     await bootToFeed(tester);
 
-    await tester.tap(
-      find.bySemanticsLabel('View amara.designs profile').first,
-    );
+    await tester.tap(find.bySemanticsLabel('View amara.designs profile').first);
     await tester.pumpAndSettle();
 
     final profile = tester.widget<PublicProfileScreen>(

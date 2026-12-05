@@ -100,13 +100,25 @@ class MeasurementsView extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              Text(
-                l10n.resultsColumnMeasurement,
-                style: typography.caption.copyWith(color: colors.textSecondary),
+              Flexible(
+                child: Text(
+                  l10n.resultsColumnMeasurement,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: typography.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
               ),
-              Text(
-                l10n.resultsColumnUnits,
-                style: typography.caption.copyWith(color: colors.textSecondary),
+              Flexible(
+                child: Text(
+                  l10n.resultsColumnUnits,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: typography.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
               ),
             ],
           ),

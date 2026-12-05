@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/earnings_summary.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/info_row.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/transaction_row.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -83,7 +84,10 @@ class EarningsScreen extends ConsumerWidget {
         // empty state, never an error surface.
         AsyncData() => Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpaceTokens.s20),
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.all(AppSpaceTokens.s20),
+            ),
             child: EmptyState(
               kind: EmptyStateKind.orders,
               line: l10n.earningsBecomeDesignerLine,
@@ -112,7 +116,10 @@ class _EarningsSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      ),
       children: const <Widget>[
         Row(
           spacing: AppSpaceTokens.s12,
@@ -154,7 +161,10 @@ class _EarningsBody extends ConsumerWidget {
     ]);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      ),
       children: <Widget>[
         if (account?.kycState == KycState.lapsed) ...<Widget>[
           AppBanner(

@@ -62,7 +62,7 @@ void main() {
     expect(find.byType(Image), findsNWidgets(3));
     // kiki follows amara → quiet Following + the request CTA.
     expect(find.text('Following'), findsOneWidget);
-    expect(find.text('Request an outfit'), findsOneWidget);
+    expect(find.text('Request an Outfit'), findsOneWidget);
   });
 
   testWidgets('MI-7: Follow morphs to Following through the graph', (
@@ -149,9 +149,9 @@ void main() {
     await pump(tester, 'nobody.here');
 
     expect(find.byType(NotFoundState), findsOneWidget);
-    expect(find.text('Profile not found'), findsOneWidget);
+    expect(find.text('Profile Not Found'), findsOneWidget);
     expect(
-      find.text("@nobody.here doesn't exist (or isn't visible)."),
+      find.text('@nobody.here doesn’t exist (or isn’t visible).'),
       findsOneWidget,
     );
     expect(find.text('Back'), findsWidgets);

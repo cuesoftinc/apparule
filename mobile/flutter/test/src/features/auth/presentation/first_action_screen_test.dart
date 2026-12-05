@@ -11,7 +11,7 @@ import '../../../../helpers/notched.dart';
 
 /// C1b — the post-signup interstitial (canvas 266:2; pages.md C1b): the
 /// personalised welcome, the two choice cards (→ C6 capture entry / →
-/// C3 explore) and "Skip for now"; every exit flips the persisted flag
+/// C3 explore) and "Skip for Now"; every exit flips the persisted flag
 /// so later sign-ins skip the screen.
 void main() {
   Future<void> bootToFirstAction(
@@ -39,18 +39,18 @@ void main() {
       find.text('Two ways to start — you can always do the other later.'),
       findsOneWidget,
     );
-    expect(find.text('Take your first measurement'), findsOneWidget);
+    expect(find.text('Take Your First Measurement'), findsOneWidget);
     expect(find.text('Two photos — about a minute'), findsOneWidget);
-    expect(find.text('Explore outfits'), findsOneWidget);
+    expect(find.text('Explore Outfits'), findsOneWidget);
     expect(find.text('Browse Lagos designers first'), findsOneWidget);
-    expect(find.text('Skip for now'), findsOneWidget);
+    expect(find.text('Skip for Now'), findsOneWidget);
   });
 
   testWidgets('the measurement card enters the C6 capture flow (guide on '
       'first run)', (tester) async {
     await bootToFirstAction(tester);
 
-    await tester.tap(find.text('Take your first measurement'));
+    await tester.tap(find.text('Take Your First Measurement'));
     await tester.pumpAndSettle();
 
     expect(find.byType(CaptureGuideScreen), findsOneWidget);
@@ -59,7 +59,7 @@ void main() {
   testWidgets('the explore card lands on C3', (tester) async {
     await bootToFirstAction(tester);
 
-    await tester.tap(find.text('Explore outfits'));
+    await tester.tap(find.text('Explore Outfits'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ExploreScreen), findsOneWidget);
@@ -69,7 +69,7 @@ void main() {
       'visit skips C1b', (tester) async {
     await bootToFirstAction(tester);
 
-    await tester.tap(find.text('Skip for now'));
+    await tester.tap(find.text('Skip for Now'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeFeedScreen), findsOneWidget);
 

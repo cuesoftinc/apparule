@@ -62,7 +62,9 @@ void main() {
         );
         expect(find.text('I am 13 to 17'), findsOneWidget);
         expect(
-          find.text('A parent or guardian must agree before you can use Apparule.'),
+          find.text(
+            'A parent or guardian must agree before you can use Apparule.',
+          ),
           findsOneWidget,
         );
         expect(find.text('Continue'), findsOneWidget);
@@ -87,10 +89,7 @@ void main() {
           find.text('We will email them a link to approve you.'),
           findsOneWidget,
         );
-        expect(
-          find.text('I have asked my parent or guardian'),
-          findsOneWidget,
-        );
+        expect(find.text('I have asked my parent or guardian'), findsOneWidget);
         expect(find.text('Send Consent Request'), findsOneWidget);
         expect(_enabled(tester), isFalse);
         expect(tester.takeException(), isNull);

@@ -60,10 +60,10 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Notifications'), findsOneWidget);
-    expect(find.text('Privacy & consent'), findsOneWidget);
-    expect(find.text('Account & data'), findsOneWidget);
-    expect(find.text('Terms'), findsOneWidget);
-    expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(find.text('Privacy and Consent'), findsOneWidget);
+    expect(find.text('Account and Data'), findsOneWidget);
+    expect(find.text('Terms of service'), findsOneWidget);
+    expect(find.text('Privacy policy'), findsOneWidget);
   });
 
   testWidgets('the tri-state theme control persists via '
@@ -135,7 +135,7 @@ void main() {
           colors.bgGround,
         );
         expect(find.byType(AppSegmentedControl<ThemeMode>), findsOneWidget);
-        expect(find.text('Account & data'), findsOneWidget);
+        expect(find.text('Account and Data'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
@@ -152,6 +152,39 @@ void main() {
     expect((await profile.me())!.measurementTemplate, MeasurementTemplate.men);
   });
 
+  for (final (template, selected)
+      in <(MeasurementTemplate?, MeasurementTemplate)>[
+        (null, MeasurementTemplate.women),
+        (MeasurementTemplate.women, MeasurementTemplate.women),
+        (MeasurementTemplate.men, MeasurementTemplate.men),
+      ]) {
+    testWidgets('the measurement set of a ${template?.name} account reads '
+        '${selected.name}', (tester) async {
+      await pump(tester, profile: _TemplateProfile(template));
+      final control = tester.widget<AppSegmentedControl<MeasurementTemplate>>(
+        find.byType(AppSegmentedControl<MeasurementTemplate>),
+      );
+      expect(control.selected, selected);
+    });
+  }
+
+  for (final (method, line) in <(SignInMethod?, String)>[
+    (SignInMethod.google, 'kiki.adeyemi@example.com (Google)'),
+    (SignInMethod.apple, 'kiki.adeyemi@example.com (Apple)'),
+    (SignInMethod.emailCode, 'kiki.adeyemi@example.com (email code)'),
+    (null, 'kiki.adeyemi@example.com'),
+  ]) {
+    testWidgets('the account line names the ${method?.name} sign-in', (
+      tester,
+    ) async {
+      await pump(tester, profile: _TemplateProfile(null, signIn: method));
+      expect(find.textContaining(line), findsOneWidget);
+      if (method != SignInMethod.google) {
+        expect(find.textContaining('(Google)'), findsNothing);
+      }
+    });
+  }
+
   testWidgets('keeps content clear of notch and status-bar top insets', (
     tester,
   ) async {
@@ -159,4 +192,18 @@ void main() {
     await pump(tester);
     await expectContentClearOfTopInsets(tester);
   });
+}
+
+/// The seeded profile with its template and sign-in method replaced.
+class _TemplateProfile extends ProfileRepositoryFake {
+  _TemplateProfile(this.template, {this.signIn = SignInMethod.google});
+
+  final MeasurementTemplate? template;
+  final SignInMethod? signIn;
+
+  @override
+  Future<Profile?> me() async => (await super.me())?.copyWith(
+    measurementTemplate: template,
+    signInMethod: signIn,
+  );
 }

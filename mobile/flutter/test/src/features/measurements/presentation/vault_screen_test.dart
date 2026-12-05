@@ -88,7 +88,7 @@ void main() {
     expect(find.text('Verify', skipOffstage: false), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('Download my data'),
+      find.text('Download My Data'),
       400,
       scrollable: find.byType(Scrollable).first,
     );
@@ -99,8 +99,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Download my data'), findsOneWidget);
-    expect(find.text('Delete all measurements'), findsOneWidget);
+    expect(find.text('Download My Data'), findsOneWidget);
+    expect(find.text('Delete All Measurements'), findsOneWidget);
   });
 
   testWidgets('Retake opens the capture-options sheet; the camera card '
@@ -110,7 +110,7 @@ void main() {
     await tester.tap(find.text('Retake'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Retake your measurements'), findsOneWidget);
+    expect(find.text('Retake Your Measurements'), findsOneWidget);
     expect(find.byType(CaptureOptionCard), findsNWidgets(2));
 
     await tester.tap(find.text('Use your camera'));
@@ -140,15 +140,15 @@ void main() {
     await tester.pumpAndSettle();
 
     // All three seeded sessions carry a shoulder value.
-    expect(find.text('Shoulder history'), findsOneWidget);
-    expect(find.bySemanticsLabel('Delete session'), findsNWidgets(3));
+    expect(find.text('Shoulder History'), findsOneWidget);
+    expect(find.bySemanticsLabel('Delete Session'), findsNWidgets(3));
 
     // Delete the newest (42.5 cm / 16.7 in) session → the card
     // re-derives to the manual session's 42.2 cm (16.6 in) and the
     // header ages to the 58-day manual.
-    await tester.tap(find.bySemanticsLabel('Delete session').first);
+    await tester.tap(find.bySemanticsLabel('Delete Session').first);
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Delete session'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('Delete Session'), findsNWidgets(2));
     expect(find.text('Session deleted'), findsOneWidget);
 
     // Dismiss the sheet via its barrier.
@@ -173,12 +173,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Session History'), findsOneWidget);
-    expect(find.bySemanticsLabel('Export session'), findsNWidgets(3));
-    expect(find.bySemanticsLabel('Delete session'), findsNWidgets(3));
+    expect(find.bySemanticsLabel('Export Session'), findsNWidgets(3));
+    expect(find.bySemanticsLabel('Delete Session'), findsNWidgets(3));
 
-    await tester.tap(find.bySemanticsLabel('Delete session').first);
+    await tester.tap(find.bySemanticsLabel('Delete Session').first);
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Delete session'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('Delete Session'), findsNWidgets(2));
     expect(find.text('Session deleted'), findsOneWidget);
   });
 
@@ -209,11 +209,11 @@ void main() {
     await tester.pumpAndSettle();
 
     repository.failNext = Exception('server 500');
-    await tester.tap(find.bySemanticsLabel('Delete session').first);
+    await tester.tap(find.bySemanticsLabel('Delete Session').first);
     await tester.pumpAndSettle();
 
     // The row stays and the failure toasts.
-    expect(find.bySemanticsLabel('Delete session'), findsNWidgets(3));
+    expect(find.bySemanticsLabel('Delete Session'), findsNWidgets(3));
     expect(find.text('Something went wrong — try again.'), findsOneWidget);
   });
 
@@ -223,14 +223,14 @@ void main() {
     await tester.tap(find.text('Shoulder'));
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('Export session'), findsNWidgets(3));
+    expect(find.bySemanticsLabel('Export Session'), findsNWidgets(3));
 
     // Tap export on the first session -> opens export sheet
-    await tester.tap(find.bySemanticsLabel('Export session').first);
+    await tester.tap(find.bySemanticsLabel('Export Session').first);
     await tester.pumpAndSettle();
 
     // Export sheet offers PDF and CSV
-    expect(find.text('Export session'), findsWidgets);
+    expect(find.text('Export Session'), findsWidgets);
     expect(find.text('PDF'), findsOneWidget);
     expect(find.text('CSV'), findsOneWidget);
 
@@ -250,7 +250,7 @@ void main() {
     expect(pdfContent, contains(r'Shoulder: 16.7 in \(42.5 cm\)'));
 
     // The history sheet is still open — tap export again to test CSV
-    await tester.tap(find.bySemanticsLabel('Export session').first);
+    await tester.tap(find.bySemanticsLabel('Export Session').first);
     await tester.pumpAndSettle();
 
     expect(find.text('CSV'), findsOneWidget);
@@ -263,10 +263,7 @@ void main() {
     final csvFile = fakeShare.lastParams!.files!.first;
     expect(csvFile.mimeType, 'text/csv');
     final csvContent = await csvFile.readAsString();
-    expect(
-      csvContent,
-      startsWith('Measurement,Inches,Centimetres'),
-    );
+    expect(csvContent, startsWith('Measurement,Inches,Centimetres'));
     expect(csvContent, contains('Shoulder,16.7 in,42.5 cm'));
   });
 
@@ -277,7 +274,7 @@ void main() {
     await tester.tap(find.text('Share'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Share measurements'), findsOneWidget);
+    expect(find.text('Share Measurements'), findsOneWidget);
     expect(find.text('Text message (WhatsApp, SMS)'), findsOneWidget);
     expect(find.text('PDF'), findsOneWidget);
     expect(find.text('CSV'), findsOneWidget);
@@ -330,10 +327,7 @@ void main() {
     await bootToVault(tester, measurementRepository: repository);
     repository.healed = true;
 
-    expect(
-      find.text("The vault couldn't load — try again"),
-      findsOneWidget,
-    );
+    expect(find.text('The vault couldn’t load — try again'), findsOneWidget);
     expect(find.textContaining('Exception'), findsNothing);
 
     await tester.tap(find.text('Retry'));
