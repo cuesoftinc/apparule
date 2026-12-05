@@ -34,30 +34,36 @@ class CreatorTool extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return AppTapArea(
-      onPressed: spec.onPressed,
-      radius: BorderRadius.circular(context.appRadii.full),
-      semanticLabel: spec.label,
-      selected: spec.active ? true : null,
-      builder: (context, state) => SizedBox(
-        width: 48,
-        height: 48,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: SizedBox.square(
-            dimension: 44,
-            child: Center(
-              child: Icon(
-                spec.icon,
-                size: 22,
-                color: spec.active ? colors.accentDefault : colors.textOnMedia,
-                shadows: <Shadow>[
-                  Shadow(
-                    color: colors.overlayShadow,
-                    offset: const Offset(0, 1),
-                    blurRadius: 3,
-                  ),
-                ],
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: AppTapArea(
+        onPressed: spec.onPressed,
+        radius: BorderRadius.circular(context.appRadii.full),
+        semanticLabel: spec.label,
+        selected: spec.active ? true : null,
+        builder: (context, state) => SizedBox(
+          width: 48,
+          height: 48,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox.square(
+              dimension: 44,
+              child: Center(
+                child: Icon(
+                  spec.icon,
+                  size: 22,
+                  color: spec.active
+                      ? colors.accentDefault
+                      : colors.textOnMedia,
+                  shadows: <Shadow>[
+                    Shadow(
+                      color: colors.overlayShadow,
+                      offset: const Offset(0, 1),
+                      blurRadius: 3,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -312,39 +318,45 @@ class CameraChrome extends StatelessWidget {
                     shutter,
                     Positioned(
                       left: 22,
-                      child: AppTapArea(
-                        onPressed: onGallery,
-                        radius: BorderRadius.circular(context.appRadii.full),
-                        semanticLabel: 'Gallery',
-                        builder: (context, state) => SizedBox.square(
-                          dimension: 48,
-                          child: galleryImage == null
-                              ? Icon(
-                                  AppIcons.image,
-                                  size: 22,
-                                  color: colors.textOnMedia,
-                                )
-                              : ClipOval(
-                                  child: Image(
-                                    image: galleryImage!,
-                                    fit: BoxFit.cover,
+                      child: SizedBox.square(
+                        dimension: 48,
+                        child: AppTapArea(
+                          onPressed: onGallery,
+                          radius: BorderRadius.circular(context.appRadii.full),
+                          semanticLabel: 'Gallery',
+                          builder: (context, state) => SizedBox.square(
+                            dimension: 48,
+                            child: galleryImage == null
+                                ? Icon(
+                                    AppIcons.image,
+                                    size: 22,
+                                    color: colors.textOnMedia,
+                                  )
+                                : ClipOval(
+                                    child: Image(
+                                      image: galleryImage!,
+                                      fit: BoxFit.cover,
+                                    ),
                                   ),
-                                ),
+                          ),
                         ),
                       ),
                     ),
                     Positioned(
                       right: 18,
-                      child: AppTapArea(
-                        onPressed: onFlip,
-                        radius: BorderRadius.circular(context.appRadii.full),
-                        semanticLabel: 'Flip camera',
-                        builder: (context, state) => SizedBox.square(
-                          dimension: 48,
-                          child: Icon(
-                            AppIcons.flip,
-                            size: 22,
-                            color: colors.textOnMedia,
+                      child: SizedBox.square(
+                        dimension: 48,
+                        child: AppTapArea(
+                          onPressed: onFlip,
+                          radius: BorderRadius.circular(context.appRadii.full),
+                          semanticLabel: 'Flip camera',
+                          builder: (context, state) => SizedBox.square(
+                            dimension: 48,
+                            child: Icon(
+                              AppIcons.flip,
+                              size: 22,
+                              color: colors.textOnMedia,
+                            ),
                           ),
                         ),
                       ),
