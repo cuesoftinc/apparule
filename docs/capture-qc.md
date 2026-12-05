@@ -28,7 +28,7 @@ is not backed counts as no pose at all.
 | --- | --- | --- |
 | Decodable | cv2 decode succeeds | `undecodable_image` |
 | Resolution | short edge ≥ 480px | `low_resolution` (new code) |
-| Person found | the detector's one pose has a silhouette of ≥ 0.5% of the frame, both shoulders within 2% of the longer side of it, and the nose ≥ 20% of the frame height above the lowest ankle; otherwise nobody was found (`min_person_area_fraction`, `person_edge_tolerance`, `min_figure_height_fraction`) | `no_body` (at the pose rows) |
+| Person found | the detector's one pose has a silhouette of ≥ 0.5% of the frame, both shoulders within 2% of the longer side of it, and the nose ≥ 20% of the frame height from the farther ankle (pixel distance, any direction; ≥ 40% when the figure is tilted past 15°); otherwise nobody was found (`min_person_area_fraction`, `person_edge_tolerance`, `min_figure_height_fraction`, `min_body_height_fraction`, `max_tilt_degrees`) | `no_body` (at the pose rows) |
 | Brightness | mean luma of the person's pixels in [40, 215] | `poor_lighting` (new code) |
 | Blur | Laplacian variance over the person's bounding box ≥ 60; not judged when no person is found | `blurry` (new code) |
 
@@ -45,7 +45,7 @@ Let `vis(i)` = landmark i visibility. Key sets: HEAD = {nose}, SHOULDERS =
 | Single subject | exactly 1 pose (`num_poses=2` probe run; if 2 detected → fail) | `multiple_bodies` |
 | Full body | min vis over HEAD∪SHOULDERS∪HIPS∪ANKLES ≥ 0.5 | `partial_body` |
 | In-frame margins | all key landmarks within [2%, 98%] of both axes | `partial_body` |
-| Frontality | shoulder-width\_px ÷ hip-width\_px ∈ [0.9, 2.2] AND both shoulders' z within 0.15 of each other AND shoulder span ÷ torso length ≥ 0.4 | `not_frontal` (new code) |
+| Frontality | shoulder-width\_px ÷ hip-width\_px ∈ [0.9, 2.2] AND both shoulders' z within 0.15 of each other AND shoulder span ÷ torso length (shoulder to hip midpoints, pixels) ≥ 0.4 | `not_frontal` (new code) |
 | Upright | angle of nose→ankle-midpoint axis within 15° of vertical | `camera_tilt` (new code) |
 | Arms clearance | wrist landmarks ≥ 5% image-width away from hip landmarks horizontally (arms slightly out, not fused to torso) | `arms_position` (new code) |
 | Scale sanity | body_height_px ≥ 40% of image height | `too_far` (new code) |
@@ -292,16 +292,32 @@ topology; SMPL and SMPL-X are never loaded). The contract's `method` enum lists 
     100%, 60% and 35% of the sides, a quarter turn, a mirror image), 3,060 frames per pairing: with the person-found row 2,708 `no_body`, 352
     `poor_lighting`, 0 `partial_body`, 0 `blurry`; with the row switched off 2,675 `no_body`, 358 `poor_lighting`, 12 `partial_body` and 15
     `blurry` (27 frames, 0.9%, told the wrong thing). The rule can still miss: in the design variants one frame of a cropped Peak_Dark
-    picture (nose 27% of the frame above the ankle, both shoulders on a small silhouette, hips off it) passed the row and fell to `partial_body`.
+    picture (nose 27% of the frame above the ankle, both shoulders on a small silhouette, hips off it) passed the row and fell to `partial_body`, and one frame of The_Lake cropped to 35% (a pose with the nose below the ankles, 1.19 of the frame
+    long) passed it and fell to `blurry`.
   - Real people are not lost to the row. Over the 483 synthetic front and side photos of `v2-heldout`, the arm sets and 300 training
     captures, and the 3 benchmark fixtures with the demo photo, 0 fail it; over `v2-heldout` photos cropped with the legs cut off, the head
     cut off, cut at the knees, at the waist and at the chest (640 crops, 612 detected), 0 fail it and each keeps its own copy
-    (`partial_body` for the cropped ones). A person shrunk onto a plain frame stays a figure while the nose is 20% of the frame height above
-    the lowest ankle (shrunk to 50%: 135 of 135 detected, 0 lost); at 35% (nose to ankle about 22% of the frame, the pose model already
-    misses 24 of 135) 5 of 111 become `no_body` instead of `too_far`, and at 25% the pose model finds 15 of 135 whatever QC does.
+    (`partial_body` for the cropped ones). A person shrunk onto a plain frame (the 128 front and side photos of `v2-heldout`, each shrunk to a share of its sides and centred
+    on a frame of its own corner colour) is measured by the same row: at 50% the pose model finds 128 of 128, all are figures (127
+    `too_far`, 1 passes QC); at 35% (nose to ankle about 22% of the frame) it finds 99 of 128 and 93 are figures (91 `too_far`, 2
+    `not_frontal`), while 6 become `no_body` instead of `too_far` because the silhouette is under 0.5% of the frame (2) or also has a
+    shoulder off it (4), with the nose to ankle length long enough in all 6; at 25% it finds 9 of 128 and all 9 become `no_body`
+    (8 for length, 1 for silhouette and length). The row is therefore not "a figure while it is 20% tall": a small figure also needs its
+    silhouette and shoulders. Turned or tilted figures count by pixel distance, so a photo taken with the camera turned a quarter, upside
+    down or tilted far is a person and is told `camera_tilt`, never `no_body` (the rotated-photo bullet below); the new rule keeps every
+    photo the old one kept (224 uncropped synthetic photos and 508 detected crops: same counts).
     The benchmark is unchanged by the row: `v2-heldout` 63 of 64 answered (subject 048 refused `body_unreadable`), 0.66 and 0.37 cm
     exact, 0.71 and 0.56 typed; `arms_low` 100%, 0.82 and 0.33 cm, 21 of 24 within target; `arms_high` 100%, 0.71 and 0.46 cm, 24 of 24;
     `arms_t` 0 of 16 answered, 16 `arms_out_of_range`; tail 2.7% above 2.0 cm, maximum 7.77 cm.
+  - A person turned in the frame is told `camera_tilt`. Both views of the 64 `v2-heldout` subjects were turned a quarter (90 and 270
+    degrees) or upside down (180), each with the subject's other view upright, through `CapturePipeline._measure` (`python -m anny_fit.probe --sides <v2-heldout> --turn 90`, 180 and 270): 384 photos, all
+    `no_body` before the figure was measured by pixel distance, now 371 `camera_tilt` and 13 `no_body` (3.4%: the selfie segmenter loses a
+    sideways figure, so a shoulder lies off its silhouette; 7 of them a profile turned 270 degrees). Eight subjects turned 45 and 70
+    degrees: 32 of 32 `camera_tilt`; turned 20 degrees: front 8 of 8, profile 3 of 8 (the other 5 pass QC, with the tilt
+    read under 15 degrees, and are refused later as `unfamiliar_view`). The shoulder span
+    over torso length of the frontality and profile rows is measured shoulder to hip in any direction, so a turned profile is judged
+    a profile and not `not_side_profile`. A tilted figure (more than 15 degrees) needs 40% of the frame height, the `too_far` limit,
+    not 20%: the one scenery pose that lies across the frame (The_Beach_Light, 25% long) would otherwise count as a person.
   - What the estimator does not refuse. Anything that passes QC and the per-photo envelope is measured unless the ensemble disagrees.
     The probe measures two cases (first 30 subjects of `v2-heldout`, `--squash` and `--cross-sex`): a front narrowed to a fraction of its
     width and paired with its own side is measured in 30 of 30 at 100%, 20 of 30 at 80% (8 refused `low_confidence`, 1 `body_unreadable`,
@@ -379,7 +395,7 @@ per-method — the field is method-agnostic by design.
 
 ## 5. Config block (single source)
 
-The thresholds version is `qc-2026-12-04` (`qc-2026-10-21` before the person-found row, `qc-2026-10-19` before the side-pose and on-the-person revisions). All constants above live in `api/segmentation/app/config.py :: QCThresholds` (one dataclass; the v2 calibration constants beside it in `Calibration`),
+The thresholds version is `qc-2026-12-05` (`qc-2026-12-04` before a turned or tilted figure counted by pixel distance, `qc-2026-10-21` before the person-found row, `qc-2026-10-19` before the side-pose and on-the-person revisions). All constants above live in `api/segmentation/app/config.py :: QCThresholds` (one dataclass; the v2 calibration constants beside it in `Calibration`),
 logged (as config, not per-image) at service start, echoed into
 `pipeline_meta.qc.thresholds_version` per session so historical sessions
 remain interpretable after tuning.

@@ -74,14 +74,15 @@ class QCThresholds:
     """capture-qc.md §1-§2. Changing any value bumps `version`, which every
     result echoes as `thresholds_version` so old sessions stay interpretable."""
 
-    version: str = "qc-2026-12-04"
+    version: str = "qc-2026-12-05"
     # §1 image pre-checks
     min_short_edge_px: int = 480
     min_luma: float = 40.0
     max_luma: float = 215.0
     min_laplacian_var: float = 60.0
     # §1 person found: a pose is a person only with a silhouette of this share of the frame, both shoulders on it (within this share of the
-    # longer side) and the nose this share of the frame height above the lowest ankle.
+    # longer side) and the nose this share of the frame height from the farther ankle (pixel distance, any direction); a figure tilted past
+    # max_tilt_degrees needs min_body_height_fraction instead.
     min_person_area_fraction: float = 0.005
     person_edge_tolerance: float = 0.02
     min_figure_height_fraction: float = 0.2
