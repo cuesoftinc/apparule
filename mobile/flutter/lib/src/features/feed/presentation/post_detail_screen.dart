@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -10,6 +11,7 @@ import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/core/ui/photo_slot.dart';
@@ -24,6 +26,7 @@ import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_labels.dart';
 import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart';
+import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -73,6 +76,12 @@ class PostDetailScreen extends ConsumerWidget {
       // must survive the rebuild instead of flashing the spinner.
       body: switch (state) {
         AsyncValue(:final value?) => _PostDetailBody(post: value),
+        AsyncError(:final error) when isNotFound(error) => NotFoundState(
+          title: l10n.postNotFoundTitle,
+          line: l10n.postNotFound,
+          backLabel: l10n.screenBackLabel,
+          onBack: () => leaveScreen(context),
+        ),
         AsyncError() => AppLoadFailed(
           message: l10n.screenLoadFailed,
           retryLabel: l10n.screenRetry,

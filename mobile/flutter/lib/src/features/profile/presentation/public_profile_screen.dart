@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -8,12 +9,14 @@ import 'package:apparule/src/core/ui/app_bar.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
+import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -55,6 +58,12 @@ class PublicProfileScreen extends ConsumerWidget {
       // the rebuild instead of flashing to skeleton per tap (D18).
       body: switch (state) {
         AsyncValue(:final value?) => _PublicProfileBody(state: value),
+        AsyncError(:final error) when isNotFound(error) => NotFoundState(
+          title: l10n.profileNotFoundTitle,
+          line: l10n.profileNotFound(username),
+          backLabel: l10n.screenBackLabel,
+          onBack: () => leaveScreen(context),
+        ),
         AsyncError() => AppLoadFailed(
           message: l10n.screenLoadFailed,
           retryLabel: l10n.screenRetry,

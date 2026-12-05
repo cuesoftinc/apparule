@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/fail_next_seam.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
@@ -141,9 +142,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     if (await loadSeedJson(_bundle, _designersAsset) case final seed?) {
       for (final entry in seed['designers'] as List<dynamic>) {
         final json = entry as Map<String, dynamic>;
-        final location = _locationOf(
-          json['location'] as Map<String, dynamic>,
-        );
+        final location = _locationOf(json['location'] as Map<String, dynamic>);
         final username = json['username'] as String;
         _designerLocations[username] = location;
         final bio = json['bio'] as String? ?? '';
@@ -311,7 +310,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   Post _postById(String id) => _posts.firstWhere(
     (post) => post.id == id,
     orElse: () {
-      throw StateError('Post not found: $id');
+      throw NotFoundError('Post not found: $id');
     },
   );
 
@@ -583,7 +582,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   Future<PublicProfile> publicProfile(String username) async {
     await _ensureLoaded();
     final account = _accounts[username];
-    if (account == null) throw StateError('Profile not found: $username');
+    if (account == null) throw NotFoundError('Profile not found: $username');
     final followers = _graphEdges.where((edge) => edge.$2 == username).length;
     final following = _graphEdges.where((edge) => edge.$1 == username).length;
     if (_isDesigner(username)) {

@@ -1086,6 +1086,31 @@
   "@profileSavedEmpty": {
     "description": "Web ProfileView saved-tab empty copy, verbatim."
   },
+  "profileNotFound": "@{username} doesn't exist (or isn't visible).",
+  "@profileNotFound": {
+    "description": "C9 public profile miss — web ProfileView copy.",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "profileNotFoundTitle": "Profile not found",
+  "@profileNotFoundTitle": {
+    "description": "Not-found state title on a profile or follow list that does not exist (web ProfileView heading)."
+  },
+  "profileNotFoundOwn": "This profile doesn't exist (or isn't visible).",
+  "@profileNotFoundOwn": {
+    "description": "Not-found state body on the own-profile tab, where no username is in hand."
+  },
+  "postNotFoundTitle": "Post not found",
+  "@postNotFoundTitle": {
+    "description": "Not-found state title on a post or its comments when the post is missing, removed or hidden."
+  },
+  "postNotFound": "This post doesn't exist (or isn't visible).",
+  "@postNotFound": {
+    "description": "Not-found state body on a post or its comments when the post is missing, removed or hidden."
+  },
   "profileMeasurementsPrivate": "Measurements are private — shared only inside a request.",
   "@profileMeasurementsPrivate": {
     "description": "Regular-user profile lock line (web ProfileView; APP-005 story)."
