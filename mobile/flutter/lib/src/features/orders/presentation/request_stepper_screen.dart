@@ -18,6 +18,7 @@ import 'package:apparule/src/core/ui/step_slide.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/parse_amount.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
@@ -278,6 +279,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
           turnaroundDays: turnaroundTight(requestContext.post, _needBy, now)
               ? requestContext.post.turnaroundDays
               : null,
+          currency: requestContext.post.currency,
         );
         cta = Button(
           label: l10n.requestContinue,
@@ -494,6 +496,7 @@ class _DetailsStep extends StatelessWidget {
     required this.onFieldChanged,
     required this.budgetBelowBase,
     required this.turnaroundDays,
+    required this.currency,
   });
 
   final TextEditingController notes;
@@ -517,6 +520,9 @@ class _DetailsStep extends StatelessWidget {
   /// D44: non-null (the designer's typical days) when the need-by date
   /// is tighter than the turnaround.
   final int? turnaroundDays;
+
+  /// ISO 4217 code of the post's price; the budget field shows its symbol.
+  final String currency;
 
   Future<void> _pickNeedBy(BuildContext context) async {
     final l10n = context.l10n;
@@ -553,8 +559,8 @@ class _DetailsStep extends StatelessWidget {
           controller: budget,
           keyboardType: TextInputType.number,
           onChanged: (_) => onFieldChanged(),
-          hintText: '₦ 45,000',
-          unit: 'NGN',
+          hintText: formatMoney(4500000, currency: currency),
+          unit: currencySymbol(currency),
         ),
         if (budgetBelowBase) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s8),
@@ -845,7 +851,9 @@ class _ReviewStepState extends State<_ReviewStep> {
             children: <Widget>[
               Text(
                 l10n.requestReviewBudget(
-                  budgetKobo == null ? '—' : formatNaira(budgetKobo),
+                  budgetKobo == null
+                      ? '—'
+                      : formatMoney(budgetKobo, currency: post.currency),
                 ),
                 style: typography.bodyStrong.copyWith(
                   color: colors.textPrimary,

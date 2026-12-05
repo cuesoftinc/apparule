@@ -950,7 +950,14 @@
   "declineReasonTimelineTooTight": "Timeline too tight",
   "declineReasonOther": "Something else",
   "quoteSheetTitle": "Send a Quote",
-  "quotePriceLabel": "Price (NGN)",
+  "quotePriceLabel": "Price ({symbol})",
+  "@quotePriceLabel": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "quoteDueLabel": "Delivery Date",
   "quoteSubmit": "Send Quote",
   "quoteFooter": "You receive the quote minus the 10% platform fee once the customer confirms delivery.",

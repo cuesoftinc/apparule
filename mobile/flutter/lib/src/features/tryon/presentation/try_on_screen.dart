@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
 import 'package:apparule/src/core/ui/try_on_stage.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
@@ -532,7 +533,7 @@ class _OrderBar extends StatelessWidget {
               style: typography.caption.copyWith(color: colors.textSecondary),
             ),
             Text(
-              formatNaira(look.priceCents, currency: look.currency),
+              formatMoney(look.priceCents, currency: look.currency),
               maxLines: 1,
               style: typography.heading.copyWith(color: colors.textPrimary),
             ),

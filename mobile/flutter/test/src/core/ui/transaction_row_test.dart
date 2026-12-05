@@ -6,13 +6,14 @@ import '../../../helpers/pump_app.dart';
 
 void main() {
   group('TransactionRow', () {
-    testWidgets('credits read +, debits keep the − from formatNaira', (
+    testWidgets('credits read +, debits keep the − from formatMoney', (
       tester,
     ) async {
       await tester.pumpApp(
         const Column(
           children: <Widget>[
             TransactionRow(
+              currency: 'NGN',
               kind: TransactionKind.escrowHeld,
               amountCents: 4500000,
               orderNumber: '#APR-1042',
@@ -20,6 +21,7 @@ void main() {
               dateLabel: 'Jul 12',
             ),
             TransactionRow(
+              currency: 'NGN',
               kind: TransactionKind.payout,
               amountCents: -5580000,
               label: 'Payout to GTBank ••• 4521',
@@ -27,6 +29,7 @@ void main() {
               dateLabel: 'Jul 16',
             ),
             TransactionRow(
+              currency: 'NGN',
               kind: TransactionKind.feeLine,
               amountCents: -620000,
               orderNumber: '#APR-1058',

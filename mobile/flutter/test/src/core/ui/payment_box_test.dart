@@ -18,6 +18,7 @@ void main() {
         child: SizedBox(
           width: 360,
           child: PaymentBox(
+            currency: 'NGN',
             state: state,
             role: role,
             quoteCents: 4500000,

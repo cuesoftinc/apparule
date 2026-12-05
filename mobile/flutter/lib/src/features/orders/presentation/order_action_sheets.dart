@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/parse_amount.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -99,12 +100,13 @@ Future<bool?> showOrderConfirmSheet(
 /// Designer quote sheet — resolves with (kobo amount, due date), or null.
 Future<(int, DateTime)?> showQuoteSheet(
   BuildContext context, {
+  required String currency,
   int? suggestedCents,
 }) {
   return Sheet.show<(int, DateTime)>(
     context,
     title: context.l10n.quoteSheetTitle,
-    child: _QuoteForm(suggestedCents: suggestedCents),
+    child: _QuoteForm(currency: currency, suggestedCents: suggestedCents),
   );
 }
 
@@ -371,8 +373,9 @@ class _DeclineFormState extends State<_DeclineForm> {
 }
 
 class _QuoteForm extends StatefulWidget {
-  const _QuoteForm({this.suggestedCents});
+  const _QuoteForm({required this.currency, this.suggestedCents});
 
+  final String currency;
   final int? suggestedCents;
 
   @override
@@ -422,7 +425,7 @@ class _QuoteFormState extends State<_QuoteForm> {
       spacing: AppSpaceTokens.s16,
       children: <Widget>[
         AppTextField(
-          label: l10n.quotePriceLabel,
+          label: l10n.quotePriceLabel(currencySymbol(widget.currency)),
           controller: _price,
           keyboardType: TextInputType.number,
           onChanged: (_) => setState(() {}),

@@ -1,9 +1,8 @@
-// Formatting utilities — the Dart port of web's `src/lib/format.ts` money/
+// Formatting utilities — the Dart port of web's `src/lib/format.ts`
 // measurement formatters so the two clients render the identical strings
-// over the same seed narrative (mobile-implementation.md §6). Money and
-// measurement TEXT always pairs these with
-// `FontFeature.tabularFigures()` (design.md §2 Type; c-series inventory
-// tnum note).
+// over the same seed narrative (mobile-implementation.md §6). Measurement
+// TEXT always pairs these with `FontFeature.tabularFigures()` (design.md §2
+// Type; c-series inventory tnum note). Money lives in `money.dart`.
 
 /// The measurement unit toggle (MI-13) — `cm` is canonical storage;
 /// `inch` is a display conversion only.
@@ -34,29 +33,6 @@ String displayBoundText(double valueCm, MeasureUnit unit) {
   return inches == inches.truncateToDouble()
       ? inches.truncate().toString()
       : inches.toStringAsFixed(1);
-}
-
-/// Kobo/cents → `₦45,000` (whole naira; v1 amounts are whole-naira).
-String formatNaira(int cents, {String currency = 'NGN'}) {
-  final naira = cents / 100;
-  final wholeNaira = naira == naira.truncateToDouble();
-  final magnitude = naira.abs();
-  final formatted = wholeNaira
-      ? _groupThousands(magnitude.truncate().toString())
-      : _groupThousands(magnitude.toStringAsFixed(2));
-  final symbol = currency == 'NGN' ? '₦' : '$currency ';
-  return '${cents < 0 ? '−' : ''}$symbol$formatted';
-}
-
-String _groupThousands(String digits) {
-  final parts = digits.split('.');
-  final whole = parts.first;
-  final grouped = StringBuffer();
-  for (var i = 0; i < whole.length; i++) {
-    if (i > 0 && (whole.length - i) % 3 == 0) grouped.write(',');
-    grouped.write(whole[i]);
-  }
-  return parts.length > 1 ? '$grouped.${parts[1]}' : grouped.toString();
 }
 
 /// 42.5 → `16.7 in` — inches are the default DISPLAY unit (A-9); cm
