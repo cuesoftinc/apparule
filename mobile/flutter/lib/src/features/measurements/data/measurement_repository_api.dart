@@ -25,12 +25,11 @@ import 'package:dio/dio.dart';
 /// one that carries both photos (the accepted pose is kept on the phone).
 class MeasurementRepositoryApi implements MeasurementRepository {
   MeasurementRepositoryApi({
-    required Dio dio,
+    required this._dio,
     Dio? uploadDio,
     this.pollInterval = const Duration(seconds: 1),
     this.processingTimeout = const Duration(seconds: 200),
-  }) : _dio = dio,
-       _uploadDio =
+  }) : _uploadDio =
            uploadDio ??
            Dio(
              BaseOptions(
@@ -61,8 +60,14 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
     final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+    final groups = <String>[
+      hex.substring(0, 8),
+      hex.substring(8, 12),
+      hex.substring(12, 16),
+      hex.substring(16, 20),
+      hex.substring(20),
+    ];
+    return groups.join('-');
   }
 
   static String? _errorCode(Object error) {
@@ -219,8 +224,7 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     );
   }
 
-  Uri _uploadUri(String url) =>
-      Uri.parse(_dio.options.baseUrl).resolve(url);
+  Uri _uploadUri(String url) => Uri.parse(_dio.options.baseUrl).resolve(url);
 
   @override
   Future<MeasurementSession> submitCapture({
@@ -340,7 +344,7 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     await _create(<String, Object?>{
       'method': 'manual',
       'measurements': <Map<String, Object?>>[
-        for (final MapEntry(key: name, value: value) in valuesCm.entries)
+        for (final MapEntry(key: name, :value) in valuesCm.entries)
           <String, Object?>{'name': name, 'value_cm': value},
       ],
     }),

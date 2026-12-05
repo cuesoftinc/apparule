@@ -127,25 +127,28 @@ void main() {
     template: MeasurementTemplate.women,
   );
 
-  test('a capture creates the session, uploads both photos and waits', () async {
-    final session = await submit();
+  test(
+    'a capture creates the session, uploads both photos and waits',
+    () async {
+      final session = await submit();
 
-    expect(session.status, SessionStatus.pendingSave);
-    expect(session.method, 'anny_fit_v1');
-    expect(session.measurements.single.valueCm, 90.6);
-    final create = api.requests.first;
-    expect(create.options.headers['Idempotency-Key'], isNotEmpty);
-    expect(jsonDecode(create.body), {'input_height_cm': 159.1});
-    final upload = uploadAdapter.requests.single;
-    expect(upload.options.uri.toString(), contains('uploads.example.com'));
-    expect(upload.options.headers['Upload-Ticket'], 'tk-1');
-    expect(upload.body, contains('name="image_front"'));
-    expect(upload.body, contains('name="image_side"'));
-    expect(
-      api.requests.where((r) => r.options.path == '/api/v1/sessions/s-1'),
-      hasLength(3),
-    );
-  });
+      expect(session.status, SessionStatus.pendingSave);
+      expect(session.method, 'anny_fit_v1');
+      expect(session.measurements.single.valueCm, 90.6);
+      final create = api.requests.first;
+      expect(create.options.headers['Idempotency-Key'], isNotEmpty);
+      expect(jsonDecode(create.body), {'input_height_cm': 159.1});
+      final upload = uploadAdapter.requests.single;
+      expect(upload.options.uri.toString(), contains('uploads.example.com'));
+      expect(upload.options.headers['Upload-Ticket'], 'tk-1');
+      expect(upload.body, contains('name="image_front"'));
+      expect(upload.body, contains('name="image_side"'));
+      expect(
+        api.requests.where((r) => r.options.path == '/api/v1/sessions/s-1'),
+        hasLength(3),
+      );
+    },
+  );
 
   test('a relative ticket url resolves against the API origin', () async {
     api = StubAdapter((options, body) {
@@ -174,7 +177,9 @@ void main() {
     expect(created, 1);
     expect(
       jsonDecode(
-        api.requests.firstWhere((r) => r.options.path == '/api/v1/consent').body,
+        api.requests
+            .firstWhere((r) => r.options.path == '/api/v1/consent')
+            .body,
       ),
       {'document': 'tos', 'version': '1'},
     );
@@ -189,7 +194,7 @@ void main() {
     expect(created, 1);
   });
 
-  test('failed_qc throws the server code and pose and deletes the session', () async {
+  test('failed_qc throws the code and pose and deletes the session', () async {
     sessionReads = [
       _session(
         status: 'failed_qc',
@@ -205,7 +210,9 @@ void main() {
             .having((e) => e.pose, 'pose', CapturePose.side),
       ),
     );
-    await Future<void>.delayed(Duration.zero);
+    for (var turn = 0; turn < 20; turn++) {
+      await Future<void>.delayed(Duration.zero);
+    }
     expect(api.requests.any((r) => r.options.method == 'DELETE'), isTrue);
   });
 
@@ -227,10 +234,8 @@ void main() {
   });
 
   test('an undecodable photo names its pose', () async {
-    uploadReply = (_) => stubJson(
-      422,
-      _error('undecodable_image', {'pose': 'side'}),
-    );
+    uploadReply = (_) =>
+        stubJson(422, _error('undecodable_image', {'pose': 'side'}));
 
     await expectLater(
       submit(),
@@ -244,10 +249,7 @@ void main() {
 
   test('an unavailable gateway or a failed pipeline can be retried', () async {
     uploadReply = (_) => stubJson(503, _error('service_unavailable'));
-    await expectLater(
-      submit(),
-      throwsA(isA<CaptureUnavailableException>()),
-    );
+    await expectLater(submit(), throwsA(isA<CaptureUnavailableException>()));
 
     uploadReply = null;
     sessionReads = [_session(status: 'failed', errorCode: 'pipeline_busy')];

@@ -12,9 +12,8 @@ import 'package:flutter/widgets.dart';
 /// and a frame is deleted once it is read.
 /// Built only when the app is compiled with `CAPTURE_PHOTOS=files`.
 class CameraServiceFiles implements CameraService {
-  CameraServiceFiles({required CameraService camera, String? directory})
-    : _camera = camera,
-      _directory = directory ?? defaultDirectory();
+  CameraServiceFiles({required this._camera, String? directory})
+    : _directory = directory ?? defaultDirectory();
 
   final CameraService _camera;
   final String _directory;
