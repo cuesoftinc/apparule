@@ -379,8 +379,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   modes: <String>[l10n.storyModeStory, l10n.storyModeReel],
                   selectedMode: 0,
                   onMode: (i) {
-                    if (i == 1)
+                    if (i == 1) {
                       const ReelRecordRoute().pushReplacement(context);
+                    }
                   },
                   onClose: _close,
                   onFlip: null,
