@@ -97,6 +97,36 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"GET /api/v1/moderation/queue":                  h.ModerationQueue,
 		"POST /api/v1/moderation/reports/{id}/action":   h.ActOnReport,
 		"POST /api/v1/moderation/requests/{id}/resolve": h.ResolveDispute,
+
+		// Live, events and fashion weeks (api.md §2.9). The event page, its
+		// calendar and the fashion weeks are readable without signing in
+		// (middleware.Authenticate lets those reads through).
+		"GET /api/v1/live":                       h.LiveList,
+		"POST /api/v1/live":                      h.CreateLive,
+		"POST /api/v1/live/{id}/ingest":          h.LiveIngest,
+		"POST /api/v1/live/{id}/start":           h.StartLive,
+		"POST /api/v1/live/{id}/end":             h.EndLive,
+		"GET /api/v1/live/{id}":                  h.Live,
+		"GET /api/v1/live/{id}/summary":          h.LiveSummary,
+		"POST /api/v1/live/{id}/join":            h.JoinLive,
+		"GET /api/v1/live/{id}/comments":         h.LiveComments,
+		"POST /api/v1/live/{id}/comments":        h.PostLiveComment,
+		"POST /api/v1/live/{id}/pin":             h.PinLiveComment,
+		"POST /api/v1/live/{id}/slow-mode":       h.LiveSlowMode,
+		"POST /api/v1/live/{id}/replay":          h.PublishReplay,
+		"POST /api/v1/moderation/live/{id}/cut":  h.CutLive,
+		"GET /api/v1/events":                     h.Events,
+		"POST /api/v1/events":                    h.CreateEvent,
+		"GET /api/v1/events/{id}":                h.Event, // also {id}.ics
+		"PATCH /api/v1/events/{id}":              h.UpdateEvent,
+		"DELETE /api/v1/events/{id}":             h.DeleteEvent,
+		"POST /api/v1/events/{id}/rsvp":          h.SetRsvp,
+		"DELETE /api/v1/events/{id}/rsvp":        h.ClearRsvp,
+		"GET /api/v1/events/{id}/attendees":      h.Attendees,
+		"GET /api/v1/fashion-weeks":              h.FashionWeeks,
+		"GET /api/v1/fashion-weeks/{slug}":       h.FashionWeek,
+		"POST /api/v1/staff/fashion-weeks":       h.CreateFashionWeek,
+		"PATCH /api/v1/staff/fashion-weeks/{id}": h.UpdateFashionWeek,
 	}
 	for pattern, fn := range routes {
 		api.Handle(pattern, fn)

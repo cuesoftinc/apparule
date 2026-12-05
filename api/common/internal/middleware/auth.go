@@ -36,6 +36,10 @@ func Authenticate(cfg *config.Config, sessions Sessions) func(http.Handler) http
 			token := bearer(r)
 			if token == "" {
 				cookie, err := r.Cookie(cfg.Auth.SessionCookieName)
+				if (err != nil || cookie.Value == "") && AnonymousRead(r) {
+					next.ServeHTTP(w, r) // a public page: the handler sees no principal
+					return
+				}
 				if err != nil || cookie.Value == "" {
 					deny(w, http.StatusUnauthorized, "unauthenticated", "Sign in to continue")
 					return
@@ -72,6 +76,29 @@ func Authenticate(cfg *config.Config, sessions Sessions) func(http.Handler) http
 		})
 	}
 }
+
+// AnonymousRead is the set of reads open without signing in (openapi security
+// []): an event page and its calendar file, and the fashion weeks.
+func AnonymousRead(r *http.Request) bool {
+	if r.Method != http.MethodGet {
+		return false
+	}
+	path, ok := strings.CutPrefix(r.URL.Path, "/api/v1/")
+	if !ok {
+		return false
+	}
+	switch {
+	case path == "fashion-weeks":
+		return true
+	case strings.HasPrefix(path, "fashion-weeks/"):
+		return singleSegment(strings.TrimPrefix(path, "fashion-weeks/"))
+	case strings.HasPrefix(path, "events/"):
+		return singleSegment(strings.TrimPrefix(path, "events/"))
+	}
+	return false
+}
+
+func singleSegment(s string) bool { return s != "" && !strings.Contains(s, "/") }
 
 // CookieRequestAllowed guards cookie-authenticated requests: a present Origin
 // must be the web app exactly, and Fetch Metadata must be same-origin or
