@@ -17,29 +17,29 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final FutureProviderFamily<Post, String> _postProvider = FutureProvider
-    .autoDispose
-    .family<Post, String>(
-      (ref, id) => ref.watch(postRepositoryProvider).post(id),
-    );
+// ignore: specify_nonobvious_property_types
+final _postProvider = FutureProvider.autoDispose.family<Post, String>(
+  (ref, id) => ref.watch(postRepositoryProvider).post(id),
+);
 
-final FutureProviderFamily<Order, String> _orderProvider = FutureProvider
-    .autoDispose
-    .family<Order, String>(
-      (ref, id) => ref.watch(orderRepositoryProvider).order(id),
-    );
+// ignore: specify_nonobvious_property_types
+final _orderProvider = FutureProvider.autoDispose.family<Order, String>(
+  (ref, id) => ref.watch(orderRepositoryProvider).order(id),
+);
 
-final FutureProviderFamily<String?, String> _storyStillProvider = FutureProvider
-    .autoDispose
-    .family<String?, String>((ref, itemId) async {
-      final group = await ref
-          .watch(storyRepositoryProvider)
-          .group(ref.watch(viewerPersonaProvider).username);
-      for (final item in group.items) {
-        if (item.id == itemId) return item.mediaAsset;
-      }
-      return null;
-    });
+// ignore: specify_nonobvious_property_types
+final _storyStillProvider = FutureProvider.autoDispose.family<String?, String>((
+  ref,
+  itemId,
+) async {
+  final group = await ref
+      .watch(storyRepositoryProvider)
+      .group(ref.watch(viewerPersonaProvider).username);
+  for (final item in group.items) {
+    if (item.id == itemId) return item.mediaAsset;
+  }
+  return null;
+});
 
 /// The look a Shared Look bubble points at.
 class SharedLookMessageCard extends ConsumerWidget {
@@ -98,5 +98,5 @@ class OrderMessageCard extends ConsumerWidget {
 }
 
 /// The story a Story Reply bubble answers.
-final FutureProviderFamily<String?, String> storyReplyStillProvider =
-    _storyStillProvider;
+// ignore: specify_nonobvious_property_types
+final storyReplyStillProvider = _storyStillProvider;
