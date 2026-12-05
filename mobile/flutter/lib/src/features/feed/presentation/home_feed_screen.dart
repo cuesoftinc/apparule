@@ -6,9 +6,9 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_rail.dart';
-import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/caught_up_divider.dart';
+import 'package:apparule/src/core/ui/double_tap_like.dart';
 import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_tabs.dart';
@@ -503,29 +503,8 @@ class _FeedPlateState extends ConsumerState<_FeedPlate> {
   static const double _badgeClearance = 60;
 
   int _photo = 0;
-  bool _burst = false;
 
   Post get _post => widget.post;
-
-  void _like() {
-    // MI-1: double-tap to like — heart burst + fill + light haptic; the
-    // accessible like path stays the Action Rail heart (the media zone is
-    // a gesture zone, not a control).
-    if (!_post.liked) {
-      unawaited(
-        runAction(
-          context,
-          () =>
-              ref.read(engagementActionsProvider.notifier).toggleLike(_post.id),
-        ),
-      );
-      AppHaptics.light();
-    }
-    setState(() => _burst = true);
-    Future<void>.delayed(const Duration(milliseconds: 700), () {
-      if (mounted) setState(() => _burst = false);
-    });
-  }
 
   void _swipe(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0;
@@ -539,8 +518,6 @@ class _FeedPlateState extends ConsumerState<_FeedPlate> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
     final post = _post;
     final photo = _photo.clamp(0, post.media.length - 1);
     final media = post.media[photo];
@@ -604,12 +581,24 @@ class _FeedPlateState extends ConsumerState<_FeedPlate> {
           right: _railClearance,
           top: _badgeClearance,
           bottom: AppVideoPlate.panelHeight,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onDoubleTap: _like,
-            onLongPress: () =>
-                unawaited(showPostOptionsSheet(context, postId: post.id)),
-            onHorizontalDragEnd: post.media.length > 1 ? _swipe : null,
+          child: DoubleTapLike(
+            // MI-1: double-tap to like; the accessible like path stays
+            // the Action Rail heart (the media zone is a gesture zone).
+            liked: post.liked,
+            onLike: () => unawaited(
+              runAction(
+                context,
+                () => ref
+                    .read(engagementActionsProvider.notifier)
+                    .toggleLike(post.id),
+              ),
+            ),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onLongPress: () =>
+                  unawaited(showPostOptionsSheet(context, postId: post.id)),
+              onHorizontalDragEnd: post.media.length > 1 ? _swipe : null,
+            ),
           ),
         ),
         Positioned(
@@ -650,16 +639,6 @@ class _FeedPlateState extends ConsumerState<_FeedPlate> {
             ),
           ),
         ),
-        if (_burst)
-          IgnorePointer(
-            child: Center(
-              child: Icon(
-                LucideIcons.heart,
-                size: 96,
-                color: colors.textOnMedia,
-              ),
-            ),
-          ),
       ],
     );
   }

@@ -438,6 +438,7 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
       repostedBy: widget.repostedBy == null
           ? null
           : l10n.homeRepostedBy(widget.repostedBy!),
+      doubleTapToLike: false,
       media: ReelCard(
         video: Image(
           image: seedMediaImage(reel.posterAsset),
