@@ -276,6 +276,8 @@ List<Override> fakeRepositoryOverrides({
             ? ReelRepositoryApi(dio: _socialDio(ref))
             : ReelRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
+                // The define is invisible to the analyzer.
+                // ignore: avoid_redundant_argument_values
                 states: _reelStates,
               )),
   ),
