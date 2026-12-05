@@ -12,12 +12,28 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
+// keyedByRef are the activity kinds whose text carries an amount: a rerun finds
+// the row by what it is about and rewrites its text, so a change in how an
+// amount is written never adds a second row.
+var keyedByRef = map[string]bool{"quote": true}
+
 // noteOnce writes one activity row unless the account already has it, then
 // sets its age and read state, so a rerun keeps the sheet as it was.
 func (r *run) noteOnce(tx pgx.Tx, account, kind, payload, text string, actor *model.Actor, thumb *string, ageHours float64, unread bool) error {
 	var id string
-	err := tx.QueryRow(r.ctx, `SELECT id::text FROM notification WHERE account_id = $1 AND kind = $2 AND payload_ref = $3 AND text = $4`,
-		account, kind, payload, text).Scan(&id)
+	var err error
+	if keyedByRef[kind] {
+		err = tx.QueryRow(r.ctx, `SELECT id::text FROM notification WHERE account_id = $1 AND kind = $2 AND payload_ref = $3 ORDER BY created_at LIMIT 1`,
+			account, kind, payload).Scan(&id)
+		if err == nil {
+			if _, err = tx.Exec(r.ctx, `UPDATE notification SET text = $2 WHERE id = $1 AND text <> $2`, id, text); err != nil {
+				return err
+			}
+		}
+	} else {
+		err = tx.QueryRow(r.ctx, `SELECT id::text FROM notification WHERE account_id = $1 AND kind = $2 AND payload_ref = $3 AND text = $4`,
+			account, kind, payload, text).Scan(&id)
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		id, _, err = repository.InsertNotification(r.ctx, tx, repository.NewNotification{AccountID: account, Kind: kind, PayloadRef: payload,
 			Text: text, Actor: actor, ThumbKey: thumb})
@@ -41,6 +57,16 @@ func (r *run) actor(username string) *model.Actor {
 	return &model.Actor{Username: username, AvatarURL: r.avatar[username]}
 }
 
+// quoteText is the quote note: the amount in its currency's symbol, written
+// US$ or CA$ when the customer's sheet carries two currencies that share one.
+func quoteText(designer, orderNumber string, minor int64, code string, qualified bool) string {
+	var opts []currency.Option
+	if qualified {
+		opts = append(opts, currency.Disambiguated())
+	}
+	return fmt.Sprintf("%s quoted your request #%s — %s", designer, orderNumber, currency.Format(minor, code, opts...))
+}
+
 // orderNotes is the activity row a customer sees for where an order stands.
 func (r *run) orderNotes(tx pgx.Tx, customer string, plan orderPlan, st *postState, o *repository.OrderRow) error {
 	designer := *st.spec.Designer
@@ -49,7 +75,7 @@ func (r *run) orderNotes(tx pgx.Tx, customer string, plan orderPlan, st *postSta
 	switch plan.Status {
 	case "quoted":
 		kind, unread = "quote", true
-		text = fmt.Sprintf("%s quoted your request #%s — %s", designer, o.OrderNumber, currency.Format(*plan.QuoteMinor, *st.spec.Currency))
+		text = quoteText(designer, o.OrderNumber, *plan.QuoteMinor, *st.spec.Currency, plan.Qualified)
 	case "in_progress":
 		text, unread = fmt.Sprintf("%s started work on your order #%s", designer, o.OrderNumber), true
 	case "shipped":
