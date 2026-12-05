@@ -251,8 +251,6 @@ List<Override> fakeRepositoryOverrides({
         (apiAuth
             ? ProfileRepositoryApi(dio: ref.watch(apiClientProvider))
             : ProfileRepositoryFake());
-    // The define is invisible to the analyzer.
-    // ignore: dead_code
     return _settingsStates ? ProfileRepositoryStates(inner) : inner;
   }),
   earningsRepositoryProvider.overrideWith(
