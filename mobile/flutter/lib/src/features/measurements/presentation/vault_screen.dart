@@ -128,25 +128,27 @@ Future<void> _showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
   return Sheet.show<void>(
     context,
     title: l10n.vaultRetakeSheetTitle,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        CaptureOptionCard(
-          mode: CaptureOptionMode.photoUpload,
-          onTap: () {
-            Navigator.of(context).pop();
-            unawaited(launchCaptureFlow(context, ref));
-          },
-        ),
-        const SizedBox(height: AppSpaceTokens.s12),
-        CaptureOptionCard(
-          mode: CaptureOptionMode.manualEntry,
-          onTap: () {
-            Navigator.of(context).pop();
-            unawaited(const ManualEntryRoute().push<void>(context));
-          },
-        ),
-      ],
+    child: Builder(
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          CaptureOptionCard(
+            mode: CaptureOptionMode.photoUpload,
+            onTap: () {
+              Navigator.of(sheetContext).pop();
+              unawaited(launchCaptureFlow(context, ref));
+            },
+          ),
+          const SizedBox(height: AppSpaceTokens.s12),
+          CaptureOptionCard(
+            mode: CaptureOptionMode.manualEntry,
+            onTap: () {
+              Navigator.of(sheetContext).pop();
+              unawaited(const ManualEntryRoute().push<void>(context));
+            },
+          ),
+        ],
+      ),
     ),
   );
 }
