@@ -1,7 +1,10 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/shared_look_card.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
@@ -53,7 +56,11 @@ class SharedLookMessageCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final post = ref.watch(_postProvider(postId)).value;
+    final loaded = ref.watch(_postProvider(postId));
+    if (loaded.hasError) {
+      return _Unavailable(label: l10n.chatLookUnavailable);
+    }
+    final post = loaded.value;
     final fits = ref.watch(feedFitDetailProvider).value;
     return SharedLookCard(
       title: post?.caption ?? '',
@@ -67,6 +74,41 @@ class SharedLookMessageCard extends ConsumerWidget {
       onOpen: post == null
           ? null
           : () => PostDetailRoute(id: post.id).push<void>(context),
+    );
+  }
+}
+
+/// The outlined line a Shared Look bubble shows when the look is gone.
+class _Unavailable extends StatelessWidget {
+  const _Unavailable({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s14,
+        vertical: AppSpaceTokens.s10,
+      ),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(context.appRadii.full),
+        border: Border.all(color: colors.lineHairline),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          Icon(AppIcons.block, size: 16, color: colors.textSecondary),
+          Flexible(
+            child: Text(
+              label,
+              style: context.appType.body.copyWith(color: colors.textSecondary),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
