@@ -396,6 +396,7 @@ components:
         id: { type: string }
         username: { type: string }
         email: { type: string }
+        sign_in_method: { enum: [google, apple, email], description: "how the account signs in" }
         designer: { type: object, properties: { enabled: { type: boolean }, kyc_complete: { type: boolean } } }
         consent: { type: array, items: { type: object, properties: { document: { type: string }, version: { type: string } } } }
     MeasurementSession:

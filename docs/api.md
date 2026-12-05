@@ -68,7 +68,7 @@ account-scoped with row-level security behind it; cross-account access is
 | `POST/DELETE /posts/{id}/like` · `POST/DELETE /posts/{id}/save` | idempotent toggles |
 | `GET/POST /posts/{id}/comments` | comments (≤ 500 chars) |
 | `POST/DELETE /follows/{designer}` | follow a designer (idempotent) |
-| `GET /profiles/{username}` · `/posts` · `/followers` · `/following` | public profiles with derived counts; `/followers` of a user with no followers (any regular user included) is `200` with an empty `items`, `404` only for a missing, suspended or blocked profile |
+| `GET /profiles/{username}` · `/posts` · `/followers` · `/following` | public profiles with derived counts; the profile, `/posts`, `/followers` and `/following` share one visibility rule: `404` for a missing, suspended or blocked profile, otherwise `200`, with an empty `items` for a profile with nothing to list (a regular user has no posts and no followers) |
 | `GET /designers?q=` · `GET /designers/suggested` | designer search and suggestions |
 | `POST /reports` · `POST/DELETE /blocks/{account}` | reports (`post \| comment \| account`); silent blocks |
 | `GET /moderation/queue` · `POST /moderation/reports/{id}/action` | staff: queue; `hide_post \| suspend_account \| dismiss`, and `approve_upload` on an appeal (a report with subject `upload`) |
