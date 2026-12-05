@@ -240,15 +240,16 @@ func (e *srEnv) postReel(t *testing.T, who *service.Principal, mediaID, caption 
 func (e *srEnv) transcoded(t *testing.T, postID, state, requestID string) {
 	t.Helper()
 	var jobID string
+	var duration int
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT id::text FROM media_job WHERE post_id = $1`, postID).Scan(&jobID)
+		return tx.QueryRow(ctx, `SELECT j.id::text, p.duration_ms FROM media_job j JOIN post p ON p.id = j.post_id WHERE j.post_id = $1`, postID).Scan(&jobID, &duration)
 	})
 	data := map[string]any{"job_id": jobID, "post_id": postID, "state": state}
 	if state == "ready" {
 		data["provider_job"] = "ffmpeg-" + jobID
 		data["hls_prefix"] = "apparule/test/media/video/" + postID + "/"
 		data["poster"] = map[string]any{"bucket": "test", "key": "apparule/test/media/video/" + postID + "/poster.jpg", "content_type": "image/jpeg"}
-		data["duration_ms"] = 42_000
+		data["duration_ms"] = duration
 		e.store.objects["apparule/test/media/video/"+postID+"/poster.jpg"] = []byte("poster")
 	} else {
 		data["error_code"] = "unsupported_codec"
@@ -281,3 +282,20 @@ func contains(list []string, id string) bool {
 }
 
 var _ = time.Second
+
+// upload2 uploads one image for a composer post and returns its media id.
+func (e *srEnv) upload2(t *testing.T, who *service.Principal) string {
+	t.Helper()
+	r := e.call(t, who, "POST", "/api/v1/media/tickets", map[string]any{"count": 1})
+	if r.Status != http.StatusCreated {
+		t.Fatalf("ticket: %d %s", r.Status, r.Raw)
+	}
+	b := r.json(t)
+	batchID := b["id"].(string)
+	e.seq++
+	key := fmt.Sprintf("apparule/test/tmp/post_media/%s/%d/0.jpg", batchID, e.seq)
+	e.store.objects[key] = []byte("img")
+	e.deliver(t, kafka.EventMediaUploaded, map[string]any{"ticket_id": claimsOf(t, b["upload"].(map[string]any)["ticket"].(string)).JTI,
+		"account_id": who.AccountID, "target": map[string]string{"kind": "post_media", "id": batchID}, "images": []any{image(key)}}, e.s.OnMediaUploaded)
+	return e.call(t, who, "GET", "/api/v1/media/batches/"+batchID, nil).items(t)[0]["id"].(string)
+}

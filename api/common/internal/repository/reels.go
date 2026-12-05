@@ -218,9 +218,12 @@ func InsertReel(ctx context.Context, tx pgx.Tx, r NewReel) error {
 		VALUES ($1, 0, $2, $3, $4, $5, 'video', $6, $7)`, r.ID, thumb, r.AltText, r.Width, r.Height, r.DurationMS, r.PosterKey); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO media_job (id, owner_id, post_id, source_object_key, request_id) VALUES ($1, $2, $3, $4, $5)`,
-		r.JobID, r.OwnerID, r.ID, r.SourceKey, r.JobRequestID)
-	return err
+	// media_job is a system table: the author sees the stage on the post.
+	return Bypass(ctx, tx, func() error {
+		_, err := tx.Exec(ctx, `INSERT INTO media_job (id, owner_id, post_id, source_object_key, request_id) VALUES ($1, $2, $3, $4, $5)`,
+			r.JobID, r.OwnerID, r.ID, r.SourceKey, r.JobRequestID)
+		return err
+	})
 }
 
 // MediaRowFull is an uploaded media row with its video fields.
