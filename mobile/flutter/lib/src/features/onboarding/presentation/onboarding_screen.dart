@@ -126,7 +126,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 }
 
 /// Wordmark at the left, Skip at the right; 44 px tall (iOS pads 4 above
-/// and below, Android 8 above only).
+/// and below, Android 8 above only). The wordmark shrinks before Skip can
+/// overflow at large text scales.
 class _BrandRow extends StatelessWidget {
   const _BrandRow({required this.platform, required this.skip});
 
@@ -147,7 +148,19 @@ class _BrandRow extends StatelessWidget {
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: <Widget>[const BrandWordmark(height: 32), ?skip],
+          children: <Widget>[
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: const BrandWordmark(height: 32),
+              ),
+            ),
+            if (skip != null) ...<Widget>[
+              const SizedBox(width: AppSpaceTokens.s8),
+              skip!,
+            ],
+          ],
         ),
       ),
     );
