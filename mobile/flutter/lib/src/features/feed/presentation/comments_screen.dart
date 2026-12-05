@@ -22,6 +22,8 @@ import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:cupertino_native_better/cupertino_native_better.dart'
+    show CNTabBarRouteObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,7 +54,16 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
   double _dragOffset = 0;
 
   @override
+  void initState() {
+    super.initState();
+    // A transparent route the observer cannot see: the native tab bar steps
+    // aside while this sheet covers it.
+    CNTabBarRouteObserver.markAnyModalActive();
+  }
+
+  @override
   void dispose() {
+    CNTabBarRouteObserver.markAnyModalInactive();
     _composer.dispose();
     _composerFocus.dispose();
     _scroll.dispose();

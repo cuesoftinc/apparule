@@ -97,9 +97,9 @@ class _IosBar extends StatelessWidget {
     final pill = native
         // iOS 26: the system's Liquid Glass behind Apparule's own tab items
         // (C62); nothing is drawn under it, so the feed shows through and
-        // around it (C61).
+        // around it (C61). The native view leaves the screen while a sheet
+        // covers it, so no rim or shadow shows through the sheet's bottom.
         ? LiquidGlassContainer(
-            autoHideOnModal: false,
             config: const LiquidGlassConfig(interactive: true),
             child: SizedBox(
               width: _pillWidth,
