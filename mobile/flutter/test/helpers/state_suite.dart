@@ -11,6 +11,9 @@ import 'pump_component.dart';
 /// [build] makes the component with a handler (null = Disabled); [target]
 /// finds the tappable surface. [hoverLayer] and [pressedLayer] pick the
 /// state-layer colours (the theme overlays unless a provider overrides).
+/// [wholeDim] says whether Disabled dims the whole component to 40% in a
+/// theme (a Dark filled Button dims its face only, so its label stays
+/// readable).
 void stateSuite(
   String name,
   Widget Function(VoidCallback? onPressed) build,
@@ -18,6 +21,7 @@ void stateSuite(
   Color Function(AppColors colors)? hoverLayer,
   Color Function(AppColors colors)? pressedLayer,
   Color Function(AppColors colors)? ringColor,
+  bool Function(Brightness brightness)? wholeDim,
 }) {
   for (final brightness in Brightness.values) {
     final colors = colorsOf(brightness);
@@ -63,7 +67,10 @@ void stateSuite(
       ) async {
         var taps = 0;
         await pumpComponent(tester, build(null), brightness: brightness);
-        expect(dimmedTo(tester, target(), 0.4), isTrue);
+        expect(
+          dimmedTo(tester, target(), 0.4),
+          (wholeDim ?? (_) => true)(brightness),
+        );
         await tester.tap(target(), warnIfMissed: false);
         await tester.pump();
         expect(taps, 0);

@@ -311,6 +311,11 @@ class CaptureViewModel extends _$CaptureViewModel {
         qcFailCode: error.code,
         qcFailPose: error.pose,
       );
+    } on CaptureUnavailableException {
+      if (!ref.mounted) return;
+      // The network or the pipeline was away: both photos stay and the
+      // height step's Continue sends them again.
+      state = state.copyWith(step: CaptureStep.height);
     }
   }
 

@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -16,7 +17,10 @@ class ProfileHeaderSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(AppSpaceTokens.s16),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.all(AppSpaceTokens.s16),
+      ),
       children: const <Widget>[
         Row(
           children: <Widget>[

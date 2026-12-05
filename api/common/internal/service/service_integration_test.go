@@ -448,7 +448,7 @@ func TestCaptureFlow(t *testing.T) {
 
 	// A stale result for attempt 1 is ignored; attempt 2 measures.
 	measured := func(attempt int) map[string]any {
-		return map[string]any{"session_id": started.ID, "attempt": attempt, "status": "measured", "method": "mediapipe_2d_v2",
+		return map[string]any{"session_id": started.ID, "attempt": attempt, "status": "measured", "method": "anny_fit_v1",
 			"thresholds_version": "qc-test", "poses": map[string]string{"front": "accepted", "side": "accepted"},
 			"measurements": []map[string]any{{"name": "bust", "value_cm": 91.24, "confidence": 0.74}, {"name": "waist", "value_cm": 74.8, "confidence": 0.71}},
 			"meta":         map[string]any{"height_suspect": false, "ms": 1800}}
@@ -459,7 +459,7 @@ func TestCaptureFlow(t *testing.T) {
 	}
 	e.deliver(t, kafka.EventCaptureMeasured, measured(2), e.s.OnCaptureMeasured)
 	s, _ = e.s.Session(ctx, kiki, started.ID)
-	if s.Status != "pending_save" || len(s.Measurements) != 2 || s.Measurements[0].ValueCM != 91.2 {
+	if s.Status != "pending_save" || s.Method != "anny_fit_v1" || len(s.Measurements) != 2 || s.Measurements[0].ValueCM != 91.2 {
 		t.Fatalf("measured: %+v", s)
 	}
 	// One silent push per result: the failed check, then the measurements.

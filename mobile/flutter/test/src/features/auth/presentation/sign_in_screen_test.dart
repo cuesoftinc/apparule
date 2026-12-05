@@ -1,5 +1,5 @@
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/brand_wordmark.dart';
+import 'package:apparule/src/core/ui/brand_mark.dart';
 import 'package:apparule/src/core/ui/provider_auth_button.dart';
 import 'package:apparule/src/features/auth/data/auth_providers.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -30,7 +30,7 @@ void main() {
             themeMode: mode,
           );
 
-          expect(find.byType(BrandWordmark), findsOneWidget);
+          expect(find.byType(BrandMark), findsOneWidget);
           expect(find.text('Made to Fit You'), findsOneWidget);
           expect(
             find.text(
@@ -39,18 +39,25 @@ void main() {
             ),
             findsOneWidget,
           );
-          expect(find.text('Fits You'), findsOneWidget);
-          expect(find.text('Bust 36.5 in · Shoulder 15.0 in'), findsOneWidget);
+          expect(
+            find.text('Fits You · Bust 36.5 in · Shoulder 15.0 in'),
+            findsOneWidget,
+          );
           expect(find.text('Continue with Apple'), findsOneWidget);
           expect(find.text('Continue with Google'), findsOneWidget);
           expect(find.text('Continue with Email'), findsOneWidget);
-          expect(find.text('By continuing, you agree to our'), findsOneWidget);
-          expect(find.text('Terms of service'), findsOneWidget);
-          expect(find.text('Privacy policy'), findsOneWidget);
+          expect(
+            find.text(
+              'By continuing, you agree to our Terms of service and Privacy '
+              'policy.',
+              findRichText: true,
+            ),
+            findsOneWidget,
+          );
           expect(tester.takeException(), isNull);
         });
 
-        testWidgets('orders the buttons by platform', (tester) async {
+        testWidgets('orders the buttons Apple, Google, Email', (tester) async {
           await tester.pumpApp(
             SignInScreen(platform: platform),
             themeMode: mode,
@@ -61,11 +68,8 @@ void main() {
               .getTopLeft(find.text('Continue with Google'))
               .dy;
           final email = tester.getTopLeft(find.text('Continue with Email')).dy;
-          if (platform.isIos) {
-            expect(apple, lessThan(google));
-          } else {
-            expect(google, lessThan(apple));
-          }
+          expect(apple, lessThan(google));
+          expect(google, lessThan(email));
           expect(email, greaterThan(apple));
           expect(email, greaterThan(google));
         });
@@ -99,9 +103,11 @@ void main() {
             themeMode: mode,
           );
 
-          await tester.tap(find.text('Terms of service'));
+          await tester.tapOnText(
+            find.textRange.ofSubstring('Terms of service'),
+          );
           await tester.pump();
-          await tester.tap(find.text('Privacy policy'));
+          await tester.tapOnText(find.textRange.ofSubstring('Privacy policy'));
           await tester.pump();
 
           expect(launched, <String>[
@@ -121,10 +127,7 @@ void main() {
       await tester.tap(find.text('Continue with Google'));
       await tester.pump();
 
-      expect(
-        await repository.restoreSession(),
-        AuthRepositoryFake.seedSession,
-      );
+      expect(await repository.restoreSession(), AuthRepositoryFake.seedSession);
     });
 
     testWidgets('Apple triggers the repository sign-in on Android too', (
@@ -140,10 +143,7 @@ void main() {
       await tester.tap(find.text('Continue with Apple'));
       await tester.pump();
 
-      expect(
-        await repository.restoreSession(),
-        AuthRepositoryFake.seedSession,
-      );
+      expect(await repository.restoreSession(), AuthRepositoryFake.seedSession);
     });
 
     testWidgets('a network failure renders the offline notice', (tester) async {
@@ -158,7 +158,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.text("You're offline — check your connection and try again."),
+        find.text('You’re offline — check your connection and try again.'),
         findsOneWidget,
       );
     });
@@ -191,7 +191,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.text("You're offline — check your connection and try again."),
+        find.text('You’re offline — check your connection and try again.'),
         findsNothing,
       );
       expect(
@@ -232,10 +232,14 @@ void main() {
 
           expect(tester.takeException(), isNull);
           // The last control stays reachable: it scrolls into view.
-          await tester.ensureVisible(find.text('Privacy policy'));
+          final legal = find.textContaining(
+            'By continuing',
+            findRichText: true,
+          );
+          await tester.ensureVisible(legal);
           await tester.pump();
           expect(tester.takeException(), isNull);
-          final bottom = tester.getBottomLeft(find.text('Privacy policy')).dy;
+          final bottom = tester.getBottomLeft(legal).dy;
           expect(bottom, lessThanOrEqualTo(size.height));
         });
       }

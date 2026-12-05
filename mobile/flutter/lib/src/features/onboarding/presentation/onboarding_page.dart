@@ -1,20 +1,26 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/media_pill.dart';
+import 'package:flutter/painting.dart';
 
 /// The five first-run pages, in the landing's order (C36, Figma file A
 /// Onboarding rows).
 enum OnboardingPage {
-  runway('assets/onboarding/runway.jpg'),
-  feed('assets/onboarding/feed.jpg'),
-  body('assets/onboarding/body.jpg'),
-  garment('assets/onboarding/garment.jpg'),
-  designers('assets/onboarding/designers.jpg');
+  runway('assets/onboarding/runway.jpg', Alignment(0, -0.6)),
+  feed('assets/onboarding/feed.jpg', Alignment(0, -0.8)),
+  body('assets/onboarding/body.jpg', Alignment.topCenter),
+  garment('assets/onboarding/garment.jpg', Alignment.center),
+  designers('assets/onboarding/designers.jpg', Alignment(0, -0.4));
 
-  const OnboardingPage(this.imageAsset);
+  const OnboardingPage(this.imageAsset, this.imageAlignment);
 
-  /// The page's photo, bundled under assets/onboarding/.
+  /// The page's photo, bundled under assets/onboarding/ (the Figma frame's
+  /// own photo).
   final String imageAsset;
+
+  /// Where the cover fit anchors the photo so the head stays in frame; the
+  /// Figma crop shows the photo's full height.
+  final Alignment imageAlignment;
 
   bool get isLast => this == OnboardingPage.designers;
 

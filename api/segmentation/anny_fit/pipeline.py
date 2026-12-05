@@ -79,6 +79,9 @@ class AnnyFitPipeline(CapturePipeline):
         self.last_fit: CaptureFit | None = None
         self.last_refusal: str | None = None  # why the last capture was refused (one of estimate.REFUSALS or NO_SILHOUETTE), else None
 
+    def warm(self) -> None:
+        _ = self._fit.builder, self._fit.refine_config
+
     def _estimator(self, views: dict[str, View], msg: dict) -> AnnyFitEstimator:
         self.last_fit = self.last_refusal = None
         if any(v.detection.mask is None or not v.detection.mask.any() for v in views.values()):

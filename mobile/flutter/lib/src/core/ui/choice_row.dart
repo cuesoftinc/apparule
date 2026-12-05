@@ -6,10 +6,10 @@ import 'package:material_ui/material_ui.dart';
 /// The Figma `Choice Row` control axis (63:645).
 enum AppChoiceControl { radio, checkbox }
 
-/// AppChoiceRow — the Figma `Choice Row` set (63:645): a bordered row with a
-/// 24 px radio or checkbox, a [title] and an optional [detail]. Selected
-/// swaps to the accent-tint fill and a 1.5 px accent border. The whole row
-/// is the tap target.
+/// AppChoiceRow — the Figma `Choice Row` set (63:645): a row ruled by a
+/// bottom hairline with a 24 px radio or checkbox, a [title] and an optional
+/// [detail]. Selection shows in the control alone. The whole row is the tap
+/// target.
 class AppChoiceRow extends StatelessWidget {
   const AppChoiceRow({
     required this.title,
@@ -39,9 +39,8 @@ class AppChoiceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
-    final radius = BorderRadius.circular(radii.md);
+    const radius = BorderRadius.zero;
     final radio = control == AppChoiceControl.radio;
 
     return AppPressable(
@@ -57,12 +56,7 @@ class AppChoiceRow extends StatelessWidget {
             vertical: AppSpaceTokens.s14,
           ),
           decoration: BoxDecoration(
-            color: selected ? colors.accentTint : colors.bgSurface,
-            borderRadius: radius,
-            border: Border.all(
-              color: selected ? colors.accentDefault : colors.lineStrong,
-              width: selected ? 1.5 : 1,
-            ),
+            border: Border(bottom: BorderSide(color: colors.lineHairline)),
           ),
           child: Row(
             children: <Widget>[
@@ -113,13 +107,7 @@ class AppChoiceRow extends StatelessWidget {
               clipBehavior: Clip.none,
               children: <Widget>[
                 row,
-                ...appControlOverlays(
-                  context,
-                  state,
-                  radius: radius,
-                  layerInset: 1,
-                  ringInset: 1,
-                ),
+                ...appControlOverlays(context, state, radius: radius),
               ],
             ),
           ),

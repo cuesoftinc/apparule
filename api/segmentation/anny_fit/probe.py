@@ -9,7 +9,8 @@ is paired with itself, as a front view with a synthetic side, and as a side view
 and .png in it and is tallied as one. `--variants SEED` replaces each such image by five of its variants (three random crops at 100%, 60% and 35%
 of its sides, a quarter turn and a mirror image, each resized to 960 by 1280), so a pose model's chance hits on scenery are counted over more frames.
 `--squash FACTOR` narrows every subject's front photo to FACTOR of its width (a picture squeezed by a bad resize) and pairs it with the subject's
-own side; `--cross-sex` pairs each subject's front with the side of every subject of the other sex (two different people, as when the wrong side
+own side; `--turn DEGREES` turns every subject's front photo, then its side photo, by DEGREES (a camera turned a quarter or tilted; the other view stays upright);
+`--cross-sex` pairs each subject's front with the side of every subject of the other sex (two different people, as when the wrong side
 photo is uploaded). Prints one line of outcome counts per photo, folder or mode. The photos stay on the machine; nothing is written.
 """
 
@@ -70,6 +71,22 @@ def squash(data: bytes, factor: float) -> bytes:
     return cv2.imencode(".jpg", cv2.resize(image, (max(1, round(w * factor)), h), interpolation=cv2.INTER_AREA))[1].tobytes()
 
 
+def turn(data: bytes, degrees: float) -> bytes:
+    """An encoded image turned by `degrees` (counter-clockwise): a quarter turn exactly, any other angle on a grey canvas big enough to hold it."""
+    image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
+    h, w = image.shape[:2]
+    if degrees % 90 == 0:
+        turned = np.ascontiguousarray(np.rot90(image, int(degrees // 90) % 4))
+    else:
+        m = cv2.getRotationMatrix2D((w / 2, h / 2), degrees, 1.0)
+        cos, sin = abs(m[0, 0]), abs(m[0, 1])
+        nw, nh = int(h * sin + w * cos), int(h * cos + w * sin)
+        m[0, 2] += nw / 2 - w / 2
+        m[1, 2] += nh / 2 - h / 2
+        turned = cv2.warpAffine(image, m, (nw, nh), borderValue=(200, 200, 200))
+    return cv2.imencode(".jpg", turned)[1].tobytes()
+
+
 def cross_sex_pairs(subjects: list) -> list[tuple]:
     """(front subject, side subject) for every pair of subjects of different sex, in name order."""
     return [(a, b) for a in subjects for b in subjects if a.sex != b.sex]
@@ -90,6 +107,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--other", type=Path, nargs="*", default=[], help="photos with no body in them, or folders of them")
     ap.add_argument("--variants", type=int, default=None, metavar="SEED", help="count five variants of each --other image instead of the image itself")
     ap.add_argument("--squash", type=float, default=None, metavar="FACTOR", help="each subject's front photo narrowed to FACTOR of its width, with its own side")
+    ap.add_argument("--turn", type=float, default=None, metavar="DEGREES", help="each subject's front photo, then its side photo, turned by DEGREES, the other view upright")
     ap.add_argument("--cross-sex", action="store_true", help="each subject's front photo with the side photo of every subject of the other sex")
     ap.add_argument("--method", default="anny_fit_v1")
     args = ap.parse_args(argv)
@@ -105,6 +123,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.squash is not None:
             narrowed = [(squash(s.image("front"), args.squash), s) for s in subjects]
             tally(f"each front at {args.squash:.0%} width with its own side", [outcome(pipeline, {"front": f, "side": s.image("side")}, s.height_cm, s.sex) for f, s in narrowed])
+        if args.turn is not None:
+            for view, other in (("front", "side"), ("side", "front")):
+                tally(
+                    f"each {view} turned {args.turn:g} degrees with its own {other}",
+                    [outcome(pipeline, {view: turn(s.image(view), args.turn), other: s.image(other)}, s.height_cm, s.sex) for s in subjects],
+                )
         if args.cross_sex:
             pairs = cross_sex_pairs(subjects)
             tally(

@@ -64,6 +64,7 @@
     "display": { "family": "Space Grotesk", "weight": 700, "size": 36, "line": 42 },
     "title": { "family": "Space Grotesk", "weight": 700, "size": 26, "line": 32 },
     "heading": { "family": "Space Grotesk", "weight": 500, "size": 18, "line": 22 },
+    "bar-title": { "family": "Space Grotesk", "weight": 700, "size": 17, "line": 22 },
     "body": { "family": "Plus Jakarta Sans", "weight": 400, "size": 14, "line": 21 },
     "body-strong": { "family": "Plus Jakarta Sans", "weight": 600, "size": 14, "line": 20 },
     "label": { "family": "Plus Jakarta Sans", "weight": 600, "size": 12, "line": 16 },

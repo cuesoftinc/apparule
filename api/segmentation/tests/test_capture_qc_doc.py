@@ -17,7 +17,8 @@ def test_the_person_found_row_and_the_version_match_the_config():
     for phrase in (
         f"silhouette of ≥ {QC.min_person_area_fraction:.1%} of the frame",
         f"within {QC.person_edge_tolerance:.0%} of the longer side",
-        f"nose ≥ {QC.min_figure_height_fraction:.0%} of the frame height above the lowest ankle",
+        f"nose ≥ {QC.min_figure_height_fraction:.0%} of the frame height from the farther ankle (pixel distance, any direction; "
+        f"≥ {QC.min_body_height_fraction:.0%} when the figure is tilted past {QC.max_tilt_degrees:.0f}°)",
         f"The thresholds version is `{QC.version}`",
     ):
         assert phrase in text, phrase

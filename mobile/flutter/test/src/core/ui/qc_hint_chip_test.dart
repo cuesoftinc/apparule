@@ -7,10 +7,7 @@ void main() {
   group('QCHintChip', () {
     testWidgets('renders the canonical guidance copy', (tester) async {
       await tester.pumpApp(const QCHintChip(code: QcFailCode.tooFar));
-      expect(
-        find.text('Move closer — fill more of the frame'),
-        findsOneWidget,
-      );
+      expect(find.text('Move closer — fill more of the frame'), findsOneWidget);
 
       await tester.pumpApp(const QCHintChip(code: QcFailCode.notFrontal));
       expect(find.text('Face the camera straight on'), findsOneWidget);
@@ -20,7 +17,7 @@ void main() {
       await tester.pumpApp(const QCHintChip(code: QcFailCode.notMeasurable));
       expect(
         find.text(
-          "We couldn't read your measurements — retake in fitted clothes, "
+          'We couldn’t read your measurements — retake in fitted clothes, '
           'arms slightly away, plain background',
         ),
         findsOneWidget,
@@ -35,10 +32,7 @@ void main() {
     });
 
     test('wire codes round-trip through fromWireName', () {
-      expect(
-        QcFailCode.fromWireName('not_frontal'),
-        QcFailCode.notFrontal,
-      );
+      expect(QcFailCode.fromWireName('not_frontal'), QcFailCode.notFrontal);
       for (final code in QcFailCode.values) {
         expect(QcFailCode.fromWireName(code.wireName), code);
       }

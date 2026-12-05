@@ -35,6 +35,8 @@ export interface Account {
   display_name: string;
   /** How the account signs in; absent on older mocks. */
   sign_in_method?: "google" | "apple" | "email";
+  /** Set by PUT /me/age-band; null until answered; absent on older mocks. */
+  age_band?: "13_17" | "18_plus" | null;
   avatar_url: string | null;
   profile_location: ProfileLocation | null;
   deletion_state: "active" | "deletion_pending";

@@ -64,10 +64,7 @@ void main() {
         expect(find.text('Step 2 of 2'), findsOneWidget);
         expect(find.text('Enter Your Code'), findsOneWidget);
         expect(
-          find.text(
-            'We sent a 6-digit code to grace@example.com. '
-            'It expires in 10 minutes.',
-          ),
+          find.text('We sent a 6-digit code to grace@example.com.'),
           findsOneWidget,
         );
         expect(find.text('Verification Code'), findsOneWidget);
@@ -182,7 +179,7 @@ void main() {
     await tester.pump();
 
     expect(
-      find.text("You're offline — check your connection and try again."),
+      find.text('You’re offline — check your connection and try again.'),
       findsOneWidget,
     );
     expect(

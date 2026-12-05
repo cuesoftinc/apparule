@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/code_input.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/resend_row.dart';
 import 'package:apparule/src/features/auth/data/email_sign_in_draft.dart';
 import 'package:apparule/src/features/auth/domain/auth_exception.dart';
@@ -121,19 +122,14 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
 
     return AuthStepScaffold(
       header: AppHeader(
-        style: AppHeaderStyle.largeTitle,
         platform: platform,
-        title: l10n.signInTitle,
-        eyebrow: l10n.emailCodeEyebrow,
-        heading: l10n.emailCodeHeading,
-        subtitle: draft == null
-            ? null
-            : l10n.emailCodeSubtitle(
-                draft.address,
-                draft.sent.expiresIn.inMinutes,
-              ),
+        title: l10n.emailCodeHeading,
         backLabel: l10n.signInBack,
         onBack: () => context.pop(),
+      ),
+      lead: AppPageLead(
+        eyebrow: l10n.emailCodeEyebrow,
+        subtitle: draft == null ? null : l10n.emailCodeSubtitle(draft.address),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

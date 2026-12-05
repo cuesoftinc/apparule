@@ -68,12 +68,12 @@ void main() {
       });
     }
 
-    testWidgets('iOS is 52 px with 12 px corners, Android 40 px pill', (
+    testWidgets('iOS is 52 px with 12 px corners, Android 44 px pill', (
       tester,
     ) async {
       for (final (platform, height, radius) in <(AppPlatform, double, double)>[
         (AppPlatform.ios, 52, 12),
-        (AppPlatform.android, 40, 100),
+        (AppPlatform.android, 44, 100),
       ]) {
         await pumpComponent(
           tester,

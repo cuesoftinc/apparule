@@ -25,43 +25,37 @@ void main() {
 
   group('AppChoiceRow', () {
     for (final brightness in Brightness.values) {
-      testWidgets('selected is the accent tint with an accent border '
-          '(${brightness.name})', (tester) async {
+      testWidgets('the row is ruled by a hairline and selection shows in '
+          'the control (${brightness.name})', (tester) async {
         final colors = colorsOf(brightness);
-        await pumpComponent(
-          tester,
-          SizedBox(
-            width: 353,
-            child: AppChoiceRow(
-              title: 'Standard',
-              selected: false,
-              onChanged: (_) {},
+        for (final selected in <bool>[false, true]) {
+          await pumpComponent(
+            tester,
+            SizedBox(
+              width: 353,
+              child: AppChoiceRow(
+                title: 'Standard',
+                selected: selected,
+                onChanged: (_) {},
+              ),
             ),
-          ),
-          brightness: brightness,
-        );
-        expect(fillOf(colors.bgSurface), findsWidgets);
-        expect(fillOf(colors.accentTint), findsNothing);
-        await pumpComponent(
-          tester,
-          SizedBox(
-            width: 353,
-            child: AppChoiceRow(
-              title: 'Standard',
-              selected: true,
-              onChanged: (_) {},
-            ),
-          ),
-          brightness: brightness,
-        );
-        expect(fillOf(colors.accentTint), findsOneWidget);
-        final row = tester
-            .widgetList<Container>(find.byType(Container))
-            .map((c) => c.decoration)
-            .whereType<BoxDecoration>()
-            .firstWhere((d) => d.color == colors.accentTint);
-        expect((row.border! as Border).top.color, colors.accentDefault);
-        expect((row.border! as Border).top.width, 1.5);
+            brightness: brightness,
+          );
+          expect(fillOf(colors.accentTint), findsNothing);
+          final row = tester
+              .widgetList<Container>(find.byType(Container))
+              .map((c) => c.decoration)
+              .whereType<BoxDecoration>()
+              .firstWhere(
+                (d) =>
+                    d.border is Border &&
+                    d.shape == BoxShape.rectangle &&
+                    (d.border! as Border).bottom.color == colors.lineHairline,
+              );
+          expect((row.border! as Border).bottom.width, 1);
+          expect(row.color, isNull);
+        }
+        expect(fillOf(colors.accentDefault), findsOneWidget);
       });
     }
 

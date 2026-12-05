@@ -1,5 +1,6 @@
 import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -21,6 +22,7 @@ void main() {
     // signed in as the §6 test user, the restored-session boot path.
     await tester.pumpWidget(
       ProviderScope(
+        retry: appProviderRetry,
         overrides: fakeRepositoryOverrides(
           authRepository: AuthRepositoryFake(
             initialSession: AuthRepositoryFake.seedSession,

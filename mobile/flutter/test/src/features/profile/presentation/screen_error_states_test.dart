@@ -82,19 +82,19 @@ void main() {
     'Notification settings': NotificationSettingsScreen.new,
     'Privacy settings': PrivacySettingsScreen.new,
     'Account and data': AccountDataScreen.new,
-    'Edit profile': EditProfileScreen.new,
+    'Edit Profile': EditProfileScreen.new,
   };
 
   Future<void> expectDesignedError(WidgetTester tester) async {
     await tester.pumpAndSettle();
 
     expect(find.byType(AppLoadFailed), findsOneWidget);
-    expect(find.text("We couldn't load this. Try again."), findsOneWidget);
+    expect(find.text('We couldn’t load this. Try again.'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
     expect(find.textContaining('DioException'), findsNothing);
     expect(find.textContaining('404'), findsNothing);
     expect(find.textContaining('validateStatus'), findsNothing);
-    expect(find.textContaining("doesn't exist"), findsNothing);
+    expect(find.textContaining('doesn’t exist'), findsNothing);
     expect(find.byType(NotFoundState), findsNothing);
   }
 
@@ -111,7 +111,7 @@ void main() {
     expect(find.text('Back'), findsWidgets);
     expect(find.byType(AppLoadFailed), findsNothing);
     expect(find.text('Retry'), findsNothing);
-    expect(find.text("We couldn't load this. Try again."), findsNothing);
+    expect(find.text('We couldn’t load this. Try again.'), findsNothing);
     expect(find.textContaining('DioException'), findsNothing);
     expect(find.textContaining('404'), findsNothing);
   }
@@ -174,8 +174,8 @@ void main() {
       );
       await expectNotFound(
         tester,
-        title: 'Profile not found',
-        line: "This profile doesn't exist (or isn't visible).",
+        title: 'Profile Not Found',
+        line: 'This profile doesn’t exist (or isn’t visible).',
       );
     });
 
@@ -186,8 +186,8 @@ void main() {
       );
       await expectNotFound(
         tester,
-        title: 'Profile not found',
-        line: "@nobody.here doesn't exist (or isn't visible).",
+        title: 'Profile Not Found',
+        line: '@nobody.here doesn’t exist (or isn’t visible).',
       );
     });
 
@@ -201,8 +201,8 @@ void main() {
       );
       await expectNotFound(
         tester,
-        title: 'Profile not found',
-        line: "@nobody.here doesn't exist (or isn't visible).",
+        title: 'Profile Not Found',
+        line: '@nobody.here doesn’t exist (or isn’t visible).',
       );
     });
 
@@ -213,8 +213,8 @@ void main() {
       );
       await expectNotFound(
         tester,
-        title: 'Post not found',
-        line: "This post doesn't exist (or isn't visible).",
+        title: 'Post Not Found',
+        line: 'This post doesn’t exist (or isn’t visible).',
       );
     });
 
@@ -225,8 +225,8 @@ void main() {
       );
       await expectNotFound(
         tester,
-        title: 'Post not found',
-        line: "This post doesn't exist (or isn't visible).",
+        title: 'Post Not Found',
+        line: 'This post doesn’t exist (or isn’t visible).',
       );
     });
 

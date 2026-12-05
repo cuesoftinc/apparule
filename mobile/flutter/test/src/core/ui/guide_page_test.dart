@@ -35,9 +35,9 @@ void main() {
     expect(find.text('Second bullet'), findsOneWidget);
   });
 
-  testWidgets('intro carries the "Your height" measure chip', (tester) async {
+  testWidgets('intro carries the "Your Height" measure chip', (tester) async {
     await pumpStep(tester, GuideStep.intro);
-    expect(find.text('Your height'), findsOneWidget);
+    expect(find.text('Your Height'), findsOneWidget);
   });
 
   testWidgets('ready carries the three preparation chips', (tester) async {
@@ -60,6 +60,6 @@ void main() {
   testWidgets('pose-side is pure vector — no diagram text', (tester) async {
     await pumpStep(tester, GuideStep.poseSide);
     expect(find.text('45°'), findsNothing);
-    expect(find.text('Your height'), findsNothing);
+    expect(find.text('Your Height'), findsNothing);
   });
 }

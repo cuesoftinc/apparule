@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_component.dart';
 
-/// The field's outer border: the 52 px container's decoration.
+/// The field's ruled edge: the 52 px container's decoration.
 BoxDecoration _fieldDecoration(WidgetTester tester) {
   final box = tester.widget<Container>(
     find
@@ -23,7 +23,9 @@ void main() {
       final colors = colorsOf(brightness);
       final tag = brightness.name;
 
-      testWidgets('Default is a 52 px strong hairline ($tag)', (tester) async {
+      testWidgets('Default is a 52 px field ruled by a hairline ($tag)', (
+        tester,
+      ) async {
         await pumpComponent(
           tester,
           const SizedBox(
@@ -33,10 +35,11 @@ void main() {
           brightness: brightness,
         );
         final decoration = _fieldDecoration(tester);
-        expect(decoration.color, colors.bgSurface);
+        expect(decoration.color, isNull);
         final border = decoration.border! as Border;
-        expect(border.top.color, colors.lineStrong);
-        expect(border.top.width, 1);
+        expect(border.bottom.color, colors.lineHairline);
+        expect(border.bottom.width, 1);
+        expect(border.top, BorderSide.none);
         expect(
           tester.getSize(find.byType(TextField)).height,
           lessThanOrEqualTo(52),
@@ -45,7 +48,7 @@ void main() {
         expect(find.text('Enter height'), findsOneWidget);
       });
 
-      testWidgets('Hover darkens the border to secondary text ($tag)', (
+      testWidgets('Hover strengthens the rule ($tag)', (
         tester,
       ) async {
         await pumpComponent(
@@ -55,7 +58,7 @@ void main() {
         );
         await hoverOver(tester, find.byType(TextField));
         final border = _fieldDecoration(tester).border! as Border;
-        expect(border.top.color, colors.textSecondary);
+        expect(border.bottom.color, colors.lineStrong);
       });
 
       testWidgets('Focus is a 2 px focus ring ($tag)', (tester) async {
@@ -67,11 +70,11 @@ void main() {
         await tester.tap(find.byType(TextField));
         await tester.pump();
         final border = _fieldDecoration(tester).border! as Border;
-        expect(border.top.color, colors.focusRing);
-        expect(border.top.width, 2);
+        expect(border.bottom.color, colors.focusRing);
+        expect(border.bottom.width, 2);
       });
 
-      testWidgets('Error is a 1.5 px danger border with danger helper ($tag)', (
+      testWidgets('Error is a 1.5 px danger rule with danger helper ($tag)', (
         tester,
       ) async {
         await pumpComponent(
@@ -87,8 +90,8 @@ void main() {
           brightness: brightness,
         );
         final border = _fieldDecoration(tester).border! as Border;
-        expect(border.top.color, colors.stateDanger);
-        expect(border.top.width, 1.5);
+        expect(border.bottom.color, colors.stateDanger);
+        expect(border.bottom.width, 1.5);
         expect(find.text('Plain helper'), findsNothing);
         expect(
           tester.widget<Text>(find.text('Enter a number')).style!.color,
@@ -96,7 +99,7 @@ void main() {
         );
       });
 
-      testWidgets('Disabled is raised, dimmed and rejects input ($tag)', (
+      testWidgets('Disabled is dimmed and rejects input ($tag)', (
         tester,
       ) async {
         final controller = TextEditingController();
@@ -113,7 +116,8 @@ void main() {
           ),
           brightness: brightness,
         );
-        expect(_fieldDecoration(tester).color, colors.bgRaised);
+        final border = _fieldDecoration(tester).border! as Border;
+        expect(border.bottom.color, colors.lineHairline);
         expect(dimmedTo(tester, find.byType(TextField), 0.4), isTrue);
         await tester.enterText(find.byType(TextField), '12');
         expect(controller.text, isEmpty);

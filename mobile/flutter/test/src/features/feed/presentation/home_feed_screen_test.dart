@@ -206,7 +206,7 @@ void main() {
       );
       await tester.pumpAndSettle();
     }
-    expect(find.text("You're all caught up"), findsOneWidget);
+    expect(find.text('You’re all caught up'), findsOneWidget);
   });
 
   testWidgets('a long press opens the post options sheet, and the report CTA '
@@ -216,10 +216,10 @@ void main() {
 
     await tester.longPressAt(const Offset(100, 300));
     await tester.pumpAndSettle();
-    expect(find.text('Post options'), findsOneWidget);
-    expect(find.text('Copy link'), findsOneWidget);
+    expect(find.text('Post Options'), findsOneWidget);
+    expect(find.text('Copy Link'), findsOneWidget);
 
-    await tester.tap(find.text('Report post'));
+    await tester.tap(find.text('Report Post'));
     await tester.pumpAndSettle();
 
     final reportCta = find.widgetWithText(Button, 'Report');

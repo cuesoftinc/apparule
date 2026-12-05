@@ -17,7 +17,7 @@ SEED_IMAGES_SRC   ?= $(HOME)/work/apparule-seed-intl/images
 SEED_REELS_DIR    ?= $(CURDIR)/dev/seed/reels
 SEED_REELS_SRC    ?= $(HOME)/work/apparule-seed-intl/reels
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model run-segmentation run-commerce run-web run-mobile \
+        test-ads-redis seed-images seed-reels seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model up-measure run-segmentation run-commerce run-web run-mobile \
         test-common-short verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
@@ -170,6 +170,9 @@ run-moderation-model: api/moderation/.env ## Run api/moderation natively with th
 
 up-moderation-model: ## Start the full stack with the real fashion classifier in the moderation image
 	CLASSIFIER=classifier.siglip:create MODERATION_TEST_MODE=false MODERATION_WITH_MODEL=true docker compose up --build -d
+
+up-measure: ## Start the full stack with the Anny fit measuring captures (weights from ANNY_FIT_MODELS_DIR)
+	SEGMENTATION_WITH_ANNY=true MEASURE_METHOD=anny_fit_v1 docker compose up --build -d
 
 verify-moderation: ## Test and lint api/moderation
 	cd api/moderation && pytest && ruff check .

@@ -51,6 +51,9 @@ class AppVideoPlate extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
+    // The plate's text sits on fixed-height media: a larger text size drops
+    // the caption to one line instead of overflowing the plate.
+    final enlarged = MediaQuery.textScalerOf(context).scale(1) > 1;
 
     return ColoredBox(
       color: colors.bgRaised,
@@ -95,56 +98,59 @@ class AppVideoPlate extends StatelessWidget {
                   alignment: Alignment.topLeft,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 276),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: AppSpaceTokens.s8,
-                      children: <Widget>[
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          spacing: AppSpaceTokens.s8,
-                          children: <Widget>[
-                            Flexible(
-                              child: Text(
-                                designer,
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.3,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppSpaceTokens.s8,
+                        children: <Widget>[
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            spacing: AppSpaceTokens.s8,
+                            children: <Widget>[
+                              Flexible(
+                                child: Text(
+                                  designer,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: typography.bodyStrong.copyWith(
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                city,
                                 maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: typography.bodyStrong.copyWith(
+                                style: typography.caption.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            caption,
+                            maxLines: enlarged ? 1 : 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: typography.body.copyWith(
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                          Row(
+                            spacing: AppSpaceTokens.s10,
+                            children: <Widget>[
+                              Text(
+                                price,
+                                maxLines: 1,
+                                style: typography.heading.copyWith(
                                   color: colors.textPrimary,
                                 ),
                               ),
-                            ),
-                            Text(
-                              city,
-                              maxLines: 1,
-                              style: typography.caption.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          caption,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: typography.body.copyWith(
-                            color: colors.textPrimary,
+                              Flexible(child: AppBadge(label: madeLabel)),
+                            ],
                           ),
-                        ),
-                        Row(
-                          spacing: AppSpaceTokens.s10,
-                          children: <Widget>[
-                            Text(
-                              price,
-                              maxLines: 1,
-                              style: typography.heading.copyWith(
-                                color: colors.textPrimary,
-                              ),
-                            ),
-                            Flexible(child: AppBadge(label: madeLabel)),
-                          ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

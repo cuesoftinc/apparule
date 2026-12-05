@@ -11,8 +11,8 @@ import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/open_create_chooser.dart';
 
 /// The ➕ create chooser (M-11, canvas 548:2725): the centre tab opens a
-/// two-option sheet — "Take measurements" preserves the guide-first-run
-/// capture entry; "Post an outfit" is designer-gated (C13 for
+/// two-option sheet — "Take Measurements" preserves the guide-first-run
+/// capture entry; "Post an Outfit" is designer-gated (C13 for
 /// non-designers; designers see the fit-data subtitle and route to the
 /// C15 composer).
 void main() {
@@ -41,9 +41,9 @@ void main() {
 
     expect(find.text('Create'), findsWidgets);
     expect(find.byType(ChoiceCard), findsNWidgets(2));
-    expect(find.text('Take measurements'), findsOneWidget);
+    expect(find.text('Take Measurements'), findsOneWidget);
     expect(find.text('Two photos — about a minute'), findsOneWidget);
-    expect(find.text('Post an outfit'), findsOneWidget);
+    expect(find.text('Post an Outfit'), findsOneWidget);
     // No capture surface yet — the chooser interposes.
     expect(find.byType(CaptureScreen), findsNothing);
     expect(find.byType(CaptureGuideScreen), findsNothing);
@@ -53,7 +53,7 @@ void main() {
       'flag logic survives behind the chooser)', (tester) async {
     await bootAndOpenChooser(tester);
 
-    await tester.tap(find.text('Take measurements'));
+    await tester.tap(find.text('Take Measurements'));
     await tester.pumpAndSettle();
 
     expect(find.byType(CaptureGuideScreen), findsOneWidget);
@@ -66,7 +66,7 @@ void main() {
       preferences: <String, Object>{'capture_guide_seen': true},
     );
 
-    await tester.tap(find.text('Take measurements'));
+    await tester.tap(find.text('Take Measurements'));
     // The viewfinder animates (MI-12) — bounded pumps.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -82,7 +82,7 @@ void main() {
     expect(find.text('Become a designer to post'), findsOneWidget);
     expect(find.text('Share a look with its fit data'), findsNothing);
 
-    await tester.tap(find.text('Post an outfit'));
+    await tester.tap(find.text('Post an Outfit'));
     await tester.pumpAndSettle();
 
     expect(find.byType(DesignerOnboardingScreen), findsOneWidget);
@@ -95,7 +95,7 @@ void main() {
     expect(find.text('Share a look with its fit data'), findsOneWidget);
     expect(find.text('Become a designer to post'), findsNothing);
 
-    await tester.tap(find.text('Post an outfit'));
+    await tester.tap(find.text('Post an Outfit'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ComposerScreen), findsOneWidget);

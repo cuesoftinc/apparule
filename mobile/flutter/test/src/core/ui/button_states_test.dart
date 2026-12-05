@@ -14,6 +14,9 @@ void main() {
       (onPressed) =>
           Button(label: 'Continue', kind: kind, onPressed: onPressed),
       () => find.text('Continue'),
+      wholeDim: (brightness) =>
+          brightness == Brightness.light ||
+          (kind != ButtonKind.primary && kind != ButtonKind.destructive),
     );
   }
 

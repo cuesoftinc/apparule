@@ -246,7 +246,7 @@ class _CameraStep extends StatelessWidget {
                     0,
                   ),
                   child: AppStepIndicator(
-                    step: 1,
+                    step: side ? 2 : 1,
                     label: side ? l10n.captureStepSide : l10n.captureStepFront,
                   ),
                 ),
@@ -560,7 +560,6 @@ class _HeightStep extends StatelessWidget {
         AppHeader(
           style: AppHeaderStyle.largeTitle,
           title: l10n.captureHeaderTitle,
-          eyebrow: l10n.captureStepHeight,
           heading: l10n.captureHeightTitle,
           subtitle: l10n.captureHeightBody,
           onBack: onBack,

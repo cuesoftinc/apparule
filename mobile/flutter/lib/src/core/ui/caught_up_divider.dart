@@ -24,24 +24,33 @@ class CaughtUpDivider extends StatelessWidget {
       child: Row(
         children: <Widget>[
           hairline,
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                Icon(
-                  LucideIcons.circleCheck,
-                  size: 20,
-                  color: colors.accentDefault,
-                ),
-                Text(
-                  "You're all caught up",
-                  style: typography.bodyStrong.copyWith(
-                    color: colors.textPrimary,
+          Flexible(
+            flex: 6,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  Icon(
+                    LucideIcons.circleCheck,
+                    size: 20,
+                    color: colors.accentDefault,
                   ),
-                ),
-              ],
+                  Flexible(
+                    child: Text(
+                      'You’re all caught up',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: typography.bodyStrong.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           hairline,

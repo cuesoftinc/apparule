@@ -26,6 +26,7 @@ import 'package:apparule/src/features/live_events/data/live_repository_fake.dart
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
+import 'package:apparule/src/features/measurements/data/measurement_repository_api.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
@@ -76,6 +77,9 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 /// [apiOrders] and [apiEarnings] do the same for the orders and
 /// designer-money repositories.
 ///
+/// [apiMeasurements] swaps the measurement fake for [MeasurementRepositoryApi]:
+/// the vault, the capture upload and its processing, saves and exports.
+///
 /// [apiPosts] swaps the default post fake for [PostRepositoryApi], which
 /// calls the API for feed, explore, posts, likes, saves, follows, comments
 /// and reports and keeps the fake (same persistence seam) for what the API
@@ -104,6 +108,7 @@ List<Override> fakeRepositoryOverrides({
   bool apiPosts = false,
   bool apiOrders = false,
   bool apiEarnings = false,
+  bool apiMeasurements = false,
   PersistenceService? persistenceService,
   CameraService? cameraService,
   MediaPickerService? mediaPickerService,
@@ -172,7 +177,11 @@ List<Override> fakeRepositoryOverrides({
     },
   ),
   measurementRepositoryProvider.overrideWith(
-    (ref) => measurementRepository ?? MeasurementRepositoryFake(),
+    (ref) =>
+        measurementRepository ??
+        (apiMeasurements
+            ? MeasurementRepositoryApi(dio: ref.watch(apiClientProvider))
+            : MeasurementRepositoryFake()),
   ),
   orderRepositoryProvider.overrideWith(
     (ref) =>

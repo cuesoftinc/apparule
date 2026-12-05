@@ -249,7 +249,7 @@ void main() {
       await pumpBootedApp(tester, authRepository: _signedIn());
 
       await openCreateChooser(tester);
-      await tester.tap(find.text('Take measurements'));
+      await tester.tap(find.text('Take Measurements'));
       await tester.pumpAndSettle();
 
       expect(find.byType(CaptureGuideScreen), findsOneWidget);

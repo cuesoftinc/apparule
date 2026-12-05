@@ -20,26 +20,20 @@ void main() {
             saving: saving,
             onSave: onSave ?? () {},
             onRetake: onRetake ?? () {},
-            children: const <Widget>[
-              SizedBox(height: 40, child: Text('card')),
-            ],
+            children: const <Widget>[SizedBox(height: 40, child: Text('card'))],
           ),
         ),
       );
     }
 
-    testWidgets('low confidences drive the warn header pill', (
-      tester,
-    ) async {
+    testWidgets('low confidences drive the warn header pill', (tester) async {
       await tester.pumpApp(results(confidences: <double>[0.9, 0.55]));
       await tester.pump(const Duration(seconds: 1));
 
       expect(find.text('1 low confidence'), findsOneWidget);
     });
 
-    testWidgets('all-clear confidences read High confidence', (
-      tester,
-    ) async {
+    testWidgets('all-clear confidences read High confidence', (tester) async {
       await tester.pumpApp(results(confidences: <double>[0.9, 0.95]));
       await tester.pump(const Duration(seconds: 1));
 
@@ -53,7 +47,7 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 1));
 
-      await tester.tap(find.text('Save to vault'));
+      await tester.tap(find.text('Save to Vault'));
       await tester.pump(const Duration(milliseconds: 200));
       expect(saves, 1);
     });

@@ -4,6 +4,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/auth/domain/auth_exception.dart';
 import 'package:apparule/src/features/auth/presentation/auth_error_copy.dart';
@@ -80,14 +81,14 @@ class _EmailRequestScreenState extends ConsumerState<EmailRequestScreen> {
 
     return AuthStepScaffold(
       header: AppHeader(
-        style: AppHeaderStyle.largeTitle,
         platform: platform,
-        title: l10n.signInTitle,
-        eyebrow: l10n.emailRequestEyebrow,
-        heading: l10n.emailRequestHeading,
-        subtitle: l10n.emailRequestSubtitle,
+        title: l10n.emailRequestHeading,
         backLabel: l10n.signInBack,
         onBack: () => context.pop(),
+      ),
+      lead: AppPageLead(
+        eyebrow: l10n.emailRequestEyebrow,
+        subtitle: l10n.emailRequestSubtitle,
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -123,6 +124,7 @@ class _EmailRequestScreenState extends ConsumerState<EmailRequestScreen> {
         expand: true,
         platform: platform,
         loading: state.isLoading,
+        loadingLabel: l10n.emailRequestSending,
         onPressed: _send,
       ),
     );

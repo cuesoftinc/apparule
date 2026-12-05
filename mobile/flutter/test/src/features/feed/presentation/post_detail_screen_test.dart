@@ -43,7 +43,7 @@ void main() {
     expect(find.text('₦55,000'), findsOneWidget);
     expect(find.text('27 likes'), findsOneWidget);
     expect(find.text('View all 4 comments'), findsOneWidget);
-    expect(find.text('Request this outfit'), findsOneWidget);
+    expect(find.text('Request This Outfit'), findsOneWidget);
   });
 
   testWidgets('liking on C4 mutates the same repository truth C2 reads', (
@@ -89,7 +89,7 @@ void main() {
   testWidgets('the pinned CTA hands off to the C5 stepper', (tester) async {
     await bootToPost(tester);
 
-    await tester.tap(find.text('Request this outfit'));
+    await tester.tap(find.text('Request This Outfit'));
     await tester.pumpAndSettle();
 
     expect(find.byType(RequestStepperScreen), findsOneWidget);
@@ -124,7 +124,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('More options'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Post options'), findsOneWidget);
+    expect(find.text('Post Options'), findsOneWidget);
   });
 
   testWidgets('a look with several photos shows page dots', (tester) async {
@@ -156,7 +156,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Request this outfit'), findsOneWidget);
+        expect(find.text('Request This Outfit'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

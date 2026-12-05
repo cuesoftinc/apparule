@@ -578,6 +578,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
     required this.display,
     required this.title,
     required this.heading,
+    required this.barTitle,
     required this.body,
     required this.bodyStrong,
     required this.label,
@@ -594,6 +595,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
   final TextStyle display;
   final TextStyle title;
   final TextStyle heading;
+  final TextStyle barTitle;
   final TextStyle body;
   final TextStyle bodyStrong;
   final TextStyle label;
@@ -613,6 +615,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
     display: AppTypeTokens.display,
     title: AppTypeTokens.title,
     heading: AppTypeTokens.heading,
+    barTitle: AppTypeTokens.barTitle,
     body: AppTypeTokens.body,
     bodyStrong: AppTypeTokens.bodyStrong,
     label: AppTypeTokens.label,
@@ -641,6 +644,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
     TextStyle? display,
     TextStyle? title,
     TextStyle? heading,
+    TextStyle? barTitle,
     TextStyle? body,
     TextStyle? bodyStrong,
     TextStyle? label,
@@ -657,6 +661,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
       display: display ?? this.display,
       title: title ?? this.title,
       heading: heading ?? this.heading,
+      barTitle: barTitle ?? this.barTitle,
       body: body ?? this.body,
       bodyStrong: bodyStrong ?? this.bodyStrong,
       label: label ?? this.label,
@@ -678,6 +683,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
       display: TextStyle.lerp(display, other.display, t)!,
       title: TextStyle.lerp(title, other.title, t)!,
       heading: TextStyle.lerp(heading, other.heading, t)!,
+      barTitle: TextStyle.lerp(barTitle, other.barTitle, t)!,
       body: TextStyle.lerp(body, other.body, t)!,
       bodyStrong: TextStyle.lerp(bodyStrong, other.bodyStrong, t)!,
       label: TextStyle.lerp(label, other.label, t)!,

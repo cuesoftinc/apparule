@@ -122,9 +122,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
       dispute: dispute == null
           ? null
           : OrderDispute(
-              reason: DisputeReason.fromWireName(
-                dispute['reason'] as String,
-              ),
+              reason: DisputeReason.fromWireName(dispute['reason'] as String),
               detail: dispute['detail'] as String?,
             ),
       delivery: _deliveryFromSeed(json['delivery'] as Map<String, dynamic>),
@@ -257,9 +255,8 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
             .toList()
           // Newest activity first — the C8 list leads with what moved.
           ..sort(
-            (a, b) => b.events.last.createdAt.compareTo(
-              a.events.last.createdAt,
-            ),
+            (a, b) =>
+                b.events.last.createdAt.compareTo(a.events.last.createdAt),
           );
     return List<Order>.unmodifiable(visible);
   }
@@ -304,7 +301,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
           id: 'msg-local-${++_messageSequence}',
           orderId: orderId,
           authorId: order.designer.id,
-          body: "Got it — thanks! I'll take a look and reply properly shortly.",
+          body: 'Got it — thanks! I’ll take a look and reply properly shortly.',
           own: false,
           createdAt: _now().add(const Duration(milliseconds: 1)),
         ),

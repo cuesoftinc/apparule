@@ -27,7 +27,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Process my photos to estimate measurements'),
+      find.text('Process My Photos to Estimate Measurements'),
       findsOneWidget,
     );
     expect(
@@ -44,7 +44,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Use my city for nearby recommendations'), findsOneWidget);
+    expect(find.text('Use My City for Nearby Recommendations'), findsOneWidget);
     // Consent seeds 40d before the pinned Jul 22 clock → Jun 12.
     expect(
       find.text('Terms of service — accepted Jun 12, 2026'),

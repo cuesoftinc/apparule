@@ -33,3 +33,10 @@ def test_cross_sex_pairs_are_every_front_with_every_side_of_the_other_sex():
     subjects = [SimpleNamespace(id=f"{i}{sex}", sex=sex) for i, sex in enumerate(["women", "men", "women"])]
     pairs = probe.cross_sex_pairs(subjects)
     assert [(a.id, b.id) for a, b in pairs] == [("0women", "1men"), ("1men", "0women"), ("1men", "2women"), ("2women", "1men")]
+
+
+def test_a_turned_photo_swaps_its_sides_for_a_quarter_turn_and_keeps_the_picture_whole_for_any_angle():
+    assert _shape(probe.turn(_jpeg(300, 200), 90)) == (200, 300) and _shape(probe.turn(_jpeg(300, 200), 180)) == (300, 200)
+    assert _shape(probe.turn(_jpeg(300, 200), 0)) == (300, 200)
+    h, w = _shape(probe.turn(_jpeg(300, 200), 45))
+    assert h > 300 * 0.7 and w > 200 * 0.7 and h * w > 300 * 200

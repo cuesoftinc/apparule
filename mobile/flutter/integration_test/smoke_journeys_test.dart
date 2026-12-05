@@ -43,12 +43,12 @@ void main() {
       await $('I am 18 or older').tap();
       await $('Continue').tap();
       await $('Welcome, Kiki 👋').waitUntilVisible();
-      await $('Take your first measurement').waitUntilVisible();
+      await $('Take Your First Measurement').waitUntilVisible();
 
       // Skip for now → the home feed, telling the seeded §6 story:
       // kiki's followed designers on the story rail and their posts in
       // the column.
-      await $('Skip for now').tap();
+      await $('Skip for Now').tap();
       await $('amara.designs').waitUntilVisible();
       await $(PostCard).waitUntilVisible();
     },
@@ -71,24 +71,24 @@ void main() {
 
       // ➕ → the M-11 create chooser.
       await $(find.bySemanticsLabel('Create')).tap();
-      await $('Take measurements').waitUntilVisible();
+      await $('Take Measurements').waitUntilVisible();
 
       // First run → the C6 guide (M-8/M-10), five canvas steps.
-      await $('Take measurements').tap();
+      await $('Take Measurements').tap();
       await $('Guide A-Z').waitUntilVisible();
       await $('Next').tap();
-      await $('Get ready').waitUntilVisible();
+      await $('Get Ready').waitUntilVisible();
       await $('Next').tap();
-      await $('Set your phone up').waitUntilVisible();
+      await $('Set Your Phone Up').waitUntilVisible();
       await $('Next').tap();
-      await $('Strike the pose').waitUntilVisible();
+      await $('Strike the Pose').waitUntilVisible();
       await $('Next').tap();
-      await $('Turn to the side').waitUntilVisible();
+      await $('Turn to the Side').waitUntilVisible();
 
       // Into the viewfinder: auto-capture (no shutter) fires the 3-2-1
       // per pose by itself — the journey just watches the pose bar
       // advance front → side (M-10).
-      await $('Start capture').tap();
+      await $('Start Capture').tap();
       await $('Pose 1 of 2').waitUntilVisible();
       await $('Pose 2 of 2').waitUntilVisible();
 
@@ -102,7 +102,7 @@ void main() {
       // connection — the flutter_test-documented confusion risk, and
       // this suite's CI-proven repro (runs 29977089254/29977634721).
       // Typed entry stays covered by the capture widget tests.
-      await $('Your height').waitUntilVisible();
+      await $('Your Height').waitUntilVisible();
       await $(find.bySemanticsLabel('Height slider')).tap();
       await $('Continue').tap();
 
@@ -110,10 +110,10 @@ void main() {
       // scan maps the FULL tailor template (women = 17 for the seeded
       // profile), so the save CTA sits below the fold — scroll to it.
       await $('Your measurements').waitUntilVisible();
-      await $('Save to vault').scrollTo();
+      await $('Save to Vault').scrollTo();
 
       // …and saving lands in C7 with the just-captured session.
-      await $('Save to vault').tap();
+      await $('Save to Vault').tap();
       await $('Measured today').waitUntilVisible();
       await $('Up to date · 17 measurements').waitUntilVisible();
     },
@@ -130,14 +130,12 @@ void main() {
       // Explore grid → the seeded ankara post's C4 detail.
       await $(find.bySemanticsLabel('Explore')).tap();
       await $(
-        find.bySemanticsLabel(
-          'Model in an ankara maxi skirt on the runway',
-        ),
+        find.bySemanticsLabel('Model in an ankara maxi skirt on the runway'),
       ).tap();
-      await $('Request this outfit').waitUntilVisible();
+      await $('Request This Outfit').waitUntilVisible();
 
       // C5 step 1 — the vault snapshot picker, newest preselected (D63).
-      await $('Request this outfit').tap();
+      await $('Request This Outfit').tap();
       await $('New Request · 1 of 3').waitUntilVisible();
       await $('Pick a Measurement Snapshot').waitUntilVisible();
       await $('Fresh').waitUntilVisible();
@@ -219,12 +217,12 @@ void main() {
       // screen — log out lives here).
       await $(find.bySemanticsLabel('Profile')).tap();
       await $(find.byTooltip('Settings')).tap();
-      await $.scrollUntilVisible(finder: $('Account & data'));
-      await $('Account & data').tap();
-      await $.scrollUntilVisible(finder: $('Log out'));
+      await $.scrollUntilVisible(finder: $('Account and Data'));
+      await $('Account and Data').tap();
+      await $.scrollUntilVisible(finder: $('Log Out'));
 
       // Sign out → the live redirect lands C1 (flows/auth.md §2).
-      await $('Log out').tap();
+      await $('Log Out').tap();
       await $('Continue with Google').waitUntilVisible();
     },
   );

@@ -651,6 +651,7 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 		switch msg.Status {
 		case "measured":
 			update.Status = "pending_save"
+			update.Method = &msg.Method // the session records the estimator that measured it
 			inputs := make([]repository.MeasurementInput, 0, len(msg.Measurements))
 			for _, m := range msg.Measurements {
 				inputs = append(inputs, repository.MeasurementInput{Name: m.Name, ValueCM: round1(m.ValueCM), Source: "pipeline", Confidence: m.Confidence})

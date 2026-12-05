@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/list_group.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
@@ -84,12 +85,22 @@ class _SettingsBody extends ConsumerWidget {
       children: <Widget>[AppSectionLabel(label), group],
     );
 
+    final identity = switch (profile.signInMethod) {
+      SignInMethod.google => l10n.settingsIdentityGoogle(profile.email),
+      SignInMethod.apple => l10n.settingsIdentityApple(profile.email),
+      SignInMethod.emailCode => l10n.settingsIdentityEmailCode(profile.email),
+      null => profile.email,
+    };
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s12,
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s24,
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s12,
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s24,
+        ),
       ),
       children: <Widget>[
         if (profile.deletionPending) ...<Widget>[
@@ -105,9 +116,7 @@ class _SettingsBody extends ConsumerWidget {
             children: <Widget>[
               AppListRow(
                 title: profile.displayName,
-                detail:
-                    '@${profile.username} · '
-                    '${l10n.settingsGoogleIdentity(profile.email)}',
+                detail: '@${profile.username} · $identity',
               ),
             ],
           ),
@@ -180,29 +189,27 @@ class _SettingsBody extends ConsumerWidget {
           l10n.settingsMeasurementSet,
           AppListGroup(
             children: <Widget>[
-              // A-10: no segment reads selected until the one-time chooser
-              // (or a tap here) sets the profile's template.
+              // A null template reads as the default set (Women) until the
+              // one-time chooser or a tap here sets it.
               AppListRow(
                 title: l10n.settingsMeasurementSetMeta,
                 bottom: _Fit(
-                  AppSegmentedControl<MeasurementTemplate?>(
-                    segments: <(MeasurementTemplate?, String)>[
+                  AppSegmentedControl<MeasurementTemplate>(
+                    segments: <(MeasurementTemplate, String)>[
                       (
                         MeasurementTemplate.women,
                         l10n.manualTemplateWomenShort,
                       ),
                       (MeasurementTemplate.men, l10n.manualTemplateMenShort),
                     ],
-                    selected: profile.measurementTemplate,
-                    onChanged: (template) {
-                      if (template != null) {
-                        unawaited(
-                          ref
-                              .read(settingsViewModelProvider.notifier)
-                              .setMeasurementTemplate(template),
-                        );
-                      }
-                    },
+                    selected:
+                        profile.measurementTemplate ??
+                        MeasurementTemplate.women,
+                    onChanged: (template) => unawaited(
+                      ref
+                          .read(settingsViewModelProvider.notifier)
+                          .setMeasurementTemplate(template),
+                    ),
                   ),
                 ),
               ),

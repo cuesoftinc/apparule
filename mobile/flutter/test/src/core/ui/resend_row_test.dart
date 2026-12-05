@@ -72,10 +72,10 @@ void main() {
       });
     }
 
-    testWidgets('iOS is 52 px tall, Android 40 px', (tester) async {
+    testWidgets('iOS is 52 px tall, Android 44 px', (tester) async {
       for (final (platform, height) in <(AppPlatform, double)>[
         (AppPlatform.ios, 52),
-        (AppPlatform.android, 40),
+        (AppPlatform.android, 44),
       ]) {
         await pumpComponent(
           tester,

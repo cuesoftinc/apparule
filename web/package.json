@@ -9,7 +9,7 @@
     "prebuild": "npm run generate:openapi",
     "build": "next build",
     "start": "next start",
-    "lint": "npm run prettier:check && npm run eslint && npm run check:boundaries && npm run check:currency",
+    "lint": "npm run prettier:check && npm run eslint && npm run check:boundaries && npm run check:currency && npm run check:account-contract",
     "lint:fix": "npm run eslint:fix && npm run prettier:fix",
     "prettier:cli": "prettier \"**/*.{ts,tsx,js,jsx,mjs,cjs}\"",
     "prettier:check": "npm run prettier:cli -- -l",
@@ -20,6 +20,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:currency": "node scripts/check-currency.mjs",
+    "check:account-contract": "node scripts/check-account-contract.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"

@@ -150,8 +150,15 @@ class AppHeader extends StatelessWidget {
     );
   }
 
+  /// The header never grows past 1.5x text, so a pinned header leaves room
+  /// for the page under it at the largest text sizes.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.5,
+    child: Builder(builder: _content),
+  );
+
+  Widget _content(BuildContext context) {
     if (_social) return _buildSocial(context);
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
@@ -159,6 +166,22 @@ class AppHeader extends StatelessWidget {
     final resolved = AppPlatform.resolve(context, platform);
     final ios = resolved.isIos;
     final inline = style == AppHeaderStyle.inline;
+
+    if (inline) {
+      return _buildInline(
+        context,
+        resolved,
+        back: onBack == null
+            ? null
+            : AppIconButton(
+                icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
+                plain: true,
+                size: AppIconButtonSize.l,
+                onPressed: onBack,
+                semanticLabel: backLabel!,
+              ),
+      );
+    }
 
     final back = onBack == null
         ? null
@@ -204,18 +227,7 @@ class AppHeader extends StatelessWidget {
               height: slotHeight,
               child: Align(alignment: Alignment.centerLeft, child: back),
             ),
-          if (inline) ...<Widget>[
-            const SizedBox(width: AppSpaceTokens.s12),
-            Expanded(
-              child: Text(
-                title ?? '',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: typography.heading.copyWith(color: colors.textPrimary),
-              ),
-            ),
-          ] else
-            const Spacer(),
+          const Spacer(),
           SizedBox(
             height: slotHeight,
             child: Align(alignment: Alignment.centerRight, child: trailing),
@@ -224,60 +236,96 @@ class AppHeader extends StatelessWidget {
       );
     }
 
-    final headingBlock = inline
-        ? null
-        : Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: ios ? 0 : AppSpaceTokens.s8,
+    final headingBlock = Padding(
+      padding: EdgeInsets.symmetric(horizontal: ios ? 0 : AppSpaceTokens.s8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (eyebrow != null)
+            Text(
+              eyebrow!,
+              style: typography.label.copyWith(color: colors.accentPressed),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                if (eyebrow != null)
-                  Text(
-                    eyebrow!,
-                    style: typography.label.copyWith(
-                      color: colors.accentPressed,
-                    ),
-                  ),
-                if (heading != null) ...<Widget>[
-                  const SizedBox(height: AppSpaceTokens.s4),
-                  Text(
-                    heading!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: typography.title.copyWith(color: colors.textPrimary),
-                  ),
-                ],
-                if (subtitle != null) ...<Widget>[
-                  const SizedBox(height: AppSpaceTokens.s4),
-                  Text(
-                    subtitle!,
-                    style: typography.body.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ],
-              ],
+          if (heading != null) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s4),
+            Text(
+              heading!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: typography.title.copyWith(color: colors.textPrimary),
             ),
-          );
+          ],
+          if (subtitle != null) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s4),
+            Text(
+              subtitle!,
+              style: typography.body.copyWith(color: colors.textSecondary),
+            ),
+          ],
+        ],
+      ),
+    );
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
         ios ? AppSpaceTokens.s20 : AppSpaceTokens.s12,
         AppSpaceTokens.s8,
         ios ? AppSpaceTokens.s20 : AppSpaceTokens.s12,
-        inline && !ios ? AppSpaceTokens.s8 : AppSpaceTokens.s12,
+        AppSpaceTokens.s12,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           nav,
-          if (headingBlock != null) ...<Widget>[
-            const SizedBox(height: AppSpaceTokens.s8),
-            headingBlock,
-          ],
+          const SizedBox(height: AppSpaceTokens.s8),
+          headingBlock,
+        ],
+      ),
+    );
+  }
+}
+
+extension on AppHeader {
+  /// The inline Figma `Header` (18:223 iOS, 36:750 Android): a plain 44 px
+  /// back control, the 17 px Bar Title (centred on iOS between two 80 px
+  /// slots, left-aligned on Android) and the trailing action slot.
+  Widget _buildInline(
+    BuildContext context,
+    AppPlatform resolved, {
+    required Widget? back,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final typography = theme.extension<AppTypography>()!;
+    final ios = resolved.isIos;
+    final slotHeight = ios ? 44.0 : 48.0;
+    const slotWidth = 80.0;
+    final titleText = Text(
+      title ?? '',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: ios ? TextAlign.center : TextAlign.start,
+      style: typography.barTitle.copyWith(color: colors.textPrimary),
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: ios ? AppSpaceTokens.s20 : AppSpaceTokens.s12,
+        vertical: ios ? 0 : 2,
+      ),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: slotWidth,
+            height: slotHeight,
+            child: Align(alignment: Alignment.centerLeft, child: back),
+          ),
+          Expanded(child: titleText),
+          SizedBox(
+            width: slotWidth,
+            height: slotHeight,
+            child: Align(alignment: Alignment.centerRight, child: trailing),
+          ),
         ],
       ),
     );
