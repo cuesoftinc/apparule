@@ -75,12 +75,16 @@ class MediaAction extends StatelessWidget {
         ? colors.violetSoft
         : colors.accentDefault;
     final glyphColor = active ? activeInk : ink;
+    // Figma Inline: the heart, comment and share art is 16 to 18 px inside the
+    // 24 px glyph box, so they draw at 19 px; Rail keeps the full 24.
+    final art = rail ? 24.0 : 19.0;
     final glyph = switch (kind) {
       MediaActionKind.like when active => LucideHeart(
         color: glyphColor,
         filled: true,
+        size: art,
       ),
-      MediaActionKind.like => LucideHeart(color: glyphColor),
+      MediaActionKind.like => LucideHeart(color: glyphColor, size: art),
       MediaActionKind.save => SvgPicture.string(
         _glyph(_hangerPath, glyphColor, filled: active),
         width: 24,
@@ -91,11 +95,18 @@ class MediaAction extends StatelessWidget {
         width: 24,
         height: 24,
       ),
+      MediaActionKind.comment ||
+      MediaActionKind.share => Icon(kind.icon, size: art, color: glyphColor),
       _ => Icon(kind.icon, size: 24, color: glyphColor),
     };
-    final shown = kind == MediaActionKind.like
-        ? _LikePop(active: active, child: glyph)
-        : glyph;
+    final shown = SizedBox.square(
+      dimension: 24,
+      child: Center(
+        child: kind == MediaActionKind.like
+            ? _LikePop(active: active, child: glyph)
+            : glyph,
+      ),
+    );
     final label = count == null
         ? null
         : Text(
