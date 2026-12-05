@@ -144,9 +144,6 @@ class _FollowList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
 
     if (rows.isEmpty) {
       return EmptyStateBody(

@@ -6,10 +6,10 @@ import 'package:material_ui/material_ui.dart';
 enum StateMessageKind { empty, error }
 
 /// StateMessage — the Figma `Empty State` and `Error State`: a 64 px icon
-/// disc (accent tint for empty, raised for error), a Heading title, a Body line
-/// up to 280 px wide and an optional 160 x 44 button (raised for empty, accent for
-/// error), centred, with 24 px side and 32 px vertical padding and 12 px
-/// between the parts.
+/// disc (accent tint for empty, raised for error), a Heading title, a Body
+/// line up to 280 px wide and an optional 160 x 44 button (raised for empty,
+/// accent for error), centred, with 24 px side and 32 px vertical padding and
+/// 12 px between the parts.
 class StateMessage extends StatelessWidget {
   const StateMessage({
     required this.kind,
