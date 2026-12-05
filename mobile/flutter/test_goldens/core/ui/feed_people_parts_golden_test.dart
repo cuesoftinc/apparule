@@ -1,6 +1,8 @@
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/media_pill.dart';
+import 'package:apparule/src/core/ui/follow_chip.dart';
+import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/notification_row.dart';
 import 'package:apparule/src/core/ui/profile_header.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
@@ -127,17 +129,32 @@ void main() {
         'tabs ${tab.name}': () => ProfileTabs(selected: tab, onSelect: (_) {}),
       'notifications': () => Column(
         children: <Widget>[
-          for (final kind in NotificationRowKind.values.take(6))
-            NotificationRow(
-              kind: kind,
-              actor: 'Obiageli Nnamdi',
-              message: 'liked your look.',
-              age: '2m',
-              image: null,
-              unread: kind == NotificationRowKind.like,
-              thumb: kind == NotificationRowKind.like ? goldenPhoto : null,
-              onPressed: () {},
-            ),
+          NotificationRow(
+            name: 'Chidi Okafor',
+            detail: 'liked your look · 2h',
+            unread: true,
+            thumb: goldenPhoto,
+            onPressed: () {},
+          ),
+          NotificationRow(
+            name: 'Tunde Bello',
+            detail: 'started following you · 5h',
+            unread: true,
+            trailing: const FollowChip(label: 'Follow Back', onPressed: null),
+            onPressed: () {},
+          ),
+          NotificationRow(
+            name: 'Lagos Fashion Week',
+            detail: 'starts tomorrow at 6pm · 2d',
+            date: (month: 'Dec', day: '5'),
+            onPressed: () {},
+          ),
+          NotificationRow(
+            name: 'Atelier Fans',
+            detail: 'is live now · 3d',
+            trailing: const LiveBadge(),
+            onPressed: () {},
+          ),
         ],
       ),
       'upload slot': () => Row(

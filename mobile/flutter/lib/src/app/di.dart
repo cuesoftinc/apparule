@@ -248,8 +248,6 @@ List<Override> fakeRepositoryOverrides({
         (apiAuth
             ? NotificationRepositoryApi(dio: ref.watch(apiClientProvider))
             : NotificationRepositoryFake());
-    // The define is invisible to the analyzer.
-    // ignore: dead_code
     return _notificationStates ? NotificationRepositoryStates() : inner;
   }),
   // [profileRepository]/[earningsRepository] are the profile/earnings
