@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart';
+import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
@@ -7,7 +8,6 @@ import 'package:apparule/src/features/measurements/data/measurement_repository_f
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
@@ -15,8 +15,7 @@ import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/pump_variant.dart';
 
-/// C9 own profile: the vault-ring header, graph-derived counts, the
-/// grid/saved tabs over the liked/saved projections (pages.md C9).
+/// The You tab: the Figma header, counts off the lists, the four tabs.
 void main() {
   final pinned = DateTime.utc(2026, 7, 22, 12);
 
@@ -43,62 +42,69 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('renders the seeded header: identity, meta line, counts '
-      'off the graph', (tester) async {
+  testWidgets('renders the header: handle, identity, counts off the lists, '
+      'Edit Profile beside Share Profile', (tester) async {
     await pump(tester);
 
-    expect(find.text('temi.adeyemi'), findsOneWidget);
+    expect(find.text('@temi.adeyemi'), findsOneWidget);
     expect(find.text('Temitope Adeyemi'), findsOneWidget);
     expect(
       find.text(
-        'Lagos · Lagos girl who lives in ankara and lace. Saving looks for '
-        'owambe season. · vault is private',
+        'Lagos girl who lives in ankara and lace. Saving looks for owambe '
+        'season.',
       ),
       findsOneWidget,
     );
-    // Non-designer: 0 posts, 0 followers, following mirrors the graph.
-    expect(find.text('posts'), findsOneWidget);
-    expect(find.text('followers'), findsOneWidget);
-    expect(find.text('following'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Looks'), findsOneWidget);
+    expect(find.text('Followers'), findsOneWidget);
+    expect(find.text('Following'), findsOneWidget);
+    // A shopper's Looks are the saved ones: the count is the grid's.
+    expect(find.text('2'), findsWidgets);
     expect(find.text('Edit Profile'), findsOneWidget);
-    expect(find.text('Measurement Vault'), findsOneWidget);
+    expect(find.text('Share Profile'), findsOneWidget);
   });
 
-  testWidgets('the header avatar carries the MI-11 freshness ring — the '
-      'C7 entry', (tester) async {
-    await pump(tester);
-
-    final avatar = tester.widget<Avatar>(find.byType(Avatar));
-    // The seeded vault's newest session is fresh (<30d) → gradient.
-    expect(avatar.ring, AvatarRing.gradient);
-    expect(avatar.size, AvatarSize.s96);
-    expect(
-      find.bySemanticsLabel('Open your measurement vault'),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('the C10 bell and the settings gear ride the app bar', (
+  testWidgets('the avatar is a 72 px Story Ring with the add badge', (
     tester,
   ) async {
     await pump(tester);
 
-    expect(find.byIcon(LucideIcons.bell), findsOneWidget);
-    expect(find.byIcon(LucideIcons.settings), findsOneWidget);
+    final ring = tester.widget<StoryRing>(find.byType(StoryRing));
+    expect(ring.kind, StoryRingKind.ownAdd);
+    expect(ring.size, StoryRingSize.l);
   });
 
-  testWidgets('grid tabs: liked projection first, saved on the second '
-      '(viewer-private)', (tester) async {
+  testWidgets('the plus and the more control ride the header; more lists '
+      'the vault, notifications, orders and settings', (tester) async {
     await pump(tester);
 
-    // temi's liked set seeds 3 posts.
-    expect(find.byType(Image), findsNWidgets(3));
-
-    await tester.tap(find.byIcon(LucideIcons.bookmark));
+    expect(find.bySemanticsLabel('Create'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('More'));
     await tester.pumpAndSettle();
-    // Saved set seeds 2.
-    expect(find.byType(Image), findsNWidgets(2));
+    expect(find.text('Measurement Vault'), findsOneWidget);
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Orders'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+  });
+
+  testWidgets('four tabs: saved looks first, an empty Reels tab, an empty '
+      'Tagged tab in the Figma words', (tester) async {
+    await pump(tester);
+
+    // temi's saved set seeds 2.
+    expect(find.byType(ReelGridTile), findsNWidgets(2));
+
+    await tester.tap(find.bySemanticsLabel('Reels'));
+    await tester.pumpAndSettle();
+    expect(find.text('No looks yet'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Tagged'));
+    await tester.pumpAndSettle();
+    expect(find.text('No tagged looks yet'), findsOneWidget);
+    expect(
+      find.text('Looks designers tag you in show up here.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (

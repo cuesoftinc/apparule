@@ -132,6 +132,138 @@
         "state": "New York",
         "country": "US"
       }
+    },
+    {
+      "username": "ibi.briggs",
+      "display_name": "Ibinabo Briggs",
+      "avatar_url": "/social/avatars/ibi.briggs.jpg",
+      "bio": "Port Harcourt. Tall, so I only buy what is cut to my length.",
+      "location": {
+        "city": "Port Harcourt",
+        "state": "Rivers",
+        "country": "NG"
+      }
+    },
+    {
+      "username": "amani.said",
+      "display_name": "Amani Said",
+      "avatar_url": "/social/avatars/amani.said.jpg",
+      "bio": "Mombasa, old town. Kanga and kitenge, linen for the coast heat.",
+      "location": {
+        "city": "Mombasa",
+        "state": "Mombasa",
+        "country": "KE"
+      }
+    },
+    {
+      "username": "aicha.kone",
+      "display_name": "Aïcha Koné",
+      "avatar_url": "/social/avatars/aicha.kone.jpg",
+      "bio": "Abidjan. Boubous for ceremonies, pagnes for the rest of the week.",
+      "location": {
+        "city": "Abidjan",
+        "state": "Abidjan",
+        "country": "CI"
+      }
+    },
+    {
+      "username": "fatou.ndiaye",
+      "display_name": "Fatou Ndiaye",
+      "avatar_url": "/social/avatars/fatou.ndiaye.jpg",
+      "bio": "Dakar. Tabaski outfits planned a year ahead, wax and bazin only.",
+      "location": {
+        "city": "Dakar",
+        "state": "Dakar",
+        "country": "SN"
+      }
+    },
+    {
+      "username": "sanne.devries",
+      "display_name": "Sanne de Vries",
+      "avatar_url": "/social/avatars/sanne.devries.jpg",
+      "bio": "Amsterdam. Cycling in wax-print jumpsuits, tall sizes only.",
+      "location": {
+        "city": "Amsterdam",
+        "state": "North Holland",
+        "country": "NL"
+      }
+    },
+    {
+      "username": "giulia.fe",
+      "display_name": "Giulia Ferrante",
+      "avatar_url": "/social/avatars/giulia.fe.jpg",
+      "bio": "Rome. Planning a wedding with an African dress and Italian tailoring.",
+      "location": {
+        "city": "Rome",
+        "state": "Lazio",
+        "country": "IT"
+      }
+    },
+    {
+      "username": "imani.carter",
+      "display_name": "Imani Carter",
+      "avatar_url": "/social/avatars/imani.carter.jpg",
+      "bio": "Atlanta. Collecting looks from the diaspora, aso-ebi for every wedding.",
+      "location": {
+        "city": "Atlanta",
+        "state": "Georgia",
+        "country": "US"
+      }
+    },
+    {
+      "username": "sofia.reyes.la",
+      "display_name": "Sofia Reyes",
+      "avatar_url": "/social/avatars/sofia.reyes.la.jpg",
+      "bio": "Los Angeles. Colour, embroidery and prints, always made to measure.",
+      "location": {
+        "city": "Los Angeles",
+        "state": "California",
+        "country": "US"
+      }
+    },
+    {
+      "username": "tobenna.ugwu",
+      "display_name": "Tobenna Ugwu",
+      "avatar_url": "/social/avatars/tobenna.ugwu.jpg",
+      "bio": "Houston, Nigerian American. Agbada for the family weddings back home.",
+      "location": {
+        "city": "Houston",
+        "state": "Texas",
+        "country": "US"
+      }
+    },
+    {
+      "username": "ayesha.rahman",
+      "display_name": "Ayesha Rahman",
+      "avatar_url": "/social/avatars/ayesha.rahman.jpg",
+      "bio": "Toronto. Modest wear and festival outfits, fitted by video call.",
+      "location": {
+        "city": "Toronto",
+        "state": "Ontario",
+        "country": "CA"
+      }
+    },
+    {
+      "username": "seoyeon.park",
+      "display_name": "Seo-yeon Park",
+      "avatar_url": "/social/avatars/seoyeon.park.jpg",
+      "bio": "Seoul. Oversized shapes, layers and quiet details from small studios.",
+      "location": {
+        "city": "Seoul",
+        "state": "Seoul",
+        "country": "KR"
+      }
+    },
+    {
+      "username": "haruto.nk",
+      "display_name": "Haruto Nakamura",
+      "avatar_url": "/social/avatars/haruto.nk.jpg",
+      "bio": "Tokyo. Vintage textiles, workwear and jackets that fit properly.",
+      "location": {
+        "city": "Tokyo",
+        "state": "Tokyo",
+        "country": "JP"
+      }
     }
   ],
   "follows": [
