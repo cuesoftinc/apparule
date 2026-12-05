@@ -35,24 +35,17 @@ void main() {
         StateMessage(
           kind: StateMessageKind.empty,
           icon: AppIcons.users,
-          title: 'Follow designers to fill your feed',
-          body:
-              'Posts, Reels and looks from designers you follow show up here.',
-          actionLabel: 'Find Designers',
+          title: 'Nothing yet',
+          body: 'One short line.',
+          actionLabel: 'Go Now',
           onAction: () {},
         ),
       );
       final root = tester.getRect(find.byType(StateMessage));
       final disc = tester.getRect(_disc(AppIcons.users));
       final glyph = tester.widget<Icon>(find.byIcon(AppIcons.users));
-      final title = tester.getRect(
-        find.text('Follow designers to fill your feed'),
-      );
-      final body = tester.getRect(
-        find.text(
-          'Posts, Reels and looks from designers you follow show up here.',
-        ),
-      );
+      final title = tester.getRect(find.text('Nothing yet'));
+      final body = tester.getRect(find.text('One short line.'));
       final button = tester.getRect(_button);
 
       expect(root.width, _figmaWidth);
