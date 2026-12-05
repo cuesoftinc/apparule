@@ -42,6 +42,9 @@ type Counts struct {
 	Follows       int `json:"follows"`
 	Orders        int `json:"orders"`
 	Messages      int `json:"thread_messages"`
+	Conversations int `json:"conversations"`
+	ChatMessages  int `json:"chat_messages"`
+	ChatPeople    int `json:"chat_people"`
 	Notifications int `json:"notifications"`
 	Sessions      int `json:"vault_sessions"`
 	Measurements  int `json:"measurements"`
@@ -90,6 +93,9 @@ type run struct {
 	account map[string]string     // username -> account id
 	design  map[string]string     // username -> designer profile id
 	avatar  map[string]*string
+	// chatPeople are the friends the Inbox sample adds, by username.
+	chatPeople map[string]string
+	chatIDs    []string
 }
 
 type postState struct {
@@ -156,6 +162,9 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 		}
 		for _, w := range walkers {
 			if err := r.forWalker(tx, w); err != nil {
+				return fmt.Errorf("walker %s: %w", w.username, err)
+			}
+			if err := r.chats(tx, w, walkers); err != nil {
 				return fmt.Errorf("walker %s: %w", w.username, err)
 			}
 		}

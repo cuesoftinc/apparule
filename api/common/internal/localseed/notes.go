@@ -183,6 +183,8 @@ func (r *run) totals(tx pgx.Tx) error {
 		{&t.Orders, `SELECT count(*) FROM request WHERE post_id::text = ANY($1)`, []any{ids}},
 		{&t.Messages, `SELECT count(*) FROM thread_message m JOIN request r ON r.id = m.request_id WHERE r.post_id::text = ANY($1)`, []any{ids}},
 		{&t.Notifications, `SELECT count(*) FROM notification WHERE account_id::text = ANY($1)`, []any{owners}},
+		{&t.Conversations, `SELECT count(*) FROM conversation WHERE id::text = ANY($1)`, []any{r.chatIDs}},
+		{&t.ChatMessages, `SELECT count(*) FROM message WHERE conversation_id::text = ANY($1)`, []any{r.chatIDs}},
 		{&t.Sessions, `SELECT count(*) FROM measurement_session WHERE idempotency_key = $1`, []any{sessionKey}},
 		{&t.Measurements, `SELECT count(*) FROM measurement m JOIN measurement_session s ON s.id = m.session_id WHERE s.idempotency_key = $1`, []any{sessionKey}},
 	} {
