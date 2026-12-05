@@ -18,15 +18,13 @@ void main() {
           brightness: brightness,
         );
         final colors = colorsOf(brightness);
-        final box = tester.widget<DecoratedBox>(
-          find
-              .descendant(
-                of: find.byType(AppMediaPill),
-                matching: find.byType(DecoratedBox),
-              )
-              .first,
+        final box = tester.widget<Container>(
+          find.descendant(
+            of: find.byType(AppMediaPill),
+            matching: find.byType(Container),
+          ),
         );
-        final decoration = box.decoration as BoxDecoration;
+        final decoration = box.decoration! as BoxDecoration;
         expect(decoration.color, AppMediaPill.fill);
         expect((decoration.border! as Border).top.color, AppMediaPill.rim);
         expect(
