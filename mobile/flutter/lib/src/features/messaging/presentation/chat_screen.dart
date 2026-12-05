@@ -23,9 +23,9 @@ import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/messaging/presentation/message_actions.dart';
 import 'package:apparule/src/features/messaging/presentation/message_cards.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
-import 'package:apparule/src/routing/routes.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
+import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -449,11 +449,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         await Clipboard.setData(ClipboardData(text: message.text ?? ''));
         if (!mounted) return;
         ScaffoldMessenger.of(
-          context,
+          this.context,
         ).showSnackBar(SnackBar(content: Text(l10n.chatCopied)));
       case MessageAction.report:
         await showReportSheet(
-          context,
+          this.context,
           ReportSubject(ReportSubjectKind.message, message.id),
         );
       case MessageAction.delete:

@@ -19,7 +19,8 @@ class RequestBanner extends StatelessWidget {
     this.image,
     this.subtitle = 'You do not follow each other',
     this.held =
-        'Links and images are held until you accept. Keep payments in Apparule.',
+        'Links and images are held until you accept. '
+        'Keep payments in Apparule.',
     this.note = 'Declining mutes this person for 30 days.',
     this.acceptLabel = 'Accept',
     this.declineLabel = 'Decline',
