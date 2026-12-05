@@ -80,10 +80,7 @@ void main() {
         me!.notificationPrefs.copyWith(emailDigest: true),
       );
 
-      expect(
-        (await repository.me())!.notificationPrefs.emailDigest,
-        isTrue,
-      );
+      expect((await repository.me())!.notificationPrefs.emailDigest, isTrue);
     });
 
     test('setPrivacyPrefs persists the AI/nearby consents', () async {

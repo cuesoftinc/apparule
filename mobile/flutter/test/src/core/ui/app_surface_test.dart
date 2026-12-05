@@ -53,11 +53,7 @@ void main() {
         tester,
       ) async {
         var taps = 0;
-        await pumpComponent(
-          tester,
-          row(() => taps++),
-          brightness: brightness,
-        );
+        await pumpComponent(tester, row(() => taps++), brightness: brightness);
         await tester.tap(find.text('Order row'));
         expect(taps, 1);
 
@@ -85,10 +81,7 @@ void main() {
       expect(fillOf(colors.bgSurface), findsOneWidget);
       final box = tester.widget<DecoratedBox>(fillOf(colors.bgSurface));
       final decoration = box.decoration as BoxDecoration;
-      expect(
-        (decoration.border! as Border).top.color,
-        colors.lineHairline,
-      );
+      expect((decoration.border! as Border).top.color, colors.lineHairline);
     });
   }
 

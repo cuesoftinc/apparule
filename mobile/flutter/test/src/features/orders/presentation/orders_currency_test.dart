@@ -19,19 +19,18 @@ void main() {
     tester.view.physicalSize = const Size(390, 2600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    final bundle = SeedOverrideBundle(
-      <String, void Function(Map<String, dynamic>)>{
-        'assets/seed/dev/orders.json': (seed) {
-          for (final order
-              in (seed['orders'] as List).cast<Map<String, dynamic>>()) {
-            final change = byStatus[order['status']];
-            if (change == null) continue;
-            order['currency'] = change.$1;
-            order['quote_cents'] = change.$2;
-          }
-        },
-      },
-    );
+    final bundle =
+        SeedOverrideBundle(<String, void Function(Map<String, dynamic>)>{
+          'assets/seed/dev/orders.json': (seed) {
+            for (final order
+                in (seed['orders'] as List).cast<Map<String, dynamic>>()) {
+              final change = byStatus[order['status']];
+              if (change == null) continue;
+              order['currency'] = change.$1;
+              order['quote_cents'] = change.$2;
+            }
+          },
+        });
     await pumpBootedApp(
       tester,
       authRepository: AuthRepositoryFake(
