@@ -110,11 +110,15 @@ export function DevelopersSection() {
         >
           <GitHubMark size={16} />
           Star on GitHub
-          {stars !== null ? (
-            <span className="tnum text-text-2">
-              {stars.toLocaleString("en-NG")}
-            </span>
-          ) : null}
+          {/* The count's room is held from the first paint (six digits and a
+              separator at most), so the row wraps the same way before and
+              after the count arrives. */}
+          <span
+            data-testid="dev-star-count"
+            className="tnum min-w-[6ch] text-text-2"
+          >
+            {stars !== null ? stars.toLocaleString("en-NG") : null}
+          </span>
         </a>
       </div>
     </section>

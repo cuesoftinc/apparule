@@ -361,7 +361,7 @@ describe("scrim in the stylesheet and the component", () => {
     expect(flat(GLOBALS)).toContain(
       flat(`@utility caption-halo { text-shadow: ${captionHalo()};`),
     );
-    expect(captionHalo().split("), ")).toHaveLength(3);
+    expect(captionHalo().split("), ")).toHaveLength(4);
     expect(SOURCE.match(/caption-halo/g)).toHaveLength(2);
     expect(SOURCE).toMatch(/: "caption-halo text-\[26px\]\/8 /);
     expect(SOURCE).toMatch(

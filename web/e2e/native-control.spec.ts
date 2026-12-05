@@ -8,11 +8,12 @@
 // datalist, date, time or date-time control.
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import sharp from "sharp";
+import { WIDTHS, viewOptions } from "./slideshow-helpers";
 
-const VIEWS = [
-  { name: "phone 390", width: 390, height: 844, touch: true },
-  { name: "desktop 1440", width: 1440, height: 900, touch: false },
-];
+// Phone, both iPad widths and desktop; the touch views carry touch emulation and the device's user agent in WebKit too, where the start-playback control and the coarse-pointer rules differ.
+const VIEWS = WIDTHS.filter((view) =>
+  [390, 744, 834, 1440].includes(view.width),
+);
 const BASE_CSS = "nextjs-portal{display:none !important}";
 const NO_VIDEO = `${BASE_CSS}[data-testid="fashion-walker"] video{display:none !important}`;
 const SHOW_VIDEO = `${BASE_CSS}[data-testid="fashion-walker"] video{visibility:visible !important}`;
@@ -71,12 +72,9 @@ async function render(
   view: (typeof VIEWS)[number],
   options: { script: boolean; style: string; gap?: boolean },
 ) {
-  const context = await browser.newContext({
-    baseURL,
-    viewport: { width: view.width, height: view.height },
-    deviceScaleFactor: 1,
-    javaScriptEnabled: options.script,
-  });
+  const context = await browser.newContext(
+    viewOptions(baseURL, view, { javaScriptEnabled: options.script }),
+  );
   const page = await context.newPage();
   // With scripts off or held back the style rides in the server HTML; once the
   // page has hydrated it is added to the document (editing the HTML would
@@ -124,6 +122,36 @@ async function pixelsAt(page: Page, script: boolean) {
 }
 
 for (const view of VIEWS) {
+  test(`${view.name}: the context runs as the device does: ${view.touch ? "touch emulation and the device's user agent" : "a pointer and no touch"}, in every engine`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext(viewOptions(baseURL, view));
+    const page = await context.newPage();
+    await page.goto("/", { waitUntil: "commit" });
+    await page.waitForLoadState("domcontentloaded");
+    // WebKit reports no touch points under emulation, so the touch events and the coarse pointer stand for it
+    const device = await page.evaluate(() => ({
+      touchEvents: "ontouchstart" in window,
+      coarse: window.matchMedia("(pointer: coarse)").matches,
+      userAgent: navigator.userAgent,
+      width: window.innerWidth,
+    }));
+    expect(device.width).toBe(view.width);
+    if (view.touch) {
+      expect(device.touchEvents, "touch events").toBe(true);
+      expect(device.coarse, "coarse pointer").toBe(true);
+      expect(device.userAgent).toContain(
+        view.width === 390 ? "iPhone" : "iPad",
+      );
+    } else {
+      expect(device.touchEvents, "touch events").toBe(false);
+      expect(device.coarse, "coarse pointer").toBe(false);
+      expect(device.userAgent).not.toMatch(/iPad|iPhone/);
+    }
+    await context.close();
+  });
+
   test.describe(`${view.name}`, () => {
     test("with scripts off the video paints no pixel of its own", async ({
       browser,
@@ -231,11 +259,7 @@ for (const view of VIEWS) {
       baseURL,
     }) => {
       const open = async (style: string) => {
-        const context = await browser.newContext({
-          baseURL,
-          viewport: { width: view.width, height: view.height },
-          deviceScaleFactor: 1,
-        });
+        const context = await browser.newContext(viewOptions(baseURL, view));
         await context.addInitScript(() => {
           HTMLCanvasElement.prototype.getContext = () => null;
         });
@@ -287,23 +311,61 @@ for (const view of VIEWS) {
   });
 }
 
-test("the home page draws no native select, datalist, date, time or date-time control, and its language control is the designed one", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByTestId("fashion-track").waitFor();
-  // after hydration: Radix writes a hidden form shim into the server HTML and takes it out once it knows the trigger is in no form
-  await page.waitForLoadState("networkidle");
-  const language = page.getByRole("combobox", { name: "Language" });
-  await language.scrollIntoViewIfNeeded();
-  await expect(language).toBeVisible();
-  await page.waitForTimeout(500);
-  const native = await page.evaluate(
-    () =>
-      document.querySelectorAll(
-        'select, datalist, input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"], input[type="week"]',
-      ).length,
-  );
-  expect(native, "native controls on the page").toBe(0);
-  await expect(language).toHaveCSS("cursor", "pointer");
-});
+const NATIVE_SELECTOR =
+  'select, datalist, option, input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"], input[type="week"]';
+const NATIVE_IN_HTML =
+  /<(select|datalist|option)\b|<input[^>]*\btype=["']?(date|time|datetime-local|month|week)\b/i;
+
+for (const view of VIEWS) {
+  test(`${view.name}: the home page draws no native select, datalist, date, time or date-time control, with scripts on, in the gap before hydration and with scripts off, and its language control is the designed one`, async ({
+    browser,
+    baseURL,
+  }) => {
+    // scripts off: the server HTML as the browser parses it, and as text
+    const off = await browser.newContext(
+      viewOptions(baseURL, view, { javaScriptEnabled: false }),
+    );
+    const offPage = await off.newPage();
+    const response = await offPage.goto("/", { waitUntil: "load" });
+    const html = await response!.text();
+    expect(html, "native control in the server HTML").not.toMatch(
+      NATIVE_IN_HTML,
+    );
+    expect(await offPage.locator(NATIVE_SELECTOR).count()).toBe(0);
+    // the designed control is there even now, showing its language
+    const bare = offPage.getByRole("button", { name: "Language" });
+    await expect(bare).toHaveCount(1);
+    await expect(bare).toContainText("English");
+    await off.close();
+
+    // scripts held back: the same server HTML before hydration
+    const gap = await browser.newContext(viewOptions(baseURL, view));
+    const gapPage = await gap.newPage();
+    await gapPage.route("**/_next/static/**/*.js", async (route) => {
+      await new Promise((done) => setTimeout(done, 30_000));
+      await route.abort().catch(() => {});
+    });
+    await gapPage.goto("/", { waitUntil: "commit" });
+    await gapPage.getByRole("button", { name: "Language" }).waitFor();
+    await gapPage.waitForTimeout(800);
+    expect(await gapPage.locator(NATIVE_SELECTOR).count()).toBe(0);
+    await gap.close();
+
+    // after hydration
+    const on = await browser.newContext(viewOptions(baseURL, view));
+    const page = await on.newPage();
+    await page.goto("/");
+    await page.getByTestId("fashion-track").waitFor();
+    await page.waitForLoadState("networkidle");
+    const language = page.getByRole("combobox", { name: "Language" });
+    await language.scrollIntoViewIfNeeded();
+    await expect(language).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(
+      await page.locator(NATIVE_SELECTOR).count(),
+      "native controls on the page",
+    ).toBe(0);
+    await expect(language).toHaveCSS("cursor", "pointer");
+    await on.close();
+  });
+}

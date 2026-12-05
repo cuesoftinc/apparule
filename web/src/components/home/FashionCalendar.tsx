@@ -46,6 +46,12 @@ import {
   captionClearance,
   captionRoom,
 } from "@/data/caption-clearance";
+import {
+  figureRect,
+  pillLift,
+  walkerXRange,
+  type Rect,
+} from "@/data/walker-clearance";
 import { WALKER_SOLE_Y } from "@/data/walker-feet";
 import {
   CONTACT_FLOOR,
@@ -458,6 +464,8 @@ function Pinned({
     // Walker box size in px, to turn the clip's foot positions into transforms.
     let boxW = 0;
     let boxH = 0;
+    // The stage's progress and label pills, in px from the stage's top left.
+    let pills: Rect[] = [];
     // Canvas pixels under one screen pixel: one grain cell of the film grain.
     let grainCell = 1;
 
@@ -505,9 +513,9 @@ function Pinned({
 
     // Her box lands on whole device pixels, so the canvas is drawn 1:1 and the
     // browser never resamples her (a half-pixel shift halves the film grain).
-    const snapWalker = () => {
+    const snapWalker = (): DOMRect | null => {
       const walker = walkerRef.current;
-      if (!walker) return;
+      if (!walker) return null;
       stage.style.setProperty("--snap-x", "0px");
       stage.style.setProperty("--snap-y", "0px");
       const rect = walker.getBoundingClientRect();
@@ -520,6 +528,7 @@ function Pinned({
         "--snap-y",
         `${(Math.round(rect.top * dpr) / dpr - rect.top).toFixed(3)}px`,
       );
+      return rect;
     };
 
     const apply = () => {
@@ -578,7 +587,27 @@ function Pinned({
       const pose = blendAnchors(t, poses);
       stage.style.setProperty("--walker-x", pose.x.toFixed(2));
       stage.style.setProperty("--feet-dy", (pose.feetY - BASE_FEET).toFixed(2));
-      snapWalker();
+      const placed = snapWalker();
+      if (placed && pills.length > 0) {
+        // her figure keeps its gap from the progress and label pills: where she would stand nearer, she stands higher
+        const origin = stage.getBoundingClientRect();
+        const lift = pillLift(
+          figureRect({
+            left: placed.left - origin.left,
+            top: placed.top - origin.top,
+            right: placed.right - origin.left,
+            bottom: placed.bottom - origin.top,
+          }),
+          pills,
+        );
+        if (lift > 0) {
+          stage.style.setProperty(
+            "--feet-dy",
+            (pose.feetY - BASE_FEET - (lift / origin.height) * 100).toFixed(3),
+          );
+          snapWalker();
+        }
+      }
       const frac = t % 1;
       const feet = feetAt(frac);
       // Every ground layer rides her soles: dy is how far the sole line is from
@@ -662,8 +691,25 @@ function Pinned({
       const sized = width > 0 && height > 0;
       const { x: coverX, y: coverY } = pictureCover(width, height);
       const clearCaption = sized && width < LG_PX;
+      const origin = stage.getBoundingClientRect();
+      pills = [
+        ...stage.querySelectorAll(
+          '[data-testid="fashion-meter"], [data-testid="fashion-label"]',
+        ),
+      ].map((pill) => {
+        const r = pill.getBoundingClientRect();
+        return {
+          left: r.left - origin.left,
+          top: r.top - origin.top,
+          right: r.right - origin.left,
+          bottom: r.bottom - origin.top,
+        };
+      });
+      // her figure stays inside the stage's sides at every blend of two poses
+      const reach = sized && boxW > 0 ? walkerXRange(width, boxW) : null;
       poses = anchors.map((anchor, index) => {
-        const x = screenPoint(anchor.x, coverX, 8, 92);
+        const picked = screenPoint(anchor.x, coverX, 8, 92);
+        const x = reach ? clamp(picked, reach.min, reach.max) : picked;
         const feet = screenPoint(anchor.feetY, coverY, 4, 96);
         let y = feet;
         const text = textRefs.current[index];
@@ -686,7 +732,7 @@ function Pinned({
           }
         }
         const picture = pictureRefs.current[index];
-        if (picture) picture.style.transformOrigin = `${x}% ${feet}%`;
+        if (picture) picture.style.transformOrigin = `${picked}% ${feet}%`;
         return { ...anchor, x, feetY: y };
       });
       schedule();

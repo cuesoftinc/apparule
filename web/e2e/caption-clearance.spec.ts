@@ -1,12 +1,14 @@
-// The walker's figure keeps 24 px from every box of the caption's text, for all
-// 26 events at 390, 744, 834, 1024 and 1440 px, at the caption's centre and at
-// both ends of its shown window. The figure is the pixels of the walker canvas
+// The walker's figure keeps 24 px from every box of the caption's text and from
+// the stage's progress and label pills, and stays inside the viewport's sides,
+// for all 26 events at 390, 744, 834, 1024 (iPad Pro and a 768 px tall laptop)
+// and 1440 px, at the caption's centre and at both ends of its shown window. The figure is the pixels of the walker canvas
 // at alpha 128 or more, in the frame of the loop the scroll shows; the caption's
 // boxes are the text's own client rects. The union box of her figure over the
 // loop (WALKER_BODY) is checked against the pixels too, since the layout leaves
 // room by it.
 import { expect, test } from "@playwright/test";
 import { CAPTION_GAP_PX } from "../src/data/caption-clearance";
+import { EDGE_MARGIN_PX, PILL_GAP_PX } from "../src/data/walker-clearance";
 import {
   eventSlug,
   slideshowEvents,
@@ -105,7 +107,15 @@ test.describe("caption clearance", () => {
                 });
               }
             }
+            const pills: Rect[] = [];
+            for (const el of document.querySelectorAll(
+              '[data-testid="fashion-meter"], [data-testid="fashion-label"]',
+            )) {
+              const q = el.getBoundingClientRect();
+              pills.push({ l: q.left, t: q.top, r: q.right, b: q.bottom });
+            }
             return {
+              pills,
               figure: {
                 l: rect.left + x0 * sx,
                 r: rect.left + (x1 + 1) * sx,
@@ -140,6 +150,22 @@ test.describe("caption clearance", () => {
             nearest,
             `${eventSlug(event.name)} ${view.name} drift ${drift}: nearest caption text box`,
           ).toBeGreaterThanOrEqual(CAPTION_GAP_PX);
+          expect(measured.pills.length, "pills read").toBe(2);
+          const nearestPill = Math.min(
+            ...measured.pills.map((pill) => gap(measured.figure, pill)),
+          );
+          expect(
+            nearestPill,
+            `${eventSlug(event.name)} ${view.name} drift ${drift}: nearest progress or label pill`,
+          ).toBeGreaterThanOrEqual(PILL_GAP_PX);
+          expect(
+            measured.figure.l,
+            `${eventSlug(event.name)} ${view.name} drift ${drift}: figure's left against the viewport's`,
+          ).toBeGreaterThanOrEqual(EDGE_MARGIN_PX - 1);
+          expect(
+            view.width - measured.figure.r,
+            `${eventSlug(event.name)} ${view.name} drift ${drift}: figure's right against the viewport's`,
+          ).toBeGreaterThanOrEqual(EDGE_MARGIN_PX - 1);
         }
       }
       expect(cases).toBe(26 * 3 - 2);

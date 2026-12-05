@@ -2,11 +2,11 @@
 // header stays on top of them, in Chromium and WebKit. A card's scrim (z-10) and
 // caption (z-30) once painted over the header and ghosted its logo and links.
 import { expect, test, type Page } from "@playwright/test";
+import { WIDTHS, viewOptions } from "./slideshow-helpers";
 
-const VIEWS = [
-  { name: "phone 390", width: 390, height: 844, touch: true },
-  { name: "desktop 1440", width: 1440, height: 900, touch: false },
-];
+const VIEWS = WIDTHS.filter(
+  (view) => view.width === 390 || view.width === 1440,
+);
 
 async function openGallery(
   page: Page,
@@ -73,15 +73,12 @@ for (const view of VIEWS) {
       browser,
       baseURL,
     }) => {
-      const context = await browser.newContext({
-        baseURL,
-        viewport: { width: view.width, height: view.height },
-        deviceScaleFactor: 1,
-        hasTouch: view.touch,
-        isMobile: view.touch,
-        reducedMotion: "reduce",
-        colorScheme: scheme,
-      });
+      const context = await browser.newContext(
+        viewOptions(baseURL, view, {
+          reducedMotion: "reduce",
+          colorScheme: scheme,
+        }),
+      );
       const page = await context.newPage();
       await openGallery(page, scheme);
       for (const cardTop of [10, 24, 40]) {

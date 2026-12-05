@@ -242,6 +242,13 @@ describe("DevelopersSection (A7b)", () => {
     );
   });
 
+  it("holds the star count's room before the count arrives, so the row wraps the same way after", () => {
+    render(<DevelopersSection />);
+    const slot = screen.getByTestId("dev-star-count");
+    expect(slot).toBeEmptyDOMElement();
+    expect(slot).toHaveClass("min-w-[6ch]");
+  });
+
   it("fires github_click / contribute_click on the links", async () => {
     render(<DevelopersSection />);
     const link = screen.getByRole("link", { name: /good first issues/i });

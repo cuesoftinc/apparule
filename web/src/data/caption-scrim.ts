@@ -146,6 +146,7 @@ export function scrimMask(): string {
 export const CAPTION_HALO_LAYERS: readonly (readonly [number, number])[] = [
   [3, 70],
   [3, 70],
+  [3, 70],
   [10, 50],
 ];
 
@@ -159,7 +160,7 @@ export function captionHalo(): string {
 
 /** Strength (0 to 1) of each event's scrim: the least that holds every glyph pixel of the caption at 4.5 to 1 (date line) and 3 to 1 (name), with the text halo on, at 390, 744, 834, 1024 and 1440, in Light and Dark, in Chromium and WebKit, over the three scroll positions it is fully shown at, plus 0.03 for the gradient's dither (0.05 where no scrim is needed); measured in the render by e2e/caption-glyph-contrast.spec.ts, which also fails in WebKit, the engine that needs the most, when 0.07 less still passes. */
 export const CAPTION_SCRIM_STRENGTH: Readonly<Record<string, number>> = {
-  egbaliganza: 0.36,
+  egbaliganza: 0.27,
   "woven-threads": 0.45,
   "ibadan-urban-fashion-week": 0.05,
   "the-week-of-fashion-south-africa": 0.54,
@@ -172,16 +173,16 @@ export const CAPTION_SCRIM_STRENGTH: Readonly<Record<string, number>> = {
   "african-fashion-week-toronto": 0.05,
   "the-lagos-bridal-show": 0.42,
   "lagos-fashion-week": 0.44,
-  "nigeria-fashion-week": 0.26,
+  "nigeria-fashion-week": 0.16,
   "fashion-fables-runway-africa": 0.05,
   "south-african-fashion-week": 0.05,
-  "gtco-fashion-weekend": 0.13,
+  "gtco-fashion-weekend": 0.05,
   "runway-coterie": 0.27,
   affest: 0.46,
   kafart: 0.57,
   "soweto-fashion-week": 0.05,
-  "africa-fashion-week-nigeria": 0.44,
-  "edo-carnival": 0.28,
+  "africa-fashion-week-nigeria": 0.39,
+  "edo-carnival": 0.18,
   "dakar-fashion-week": 0.47,
   "accra-fashion-week": 0.38,
   "african-fashion-week-miami": 0.39,

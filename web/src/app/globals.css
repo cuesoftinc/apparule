@@ -532,6 +532,7 @@
   text-shadow:
     0 0 3px color-mix(in srgb, var(--ap-scrim) 70%, transparent),
     0 0 3px color-mix(in srgb, var(--ap-scrim) 70%, transparent),
+    0 0 3px color-mix(in srgb, var(--ap-scrim) 70%, transparent),
     0 0 10px color-mix(in srgb, var(--ap-scrim) 50%, transparent);
 }
 

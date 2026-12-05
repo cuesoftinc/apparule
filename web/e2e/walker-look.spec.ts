@@ -45,7 +45,7 @@ import {
   waitForWalker,
 } from "./slideshow-helpers";
 
-const VIEWS = [WIDTHS[0], WIDTHS[4]];
+const VIEWS = WIDTHS.filter((v) => v.width === 390 || v.width === 1440);
 const HIDE_PAGE =
   'nextjs-portal,[data-testid="fashion-caption"],[data-testid="fashion-meta"],[data-testid="fashion-scrim"]{visibility:hidden !important}html[data-nw="1"] [data-testid="fashion-walker-canvas"],html[data-nw="1"] [data-testid="fashion-reflection"],html[data-nw="1"] [data-testid="fashion-shadow"],html[data-nw="1"] [data-testid="fashion-walker-poster"],html[data-nw="1"] [data-testid="fashion-walker"] video{visibility:hidden !important}';
 

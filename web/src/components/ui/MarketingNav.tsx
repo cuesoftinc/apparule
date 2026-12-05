@@ -7,9 +7,10 @@
 // cached fetch seam; TEST_MODE/failure keep the neutral "Star" label,
 // never a hardcoded count) — + theme-toggle slot + the "Sign in" text link
 // + the "Try Cloud" gradient primary CTA (→ /signin) · state top /
-// stuck-blurred (blurs on scroll). Below md the links collapse into a
-// hamburger disclosure; the bar keeps the Try Cloud CTA beside the
-// hamburger and the panel carries the links + ThemeToggle + Sign in
+// stuck-blurred (the page's own ground, opaque, on scroll). Below md the
+// links collapse into a hamburger disclosure; the bar keeps the Try Cloud
+// CTA beside the hamburger and the panel carries the links + ThemeToggle +
+// Sign in
 // [Revised 2026-07-19 canon].
 import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
@@ -115,9 +116,7 @@ export function MarketingNav({
       aria-label="Home"
       className={clsx(
         "sticky top-0 z-10 h-16 px-6 transition-colors duration-200 ease-standard",
-        stuck || menuOpen
-          ? "border-b border-border bg-bg/80 backdrop-blur-md"
-          : "bg-transparent",
+        stuck || menuOpen ? "border-b border-border bg-bg" : "bg-transparent",
         "motion-reduce:transition-none",
         className,
       )}

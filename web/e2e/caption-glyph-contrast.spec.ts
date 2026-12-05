@@ -17,6 +17,7 @@ import {
   type GlyphBox,
 } from "../src/data/glyph-contrast";
 import { CAPTION_SCRIM_STRENGTH } from "../src/data/caption-scrim";
+import { SUBLINE_WHITE_ALPHA } from "../src/data/fashion-legibility";
 import {
   slideshowEvents,
   todayIso,
@@ -31,7 +32,31 @@ const MAX_STRAY = 16;
 // Hidden text is transparent, not removed: its halo stays in the render, so the
 // background under a glyph pixel is the picture, the scrim and the halo.
 const TOGGLE =
-  'html[data-glyph="hide"] [data-testid="fashion-caption"] h3,html[data-glyph="hide"] [data-testid="fashion-dateline"]{color:transparent !important}html[data-glyph="black"] [data-testid="fashion-caption"] h3,html[data-glyph="black"] [data-testid="fashion-dateline"]{color:#000 !important}nextjs-portal{visibility:hidden !important}';
+  'html[data-glyph="hide"] [data-testid="fashion-caption"] h3,html[data-glyph="hide"] [data-testid="fashion-caption"] h3 *,html[data-glyph="hide"] [data-testid="fashion-dateline"],html[data-glyph="hide"] [data-testid="fashion-dateline"] *{color:transparent !important}html[data-glyph="black"] [data-testid="fashion-caption"] h3,html[data-glyph="black"] [data-testid="fashion-caption"] h3 *,html[data-glyph="black"] [data-testid="fashion-dateline"],html[data-glyph="black"] [data-testid="fashion-dateline"] *{color:#000 !important}nextjs-portal{visibility:hidden !important}';
+
+/** The text colour the browser paints the name and the date line with, as red, green, blue and alpha (0 to 1), read as the independent check reads it: through a canvas pixel. */
+async function textColours(page: Page) {
+  return page.evaluate(() => {
+    const read = (el: Element) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1;
+      canvas.height = 1;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = getComputedStyle(el).color;
+      ctx.fillRect(0, 0, 1, 1);
+      const px = ctx.getImageData(0, 0, 1, 1).data;
+      return [px[0], px[1], px[2], Math.round((px[3] / 255) * 100) / 100];
+    };
+    const caption = document.querySelector(
+      '[data-testid="fashion-track"] [data-testid="fashion-caption"]',
+    )!;
+    return {
+      name: read(caption.querySelector("h3")!),
+      date: read(caption.querySelector('[data-testid="fashion-dateline"]')!),
+    };
+  });
+}
 
 /** Glyph-pixel report of the caption of slide `index` with the stage at `index + drift` slides. */
 async function measure(page: Page, index: number, drift: number) {
@@ -154,6 +179,15 @@ for (const scheme of ["light", "dark"] as const) {
         scheme,
         TOGGLE,
       );
+      // the measure scores white at these alphas: the browser paints exactly that
+      const colours = await textColours(page);
+      expect(colours.name, "name colour").toEqual([255, 255, 255, 1]);
+      expect(colours.date, "date line colour").toEqual([
+        255,
+        255,
+        255,
+        SUBLINE_WHITE_ALPHA,
+      ]);
       for (const [i, event] of order.entries()) {
         const slug = eventSlug(event.name);
         for (const drift of DRIFTS) {
@@ -174,14 +208,19 @@ for (const scheme of ["light", "dark"] as const) {
             stray,
             `${label} pixels moved outside the text`,
           ).toBeLessThanOrEqual(MAX_STRAY);
-          expect(
-            report.name.below,
-            `${label} name glyph pixels under 3 to 1 (lowest ${report.name.min.toFixed(2)})`,
-          ).toBe(0);
-          expect(
-            report.date.below,
-            `${label} date glyph pixels under 4.5 to 1 (lowest ${report.date.min.toFixed(2)})`,
-          ).toBe(0);
+          // soft: one run lists every case that fails
+          expect
+            .soft(
+              report.name.below,
+              `${label} name glyph pixels under 3 to 1 (lowest ${report.name.min.toFixed(2)})`,
+            )
+            .toBe(0);
+          expect
+            .soft(
+              report.date.below,
+              `${label} date glyph pixels under 4.5 to 1 (lowest ${report.date.min.toFixed(2)})`,
+            )
+            .toBe(0);
         }
       }
       await context.close();
@@ -240,10 +279,12 @@ test(`each scrim is near the least that passes: ${LESS} less fails on a glyph pi
     note(
       `${browserName(pages[0])} least ${slug} ${strength} fails at ${failed || "never"}`,
     );
-    expect(
-      failed,
-      `${slug}: strength ${strength} less ${LESS} still passes at every width and drift, so it is darker than it needs to be`,
-    ).not.toBe("");
+    expect
+      .soft(
+        failed,
+        `${slug}: strength ${strength} less ${LESS} still passes at every width and drift, so it is darker than it needs to be`,
+      )
+      .not.toBe("");
   }
   for (const context of contexts) await context.close();
   expect(tested.length).toBeGreaterThan(15);

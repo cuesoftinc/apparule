@@ -1,16 +1,14 @@
 // Nothing on the landing page moves once it has painted: the server HTML and the
-// hydrated page lay out every section to the same height at 390, 744, 1024 and
-// 1440 px, and a walk of the whole page, top to bottom, adds no layout shift
-// (Chromium's observer; WebKit has none, so there the sections' geometry is
-// watched frame by frame from the first paint).
+// hydrated page lay out every section to the same height at 390, 744, 834, 1024
+// and 1440 px, the live GitHub star count arriving in the developers' row moves
+// no block (it comes in below the fold, where no shift entry is recorded), and a
+// walk of the whole page, top to bottom, adds no layout shift (Chromium's
+// observer; WebKit has none, so there the sections' geometry is watched frame by
+// frame from the first paint).
 import { expect, test } from "@playwright/test";
+import { WIDTHS, viewOptions } from "./slideshow-helpers";
 
-const VIEWS = [
-  { name: "phone 390", width: 390, height: 844, touch: true },
-  { name: "iPad 744", width: 744, height: 1133, touch: true },
-  { name: "iPad Pro 1024", width: 1024, height: 1366, touch: true },
-  { name: "desktop 1440", width: 1440, height: 900, touch: false },
-];
+const VIEWS = WIDTHS.filter((view) => view.width !== 1024 || view.touch);
 const HIDE_BADGE = "nextjs-portal{display:none !important}";
 
 // Top and height of every block of the page's main column and of the blocks inside each.
@@ -22,13 +20,7 @@ for (const view of VIEWS) {
       browser,
       baseURL,
     }) => {
-      const options = {
-        baseURL,
-        viewport: { width: view.width, height: view.height },
-        deviceScaleFactor: 1,
-        hasTouch: view.touch,
-        isMobile: view.touch,
-      };
+      const options = viewOptions(baseURL, view);
       const off = await browser.newContext({
         ...options,
         javaScriptEnabled: false,
@@ -70,18 +62,57 @@ for (const view of VIEWS) {
       expect(moved, "blocks that moved or resized after hydration").toEqual([]);
     });
 
+    test("the live star count arriving in the developers' row moves no block", async ({
+      browser,
+      baseURL,
+    }) => {
+      const context = await browser.newContext(viewOptions(baseURL, view));
+      const page = await context.newPage();
+      await page.goto("/", { waitUntil: "load" });
+      await page.addStyleTag({ content: HIDE_BADGE });
+      await page.getByTestId("fashion-track").waitFor();
+      await page.waitForTimeout(1500);
+      const before = (await page.evaluate(`(${SNAPSHOT})()`)) as [
+        string,
+        number,
+        number,
+      ][];
+      const badge = page.getByTestId("dev-star-badge");
+      const boxBefore = await badge.boundingBox();
+      // the controller's answer, as the badge draws it once the fetch resolves (the test build skips the network)
+      await page.getByTestId("dev-star-count").evaluate((node) => {
+        node.textContent = "12,345";
+      });
+      await page.waitForTimeout(300);
+      const after = (await page.evaluate(`(${SNAPSHOT})()`)) as [
+        string,
+        number,
+        number,
+      ][];
+      const boxAfter = await badge.boundingBox();
+      expect(after.length).toBe(before.length);
+      const moved = before.flatMap(([name, top, height], index) =>
+        top !== after[index][1] || height !== after[index][2]
+          ? [
+              `${name} ${top}/${height} -> ${after[index][1]}/${after[index][2]}`,
+            ]
+          : [],
+      );
+      expect(
+        moved,
+        "blocks that moved or resized when the count arrived",
+      ).toEqual([]);
+      expect(boxAfter!.y, "the badge's row").toBe(boxBefore!.y);
+      expect(boxAfter!.width, "the badge's width").toBe(boxBefore!.width);
+      await context.close();
+    });
+
     test("a walk of the whole page adds no layout shift", async ({
       browser,
       baseURL,
       browserName,
     }) => {
-      const context = await browser.newContext({
-        baseURL,
-        viewport: { width: view.width, height: view.height },
-        deviceScaleFactor: 1,
-        hasTouch: view.touch,
-        isMobile: view.touch,
-      });
+      const context = await browser.newContext(viewOptions(baseURL, view));
       const page = await context.newPage();
       await page.addInitScript(() => {
         const w = window as unknown as {
