@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/caught_up_divider.dart';
@@ -69,7 +70,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       },
       body: switch (state) {
         AsyncData(:final value) => _NotificationsBody(notifications: value),
-        AsyncError(:final error) => Center(child: Text('$error')),
+        AsyncError() => AppLoadFailed(
+          message: l10n.screenLoadFailed,
+          retryLabel: l10n.screenRetry,
+          onRetry: () => ref.invalidate(notificationsViewModelProvider),
+        ),
         _ => const _NotificationsSkeleton(),
       },
     );

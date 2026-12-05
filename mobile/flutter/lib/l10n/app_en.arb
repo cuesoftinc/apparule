@@ -1086,15 +1086,6 @@
   "@profileSavedEmpty": {
     "description": "Web ProfileView saved-tab empty copy, verbatim."
   },
-  "profileNotFound": "@{username} doesn't exist (or isn't visible).",
-  "@profileNotFound": {
-    "description": "C9 public profile miss — web ProfileView copy.",
-    "placeholders": {
-      "username": {
-        "type": "String"
-      }
-    }
-  },
   "profileMeasurementsPrivate": "Measurements are private — shared only inside a request.",
   "@profileMeasurementsPrivate": {
     "description": "Regular-user profile lock line (web ProfileView; APP-005 story)."
