@@ -269,7 +269,7 @@ void main() {
     api = StubAdapter((options, body) {
       return stubJson(200, {
         'items': [
-          _session(status: 'pending_save'),
+          _session(),
           _session(
             id: 's-2',
             status: 'complete',
