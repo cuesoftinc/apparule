@@ -17,16 +17,19 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+// The family provider type has no public name.
 // ignore: specify_nonobvious_property_types
 final _postProvider = FutureProvider.autoDispose.family<Post, String>(
   (ref, id) => ref.watch(postRepositoryProvider).post(id),
 );
 
+// The family provider type has no public name.
 // ignore: specify_nonobvious_property_types
 final _orderProvider = FutureProvider.autoDispose.family<Order, String>(
   (ref, id) => ref.watch(orderRepositoryProvider).order(id),
 );
 
+// The family provider type has no public name.
 // ignore: specify_nonobvious_property_types
 final _storyStillProvider = FutureProvider.autoDispose.family<String?, String>((
   ref,
@@ -98,5 +101,6 @@ class OrderMessageCard extends ConsumerWidget {
 }
 
 /// The story a Story Reply bubble answers.
+// The family provider type has no public name.
 // ignore: specify_nonobvious_property_types
 final storyReplyStillProvider = _storyStillProvider;
