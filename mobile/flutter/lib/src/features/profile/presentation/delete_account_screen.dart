@@ -55,14 +55,11 @@ class DeleteAccountScreen extends StatelessWidget {
               l10n.deleteAccountSubtitle,
               style: typography.body.copyWith(color: colors.textSecondary),
             ),
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  l10n.deleteAccountListLabel,
-                  style: typography.label.copyWith(color: colors.textSecondary),
-                ),
+            Semantics(
+              header: true,
+              child: Text(
+                l10n.deleteAccountListLabel,
+                style: typography.label.copyWith(color: colors.textSecondary),
               ),
             ),
             AppInfoRow(
@@ -71,12 +68,12 @@ class DeleteAccountScreen extends StatelessWidget {
               detail: l10n.deleteAccountProfileDetail,
             ),
             AppInfoRow(
-              icon: AppIcons.shirt,
+              icon: AppIcons.image,
               title: l10n.deleteAccountPhotosTitle,
               detail: l10n.deleteAccountPhotosDetail,
             ),
             AppInfoRow(
-              icon: AppIcons.bookmark,
+              icon: AppIcons.heart,
               title: l10n.deleteAccountActivityTitle,
               detail: l10n.deleteAccountActivityDetail,
             ),
