@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
@@ -118,6 +119,13 @@ class _PublicProfileBody extends ConsumerWidget {
       }
     }
 
+    Future<void> openChat() async {
+      final summary = await ref.read(conversationRepositoryProvider).create(
+        <String>[profile.username],
+      );
+      if (context.mounted) await ChatRoute(id: summary.id).push<void>(context);
+    }
+
     return CustomScrollView(
       slivers: <Widget>[
         SliverPadding(
@@ -159,18 +167,18 @@ class _PublicProfileBody extends ConsumerWidget {
                         child: ProfileStatColumn(
                           value: profile.followersCount,
                           label: l10n.profileFollowers,
-                          onTap: () => FollowersRoute(
-                            username: profile.username,
-                          ).push<void>(context),
+                          onTap: () =>
+                              FollowersRoute(username: profile.username)
+                                  .push<void>(context),
                         ),
                       ),
                       Expanded(
                         child: ProfileStatColumn(
                           value: profile.followingCount,
                           label: l10n.profileFollowingLabel,
-                          onTap: () => FollowingRoute(
-                            username: profile.username,
-                          ).push<void>(context),
+                          onTap: () =>
+                              FollowingRoute(username: profile.username)
+                                  .push<void>(context),
                         ),
                       ),
                     ],
@@ -240,7 +248,7 @@ class _PublicProfileBody extends ConsumerWidget {
             ),
           ),
         ),
-        if (profile.isDesigner && !profile.viewerIsSelf)
+        if (!profile.viewerIsSelf)
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(
               AppSpaceTokens.s16,
@@ -249,39 +257,55 @@ class _PublicProfileBody extends ConsumerWidget {
               AppSpaceTokens.s8,
             ),
             sliver: SliverToBoxAdapter(
-              child: Row(
+              child: Column(
                 children: <Widget>[
-                  // Canvas 267:8539: Follow carries the gradient; the
-                  // Request CTA is quiet. MI-7: the swap cross-morphs
-                  // 150ms (MorphSwap) off the optimistic overlay.
-                  Expanded(
-                    child: MorphSwap(
-                      child: Button(
-                        key: ValueKey<bool>(viewerFollows),
-                        label: viewerFollows
-                            ? l10n.exploreFollowing
-                            : l10n.exploreFollow,
-                        kind: viewerFollows
-                            ? ButtonKind.quiet
-                            : ButtonKind.gradientPrimary,
-                        expand: true,
-                        onPressed: () => unawaited(toggleFollow()),
+                  Row(
+                    children: <Widget>[
+                      // Canvas 267:8539: Follow carries the gradient. MI-7:
+                      // the swap cross-morphs 150ms (MorphSwap) off the
+                      // optimistic overlay. Only designers can be followed.
+                      if (profile.isDesigner) ...<Widget>[
+                        Expanded(
+                          child: MorphSwap(
+                            child: Button(
+                              key: ValueKey<bool>(viewerFollows),
+                              label: viewerFollows
+                                  ? l10n.exploreFollowing
+                                  : l10n.exploreFollow,
+                              kind: viewerFollows
+                                  ? ButtonKind.quiet
+                                  : ButtonKind.gradientPrimary,
+                              expand: true,
+                              onPressed: () => unawaited(toggleFollow()),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpaceTokens.s12),
+                      ],
+                      Expanded(
+                        child: Button(
+                          label: l10n.profileMessage,
+                          kind: ButtonKind.quiet,
+                          expand: true,
+                          onPressed: () => unawaited(openChat()),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(width: AppSpaceTokens.s12),
-                  Expanded(
-                    child: Button(
+                  // The Request CTA is quiet (→ C5 over the newest post).
+                  if (profile.isDesigner) ...<Widget>[
+                    const SizedBox(height: AppSpaceTokens.s8),
+                    Button(
                       label: l10n.profileRequestOutfit,
                       kind: ButtonKind.quiet,
                       expand: true,
                       onPressed: state.posts.isEmpty
                           ? null
-                          : () => RequestRoute(
-                              postId: state.posts.first.id,
-                            ).push<void>(context),
+                          : () =>
+                                RequestRoute(postId: state.posts.first.id)
+                                    .push<void>(context),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

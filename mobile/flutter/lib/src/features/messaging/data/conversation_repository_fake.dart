@@ -4,7 +4,7 @@ import 'package:apparule/src/features/messaging/domain/conversation.dart';
 
 /// The TEST_MODE messaging fake over the sample world.
 class ConversationRepositoryFake implements ConversationRepository {
-  ConversationRepositoryFake({this.viewer = 'kiki.adeyemi'}) {
+  ConversationRepositoryFake({this.viewer = 'temi.adeyemi'}) {
     for (final c in sampleConversations) {
       _threads[c.id] = <Message>[
         for (final m in c.messages)
@@ -135,6 +135,16 @@ class ConversationRepositoryFake implements ConversationRepository {
 
   @override
   Future<ConversationSummary> create(List<String> usernames) async {
+    if (usernames.length == 1) {
+      for (final id in _primaryIds) {
+        final c = _meta[id]!;
+        if (c.kind == SampleConversationKind.direct &&
+            c.members.length == 1 &&
+            c.members.first == usernames.first) {
+          return _summary(id);
+        }
+      }
+    }
     final id = 'conv-new-${_meta.length + 1}';
     _meta[id] = SampleConversation(
       id: id,

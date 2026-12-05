@@ -1123,6 +1123,10 @@
     "description": "Regular-user profile lock line (web ProfileView; APP-005 story)."
   },
   "profileRequestOutfit": "Request an Outfit",
+  "profileMessage": "Message",
+  "@profileMessage": {
+    "description": "Button on another person's profile: opens the conversation with them."
+  },
   "unfollowTitle": "Unfollow?",
   "unfollowBody": "Their new outfits will stop showing in your feed.",
   "unfollowConfirm": "Unfollow @{username}",
