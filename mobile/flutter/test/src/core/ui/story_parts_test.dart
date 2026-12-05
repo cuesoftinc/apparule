@@ -289,7 +289,7 @@ void main() {
             ),
           );
           expect(find.text('LIVE'), findsOneWidget);
-          expect(find.text('REPLAY'), findsOneWidget);
+          expect(find.text('Replay'), findsOneWidget);
           expect(find.text('Sponsored'), findsOneWidget);
           expect(find.text('1:24'), findsOneWidget);
         });

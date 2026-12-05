@@ -127,3 +127,25 @@ String formatMonthDayYear(DateTime at) =>
 
 /// `Jul 16` — the C14 ledger meta idiom (canvas 267:8613 dates).
 String formatMonthDay(DateTime at) => '${_months[at.month - 1]} ${at.day}';
+
+const List<String> _weekdays = <String>[
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+  'Sun',
+];
+
+/// `Sat 5 Dec · 7 PM` — the Live Tile date chip; minutes only when not on
+/// the hour (`7:30 PM`).
+String formatEventStamp(DateTime at) {
+  final hour12 = at.hour % 12 == 0 ? 12 : at.hour % 12;
+  final minutes = at.minute == 0
+      ? ''
+      : ':${at.minute.toString().padLeft(2, '0')}';
+  final suffix = at.hour < 12 ? 'AM' : 'PM';
+  return '${_weekdays[at.weekday - 1]} ${at.day} ${_months[at.month - 1]}'
+      ' · $hour12$minutes $suffix';
+}

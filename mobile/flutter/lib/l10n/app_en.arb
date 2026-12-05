@@ -613,6 +613,80 @@
     "description": "SOC-009 report confirmation (web PostOptionsSheet copy parity)."
   },
   "reportFailedToast": "Couldn’t send the report",
+  "discoverSearchHint": "Search designers, looks and events",
+  "@discoverSearchHint": {
+    "description": "Discover search field placeholder."
+  },
+  "discoverFilterLabel": "Filter",
+  "@discoverFilterLabel": {
+    "description": "Discover search field filter control; opens the filter sheet."
+  },
+  "discoverChipFitsYou": "Fits You",
+  "discoverChipAll": "All",
+  "discoverChipWomen": "Women",
+  "discoverChipMen": "Men",
+  "discoverChipAnkara": "Ankara",
+  "discoverChipAsoOke": "Aso Oke",
+  "discoverChipLagos": "Lagos",
+  "discoverChipTop": "Top",
+  "discoverChipLooks": "Looks",
+  "discoverChipDesigners": "Designers",
+  "discoverChipReels": "Reels",
+  "discoverChipLive": "Live",
+  "discoverRunwaysTitle": "Runways and Events",
+  "discoverSeeAll": "See All",
+  "discoverLooksForYou": "Looks for You",
+  "discoverLooksTitle": "Looks",
+  "discoverDesignersTitle": "Designers",
+  "discoverReelsTitle": "Reels",
+  "discoverLiveTitle": "Runways and Events",
+  "discoverEmptyTitle": "No results found",
+  "discoverEmptyBody": "Try a different word, or clear a filter.",
+  "discoverEmptyAction": "Clear Filters",
+  "discoverErrorTitle": "Couldn’t load Discover",
+  "discoverErrorBody": "Check your connection and try again.",
+  "discoverErrorAction": "Try Again",
+  "discoverFilterTitle": "Filters",
+  "discoverFilterFitsYou": "Fits You",
+  "discoverFilterFitsYouBody": "Rank looks by your measurements and city",
+  "discoverFilterCategory": "Category",
+  "discoverFilterPrice": "Price",
+  "discoverFilterPriceBudget": "Under {price}",
+  "@discoverFilterPriceBudget": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "discoverFilterPriceMid": "{from} to {to}",
+  "@discoverFilterPriceMid": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "discoverFilterPricePremium": "Over {price}",
+  "@discoverFilterPricePremium": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "discoverFilterCity": "City",
+  "discoverFilterSort": "Sort By",
+  "discoverSortBestMatch": "Best Match",
+  "discoverSortNewest": "Newest",
+  "discoverSortMostLiked": "Most Liked",
+  "discoverSortPriceLow": "Price: Low to High",
+  "discoverSortPriceHigh": "Price: High to Low",
+  "discoverFilterApply": "Show Results",
+  "discoverFilterReset": "Reset",
   "exploreSearchHint": "Search designers, styles, tags...",
   "exploreRecentSearches": "Recent Searches",
   "@exploreRecentSearches": {

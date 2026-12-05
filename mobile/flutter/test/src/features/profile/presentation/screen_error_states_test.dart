@@ -180,7 +180,6 @@ void main() {
 
   final postScreens = <String, Widget Function()>{
     'Public profile': () => const PublicProfileScreen(username: 'nobody.here'),
-    'Discover': ExploreScreen.new,
     'Follow list': () => const FollowListScreen(
       username: 'nobody.here',
       initialKind: FollowListKind.followers,
@@ -210,6 +209,7 @@ void main() {
       () => const CommentsScreen(postId: 'missing'),
       'Couldn’t load comments',
     ),
+    'Discover': (ExploreScreen.new, 'Couldn’t load Discover'),
   };
 
   for (final entry in postStateScreens.entries) {
@@ -276,14 +276,16 @@ void main() {
       await expectPostUnavailable(tester);
     });
 
-    testWidgets('Discover keeps the load-failed state with Retry', (
+    testWidgets('Discover keeps the Error State with Try Again', (
       tester,
     ) async {
       await tester.pumpApp(
         const ExploreScreen(),
         postRepository: _FailingPosts(404),
       );
-      await expectDesignedError(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Couldn’t load Discover'), findsOneWidget);
+      expect(find.text('Try Again'), findsOneWidget);
     });
   });
 }

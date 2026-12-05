@@ -6,33 +6,86 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppSectionHead — the Figma `Section Head` (527:3538): a 48 px row with the
-/// Body Strong [title], 16 px sides, centred in its height.
+/// Body Strong [title], 16 px sides, centred in its height. With
+/// [actionLabel] and [onAction] it ends in the action variant (527:3544):
+/// the Label text then a 16 px chevron, such as See All.
 class AppSectionHead extends StatelessWidget {
-  const AppSectionHead(this.title, {super.key});
+  const AppSectionHead(
+    this.title, {
+    this.actionLabel,
+    this.onAction,
+    super.key,
+  });
 
   final String title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final action = actionLabel != null && onAction != null;
     return Semantics(
       header: true,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16,
-            vertical: AppSpaceTokens.s8,
+          padding: EdgeInsets.only(
+            left: AppSpaceTokens.s16,
+            right: action ? 0 : AppSpaceTokens.s16,
+            top: action ? 0 : AppSpaceTokens.s8,
+            bottom: action ? 0 : AppSpaceTokens.s8,
           ),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.appType.bodyStrong.copyWith(
-                color: context.appColors.textPrimary,
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.bodyStrong.copyWith(color: colors.textPrimary),
+                ),
               ),
-            ),
+              if (action)
+                AppTapArea(
+                  onPressed: onAction,
+                  radius: BorderRadius.circular(context.appRadii.md),
+                  semanticLabel: actionLabel,
+                  dim: false,
+                  builder: (context, state) => ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: 44,
+                      minWidth: 44,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        left: AppSpaceTokens.s8,
+                        right: AppSpaceTokens.s16,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: <Widget>[
+                          Text(
+                            actionLabel!,
+                            maxLines: 1,
+                            style: type.label.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpaceTokens.s2),
+                          Icon(
+                            AppIcons.chevronRight,
+                            size: 16,
+                            color: colors.textSecondary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),

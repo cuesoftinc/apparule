@@ -288,6 +288,7 @@ class PostRepositoryApi implements PostRepository {
         displayName: designer['display_name'] as String,
         avatarUrl: designer['avatar_url'] as String?,
         verified: designer['verified'] as bool? ?? false,
+        locality: _cityOf(designer['location']),
       ),
       caption: json['caption'] as String? ?? '',
       styleTags: <String>[

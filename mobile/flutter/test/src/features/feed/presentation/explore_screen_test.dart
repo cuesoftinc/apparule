@@ -1,5 +1,7 @@
 import 'package:apparule/src/core/ui/chip.dart';
-import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
@@ -48,8 +50,38 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Near Me'), findsOneWidget);
-    expect(find.text('Ankara'), findsOneWidget);
+    expect(find.text('Fits You'), findsOneWidget);
+    expect(find.text('Women'), findsOneWidget);
+  });
+
+  testWidgets('the filter control opens the sheet and Show Results narrows '
+      'the grid', (tester) async {
+    await bootToExplore(tester);
+    final tiles = find.byType(ReelGridTile);
+    final all = tiles.evaluate().length;
+
+    await tester.tap(find.bySemanticsLabel('Filter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Filters'), findsOneWidget);
+    for (final label in <String>[
+      'Category',
+      'Price',
+      'City',
+      'Sort By',
+      'Show Results',
+      'Reset',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    expect(find.text('Under ₦25,000'), findsOneWidget);
+
+    await tester.tap(find.text('Ankara').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show Results'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Filters'), findsNothing);
+    expect(tiles.evaluate().length, lessThan(all));
   });
 
   testWidgets('a grid tile opens C4', (tester) async {
@@ -72,8 +104,8 @@ void main() {
     await bootToExplore(tester);
     await search(tester, 'adaora');
 
-    expect(find.text('Designers'), findsOneWidget);
-    expect(find.text('maisonadaora'), findsOneWidget);
+    expect(find.widgetWithText(AppSectionHead, 'Designers'), findsOneWidget);
+    expect(find.text('Maison Adaora'), findsOneWidget);
     // temi already follows adaora — the morph starts at Following.
     expect(find.text('Following'), findsOneWidget);
 
@@ -91,7 +123,7 @@ void main() {
 
     // The row body is the profile affordance (live-QA sweep: the
     // bespoke row it replaced navigated nowhere).
-    await tester.tap(find.text('maisonadaora'));
+    await tester.tap(find.text('Maison Adaora'));
     await tester.pumpAndSettle();
 
     final profile = tester.widget<PublicProfileScreen>(
@@ -106,7 +138,7 @@ void main() {
     await bootToExplore(tester);
     await search(tester, 'zzzz');
 
-    expect(find.byType(EmptyState), findsOneWidget);
+    expect(find.byType(StateMessage), findsOneWidget);
     expect(find.text('No results found'), findsOneWidget);
     expect(
       find.text('Try a different word, or clear a filter.'),
@@ -131,7 +163,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     final scale = tester.widget<AnimatedScale>(
-      find.descendant(of: tile, matching: find.byType(AnimatedScale)).first,
+      find.ancestor(of: tile, matching: find.byType(AnimatedScale)).first,
     );
     expect(scale.scale, 0.97);
 
@@ -140,9 +172,7 @@ void main() {
     expect(
       tester
           .widget<AnimatedScale>(
-            find
-                .descendant(of: tile, matching: find.byType(AnimatedScale))
-                .first,
+            find.ancestor(of: tile, matching: find.byType(AnimatedScale)).first,
           )
           .scale,
       1,
@@ -168,8 +198,8 @@ void main() {
     // Tapping it re-submits the search.
     await tester.tap(find.text('bridal'));
     await tester.pumpAndSettle();
-    expect(find.text('Designers'), findsOneWidget);
-    expect(find.text('maisonadaora'), findsOneWidget);
+    expect(find.widgetWithText(AppSectionHead, 'Designers'), findsOneWidget);
+    expect(find.text('Maison Adaora'), findsOneWidget);
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (
@@ -204,7 +234,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(AppChip), findsAtLeastNWidgets(4));
-        expect(find.text('Near Me'), findsOneWidget);
+        expect(find.text('Fits You'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

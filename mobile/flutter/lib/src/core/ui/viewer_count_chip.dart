@@ -3,7 +3,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// ViewerCountChip — the Figma `Viewer Count Chip` (282:1539): a 24 px
-/// glass pill with an eye and the watching count, such as `1.2k`. The
+/// overlay/scrim pill with an eye and the watching count, such as `1.2k`. The
 /// count arrives formatted and always reads at least the live count.
 class ViewerCountChip extends StatelessWidget {
   const ViewerCountChip({required this.count, super.key});
@@ -20,9 +20,8 @@ class ViewerCountChip extends StatelessWidget {
         height: 24,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          color: colors.glassPill,
+          color: colors.overlayScrim,
           borderRadius: BorderRadius.circular(context.appRadii.full),
-          border: Border.all(color: colors.glassRim),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
