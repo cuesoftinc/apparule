@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -23,22 +24,23 @@ import (
 
 var guardedCodes = guardCodes()
 
-// guardCodes are the codes with a distinct symbol, plus a few the app may
-// meet; a code whose symbol is itself (AED) is not a defect.
+// guardCodes are every code in the table plus a few the app may meet: a code
+// beside a number in source text is a price written without its symbol. The
+// formatter's own output (the canonical table and the golden cases) is the one
+// place a code with no CLDR symbol sits beside a number.
 func guardCodes() []string {
 	set := map[string]bool{}
-	for c, i := range table {
-		if i.symbol != c {
-			set[c] = true
-		}
+	for c := range table {
+		set[c] = true
 	}
-	for _, c := range strings.Fields("XAF CNY INR EGP BRL MXN NZD SGD HKD") {
+	for _, c := range strings.Fields("CLP COP ARS PEN UAH RUB") {
 		set[c] = true
 	}
 	var out []string
 	for c := range set {
 		out = append(out, c)
 	}
+	sort.Strings(out)
 	return out
 }
 
@@ -46,6 +48,7 @@ var (
 	codeRE         = `(?:` + strings.Join(guardedCodes, "|") + `)`
 	codeThenNumber = regexp.MustCompile(`\b` + codeRE + `[\s\x{00a0}]?[0-9]`)
 	numberThenCode = regexp.MustCompile(`[0-9][\s\x{00a0}]?` + codeRE + `\b`)
+	codeDisplay    = regexp.MustCompile(`(?i)currency_?display["']?\s*[:=]\s*["']code["']|currencyDisplay\s*=\s*["']code["']`)
 	letterN        = regexp.MustCompile(`(?:^|[^A-Za-z0-9_#\-./:@])N[0-9]`)
 	placeholder    = regexp.MustCompile(`\{\{[^}]*\}\}|\$\{[^}]*\}|\{[^{}]*\}`)
 	currencyName   = regexp.MustCompile(`(?i)currency|ccy|\biso\b|\bcur\b`)
@@ -61,6 +64,8 @@ func priceDefects(text string) string {
 		return "ISO code after a number"
 	case letterN.MatchString(text):
 		return "letter N as the naira sign"
+	case codeDisplay.MatchString(text):
+		return "currency formatted with its code"
 	}
 	spans := placeholder.FindAllStringIndex(text, -1)
 	for i := 0; i+1 < len(spans); i++ {
@@ -80,6 +85,8 @@ func TestPriceDefects(t *testing.T) {
 		"GBP 85", "Total: NGN 45,000", "USD85", "85 GBP", "45,000 NGN", "N4,100", "Pay N45,000 now",
 		"{currency} {amount}", "${currency} ${price}", "{{.Amount}} {{.Currency}}", "{{ .Currency }}{{ .Quote }}", "{amount_minor} {currency_code}",
 		"EUR 120", "R  ", "was 12 KES", "XOF 185000",
+		"* Pay GBP 85 now", "- Pay GBP 85 now", "# From N4,100", "## 45,000 NGN", "<span>{order.currency} {amount}</span>", "`${amount} ${currency}`",
+		"{ currencyDisplay: 'code' }", `currency_display = "code"`, "CHF 85", "SAR 120", "INR 1,250", "KRW 950000",
 	} {
 		if bad == "R  " {
 			continue
@@ -89,7 +96,7 @@ func TestPriceDefects(t *testing.T) {
 		}
 	}
 	for _, good := range []string{
-		"£85", "₦45,000", "€120", "$85", "US$85", "KSh 12,000", "AED 450", "currency: NGN", "ORD-N123", "order #N12", "NGN", "paid in GBP",
+		"£85", "₦45,000", "€120", "$85", "US$85", "Ksh 12,000", "currency: NGN", "ORD-N123", "order #N12", "NGN", "paid in GBP",
 		"The currency is {currency}", "{count} items", "{{.Name}} {{.Amount}}", "Order #%s was refunded", "sign-in code 123456 expires", "RESOLVE 12", "NGN amounts",
 		"Payout released for order #%s", "ISO 4217 code", "N/A", "https://x.test/N1",
 	} {
@@ -117,6 +124,12 @@ func repoRoot(t *testing.T) string {
 		}
 		t.Fatal("the repository root is not above the test")
 	}
+}
+
+// formatterOutput holds the files that list what the formatter writes.
+var formatterOutput = map[string]bool{
+	"api/common/contract/currency/currencies.json": true,
+	"api/common/contract/currency/golden.json":     true,
 }
 
 var skipDir = map[string]bool{"node_modules": true, ".git": true, "vendor": true, "dist": true, "__pycache__": true, ".venv": true, "venv": true}
@@ -147,7 +160,7 @@ func walk(t *testing.T, root string, roots []string, visit func(rel string, data
 				return nil
 			}
 			rel, _ := filepath.Rel(root, path)
-			if testPath(rel) || strings.HasPrefix(filepath.ToSlash(rel), "api/common/internal/currency/") || strings.HasSuffix(rel, "package-lock.json") {
+			if testPath(rel) || strings.HasPrefix(filepath.ToSlash(rel), "api/common/internal/currency/") || formatterOutput[filepath.ToSlash(rel)] || strings.HasSuffix(rel, "package-lock.json") {
 				return nil
 			}
 			data, err := os.ReadFile(path)
@@ -256,18 +269,24 @@ func TestNoPriceShownAsACodeOrLetter(t *testing.T) {
 
 	textExt := map[string]bool{".py": true, ".ts": true, ".tsx": true, ".js": true, ".mjs": true, ".md": true, ".yaml": true, ".yml": true,
 		".html": true, ".txt": true, ".tmpl": true, ".gotmpl": true, ".hbs": true, ".mjml": true}
-	walk(t, root, []string{"api", "docs", "dev", "scripts", "deploy"}, func(rel string, data []byte) {
-		if !textExt[filepath.Ext(rel)] || strings.HasPrefix(filepath.ToSlash(rel), "api/common/") && filepath.Ext(rel) != ".md" {
-			return
-		}
-		n.textFiles++
-		for i, line := range strings.Split(string(data), "\n") {
-			n.textLines++
-			if d := priceDefects(line); d != "" {
-				defects = append(defects, rel+":"+strconv.Itoa(i+1)+": "+d+": "+strings.TrimSpace(line))
+	for _, r := range []string{"api", "docs", "dev", "scripts", "deploy"} {
+		before := n.textFiles
+		walk(t, root, []string{r}, func(rel string, data []byte) {
+			if !textExt[filepath.Ext(rel)] || strings.HasPrefix(filepath.ToSlash(rel), "api/common/") && filepath.Ext(rel) != ".md" {
+				return
 			}
+			n.textFiles++
+			for i, line := range strings.Split(string(data), "\n") {
+				n.textLines++
+				if d := priceDefects(line); d != "" {
+					defects = append(defects, rel+":"+strconv.Itoa(i+1)+": "+d+": "+strings.TrimSpace(line))
+				}
+			}
+		})
+		if n.textFiles == before {
+			t.Errorf("the guard read 0 files in %s", r)
 		}
-	})
+	}
 
 	t.Logf("read %d Go files (%d strings), %d JSON strings, %d text files (%d lines)", n.goFiles, n.goStrings, n.jsonStrings, n.textFiles, n.textLines)
 	if n.goFiles < 20 || n.goStrings < 500 || n.jsonStrings < 1000 || n.textFiles < 30 || n.textLines < 1000 {
