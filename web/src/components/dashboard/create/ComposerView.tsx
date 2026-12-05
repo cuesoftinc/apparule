@@ -9,7 +9,8 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
-import { useComposer } from "@/controllers/use-composer";
+import { POST_CURRENCY, useComposer } from "@/controllers/use-composer";
+import { inputToMinor, minorToInput } from "@/lib/format";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -270,23 +271,16 @@ export function ComposerView() {
         <FormRow label="Base price" helper="Leave empty for “quote on request”">
           <Input
             kind="currency"
+            currency={POST_CURRENCY}
             aria-label="Base price"
             placeholder="45,000"
-            value={
-              composer.details.basePriceCents !== null
-                ? String(composer.details.basePriceCents / 100)
-                : ""
-            }
-            onChange={(e) => {
-              const parsed = Number(e.target.value.replace(/[^\d.]/g, ""));
+            value={minorToInput(composer.details.basePriceCents, POST_CURRENCY)}
+            onChange={(e) =>
               composer.setDetails({
                 ...composer.details,
-                basePriceCents:
-                  Number.isFinite(parsed) && e.target.value !== ""
-                    ? Math.round(parsed * 100)
-                    : null,
-              });
-            }}
+                basePriceCents: inputToMinor(e.target.value, POST_CURRENCY),
+              })
+            }
           />
         </FormRow>
 

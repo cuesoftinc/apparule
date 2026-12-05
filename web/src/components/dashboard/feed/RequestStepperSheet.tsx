@@ -11,7 +11,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import type { Post } from "@/models";
-import { formatMoney, formatCm } from "@/lib/format";
+import {
+  formatMoney,
+  formatCm,
+  inputToMinor,
+  minorToInput,
+} from "@/lib/format";
 import {
   useRequestStepper,
   type StepperDetails,
@@ -220,22 +225,13 @@ export function RequestStepperSheet({
                   aria-label="Budget"
                   currency={post.currency}
                   placeholder="45,000"
-                  value={
-                    details.budgetCents !== null
-                      ? String(details.budgetCents / 100)
-                      : ""
-                  }
-                  onChange={(e) => {
-                    const parsed = Number(
-                      e.target.value.replace(/[^\d.]/g, ""),
-                    );
+                  value={minorToInput(details.budgetCents, post.currency)}
+                  onChange={(e) =>
                     setDetail(
                       "budgetCents",
-                      Number.isFinite(parsed) && e.target.value !== ""
-                        ? Math.round(parsed * 100)
-                        : null,
-                    );
-                  }}
+                      inputToMinor(e.target.value, post.currency),
+                    )
+                  }
                 />
               </FormRow>
               {budgetWarning ? (

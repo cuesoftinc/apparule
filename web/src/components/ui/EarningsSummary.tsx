@@ -6,14 +6,18 @@
 import clsx from "clsx";
 import { CreditCard, Info, ShieldCheck } from "lucide-react";
 import type { Earnings, EarningsEntry } from "@/models";
-import { formatAgo, formatMoney } from "@/lib/format";
+import { formatAgo, formatMoney, type MoneyOptions } from "@/lib/format";
 
-export interface EarningsSummaryProps {
+export interface EarningsSummaryProps extends MoneyOptions {
   earnings: Earnings;
   className?: string;
 }
 
-export function EarningsSummary({ earnings, className }: EarningsSummaryProps) {
+export function EarningsSummary({
+  earnings,
+  className,
+  disambiguate,
+}: EarningsSummaryProps) {
   return (
     <div className={clsx("grid grid-cols-2 gap-4", className)}>
       <div
@@ -23,7 +27,9 @@ export function EarningsSummary({ earnings, className }: EarningsSummaryProps) {
         {/* Figma master (97:1249): "Available" / "In escrow", green value */}
         <span className="text-caption text-text-2">Available</span>
         <span className="tnum text-title-lg font-bold text-success">
-          {formatMoney(earnings.balance_cents, earnings.currency)}
+          {formatMoney(earnings.balance_cents, earnings.currency, {
+            disambiguate,
+          })}
         </span>
       </div>
       <div
@@ -32,7 +38,9 @@ export function EarningsSummary({ earnings, className }: EarningsSummaryProps) {
       >
         <span className="text-caption text-text-2">In escrow</span>
         <span className="tnum text-title-lg font-bold text-warn">
-          {formatMoney(earnings.pending_cents, earnings.currency)}
+          {formatMoney(earnings.pending_cents, earnings.currency, {
+            disambiguate,
+          })}
         </span>
       </div>
     </div>
@@ -47,7 +55,7 @@ const KIND_META = {
   fee_line: { icon: Info, label: "Platform fee (10%)" },
 } as const;
 
-export interface TransactionRowProps {
+export interface TransactionRowProps extends MoneyOptions {
   entry: EarningsEntry;
   /**
    * Optional label override — the enriched-landing instances (186:140/150)
@@ -62,6 +70,7 @@ export function TransactionRow({
   entry,
   label,
   className,
+  disambiguate,
 }: TransactionRowProps) {
   const meta = KIND_META[entry.kind];
   const Icon = meta.icon;
@@ -100,7 +109,7 @@ export function TransactionRow({
         )}
       >
         {negative ? "" : "+"}
-        {formatMoney(entry.amount_cents, entry.currency)}
+        {formatMoney(entry.amount_cents, entry.currency, { disambiguate })}
       </span>
     </div>
   );

@@ -389,7 +389,12 @@ export function ComponentGallery() {
             unit={unit}
             onUnitChange={setUnit}
           />
-          <Input kind="currency" placeholder="45,000" aria-label="Budget" />
+          <Input
+            kind="currency"
+            currency="NGN"
+            placeholder="45,000"
+            aria-label="Budget"
+          />
           <Input
             placeholder="Username"
             error="That username is taken"
@@ -757,21 +762,33 @@ export function ComponentGallery() {
             state={payState}
             role="customer"
             quoteCents={4_500_000}
+            currency="NGN"
             showEscrowExplainer={payState === "escrow-held"}
             onPay={() => {
               setPayState("paying");
               setTimeout(() => setPayState("escrow-held"), 1200);
             }}
           />
-          <PaymentBox state="released" role="designer" quoteCents={6_200_000} />
+          <PaymentBox
+            state="released"
+            role="designer"
+            quoteCents={6_200_000}
+            currency="NGN"
+          />
         </div>
         <div className="grid max-w-2xl gap-4 md:grid-cols-2">
           <PaymentBox
             state="dispute-frozen"
             role="designer"
             quoteCents={4_500_000}
+            currency="NGN"
           />
-          <PaymentBox state="refunded" role="customer" quoteCents={4_500_000} />
+          <PaymentBox
+            state="refunded"
+            role="customer"
+            quoteCents={4_500_000}
+            currency="NGN"
+          />
         </div>
       </Section>
 

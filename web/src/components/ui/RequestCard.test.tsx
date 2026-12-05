@@ -57,4 +57,19 @@ describe("RequestCard (§8.2)", () => {
       screen.queryByRole("button", { name: /quote|pay|mark/i }),
     ).not.toBeInTheDocument();
   });
+
+  it("writes the order's own currency symbol and US$ when asked", async () => {
+    const order = {
+      ...fixtureOrder,
+      status: "quoted" as const,
+      currency: "USD",
+    };
+    const { rerender } = render(<RequestCard order={order} role="customer" />);
+    expect(screen.getByText("$45,000")).toBeInTheDocument();
+    rerender(<RequestCard order={order} role="customer" disambiguate />);
+    expect(screen.getByText("US$45,000")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Pay US$45,000" }),
+    ).toBeInTheDocument();
+  });
 });

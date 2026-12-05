@@ -11,6 +11,7 @@ describe("PaymentBox (§8.2b, MI-15)", () => {
         state="quoted"
         role="customer"
         quoteCents={4_500_000}
+        currency="NGN"
         onPay={onPay}
       />,
     );
@@ -20,7 +21,12 @@ describe("PaymentBox (§8.2b, MI-15)", () => {
 
   it("paying state spins and disables", () => {
     const { container } = render(
-      <PaymentBox state="paying" role="customer" quoteCents={4_500_000} />,
+      <PaymentBox
+        state="paying"
+        role="customer"
+        quoteCents={4_500_000}
+        currency="NGN"
+      />,
     );
     // Figma Button master: loading swaps the label for a spinner
     const paying = container.querySelector('button[aria-busy="true"]');
@@ -30,7 +36,12 @@ describe("PaymentBox (§8.2b, MI-15)", () => {
 
   it("escrow-held morphs to the shield-check (MI-15)", () => {
     render(
-      <PaymentBox state="escrow-held" role="customer" quoteCents={4_500_000} />,
+      <PaymentBox
+        state="escrow-held"
+        role="customer"
+        quoteCents={4_500_000}
+        currency="NGN"
+      />,
     );
     expect(screen.getByTestId("shield-check")).toBeInTheDocument();
   });
@@ -38,7 +49,12 @@ describe("PaymentBox (§8.2b, MI-15)", () => {
   it("designer view itemizes the 10% fee line", () => {
     // Figma master (90:1025): the fee is itemized in the quoted body copy
     render(
-      <PaymentBox state="quoted" role="designer" quoteCents={6_200_000} />,
+      <PaymentBox
+        state="quoted"
+        role="designer"
+        quoteCents={6_200_000}
+        currency="NGN"
+      />,
     );
     expect(screen.getByTestId("fee-line")).toHaveTextContent(
       "You receive ₦55,800 after the 10% platform fee",
@@ -51,6 +67,7 @@ describe("PaymentBox (§8.2b, MI-15)", () => {
         state="escrow-held"
         role="customer"
         quoteCents={4_500_000}
+        currency="NGN"
         showEscrowExplainer
       />,
     );
@@ -65,6 +82,7 @@ describe("PaymentBox (§8.2b, MI-15)", () => {
         state="dispute-frozen"
         role="designer"
         quoteCents={4_500_000}
+        currency="NGN"
       />,
     );
     // Figma master (90:1093) copy + designer action

@@ -525,6 +525,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
         open={sheet === "quote"}
         onOpenChange={(open) => setSheet(open ? "quote" : null)}
         initialQuoteCents={order.quote_cents}
+        currency={order.currency}
         onSubmit={({ quoteCents, dueAt }) =>
           run("send the quote", () => detail.quote(quoteCents, dueAt))
         }

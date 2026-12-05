@@ -1,5 +1,10 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { CURRENCIES } from "./currencies.generated";
 import {
+  currenciesClash,
+  currencyExponent,
   currencySymbol,
   formatAgo,
   formatAgoPhrase,
@@ -8,14 +13,58 @@ import {
   formatDateUtc,
   formatMoney,
   formatTimeUtc,
+  inputToMinor,
   isSameUtcDay,
+  minorToInput,
+  moneyOptionsFor,
 } from "./format";
+
+const contract = resolve(process.cwd(), "../api/common/contract/currency");
+const readContract = (name: string) =>
+  JSON.parse(readFileSync(resolve(contract, name), "utf8"));
+
+describe("shared currency contract", () => {
+  it("the web table equals the canonical table", () => {
+    const rows: {
+      code: string;
+      symbol: string;
+      disambiguated: string;
+      exponent: number;
+    }[] = readContract("currencies.json").currencies;
+    expect(rows.length).toBeGreaterThan(50);
+    expect(Object.keys(CURRENCIES).sort()).toEqual(
+      rows.map((r) => r.code).sort(),
+    );
+    for (const r of rows) {
+      expect(CURRENCIES[r.code], r.code).toEqual({
+        symbol: r.symbol,
+        disambiguated: r.disambiguated,
+        exponent: r.exponent,
+      });
+    }
+  });
+
+  it("formats every golden case the way Go and Flutter do", () => {
+    const golden = readContract("golden.json");
+    expect(golden.format.length).toBeGreaterThan(300);
+    expect(golden.clash.length).toBeGreaterThan(10);
+    for (const c of golden.format) {
+      expect(
+        formatMoney(c.minor, c.currency, { disambiguate: c.disambiguate }),
+        `${c.currency}: ${c.minor}, disambiguate ${c.disambiguate}`,
+      ).toBe(c.want);
+    }
+    for (const c of golden.clash) {
+      expect(currenciesClash(c.currencies), c.currencies.join()).toBe(c.want);
+    }
+  });
+});
 
 describe("format utilities", () => {
   it("formats kobo to naira", () => {
-    expect(formatMoney(4_500_000)).toBe("₦45,000");
-    expect(formatMoney(6_200_000)).toBe("₦62,000");
-    expect(formatMoney(-620_000)).toBe("−₦6,200");
+    expect(formatMoney(4_500_000, "NGN")).toBe("₦45,000");
+    expect(formatMoney(6_200_000, "NGN")).toBe("₦62,000");
+    expect(formatMoney(-620_000, "NGN")).toBe("\u2212₦6,200");
   });
 
   it("writes the currency symbol, never an ISO code (C60)", () => {
@@ -24,29 +73,72 @@ describe("format utilities", () => {
     expect(formatMoney(8_500, "USD")).toBe("$85");
     expect(formatMoney(8_500, "CAD")).toBe("$85");
     expect(formatMoney(8_550, "GBP")).toBe("£85.50");
-    expect(formatMoney(-8_500, "GBP")).toBe("−£85");
+    expect(formatMoney(-8_500, "GBP")).toBe("\u2212£85");
     expect(formatMoney(8_500, "GHS")).toBe("GH₵85");
     expect(formatMoney(8_500, "gbp")).toBe("£85");
+    expect(formatMoney(85_000, "KES")).toBe("Ksh\u00a0850");
   });
 
-  it("disambiguates dollar currencies only when asked", () => {
+  it("follows the currency's minor unit (yen, won and CFA francs have none)", () => {
+    expect(formatMoney(8_550, "JPY")).toBe("¥8,550");
+    expect(formatMoney(128_000, "JPY")).toBe("¥128,000");
+    expect(formatMoney(8_550, "XOF")).toBe("F\u202fCFA\u00a08,550");
+    expect(formatMoney(950_000, "KRW")).toBe("₩950,000");
+    expect(formatMoney(1_500, "KWD")).toBe("KWD\u00a01.500");
+    expect(currencyExponent("JPY")).toBe(0);
+    expect(currencyExponent("NGN")).toBe(2);
+    expect(currencyExponent("KWD")).toBe(3);
+  });
+
+  it("disambiguates shared symbols only when asked", () => {
     const mixed = { disambiguate: true };
     expect(formatMoney(8_500, "USD", mixed)).toBe("US$85");
     expect(formatMoney(8_500, "CAD", mixed)).toBe("CA$85");
     expect(formatMoney(8_500, "AUD", mixed)).toBe("A$85");
+    expect(formatMoney(8_500, "SGD", mixed)).toBe("S$85");
     expect(formatMoney(8_500, "GBP", mixed)).toBe("£85");
     expect(formatMoney(4_500_000, "NGN", mixed)).toBe("₦45,000");
-    expect(formatMoney(8_500, "SGD", mixed)).toBe("$85");
+    expect(formatMoney(8_500, "SGD")).toBe("$85");
   });
 
-  it("never throws on an unknown code and never prints it", () => {
-    expect(formatMoney(8_500, "not-a-code")).toBe("¤85");
+  it("finds the clash from the currencies on one screen", () => {
+    expect(currenciesClash(["USD", "CAD"])).toBe(true);
+    expect(currenciesClash(["USD", "usd", "NGN", "GBP"])).toBe(false);
+    expect(currenciesClash(["JPY", "CNY"])).toBe(true);
+    expect(currenciesClash([])).toBe(false);
+    expect(moneyOptionsFor(["USD", "CAD"])).toEqual({ disambiguate: true });
+    const items = [
+      { c: "USD", m: 8_500 },
+      { c: "CAD", m: 12_000 },
+    ];
+    const opts = moneyOptionsFor(items.map((i) => i.c));
+    expect(items.map((i) => formatMoney(i.m, i.c, opts))).toEqual([
+      "US$85",
+      "CA$120",
+    ]);
+  });
+
+  it("writes an unknown code as the code, never throws", () => {
+    expect(formatMoney(8_500, "XYZ")).toBe("XYZ\u00a085");
+    expect(currencySymbol("not-a-code")).toBe("NOT-A-CODE");
   });
 
   it("gives the bare symbol for field prefixes", () => {
-    expect(currencySymbol()).toBe("₦");
+    expect(currencySymbol("NGN")).toBe("₦");
     expect(currencySymbol("GBP")).toBe("£");
     expect(currencySymbol("USD")).toBe("$");
+  });
+
+  it("converts amount fields with the currency's exponent", () => {
+    expect(minorToInput(4_500_050, "NGN")).toBe("45000.5");
+    expect(minorToInput(128_000, "JPY")).toBe("128000");
+    expect(minorToInput(null, "NGN")).toBe("");
+    expect(inputToMinor("45,000", "NGN")).toBe(4_500_000);
+    expect(inputToMinor("₦45,000.50", "NGN")).toBe(4_500_050);
+    expect(inputToMinor("128000", "JPY")).toBe(128_000);
+    expect(inputToMinor("1.5", "KWD")).toBe(1_500);
+    expect(inputToMinor("", "NGN")).toBeNull();
+    expect(inputToMinor("1.2.3", "NGN")).toBeNull();
   });
 
   it("defaults to inches (A-9) — always one decimal (Figma '58.0 cm' idiom)", () => {
