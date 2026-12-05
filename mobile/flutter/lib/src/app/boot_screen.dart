@@ -26,7 +26,11 @@ const double _kSpinnerSlot = 20;
 /// frame, so the hand-over shows no flash and a signed-out boot never flashes
 /// C1 chrome.
 class BootScreen extends StatefulWidget {
-  const BootScreen({super.key});
+  const BootScreen({this.restoring = true, super.key});
+
+  /// False once the session restore has landed and the splash is only
+  /// finishing its animation: the spinner is never admitted then.
+  final bool restoring;
 
   @override
   State<BootScreen> createState() => _BootScreenState();
@@ -40,7 +44,7 @@ class _BootScreenState extends State<BootScreen> {
   void initState() {
     super.initState();
     _spinnerTimer = Timer(kBootSpinnerDelay, () {
-      setState(() => _showSpinner = true);
+      if (mounted) setState(() => _showSpinner = true);
     });
   }
 
@@ -70,7 +74,7 @@ class _BootScreenState extends State<BootScreen> {
             // arrives.
             SizedBox.square(
               dimension: _kSpinnerSlot,
-              child: _showSpinner
+              child: _showSpinner && widget.restoring
                   ? CircularProgressIndicator(
                       strokeWidth: 2,
                       color: colors.textSecondary,
