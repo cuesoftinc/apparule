@@ -111,7 +111,9 @@ const List<SamplePost> samplePosts = <SamplePost>[
   SamplePost(
     id: 'post-ifeoma-lace-gown',
     designer: 'atelier.ifeoma',
-    caption: 'A-line lace gown with cathedral veil, finished for a Peckham-to-Lagos double wedding.',
+    caption:
+        'A-line lace gown with cathedral veil, finished for a '
+        'Peckham-to-Lagos double wedding.',
     stills: <String>[
       'ifeoma-lace-gown',
       'ifeoma-red-gown',
@@ -129,7 +131,9 @@ const List<SamplePost> samplePosts = <SamplePost>[
   SamplePost(
     id: 'post-marchetti-agbada-suit',
     designer: 'sartoria.marchetti',
-    caption: 'Una collaborazione con un cliente di Lagos: giacca da cerimonia ispirata all\'agbada, in lana e seta.',
+    caption:
+        "Una collaborazione con un cliente di Lagos: giacca da cerimonia "
+        "ispirata all'agbada, in lana e seta.",
     stills: <String>['marchetti-agbada-suit'],
     price: SamplePrice(320000, 'EUR'),
     likes: 1800,
@@ -143,7 +147,9 @@ const List<SamplePost> samplePosts = <SamplePost>[
   SamplePost(
     id: 'post-kemi-lace-asoebi',
     designer: 'kemi.asoebi',
-    caption: 'Aso-ebi season in Houston. Swiss lace in dusty teal, twelve cuts for twelve women, one bride.',
+    caption:
+        'Aso-ebi season in Houston. Swiss lace in dusty teal, twelve cuts for '
+        'twelve women, one bride.',
     stills: <String>['kemi-lace-asoebi', 'kemi-bridal-gown'],
     price: SamplePrice(185000, 'USD'),
     likes: 2300,
@@ -156,7 +162,9 @@ const List<SamplePost> samplePosts = <SamplePost>[
   SamplePost(
     id: 'post-adaora-ivory-mermaid',
     designer: 'maisonadaora',
-    caption: 'Ivory crepe mermaid with a hand-beaded illusion back, finished for a Victoria Island ceremony last Saturday.',
+    caption:
+        'Ivory crepe mermaid with a hand-beaded illusion back, finished for a '
+        'Victoria Island ceremony last Saturday.',
     stills: <String>['adaora-ivory-mermaid'],
     price: SamplePrice(245000000, 'NGN'),
     likes: 960,
@@ -169,7 +177,9 @@ const List<SamplePost> samplePosts = <SamplePost>[
   SamplePost(
     id: 'post-kwabena-kente-dress',
     designer: 'kente.kwabena',
-    caption: 'Fitted kente dress with a flared hem. Strips woven in gold and deep red, joined by hand so the pattern lines up at every seam.',
+    caption:
+        'Fitted kente dress with a flared hem. Strips woven in gold and deep '
+        'red, joined by hand so the pattern lines up at every seam.',
     stills: <String>['kwabena-kente-dress'],
     price: SamplePrice(280000, 'GHS'),
     likes: 740,
@@ -182,7 +192,9 @@ const List<SamplePost> samplePosts = <SamplePost>[
   SamplePost(
     id: 'post-iyabo-agbada-royal',
     designer: 'iyabo.asooke',
-    caption: 'Royal blue agbada with hand embroidery across the chest and a matching fila.',
+    caption:
+        'Royal blue agbada with hand embroidery across the chest and a '
+        'matching fila.',
     stills: <String>['iyabo-agbada-royal'],
     price: SamplePrice(52000000, 'NGN'),
     likes: 410,
@@ -195,7 +207,9 @@ const List<SamplePost> samplePosts = <SamplePost>[
   SamplePost(
     id: 'post-ytc-ankara-bomber',
     designer: 'yabathreadclub',
-    caption: 'Ankara bomber, reversible. One side is the wild print, the other is plain black for when you dey rest.',
+    caption:
+        'Ankara bomber, reversible. One side is the wild print, the other is '
+        'plain black for when you dey rest.',
     stills: <String>['ytc-ankara-bomber', 'ytc-co-ord'],
     price: SamplePrice(9500000, 'NGN'),
     likes: 1200,
@@ -221,7 +235,9 @@ const List<SamplePost> samplePosts = <SamplePost>[
   SamplePost(
     id: 'post-ifeoma-silk-slip',
     designer: 'atelier.ifeoma',
-    caption: 'Silk slip in champagne with a long bias cut, made to pair with a tailored coat.',
+    caption:
+        'Silk slip in champagne with a long bias cut, made to pair with a '
+        'tailored coat.',
     stills: <String>['ifeoma-silk-slip'],
     price: SamplePrice(59000, 'GBP'),
     likes: 2100,
@@ -234,7 +250,9 @@ const List<SamplePost> samplePosts = <SamplePost>[
   SamplePost(
     id: 'post-marchetti-groom',
     designer: 'sartoria.marchetti',
-    caption: 'Smoking grigio perla per uno sposo di Como. Revers a scialle, pantalone con banda di seta.',
+    caption:
+        'Smoking grigio perla per uno sposo di Como. Revers a scialle, '
+        'pantalone con banda di seta.',
     stills: <String>['marchetti-groom'],
     price: SamplePrice(290000, 'EUR'),
     likes: 880,

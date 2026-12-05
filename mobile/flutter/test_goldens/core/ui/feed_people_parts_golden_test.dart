@@ -10,8 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/platform_golden.dart';
 
 const _caption =
-    'Sartoria Marchetti bespoke tailoring, cut to your measure and ready in two '
-    'weeks, finished by hand with a hidden zip and a full lining.';
+    'Sartoria Marchetti bespoke tailoring, cut to your measure and ready in '
+    'two weeks, finished by hand with a hidden zip and a full lining.';
 
 Widget _post(FeedPostKind kind, {bool following = true}) => FeedPost(
   kind: kind,

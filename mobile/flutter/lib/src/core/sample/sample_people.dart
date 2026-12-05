@@ -40,7 +40,9 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     displayName: 'Maison Adaora',
     city: 'Lagos',
     role: SampleRole.designer,
-    bio: 'Bridal and eveningwear, cut and beaded by hand in Lagos. Made to measure, two fittings included.',
+    bio:
+        'Bridal and eveningwear, cut and beaded by hand in Lagos. Made to '
+        'measure, two fittings included.',
     verified: true,
   ),
   SamplePerson(
@@ -48,7 +50,9 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     displayName: 'Iyabo Aso-Oke House',
     city: 'Ibadan',
     role: SampleRole.designer,
-    bio: 'Aso-oke, adire and agbada from Ibadan. Hand-woven cloth, ceremony-ready finishing. We ship worldwide.',
+    bio:
+        'Aso-oke, adire and agbada from Ibadan. Hand-woven cloth, '
+        'ceremony-ready finishing. We ship worldwide.',
     verified: true,
   ),
   SamplePerson(
@@ -56,7 +60,9 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     displayName: 'Yaba Thread Club',
     city: 'Lagos',
     role: SampleRole.designer,
-    bio: 'Streetwear from Yaba. Heavy cotton, boxy cuts, adire and ankara hits. Drops every few weeks.',
+    bio:
+        'Streetwear from Yaba. Heavy cotton, boxy cuts, adire and ankara '
+        'hits. Drops every few weeks.',
     verified: true,
   ),
   SamplePerson(
@@ -64,7 +70,9 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     displayName: 'Aisha Garba Atelier',
     city: 'Abuja',
     role: SampleRole.designer,
-    bio: 'Modest wear and kaftans from Abuja. Soft fabrics, clean lines, made to your measurements.',
+    bio:
+        'Modest wear and kaftans from Abuja. Soft fabrics, clean lines, made '
+        'to your measurements.',
     verified: true,
   ),
   SamplePerson(
@@ -72,7 +80,9 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     displayName: 'Atelier Ifeoma',
     city: 'London',
     role: SampleRole.designer,
-    bio: 'Lagos-trained, London-made bridal and eveningwear. Fittings in Peckham, video fittings worldwide.',
+    bio:
+        'Lagos-trained, London-made bridal and eveningwear. Fittings in '
+        'Peckham, video fittings worldwide.',
     verified: true,
   ),
   SamplePerson(
@@ -80,7 +90,9 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     displayName: 'Sartoria Marchetti',
     city: 'Milan',
     role: SampleRole.designer,
-    bio: 'Sartoria milanese: giacche, abiti e cerimonia su misura. Anche per chi sposa un abito africano.',
+    bio:
+        'Sartoria milanese: giacche, abiti e cerimonia su misura. Anche per '
+        'chi sposa un abito africano.',
     verified: true,
   ),
   SamplePerson(
@@ -88,7 +100,9 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     displayName: 'Kemi Aso-Ebi House',
     city: 'Houston',
     role: SampleRole.designer,
-    bio: 'Aso-ebi and bridal for the Naija-American wedding season. Houston studio, ships across the US and home.',
+    bio:
+        'Aso-ebi and bridal for the Naija-American wedding season. Houston '
+        'studio, ships across the US and home.',
     verified: true,
   ),
   SamplePerson(
@@ -96,7 +110,9 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     displayName: 'Kwabena Kente Studio',
     city: 'Accra',
     role: SampleRole.designer,
-    bio: 'Kente tailoring from Accra. Hand-woven strips from Bonwire, cut for modern wardrobes.',
+    bio:
+        'Kente tailoring from Accra. Hand-woven strips from Bonwire, cut for '
+        'modern wardrobes.',
     verified: true,
   ),
   SamplePerson(
@@ -104,7 +120,9 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     displayName: 'Temitope Adeyemi',
     city: 'Lagos',
     role: SampleRole.shopper,
-    bio: 'Lagos girl who lives in ankara and lace. Saving looks for owambe season.',
+    bio:
+        'Lagos girl who lives in ankara and lace. Saving looks for owambe '
+        'season.',
   ),
   SamplePerson(
     username: 'obi.nnamdi',
@@ -118,14 +136,18 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     displayName: 'Chinedu Okeke',
     city: 'Lagos',
     role: SampleRole.shopper,
-    bio: 'Lekki, weekends on the rooftop. Agbada and sharp suits made to measure.',
+    bio:
+        'Lekki, weekends on the rooftop. Agbada and sharp suits made to '
+        'measure.',
   ),
   SamplePerson(
     username: 'lerato.dlm',
     displayName: 'Lerato Dlamini',
     city: 'Cape Town',
     role: SampleRole.shopper,
-    bio: 'Cape Town. Shweshwe dresses, Sunday markets and one great tailor wish list.',
+    bio:
+        'Cape Town. Shweshwe dresses, Sunday markets and one great tailor '
+        'wish list.',
   ),
   SamplePerson(
     username: 'akosua.b',
@@ -147,7 +169,9 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     displayName: 'Marcus Bellamy',
     city: 'New York',
     role: SampleRole.shopper,
-    bio: 'Brooklyn. Dashikis and made to measure suits for every cookout and wedding.',
+    bio:
+        'Brooklyn. Dashikis and made to measure suits for every cookout and '
+        'wedding.',
   ),
   SamplePerson(
     username: 'chloe.mr',
@@ -161,7 +185,9 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     displayName: 'Inès Benali',
     city: 'Lyon',
     role: SampleRole.shopper,
-    bio: 'Lyon. Caftans for my family\'s weddings in Algiers, robes du soir for the rest.',
+    bio:
+        "Lyon. Caftans for my family's weddings in Algiers, robes du soir for "
+        "the rest.",
   ),
   SamplePerson(
     username: 'jonas.vogel',
@@ -175,7 +201,9 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     displayName: 'Hessa Al Marri',
     city: 'Doha',
     role: SampleRole.shopper,
-    bio: 'Doha. Abayas and evening wear, made to measure and delivered to the door.',
+    bio:
+        'Doha. Abayas and evening wear, made to measure and delivered to the '
+        'door.',
   ),
   SamplePerson(
     username: 'khalid.mansoori',
@@ -190,7 +218,9 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     displayName: 'Ananya Iyer',
     city: 'Mumbai',
     role: SampleRole.shopper,
-    bio: 'Mumbai. Silk, bright colour and a fusion wardrobe with West African prints.',
+    bio:
+        'Mumbai. Silk, bright colour and a fusion wardrobe with West African '
+        'prints.',
   ),
 ];
 
