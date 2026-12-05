@@ -149,11 +149,11 @@ class _BrandRow extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            Flexible(
+            const Flexible(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerStart,
-                child: const BrandWordmark(height: 32),
+                child: BrandWordmark(height: 32),
               ),
             ),
             if (skip != null) ...<Widget>[
