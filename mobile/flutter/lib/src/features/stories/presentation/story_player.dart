@@ -307,11 +307,14 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
           Positioned(
             right: 16,
             top: m.headerTop + 49,
-            child: SoundToggle(
-              muted: _muted,
-              mutedLabel: l10n.storyMute,
-              unmutedLabel: l10n.storyUnmute,
-              onPressed: () => setState(() => _muted = !_muted),
+            child: SizedBox.square(
+              dimension: 44,
+              child: SoundToggle(
+                muted: _muted,
+                mutedLabel: l10n.storyMute,
+                unmutedLabel: l10n.storyUnmute,
+                onPressed: () => setState(() => _muted = !_muted),
+              ),
             ),
           ),
         if (item.caption != null && item.caption!.isNotEmpty)

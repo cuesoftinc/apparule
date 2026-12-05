@@ -759,21 +759,24 @@ class _CloseDisc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return AppTapArea(
-      onPressed: onPressed,
-      radius: BorderRadius.circular(context.appRadii.full),
-      semanticLabel: label,
-      builder: (context, state) => SizedBox.square(
-        dimension: 44,
-        child: Center(
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: colors.glassPill,
-              shape: BoxShape.circle,
+    return SizedBox.square(
+      dimension: 44,
+      child: AppTapArea(
+        onPressed: onPressed,
+        radius: BorderRadius.circular(context.appRadii.full),
+        semanticLabel: label,
+        builder: (context, state) => SizedBox.square(
+          dimension: 44,
+          child: Center(
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: colors.glassPill,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(AppIcons.close, size: 20, color: colors.textOnMedia),
             ),
-            child: Icon(AppIcons.close, size: 20, color: colors.textOnMedia),
           ),
         ),
       ),
@@ -791,24 +794,27 @@ class _NextDisc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return AppTapArea(
-      onPressed: onPressed,
-      radius: BorderRadius.circular(context.appRadii.full),
-      semanticLabel: label,
-      builder: (context, state) => SizedBox.square(
-        dimension: 44,
-        child: Center(
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: colors.bgRaised,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              AppIcons.chevronRight,
-              size: 22,
-              color: colors.textOnMedia,
+    return SizedBox.square(
+      dimension: 44,
+      child: AppTapArea(
+        onPressed: onPressed,
+        radius: BorderRadius.circular(context.appRadii.full),
+        semanticLabel: label,
+        builder: (context, state) => SizedBox.square(
+          dimension: 44,
+          child: Center(
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: colors.bgRaised,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                AppIcons.chevronRight,
+                size: 22,
+                color: colors.textOnMedia,
+              ),
             ),
           ),
         ),
