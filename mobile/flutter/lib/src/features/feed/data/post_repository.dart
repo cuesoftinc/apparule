@@ -80,6 +80,14 @@ abstract class PostRepository {
   /// 2026-07-20]; web `savedPosts`).
   Future<List<Post>> savedPosts();
 
+  /// The posts [username] reposted, newest repost first (the profile's
+  /// Reposts tab). Empty when the account reposted nothing.
+  Future<List<Post>> repostsOf(String username);
+
+  /// The looks that tag [username] (the profile's Tagged tab). Empty until a
+  /// designer tags the account.
+  Future<List<Post>> taggedIn(String username);
+
   /// Accounts following [username], seed-graph order (C12; web
   /// `followersOf`). Empty for non-designers — nothing throws, so C12
   /// renders its empty copy instead of an error state.

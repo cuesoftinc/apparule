@@ -68,6 +68,7 @@ abstract final class AppIcons {
   static const IconData scissors = LucideIcons.scissors;
   static const IconData music = LucideIcons.music;
   static const IconData chevronDown = LucideIcons.chevronDown;
+  static const IconData settings = LucideIcons.settings;
   static const IconData chevronUp = LucideIcons.chevronUp;
   static const IconData arrowUp = LucideIcons.arrowUp;
   static const IconData receipt = LucideIcons.receipt;

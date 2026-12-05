@@ -62,7 +62,7 @@ class ProfileTabs extends StatelessWidget {
                         Positioned(
                           bottom: 0,
                           child: Container(
-                            width: 24,
+                            width: 40,
                             height: 2,
                             color: colors.accentDefault,
                           ),

@@ -1,124 +1,165 @@
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/pressable.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/utils/formats.dart';
-import 'package:apparule/src/core/utils/seed_media.dart';
-import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/core/ui/tab_bar.dart';
+import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
-/// The loading drawing of a profile header: avatar and a line over the card
-/// block, the loaded layout's proportions.
+/// The loading drawing of a profile: the loaded layout's geometry (72 px
+/// avatar and three stats, name, bio and two 44 px buttons, the 48 px tab
+/// strip, then the tile grid).
 class ProfileHeaderSkeleton extends StatelessWidget {
   const ProfileHeaderSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.all(AppSpaceTokens.s16),
-      ),
-      children: const <Widget>[
-        Row(
-          children: <Widget>[
-            Skeleton(kind: SkeletonKind.avatar),
-            SizedBox(width: AppSpaceTokens.s16),
-            Expanded(child: Skeleton()),
-          ],
+    return CustomScrollView(
+      physics: const NeverScrollableScrollPhysics(),
+      slivers: <Widget>[
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s12,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    const Skeleton.block(width: 72, height: 72, round: true),
+                    const SizedBox(width: AppSpaceTokens.s20),
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: <Widget>[
+                          for (var i = 0; i < 3; i++)
+                            const Skeleton.block(width: 56, height: 36),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpaceTokens.s12),
+                const Skeleton.block(width: 140, height: 16),
+                const SizedBox(height: AppSpaceTokens.s8),
+                const Skeleton.block(width: 260, height: 14),
+                const SizedBox(height: AppSpaceTokens.s12),
+                const Row(
+                  children: <Widget>[
+                    Expanded(child: Skeleton.block(width: 0, height: 44)),
+                    SizedBox(width: AppSpaceTokens.s8),
+                    Expanded(child: Skeleton.block(width: 0, height: 44)),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
-        SizedBox(height: AppSpaceTokens.s16),
-        Skeleton(kind: SkeletonKind.card),
+        const SliverToBoxAdapter(child: SizedBox(height: 48)),
+        const ProfileTilesSkeleton(),
       ],
     );
   }
 }
 
-/// A profile count: the figure over its label; tappable when [onTap] is set.
-class ProfileStatColumn extends StatelessWidget {
-  const ProfileStatColumn({
-    required this.value,
-    required this.label,
-    this.onTap,
-    super.key,
-  });
+/// The link a shared profile carries.
+String profileLink(String username) =>
+    'https://apparule.cuesoft.io/profile/$username';
 
-  final int value;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-    final radii = theme.extension<AppRadii>()!;
-
-    final column = Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s4),
-      child: Column(
-        children: <Widget>[
-          Text(
-            formatCount(value),
-            style: typography.bodyStrong.copyWith(
-              color: colors.textPrimary,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-            ),
-          ),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: typography.caption.copyWith(color: colors.textSecondary),
-          ),
-        ],
-      ),
-    );
-    if (onTap == null) return column;
-    return AppPressable(
-      onPressed: onTap,
-      builder: (context, state) => Stack(
-        clipBehavior: Clip.none,
-        children: <Widget>[
-          column,
-          ...appControlOverlays(
-            context,
-            state,
-            radius: BorderRadius.circular(radii.md),
-          ),
-        ],
-      ),
-    );
+/// Share Profile: the system share sheet, the link copied when none opens.
+Future<void> shareProfile(BuildContext context, String username) async {
+  final link = profileLink(username);
+  try {
+    await SharePlus.instance.share(ShareParams(text: link));
+  } on Object {
+    await Clipboard.setData(ClipboardData(text: link));
   }
 }
 
-/// One post of the profile grid, opening its detail.
-class ProfileGridTile extends StatelessWidget {
-  const ProfileGridTile({required this.post, super.key});
+/// The header's "more" control: opens [entries] in a sheet.
+class ProfileMoreButton extends StatelessWidget {
+  const ProfileMoreButton({
+    required this.title,
+    required this.entries,
+    super.key,
+  });
 
-  final Post post;
+  final String title;
+  final List<ProfileMenuEntry> entries;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppColors>()!;
-    return AppPressable(
-      semanticLabel: post.media.first.altText,
-      onPressed: () => PostDetailRoute(id: post.id).push<void>(context),
-      builder: (context, state) => Stack(
-        fit: StackFit.expand,
+  Widget build(BuildContext context) => AppIconButton(
+    icon: AppIcons.more,
+    style: AppIconButtonStyle.bare,
+    semanticLabel: 'More',
+    onPressed: () => Sheet.show<void>(
+      context,
+      title: title,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          ColoredBox(
-            color: colors.lineHairline,
-            child: Image(
-              image: seedMediaImage(post.media.first.url),
-              fit: BoxFit.cover,
+          for (final entry in entries)
+            MenuItem(
+              icon: entry.icon,
+              label: entry.label,
+              onPressed: () {
+                Navigator.of(context).pop();
+                entry.onPressed();
+              },
             ),
-          ),
-          ...appControlOverlays(context, state, radius: BorderRadius.zero),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
+
+/// One row of a profile's more menu.
+class ProfileMenuEntry {
+  const ProfileMenuEntry(this.icon, this.label, this.onPressed);
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+}
+
+/// The tab bar a profile screen draws under itself where it sits outside the
+/// shell (another account's profile): the You tab lit, the others go to
+/// their tab.
+class ProfileShellBar extends StatelessWidget {
+  const ProfileShellBar({
+    required this.youImage,
+    required this.youName,
+    this.platform,
+    super.key,
+  });
+
+  final ImageProvider<Object>? youImage;
+  final String youName;
+  final AppPlatform? platform;
+
+  @override
+  Widget build(BuildContext context) => AppTabBar(
+    active: AppTab.you,
+    youImage: youImage,
+    youName: youName,
+    platform: platform,
+    onSelect: (tab) => switch (tab) {
+      AppTab.home => const HomeRoute().go(context),
+      AppTab.reels => const ReelsRoute().go(context),
+      AppTab.messages => const MessagesRoute().go(context),
+      AppTab.discover => const ExploreRoute().go(context),
+      AppTab.you => const ProfileRoute().go(context),
+    },
+  );
 }
