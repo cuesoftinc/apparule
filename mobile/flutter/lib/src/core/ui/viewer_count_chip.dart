@@ -1,0 +1,41 @@
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// ViewerCountChip — the Figma `Viewer Count Chip` (282:1539): a 24 px
+/// glass pill with an eye and the watching count, such as `1.2k`. The
+/// count arrives formatted and always reads at least the live count.
+class ViewerCountChip extends StatelessWidget {
+  const ViewerCountChip({required this.count, super.key});
+
+  final String count;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Semantics(
+      label: '$count watching',
+      excludeSemantics: true,
+      child: Container(
+        height: 24,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: colors.glassPill,
+          borderRadius: BorderRadius.circular(context.appRadii.full),
+          border: Border.all(color: colors.glassRim),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(AppIcons.eye, size: 14, color: colors.textOnMedia),
+            const SizedBox(width: 4),
+            Text(
+              count,
+              style: context.appType.label.copyWith(color: colors.textOnMedia),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

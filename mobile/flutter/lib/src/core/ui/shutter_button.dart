@@ -2,19 +2,32 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AppShutterButton — the Figma `Shutter` set (18:142): a 72 px ring with a
+/// The Figma `Shutter` Kind axis (18:155): Photo is the accent core, Video
+/// the same ring with a record core that becomes a rounded square while
+/// recording.
+enum ShutterKind { photo, video }
+
+/// AppShutterButton — the Figma `Shutter` set (18:155): a 72 px ring with a
 /// 54 px accent core. States Default / Hover / Pressed / Focus / Disabled
-/// follow the pointer, press, keyboard focus and a null [onPressed].
+/// follow the pointer, press, keyboard focus and a null [onPressed]. Video
+/// draws [progress] (0 to 1, a Story to 15 s, a Reel to 90 s) as an arc
+/// over the ring while [recording].
 class AppShutterButton extends StatelessWidget {
   const AppShutterButton({
     required this.onPressed,
     required this.semanticLabel,
+    this.kind = ShutterKind.photo,
+    this.recording = false,
+    this.progress = 0,
     this.focusNode,
     super.key,
   });
 
   final VoidCallback? onPressed;
   final String semanticLabel;
+  final ShutterKind kind;
+  final bool recording;
+  final double progress;
   final FocusNode? focusNode;
 
   @override
@@ -41,16 +54,30 @@ class AppShutterButton extends StatelessWidget {
                   borderRadius: radius,
                 ),
                 child: Center(
-                  child: Container(
-                    width: 54,
-                    height: 54,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    width: recording ? 28 : 54,
+                    height: recording ? 28 : 54,
                     decoration: BoxDecoration(
-                      color: colors.accentDefault,
-                      borderRadius: radius,
+                      color: kind == ShutterKind.video
+                          ? colors.stateLiveBadge
+                          : colors.accentDefault,
+                      borderRadius: recording
+                          ? BorderRadius.circular(radii.sm)
+                          : radius,
                     ),
                   ),
                 ),
               ),
+              if (kind == ShutterKind.video && recording)
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _ProgressArc(
+                      progress: progress.clamp(0, 1),
+                      color: colors.stateLiveBadge,
+                    ),
+                  ),
+                ),
               ...appControlOverlays(
                 context,
                 state,
@@ -63,4 +90,31 @@ class AppShutterButton extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ProgressArc extends CustomPainter {
+  const _ProgressArc({required this.progress, required this.color});
+
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(1.5);
+    canvas.drawArc(
+      rect,
+      -3.14159265 / 2,
+      3.14159265 * 2 * progress,
+      false,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ProgressArc old) =>
+      old.progress != progress || old.color != color;
 }

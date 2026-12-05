@@ -38,6 +38,20 @@ abstract final class AppColorTokensLight {
   static const Color garmentRose = Color(0xFFD9A7A8);
   static const Color garmentSage = Color(0xFF9DB1A0);
   static const Color garmentIvory = Color(0xFFEDE3D3);
+  static const Color violetSoft = Color(0xFF8F80F0);
+  static const Color stateLiveBadge = Color(0xFFB3382F);
+  static const Color textOnMediaSoft = Color(0xCCFFFFFF);
+  static const Color overlayScrim = Color(0xFF1E2433);
+  static const Color overlayScrimMid = Color(0x801E2433);
+  static const Color overlayScrimClear = Color(0x001E2433);
+  static const Color overlayMediaTrack = Color(0x59FFFFFF);
+  static const Color glassBar = Color(0xFFFFFFFF);
+  static const Color glassPill = Color(0xA60E1220);
+  static const Color glassRim = Color(0x33FFFFFF);
+  static const Color bgImmersive = Color(0xFF0E1220);
+  static const Color overlayShadow = Color(0x240E1220);
+  static const Color bgSurfaceClear = Color(0x00FFFFFF);
+  static const Color mediaPill = Color(0xA60E1220);
 }
 
 /// Dark-mode color tokens (Figma file A Foundations).
@@ -73,4 +87,18 @@ abstract final class AppColorTokensDark {
   static const Color garmentRose = Color(0xFFD9A7A8);
   static const Color garmentSage = Color(0xFF9DB1A0);
   static const Color garmentIvory = Color(0xFFEDE3D3);
+  static const Color violetSoft = Color(0xFFC9C2FA);
+  static const Color stateLiveBadge = Color(0xFFB3382F);
+  static const Color textOnMediaSoft = Color(0xCCFFFFFF);
+  static const Color overlayScrim = Color(0xFF0E1220);
+  static const Color overlayScrimMid = Color(0x800E1220);
+  static const Color overlayScrimClear = Color(0x000E1220);
+  static const Color overlayMediaTrack = Color(0x59FFFFFF);
+  static const Color glassBar = Color(0xFF242B3B);
+  static const Color glassPill = Color(0xA60E1220);
+  static const Color glassRim = Color(0x33FFFFFF);
+  static const Color bgImmersive = Color(0xFF242B3B);
+  static const Color overlayShadow = Color(0x240E1220);
+  static const Color bgSurfaceClear = Color(0x00242B3B);
+  static const Color mediaPill = Color(0xA60E1220);
 }

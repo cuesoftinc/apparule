@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,6 +48,7 @@ class Sheet extends StatelessWidget {
     this.stepper,
     this.size = SheetSize.defaultSize,
     this.onClose,
+    this.platform,
     super.key,
   });
 
@@ -57,6 +59,10 @@ class Sheet extends StatelessWidget {
   final SheetStepper? stepper;
 
   final SheetSize size;
+
+  /// Override the handle drawing: iOS a 36 x 4 grabber, Android a 32 x 4
+  /// drag handle with more room above (Figma `Sheet` Platform axis).
+  final AppPlatform? platform;
 
   /// Close handler — defaults to popping the enclosing route.
   final VoidCallback? onClose;
@@ -113,9 +119,15 @@ class Sheet extends StatelessWidget {
                 children: <Widget>[
                   // Figma master (50:296): mobile grabber — 36×4, 2px radius.
                   Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: EdgeInsets.only(
+                      top: AppPlatform.resolve(context, platform).isIos
+                          ? 8
+                          : 16,
+                    ),
                     child: Container(
-                      width: 36,
+                      width: AppPlatform.resolve(context, platform).isIos
+                          ? 36
+                          : 32,
                       height: 4,
                       decoration: BoxDecoration(
                         color: colors.border,

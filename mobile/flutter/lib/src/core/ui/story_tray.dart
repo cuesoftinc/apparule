@@ -1,0 +1,118 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/story_ring.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// One tray entry: plain values, no domain type.
+@immutable
+class StoryTrayItem {
+  const StoryTrayItem({
+    required this.id,
+    required this.name,
+    required this.image,
+    required this.kind,
+    this.label,
+  });
+
+  final String id;
+  final String name;
+  final ImageProvider<Object>? image;
+  final StoryRingKind kind;
+
+  /// The caption under the ring; [name] when null.
+  final String? label;
+}
+
+/// The Figma `Story Tray` State axis (276:975).
+enum StoryTrayState { defaultState, loading, empty }
+
+/// StoryTray — the Figma `Story Tray` set (276:975): the row of rings on
+/// top of the feed. Live first, then Your Story, then followed designers;
+/// the caller orders [items]. Loading mirrors the loaded layout; Empty
+/// keeps only the own ring.
+class StoryTray extends StatelessWidget {
+  const StoryTray({
+    required this.items,
+    required this.onOpen,
+    this.state = StoryTrayState.defaultState,
+    super.key,
+  });
+
+  final List<StoryTrayItem> items;
+  final ValueChanged<StoryTrayItem> onOpen;
+  final StoryTrayState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final loading = state == StoryTrayState.loading;
+    final shown = state == StoryTrayState.empty
+        ? items.where((i) => i.kind == StoryRingKind.ownAdd).toList()
+        : items;
+    return SizedBox(
+      height: 104,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s4,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s2,
+        ),
+        itemCount: loading ? 5 : shown.length,
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s12),
+        itemBuilder: (context, index) {
+          if (loading) return const _TrayItemSkeleton();
+          final item = shown[index];
+          final seen = item.kind == StoryRingKind.seen;
+          return SizedBox(
+            width: 72,
+            child: Column(
+              children: <Widget>[
+                StoryRing(
+                  name: item.name,
+                  image: item.image,
+                  kind: item.kind,
+                  onPressed: () => onOpen(item),
+                ),
+                const SizedBox(height: AppSpaceTokens.s6),
+                Text(
+                  item.label ?? item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: type.caption.copyWith(
+                    color: seen ? colors.textSecondary : colors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _TrayItemSkeleton extends StatelessWidget {
+  const _TrayItemSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      width: 72,
+      child: Column(
+        children: <Widget>[
+          SizedBox.square(
+            dimension: 72,
+            child: ClipOval(child: Skeleton(kind: SkeletonKind.media)),
+          ),
+          SizedBox(height: AppSpaceTokens.s6),
+          SizedBox(width: 48, child: Skeleton()),
+        ],
+      ),
+    );
+  }
+}

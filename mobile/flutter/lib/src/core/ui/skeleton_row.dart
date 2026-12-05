@@ -1,0 +1,189 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The Figma `Skeleton Row` Kind axis (529:3953): one loading layout per
+/// loaded layout, so Loading mirrors what it becomes (MI-19).
+enum SkeletonRowKind {
+  conversation,
+  notification,
+  bubbleReceived,
+  bubbleSent,
+  orderCard,
+  feedPost,
+  grid,
+  reason,
+  campaign,
+  person,
+}
+
+/// SkeletonRow — the Figma `Skeleton Row` set (529:3953), ten layouts built
+/// from [Skeleton] primitives. Nothing here is announced.
+class SkeletonRow extends StatelessWidget {
+  const SkeletonRow({required this.kind, super.key});
+
+  final SkeletonRowKind kind;
+
+  static const Widget _line = Skeleton();
+
+  Widget _lines({double first = 120, double second = 200}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: <Widget>[
+      SizedBox(width: first, child: _line),
+      const SizedBox(height: AppSpaceTokens.s8),
+      SizedBox(width: second, child: _line),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    const pad = EdgeInsets.symmetric(
+      horizontal: AppSpaceTokens.s16,
+      vertical: AppSpaceTokens.s8,
+    );
+    switch (kind) {
+      case SkeletonRowKind.conversation:
+        return Padding(
+          padding: pad,
+          child: SizedBox(
+            height: 56,
+            child: Row(
+              children: <Widget>[
+                const SizedBox.square(
+                  dimension: 56,
+                  child: ClipOval(child: Skeleton(kind: SkeletonKind.media)),
+                ),
+                const SizedBox(width: AppSpaceTokens.s12),
+                Expanded(child: _lines()),
+              ],
+            ),
+          ),
+        );
+      case SkeletonRowKind.notification:
+        return Padding(
+          padding: pad,
+          child: Row(
+            children: <Widget>[
+              const Skeleton(kind: SkeletonKind.avatar),
+              const SizedBox(width: AppSpaceTokens.s12),
+              Expanded(child: _lines(first: 220, second: 140)),
+              const SizedBox(width: AppSpaceTokens.s12),
+              SizedBox.square(
+                dimension: 44,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(context.appRadii.sm),
+                  child: const Skeleton(kind: SkeletonKind.media),
+                ),
+              ),
+            ],
+          ),
+        );
+      case SkeletonRowKind.bubbleReceived:
+      case SkeletonRowKind.bubbleSent:
+        final sent = kind == SkeletonRowKind.bubbleSent;
+        return Padding(
+          padding: pad,
+          child: Align(
+            alignment: sent ? Alignment.centerRight : Alignment.centerLeft,
+            child: SizedBox(
+              width: sent ? 200 : 240,
+              height: 44,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(context.appRadii.xl),
+                child: const Skeleton(kind: SkeletonKind.media),
+              ),
+            ),
+          ),
+        );
+      case SkeletonRowKind.orderCard:
+        return Padding(
+          padding: pad,
+          child: Row(
+            children: <Widget>[
+              SizedBox.square(
+                dimension: 72,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(context.appRadii.sm),
+                  child: const Skeleton(kind: SkeletonKind.media),
+                ),
+              ),
+              const SizedBox(width: AppSpaceTokens.s12),
+              Expanded(child: _lines(first: 160, second: 110)),
+            ],
+          ),
+        );
+      case SkeletonRowKind.feedPost:
+        return const Column(
+          children: <Widget>[
+            Padding(
+              padding: EdgeInsets.all(AppSpaceTokens.s12),
+              child: Row(
+                children: <Widget>[
+                  Skeleton(kind: SkeletonKind.avatar),
+                  SizedBox(width: AppSpaceTokens.s8),
+                  SizedBox(width: 120, child: Skeleton()),
+                ],
+              ),
+            ),
+            Skeleton(kind: SkeletonKind.photo),
+          ],
+        );
+      case SkeletonRowKind.grid:
+        return Row(
+          children: <Widget>[
+            for (var i = 0; i < 3; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: 2),
+              const Expanded(child: Skeleton(kind: SkeletonKind.tile)),
+            ],
+          ],
+        );
+      case SkeletonRowKind.reason:
+        return Padding(
+          padding: pad,
+          child: Row(
+            children: <Widget>[
+              const SizedBox.square(
+                dimension: 22,
+                child: ClipOval(child: Skeleton(kind: SkeletonKind.media)),
+              ),
+              const SizedBox(width: AppSpaceTokens.s12),
+              Expanded(child: _lines(first: 180, second: 120)),
+            ],
+          ),
+        );
+      case SkeletonRowKind.campaign:
+        return Padding(
+          padding: pad,
+          child: SizedBox(
+            height: 56,
+            child: Row(
+              children: <Widget>[
+                SizedBox(
+                  width: 48,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(context.appRadii.sm),
+                    child: const Skeleton(kind: SkeletonKind.media),
+                  ),
+                ),
+                const SizedBox(width: AppSpaceTokens.s12),
+                Expanded(child: _lines(first: 150, second: 90)),
+              ],
+            ),
+          ),
+        );
+      case SkeletonRowKind.person:
+        return Padding(
+          padding: pad,
+          child: Row(
+            children: <Widget>[
+              const Skeleton(kind: SkeletonKind.avatar),
+              const SizedBox(width: AppSpaceTokens.s12),
+              Expanded(child: _lines(first: 130, second: 90)),
+            ],
+          ),
+        );
+    }
+  }
+}

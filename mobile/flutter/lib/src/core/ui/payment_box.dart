@@ -312,3 +312,84 @@ class _PaymentCta {
   final ButtonKind kind;
   final bool loading;
 }
+
+/// The Figma `Payment Box` State axis for an ad budget (285:3363).
+enum CheckoutState { checkout, paying, paid, error }
+
+/// CheckoutPaymentBox — the Figma `Payment Box` set (285:3363): paying an
+/// ad budget. Checkout shows the amount and a Pay button, Paying a
+/// spinner, Paid the receipt line, Error the reason with Try Again. The
+/// amount arrives through `formatMoney`.
+class CheckoutPaymentBox extends StatelessWidget {
+  const CheckoutPaymentBox({
+    required this.state,
+    required this.amount,
+    required this.title,
+    required this.actionLabel,
+    required this.onAction,
+    this.message,
+    super.key,
+  });
+
+  final CheckoutState state;
+  final String amount;
+  final String title;
+  final String actionLabel;
+  final VoidCallback? onAction;
+
+  /// The receipt line (Paid) or the reason (Error).
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+    final type = Theme.of(context).extension<AppTypography>()!;
+    final radii = Theme.of(context).extension<AppRadii>()!;
+    final paid = state == CheckoutState.paid;
+    final error = state == CheckoutState.error;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.bgSurface,
+        borderRadius: BorderRadius.circular(radii.lg),
+        border: Border.all(color: colors.lineHairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(title, style: type.label.copyWith(color: colors.textSecondary)),
+          const SizedBox(height: 4),
+          Text(
+            amount,
+            style: type.title.copyWith(
+              color: colors.textPrimary,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+          if (message != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              message!,
+              style: type.body.copyWith(
+                color: error
+                    ? colors.stateDanger
+                    : paid
+                    ? colors.stateFits
+                    : colors.textSecondary,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (!paid)
+            Button(
+              label: actionLabel,
+              onPressed: state == CheckoutState.paying ? null : onAction,
+              loading: state == CheckoutState.paying,
+              expand: true,
+              kind: error ? ButtonKind.secondary : ButtonKind.primary,
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,13 +1,22 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AppStat — the Figma `Stat` (Plain): a secondary [label] over a [value] in
+/// The Figma `Stat` Style axis (26:341).
+enum AppStatStyle { plain, tile }
+
+/// AppStat — the Figma `Stat` (Plain and Tile): a secondary [label] over a [value] in
 /// the Measure figure style, for example "Bust" and "36.5 in".
 class AppStat extends StatelessWidget {
-  const AppStat({required this.label, required this.value, super.key});
+  const AppStat({
+    required this.label,
+    required this.value,
+    this.style = AppStatStyle.plain,
+    super.key,
+  });
 
   final String label;
   final String value;
+  final AppStatStyle style;
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +24,7 @@ class AppStat extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
 
-    return Column(
+    final column = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -28,6 +37,16 @@ class AppStat extends StatelessWidget {
           style: typography.measureFigure.copyWith(color: colors.textPrimary),
         ),
       ],
+    );
+
+    if (style == AppStatStyle.plain) return column;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colors.bgRaised,
+        borderRadius: BorderRadius.circular(theme.extension<AppRadii>()!.md),
+      ),
+      child: column,
     );
   }
 }
