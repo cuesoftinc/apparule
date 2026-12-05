@@ -714,7 +714,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	if err := e.s.SetFollow(ctx, customer, designer.Username, true); err != nil {
 		t.Fatal(err)
 	}
-	feed, err := e.s.Feed(ctx, customer, "", 10)
+	feed, err := e.s.Feed(ctx, customer, "following", "", 10)
 	if err != nil || len(feed.Items) != 1 || feed.Items[0].ID != post.ID {
 		t.Fatalf("feed: %v %+v", err, feed)
 	}

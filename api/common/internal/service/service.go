@@ -70,7 +70,12 @@ type Services struct {
 	// Apple revokes Apple authorizations on account deletion; nil where Apple
 	// sign-in is off.
 	Apple AppleRevoker
-	Now   func() time.Time
+	// Slotter is the ads domain's feed seam; nil serves no sponsored cards.
+	Slotter Slotter
+	// ServeCampaign turns an ad's serve id into its campaign id for a report;
+	// nil accepts campaign and creative ids only.
+	ServeCampaign func(ctx context.Context, viewerID, serveID string) (string, error)
+	Now           func() time.Time
 	// PaystackHTTPClient and PaystackBaseURL allow deterministic provider
 	// tests; production uses the bounded default client and official API URL.
 	PaystackHTTPClient *http.Client

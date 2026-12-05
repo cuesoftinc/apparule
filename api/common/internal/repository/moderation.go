@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -10,9 +12,9 @@ import (
 )
 
 const reportCols = `r.id, r.reporter_id, ra.username, r.subject_kind, r.subject_id, r.subject_preview, r.reason, r.detail,
-	r.status, r.action, r.actioned_by, ma.username, r.actioned_at, r.created_at`
+	r.status, r.action, r.action_days, r.actioned_by, ma.username, r.actioned_at, r.created_at, r.source, r.due_at`
 
-const reportFrom = ` FROM report r JOIN account ra ON ra.id = r.reporter_id LEFT JOIN account ma ON ma.id = r.actioned_by`
+const reportFrom = ` FROM report r LEFT JOIN account ra ON ra.id = r.reporter_id LEFT JOIN account ma ON ma.id = r.actioned_by`
 
 // storedPreview is report.subject_preview: the image as a key, never a URL.
 type storedPreview struct {
@@ -24,53 +26,208 @@ type storedPreview struct {
 func scanReport(r pgx.Row) (*model.Report, error) {
 	var rep model.Report
 	var preview []byte
-	var byID, byName *string
-	err := r.Scan(&rep.ID, &rep.Reporter.ID, &rep.Reporter.Username, &rep.SubjectKind, &rep.SubjectID, &preview, &rep.Reason,
-		&rep.Detail, &rep.Status, &rep.Action, &byID, &byName, &rep.ActionedAt, &rep.CreatedAt)
+	var byID, byName, reporterID, reporterName *string
+	var days *int16
+	err := r.Scan(&rep.ID, &reporterID, &reporterName, &rep.SubjectKind, &rep.SubjectID, &preview, &rep.Reason,
+		&rep.Detail, &rep.Status, &rep.Action, &days, &byID, &byName, &rep.ActionedAt, &rep.CreatedAt, &rep.Source, &rep.DueAt)
 	if err != nil {
 		return nil, translate(err)
 	}
 	var stored storedPreview
 	_ = json.Unmarshal(preview, &stored)
 	rep.SubjectPreview = model.ReportPreview{Text: stored.Text, ThumbKey: stored.ThumbKey, AuthorUsername: stored.AuthorUsername}
+	if reporterID != nil && reporterName != nil {
+		rep.Reporter = &model.Ref{ID: *reporterID, Username: *reporterName}
+	}
 	if byID != nil {
 		rep.ActionedBy = &model.Ref{ID: *byID, Username: *byName}
+	}
+	if days != nil {
+		d := int(*days)
+		rep.ActionDays = &d
 	}
 	return &rep, nil
 }
 
+// InsertReport files a user report with the review target its reason sets
+// (D86). The upload gate's appeals use it too.
 func InsertReport(ctx context.Context, tx pgx.Tx, reporterID, kind, subjectID, reason string, detail *string, preview model.ReportPreview) (*model.Report, error) {
+	return InsertReportAt(ctx, tx, NewReport{ReporterID: reporterID, Kind: kind, SubjectID: subjectID, Reason: reason, Detail: detail,
+		Preview: preview, DueAt: DueAt(reason, time.Now())})
+}
+
+// NewReport is a report to file; an empty ID takes the database's, an empty
+// ReporterID is a system report.
+type NewReport struct {
+	ID         string
+	ReporterID string
+	Kind       string
+	SubjectID  string
+	Reason     string
+	Detail     *string
+	Preview    model.ReportPreview
+	DueAt      time.Time
+}
+
+// DueAt is the D86 review target: minor_safety within 1 hour, scam and
+// impersonation within 4, the rest within 24.
+func DueAt(reason string, from time.Time) time.Time {
+	switch reason {
+	case "minor_safety":
+		return from.Add(time.Hour)
+	case "scam", "impersonation":
+		return from.Add(4 * time.Hour)
+	}
+	return from.Add(24 * time.Hour)
+}
+
+func InsertReportAt(ctx context.Context, tx pgx.Tx, n NewReport) (*model.Report, error) {
+	var reporter any
+	source := "system"
+	if n.ReporterID != "" {
+		reporter, source = n.ReporterID, "user"
+	}
 	var id string
-	if err := tx.QueryRow(ctx, `INSERT INTO report (reporter_id, subject_kind, subject_id, subject_preview, reason, detail)
-		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, reporterID, kind, subjectID,
-		mustJSON(storedPreview{Text: preview.Text, ThumbKey: preview.ThumbKey, AuthorUsername: preview.AuthorUsername}), reason, detail).Scan(&id); err != nil {
+	if err := tx.QueryRow(ctx, `INSERT INTO report (id, reporter_id, subject_kind, subject_id, subject_preview, reason, detail, source, due_at)
+		VALUES (coalesce(nullif($1, '')::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+		n.ID, reporter, n.Kind, n.SubjectID,
+		mustJSON(storedPreview{Text: n.Preview.Text, ThumbKey: n.Preview.ThumbKey, AuthorUsername: n.Preview.AuthorUsername}),
+		n.Reason, n.Detail, source, n.DueAt).Scan(&id); err != nil {
 		return nil, err
 	}
 	return scanReport(tx.QueryRow(ctx, `SELECT `+reportCols+reportFrom+` WHERE r.id = $1`, id))
 }
 
-// ModerationQueue lists open reports first, then actioned ones as the audit
-// trail; dismissed reports leave the queue (pages.md B7a).
-func ModerationQueue(ctx context.Context, tx pgx.Tx, offset, limit int) ([]model.Report, error) {
-	rows, err := tx.Query(ctx, `SELECT `+reportCols+reportFrom+` WHERE r.status IN ('open', 'actioned')
-		ORDER BY r.status = 'actioned', r.created_at DESC OFFSET $1 LIMIT $2`, offset, limit)
+// OpenReportBy is the reporter's own open report on a subject, if any: a second
+// report from the same account adds nothing (D81 counts distinct reporters).
+func OpenReportBy(ctx context.Context, tx pgx.Tx, reporterID, kind, subjectID string) (*model.Report, error) {
+	r, err := scanReport(tx.QueryRow(ctx, `SELECT `+reportCols+reportFrom+`
+		WHERE r.reporter_id = $1 AND r.subject_kind = $2 AND r.subject_id = $3 AND r.status = 'open' LIMIT 1`, reporterID, kind, subjectID))
+	if errors.Is(err, ErrNotFound) {
+		return nil, nil
+	}
+	return r, err
+}
+
+// DistinctReporters counts the accounts with an open report on a subject. A
+// reporter sees only their own rows, so the count lifts row-level security.
+func DistinctReporters(ctx context.Context, tx pgx.Tx, kind, subjectID string) (int, error) {
+	var n int
+	err := Bypass(ctx, tx, func() error {
+		return tx.QueryRow(ctx, `SELECT count(DISTINCT reporter_id) FROM report
+			WHERE subject_kind = $1 AND subject_id = $2 AND status = 'open' AND reporter_id IS NOT NULL`, kind, subjectID).Scan(&n)
+	})
+	return n, err
+}
+
+// reportQueueCols adds the distinct reporters on the subject and the evidence
+// hold to a report row.
+const reportQueueSQL = `WITH open AS (
+		SELECT DISTINCT ON (r.subject_kind, r.subject_id) r.*,
+			(SELECT count(DISTINCT coalesce(x.reporter_id::text, x.id::text)) FROM report x
+			 WHERE x.status = 'open' AND x.subject_kind = r.subject_kind AND x.subject_id = r.subject_id) AS report_count
+		FROM report r WHERE r.status = 'open' AND ($1 = '' OR r.subject_kind = $1)
+		ORDER BY r.subject_kind, r.subject_id, r.due_at NULLS LAST, r.created_at, r.id
+	), rows AS (
+		SELECT o.*, 0 AS grp FROM open o
+		UNION ALL
+		SELECT r.*, (SELECT count(*) FROM report x WHERE x.status = 'open' AND x.subject_kind = r.subject_kind AND x.subject_id = r.subject_id), 1
+		FROM report r WHERE r.status = 'actioned' AND ($1 = '' OR r.subject_kind = $1)
+	)
+	SELECT r.id, r.reporter_id, ra.username, r.subject_kind, r.subject_id, r.subject_preview, r.reason, r.detail,
+		r.status, r.action, r.action_days, r.actioned_by, ma.username, r.actioned_at, r.created_at, r.source, r.due_at,
+		r.report_count, h.held_until, h.messages
+	FROM rows r LEFT JOIN account ra ON ra.id = r.reporter_id LEFT JOIN account ma ON ma.id = r.actioned_by
+	LEFT JOIN LATERAL (SELECT held_until, messages FROM evidence_hold e WHERE e.subject_kind = r.subject_kind AND e.subject_id = r.subject_id
+		AND e.held_until > now() ORDER BY e.created_at DESC LIMIT 1) h ON true
+	ORDER BY r.grp, CASE WHEN r.grp = 0 THEN r.due_at END NULLS LAST, CASE WHEN r.grp = 0 THEN r.report_count END DESC,
+		CASE WHEN r.grp = 1 THEN r.actioned_at END DESC NULLS LAST, r.created_at, r.id
+	OFFSET $2 LIMIT $3`
+
+// ModerationQueue lists open reports first, one row per subject (the oldest
+// target, with the distinct reporters counted), sorted by the D86 review target
+// and then by report count; actioned ones follow as the audit trail, and
+// dismissed reports leave the queue (pages.md B7a). A message or conversation
+// row shows only the evidence hold, never the message table.
+func ModerationQueue(ctx context.Context, tx pgx.Tx, kind string, offset, limit int) ([]model.Report, error) {
+	rows, err := tx.Query(ctx, reportQueueSQL, kind, offset, limit)
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, scanReport)
+	return collect(rows, func(r pgx.Row) (*model.Report, error) {
+		var count int
+		var until *time.Time
+		var held []byte
+		var rep model.Report
+		var preview []byte
+		var byID, byName, reporterID, reporterName *string
+		var days *int16
+		if err := r.Scan(&rep.ID, &reporterID, &reporterName, &rep.SubjectKind, &rep.SubjectID, &preview, &rep.Reason,
+			&rep.Detail, &rep.Status, &rep.Action, &days, &byID, &byName, &rep.ActionedAt, &rep.CreatedAt, &rep.Source, &rep.DueAt,
+			&count, &until, &held); err != nil {
+			return nil, translate(err)
+		}
+		var stored storedPreview
+		_ = json.Unmarshal(preview, &stored)
+		rep.SubjectPreview = model.ReportPreview{Text: stored.Text, ThumbKey: stored.ThumbKey, AuthorUsername: stored.AuthorUsername}
+		if reporterID != nil && reporterName != nil {
+			rep.Reporter = &model.Ref{ID: *reporterID, Username: *reporterName}
+		}
+		if byID != nil {
+			rep.ActionedBy = &model.Ref{ID: *byID, Username: *byName}
+		}
+		if days != nil {
+			d := int(*days)
+			rep.ActionDays = &d
+		}
+		rep.ReportCount = &count
+		rep.EvidenceHoldUntil = until
+		rep.Preview = &model.QueuePreview{Text: rep.SubjectPreview.Text, AuthorUsername: rep.SubjectPreview.AuthorUsername}
+		if len(held) > 0 {
+			_ = json.Unmarshal(held, &rep.Preview.Messages)
+		}
+		return &rep, nil
+	})
 }
 
 func GetReport(ctx context.Context, tx pgx.Tx, id string) (*model.Report, error) {
-	return scanReport(tx.QueryRow(ctx, `SELECT `+reportCols+reportFrom+` WHERE r.id = $1`, id))
+	return scanReport(tx.QueryRow(ctx, `SELECT `+reportCols+reportFrom+` WHERE r.id::text = $1`, id))
 }
 
+// ActOnReport records the staff action on one report.
 func ActOnReport(ctx context.Context, tx pgx.Tx, id, action, moderatorID string) error {
+	return ActOnReportDays(ctx, tx, id, action, 0, moderatorID)
+}
+
+// ActOnReportDays is ActOnReport with the days of a restrict_messaging action.
+func ActOnReportDays(ctx context.Context, tx pgx.Tx, id, action string, days int, moderatorID string) error {
 	status := "actioned"
 	if action == "dismiss" {
 		status = "dismissed"
 	}
-	_, err := tx.Exec(ctx, `UPDATE report SET status = $2, action = $3, actioned_by = $4, actioned_at = now() WHERE id = $1`,
-		id, status, action, moderatorID)
+	var d any
+	if days > 0 {
+		d = days
+	}
+	_, err := tx.Exec(ctx, `UPDATE report SET status = $2, action = $3, action_days = $5, actioned_by = $4, actioned_at = now() WHERE id::text = $1`,
+		id, status, action, moderatorID, d)
+	return err
+}
+
+// CloseSiblingReports answers every other open report on the subject the same
+// way, so one staff action settles the subject for all its reporters.
+func CloseSiblingReports(ctx context.Context, tx pgx.Tx, kind, subjectID, exceptID, action string, days int, moderatorID string) error {
+	status := "actioned"
+	if action == "dismiss" {
+		status = "dismissed"
+	}
+	var d any
+	if days > 0 {
+		d = days
+	}
+	_, err := tx.Exec(ctx, `UPDATE report SET status = $4, action = $5, action_days = $7, actioned_by = $6, actioned_at = now()
+		WHERE subject_kind = $1 AND subject_id = $2 AND status = 'open' AND id::text <> $3`,
+		kind, subjectID, exceptID, status, action, moderatorID, d)
 	return err
 }
 

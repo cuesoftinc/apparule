@@ -98,6 +98,9 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"POST /api/v1/moderation/reports/{id}/action":   h.ActOnReport,
 		"POST /api/v1/moderation/requests/{id}/resolve": h.ResolveDispute,
 	}
+	for pattern, fn := range glueRoutes(h) {
+		routes[pattern] = fn
+	}
 	for pattern, fn := range routes {
 		api.Handle(pattern, fn)
 	}

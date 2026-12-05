@@ -106,7 +106,8 @@ func DeleteMediaBatches(ctx context.Context, tx pgx.Tx, batchIDs []string) error
 func ReferencedKeys(ctx context.Context, tx pgx.Tx, keys []string) (map[string]bool, error) {
 	held, err := ids(ctx, tx, `SELECT object_key FROM capture_asset WHERE object_key = ANY($1)
 		UNION SELECT object_key FROM media WHERE object_key = ANY($1)
-		UNION SELECT object_key FROM post_media WHERE object_key = ANY($1)`, keys)
+		UNION SELECT object_key FROM post_media WHERE object_key = ANY($1)
+		UNION SELECT k FROM evidence_hold, unnest(object_keys) k WHERE object_keys && $1`, keys)
 	out := make(map[string]bool, len(held))
 	for _, k := range held {
 		out[k] = true

@@ -175,7 +175,7 @@ func GetPost(ctx context.Context, tx pgx.Tx, viewerID, postID string, url MediaU
 
 // PostsByIDs reads visible posts in the given order (ranked pages).
 func PostsByIDs(ctx context.Context, tx pgx.Tx, viewerID string, ids []string, url MediaURL) ([]model.Post, error) {
-	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE p.id::text = ANY($2) AND p.hidden_at IS NULL`+notBlocked, viewerID, ids)
+	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE p.id::text = ANY($2) AND p.hidden_at IS NULL AND p.playback_state = 'ready'`+notBlocked, viewerID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -233,7 +233,7 @@ func priceBandCondition(band string) string {
 // ExploreIDs ranks explore: filtered, newest first; near_me orders by
 // proximity tier (same city > state > country > none, X-10), recency within.
 func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter, home *model.Location, max int) ([]string, error) {
-	where := []string{"p.hidden_at IS NULL"}
+	where := []string{"p.hidden_at IS NULL", "p.playback_state = 'ready'"}
 	args := []any{viewerID, max}
 	add := func(cond string, v any) {
 		args = append(args, v)
@@ -480,7 +480,7 @@ func FollowingOf(ctx context.Context, tx pgx.Tx, viewerID, accountID string, off
 // SuggestedDesigners are designers the viewer doesn't follow yet.
 func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE a.id <> $1 AND a.suspended_at IS NULL
+		WHERE a.id <> $1 AND a.suspended_at IS NULL AND a.age_band IS DISTINCT FROM '13_17'
 			AND NOT EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
 		ORDER BY (SELECT count(*) FROM follow f WHERE f.designer_id = d.id) DESC, d.created_at DESC OFFSET $2 LIMIT $3`, viewerID, offset, limit)

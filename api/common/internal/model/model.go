@@ -69,7 +69,9 @@ type Account struct {
 	MeasurementTemplate *string           `json:"measurement_template"`
 	NotificationPrefs   NotificationPrefs `json:"notification_prefs"`
 	Consent             []Consent         `json:"consent"`
-	CreatedAt           time.Time         `json:"created_at"`
+	// AgeBand is null until PUT /me/age-band; null is held to the 13_17 rules (D72).
+	AgeBand   *string   `json:"age_band"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // ── The vault ───────────────────────────────────────────────────────────
@@ -434,8 +436,10 @@ type Ref struct {
 }
 
 type Report struct {
-	ID             string        `json:"id"`
-	Reporter       Ref           `json:"reporter"`
+	ID string `json:"id"`
+	// Reporter is null for a system report (a fan-out flag, an unsure ad text
+	// check, a live frame).
+	Reporter       *Ref          `json:"reporter"`
 	SubjectKind    string        `json:"subject_kind"`
 	SubjectID      string        `json:"subject_id"`
 	SubjectPreview ReportPreview `json:"subject_preview"`
@@ -443,9 +447,18 @@ type Report struct {
 	Detail         *string       `json:"detail"`
 	Status         string        `json:"status"`
 	Action         *string       `json:"action"`
+	ActionDays     *int          `json:"action_days,omitempty"`
 	ActionedBy     *Ref          `json:"actioned_by"`
 	ActionedAt     *time.Time    `json:"actioned_at"`
 	CreatedAt      time.Time     `json:"created_at"`
+	// Source is user or system; DueAt is the D86 review target.
+	Source string     `json:"source"`
+	DueAt  *time.Time `json:"due_at"`
+	// The queue adds the distinct reporters on the subject, the subject as staff
+	// see it and when the evidence hold ends.
+	ReportCount       *int          `json:"report_count,omitempty"`
+	Preview           *QueuePreview `json:"preview,omitempty"`
+	EvidenceHoldUntil *time.Time    `json:"evidence_hold_until,omitempty"`
 }
 
 type InstanceRequest struct {

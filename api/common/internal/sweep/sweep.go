@@ -45,6 +45,9 @@ func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 		"retention": s.Retention,
 		"reconcile": s.Reconcile,
 		"payments":  s.Payments,
+		// Evidence holds past 30 days; messaging and live add their parts in
+		// social_retention.go.
+		"social_retention": s.SocialRetention,
 	}
 }
 

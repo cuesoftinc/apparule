@@ -73,13 +73,6 @@ func (s *Services) rankedPage(ctx context.Context, p *Principal, fingerprint, cu
 	return out, err
 }
 
-// Feed is followed designers' posts, newest first (api.md §5).
-func (s *Services) Feed(ctx context.Context, p *Principal, cursor string, limit int) (model.Page[model.Post], error) {
-	return s.rankedPage(ctx, p, "feed", cursor, limit, func(tx pgx.Tx) ([]string, error) {
-		return repository.FeedIDs(ctx, tx, p.AccountID, rankDepth)
-	})
-}
-
 func (s *Services) Explore(ctx context.Context, p *Principal, f repository.ExploreFilter, cursor string, limit int) (model.Page[model.Post], error) {
 	near := ""
 	if f.NearMe {
@@ -550,7 +543,7 @@ func (s *Services) SetFollow(ctx context.Context, p *Principal, username string,
 // drops follows in both directions.
 func (s *Services) SetBlock(ctx context.Context, p *Principal, username string, on bool) error {
 	return s.as(ctx, p, func(tx pgx.Tx) error {
-		id, err := repository.AccountByUsername(ctx, tx, username)
+		id, err := repository.AccountByRef(ctx, tx, username)
 		if err != nil {
 			return err
 		}
