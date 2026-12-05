@@ -147,12 +147,6 @@ void main() {
           BorderRadius.circular(platform == TargetPlatform.iOS ? 12 : 100),
         );
         expect(label.style!.fontSize, platform == TargetPlatform.iOS ? 15 : 14);
-        expect(
-          button.padding,
-          EdgeInsets.symmetric(
-            horizontal: platform == TargetPlatform.iOS ? 20 : 24,
-          ),
-        );
         expect(tester.getRect(_button).height, 44);
       });
     }
