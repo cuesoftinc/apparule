@@ -4,6 +4,7 @@ import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/date_divider.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Message Bubble` Side axis (278:2027).
@@ -34,18 +35,22 @@ class MessageBubble extends StatelessWidget {
     this.card,
     this.storyImage,
     this.storyLabel = 'Replied to a story',
-    this.deliveryLabels = const <MessageDelivery, String>{
-      MessageDelivery.sending: 'Sending',
-      MessageDelivery.sent: 'Sent',
-      MessageDelivery.failed: 'Not sent',
-      MessageDelivery.read: 'Read',
-    },
+    this.deliveryLabels = defaultDeliveryLabels,
     this.retryLabel = 'Retry',
     this.reaction,
     this.onRetry,
     this.onLongPress,
     super.key,
   });
+
+  /// The delivery wording: no Seen line, read receipts are not ruled.
+  static const Map<MessageDelivery, String> defaultDeliveryLabels =
+      <MessageDelivery, String>{
+        MessageDelivery.sending: 'Sending…',
+        MessageDelivery.sent: 'Sent',
+        MessageDelivery.failed: 'Not sent. Tap to retry',
+        MessageDelivery.read: 'Sent',
+      };
 
   final MessageSide side;
   final MessageKind kind;
@@ -102,6 +107,10 @@ class MessageBubble extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: <Widget>[
+        if (sent && delivery == MessageDelivery.sending) ...<Widget>[
+          Icon(AppIcons.clock, size: 16, color: colors.textSecondary),
+          const SizedBox(width: AppSpaceTokens.s8),
+        ],
         if (!sent) ...<Widget>[
           SizedBox.square(
             dimension: 24,
@@ -150,39 +159,36 @@ class MessageBubble extends StatelessWidget {
                 child: Text(reaction!, style: const TextStyle(fontSize: 14)),
               ),
             ),
-          if (sent)
+          if (sent && delivery == MessageDelivery.failed)
+            AppTapArea(
+              onPressed: onRetry,
+              radius: BorderRadius.circular(context.appRadii.sm),
+              semanticLabel: retryLabel,
+              builder: (context, state) => Padding(
+                padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: AppSpaceTokens.s4,
+                  children: <Widget>[
+                    Icon(
+                      LucideIcons.circleAlert,
+                      size: 12,
+                      color: colors.stateDanger,
+                    ),
+                    Text(
+                      deliveryLabels[delivery] ?? '',
+                      style: type.caption.copyWith(color: colors.stateDanger),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (sent && delivery != MessageDelivery.sending)
             Padding(
               padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    deliveryLabels[delivery] ?? '',
-                    style: type.caption.copyWith(
-                      color: failed ? colors.stateDanger : colors.textSecondary,
-                    ),
-                  ),
-                  if (failed && onRetry != null)
-                    AppTapArea(
-                      onPressed: onRetry,
-                      radius: BorderRadius.circular(context.appRadii.sm),
-                      semanticLabel: retryLabel,
-                      builder: (context, state) => Container(
-                        constraints: const BoxConstraints(
-                          minHeight: 44,
-                          minWidth: 44,
-                        ),
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
-                          retryLabel,
-                          style: type.label.copyWith(
-                            color: colors.accentPressed,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+              child: Text(
+                deliveryLabels[delivery] ?? '',
+                style: type.caption.copyWith(color: colors.textSecondary),
               ),
             ),
         ],
