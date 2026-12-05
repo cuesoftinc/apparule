@@ -136,7 +136,8 @@ void main() {
     await tester.tapAt(zone);
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(HeartBurst), findsOneWidget);
-    await tester.pump(HeartBurst.duration);
+    await tester.pump(HeartBurst.duration + const Duration(milliseconds: 1));
+    await tester.pump();
     expect(find.byType(HeartBurst), findsNothing);
 
     final post = await repository.post('post-print-couple');
