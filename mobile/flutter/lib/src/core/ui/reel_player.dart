@@ -15,10 +15,10 @@ import 'package:material_ui/material_ui.dart';
 /// sound, like, comment, repost, share, save and the menu; the bottom left
 /// has the look tag, the author with Follow, the caption (two lines then
 /// more) and the audio line; a 2 px track along the bottom fills as it
-/// plays. Tap toggles sound, double tap likes, holding pauses. The stack ends 112 dp above
-/// the bottom on iOS (clear of the floating glass bar) and 95 dp on Android
-/// (above the docked bar). Counts arrive formatted. State Paused adds the
-/// centre play glyph.
+/// plays. Tap toggles sound, double tap likes, holding pauses. The stack
+/// ends 112 dp above the bottom on iOS (clear of the floating glass bar)
+/// and 95 dp on Android (above the docked bar). Counts arrive formatted.
+/// State Paused adds the centre play glyph.
 class ReelPlayer extends StatelessWidget {
   const ReelPlayer({
     required this.video,

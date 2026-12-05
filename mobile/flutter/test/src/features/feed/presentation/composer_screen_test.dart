@@ -9,7 +9,7 @@ import 'package:apparule/src/features/feed/data/media_picker_service_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/presentation/composer_screen.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
+import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -142,7 +142,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Success → the author lands on the feed the post now leads.
-    expect(find.byType(HomeFeedScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.textContaining('Agbada set', findRichText: true), findsWidgets);
   });
 
@@ -222,7 +222,7 @@ void main() {
 
     await tester.tap(find.text('Post'));
     await tester.pumpAndSettle();
-    expect(find.byType(HomeFeedScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 
   testWidgets('an unsure photo offers Ask for Review: it sends the '
@@ -365,7 +365,7 @@ void main() {
     await addPhotosAndCaption(tester);
     await tester.tap(find.text('Post'));
     await tester.pumpAndSettle();
-    expect(find.byType(HomeFeedScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
 
     var feed = await tester.runAsync(postRepository.homeFeed);
     expect(feed!.first.snapshotSessionId, newestSessionId);

@@ -46,9 +46,8 @@ void main() {
       ),
       postRepository: postRepository,
     );
-    // The full-bleed feed is the Reels tab now; Home is the list feed.
-    routerOf(tester).go(const ReelsRoute().location);
-    await tester.pumpAndSettle();
+    // No tab shows the full-bleed feed now; open it over the app.
+    await openFullBleedFeed(tester);
     if (following) {
       await tester.tap(find.bySemanticsLabel('Following').first);
       await tester.pumpAndSettle();

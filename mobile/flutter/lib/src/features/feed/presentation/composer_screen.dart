@@ -195,8 +195,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       // The post leads the feed (web B5: publish → the feed) — land the
       // author on the Following tab, where it leads.
       ref.read(feedLandingTabProvider.notifier).request(FeedTab.following);
-      // The post leads the full-bleed Reels feed until Home lists it.
-      const ReelsRoute().go(context);
+      const HomeRoute().go(context);
     }
   }
 

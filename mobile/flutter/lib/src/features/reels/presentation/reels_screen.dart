@@ -223,7 +223,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 icon: LucideIcons.video,
                 title: l10n.reelsEmptyTitle,
                 body: l10n.reelsEmptyBody,
-                actionLabel: l10n.homeFindDesigners,
+                actionLabel: l10n.reelsFindDesigners,
                 onAction: () => const ExploreRoute().go(context),
               )
             : StateMessage(
