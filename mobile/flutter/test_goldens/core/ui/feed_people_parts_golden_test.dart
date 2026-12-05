@@ -19,7 +19,6 @@ Widget _post(FeedPostKind kind, {bool following = true}) => FeedPost(
   authorSubtitle: 'Abuja · Made to Measure',
   media: const ColoredBox(color: Color(0xFF8E9AB5)),
   mediaCount: 3,
-  mediaIndex: 0,
   caption: _caption,
   age: '19 hours ago',
   price: '£85',
@@ -53,7 +52,6 @@ void main() {
   platformGoldenTest(
     'Feed Post organic and sponsored',
     fileName: 'feed_post',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       'organic': () =>
           SizedBox(height: 860, child: _post(FeedPostKind.organic)),
@@ -69,7 +67,6 @@ void main() {
   platformGoldenTest(
     'Comment Row kinds',
     fileName: 'comment_row',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final surface in CommentSurface.values)
         for (final kind in CommentKind.values)
@@ -101,7 +98,6 @@ void main() {
   platformGoldenTest(
     'Profile Header, Tabs and Notification Row',
     fileName: 'profile_parts',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final kind in ProfileHeaderKind.values)
         kind.name: () => ProfileHeader(

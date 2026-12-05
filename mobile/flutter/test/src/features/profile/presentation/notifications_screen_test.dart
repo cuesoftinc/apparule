@@ -1,18 +1,20 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/caught_up_divider.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_screen.dart';
+import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -81,10 +83,10 @@ void main() {
     final repository = NotificationRepositoryFake(now: fixedNow);
     await boot(tester, notificationRepository: repository);
 
-    // The unread quote badges the Orders tab from boot.
+    // The unread quote dots the Messages tab from boot.
     expect(
-      find.descendant(of: find.byType(AppTabBar), matching: find.text('1')),
-      findsOneWidget,
+      tester.getSemantics(find.bySemanticsLabel('Messages')).value,
+      'unread',
     );
 
     await openNotifications(tester);
@@ -94,10 +96,10 @@ void main() {
 
     routerOf(tester).go(const HomeRoute().location);
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(of: find.byType(AppTabBar), matching: find.text('1')),
-      findsNothing,
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AppShell)),
     );
+    expect(await container.read(ordersTabBadgeProvider.future), 0);
   });
 
   testWidgets('swipe-to-clear removes the row from the repository', (

@@ -195,7 +195,8 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       // The post leads the feed (web B5: publish → the feed) — land the
       // author on the Following tab, where it leads.
       ref.read(feedLandingTabProvider.notifier).request(FeedTab.following);
-      const HomeRoute().go(context);
+      // The post leads the full-bleed Reels feed until Home lists it.
+      const ReelsRoute().go(context);
     }
   }
 
@@ -430,17 +431,11 @@ class _AddZone extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  Icon(
-                    LucideIcons.plus,
-                    size: 24,
-                    color: colors.textPrimary,
-                  ),
+                  Icon(LucideIcons.plus, size: 24, color: colors.textPrimary),
                   const SizedBox(height: AppSpaceTokens.s14),
                   Text(
                     label,
-                    style: typography.label.copyWith(
-                      color: colors.textPrimary,
-                    ),
+                    style: typography.label.copyWith(color: colors.textPrimary),
                   ),
                 ],
               ),

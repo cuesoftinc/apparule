@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/duration_chip.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
@@ -5,14 +6,12 @@ import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
 import 'package:apparule/src/core/ui/sponsored_chip.dart';
-import 'package:apparule/src/core/ui/duration_chip.dart';
 import 'package:apparule/src/core/ui/story_progress_bar.dart';
 import 'package:apparule/src/core/ui/story_reply_bar.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/story_tray.dart';
 import 'package:apparule/src/core/ui/story_viewer_header.dart';
 import 'package:apparule/src/core/ui/viewer_row.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

@@ -7,7 +7,6 @@ import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
 import 'package:apparule/src/core/ui/post_card.dart';
-import 'package:apparule/src/core/ui/spring_badge.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/step_slide.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
@@ -105,11 +104,11 @@ class MiRegistryEntry {
 final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
   MiRegistryEntry(
     screen: 'shell tab bar',
-    mi: 'MI-16 badge spring',
-    primitive: SpringBadge,
+    mi: 'MI-16 unread dot on Messages',
+    primitive: AppTabBar,
     pump: (tester) async {
       await tester.pumpApp(
-        AppTabBar(active: AppTab.feed, onSelect: (_) {}, ordersBadge: 3),
+        AppTabBar(active: AppTab.home, onSelect: (_) {}, messagesUnread: true),
       );
     },
   ),
@@ -148,7 +147,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
   ),
   // -- pending rows: the lanes' wiring ledger -------------------------------
   MiRegistryEntry(
-    screen: 'C2 home feed',
+    screen: 'C2 reels feed',
     mi: 'MI-5 pull-to-refresh',
     primitive: GradientRefreshSpinner,
     pump: (tester) async {
@@ -161,6 +160,8 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
           initialSession: AuthRepositoryFake.seedSession,
         ),
       );
+      routerOf(tester).go(const ReelsRoute().location);
+      await tester.pumpAndSettle();
     },
   ),
   MiRegistryEntry(

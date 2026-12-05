@@ -54,7 +54,6 @@ void main() {
   platformGoldenTest(
     'Reel Player playing, paused, liked',
     fileName: 'reel_player',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       'playing': _player,
       'paused': () => _player(paused: true),
@@ -65,7 +64,6 @@ void main() {
   platformGoldenTest(
     'Reel Card and grid tiles',
     fileName: 'reel_card',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final state in ReelCardState.values)
         'card ${state.name}': () => SizedBox(
@@ -122,7 +120,6 @@ void main() {
   platformGoldenTest(
     'Trim, cover and processing',
     fileName: 'reel_creator_parts',
-    columns: 2,
     width: 361,
     scenarios: <String, Widget Function()>{
       'trim': () => TrimBar(
@@ -154,7 +151,6 @@ void main() {
   platformGoldenTest(
     'Camera Chrome and Shutter',
     fileName: 'camera_chrome',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final kind in CameraChromeKind.values)
         'camera ${kind.name}': () => SizedBox(
@@ -224,7 +220,6 @@ void main() {
   platformGoldenTest(
     'Ad CTA and Story Ad Frame',
     fileName: 'ad_story',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       'cta feed': () => AdCta(label: 'Shop the Look', onPressed: () {}),
       'cta story': () => const GoldenMediaBackdrop(

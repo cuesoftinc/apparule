@@ -10,7 +10,6 @@ import 'package:apparule/src/core/ui/request_banner.dart';
 import 'package:apparule/src/core/ui/shared_look_card.dart';
 import 'package:apparule/src/core/ui/snapshot_row.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

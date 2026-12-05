@@ -1,14 +1,16 @@
+import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/spring_badge.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
+import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -167,16 +169,23 @@ void main() {
       notificationRepository: notifications,
     );
 
-    // Seed: one unread order-kind row → the tab badges "1 new".
-    expect(find.byType(SpringBadge), findsOneWidget);
+    // Seed: one unread order-kind row → the Messages tab carries the dot.
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Messages')).value,
+      'unread',
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AppShell)),
+    );
+    expect(await container.read(ordersTabBadgeProvider.future), 1);
     expect(await notifications.unreadOrderCount(), 1);
 
     // The VISIT clears it (web DashboardShell parity) — no trip through
-    // C10 required.
-    await tester.tap(find.bySemanticsLabel('Orders'));
+    // C10 required. Orders lives inside the You branch now.
+    routerOf(tester).go(const OrdersRoute().location);
     await tester.pumpAndSettle();
 
-    expect(find.byType(SpringBadge), findsNothing);
+    expect(await container.read(ordersTabBadgeProvider.future), 0);
     expect(await notifications.unreadOrderCount(), 0);
 
     // Only order kinds flipped — the social unreads still tint C10.

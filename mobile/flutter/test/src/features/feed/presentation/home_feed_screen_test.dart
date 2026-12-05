@@ -11,6 +11,7 @@ import 'package:apparule/src/features/feed/domain/report_reason.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
+import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -44,6 +45,9 @@ void main() {
       ),
       postRepository: postRepository,
     );
+    // The full-bleed feed is the Reels tab now; Home is the list feed.
+    routerOf(tester).go(const ReelsRoute().location);
+    await tester.pumpAndSettle();
     if (following) {
       await tester.tap(find.bySemanticsLabel('Following').first);
       await tester.pumpAndSettle();
@@ -238,10 +242,7 @@ void main() {
     expect(find.byType(AppVideoPlate), findsOneWidget);
 
     // Pull past the 72px threshold and release.
-    await tester.drag(
-      find.byType(AppVideoPlate).first,
-      const Offset(0, 160),
-    );
+    await tester.drag(find.byType(AppVideoPlate).first, const Offset(0, 160));
     await tester.pump();
 
     expect(find.byType(AppVideoPlate), findsOneWidget);
@@ -268,9 +269,7 @@ void main() {
   ) async {
     await bootToFeed(tester);
 
-    await tester.tap(
-      find.bySemanticsLabel('View amara.designs profile').first,
-    );
+    await tester.tap(find.bySemanticsLabel('View amara.designs profile').first);
     await tester.pumpAndSettle();
 
     final profile = tester.widget<PublicProfileScreen>(
@@ -333,13 +332,13 @@ void main() {
     expect(find.byType(NotificationsScreen), findsOneWidget);
   });
 
-  testWidgets('the send icon lands on the Orders tab', (tester) async {
+  testWidgets('the send icon lands on the Messages tab', (tester) async {
     await bootToFeed(tester, following: false);
 
-    await tester.tap(find.bySemanticsLabel('Messages'));
+    await tester.tap(find.bySemanticsLabel('Messages').first);
     await tester.pumpAndSettle();
 
-    expect(find.byType(HomeFeedScreen), findsNothing);
+    expect(find.byType(MessagesScreen), findsOneWidget);
   });
 
   testWidgets('an empty follow graph renders the feed empty state', (

@@ -82,7 +82,7 @@ class StoryRing extends StatelessWidget {
               border: Border.all(color: colors.lineHairline),
             ),
             child: image == null
-                ? Avatar(name: name, size: AvatarSize.s44)
+                ? Avatar(name: name)
                 : Image(image: image!, fit: BoxFit.cover),
           ),
           if (kind == StoryRingKind.ownAdd)

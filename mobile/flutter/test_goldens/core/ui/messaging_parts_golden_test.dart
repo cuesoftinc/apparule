@@ -24,7 +24,6 @@ void main() {
   platformGoldenTest(
     'Conversation Row kinds',
     fileName: 'conversation_row',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final kind in ConversationKind.values)
         for (final unread in <bool>[false, true])
@@ -42,7 +41,6 @@ void main() {
   platformGoldenTest(
     'Message Bubble kinds and states',
     fileName: 'message_bubble',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final delivery in MessageDelivery.values)
         'sent ${delivery.name}': () => MessageBubble(
@@ -109,7 +107,6 @@ void main() {
   platformGoldenTest(
     'Chat Composer, banner and rows',
     fileName: 'chat_chrome',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final state in ChatComposerState.values)
         'composer ${state.name}': () => ChatComposer(
@@ -163,7 +160,6 @@ void main() {
   platformGoldenTest(
     'Chat Thread View',
     fileName: 'chat_thread_view',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       'thread': () => SizedBox(
         height: 520,
@@ -199,7 +195,6 @@ void main() {
   platformGoldenTest(
     'Order Card, Timeline Step and Snapshot Row',
     fileName: 'order_parts',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final status in OrderCardStatus.values)
         'order ${status.name}': () => OrderCard(

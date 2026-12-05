@@ -176,7 +176,7 @@ class ConversationRow extends StatelessWidget {
               Positioned(
                 left: 0,
                 top: 0,
-                child: Avatar(name: name, size: AvatarSize.s44, image: image),
+                child: Avatar(name: name, image: image),
               ),
               Positioned(
                 right: 0,

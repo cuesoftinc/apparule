@@ -1,6 +1,5 @@
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

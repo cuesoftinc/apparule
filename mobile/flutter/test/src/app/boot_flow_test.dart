@@ -7,7 +7,7 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/domain/auth_session.dart';
 import 'package:apparule/src/features/auth/domain/email_code_sent.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
+import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -56,7 +56,7 @@ void main() {
         preferences: <String, Object>{'first_action_seen': true},
       );
 
-      expect(find.byType(HomeFeedScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(SignInScreen), findsNothing);
     });
   });
@@ -76,7 +76,7 @@ void main() {
       await tester.tap(find.text('Continue with Google'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(HomeFeedScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
       expect(persistence.sessionToken, AuthRepositoryFake.fakeSessionToken);
 
       // "Relaunch": a fresh app over the SAME persistence.
@@ -86,7 +86,7 @@ void main() {
         preferences: <String, Object>{'first_action_seen': true},
       );
 
-      expect(find.byType(HomeFeedScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(SignInScreen), findsNothing);
     });
 
@@ -100,7 +100,7 @@ void main() {
         persistenceService: persistence,
         preferences: <String, Object>{'first_action_seen': true},
       );
-      expect(find.byType(HomeFeedScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
 
       // B7 Account & data → Log out (the one sign-out affordance).
       routerOf(tester).go('/settings/account');
@@ -153,7 +153,7 @@ void main() {
       gate.complete(AuthRepositoryFake.seedSession);
       await tester.pumpAndSettle();
 
-      expect(find.byType(HomeFeedScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(SignInScreen), findsNothing);
     });
   });

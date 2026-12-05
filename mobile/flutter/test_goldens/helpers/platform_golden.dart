@@ -1,6 +1,5 @@
 import 'package:alchemist/alchemist.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 import 'golden_themes.dart';

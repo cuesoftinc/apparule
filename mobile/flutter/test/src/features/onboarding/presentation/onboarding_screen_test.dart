@@ -9,7 +9,7 @@ import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/core/ui/runway_tile.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
+import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -158,7 +158,7 @@ void main() {
         },
       );
 
-      expect(find.byType(HomeFeedScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(OnboardingScreen), findsNothing);
     });
 

@@ -10,7 +10,6 @@ void main() {
   platformGoldenTest(
     'AppTabBar matrix',
     fileName: 'tab_bar',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final tab in AppTab.values)
         'active ${tab.name}': () => AppTabBar(

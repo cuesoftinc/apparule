@@ -2,8 +2,8 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Figma `Avatar` set's `size` axis (274:860): XS 24, S 32, M 44, L 64,
-/// XL 96 (s56 is the old story rail geometry, kept for existing callers). `s64` is
+/// The Figma `Avatar` size axis (274:860): XS 24, S 32, M 44, L 64, XL 96
+/// (s56 is the old story rail geometry, kept for existing callers). `s64` is
 /// the StoryRailItem frame geometry ([Decided 2026-07-19]: 64px ring
 /// wrapping a 56px photo) — mastered inside that set, carried here so both
 /// modules share one ring implementation (web sibling parity).

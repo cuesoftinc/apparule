@@ -12,7 +12,6 @@ import 'package:apparule/src/core/ui/payment_box.dart';
 import 'package:apparule/src/core/ui/receipt_row.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart';
 import 'package:apparule/src/core/ui/viewer_count_chip.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -162,7 +161,7 @@ void main() {
                     children: <Widget>[
                       RsvpControl(value: Rsvp.notGoing, onChanged: picked.add),
                       const DateBlock(month: 'Dec', day: '12'),
-                      EventHeader(
+                      const EventHeader(
                         title: 'Africa Fashion Week Nigeria',
                         month: 'Dec',
                         day: '12',

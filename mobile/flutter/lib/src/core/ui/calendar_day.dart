@@ -160,7 +160,6 @@ class AppDateRangeGrid extends StatelessWidget {
       crossAxisCount: 7,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 1,
       children: cells,
     );
   }

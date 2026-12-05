@@ -1,6 +1,6 @@
 import 'package:apparule/src/core/ui/app_divider.dart';
-import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/app_slider.dart';
 import 'package:apparule/src/core/ui/app_time_sheet.dart';
 import 'package:apparule/src/core/ui/badge.dart';
@@ -26,7 +26,6 @@ import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/toast.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -389,7 +388,7 @@ void main() {
                 ),
               ),
             );
-            for (final symbol in <String>['₦', '\$', '£', '€']) {
+            for (final symbol in <String>['₦', r'$', '£', '€']) {
               expect(find.text(symbol), findsOneWidget);
             }
             expect(find.text('NGN'), findsNothing);

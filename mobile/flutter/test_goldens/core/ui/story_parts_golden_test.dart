@@ -51,7 +51,6 @@ void main() {
   platformGoldenTest(
     'Story Tray states',
     fileName: 'story_tray',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final state in StoryTrayState.values)
         state.name: () => StoryTray(
@@ -91,7 +90,6 @@ void main() {
   platformGoldenTest(
     'Story viewer chrome',
     fileName: 'story_viewer_chrome',
-    columns: 2,
     width: 361,
     scenarios: <String, Widget Function()>{
       'progress': () => const GoldenMediaBackdrop(
@@ -154,7 +152,6 @@ void main() {
   platformGoldenTest(
     'Viewer row and chips',
     fileName: 'viewer_row_and_chips',
-    columns: 2,
     width: 361,
     scenarios: <String, Widget Function()>{
       'viewer row': () => ViewerRow(
@@ -183,7 +180,7 @@ void main() {
           SponsoredChip(),
           SizedBox(width: 8),
           GoldenMediaBackdrop(
-            width: 170,
+            width: 220,
             child: Row(
               children: <Widget>[
                 SponsoredChip(),
@@ -200,7 +197,6 @@ void main() {
   platformGoldenTest(
     'Media Action and Sound Toggle',
     fileName: 'media_action',
-    columns: 2,
     width: 361,
     scenarios: <String, Widget Function()>{
       'inline': () => Row(

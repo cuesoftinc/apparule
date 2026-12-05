@@ -48,6 +48,34 @@ void main() {
         route as PostDetailRoute;
         expect(route.id, 'post-asooke-set');
       },
+      // The messaging kinds open the chat the payload names.
+      for (final kind in <NotificationKind>[
+        NotificationKind.storyReply,
+        NotificationKind.message,
+        NotificationKind.messageRequest,
+      ])
+        kind: (route) {
+          route as ChatRoute;
+          expect(route.id, 'post-asooke-set');
+        },
+      NotificationKind.eventReminder: (route) {
+        route as EventRoute;
+        expect(route.id, 'post-asooke-set');
+      },
+      NotificationKind.liveStarted: (route) {
+        route as LiveViewerRoute;
+        expect(route.id, 'post-asooke-set');
+      },
+      // The ad kinds open the campaign the payload names.
+      for (final kind in <NotificationKind>[
+        NotificationKind.adReview,
+        NotificationKind.adBudgetUsed,
+        NotificationKind.adEnded,
+      ])
+        kind: (route) {
+          route as AdsCampaignRoute;
+          expect(route.id, 'post-asooke-set');
+        },
     };
 
     expect(

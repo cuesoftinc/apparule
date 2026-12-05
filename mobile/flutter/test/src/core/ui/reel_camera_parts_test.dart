@@ -9,7 +9,6 @@ import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/sponsored_chip.dart';
 import 'package:apparule/src/core/ui/story_ad_frame.dart';
 import 'package:apparule/src/core/ui/trim_bar.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

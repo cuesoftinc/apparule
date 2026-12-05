@@ -72,7 +72,6 @@ void main() {
   platformGoldenTest(
     'Header styles',
     fileName: 'header_social',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final style in <AppHeaderStyle>[
         AppHeaderStyle.home,
@@ -91,7 +90,6 @@ void main() {
   platformGoldenTest(
     'Toast, banner, states',
     fileName: 'toast_banner_states',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final kind in ToastKind.values)
         'toast ${kind.name}': () => AppToast(
@@ -143,7 +141,6 @@ void main() {
   platformGoldenTest(
     'Skeleton rows',
     fileName: 'skeleton_rows',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final kind in SkeletonRowKind.values)
         kind.name: () => SkeletonRow(kind: kind),
@@ -154,7 +151,6 @@ void main() {
   platformGoldenTest(
     'Menu, search, lists',
     fileName: 'menu_search_lists',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       'sheet': () => SizedBox(
         height: 300,
@@ -220,7 +216,6 @@ void main() {
   platformGoldenTest(
     'Pickers, inputs, buttons',
     fileName: 'pickers_inputs_buttons',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       'time': () => SizedBox(
         height: 420,

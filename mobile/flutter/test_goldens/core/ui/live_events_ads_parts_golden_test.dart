@@ -26,7 +26,6 @@ void main() {
   platformGoldenTest(
     'Live parts',
     fileName: 'live_parts',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final kind in LiveTileKind.values)
         'tile ${kind.name}': () => Center(
@@ -105,7 +104,6 @@ void main() {
   platformGoldenTest(
     'Event parts',
     fileName: 'event_parts',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       'date block': () => const Align(
         alignment: Alignment.centerLeft,
@@ -155,7 +153,6 @@ void main() {
   platformGoldenTest(
     'Ads parts',
     fileName: 'ads_parts',
-    columns: 2,
     scenarios: <String, Widget Function()>{
       for (final status in CampaignRowStatus.values)
         'row ${status.name}': () => CampaignRow(

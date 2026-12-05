@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 /// The Figma `Stat` Style axis (26:341).
 enum AppStatStyle { plain, tile }
 
-/// AppStat — the Figma `Stat` (Plain and Tile): a secondary [label] over a [value] in
-/// the Measure figure style, for example "Bust" and "36.5 in".
+/// AppStat — the Figma `Stat` (Plain and Tile): a secondary [label] over a
+/// [value] in the Measure figure style, for example "Bust" and "36.5 in".
 class AppStat extends StatelessWidget {
   const AppStat({
     required this.label,
