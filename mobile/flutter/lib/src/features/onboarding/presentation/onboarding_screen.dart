@@ -279,7 +279,9 @@ class _PageBodyState extends State<_PageBody> {
                   ),
                 ),
                 Container(
-                  constraints: const BoxConstraints(minHeight: _PageBody._minCopy),
+                  constraints: const BoxConstraints(
+                    minHeight: _PageBody._minCopy,
+                  ),
                   padding: const EdgeInsets.fromLTRB(
                     AppSpaceTokens.s20,
                     AppSpaceTokens.s20,

@@ -130,9 +130,13 @@ class Button extends StatelessWidget {
       semanticLabel: worded ? loadingLabel : label,
       excludeSemantics: true,
       builder: (context, state) {
-        // A disabled filled button in Dark keeps the 40% face and reads its
-        // label in the secondary text colour, so the label holds 3:1 on it.
-        final mutedFace = !loading && !state.enabled && dark && fill != null;
+        // A disabled accent or danger button in Dark keeps the 40% face and
+        // reads its label in the secondary text colour, so it holds 3:1.
+        final mutedFace =
+            !loading &&
+            !state.enabled &&
+            dark &&
+            (kind == ButtonKind.primary || kind == ButtonKind.destructive);
         final ink = worded || mutedFace ? colors.textSecondary : foreground;
         final labelStyle = baseLabelStyle.copyWith(color: ink);
         final content = loading && !worded
@@ -173,7 +177,7 @@ class Button extends StatelessWidget {
                 color: worded
                     ? colors.bgRaised
                     : mutedFace
-                    ? fill.withValues(alpha: 0.4)
+                    ? fill!.withValues(alpha: 0.4)
                     : fill,
                 borderRadius: radius,
                 border: bordered ? Border.all(color: colors.lineStrong) : null,

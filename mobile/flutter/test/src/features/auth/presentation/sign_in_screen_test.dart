@@ -103,7 +103,9 @@ void main() {
             themeMode: mode,
           );
 
-          await tester.tapOnText(find.textRange.ofSubstring('Terms of service'));
+          await tester.tapOnText(
+            find.textRange.ofSubstring('Terms of service'),
+          );
           await tester.pump();
           await tester.tapOnText(find.textRange.ofSubstring('Privacy policy'));
           await tester.pump();

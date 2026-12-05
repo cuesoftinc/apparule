@@ -23,7 +23,9 @@ void main() {
       final colors = colorsOf(brightness);
       final tag = brightness.name;
 
-      testWidgets('Default is a 52 px field ruled by a hairline ($tag)', (tester) async {
+      testWidgets('Default is a 52 px field ruled by a hairline ($tag)', (
+        tester,
+      ) async {
         await pumpComponent(
           tester,
           const SizedBox(
