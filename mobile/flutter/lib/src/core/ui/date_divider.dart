@@ -17,15 +17,17 @@ class DateDivider extends StatelessWidget {
         child: Container(
           height: 24,
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: colors.lineHairline.withValues(alpha: 0.6),
             borderRadius: BorderRadius.circular(context.appRadii.full),
           ),
-          child: Text(
-            label,
-            style: context.appType.caption.copyWith(
-              color: colors.textSecondary,
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              style: context.appType.caption.copyWith(
+                color: colors.textSecondary,
+              ),
             ),
           ),
         ),

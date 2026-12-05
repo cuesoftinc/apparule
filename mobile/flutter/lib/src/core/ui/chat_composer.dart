@@ -64,8 +64,13 @@ class ChatComposer extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: ios ? null : colors.bgRaised,
                   borderRadius: radius,
-                  border: ios ? Border.all(color: colors.lineHairline) : null,
                 ),
+                foregroundDecoration: ios
+                    ? BoxDecoration(
+                        borderRadius: radius,
+                        border: Border.all(color: colors.lineHairline),
+                      )
+                    : null,
                 child: Row(
                   children: <Widget>[
                     AppTapArea(

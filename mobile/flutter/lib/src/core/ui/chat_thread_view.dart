@@ -174,6 +174,7 @@ class ChatThreadView extends StatelessWidget {
                         minHeight: box.maxHeight - AppSpaceTokens.s8,
                       ),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         mainAxisAlignment: MainAxisAlignment.start,
                         spacing: AppSpaceTokens.s4,
                         children: rows,
