@@ -70,6 +70,8 @@ type Result struct {
 	AvatarsSkipped int
 	// PostsSkipped are the posts left out because their photograph is not in ImagesDir.
 	PostsSkipped []string
+	// Social is what the live and event set holds afterwards (live_events.go).
+	Social SocialCounts
 }
 
 type photo struct {
@@ -160,6 +162,17 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 			}
 		}
 		if err := r.designerNotes(tx); err != nil {
+			return err
+		}
+		if err := r.liveEvents(tx); err != nil {
+			return err
+		}
+		for _, w := range walkers {
+			if err := r.walkerSocial(tx, w.id); err != nil {
+				return fmt.Errorf("walker %s: %w", w.username, err)
+			}
+		}
+		if err := r.socialTotals(tx); err != nil {
 			return err
 		}
 		return r.totals(tx)

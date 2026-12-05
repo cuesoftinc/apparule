@@ -1,0 +1,92 @@
+[
+  {
+    "slug": "the-week-of-fashion-south-africa",
+    "name": "The Week of Fashion South Africa",
+    "city": "Cape Town",
+    "country": "South Africa",
+    "starts_on": "2027-04-21",
+    "ends_on": "2027-04-24",
+    "source_url": "https://www.menswearweek.co.za"
+  },
+  {
+    "slug": "epic-fashion-week",
+    "name": "Epic Fashion Week",
+    "city": "Lagos",
+    "country": "Nigeria",
+    "starts_on": "2026-05-23",
+    "ends_on": "2026-05-24",
+    "source_url": "https://fashionsfinestafrica.com/epic-show-2026/"
+  },
+  {
+    "slug": "africa-fashion-week-london",
+    "name": "Africa Fashion Week London",
+    "city": "London",
+    "country": "United Kingdom",
+    "starts_on": "2026-08-17",
+    "ends_on": "2026-08-23",
+    "source_url": "https://www.africafashionweeklondonuk.com/afwl-news/new-postafwl2026-programme"
+  },
+  {
+    "slug": "african-fashion-week-toronto",
+    "name": "African Fashion Week Toronto",
+    "city": "Toronto",
+    "country": "Canada",
+    "starts_on": "2026-08-20",
+    "ends_on": "2026-08-23",
+    "source_url": "https://www.afwt.ca"
+  },
+  {
+    "slug": "lagos-fashion-week",
+    "name": "Lagos Fashion Week",
+    "city": "Lagos",
+    "country": "Nigeria",
+    "starts_on": "2026-10-28",
+    "ends_on": "2026-11-01",
+    "source_url": "https://lagosfashionweek.ng"
+  },
+  {
+    "slug": "nigeria-fashion-week",
+    "name": "Nigeria Fashion Week",
+    "city": "Abuja",
+    "country": "Nigeria",
+    "starts_on": "2026-10-02",
+    "ends_on": "2026-10-04",
+    "source_url": "https://nigeriafashionweek.ng"
+  },
+  {
+    "slug": "soweto-fashion-week",
+    "name": "Soweto Fashion Week",
+    "city": "Soweto",
+    "country": "South Africa",
+    "starts_on": "2026-11-05",
+    "ends_on": "2026-11-07",
+    "source_url": "https://www.sowetofashionweek.co.za"
+  },
+  {
+    "slug": "africa-fashion-week-nigeria",
+    "name": "Africa Fashion Week Nigeria",
+    "city": "Lagos",
+    "country": "Nigeria",
+    "starts_on": "2026-12-12",
+    "ends_on": "2026-12-13",
+    "source_url": "https://www.africafashionweeknigeria.com"
+  },
+  {
+    "slug": "dakar-fashion-week",
+    "name": "Dakar Fashion Week",
+    "city": "Dakar",
+    "country": "Senegal",
+    "starts_on": "2026-12-01",
+    "ends_on": "2026-12-06",
+    "source_url": "https://dakarfashionweek.com"
+  },
+  {
+    "slug": "accra-fashion-week",
+    "name": "Accra Fashion Week",
+    "city": "Accra",
+    "country": "Ghana",
+    "starts_on": "2025-12-16",
+    "ends_on": "2025-12-21",
+    "source_url": "https://www.accrafashionweek.org"
+  }
+]
