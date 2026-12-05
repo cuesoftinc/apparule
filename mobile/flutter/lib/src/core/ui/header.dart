@@ -341,29 +341,30 @@ class AppHeaderAction extends StatelessWidget {
 
     return AppPressable(
       onPressed: onPressed,
-      builder: (context, state) => appDim(
-        state,
-        SizedBox(
-          height: 40,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s8,
-                ),
-                child: Center(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: (ios ? typography.button : typography.bodyStrong)
-                        .copyWith(color: colors.accentPressed),
-                  ),
+      builder: (context, state) => SizedBox(
+        height: 40,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s8,
+              ),
+              child: Center(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: (ios ? typography.button : typography.bodyStrong)
+                      .copyWith(
+                        color: onPressed == null
+                            ? colors.textSecondary
+                            : colors.accentPressed,
+                      ),
                 ),
               ),
-              ...appControlOverlays(context, state, radius: radius),
-            ],
-          ),
+            ),
+            ...appControlOverlays(context, state, radius: radius),
+          ],
         ),
       ),
     );
@@ -399,9 +400,10 @@ class ChatHeaderIdentity extends StatelessWidget {
       onPressed: onPressed,
       semanticLabel: '$name, $status',
       excludeSemantics: true,
-      builder: (context, state) => appDim(
-        state,
-        Row(
+      builder: (context, state) => _dimWhenTappable(
+        enabled: onPressed != null,
+        state: state,
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             if (group)
@@ -462,3 +464,11 @@ class ChatHeaderIdentity extends StatelessWidget {
     );
   }
 }
+
+/// Dims [child] with the pressed state only when it can be tapped: the chat
+/// identity is plain text when it opens nothing.
+Widget _dimWhenTappable({
+  required bool enabled,
+  required AppControlState state,
+  required Widget child,
+}) => enabled ? appDim(state, child) : child;

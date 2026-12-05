@@ -142,18 +142,15 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
             ),
             Expanded(
               child: switch (people) {
-                AsyncValue(:final value?) when value.isEmpty => ListView(
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 106),
-                      child: StateMessage(
-                        kind: StateMessageKind.empty,
-                        icon: LucideIcons.search,
-                        title: l10n.newMessageEmptyTitle,
-                        body: l10n.newMessageEmptyBody,
-                      ),
+                AsyncValue(:final value?) when value.isEmpty => Center(
+                  child: SingleChildScrollView(
+                    child: StateMessage(
+                      kind: StateMessageKind.empty,
+                      icon: LucideIcons.search,
+                      title: l10n.newMessageEmptyTitle,
+                      body: l10n.newMessageEmptyBody,
                     ),
-                  ],
+                  ),
                 ),
                 AsyncValue(:final value?) => ListView(
                   padding: appScrollPadding(context, EdgeInsets.zero),
@@ -205,21 +202,18 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                         ),
                   ],
                 ),
-                AsyncError() => ListView(
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 106),
-                      child: StateMessage(
-                        kind: StateMessageKind.error,
-                        icon: LucideIcons.circleAlert,
-                        title: l10n.newMessageErrorTitle,
-                        body: l10n.newMessageErrorBody,
-                        actionLabel: l10n.newMessageErrorAction,
-                        onAction: () =>
-                            ref.invalidate(messagePeopleProvider(query)),
-                      ),
+                AsyncError() => Center(
+                  child: SingleChildScrollView(
+                    child: StateMessage(
+                      kind: StateMessageKind.error,
+                      icon: LucideIcons.circleAlert,
+                      title: l10n.newMessageErrorTitle,
+                      body: l10n.newMessageErrorBody,
+                      actionLabel: l10n.newMessageErrorAction,
+                      onAction: () =>
+                          ref.invalidate(messagePeopleProvider(query)),
                     ),
-                  ],
+                  ),
                 ),
                 _ => ListView(
                   physics: const NeverScrollableScrollPhysics(),

@@ -180,23 +180,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               child: thread != null
                   ? _body(context, thread)
                   : _loadFailed
-                  ? ListView(
-                      children: <Widget>[
-                        Padding(
-                          padding: const EdgeInsets.only(top: 106),
-                          child: StateMessage(
-                            kind: StateMessageKind.error,
-                            icon: LucideIcons.circleAlert,
-                            title: l10n.chatLoadErrorTitle,
-                            body: l10n.chatLoadErrorBody,
-                            actionLabel: l10n.messagesErrorAction,
-                            onAction: () {
-                              setState(() => _loadFailed = false);
-                              unawaited(_load());
-                            },
-                          ),
+                  ? Center(
+                      child: SingleChildScrollView(
+                        child: StateMessage(
+                          kind: StateMessageKind.error,
+                          icon: LucideIcons.circleAlert,
+                          title: l10n.chatLoadErrorTitle,
+                          body: l10n.chatLoadErrorBody,
+                          actionLabel: l10n.messagesErrorAction,
+                          onAction: () {
+                            setState(() => _loadFailed = false);
+                            unawaited(_load());
+                          },
                         ),
-                      ],
+                      ),
                     )
                   : ListView(
                       physics: const NeverScrollableScrollPhysics(),
@@ -494,7 +491,7 @@ class _Intro extends StatelessWidget {
               summary.title,
               style: type.heading.copyWith(color: colors.textPrimary),
             ),
-            const SizedBox(height: AppSpaceTokens.s4),
+            const SizedBox(height: AppSpaceTokens.s8),
             Text(
               city.isEmpty
                   ? '@$username'

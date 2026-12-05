@@ -116,21 +116,17 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                   requests: requests,
                   nothingYet: value.isEmpty,
                 ),
-                AsyncError() => ListView(
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 106),
-                      child: StateMessage(
-                        kind: StateMessageKind.error,
-                        icon: LucideIcons.circleAlert,
-                        title: l10n.messagesErrorTitle,
-                        body: l10n.messagesErrorBody,
-                        actionLabel: l10n.messagesErrorAction,
-                        onAction: _retry,
-                      ),
+                AsyncError() => Center(
+                  child: SingleChildScrollView(
+                    child: StateMessage(
+                      kind: StateMessageKind.error,
+                      icon: LucideIcons.circleAlert,
+                      title: l10n.messagesErrorTitle,
+                      body: l10n.messagesErrorBody,
+                      actionLabel: l10n.messagesErrorAction,
+                      onAction: _retry,
                     ),
-                  ],
+                  ),
                 ),
                 _ => ListView(
                   physics: const NeverScrollableScrollPhysics(),
@@ -176,29 +172,25 @@ class _Rows extends ConsumerWidget {
     final l10n = context.l10n;
     if (rows.isEmpty) {
       final empty = nothingYet;
-      return ListView(
-        children: <Widget>[
-          if (requests) _RequestsBanner(),
-          Padding(
-            padding: EdgeInsets.only(top: requests ? 0 : 106),
-            child: StateMessage(
-              kind: StateMessageKind.empty,
-              icon: empty ? LucideIcons.mail : LucideIcons.searchX,
-              title: !empty
-                  ? l10n.messagesNoMatchTitle
-                  : requests
-                  ? l10n.messagesRequestsEmptyTitle
-                  : l10n.messagesEmptyTitle,
-              body: !empty
-                  ? l10n.messagesNoMatchBody
-                  : requests
-                  ? l10n.messagesRequestsEmptyBody
-                  : l10n.messagesEmptyBody,
-              actionLabel: empty && !requests ? l10n.messagesEmptyAction : null,
-              onAction: () => unawaited(const NewMessageRoute().push(context)),
-            ),
+      return Center(
+        child: SingleChildScrollView(
+          child: StateMessage(
+            kind: StateMessageKind.empty,
+            icon: empty ? LucideIcons.mail : LucideIcons.searchX,
+            title: !empty
+                ? l10n.messagesNoMatchTitle
+                : requests
+                ? l10n.messagesRequestsEmptyTitle
+                : l10n.messagesEmptyTitle,
+            body: !empty
+                ? l10n.messagesNoMatchBody
+                : requests
+                ? l10n.messagesRequestsEmptyBody
+                : l10n.messagesEmptyBody,
+            actionLabel: empty && !requests ? l10n.messagesEmptyAction : null,
+            onAction: () => unawaited(const NewMessageRoute().push(context)),
           ),
-        ],
+        ),
       );
     }
     final now = ref.watch(clockProvider)();
