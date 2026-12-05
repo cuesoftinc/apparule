@@ -122,6 +122,48 @@ void main() {
       expect(empty.$2, isNot(error.$2), reason: 'raised against accent');
     });
 
+    for (final platform in <TargetPlatform>[
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    ]) {
+      testWidgets('the button draws the ${platform.name} shape', (
+        tester,
+      ) async {
+        await _pumpState(
+          tester,
+          Builder(
+            builder: (context) => Theme(
+              data: Theme.of(context).copyWith(platform: platform),
+              child: StateMessage(
+                kind: StateMessageKind.empty,
+                icon: AppIcons.bell,
+                title: 'T',
+                body: 'B',
+                actionLabel: 'Go',
+                onAction: () {},
+              ),
+            ),
+          ),
+        );
+        final button = tester.widget<Container>(_button);
+        final radius = (button.decoration! as BoxDecoration).borderRadius!;
+        final label = tester.widget<Text>(find.text('Go'));
+
+        expect(
+          radius,
+          BorderRadius.circular(platform == TargetPlatform.iOS ? 12 : 100),
+        );
+        expect(label.style!.fontSize, platform == TargetPlatform.iOS ? 15 : 14);
+        expect(
+          button.padding,
+          EdgeInsets.symmetric(
+            horizontal: platform == TargetPlatform.iOS ? 20 : 24,
+          ),
+        );
+        expect(tester.getRect(_button).height, 44);
+      });
+    }
+
     testWidgets('a long label widens the button instead of clipping', (
       tester,
     ) async {
