@@ -313,7 +313,6 @@ class _Composer extends StatelessWidget {
                 ),
                 child: TextField(
                   controller: controller,
-                  maxLines: 1,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => onSend(),
                   cursorColor: colors.accentDefault,
