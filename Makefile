@@ -8,7 +8,8 @@ JOB    ?= captures
 .PHONY: help up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         deps-up ticketkey run-common jobs run-uploads run-segmentation run-commerce run-web run-mobile \
         test-common-short verify verify-common verify-uploads verify-segmentation verify-commerce verify-web \
-        benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe
+        benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
+        dataset-validation dataset-validation-fast dataset-validation-report
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -119,6 +120,26 @@ anny-fit-figure: ## Fitted-body outlines over photos: make anny-fit-figure DATA=
 
 anny-fit-probe: ## Does the refusal hold through the pipeline? make anny-fit-probe SIDES=~/work/apparule-ml/synth/v2-heldout ARGS="--photo PHOTO --height 168 --other IMAGE ..."
 	cd api/segmentation && $(BENCH_PY) -m anny_fit.probe --sides $(SIDES) $(ARGS)
+
+# Public datasets of real people (ruling C58). Dataset files stay outside the repository; code reads them from these paths. python -I: the files are untrusted data.
+ANSUR ?= $(HOME)/work/apparule-datasets/ansur2
+MENDELEY ?= $(HOME)/work/apparule-datasets/mendeley-bjv6c9pmp4
+SYNTH_TRAIN ?= $(HOME)/work/apparule-ml/synth/train-v3
+SYNTH_HELDOUT ?= $(HOME)/work/apparule-ml/synth/v2-heldout
+BENCH_EXACT ?= $(HOME)/work/apparule-ml/synth/results_r3_heldout_exact
+BENCH_TYPED ?= $(HOME)/work/apparule-ml/synth/results_r3_heldout_typed
+VALIDATION_OUT ?= $(HOME)/work/apparule-datasets-out/run
+DV_PY = $(BENCH_PY) -I -c "import sys; sys.path.insert(0, '.'); from dataset_validation.$(1) import main; raise SystemExit(main())"
+DV_ARGS = --ansur $(ANSUR) --mendeley $(MENDELEY) --synth-train $(SYNTH_TRAIN) --synth-heldout $(SYNTH_HELDOUT) --out $(VALIDATION_OUT)
+
+dataset-validation-fast: ## Measure map, coverage and prior baseline against ANSUR II and Mendeley (numpy only, about a minute): make dataset-validation-fast [VALIDATION_OUT=...]
+	cd api/segmentation && for s in map coverage prior; do $(call DV_PY,run) $$s $(DV_ARGS) || exit 1; done
+
+dataset-validation: ## Everything above plus the definition check (Anny fitted to 432 real subjects, about 75 minutes on 5 workers): make dataset-validation [WORKERS=5 PER_STRATUM=12]
+	cd api/segmentation && $(call DV_PY,run) all $(DV_ARGS) --workers $(or $(WORKERS),5) --per-stratum $(or $(PER_STRATUM),12)
+
+dataset-validation-report: ## Write the numbers into docs/measurement/dataset-validation.md
+	cd api/segmentation && $(call DV_PY,report) $(VALIDATION_OUT) --doc ../../docs/measurement/dataset-validation.md --benchmark $(BENCH_EXACT) $(BENCH_TYPED)
 
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .
