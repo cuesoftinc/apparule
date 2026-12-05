@@ -98,14 +98,11 @@ type run struct {
 	account map[string]string     // username -> account id
 	design  map[string]string     // username -> designer profile id
 	avatar  map[string]*string
-<<<<<<< HEAD
 	// walkerPhotos are the photographs of the walker's own stories (social.go).
 	walkerPhotos []photo
-=======
 	// chatPeople are the friends the Inbox sample adds, by username.
 	chatPeople map[string]string
 	chatIDs    []string
->>>>>>> feature/api/social-messaging
 }
 
 type postState struct {
