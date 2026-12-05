@@ -8,7 +8,8 @@ import 'package:flutter/widgets.dart';
 /// Dev seam for proving the capture flow on a phone without a person in
 /// front of it: the viewfinder, the permission prompt and the 3-2-1 stay the
 /// real camera's, and the frame each pose takes is read from a file
-/// (`front.jpg`, `side.jpg`) in the app's own storage instead of the lens.
+/// (`front.jpg`, `side.jpg`) in the app's own storage instead of the lens,
+/// and a frame is deleted once it is read.
 /// Built only when the app is compiled with `CAPTURE_PHOTOS=files`.
 class CameraServiceFiles implements CameraService {
   CameraServiceFiles({required CameraService camera, String? directory})
@@ -24,7 +25,7 @@ class CameraServiceFiles implements CameraService {
     if (Platform.isAndroid) {
       return '/storage/emulated/0/Android/data/io.cuesoft.apparule.dev/files';
     }
-    return '${Platform.environment['HOME']}/Documents';
+    return '${Platform.environment['HOME']}/Documents/capture-proof';
   }
 
   @override
@@ -40,7 +41,9 @@ class CameraServiceFiles implements CameraService {
   @override
   Future<CapturePhoto> takePhoto({CapturePose pose = CapturePose.front}) async {
     final file = File('$_directory/${pose.wireName}.jpg');
-    return CapturePhoto(bytes: await file.readAsBytes());
+    final bytes = await file.readAsBytes();
+    await file.delete();
+    return CapturePhoto(bytes: bytes);
   }
 
   @override
