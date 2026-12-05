@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
@@ -156,13 +158,12 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await tester.pumpApp(
       const SettingsScreen(),
-      profileRepository: ProfileRepositoryFake(now: () => pinned),
+      profileRepository: _PendingProfile(),
     );
     await tester.pump();
 
     expect(find.byType(AppFlatSkeleton), findsOneWidget);
     expect(find.byType(AppFlatRow), findsNothing);
-    await tester.pumpAndSettle();
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (
@@ -249,6 +250,12 @@ void main() {
     }
     expect(find.byType(AppFlatRow), findsNWidgets(3));
   });
+}
+
+/// A profile that never answers, so the Loading state stays on screen.
+class _PendingProfile extends ProfileRepositoryFake {
+  @override
+  Future<Profile?> me() => Completer<Profile?>().future;
 }
 
 /// The seeded profile with its template and sign-in method replaced.
