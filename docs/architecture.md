@@ -80,8 +80,8 @@ consumer handle what is waiting (S-14).
   to `commerce`.
 - **Outbox** (§6.6) and **consumers** for `capture.uploaded`,
   `media.uploaded`, `capture.measured`, `payments.outcome`.
-- **Sweeps** (§6.7, `cmd/jobs`): `captures` (every minute), `orders` and
-  `reconcile` (hourly), `retention` (daily).
+- **Sweeps** (§6.7, `cmd/jobs`): `captures` (every minute; staging `*/15`),
+  `orders` and `reconcile` (hourly), `retention` (daily).
 
 ### 2.2 api/uploads (Node) **[Built]**
 

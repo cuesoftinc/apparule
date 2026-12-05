@@ -63,10 +63,10 @@ publishes its outbox before it answers, and each consumer drains inside a
 settle (deployment.md §4). `common`'s settle also drains its own consumers
 after settling downstream, so a result is applied in the same call. Cloud Run
 retires an idle instance after about 15 minutes. The `captures` sweep is the
-safety net: every minute it re-sends an overdue capture once, then runs a
-settle (drain, publish, settle segmentation and commerce). The first capture
-after a quiet period takes longer (cold start, MediaPipe load, consumer-group
-join); later ones take a few seconds.
+safety net: every minute (staging: every 15 minutes) it re-sends an overdue
+capture once, then runs a settle (drain, publish, settle segmentation and
+commerce). The first capture after a quiet period takes longer (cold start,
+MediaPipe load, consumer-group join); later ones take a few seconds.
 
 ## 2. Google sign-in and push
 
@@ -355,12 +355,15 @@ Docker Hub, because every release replaces it by digest.
 
 Every service has the URL `https://<service>-<project-number>.us-central1.run.app`.
 Cloud Scheduler POSTs `/internal/jobs/<name>` on `apparule-api-common` for
-`captures` (`* * * * *`), `orders` (`7 * * * *`), `reconcile`
-(`13 * * * *`), `payments` (`*/5 * * * *`) and `retention` (`17 3 * * *`), with an OIDC token from
-`scheduler-invoker` whose audience is the common URL; the jobs are created
-paused and resumed once this release is deployed. There is no load balancer:
-the web proxies `/api/v1/*` to common. The `captures` job (60 s attempt
-deadline) runs the sweep and then a settle of up to 40 s.
+`captures`, `orders`, `reconcile` and `retention` (`17 3 * * *`), with an OIDC
+token from `scheduler-invoker` whose audience is the common URL; the jobs are
+created paused and resumed once this release is deployed. Staging runs
+`captures` at `*/15`, `orders` at `0 * * * *` and `reconcile` at `15 * * * *`,
+each with a 60 s attempt deadline, and has no `payments` job; the design
+assumes `captures` every minute, and a slower cadence only delays the retry of
+a settle that got no answer (up to 15 minutes at `*/15`). There is no load
+balancer: the web proxies `/api/v1/*` to common. The `captures` job runs the
+sweep and then a settle of up to 40 s, so the pair fits the 60 s deadline.
 
 Payment settlement does not depend on Paystack delivering `charge.success` to
 Apparule. After checkout succeeds, the authenticated customer return flow asks
@@ -386,7 +389,7 @@ them over their `run.app` URLs; requiring authentication keeps them
 private (the settle calls carry an ID token, which they also check themselves).
 
 **Idle.** While nobody uses the app nothing runs. Each settle keeps an
-instance for up to ~15 minutes. The managed Postgres, Valkey and Kafka services stay up; the `captures` job calls common for a short run every minute.
+instance for up to ~15 minutes. The managed Postgres, Valkey and Kafka services stay up; the `captures` job calls common for a short run on its schedule (every minute by design, every 15 minutes on staging).
 
 ## 8. GitHub (release workflow)
 
@@ -431,7 +434,7 @@ On `cuesoftinc/apparule`:
 | Roll back                       | Redeploy the previous image digest (it is in the earlier release run) with `gcloud run services update <name> --image docker.io/cuesoft/apparule-api-<svc>@sha256:…`. **Not once an Apple-only or email-code account exists**: migrations 0008 and 0009 drop `NOT NULL` on `account.google_sub` and `account.email`, and a common image from before them fails to scan those rows (`500` on `/me`). From then on restore a database backup (losing every sign-up and write since it) or ship a forward fix |
 | Rotate the ticket key           | Generate a new pair with a new kid; **add** its public key to `UPLOAD_TICKET_PUBLIC_KEYS` (comma-separated) and deploy uploads; switch `UPLOAD_TICKET_PRIVATE_KEY` and deploy common; after 5 minutes, drop the old public key                            |
 | Run migrations alone            | `make jobs JOB=migrate` by hand (common also runs them on start); the HTTP sweeps exclude it                                                                                                                                                              |
-| A capture stuck in "processing" | The `captures` sweep re-sends it after 60 s and fails it with `pipeline_busy` after 180 s; check segmentation's logs and the `settle` lines for `settle failed`                                                                                               |
+| A capture stuck in "processing" | The `captures` sweep re-sends it after 60 s and fails it with `pipeline_busy` after 180 s (it runs at `*/15` on staging, so allow up to 15 minutes). Read the `settle` lines on `apparule-api-common`: `settle dispatched` (information) means the request was sent and the target is still working on it (a cold start); `settle failed` (warning) means it was not sent or was refused, so read its `error`; `settling again what no settle has confirmed` is a pass repeating one; `published rows still unhandled` (warning, with `target`, `rows`, `oldest_s`, `events`) means rows published over 10 minutes ago are still not confirmed by a settle, so read that target's logs (`kafka network still unreachable` at its startup means Direct VPC egress never reached Kafka) |
 | Kafka powered off (idle)        | a sibling product's reaper powers it back on; uploads answer 503 meanwhile and overdue captures are re-sent from Postgres. Nothing is lost from Postgres                                                                                                  |
 | A money outcome needs a human   | `payments.outcome` rows of kind `mismatch`, `charge_rejected`, `payout_failed` or `refund_failed` are logged at error level (`money needs attention`) and kept in `payment_outcome` with `resolved_at` empty; resolve in Paystack, then set `resolved_at` |
 | First deploy of the outbox lease | The previous revision's publisher ignores `lease_until`, so while both revisions run it can send a batch the new one is sending: users may see one repeated message, never a lost one. Consumers dedupe by key and the notifier by `notification_id`. Keep `maxScale` 1 and let the old revision drain (traffic moves at once; its instance ends within minutes) |
