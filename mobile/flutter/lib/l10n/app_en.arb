@@ -1628,6 +1628,10 @@
   "@reelsTabFollowing": {
     "description": "Reels tab: Reels from followed designers."
   },
+  "reelsFindDesigners": "Find Designers",
+  "@reelsFindDesigners": {
+    "description": "Reels empty state button."
+  },
   "reelsFilterLabel": "Filter Reels",
   "@reelsFilterLabel": {
     "description": "Reels header filter button label."
