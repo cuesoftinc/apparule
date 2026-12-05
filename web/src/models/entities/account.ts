@@ -33,6 +33,8 @@ export interface Account {
   /** unique (case-insensitive), 3-30 chars [a-z0-9._]; rename max 1x/30d */
   username: string;
   display_name: string;
+  /** How the account signs in; absent on older mocks. */
+  sign_in_method?: "google" | "apple" | "email";
   avatar_url: string | null;
   profile_location: ProfileLocation | null;
   deletion_state: "active" | "deletion_pending";
