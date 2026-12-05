@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -99,6 +100,8 @@ class StateMessage extends StatelessWidget {
 }
 
 /// The 160 x 44 state button; a longer label widens it rather than clips.
+/// iOS draws the 12 px radius, 20 px sides and Button label; Android the
+/// pill, 24 px sides and Body Strong label (the Figma Android frames).
 class _StateButton extends StatelessWidget {
   const _StateButton({
     required this.label,
@@ -116,14 +119,19 @@ class _StateButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
-    final radius = BorderRadius.circular(context.appRadii.md);
+    final ios = AppPlatform.resolve(context).isIos;
+    final radius = BorderRadius.circular(
+      ios ? context.appRadii.md : context.appRadii.full,
+    );
     return AppTapArea(
       onPressed: onPressed,
       radius: radius,
       semanticLabel: label,
       builder: (context, state) => Container(
         constraints: const BoxConstraints(minWidth: 160, minHeight: 44),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+        padding: EdgeInsets.symmetric(
+          horizontal: ios ? AppSpaceTokens.s20 : AppSpaceTokens.s24,
+        ),
         decoration: BoxDecoration(
           color: filled
               ? colors.accentDefault
@@ -138,7 +146,7 @@ class _StateButton extends StatelessWidget {
           child: Text(
             label,
             maxLines: 1,
-            style: type.button.copyWith(
+            style: (ios ? type.button : type.bodyStrong).copyWith(
               color: filled ? colors.textOnAccent : colors.textPrimary,
             ),
           ),
