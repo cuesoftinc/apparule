@@ -522,6 +522,16 @@ void main() {
               // line ends above the pager.
               await tester.ensureVisible(body);
               await tester.pumpAndSettle();
+              // Copy taller than the viewport is reached by scrolling to the
+              // end of the page.
+              final page = tester.state<ScrollableState>(
+                find.descendant(
+                  of: find.byType(SingleChildScrollView),
+                  matching: find.byType(Scrollable),
+                ),
+              );
+              page.position.jumpTo(page.position.maxScrollExtent);
+              await tester.pumpAndSettle();
               expect(
                 tester.getRect(body).bottom,
                 lessThanOrEqualTo(tester.getRect(dots).top),
