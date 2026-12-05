@@ -2093,5 +2093,9 @@
   "chatLookUnavailable": "This look is no longer available",
   "@chatLookUnavailable": {
     "description": "Shared Look bubble whose look cannot be loaded."
+  },
+  "newMessageFilterLabel": "Show designers only",
+  "@newMessageFilterLabel": {
+    "description": "New Message filter button label."
   }
 }

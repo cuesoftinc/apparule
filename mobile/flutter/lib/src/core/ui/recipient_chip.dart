@@ -34,7 +34,7 @@ class RecipientChip extends StatelessWidget {
           heightFactor: 1,
           child: Container(
             height: 32,
-            padding: const EdgeInsets.only(left: 4, right: 10),
+            padding: const EdgeInsets.only(left: 4, right: 8),
             decoration: BoxDecoration(
               color: colors.accentTint,
               borderRadius: radius,
@@ -50,12 +50,12 @@ class RecipientChip extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: context.appType.label.copyWith(
-                      color: colors.accentPressed,
+                      color: colors.textPrimary,
                     ),
                   ),
                 ),
                 const SizedBox(width: 6),
-                Icon(AppIcons.close, size: 14, color: colors.accentPressed),
+                Icon(AppIcons.close, size: 16, color: colors.textPrimary),
               ],
             ),
           ),

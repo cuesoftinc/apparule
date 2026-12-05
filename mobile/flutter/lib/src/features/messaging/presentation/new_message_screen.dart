@@ -37,6 +37,7 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
   final TextEditingController _search = TextEditingController();
   final List<MessagePerson> _selected = <MessagePerson>[];
   bool _group = false;
+  bool _designersOnly = false;
 
   @override
   void dispose() {
@@ -138,6 +139,9 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                 controller: _search,
                 hint: l10n.newMessageSearchHint,
                 onChanged: (_) => setState(() {}),
+                filterLabel: l10n.newMessageFilterLabel,
+                onFilter: () =>
+                    setState(() => _designersOnly = !_designersOnly),
               ),
             ),
             Expanded(
@@ -184,8 +188,9 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                       ),
                     ),
                     for (final p in value)
-                      if (_group ||
-                          !_selected.any((s) => s.username == p.username))
+                      if ((!_designersOnly || p.isDesigner) &&
+                          (_group ||
+                              !_selected.any((s) => s.username == p.username)))
                         MemberRow(
                           key: ValueKey<String>(p.username),
                           name: p.displayName,

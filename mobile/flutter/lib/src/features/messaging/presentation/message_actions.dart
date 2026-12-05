@@ -136,10 +136,33 @@ class _Overlay extends StatelessWidget {
             bottom: 0,
             child: ColoredBox(color: context.appColors.bgSurface),
           ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: top + 166,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpaceTokens.s4,
+              children: <Widget>[
+                Visibility(
+                  visible: false,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: _bubble(message, mine),
+                ),
+                for (final item in following.take(1))
+                  _bubble(item, item.side == MessageSide.sent),
+              ],
+            ),
+          ),
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => Navigator.of(context).pop(),
+              child: ColoredBox(
+                color: context.appColors.overlayScrim.withValues(alpha: 0.5),
+              ),
             ),
           ),
           Positioned(
@@ -156,20 +179,7 @@ class _Overlay extends StatelessWidget {
             left: 0,
             right: 0,
             top: top + 166,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpaceTokens.s4,
-              children: <Widget>[
-                for (final (index, item) in <ChatThreadItem>[
-                  message,
-                  ...following.take(1),
-                ].indexed)
-                  _bubble(
-                    item,
-                    index == 0 ? mine : item.side == MessageSide.sent,
-                  ),
-              ],
-            ),
+            child: _bubble(message, mine),
           ),
           Align(
             alignment: Alignment.bottomCenter,
