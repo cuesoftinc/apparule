@@ -1,11 +1,11 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
-import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
-import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
@@ -19,7 +19,8 @@ import 'package:url_launcher/url_launcher.dart';
 /// (camera capture requires it; manual entry stays available), the 30-day
 /// photo-retention notice (data-model.md §4), the nearby-recommendations
 /// toggle (X-10 explainer copy), the consent history ledger and the
-/// canonical privacy-policy link. No Figma frame draws this screen.
+/// canonical privacy-policy link, as flat rows under section heads. No Figma
+/// frame draws this screen: it takes the Settings row style.
 class PrivacySettingsScreen extends ConsumerWidget {
   const PrivacySettingsScreen({super.key});
 
@@ -29,7 +30,7 @@ class PrivacySettingsScreen extends ConsumerWidget {
     final state = ref.watch(settingsViewModelProvider);
 
     return AppHeaderPage(
-      title: l10n.settingsTitle,
+      surface: true,
       heading: l10n.settingsPrivacyRow,
       backLabel: l10n.settingsBack,
       onBack: () {
@@ -42,20 +43,19 @@ class PrivacySettingsScreen extends ConsumerWidget {
       body: switch (state) {
         AsyncData(:final value?) => _PrivacyBody(profile: value),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
-        AsyncError() => AppLoadFailed(
-          message: l10n.screenLoadFailed,
-          retryLabel: l10n.screenRetry,
-          onRetry: () => ref.invalidate(settingsViewModelProvider),
+        AsyncError() => Center(
+          child: StateMessage(
+            kind: StateMessageKind.error,
+            icon: AppIcons.alert,
+            title: l10n.settingsLoadFailedTitle,
+            body: l10n.settingsLoadFailedBody,
+            actionLabel: l10n.settingsLoadFailedRetry,
+            onAction: () => ref.invalidate(settingsViewModelProvider),
+          ),
         ),
         _ => const SingleChildScrollView(
           physics: NeverScrollableScrollPhysics(),
-          child: Column(
-            children: <Widget>[
-              AppListSkeleton(rows: 1),
-              AppListSkeleton(rows: 1),
-              AppListSkeleton(rows: 2),
-            ],
-          ),
+          child: AppFlatSkeleton(),
         ),
       },
     );
@@ -75,80 +75,59 @@ class _PrivacyBody extends ConsumerWidget {
     final typography = theme.extension<AppTypography>()!;
     final prefs = profile.privacyPrefs;
 
-    Widget helper(String text) => Text(
-      text,
-      style: typography.caption.copyWith(color: colors.textSecondary),
+    Widget helper(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s4,
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s8,
+      ),
+      child: Text(
+        text,
+        style: typography.caption.copyWith(color: colors.textSecondary),
+      ),
     );
 
     return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s12,
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s24,
-        ),
-      ),
+      padding: appScrollPadding(context, EdgeInsets.zero),
       children: <Widget>[
-        AppSectionLabel(l10n.privacyAiSection),
-        const SizedBox(height: AppSpaceTokens.s10),
-        AppListGroup(
-          children: <Widget>[
-            AppListRow.toggle(
-              title: l10n.privacyAiToggle,
-              value: prefs.aiProcessing,
-              onChanged: (v) => ref
-                  .read(settingsViewModelProvider.notifier)
-                  .setPrivacyPrefs(prefs.copyWith(aiProcessing: v)),
-            ),
-          ],
+        AppSectionHead(l10n.privacyAiSection),
+        AppFlatRow.toggle(
+          icon: AppIcons.eye,
+          title: l10n.privacyAiToggle,
+          value: prefs.aiProcessing,
+          onChanged: (v) => ref
+              .read(settingsViewModelProvider.notifier)
+              .setPrivacyPrefs(prefs.copyWith(aiProcessing: v)),
         ),
-        const SizedBox(height: AppSpaceTokens.s8),
         helper(l10n.privacyAiHelper),
-        const SizedBox(height: AppSpaceTokens.s24),
-        AppSectionLabel(l10n.privacyRetentionSection),
-        const SizedBox(height: AppSpaceTokens.s8),
+        AppSectionHead(l10n.privacyRetentionSection),
         helper(l10n.privacyRetentionBody),
-        const SizedBox(height: AppSpaceTokens.s16),
-        AppListGroup(
-          children: <Widget>[
-            AppListRow.toggle(
-              title: l10n.privacyNearbyToggle,
-              value: prefs.nearbyRecommendations,
-              onChanged: (v) => ref
-                  .read(settingsViewModelProvider.notifier)
-                  .setPrivacyPrefs(prefs.copyWith(nearbyRecommendations: v)),
-            ),
-          ],
+        AppFlatRow.toggle(
+          icon: AppIcons.mapPin,
+          title: l10n.privacyNearbyToggle,
+          value: prefs.nearbyRecommendations,
+          onChanged: (v) => ref
+              .read(settingsViewModelProvider.notifier)
+              .setPrivacyPrefs(prefs.copyWith(nearbyRecommendations: v)),
         ),
-        const SizedBox(height: AppSpaceTokens.s8),
         helper(l10n.privacyNearbyHelper),
-        const SizedBox(height: AppSpaceTokens.s24),
-        AppSectionLabel(l10n.privacyConsentSection),
-        const SizedBox(height: AppSpaceTokens.s10),
-        AppListGroup(
-          children: <Widget>[
-            for (final record in profile.consent)
-              AppListRow(
-                title: l10n.privacyConsentLine(switch (record.document) {
-                  'tos' => l10n.privacyConsentTos,
-                  'privacy' => l10n.privacyConsentPrivacy,
-                  final other => other,
-                }, formatMonthDayYear(record.acceptedAt)),
-              ),
-          ],
-        ),
-        const SizedBox(height: AppSpaceTokens.s16),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Button(
-            label: l10n.privacyReadPolicy,
-            kind: ButtonKind.ghost,
-            onPressed: () => launchUrl(
-              Uri.parse('https://privacy.cuesoft.io'),
-              mode: LaunchMode.externalApplication,
-            ),
+        AppSectionHead(l10n.privacyConsentSection),
+        for (final record in profile.consent)
+          AppFlatRow(
+            icon: AppIcons.circleCheck,
+            title: l10n.privacyConsentLine(switch (record.document) {
+              'tos' => l10n.privacyConsentTos,
+              'privacy' => l10n.privacyConsentPrivacy,
+              final other => other,
+            }, formatMonthDayYear(record.acceptedAt)),
+          ),
+        AppFlatRow(
+          icon: AppIcons.link,
+          title: l10n.helpPrivacyRow,
+          onPressed: () => launchUrl(
+            Uri.parse('https://privacy.cuesoft.io'),
+            mode: LaunchMode.externalApplication,
           ),
         ),
       ],

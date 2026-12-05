@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
@@ -7,6 +8,7 @@ import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart'
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
+import 'package:apparule/src/features/profile/presentation/appearance_screen.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -78,11 +80,14 @@ class _FailingPosts implements PostRepository {
 void main() {
   final profileScreens = <String, Widget Function()>{
     'Profile': ProfileScreen.new,
+    'Edit Profile': EditProfileScreen.new,
+  };
+  final settingsScreens = <String, Widget Function()>{
     'Settings': SettingsScreen.new,
     'Notification settings': NotificationSettingsScreen.new,
     'Privacy settings': PrivacySettingsScreen.new,
     'Account and data': AccountDataScreen.new,
-    'Edit Profile': EditProfileScreen.new,
+    'Appearance': AppearanceScreen.new,
   };
 
   Future<void> expectDesignedError(WidgetTester tester) async {
@@ -126,6 +131,26 @@ void main() {
     expect(find.text('Retry'), findsNothing);
     expect(find.textContaining('DioException'), findsNothing);
     expect(find.textContaining('404'), findsNothing);
+  }
+
+  for (final entry in settingsScreens.entries) {
+    testWidgets('${entry.key} maps an API 500 to the Settings error state and '
+        'Try Again asks again', (tester) async {
+      final repository = _FailingProfiles(500);
+      await tester.pumpApp(entry.value(), profileRepository: repository);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(StateMessage), findsOneWidget);
+      expect(find.text('Couldn’t load settings'), findsOneWidget);
+      expect(find.text('Check your connection and try again.'), findsOneWidget);
+      expect(find.textContaining('DioException'), findsNothing);
+
+      final before = repository.calls;
+      await tester.tap(find.text('Try Again'));
+      await tester.pumpAndSettle();
+      expect(repository.calls, greaterThan(before));
+      expect(find.byType(StateMessage), findsOneWidget);
+    });
   }
 
   for (final entry in profileScreens.entries) {
@@ -195,10 +220,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(entry.value.$2), findsOneWidget);
-      expect(
-        find.text('Check your connection and try again.'),
-        findsOneWidget,
-      );
+      expect(find.text('Check your connection and try again.'), findsOneWidget);
       expect(find.textContaining('DioException'), findsNothing);
       expect(find.textContaining('500'), findsNothing);
 

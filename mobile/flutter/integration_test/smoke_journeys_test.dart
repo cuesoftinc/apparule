@@ -209,19 +209,15 @@ void main() {
   );
 
   patrolWidgetTest(
-    'sign-out: Settings → Account & data → Log out purges the session '
-    'and lands back on C1',
+    'sign-out: Settings → Log Out purges the session and lands back on C1',
     config: journeyConfig,
     ($) async {
       await bootJourneyApp($);
       await $('maisonadaora').waitUntilVisible();
 
-      // Profile tab → B7 settings → Account & data (the danger ladder
-      // screen — log out lives here).
+      // Profile tab → B7 settings → the Log Out row.
       await $(find.bySemanticsLabel('Profile')).tap();
       await $(find.byTooltip('Settings')).tap();
-      await $.scrollUntilVisible(finder: $('Account and Data'));
-      await $('Account and Data').tap();
       await $.scrollUntilVisible(finder: $('Log Out'));
 
       // Sign out → the live redirect lands C1 (flows/auth.md §2).

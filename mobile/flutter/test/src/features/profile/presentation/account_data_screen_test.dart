@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
@@ -10,9 +11,9 @@ import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/recording_dio.dart';
 
-/// B7 Account & data (207:7182) + the delete ladder (207:7204):
-/// export-first, quiet-danger arming, the typed-confirm gate, and the
-/// honest deletion-pending mutation.
+/// B7 Account and Data (562:21486) + the delete flow (68:870, 68:943): flat
+/// rows, the danger row's arming, the typed-confirm gate, and the honest
+/// deletion-pending mutation.
 void main() {
   final pinned = DateTime.utc(2026, 7, 22, 12);
 
@@ -29,30 +30,26 @@ void main() {
     return repository;
   }
 
-  testWidgets('renders identity, export-first and the danger zone', (
-    tester,
-  ) async {
+  testWidgets('renders the flat rows and the danger row', (tester) async {
     await pump(tester);
 
-    expect(find.text('Signed in with Google'), findsOneWidget);
-    expect(find.text('temi.adeyemi@example.com'), findsOneWidget);
+    expect(find.text('Your Data'), findsOneWidget);
     expect(find.text('Download My Data'), findsOneWidget);
     expect(
-      find.text(
-        'Measurements, sessions, posts and orders as JSON — '
-        'we’ll email a link within 24 hours.',
-      ),
+      find.text('Get a copy of your profile and activity'),
       findsOneWidget,
     );
-    expect(find.text('Danger Zone'), findsOneWidget);
+    expect(find.text('Measurement Vault'), findsOneWidget);
+    expect(find.text('Connected Accounts'), findsOneWidget);
+    expect(find.text('temi.adeyemi@example.com'), findsOneWidget);
+    expect(find.text('Google'), findsOneWidget);
+    expect(find.text('Privacy and Consent'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
     expect(find.text('Delete Account'), findsOneWidget);
-    expect(find.text('Log Out'), findsOneWidget);
-
-    // The row-level rung is quiet-danger, never filled destructive.
-    final deleteButton = tester.widget<Button>(
-      find.widgetWithText(Button, 'Delete Account'),
-    );
-    expect(deleteButton.kind, ButtonKind.quietDanger);
+    expect(find.text('Removes your profile after 30 days'), findsOneWidget);
+    // Log Out moved to the Settings root; flat rows, no cards or buttons.
+    expect(find.text('Log Out'), findsNothing);
+    expect(find.byType(Button), findsNothing);
   });
 
   group('the sign-in line names the real method', () {
@@ -79,29 +76,30 @@ void main() {
     testWidgets('an email code account is not called Google', (tester) async {
       await pumpMethod(tester, 'email');
 
-      expect(find.text('Signed in with an email code'), findsOneWidget);
-      expect(find.text('Signed in with Google'), findsNothing);
+      expect(find.text('Email'), findsOneWidget);
+      expect(find.text('Google'), findsNothing);
       expect(find.text('grace@example.com'), findsOneWidget);
     });
 
     testWidgets('a Google account says Google', (tester) async {
       await pumpMethod(tester, 'google');
 
-      expect(find.text('Signed in with Google'), findsOneWidget);
+      expect(find.text('Google'), findsOneWidget);
     });
 
     testWidgets('an Apple account says Apple', (tester) async {
       await pumpMethod(tester, 'apple');
 
-      expect(find.text('Signed in with Apple'), findsOneWidget);
-      expect(find.text('Signed in with Google'), findsNothing);
+      expect(find.text('Apple'), findsOneWidget);
+      expect(find.text('Google'), findsNothing);
     });
 
     testWidgets('an unnamed method claims none', (tester) async {
       await pumpMethod(tester, null);
 
-      expect(find.text('Signed in'), findsOneWidget);
-      expect(find.text('Signed in with Google'), findsNothing);
+      expect(find.text('Google'), findsNothing);
+      expect(find.text('Apple'), findsNothing);
+      expect(find.text('Email'), findsNothing);
     });
   });
 
@@ -123,11 +121,10 @@ void main() {
     await tester.tap(find.text('Delete Account'));
     await tester.pumpAndSettle();
     expect(find.text('What Gets Deleted'), findsOneWidget);
-    expect(find.text('Export Everything First'), findsOneWidget);
 
     await tester.tap(find.text('Delete My Account'));
     await tester.pumpAndSettle();
-    expect(find.text('Are You Sure?'), findsOneWidget);
+    expect(find.textContaining('Type DELETE below'), findsOneWidget);
 
     // The confirm arms only on the typed keyword.
     Button confirm() =>
@@ -143,15 +140,14 @@ void main() {
     expect((await repository.me())!.deletionPending, isTrue);
     // The screen re-renders pending: banner + disarmed danger row.
     expect(find.textContaining('Account deletion requested'), findsOneWidget);
-    final dangerRow = tester.widget<Button>(
-      find.widgetWithText(Button, 'Delete Account'),
+    final dangerRow = tester.widget<AppFlatRow>(
+      find.widgetWithText(AppFlatRow, 'Delete Account'),
     );
     expect(dangerRow.onPressed, isNull);
+    expect(dangerRow.destructive, isTrue);
   });
 
-  testWidgets('keep and the export hatch leave the account intact', (
-    tester,
-  ) async {
+  testWidgets('keep leaves the account intact', (tester) async {
     final repository = await pump(tester);
 
     await tester.tap(find.text('Delete Account'));
@@ -159,7 +155,7 @@ void main() {
     await tester.tap(find.text('Keep My Account'));
     await tester.pumpAndSettle();
     expect((await repository.me())!.deletionPending, isFalse);
-    expect(find.text('Delete Account'), findsOneWidget);
+    expect(find.text('Removes your profile after 30 days'), findsOneWidget);
 
     // Keep on the confirm step ends the whole flow.
     await tester.tap(find.text('Delete Account'));
@@ -169,17 +165,7 @@ void main() {
     await tester.tap(find.text('Keep My Account'));
     await tester.pumpAndSettle();
     expect((await repository.me())!.deletionPending, isFalse);
-    expect(find.text('Delete Account'), findsOneWidget);
-
-    await tester.tap(find.text('Delete Account'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Export Everything First'));
-    await tester.pumpAndSettle();
-    expect((await repository.me())!.deletionPending, isFalse);
-    expect(
-      find.text('Export requested — we’ll email a link within 24 hours.'),
-      findsOneWidget,
-    );
+    expect(find.text('Removes your profile after 30 days'), findsOneWidget);
   });
 
   testWidgets('back from the confirm step returns to Delete Account', (
@@ -190,7 +176,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete My Account'));
     await tester.pumpAndSettle();
-    expect(find.text('Are You Sure?'), findsOneWidget);
+    expect(find.textContaining('Type DELETE below'), findsOneWidget);
 
     await tester.tap(find.byIcon(AppIcons.arrowBack));
     await tester.pumpAndSettle();
