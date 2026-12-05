@@ -1565,6 +1565,10 @@
   "@homeStoriesEmptyHint": {
     "description": "Story tray, Empty: the line beside Your Story."
   },
+  "homeFindDesigners": "Find Designers",
+  "@homeFindDesigners": {
+    "description": "Empty State button that opens Discover."
+  },
   "homeErrorTitle": "Couldn’t load your feed",
   "@homeErrorTitle": {
     "description": "Home Error State title (Figma Error State)."
