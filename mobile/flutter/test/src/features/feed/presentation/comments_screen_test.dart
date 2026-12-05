@@ -27,13 +27,15 @@ void main() {
       ),
       postRepository: postRepository,
     );
-    routerOf(
-      tester,
-    ).go(const PostCommentsRoute(id: 'post-ankara-gown').location);
+    routerOf(tester).go(
+      const PostCommentsRoute(id: 'post-ankara-gown').location,
+    );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('lists the seeded comments with their authors', (tester) async {
+  testWidgets('lists the seeded comments with their authors', (
+    tester,
+  ) async {
     await bootToComments(tester);
 
     expect(find.text('Comments · 3'), findsOneWidget);
@@ -119,7 +121,9 @@ void main() {
     expect(find.text('Comments · 3'), findsOneWidget);
   });
 
-  testWidgets('a commenter identity opens their C9 profile', (tester) async {
+  testWidgets('a commenter identity opens their C9 profile', (
+    tester,
+  ) async {
     await bootToComments(tester);
 
     // Avatar and username-span are both labelled profile affordances

@@ -146,7 +146,10 @@ class _CompleterEarningsRepository extends EarningsRepositoryFake {
   final List<(String, String)> requests = <(String, String)>[];
 
   @override
-  Future<BankResolution> resolveBank(String bankCode, String accountNumber) {
+  Future<BankResolution> resolveBank(
+    String bankCode,
+    String accountNumber,
+  ) {
     final completer = Completer<BankResolution>();
     pending.add(completer);
     requests.add((bankCode, accountNumber));

@@ -48,7 +48,9 @@ void main() {
         expect(find.text('Enter height'), findsOneWidget);
       });
 
-      testWidgets('Hover strengthens the rule ($tag)', (tester) async {
+      testWidgets('Hover strengthens the rule ($tag)', (
+        tester,
+      ) async {
         await pumpComponent(
           tester,
           const SizedBox(width: 320, child: AppTextField(label: 'Height')),

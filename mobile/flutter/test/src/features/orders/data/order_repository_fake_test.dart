@@ -101,12 +101,10 @@ void main() {
       final order = await fake().order('req-apr-1058');
 
       expect(order.snapshot.method, 'manual');
-      expect(order.snapshot.measurements.map((m) => m.valueCm), <double>[
-        28,
-        60.5,
-        55,
-        45,
-      ]);
+      expect(
+        order.snapshot.measurements.map((m) => m.valueCm),
+        <double>[28, 60.5, 55, 45],
+      );
     });
 
     test('the dispute narrative carries reason + detail', () async {
@@ -211,11 +209,10 @@ void main() {
   group('designer actions (viewer=tunde.o over the same seed)', () {
     test('the designer sees their side of the narrative', () async {
       final orders = await fake(viewer: 'tunde.o').orders();
-      expect(orders.map((order) => order.id).toSet(), <String>{
-        'req-apr-1031',
-        'req-apr-1044',
-        'req-apr-1018',
-      });
+      expect(
+        orders.map((order) => order.id).toSet(),
+        <String>{'req-apr-1031', 'req-apr-1044', 'req-apr-1018'},
+      );
       expect(
         orders.every((order) => order.viewerRole == OrderRole.designer),
         isTrue,

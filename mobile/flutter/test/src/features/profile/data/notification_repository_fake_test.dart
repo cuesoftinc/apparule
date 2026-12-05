@@ -22,7 +22,10 @@ void main() {
     expect(notifications.first.id, 'ntf-4'); // 36 minutes ago
     expect(notifications.where((n) => n.unread), hasLength(3));
     // The designer-audience rows never leak into her sheet.
-    expect(notifications.map((n) => n.id), isNot(contains('ntf-payout-bisi')));
+    expect(
+      notifications.map((n) => n.id),
+      isNot(contains('ntf-payout-bisi')),
+    );
   });
 
   test('the MI-16 Orders badge counts unread ORDER kinds only', () async {
@@ -55,13 +58,16 @@ void main() {
       audienceIds: <String>{'des-tunde'},
     ).notifications();
 
-    expect(notifications.map((n) => n.id).toSet(), <String>{
-      'ntf-request-tunde',
-      'ntf-follow-tunde',
-    });
-    expect(notifications.map((n) => n.kind).toSet(), <NotificationKind>{
-      NotificationKind.statusChange,
-      NotificationKind.follow,
-    });
+    expect(
+      notifications.map((n) => n.id).toSet(),
+      <String>{'ntf-request-tunde', 'ntf-follow-tunde'},
+    );
+    expect(
+      notifications.map((n) => n.kind).toSet(),
+      <NotificationKind>{
+        NotificationKind.statusChange,
+        NotificationKind.follow,
+      },
+    );
   });
 }

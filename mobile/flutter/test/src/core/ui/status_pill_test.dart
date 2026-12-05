@@ -11,7 +11,9 @@ void main() {
       );
       expect(find.text('In Progress'), findsOneWidget);
 
-      await tester.pumpApp(const StatusPill(status: StatusPillValue.requested));
+      await tester.pumpApp(
+        const StatusPill(status: StatusPillValue.requested),
+      );
       expect(find.text('Requested'), findsOneWidget);
 
       await tester.pumpApp(const StatusPill(status: StatusPillValue.fresh));
@@ -22,7 +24,9 @@ void main() {
       tester,
     ) async {
       await tester.pumpApp(const StatusPill(status: StatusPillValue.paid));
-      await tester.pumpApp(const StatusPill(status: StatusPillValue.shipped));
+      await tester.pumpApp(
+        const StatusPill(status: StatusPillValue.shipped),
+      );
       await tester.pump(const Duration(milliseconds: 350));
 
       expect(tester.takeException(), isNull);

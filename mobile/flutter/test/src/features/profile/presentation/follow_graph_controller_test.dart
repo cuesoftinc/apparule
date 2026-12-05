@@ -66,7 +66,10 @@ void main() {
     final pending = controller.setFollow(designer, follow: true);
     // BEFORE the repository answers: the local graph already says
     // following.
-    expect(container.read(followGraphControllerProvider)[designer], isTrue);
+    expect(
+      container.read(followGraphControllerProvider)[designer],
+      isTrue,
+    );
     await pending;
   });
 
