@@ -70,7 +70,7 @@ void main() {
   testWidgets('search sections designers above outfits, with the MI-7 '
       'follow morph mutating the graph', (tester) async {
     await bootToExplore(tester);
-    await search(tester, 'ankara');
+    await search(tester, 'bridal');
 
     expect(find.text('Designers'), findsOneWidget);
     expect(find.text('maisonadaora'), findsOneWidget);
@@ -87,7 +87,7 @@ void main() {
 
   testWidgets('a designer search row opens the C9 profile', (tester) async {
     await bootToExplore(tester);
-    await search(tester, 'ankara');
+    await search(tester, 'bridal');
 
     // The row body is the profile affordance (live-QA sweep: the
     // bespoke row it replaced navigated nowhere).
@@ -121,7 +121,9 @@ void main() {
     await bootToExplore(tester);
 
     final tile = find.bySemanticsLabel(
-      'Model in an ankara maxi skirt on the runway',
+      'Ivory crepe mermaid wedding gown with a hand-beaded illusion back and '
+      'a short chapel train, the marble entrance of a Lagos hotel ballroom '
+      'with tall windows',
     );
     final gesture = await tester.startGesture(tester.getCenter(tile));
     // Past the long-press timeout — the peek engages.
@@ -150,7 +152,7 @@ void main() {
   testWidgets('submitted queries persist into the recent-searches '
       'dropdown; the in-field × clears (D36)', (tester) async {
     await bootToExplore(tester);
-    await search(tester, 'ankara');
+    await search(tester, 'bridal');
 
     // The in-field clear replaces the empty-state-only escape.
     await tester.tap(find.bySemanticsLabel('Clear Search'));
@@ -161,10 +163,10 @@ void main() {
     // (the field itself is empty, so the text can only be the row).
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
-    expect(find.text('ankara'), findsOneWidget);
+    expect(find.text('bridal'), findsOneWidget);
 
     // Tapping it re-submits the search.
-    await tester.tap(find.text('ankara'));
+    await tester.tap(find.text('bridal'));
     await tester.pumpAndSettle();
     expect(find.text('Designers'), findsOneWidget);
     expect(find.text('maisonadaora'), findsOneWidget);
