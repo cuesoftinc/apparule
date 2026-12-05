@@ -1,7 +1,7 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/stat.dart';
-import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// EarningsSummary — two surface cards, Available (released balance) and
@@ -11,7 +11,7 @@ class EarningsSummary extends StatelessWidget {
   const EarningsSummary({
     required this.balanceCents,
     required this.pendingCents,
-    this.currency = 'NGN',
+    required this.currency,
     super.key,
   });
 
@@ -32,7 +32,7 @@ class EarningsSummary extends StatelessWidget {
         ),
         child: AppStat(
           label: label,
-          value: formatNaira(cents, currency: currency),
+          value: formatMoney(cents, currency: currency),
         ),
       ),
     );

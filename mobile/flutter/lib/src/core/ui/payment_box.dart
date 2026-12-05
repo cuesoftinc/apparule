@@ -1,7 +1,7 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,7 +30,7 @@ class PaymentBox extends StatelessWidget {
     required this.state,
     required this.role,
     required this.quoteCents,
-    this.currency = 'NGN',
+    required this.currency,
     this.showEscrowExplainer = false,
     this.onPay,
     this.onAction,
@@ -43,6 +43,7 @@ class PaymentBox extends StatelessWidget {
   /// Quote amount in kobo/cents.
   final int quoteCents;
 
+  /// ISO 4217 code of [quoteCents]; displayed as its symbol.
   final String currency;
 
   /// MI-15: the escrow explainer expands beneath on first payment.
@@ -68,9 +69,9 @@ class PaymentBox extends StatelessWidget {
     final fee = (quoteCents * feeRate).round();
     final net = quoteCents - fee;
     final shape = _shapeFor(
-      price: formatNaira(quoteCents, currency: currency),
-      fee: formatNaira(fee, currency: currency),
-      net: formatNaira(net, currency: currency),
+      price: formatMoney(quoteCents, currency: currency),
+      fee: formatMoney(fee, currency: currency),
+      net: formatMoney(net, currency: currency),
     );
     final iconColor = switch (shape.iconTone) {
       _IconTone.success => colors.stateFits,

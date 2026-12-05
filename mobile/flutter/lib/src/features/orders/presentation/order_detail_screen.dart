@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
 import 'package:apparule/src/core/ui/typing_bubble.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart';
@@ -143,6 +144,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
     final result = await showQuoteSheet(
       context,
       suggestedCents: _order.quoteCents ?? _order.budgetCents,
+      currency: _order.currency,
     );
     if (result != null && mounted) {
       await runAction(
@@ -182,6 +184,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                       ? PaymentRole.designer
                       : PaymentRole.customer,
                   quoteCents: order.quoteCents ?? 0,
+                  currency: order.currency,
                   // MI-15 (D64): the explainer expands on the just-paid
                   // moment only — never on every re-entry to a paid order.
                   showEscrowExplainer:
@@ -388,7 +391,7 @@ class _SummaryCard extends StatelessWidget {
                 if (order.displayAmountCents case final amount?) ...<Widget>[
                   const SizedBox(height: AppSpaceTokens.s4),
                   Text(
-                    formatNaira(amount),
+                    formatMoney(amount, currency: order.currency),
                     style: typography.bodyStrong.copyWith(
                       color: colors.textPrimary,
                       fontFeatures: const <FontFeature>[
@@ -463,7 +466,9 @@ class _Timeline extends StatelessWidget {
       'quoted' =>
         order.quoteCents == null
             ? l10n.timelineQuotedPending
-            : l10n.timelineQuoted(formatNaira(order.quoteCents!)),
+            : l10n.timelineQuoted(
+                formatMoney(order.quoteCents!, currency: order.currency),
+              ),
       'paid' => l10n.timelinePaid,
       'in_progress' => l10n.timelineInProgress,
       'shipped' =>
@@ -678,6 +683,7 @@ class _Actions extends StatelessWidget {
     final result = await showQuoteSheet(
       context,
       suggestedCents: order.budgetCents,
+      currency: order.currency,
     );
     if (result != null && context.mounted) {
       await runAction(

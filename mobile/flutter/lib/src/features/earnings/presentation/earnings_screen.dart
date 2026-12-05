@@ -14,6 +14,7 @@ import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/transaction_row.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/earnings/domain/earnings.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
@@ -276,15 +277,17 @@ class _RequestPayoutConfirm extends ConsumerWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
-    final available =
-        ref.watch(earningsViewModelProvider).value?.availableCents ?? 0;
+    final earnings = ref.watch(earningsViewModelProvider).value;
+    final available = earnings?.availableCents ?? 0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Text(
-          l10n.earningsRequestPayoutBody(formatNaira(available)),
+          l10n.earningsRequestPayoutBody(
+            formatMoney(available, currency: earnings?.currency ?? 'NGN'),
+          ),
           style: typography.body.copyWith(color: colors.textSecondary),
         ),
         const SizedBox(height: AppSpaceTokens.s16),

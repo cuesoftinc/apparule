@@ -8,7 +8,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
-import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
@@ -207,7 +207,9 @@ class _OrderCard extends StatelessWidget {
     if (order.viewerRole == OrderRole.customer) {
       return switch (order.status) {
         OrderStatus.quoted when order.quoteCents != null => (
-          l10n.ordersPayCta(formatNaira(order.quoteCents!)),
+          l10n.ordersPayCta(
+            formatMoney(order.quoteCents!, currency: order.currency),
+          ),
           ButtonKind.primary,
         ),
         OrderStatus.shipped => (l10n.ordersConfirmDelivery, ButtonKind.primary),
@@ -283,7 +285,7 @@ class _OrderCard extends StatelessWidget {
                     if (amount != null) ...<Widget>[
                       const SizedBox(height: AppSpaceTokens.s4),
                       Text(
-                        formatNaira(amount),
+                        formatMoney(amount, currency: order.currency),
                         style: typography.bodyStrong.copyWith(
                           color: colors.textPrimary,
                           fontFeatures: const <FontFeature>[

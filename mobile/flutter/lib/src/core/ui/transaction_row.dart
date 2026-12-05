@@ -1,6 +1,6 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,7 +26,7 @@ class TransactionRow extends StatelessWidget {
   const TransactionRow({
     required this.kind,
     required this.amountCents,
-    this.currency = 'NGN',
+    required this.currency,
     this.label,
     this.orderNumber,
     this.providerRef,
@@ -119,7 +119,7 @@ class TransactionRow extends StatelessWidget {
             const SizedBox(width: AppSpaceTokens.s12),
             Text(
               '${negative ? '' : '+'}'
-              '${formatNaira(amountCents, currency: currency)}',
+              '${formatMoney(amountCents, currency: currency)}',
               style: typography.bodyStrong.copyWith(
                 color: negative ? colors.textPrimary : colors.stateFits,
                 fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
