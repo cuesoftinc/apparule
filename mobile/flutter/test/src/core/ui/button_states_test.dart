@@ -18,7 +18,7 @@ void main() {
   }
 
   group('Button variants', () {
-    testWidgets('iOS is 52 px with 12 px corners, Android 40 px pill', (
+    testWidgets('iOS is 52 px with 12 px corners, Android 44 px pill', (
       tester,
     ) async {
       await pumpComponent(
@@ -38,7 +38,7 @@ void main() {
           platform: AppPlatform.android,
         ),
       );
-      expect(tester.getSize(find.byType(Button)).height, 40);
+      expect(tester.getSize(find.byType(Button)).height, 44);
     });
 
     testWidgets('the theme platform picks the drawing when none is given', (

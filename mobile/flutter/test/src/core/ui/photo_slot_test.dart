@@ -1,7 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:apparule/src/core/ui/badge.dart';
-import 'package:apparule/src/core/ui/media_frame.dart';
 import 'package:apparule/src/core/ui/photo_slot.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,23 +66,6 @@ void main() {
         tester.widget<ClipRRect>(find.byType(ClipRRect)).borderRadius,
         BorderRadius.circular(8),
       );
-    });
-  });
-
-  group('AppMediaFrame', () {
-    testWidgets('places a neutral badge at the bottom left', (tester) async {
-      await pumpComponent(
-        tester,
-        const AppMediaFrame(badgeLabel: 'Made to Measure', width: 320),
-      );
-      final badge = tester.widget<AppBadge>(find.byType(AppBadge));
-      expect(badge.kind, AppBadgeKind.neutral);
-      expect(badge.label, 'Made to Measure');
-      final frame = tester.getRect(find.byType(AppMediaFrame));
-      final chip = tester.getRect(find.byType(AppBadge));
-      expect(chip.left - frame.left, 12);
-      expect(frame.bottom - chip.bottom, 12);
-      expect(frame.height, 384);
     });
   });
 }

@@ -29,7 +29,7 @@ enum ButtonKind {
   static const ButtonKind link = ghost;
 }
 
-/// The size axis: [md] is the Figma size (iOS 52, Android 40); [sm] is a
+/// The size axis: [md] is the Figma size (iOS 52, Android 44); [sm] is a
 /// compact 36 px design-silent size for dense rows.
 enum ButtonSize { md, sm }
 
@@ -80,7 +80,7 @@ class Button extends StatelessWidget {
     final ios = resolved.isIos;
 
     final compact = size == ButtonSize.sm;
-    final height = compact ? 36.0 : (ios ? 52.0 : 40.0);
+    final height = compact ? 36.0 : (ios ? 52.0 : 44.0);
     final ghost = kind == ButtonKind.ghost;
     final horizontal = compact
         ? AppSpaceTokens.s12

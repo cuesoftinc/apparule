@@ -1,12 +1,10 @@
 import 'package:apparule/src/app/boot_screen.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/badge.dart';
-import 'package:apparule/src/core/ui/brand_wordmark.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/brand_mark.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/header.dart';
-import 'package:apparule/src/core/ui/media_frame.dart';
+import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
-import 'package:apparule/src/core/ui/runway_tile.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
@@ -265,40 +263,47 @@ void main() {
       }
     });
 
-    testWidgets('page 1 shows the Runway Tile cue: chip, play, 0:12', (
-      tester,
-    ) async {
-      await pump(tester);
-      expect(find.byType(AppRunwayTile), findsOneWidget);
-      expect(find.byType(AppMediaFrame), findsNothing);
-      expect(find.text('Runway Walk'), findsOneWidget);
-      expect(find.text('0:12'), findsOneWidget);
-    });
-
-    testWidgets('pages 2 to 4 are Media Frames with their badge kind, page 5 '
+    testWidgets('pages 1 to 4 draw a Media Pill with their glyph, page 5 '
         'has none', (tester) async {
       await pump(tester);
-      const kinds = <AppBadgeKind?>[
-        AppBadgeKind.fitsYou,
-        AppBadgeKind.preview3d,
-        AppBadgeKind.neutral,
+      const glyphs = <IconData?>[
+        AppIcons.play,
+        AppIcons.check,
+        AppIcons.sparkles,
+        AppIcons.ruler,
         null,
       ];
-      for (final kind in kinds) {
-        await next(tester);
-        expect(find.byType(AppMediaFrame), findsOneWidget);
-        if (kind == null) {
-          expect(find.byType(AppBadge), findsNothing);
+      for (var i = 0; i < glyphs.length; i++) {
+        if (glyphs[i] == null) {
+          expect(find.byType(AppMediaPill), findsNothing, reason: 'page $i');
         } else {
-          expect(tester.widget<AppBadge>(find.byType(AppBadge)).kind, kind);
+          final pill = tester.widget<AppMediaPill>(find.byType(AppMediaPill));
+          expect(pill.icon, glyphs[i], reason: 'page $i');
+          expect(pill.label, _pages[i].badge, reason: 'page $i');
         }
+        if (i < glyphs.length - 1) await next(tester);
       }
     });
 
-    testWidgets('the wordmark is top-left on every page', (tester) async {
+    testWidgets('the Media Pill sits 16 px from the picture corner', (
+      tester,
+    ) async {
+      await pump(tester);
+      final pill = tester.getRect(find.byType(AppMediaPill));
+      final pageView = tester.getRect(find.byType(PageView));
+      expect(pill.left, 16);
+      expect(pill.height, 30);
+      final picture = tester.getRect(find.byType(Image));
+      expect(picture.left, 0);
+      expect(picture.width, _iosPhone.width);
+      expect(pill.bottom, picture.bottom - 16);
+      expect(picture.top, pageView.top);
+    });
+
+    testWidgets('the mark is top-left on every page', (tester) async {
       await pump(tester);
       for (var i = 0; i < _pages.length; i++) {
-        final box = tester.getRect(find.byType(BrandWordmark));
+        final box = tester.getRect(find.byType(BrandMark));
         expect(box.left, 20, reason: 'page $i');
         expect(box.height, 32, reason: 'page $i');
         if (i < _pages.length - 1) await next(tester);
@@ -383,7 +388,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(
         find.descendant(
-          of: find.byType(Button),
+          of: find.widgetWithText(Button, 'Next'),
           matching: fillOf(colors.overlayPressed),
         ),
         findsOneWidget,
@@ -425,7 +430,7 @@ void main() {
           expect(_labelColor(tester, 'Skip'), colors.accentPressed);
           expect(
             _labelColor(tester, 'The Fashion Social App'),
-            colors.accentPressed,
+            colors.textSecondary,
           );
           expect(
             _labelColor(tester, 'Where Nigerian Fashion Walks'),
@@ -437,34 +442,53 @@ void main() {
       }
     }
 
-    testWidgets('iOS: 52 px md-radius button, 428 px picture block', (
-      tester,
-    ) async {
-      await pump(tester);
-      final size = tester.getSize(find.byType(Button));
-      expect(size.height, 52);
-      expect(size.width, _iosPhone.width - 40);
-      expect(_buttonDecoration(tester).borderRadius, BorderRadius.circular(12));
-      expect(tester.getRect(find.byType(PageView)).top, 44);
-      expect(tester.getTopLeft(find.text(_pages[0].eyebrow)).dy, 44 + 428 + 20);
-      final skip = tester.getRect(find.byType(AppHeaderAction));
-      expect(skip.height, 36);
-      expect(skip.right, _iosPhone.width - 20);
-    });
+    testWidgets(
+      'iOS: 52 px md-radius button, full-width picture, 224 px copy',
+      (
+        tester,
+      ) async {
+        await pump(tester);
+        final next = find.widgetWithText(Button, 'Next');
+        final size = tester.getSize(next);
+        expect(size.height, 52);
+        expect(size.width, _iosPhone.width - 32);
+        expect(
+          _buttonDecoration(tester).borderRadius,
+          BorderRadius.circular(12),
+        );
+        // 34 px under the button, 8 above, 16 of dots with 8 above them.
+        expect(tester.getRect(next).bottom, _iosPhone.height - 34);
+        final pageView = tester.getRect(find.byType(PageView));
+        expect(pageView.top, 44);
+        expect(
+          pageView.bottom,
+          tester.getRect(find.byType(AppPageDots)).top - 8,
+        );
+        final copyTop = tester.getTopLeft(find.text(_pages[0].eyebrow)).dy;
+        expect(pageView.bottom - copyTop, 224 - 20);
+        final skip = tester.getRect(find.widgetWithText(Button, 'Skip'));
+        expect(skip.height, 44);
+        expect(skip.right, _iosPhone.width - 12);
+      },
+    );
 
-    testWidgets('Android: 40 px pill button, 466 px picture block', (
+    testWidgets('Android: 44 px pill button, full-width picture, 224 px copy', (
       tester,
     ) async {
       await pump(tester, size: _androidPhone, platform: AppPlatform.android);
-      expect(tester.getSize(find.byType(Button)).height, 40);
+      final next = find.widgetWithText(Button, 'Next');
+      expect(tester.getSize(next).height, 44);
       expect(
         _buttonDecoration(tester).borderRadius,
         BorderRadius.circular(100),
       );
-      expect(tester.getTopLeft(find.text(_pages[0].eyebrow)).dy, 44 + 466 + 32);
-      final skip = tester.getRect(find.byType(AppHeaderAction));
-      expect(skip.top, 8);
-      expect(skip.height, 36);
+      expect(tester.getRect(next).bottom, _androidPhone.height - 34);
+      final pageView = tester.getRect(find.byType(PageView));
+      final copyTop = tester.getTopLeft(find.text(_pages[0].eyebrow)).dy;
+      expect(pageView.bottom - copyTop, 224 - 20);
+      final skip = tester.getRect(find.widgetWithText(Button, 'Skip'));
+      expect(skip.height, 44);
+      expect(skip.right, _androidPhone.width - 12);
     });
 
     testWidgets('fits a small phone without overflow, copy reachable', (
@@ -561,7 +585,7 @@ BoxDecoration _buttonDecoration(WidgetTester tester) {
   final container = tester.widget<Container>(
     find
         .descendant(
-          of: find.byType(Button),
+          of: find.widgetWithText(Button, 'Next'),
           matching: find.byWidgetPredicate(
             (w) => w is Container && w.decoration is BoxDecoration,
           ),

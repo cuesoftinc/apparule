@@ -20,4 +20,6 @@ abstract final class AppIcons {
   static const IconData user = LucideIcons.user;
   static const IconData mail = LucideIcons.mail;
   static const IconData play = LucideIcons.play;
+  static const IconData sparkles = LucideIcons.sparkles;
+  static const IconData ruler = LucideIcons.ruler;
 }
