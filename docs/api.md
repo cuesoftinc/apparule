@@ -138,6 +138,7 @@ New error codes of the social set (each is added to the catalog in the flow doc 
 | 422 | `budget_too_low` (`details.min_budget_minor`) · `currency_unsupported` · `audience_invalid` | campaign validation | flows/ads.md §7 |
 | 409 | `campaign_not_editable` · `campaign_not_approved` | an edit or a payment in the wrong status | flows/ads.md §7 |
 | 409 | `live_not_ended` · `recording_unavailable` · `event_not_draft` · `slug_taken` | a summary or replay before the end, a deleted recording, deleting a published event, a duplicate fashion-week slug | §2.9 |
+| 409 | `event_cancelled` · `event_ended` | a change or RSVP on a cancelled event, an RSVP after the end | §2.9 |
 | 409 | `age_band_locked` | `13_17` raised to `18_plus` by the account | §2.1 |
 | 422 | `parent_consent_required` | `13_17` without `parent_consent` | §2.1 |
 
@@ -186,7 +187,9 @@ Likes, saves, comments, shares, requests ("Request this look") and reports are t
 | `POST /conversations/{id}/attachments/tickets` | `{count: 1}` → a ticket for one image through the `attachment` gate kind; the message then carries `media_id` |
 | `GET /blocks?cursor` | the caller's blocked accounts (new; `POST/DELETE /blocks/{account}` exist); owned by the safety and feed glue domain |
 
-### 2.9 Live and events **[Contracted 2026-12-05]**
+### 2.9 Live and events **[Built 2026-12-05]**
+
+Settled where the contract was silent: [social-contract.md](social-contract.md) §6. New codes: `409 event_cancelled`, `409 event_ended`.
 
 | Method & path | Purpose |
 | --- | --- |

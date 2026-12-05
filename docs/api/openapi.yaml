@@ -754,7 +754,7 @@ paths:
   /api/v1/live/{id}/comments:
     get:
       tags: ["live"]
-      summary: "Comments after a cursor, oldest first"
+      summary: "Comments after a comment id, oldest first; next_cursor is the id to pass as after on the next poll"
       x-domain: "live-events"
       parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "after", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Limit"}]
       responses:
@@ -850,6 +850,7 @@ paths:
       requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventWrite"}}}}
       responses:
         "200": {"description": "Event", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Event"}}}}
+        "409": {"description": "event_cancelled", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "422": {"description": "event_in_past | validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
     delete:
@@ -880,6 +881,7 @@ paths:
       requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Rsvp"}}}}
       responses:
         "200": {"description": "Event", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Event"}}}}
+        "409": {"description": "event_cancelled | event_ended", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
     delete:
       tags: ["events"]
