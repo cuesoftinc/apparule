@@ -321,7 +321,7 @@ The `assets/seed/dev/` bundle, in full:
 | `assets/seed/dev/capture_samples.json` | The fake camera's QC scenario catalog — one scenario per fail code plus the happy path and a multi-fault exemplar, carrying the simulated pipeline metrics the real threshold evaluation runs against                           | capture-qc.md fail-code table               |
 | `assets/seed/dev/sample_frontal.png`   | The bundled front-pose frame every fake-camera scenario previews/captures                                                                                                                                                       | C6 capture (M-10 front pose)                |
 | `assets/seed/dev/sample_side.png`      | The bundled side-pose frame (right profile)                                                                                                                                                                                     | C6 capture (M-10 side pose)                 |
-| `assets/seed/dev/demo/`                | The CC-licensed outfit photography pool (12 images + `ATTRIBUTIONS.md`), byte-identical to the web mock's `web/public/demo` — seed posts carry the web's `/demo/…` URL form verbatim, resolved to bundle assets by `seed_media` | web §6 media pool / design.md §8.3 sourcing |
+| `assets/seed/dev/social/`              | The C47 photographs of the seed people (`avatars/<username>.jpg`) and their looks (`looks/<post key>.jpg`), the same images as the local stack's seed — `/social/…` URLs resolved to bundle assets by `seed_media`; `demo/` keeps the body and try-on fixtures | C47, `make seed-local` |
 
 The web seed's moderation queue has no mobile counterpart: filing a
 report (`PostRepository.reportPost`, held in-memory by the fake) is the
