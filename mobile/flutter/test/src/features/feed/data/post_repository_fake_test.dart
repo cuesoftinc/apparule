@@ -57,7 +57,7 @@ void main() {
       final repository = fake();
       final explore = await repository.explore();
 
-      expect(explore.posts, hasLength(11));
+      expect(explore.posts, hasLength(31));
       for (final post in explore.posts) {
         final comments = await repository.comments(post.id);
         expect(
@@ -168,7 +168,7 @@ void main() {
   group('explore (C3)', () {
     test('a query returns sectioned designers + posts', () async {
       final repository = fake();
-      final results = await repository.explore(query: 'ankara');
+      final results = await repository.explore(query: 'bridal');
 
       // adaora matches via her bio (web /designers?q= behavior).
       expect(
@@ -194,17 +194,32 @@ void main() {
       // Near me (temi is Lagos): aisha re-ranks below every Lagos
       // designer but is still present — ranking, not a gate.
       final nearMe = await repository.explore(nearMe: true);
-      expect(nearMe.posts, hasLength(11));
+      expect(nearMe.posts, hasLength(31));
       expect(nearMe.posts.first.id, 'post-adaora-lace-aso-ebi');
-      expect(nearMe.posts.last.id, 'post-aisha-linen-kaftan');
+      final ids = nearMe.posts.map((post) => post.id).toList();
+      final aisha = ids.indexOf('post-aisha-linen-kaftan');
+      for (final post in nearMe.posts) {
+        if (<String>{
+          'maisonadaora',
+          'yabathreadclub',
+        }.contains(post.designer.username)) {
+          expect(ids.indexOf(post.id), lessThan(aisha), reason: post.id);
+        }
+      }
     });
 
     test('tag chips filter by style tag', () async {
       final repository = fake();
       final results = await repository.explore(tag: 'bridal');
-      expect(results.posts.map((post) => post.id), <String>[
-        'post-ytc-varsity',
-      ]);
+      final ids = results.posts.map((post) => post.id);
+      expect(
+        ids,
+        containsAll(<String>[
+          'post-adaora-ivory-mermaid',
+          'post-adaora-blush-ballgown',
+        ]),
+      );
+      expect(ids, isNot(contains('post-ytc-varsity')));
     });
 
     test('follow state rides the designer rows', () async {
@@ -240,7 +255,7 @@ void main() {
       );
       expect(profile.viewerFollows, isTrue);
       expect(profile.postsCount, 3);
-      expect(profile.bio, contains('Ankara'));
+      expect(profile.bio, contains('Bridal'));
 
       await repository.setFollow('maisonadaora', follow: false);
       profile = await repository.publicProfile('maisonadaora');

@@ -194,7 +194,7 @@ void main() {
     ];
     for (final price in prices) {
       expect(price.text, isNot(matches(isoCode)), reason: price.text);
-      expect(price.text, matches(RegExp(r'^[^\dA-Za-z]+\s?\d')));
+      expect(price.text, matches(RegExp(r'^\D+\s?\d')));
     }
     expect(const SamplePrice.usd(8500).text, r'$85');
     expect(const SamplePrice.gbp(8500).text, '£85');

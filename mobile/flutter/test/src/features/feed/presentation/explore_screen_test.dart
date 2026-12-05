@@ -41,7 +41,11 @@ void main() {
     await bootToExplore(tester);
 
     expect(
-      find.bySemanticsLabel('Model in an ankara maxi skirt on the runway'),
+      find.bySemanticsLabel(
+        'Natural-coloured linen kaftan with hand-stitched trim at the neck and '
+        'cuffs, over loose trousers, a bright Abuja studio with plants and a '
+        'plain white wall',
+      ),
       findsOneWidget,
     );
     expect(find.text('Near Me'), findsOneWidget);
@@ -52,7 +56,11 @@ void main() {
     await bootToExplore(tester);
 
     await tester.tap(
-      find.bySemanticsLabel('Model in an ankara maxi skirt on the runway'),
+      find.bySemanticsLabel(
+        'Natural-coloured linen kaftan with hand-stitched trim at the neck and '
+        'cuffs, over loose trousers, a bright Abuja studio with plants and a '
+        'plain white wall',
+      ),
     );
     await tester.pumpAndSettle();
 
