@@ -97,11 +97,8 @@ void main() {
           ]) {
             expect(find.text(text), findsOneWidget, reason: text);
           }
-          // The iOS header carries the inline title; Android has none.
-          expect(
-            find.text('Your Body'),
-            platform == TargetPlatform.iOS ? findsOneWidget : findsNothing,
-          );
+          // One bar title on both platforms: the heading; no small title.
+          expect(find.text('Your Body'), findsNothing);
           final tag = tester.widget<AppBadge>(
             find.widgetWithText(AppBadge, '3D Preview'),
           );
