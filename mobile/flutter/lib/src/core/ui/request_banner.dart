@@ -62,21 +62,29 @@ class RequestBanner extends StatelessWidget {
               spacing: AppSpaceTokens.s12,
               children: <Widget>[
                 Avatar(name: title, image: image),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      title,
-                      style: type.bodyStrong.copyWith(
-                        color: colors.textPrimary,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.bodyStrong.copyWith(
+                          color: colors.textPrimary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpaceTokens.s2),
-                    Text(
-                      subtitle,
-                      style: type.caption.copyWith(color: colors.textSecondary),
-                    ),
-                  ],
+                      const SizedBox(height: AppSpaceTokens.s2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
