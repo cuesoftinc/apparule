@@ -157,6 +157,7 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                   children: <Widget>[
                     if (!searching)
                       MenuItem(
+                        dense: true,
                         icon: AppIcons.users,
                         label: l10n.newMessageGroup,
                         onPressed: () => setState(() {

@@ -45,7 +45,7 @@ void main() {
     expect(find.text('Post'), findsOneWidget);
     expect(find.text(designer), findsOneWidget);
     expect(find.textContaining('Made to Measure'), findsOneWidget);
-    expect(find.text('₦55,000'), findsOneWidget);
+    expect(find.text('₦520,000'), findsOneWidget);
     expect(find.text('View all 4 comments'), findsOneWidget);
     expect(find.text('Add a comment…'), findsOneWidget);
   });

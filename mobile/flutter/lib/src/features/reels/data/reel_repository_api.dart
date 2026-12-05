@@ -1,0 +1,92 @@
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
+import 'package:apparule/src/features/reels/data/reel_json.dart';
+import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/reels/domain/reel.dart';
+import 'package:dio/dio.dart';
+
+/// The real Reels calls over `/api/v1` (api.md §2.7): For You and Following,
+/// one Reel, like, save, repost, a profile's Reels, and publishing a Reel
+/// through the media upload flow.
+class ReelRepositoryApi implements ReelRepository {
+  ReelRepositoryApi({required Dio dio, MediaUploader? uploader})
+    : _dio = dio,
+      _uploader = uploader ?? MediaUploader(dio);
+
+  final Dio _dio;
+  final MediaUploader _uploader;
+
+  @override
+  Future<List<Reel>> reels({bool following = false}) => mapApiErrors(
+    () async => <Reel>[
+      for (final json in await fetchAll(
+        _dio,
+        following ? '/api/v1/reels/following' : '/api/v1/reels',
+      ))
+        reelFromJson(json),
+    ],
+  );
+
+  @override
+  Future<Reel> reel(String id) => mapApiErrors(() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/v1/posts/$id');
+    return reelFromJson(response.data!);
+  });
+
+  @override
+  Future<Reel> toggleLike(String id) => _toggle(id, 'like', (r) => r.liked);
+
+  @override
+  Future<Reel> toggleSave(String id) => _toggle(id, 'save', (r) => r.saved);
+
+  @override
+  Future<Reel> toggleRepost(String id) =>
+      _toggle(id, 'repost', (r) => r.reposted);
+
+  Future<Reel> _toggle(String id, String kind, bool Function(Reel) isOn) async {
+    final current = await reel(id);
+    final path = '/api/v1/posts/$id/$kind';
+    await mapApiErrors(
+      () => isOn(current) ? _dio.delete<void>(path) : _dio.post<void>(path),
+    );
+    return reel(id);
+  }
+
+  @override
+  Future<Reel> post({
+    required String posterAsset,
+    required Duration duration,
+    String? caption,
+    String? lookPostId,
+  }) async {
+    final mediaId = await _uploader.upload(
+      UploadSource(posterAsset),
+      kind: 'reel',
+    );
+    final response = await mapApiErrors(
+      () => _dio.post<Map<String, dynamic>>(
+        '/api/v1/posts',
+        data: <String, Object?>{
+          'kind': 'reel',
+          'caption': ?caption,
+          'media': <Map<String, Object?>>[
+            <String, Object?>{'media_id': mediaId, 'alt_text': caption ?? ''},
+          ],
+        },
+      ),
+    );
+    return reelFromJson(response.data!);
+  }
+
+  @override
+  Future<List<Reel>> viewsFor(String username) => mapApiErrors(
+    () async => <Reel>[
+      for (final json in await fetchAll(
+        _dio,
+        '/api/v1/profiles/$username/reels',
+      ))
+        reelFromJson(json),
+    ],
+  );
+}

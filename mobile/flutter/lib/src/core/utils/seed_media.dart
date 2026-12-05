@@ -25,4 +25,4 @@ ImageProvider<Object> seedMediaImage(String url) {
 
 /// Nullable convenience for avatar slots (`null` stays initials).
 ImageProvider<Object>? seedMediaImageOrNull(String? url) =>
-    url == null ? null : seedMediaImage(url);
+    url == null || url.isEmpty ? null : seedMediaImage(url);
