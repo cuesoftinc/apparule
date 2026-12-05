@@ -1619,5 +1619,98 @@
   "emailRequestSending": "Sending…",
   "@emailRequestSending": {
     "description": "Send Code button while the request is in flight (Figma Email Code Request Loading)."
+  },
+  "reelsTabReels": "Reels",
+  "@reelsTabReels": {
+    "description": "Reels tab: the Reels tab in the header."
+  },
+  "reelsTabFollowing": "Following",
+  "@reelsTabFollowing": {
+    "description": "Reels tab: Reels from followed designers."
+  },
+  "reelsFilterLabel": "Filter Reels",
+  "@reelsFilterLabel": {
+    "description": "Reels header filter button label."
+  },
+  "reelsEmptyTitle": "Follow designers to see their Reels",
+  "@reelsEmptyTitle": {
+    "description": "Reels empty state title."
+  },
+  "reelsEmptyBody": "Reels from the designers you follow show up here.",
+  "@reelsEmptyBody": {
+    "description": "Reels empty state body."
+  },
+  "reelsErrorTitle": "Couldn’t load Reels",
+  "@reelsErrorTitle": {
+    "description": "Reels error state title."
+  },
+  "reelsErrorBody": "Check your connection and try again.",
+  "@reelsErrorBody": {
+    "description": "Reels error state body."
+  },
+  "reelsSoundOff": "Sound off",
+  "@reelsSoundOff": {
+    "description": "Reels sound toggle while muted."
+  },
+  "reelsSoundOn": "Sound on",
+  "@reelsSoundOn": {
+    "description": "Reels sound toggle while playing sound."
+  },
+  "reelsLike": "Like",
+  "@reelsLike": {
+    "description": "Reels like button."
+  },
+  "reelsUnlike": "Unlike",
+  "@reelsUnlike": {
+    "description": "Reels like button while liked."
+  },
+  "reelsComment": "Comment",
+  "@reelsComment": {
+    "description": "Reels comment button."
+  },
+  "reelsRepost": "Repost",
+  "@reelsRepost": {
+    "description": "Reels repost button."
+  },
+  "reelsRemoveRepost": "Remove repost",
+  "@reelsRemoveRepost": {
+    "description": "Reels repost button while reposted."
+  },
+  "reelsShare": "Share",
+  "@reelsShare": {
+    "description": "Reels share button."
+  },
+  "reelsSave": "Save",
+  "@reelsSave": {
+    "description": "Reels save button."
+  },
+  "reelsUnsave": "Remove from saved",
+  "@reelsUnsave": {
+    "description": "Reels save button while saved."
+  },
+  "reelsMoreOptions": "More options",
+  "@reelsMoreOptions": {
+    "description": "Reels menu button."
+  },
+  "reelsFollow": "Follow",
+  "@reelsFollow": {
+    "description": "Reels follow button next to the designer."
+  },
+  "reelsFollowing": "Following",
+  "@reelsFollowing": {
+    "description": "Reels follow button while followed."
+  },
+  "reelsPlaybackPosition": "Playback position",
+  "@reelsPlaybackPosition": {
+    "description": "Reels progress track label."
+  },
+  "reelsOriginalAudio": "Original audio · {name}",
+  "@reelsOriginalAudio": {
+    "description": "Reels audio line.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

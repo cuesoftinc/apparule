@@ -1,3 +1,5 @@
+import 'dart:async' show Completer;
+
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
@@ -6,6 +8,7 @@ import 'package:apparule/src/features/reels/domain/reel.dart';
 class ReelRepositoryFake implements ReelRepository {
   ReelRepositoryFake({
     this.viewer = 'kiki.adeyemi',
+    this.states = false,
     this.followed = const <String>{
       'atelier.zainab',
       'kola.studio',
@@ -30,25 +33,50 @@ class ReelRepositoryFake implements ReelRepository {
           reposts: r.reposts,
           shares: r.shares,
           views: r.views,
+          saves: r.saves,
           createdAt: r.createdAt,
           lookPostId: r.lookPostId,
+          lookLabel: _lookLabel(r.lookPostId),
           audioLabel: 'Original audio · ${person.displayName}',
         ),
       );
     }
   }
 
+  /// "Ankara Suit · £85" for the look behind [postId].
+  static String? _lookLabel(String? postId) {
+    if (postId == null) return null;
+    final post = samplePosts.where((p) => p.id == postId).firstOrNull;
+    final name = post?.lookName;
+    return name == null ? null : '$name · ${post!.price.text}';
+  }
+
   final String viewer;
   final Set<String> followed;
+
+  /// Phone pictures of the Loading, Error and Empty states: Reels never
+  /// answers, Following fails once and then answers empty.
+  final bool states;
+  bool _failed = false;
   final List<Reel> _reels = <Reel>[];
 
   List<Reel> get _sorted =>
       List<Reel>.of(_reels)..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
   @override
-  Future<List<Reel>> reels({bool following = false}) async => following
-      ? _sorted.where((r) => followed.contains(r.designer)).toList()
-      : _sorted;
+  Future<List<Reel>> reels({bool following = false}) async {
+    if (states) {
+      if (!following) return Completer<List<Reel>>().future;
+      if (!_failed) {
+        _failed = true;
+        throw StateError('Reels unavailable');
+      }
+      return const <Reel>[];
+    }
+    return following
+        ? _sorted.where((r) => followed.contains(r.designer)).toList()
+        : _sorted;
+  }
 
   @override
   Future<Reel> reel(String id) async => _reels.firstWhere((r) => r.id == id);
@@ -71,6 +99,12 @@ class ReelRepositoryFake implements ReelRepository {
       reposted: !r.reposted,
       reposts: r.reposts + (r.reposted ? -1 : 1),
     ),
+  );
+
+  @override
+  Future<Reel> toggleSave(String id) async => _replace(
+    id,
+    (r) => r.copyWith(saved: !r.saved, saves: r.saves + (r.saved ? -1 : 1)),
   );
 
   @override

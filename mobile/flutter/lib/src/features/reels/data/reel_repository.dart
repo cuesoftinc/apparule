@@ -13,6 +13,8 @@ abstract class ReelRepository {
 
   Future<Reel> toggleRepost(String id);
 
+  Future<Reel> toggleSave(String id);
+
   /// Posts a Reel by the viewer (designer accounts only).
   Future<Reel> post({
     required String posterAsset,

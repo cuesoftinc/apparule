@@ -57,6 +57,7 @@ class SampleReel {
     required this.postedAgo,
     this.lookPostId,
     this.views = 0,
+    this.saves = 0,
   });
 
   final String id;
@@ -69,6 +70,7 @@ class SampleReel {
   final int reposts;
   final int shares;
   final int views;
+  final int saves;
   final Duration postedAgo;
 
   /// The post whose look this Reel shows, for the look tag and price.
@@ -247,13 +249,16 @@ const List<SampleReel> sampleReels = <SampleReel>[
   SampleReel(
     id: 'reel-zainab-ankara-street',
     designer: 'atelier.zainab',
-    caption: 'Walking the Ankara look from fitting to street',
+    caption:
+        'Walking the Ankara look from sketch to street, every seam cut and '
+        'fitted to measure in our Lagos studio',
     poster: 'agbada-suit',
     durationMs: 24000,
     likes: 18400,
     commentCount: 342,
     reposts: 1200,
     shares: 906,
+    saves: 4700,
     views: 210000,
     postedAgo: Duration(hours: 9),
     lookPostId: 'post-kola-ankara-suit',
@@ -268,6 +273,7 @@ const List<SampleReel> sampleReels = <SampleReel>[
     commentCount: 120,
     reposts: 410,
     shares: 300,
+    saves: 2100,
     views: 98000,
     postedAgo: Duration(hours: 30),
     lookPostId: 'post-ade-aso-oke',
@@ -282,6 +288,7 @@ const List<SampleReel> sampleReels = <SampleReel>[
     commentCount: 64,
     reposts: 150,
     shares: 120,
+    saves: 860,
     views: 54000,
     postedAgo: Duration(days: 2),
   ),
@@ -295,6 +302,7 @@ const List<SampleReel> sampleReels = <SampleReel>[
     commentCount: 40,
     reposts: 66,
     shares: 51,
+    saves: 1300,
     views: 30000,
     postedAgo: Duration(days: 3),
     lookPostId: 'post-amara-maxi',
@@ -309,6 +317,7 @@ const List<SampleReel> sampleReels = <SampleReel>[
     commentCount: 44,
     reposts: 80,
     shares: 60,
+    saves: 540,
     views: 36000,
     postedAgo: Duration(days: 4),
   ),
@@ -322,6 +331,7 @@ const List<SampleReel> sampleReels = <SampleReel>[
     commentCount: 22,
     reposts: 35,
     shares: 28,
+    saves: 720,
     views: 19000,
     postedAgo: Duration(days: 5),
     lookPostId: 'post-aso-kente',
@@ -336,6 +346,7 @@ const List<SampleReel> sampleReels = <SampleReel>[
     commentCount: 10,
     reposts: 14,
     shares: 12,
+    saves: 380,
     views: 9000,
     postedAgo: Duration(days: 6),
     lookPostId: 'post-tunde-senator',
@@ -350,6 +361,7 @@ const List<SampleReel> sampleReels = <SampleReel>[
     commentCount: 8,
     reposts: 9,
     shares: 8,
+    saves: 910,
     views: 7000,
     postedAgo: Duration(days: 7),
     lookPostId: 'post-eniola-abaya',
