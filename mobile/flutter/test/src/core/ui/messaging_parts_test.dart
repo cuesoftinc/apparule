@@ -175,8 +175,13 @@ void main() {
               ),
             ),
           );
-          expect(tester.getSize(find.byType(SharedLookCard)).width, 180);
-          expect(tester.getSize(find.byType(SharedLookCard)).height, 320);
+          final card = tester.getSize(
+            find.descendant(
+              of: find.byType(SharedLookCard),
+              matching: find.byType(ClipRRect),
+            ),
+          );
+          expect(card, const Size(180, 320));
           expect(find.text('Sartoria Marchetti'), findsOneWidget);
           expect(find.text('Fits You'), findsOneWidget);
           await tester.tap(find.text('Ankara Suit'));
