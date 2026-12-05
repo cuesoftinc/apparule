@@ -1,7 +1,12 @@
+import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:apparule/src/app/boot_screen.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
+import 'package:apparule/src/core/ui/splash_mark.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
 import 'package:apparule/src/routing/router.dart';
@@ -22,34 +27,87 @@ import 'package:material_ui/material_ui.dart';
 /// persisted first-run onboarding flag (C36) is read behind the same gate,
 /// so the first Flutter frame stays the splash until the router knows
 /// whether to open onboarding, sign-in or home.
-class ApparuleApp extends ConsumerWidget {
+///
+/// Splash hand-over (Figma Splash · Motion 450:1887): the splash holds for the
+/// whole 720 ms animation even when the restore is faster, then the router
+/// cross-fades in over it in 200 ms; under Reduce Motion it is a cut.
+class ApparuleApp extends ConsumerStatefulWidget {
   const ApparuleApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ApparuleApp> createState() => _ApparuleAppState();
+}
+
+/// The router's fade-in over the splash.
+const Duration kSplashHandOver = Duration(milliseconds: 200);
+
+class _ApparuleAppState extends ConsumerState<ApparuleApp> {
+  static const ValueKey<String> _bootKey = ValueKey<String>('boot');
+  static const ValueKey<String> _routerKey = ValueKey<String>('router');
+
+  late final bool _reduceMotion =
+      PlatformDispatcher.instance.accessibilityFeatures.disableAnimations;
+  Timer? _hold;
+  bool _splashSettled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_reduceMotion) {
+      _splashSettled = true;
+    } else {
+      _hold = Timer(kSplashSettled, () {
+        if (mounted) setState(() => _splashSettled = true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _hold?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final session = ref.watch(authSessionProvider);
     final onboardingSeen = ref.watch(onboardingSeenProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
-    if (session.isLoading || onboardingSeen.isLoading) {
-      return MaterialApp(
+    final restoring = session.isLoading || onboardingSeen.isLoading;
+    final Widget app;
+    if (restoring || !_splashSettled) {
+      app = MaterialApp(
+        key: _bootKey,
         onGenerateTitle: (context) => context.l10n.appTitle,
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         themeMode: themeMode,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const BootScreen(),
+        home: BootScreen(restoring: restoring),
+      );
+    } else {
+      final router = ref.watch(routerProvider);
+      app = MaterialApp.router(
+        key: _routerKey,
+        onGenerateTitle: (context) => context.l10n.appTitle,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: themeMode,
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: router,
       );
     }
-    final router = ref.watch(routerProvider);
-    return MaterialApp.router(
-      onGenerateTitle: (context) => context.l10n.appTitle,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: themeMode,
-      localizationsDelegates: appLocalizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      routerConfig: router,
+    return AnimatedSwitcher(
+      duration: _reduceMotion ? Duration.zero : kSplashHandOver,
+      switchInCurve: AppMotion.standard.standardEasing,
+      // Only the router fades in; the splash stays opaque underneath, so the
+      // ground never dips and the feed never shows through the mark.
+      transitionBuilder: (child, animation) => child.key == _bootKey
+          ? child
+          : FadeTransition(opacity: animation, child: child),
+      child: app,
     );
   }
 }

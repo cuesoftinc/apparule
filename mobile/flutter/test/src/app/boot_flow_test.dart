@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/app/boot_screen.dart';
+import 'package:apparule/src/core/ui/splash_mark.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -13,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/boot_app.dart';
 import '../../helpers/in_memory_persistence.dart';
+import '../../helpers/reduced_motion.dart';
 
 /// The cold-start contract: splash →
 /// session-restore gate → C1 when no session / straight into the tab
@@ -113,6 +116,52 @@ void main() {
 
       // "Relaunch": still signed out.
       await pumpBootedApp(tester, persistenceService: persistence);
+      expect(find.byType(SignInScreen), findsOneWidget);
+    });
+  });
+
+  group('splash hand-over', () {
+    testWidgets('holds the splash for the whole animation after a fast '
+        'restore, then fades the router in over it in 200 ms', (tester) async {
+      await pumpBootedApp(tester, settle: false);
+
+      await tester.pump(kSplashSettled - const Duration(milliseconds: 100));
+      expect(find.byType(BootScreen), findsOneWidget);
+      expect(find.byType(SignInScreen), findsNothing);
+      expect(
+        find.byType(CircularProgressIndicator),
+        findsNothing,
+        reason: 'the restore landed, so no spinner past 300 ms',
+      );
+
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(kSplashHandOver ~/ 2);
+      expect(find.byType(BootScreen), findsOneWidget);
+      expect(find.byType(SignInScreen), findsOneWidget);
+      final fade = tester.widget<FadeTransition>(
+        find
+            .ancestor(
+              of: find.byType(SignInScreen),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
+      );
+      expect(fade.opacity.value, inExclusiveRange(0, 1));
+
+      await tester.pumpAndSettle();
+      expect(find.byType(BootScreen), findsNothing);
+      expect(find.byType(SignInScreen), findsOneWidget);
+    });
+
+    testWidgets('Reduce Motion cuts to the router with no hold', (
+      tester,
+    ) async {
+      disableTestAnimations(tester);
+      await pumpBootedApp(tester, settle: false);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(BootScreen), findsNothing);
       expect(find.byType(SignInScreen), findsOneWidget);
     });
   });

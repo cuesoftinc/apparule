@@ -15,10 +15,7 @@
  *   icon_adaptive_bg.png       1024 solid Violet (adaptive background)
  *   icon_adaptive_fg.png       1024 white mark, ring 38.8 of 108 dp (Figma Android)
  *   icon_adaptive_mono.png     same geometry (Android 13+ themed icons)
- *   splash_tile.png            512 px = 128 dp, mark 112 dp wide, Violet, transparent
- *   splash_tile_dark.png       512 mark, Violet Dark
- *   splash_android12.png       1152 px = 288 dp, mark 112 dp wide, inside the 768 px circle
- *   splash_android12_dark.png  Dark variant
+ *   splash_blank.png           transparent, the native launch image on every platform
  *
  * Run from mobile/flutter/ (assets are committed, not built):
  *   node tool/gen_brand_assets.mjs
@@ -67,7 +64,6 @@ const SAFE_DP = 66; // Android adaptive safe circle diameter
 const ACCENT_DARK = "#A296F4"; // accent (Dark)
 const ON_ACCENT_DARK = "#141824"; // on-accent (Dark)
 const ADAPTIVE_DP = 108; // Android adaptive canvas
-const SPLASH_MARK_DP = 112; // the splash mark's width in the Figma Splash frames
 
 /** The ring and the a, as two path strings, from a source mark SVG. */
 function markPaths(file) {
@@ -157,20 +153,10 @@ async function main() {
     doc(1024, centred(1024, adaptiveScale, light, INK)),
   );
 
-  // Splash: the mark source viewBox (512 units) is drawn 112 dp wide, the
-  // size of the Figma Splash Logo (234:970, 235:2224) and of the in-app
-  // BootScreen mark, so the native launch image and the first Flutter frame
-  // agree. The iOS and pre-12 tile is 128 dp; the Android 12 canvas is 288 dp,
-  // whose 192 dp circle crop (2/3) clips no ink.
-  const unitsFor = (canvasDp) => (canvasDp * 512) / SPLASH_MARK_DP / 2;
-  const splash = (size, dp, p) => {
-    const half = unitsFor(dp);
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${-half} ${-half} ${2 * half} ${2 * half}">${markInner(p, p.fill)}</svg>`;
-  };
-  await shoot("splash_tile", 512, splash(512, 128, light));
-  await shoot("splash_tile_dark", 512, splash(512, 128, dark));
-  await shoot("splash_android12", 1152, splash(1152, 288, light));
-  await shoot("splash_android12_dark", 1152, splash(1152, 288, dark));
+  // Splash: the native launch screens are the bare ground, the first frame of
+  // the in-app SplashMark animation (Figma Splash · Motion 450:1887); every
+  // platform still draws a launch image, so it is a transparent one.
+  await shoot("splash_blank", 96, doc(96, ""));
 
   await browser.close();
 
@@ -266,22 +252,9 @@ async function main() {
       `${name} ring ${ringDp.toFixed(1)} dp, the ${ADAPTIVE_RING_DP} dp of Figma`,
     );
   }
-  for (const name of ["splash_android12", "splash_android12_dark"]) {
-    const { max, count } = inkRadius(await raw(name));
-    check(count > 0, `${name} has ink`);
-    check(
-      max <= 384,
-      `${name} ink radius ${max.toFixed(1)} within the 384 px circle`,
-    );
-  }
-  for (const name of ["splash_tile", "splash_tile_dark"]) {
-    const { max, count } = inkRadius(await raw(name));
-    check(count > 0, `${name} has ink`);
-    const inkDp = (2 * max * 128) / 512;
-    check(
-      inkDp >= SPLASH_MARK_DP - 4 && inkDp <= SPLASH_MARK_DP,
-      `${name} ink ${inkDp.toFixed(1)} dp wide, the ${SPLASH_MARK_DP} dp Figma splash mark`,
-    );
+  {
+    const { count } = inkRadius(await raw("splash_blank"));
+    check(count === 0, "splash_blank has no ink");
   }
   const bg = await raw("icon_adaptive_bg");
   check(

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/brand_mark.dart';
+import 'package:apparule/src/core/ui/splash_mark.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How long the silent restore may run before the boot frame admits a
@@ -19,12 +19,18 @@ const double _kSpinnerSlot = 20;
 
 /// The in-app boot state, the frame between the native splash and the
 /// router while the silent session restore runs (mobile-implementation.md
-/// §9). It is the Splash of the first-run design (C36): the standalone mark
-/// centred on bg/ground, the same Mist or #1B2130 ground and the same mark
-/// size as the native splash (flutter_native_splash.yaml), so the hand-over
-/// shows no flash and a signed-out boot never flashes C1 chrome.
+/// §9). It is the Splash of the first-run design (C36, C44): the standalone
+/// mark centred on bg/ground, animating in over 720 ms (see [SplashMark]) and
+/// then holding until the app is ready. The native launch screen is the bare
+/// Mist or #1B2130 ground (flutter_native_splash.yaml), the first animation
+/// frame, so the hand-over shows no flash and a signed-out boot never flashes
+/// C1 chrome.
 class BootScreen extends StatefulWidget {
-  const BootScreen({super.key});
+  const BootScreen({this.restoring = true, super.key});
+
+  /// False once the session restore has landed and the splash is only
+  /// finishing its animation: the spinner is never admitted then.
+  final bool restoring;
 
   @override
   State<BootScreen> createState() => _BootScreenState();
@@ -38,7 +44,7 @@ class _BootScreenState extends State<BootScreen> {
   void initState() {
     super.initState();
     _spinnerTimer = Timer(kBootSpinnerDelay, () {
-      setState(() => _showSpinner = true);
+      if (mounted) setState(() => _showSpinner = true);
     });
   }
 
@@ -59,17 +65,16 @@ class _BootScreenState extends State<BootScreen> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             // Mirrors the spinner slot below so the mark sits exactly at
-            // the centre, where the native splash draws it.
+            // the centre of the screen.
             const SizedBox(height: AppSpaceTokens.s2 + _kSpinnerSlot),
-            // The Story mark (design.md §2): the splash and the mark are
-            // one picture from the native launch image onwards.
-            const BrandMark(size: kBootMarkSize),
+            // The Story mark (design.md §2), fading in from the bare ground.
+            const SplashMark(size: kBootMarkSize),
             const SizedBox(height: AppSpaceTokens.s2),
             // Reserved slot: the mark must not shift when the spinner
             // arrives.
             SizedBox.square(
               dimension: _kSpinnerSlot,
-              child: _showSpinner
+              child: _showSpinner && widget.restoring
                   ? CircularProgressIndicator(
                       strokeWidth: 2,
                       color: colors.textSecondary,
