@@ -109,7 +109,7 @@ void main() {
     // Step 3 — review.
     expect(find.text('Review Your Request'), findsOneWidget);
     expect(
-      find.text('Ankara maxi skirt with structured waistband — maisonadaora'),
+      find.text('Ivory crepe mermaid with a hand-beaded illusion back, finished for a Victoria Island ceremony last Saturday. Two fittings, one very happy bride. Books open from February, made to your measurements only. — maisonadaora'),
       findsOneWidget,
     );
     expect(find.textContaining('scan · 17 measurements'), findsOneWidget);

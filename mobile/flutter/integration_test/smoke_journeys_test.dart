@@ -149,7 +149,7 @@ void main() {
       // Step 3 — review retells the request, then submit.
       await $('Review Your Request').waitUntilVisible();
       await $(
-        'Ankara maxi skirt with structured waistband — maisonadaora',
+        'Ivory crepe mermaid with a hand-beaded illusion back, finished for a Victoria Island ceremony last Saturday. Two fittings, one very happy bride. Books open from February, made to your measurements only. — maisonadaora',
       ).waitUntilVisible();
       await $('Submit Request').tap();
 
