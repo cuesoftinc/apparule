@@ -223,6 +223,74 @@ def test_a_cropped_or_distant_person_is_still_a_figure_so_partial_body_and_too_f
     assert person_qc.is_figure(d, QC)
 
 
+def _turned(d: Detection, degrees: float, scale: float = 0.6) -> Detection:
+    """The same figure and silhouette turned by `degrees` about the frame centre and scaled by `scale` (so it stays in the frame)."""
+    m = cv2.getRotationMatrix2D((W / 2, H / 2), degrees, scale)
+    mask = cv2.warpAffine(d.mask.astype(np.uint8), m, (W, H), flags=cv2.INTER_NEAREST).astype(bool)
+    for lm in d.landmarks:
+        lm.x, lm.y = ((m @ np.array([lm.x * W, lm.y * H, 1.0])) / (W, H)).tolist()
+    return Detection(W, H, 1, d.landmarks, mask)
+
+
+@pytest.mark.parametrize("pose", ["front", "side"])
+@pytest.mark.parametrize("degrees", [30, 80, 90, -90, 120, 180])
+def test_a_person_turned_or_tilted_in_the_frame_is_a_figure_and_is_told_camera_tilt(pose, degrees):
+    """A camera turned a quarter or tilted far is a person in a tilted photo, so the copy says so, never that nobody is in it."""
+    d = _turned(person(pose), degrees)
+    assert person_qc.is_figure(d, QC) and person_qc.only_a_figure(d, QC) is d
+    assert pose_qc.check(d, pose, QC) == "camera_tilt"
+
+
+@pytest.mark.parametrize("degrees", [0, 90, 180])
+def test_a_tiny_figure_is_nobody_found_in_any_rotation(degrees):
+    d = _turned(person("front"), degrees, scale=0.2)  # nose to ankle 16% of the frame height
+    assert not person_qc.is_figure(d, QC)
+    assert pose_qc.check(person_qc.only_a_figure(d, QC), "front", QC) == "no_body"
+
+
+def test_a_tilted_figure_must_be_as_long_as_the_too_far_limit_to_count_as_a_person():
+    """A lying pose in scenery (rocks on a beach) is 25% of the frame long; a person that long and upright is far away, one turned over is not found."""
+    assert person_qc.is_figure(_turned(person("front"), 0, scale=0.4), QC)  # 32% of the frame height
+    for degrees in (90, 180):
+        assert not person_qc.is_figure(_turned(person("front"), degrees, scale=0.4), QC)
+        assert person_qc.is_figure(_turned(person("front"), degrees, scale=0.6), QC)  # 48% of the frame height
+
+
+def test_the_figure_is_measured_to_the_farther_ankle_so_a_raised_foot_does_not_shorten_it():
+    d = person("front", **{"28": (0.42, 0.16)})  # one foot lifted to the nose's height
+    assert person_qc.figure_axis(d)[0] == pytest.approx(0.8, abs=0.03) and person_qc.is_figure(d, QC)
+
+
+@pytest.mark.parametrize("which", [(11,), (12,), (11, 12)])
+def test_a_shoulder_off_the_silhouette_makes_nobody_found_even_when_the_other_is_on_it(which):
+    """Each shoulder is its own condition: with the silhouette, the figure length and the other shoulder all fine, the pose is still no person."""
+    d = person("front")
+    assert person_qc.is_figure(d, QC)
+    for i in which:
+        d.landmarks[i].x = 0.9 if i == 11 else 0.1
+    assert not person_qc.is_figure(d, QC)
+    assert pose_qc.check(person_qc.only_a_figure(d, QC), "front", QC) == "no_body"
+
+
+def test_on_silhouette_reaches_only_as_far_as_the_edge_tolerance():
+    mask = np.zeros((100, 200), dtype=bool)
+    mask[:, 100:] = True  # the silhouette starts at column 100
+    assert person_qc.on_silhouette(mask, 95 / 199, 0.5, 5) and not person_qc.on_silhouette(mask, 94 / 199, 0.5, 5)
+
+
+def test_a_shoulder_just_off_the_silhouette_is_a_figure_within_the_edge_tolerance_and_nobody_beyond_it():
+    """The segmenter's edge sits a few pixels from the pose model's shoulder: the tolerance (2% of the longer side) absorbs that and no more."""
+    reach = int(QC.person_edge_tolerance * H)
+    d = person("front")
+    d.mask = np.zeros((H, W), dtype=bool)
+    d.mask[int(0.08 * H) : int(0.94 * H), int(0.38 * W) : int(0.62 * W)] = True  # a plain block, so no arm lies near the shoulder
+    right_edge = int(0.62 * W) - 1
+    d.landmarks[11].x = (right_edge + reach - 2) / (W - 1)
+    assert person_qc.is_figure(d, QC)
+    d.landmarks[11].x = (right_edge + reach + 10) / (W - 1)
+    assert not person_qc.is_figure(d, QC)
+
+
 @pytest.mark.parametrize("case", ["no_silhouette", "speck_of_silhouette", "shoulders_off_the_silhouette", "lying_flat", "tiny_figure"])
 def test_a_pose_that_is_no_person_counts_as_nobody_found(case):
     d = person("front")
