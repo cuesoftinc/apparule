@@ -31,6 +31,8 @@ class StoryRepositoryFake implements StoryRepository {
           sponsoredCampaignId: s.sponsoredCampaignId,
           lookLabel: _lookLabel(s.lookPostId),
           viewCount: s.author == viewer ? s.viewers.length : null,
+          video: s.video,
+          duration: s.video ? const Duration(seconds: 8) : null,
           seen: s.seen,
           isOwn: s.author == viewer,
         ),

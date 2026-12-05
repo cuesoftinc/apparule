@@ -11,6 +11,7 @@ class SampleStoryItem {
     this.lookPostId,
     this.sponsoredCampaignId,
     this.seen = false,
+    this.video = false,
     this.viewers = const <String>[],
   });
 
@@ -26,6 +27,9 @@ class SampleStoryItem {
   /// Set on a sponsored story.
   final String? sponsoredCampaignId;
   final bool seen;
+
+  /// A clip of 8 seconds; the still is its poster.
+  final bool video;
 
   /// Usernames who saw it (own stories).
   final List<String> viewers;
@@ -58,6 +62,7 @@ const List<SampleStoryItem> sampleStories = <SampleStoryItem>[
     author: 'sartoria.marchetti',
     still: 'marchetti-groom',
     postedAgo: Duration(hours: 1),
+    video: true,
     caption: 'Pearl-grey tuxedo for a groom from Como.',
     lookPostId: 'post-marchetti-groom',
   ),
