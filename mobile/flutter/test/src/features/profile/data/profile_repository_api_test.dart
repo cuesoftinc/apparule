@@ -12,6 +12,7 @@ const Map<String, Object?> _account = <String, Object?>{
   'username': 'temi.adeyemi',
   'display_name': 'Temitope Adeyemi',
   'avatar_url': null,
+  'bio': 'Lagos girl who lives in ankara and lace.',
   'profile_location': <String, String>{
     'city': 'Lagos',
     'state': 'Lagos',
@@ -76,8 +77,7 @@ void main() {
     expect(await ProfileRepositoryApi(dio: rig.dio).me(), isNull);
   });
 
-  test('updateMe patches the display name and location, keeps the bio '
-      'for the session', () async {
+  test('updateMe patches the display name, bio and location', () async {
     final rig = RecordingDio((options, body) => jsonReply(200, _account));
     final repository = ProfileRepositoryApi(dio: rig.dio);
 
@@ -95,13 +95,14 @@ void main() {
     expect(request.options.method, 'PATCH');
     expect(jsonDecode(request.body), <String, Object?>{
       'display_name': 'Temitope A.',
+      'bio': 'bridal',
       'profile_location': <String, String>{
         'city': 'Abuja',
         'state': 'FCT',
         'country': 'NG',
       },
     });
-    expect(profile.bio, 'bridal');
+    expect(profile.bio, 'Lagos girl who lives in ankara and lace.');
   });
 
   test('clearing the location sends null', () async {
