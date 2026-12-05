@@ -41,6 +41,9 @@ type Config struct {
 
 	Paystack Paystack
 
+	// Ads is the ads domain's settings (flows/ads.md §5, api.md §2.11).
+	Ads Ads
+
 	Limits Limits
 
 	// Cloud Scheduler OIDC for POST /internal/jobs/{name}: unset fails closed.
@@ -202,6 +205,24 @@ type Paystack struct {
 	PublicKey string
 }
 
+// Ads: which currencies Paystack takes (every other one is Stripe's, D76), whether
+// Stripe checkouts exist yet (the owner's keys, C37) and where the text policy
+// runs. No ModerationURL means an ad cannot be submitted: it is never approved
+// unchecked.
+type Ads struct {
+	PaystackCurrencies []string
+	StripePublicKey    string
+	ModerationURL      string
+	CampaignsPerDay    int
+	EstimatesPerMin    int
+	EventsPerMin       int
+}
+
+// PaystackTakes reports whether Paystack settles currency.
+func (a Ads) PaystackTakes(currency string) bool {
+	return slices.Contains(a.PaystackCurrencies, strings.ToUpper(currency))
+}
+
 // Limits cover request safeguards and bounded scheduled work.
 type Limits struct {
 	ImageMaxBytes                int64
@@ -278,6 +299,14 @@ func Load() (*Config, error) {
 		Paystack: Paystack{
 			SecretKey: strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY")),
 			PublicKey: strings.TrimSpace(os.Getenv("PAYSTACK_PUBLIC_KEY")),
+		},
+		Ads: Ads{
+			PaystackCurrencies: split(strings.ToUpper(or(os.Getenv("PAYSTACK_CURRENCIES"), "NGN,GHS,KES,ZAR,XOF,USD"))),
+			StripePublicKey:    strings.TrimSpace(os.Getenv("STRIPE_PUBLIC_KEY")),
+			ModerationURL:      strings.TrimRight(strings.TrimSpace(os.Getenv("MODERATION_URL")), "/"),
+			CampaignsPerDay:    10,
+			EstimatesPerMin:    60,
+			EventsPerMin:       600,
 		},
 		Limits: Limits{
 			ImageMaxBytes:                10 << 20, // flows/vault.md §1, pages.md B5
