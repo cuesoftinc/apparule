@@ -217,14 +217,19 @@ async function main() {
   check(minAlpha === 255, "icon_ios is fully opaque");
   const iosDark = await raw("icon_ios_dark");
   check(
-    iosDark.data[0] === 0xa2 && iosDark.data[1] === 0x96 && iosDark.data[2] === 0xf4,
+    iosDark.data[0] === 0xa2 &&
+      iosDark.data[1] === 0x96 &&
+      iosDark.data[2] === 0xf4,
     "icon_ios_dark is Violet Dark",
   );
   let minAlphaDark = 255;
   for (let i = 3; i < iosDark.data.length; i += 4)
     minAlphaDark = Math.min(minAlphaDark, iosDark.data[i]);
   check(minAlphaDark === 255, "icon_ios_dark is fully opaque");
-  for (const [name, img] of [["icon_ios", ios], ["icon_ios_dark", iosDark]]) {
+  for (const [name, img] of [
+    ["icon_ios", ios],
+    ["icon_ios_dark", iosDark],
+  ]) {
     let max = 0;
     const bgPx = [img.data[0], img.data[1], img.data[2]];
     for (let y = 0; y < 1024; y++) {
@@ -234,7 +239,8 @@ async function main() {
           Math.abs(img.data[i] - bgPx[0]) +
           Math.abs(img.data[i + 1] - bgPx[1]) +
           Math.abs(img.data[i + 2] - bgPx[2]);
-        if (d > 120) max = Math.max(max, Math.hypot(x + 0.5 - 512, y + 0.5 - 512));
+        if (d > 120)
+          max = Math.max(max, Math.hypot(x + 0.5 - 512, y + 0.5 - 512));
       }
     }
     const share = (2 * max * (RING_OUTER / MAX_INK)) / 1024;
@@ -254,7 +260,7 @@ async function main() {
       max <= safeR,
       `${name} ink radius ${max.toFixed(1)} within safe ${safeR.toFixed(1)}`,
     );
-    const ringDp = ((2 * max * (RING_OUTER / MAX_INK)) / k);
+    const ringDp = (2 * max * (RING_OUTER / MAX_INK)) / k;
     check(
       Math.abs(ringDp - ADAPTIVE_RING_DP) < 0.4,
       `${name} ring ${ringDp.toFixed(1)} dp, the ${ADAPTIVE_RING_DP} dp of Figma`,
