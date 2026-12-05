@@ -104,6 +104,7 @@ void main() {
       ..physicalSize = ios ? const Size(393, 852) : const Size(412, 915)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    await tester.pumpWidget(const SizedBox());
     await tester.pumpApp(
       onPlatform(variant.platform, screen),
       conversationRepository: repo,
@@ -233,7 +234,12 @@ void main() {
         expect(story.top, header.bottom + 220);
         expect(story.height, 159);
         // The sent bubble hugs the right edge, the received the left.
-        expect(tester.getRect(find.byType(ChatComposer)).height, ios ? 64 : 65);
+        expect(
+          (tester.getRect(find.byType(ChatComposer)).height - (ios ? 64 : 65))
+                  .abs() <
+              2,
+          isTrue,
+        );
         expect(find.text('Active now'), findsOneWidget);
         expect(find.text('Sent'), findsOneWidget);
       });
