@@ -6,12 +6,10 @@
 // compact star badge (star glyph + "Star" + the live count from the shared
 // cached fetch seam; TEST_MODE/failure keep the neutral "Star" label,
 // never a hardcoded count) — + theme-toggle slot + the "Sign in" text link
-// + the "Try Cloud" gradient primary CTA (→ /signin) · Liquid Glass bar (C61):
-// the page shows through it, a soft tint of the page ground plus saturation,
-// no blur, no opaque fill; the hairline edge appears on scroll. Below md the
-// links collapse into a hamburger disclosure; the bar keeps the Try Cloud
-// CTA beside the hamburger and the panel carries the links + ThemeToggle +
-// Sign in
+// + the "Try Cloud" gradient primary CTA (→ /signin) · state top /
+// stuck-blurred (blurs on scroll). Below md the links collapse into a
+// hamburger disclosure; the bar keeps the Try Cloud CTA beside the
+// hamburger and the panel carries the links + ThemeToggle + Sign in
 // [Revised 2026-07-19 canon].
 import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
@@ -116,9 +114,10 @@ export function MarketingNav({
       data-state={stuck ? "stuck-blurred" : "top"}
       aria-label="Home"
       className={clsx(
-        "sticky top-0 z-10 h-16 border-b px-6 transition-colors duration-200 ease-standard",
-        "bg-[color-mix(in_srgb,var(--ap-bg)_58%,transparent)] backdrop-saturate-[1.8]",
-        stuck || menuOpen ? "border-border/70" : "border-transparent",
+        "sticky top-0 z-10 h-16 px-6 transition-colors duration-200 ease-standard",
+        stuck || menuOpen
+          ? "border-b border-border bg-bg/80 backdrop-blur-md"
+          : "bg-transparent",
         "motion-reduce:transition-none",
         className,
       )}
@@ -135,7 +134,7 @@ export function MarketingNav({
             <a
               key={link.label}
               href={link.href}
-              className="text-body text-text hover:text-text-2"
+              className="text-body text-text-2 hover:text-text"
             >
               {link.label}
             </a>
