@@ -39,14 +39,14 @@ func srSetup(t *testing.T) *srEnv {
 	return &srEnv{signinEnv: e, srv: srv, tokens: map[string]string{}}
 }
 
-// reply is a decoded response.
-type reply struct {
+// srReply is a decoded response.
+type srReply struct {
 	Status int
 	Header http.Header
 	Raw    []byte
 }
 
-func (r reply) json(t *testing.T) map[string]any {
+func (r srReply) json(t *testing.T) map[string]any {
 	t.Helper()
 	var m map[string]any
 	if err := json.Unmarshal(r.Raw, &m); err != nil {
@@ -56,14 +56,14 @@ func (r reply) json(t *testing.T) map[string]any {
 }
 
 // errCode is the envelope's error code.
-func (r reply) errCode(t *testing.T) string {
+func (r srReply) errCode(t *testing.T) string {
 	t.Helper()
 	e, _ := r.json(t)["error"].(map[string]any)
 	c, _ := e["code"].(string)
 	return c
 }
 
-func (r reply) errReason(t *testing.T) string {
+func (r srReply) errReason(t *testing.T) string {
 	t.Helper()
 	e, _ := r.json(t)["error"].(map[string]any)
 	d, _ := e["details"].(map[string]any)
@@ -71,7 +71,7 @@ func (r reply) errReason(t *testing.T) string {
 	return s
 }
 
-func (r reply) items(t *testing.T) []map[string]any {
+func (r srReply) items(t *testing.T) []map[string]any {
 	t.Helper()
 	raw, _ := r.json(t)["items"].([]any)
 	out := make([]map[string]any, len(raw))
@@ -82,7 +82,7 @@ func (r reply) items(t *testing.T) []map[string]any {
 }
 
 // call sends a request as who ("" is signed out).
-func (e *srEnv) call(t *testing.T, who *service.Principal, method, path string, body any, headers ...string) reply {
+func (e *srEnv) call(t *testing.T, who *service.Principal, method, path string, body any, headers ...string) srReply {
 	t.Helper()
 	var rd io.Reader
 	switch b := body.(type) {
@@ -117,7 +117,7 @@ func (e *srEnv) call(t *testing.T, who *service.Principal, method, path string, 
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
-	return reply{Status: resp.StatusCode, Header: resp.Header, Raw: raw}
+	return srReply{Status: resp.StatusCode, Header: resp.Header, Raw: raw}
 }
 
 // user signs in a regular account.
@@ -211,7 +211,7 @@ func (e *srEnv) story(t *testing.T, who *service.Principal, audience string, dur
 	return r.json(t)["id"].(string)
 }
 
-func (e *srEnv) postStory(t *testing.T, who *service.Principal, mediaID, audience string, extra ...string) reply {
+func (e *srEnv) postStory(t *testing.T, who *service.Principal, mediaID, audience string, extra ...string) srReply {
 	t.Helper()
 	body := map[string]any{"media_id": mediaID}
 	if audience != "" {
@@ -230,7 +230,7 @@ func (e *srEnv) reel(t *testing.T, who *service.Principal, caption string, durat
 	return r.json(t)["id"].(string)
 }
 
-func (e *srEnv) postReel(t *testing.T, who *service.Principal, mediaID, caption string) reply {
+func (e *srEnv) postReel(t *testing.T, who *service.Principal, mediaID, caption string) srReply {
 	t.Helper()
 	return e.call(t, who, "POST", "/api/v1/posts", map[string]any{"kind": "reel", "caption": caption,
 		"media": []any{map[string]any{"media_id": mediaID, "alt_text": "Runway look"}}})
@@ -272,7 +272,7 @@ func ids(items []map[string]any) []string {
 	return out
 }
 
-func contains(list []string, id string) bool {
+func hasID(list []string, id string) bool {
 	for _, v := range list {
 		if v == id {
 			return true

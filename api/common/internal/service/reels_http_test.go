@@ -242,10 +242,10 @@ func TestForYouAndFollowingReels(t *testing.T) {
 		t.Fatalf("Following is newest first from followed designers only: %v (want %v)", following, []string{a1, b2, a9})
 	}
 	forYou := ids(e.call(t, viewer, "GET", "/api/v1/reels", nil).items(t))
-	if len(forYou) != 4 || !contains(forYou, c1) || forYou[0] == c1 || forYou[len(forYou)-1] == a1 {
+	if len(forYou) != 4 || !hasID(forYou, c1) || forYou[0] == c1 || forYou[len(forYou)-1] == a1 {
 		t.Fatalf("For You: a followed Reel outranks a stranger's slightly newer one, and every ready Reel shows once: %v", forYou)
 	}
-	if own := ids(e.call(t, ada, "GET", "/api/v1/reels", nil).items(t)); contains(own, a1) || contains(own, a9) || len(own) != 2 {
+	if own := ids(e.call(t, ada, "GET", "/api/v1/reels", nil).items(t)); hasID(own, a1) || hasID(own, a9) || len(own) != 2 {
 		t.Fatalf("a designer's own Reels are not in her For You: %v", own)
 	}
 	// A repost by a followed account brings an unfollowed designer's Reel into Following, with reposted_by.
@@ -299,7 +299,7 @@ func TestReelPagesAreFrozenAndEnd(t *testing.T) {
 			got = append(got, ids(next.items(t))...)
 			cursor, _ = next.json(t)["next_cursor"].(string)
 		}
-		if len(got) != 5 || contains(got, late) {
+		if len(got) != 5 || hasID(got, late) {
 			t.Fatalf("%s: the scroll is frozen at its first page: %v", base, got)
 		}
 		seen := map[string]bool{}
