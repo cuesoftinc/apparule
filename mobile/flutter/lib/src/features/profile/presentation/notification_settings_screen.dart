@@ -1,10 +1,11 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
-import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -12,10 +13,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// B7 sub-screen — Notifications: the seven per-event toggles, optimistic per
-/// MI-18 (the ViewModel flips the snapshot and rolls back on failure).
-/// Payment receipts and delivery confirmations are always sent: footer copy,
-/// no toggle. No Figma frame draws this screen.
+/// B7 sub-screen — Notifications (Figma 562:21503): the seven per-event
+/// toggles as flat icon rows under Activity, Updates and Email section
+/// heads, optimistic per MI-18 (the ViewModel flips the snapshot and rolls
+/// back on failure). Payment receipts and delivery confirmations are always
+/// sent: footer copy, no toggle. The Figma rows with no preference behind
+/// them (Messages, Live Started, Event Reminders, Ads and Offers) are not
+/// drawn: a switch that saves nothing is worse than none.
 class NotificationSettingsScreen extends ConsumerWidget {
   const NotificationSettingsScreen({super.key});
 
@@ -25,7 +29,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
     final state = ref.watch(settingsViewModelProvider);
 
     return AppHeaderPage(
-      title: l10n.settingsTitle,
+      surface: true,
       heading: l10n.settingsNotificationsRow,
       backLabel: l10n.settingsBack,
       onBack: () {
@@ -38,14 +42,19 @@ class NotificationSettingsScreen extends ConsumerWidget {
       body: switch (state) {
         AsyncData(:final value?) => _PrefsList(prefs: value.notificationPrefs),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
-        AsyncError() => AppLoadFailed(
-          message: l10n.screenLoadFailed,
-          retryLabel: l10n.screenRetry,
-          onRetry: () => ref.invalidate(settingsViewModelProvider),
+        AsyncError() => Center(
+          child: StateMessage(
+            kind: StateMessageKind.error,
+            icon: AppIcons.alert,
+            title: l10n.settingsLoadFailedTitle,
+            body: l10n.settingsLoadFailedBody,
+            actionLabel: l10n.settingsLoadFailedRetry,
+            onAction: () => ref.invalidate(settingsViewModelProvider),
+          ),
         ),
         _ => const SingleChildScrollView(
           physics: NeverScrollableScrollPhysics(),
-          child: AppListSkeleton(rows: 7),
+          child: AppFlatSkeleton(),
         ),
       },
     );
@@ -68,71 +77,77 @@ class _PrefsList extends ConsumerWidget {
         .read(settingsViewModelProvider.notifier)
         .setNotificationPrefs(updated);
 
-    // (label, current value, the prefs snapshot a toggle flips to) — a
-    // switch is always a flip, so the target state precomputes.
-    final rows = <(String, bool, NotificationPrefs)>[
-      (
-        l10n.notifPrefQuotesOrderStatus,
-        prefs.quotesOrderStatus,
-        prefs.copyWith(quotesOrderStatus: !prefs.quotesOrderStatus),
-      ),
-      (
-        l10n.notifPrefNewRequests,
-        prefs.newRequests,
-        prefs.copyWith(newRequests: !prefs.newRequests),
-      ),
-      (
-        l10n.notifPrefLikesComments,
-        prefs.likesComments,
-        prefs.copyWith(likesComments: !prefs.likesComments),
-      ),
-      (
-        l10n.notifPrefNewFollowers,
-        prefs.newFollowers,
-        prefs.copyWith(newFollowers: !prefs.newFollowers),
-      ),
-      (
-        l10n.notifPrefFreshOutfits,
-        prefs.freshOutfits,
-        prefs.copyWith(freshOutfits: !prefs.freshOutfits),
-      ),
-      (
-        l10n.notifPrefFreshnessReminders,
-        prefs.freshnessReminders,
-        prefs.copyWith(freshnessReminders: !prefs.freshnessReminders),
-      ),
-      (
-        l10n.notifPrefEmailDigest,
-        prefs.emailDigest,
-        prefs.copyWith(emailDigest: !prefs.emailDigest),
-      ),
-    ];
+    Widget row(
+      IconData icon,
+      String label,
+      bool value,
+      NotificationPrefs flipped,
+    ) => AppFlatRow.toggle(
+      icon: icon,
+      title: label,
+      value: value,
+      onChanged: (_) => set(flipped),
+    );
 
     return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s12,
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s24,
-        ),
-      ),
+      padding: appScrollPadding(context, EdgeInsets.zero),
       children: <Widget>[
-        AppListGroup(
-          children: <Widget>[
-            for (final (label, value, flipped) in rows)
-              AppListRow.toggle(
-                title: label,
-                value: value,
-                onChanged: (_) => set(flipped),
-              ),
-          ],
+        AppSectionHead(l10n.notifSectionActivity),
+        row(
+          AppIcons.heart,
+          l10n.notifPrefLikesComments,
+          prefs.likesComments,
+          prefs.copyWith(likesComments: !prefs.likesComments),
         ),
-        const SizedBox(height: AppSpaceTokens.s12),
-        Text(
-          l10n.notifPrefAlwaysSent,
-          style: typography.caption.copyWith(color: colors.textSecondary),
+        row(
+          AppIcons.users,
+          l10n.notifPrefNewFollowers,
+          prefs.newFollowers,
+          prefs.copyWith(newFollowers: !prefs.newFollowers),
+        ),
+        row(
+          AppIcons.bag,
+          l10n.notifPrefQuotesOrderStatus,
+          prefs.quotesOrderStatus,
+          prefs.copyWith(quotesOrderStatus: !prefs.quotesOrderStatus),
+        ),
+        row(
+          AppIcons.messages,
+          l10n.notifPrefNewRequests,
+          prefs.newRequests,
+          prefs.copyWith(newRequests: !prefs.newRequests),
+        ),
+        AppSectionHead(l10n.notifSectionUpdates),
+        row(
+          AppIcons.sparkles,
+          l10n.notifPrefFreshOutfits,
+          prefs.freshOutfits,
+          prefs.copyWith(freshOutfits: !prefs.freshOutfits),
+        ),
+        row(
+          AppIcons.ruler,
+          l10n.notifPrefFreshnessReminders,
+          prefs.freshnessReminders,
+          prefs.copyWith(freshnessReminders: !prefs.freshnessReminders),
+        ),
+        AppSectionHead(l10n.notifSectionEmail),
+        row(
+          AppIcons.mail,
+          l10n.notifPrefEmailDigest,
+          prefs.emailDigest,
+          prefs.copyWith(emailDigest: !prefs.emailDigest),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s12,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s12,
+          ),
+          child: Text(
+            l10n.notifPrefAlwaysSent,
+            style: typography.caption.copyWith(color: colors.textSecondary),
+          ),
         ),
       ],
     );

@@ -30,9 +30,8 @@ void main() {
           colors.bgGround,
         );
         for (final text in <String>[
-          'Final Step',
-          'Are You Sure?',
-          'Type DELETE below to confirm. You will be signed out everywhere.',
+          'Delete Account',
+          'Are you sure? Type DELETE below to confirm. You will be signed out everywhere.',
           'Confirmation',
           'You have 30 days to change your mind. Sign in to cancel.',
           'Delete My Account',
@@ -49,8 +48,6 @@ void main() {
           find.byIcon(AppIcons.arrowBack),
           ios ? findsNothing : findsOneWidget,
         );
-        // One bar title on both platforms: the heading; no small parent title.
-        expect(find.text('Delete Account'), findsNothing);
 
         // The field is focused: the Input focus state of the frame.
         final field = tester.widget<EditableText>(find.byType(EditableText));

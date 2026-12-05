@@ -36,6 +36,8 @@ const _locations = <String>[
   '/settings/notifications',
   '/settings/privacy',
   '/settings/account',
+  '/settings/appearance',
+  '/settings/help',
   '/profile/edit',
   '/profile/maisonadaora',
   '/profile/maisonadaora/followers',

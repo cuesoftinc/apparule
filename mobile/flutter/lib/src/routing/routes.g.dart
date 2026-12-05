@@ -27,7 +27,11 @@ List<RouteBase> get $appRoutes => [
   $notificationsRoute,
   $editProfileRoute,
   $publicProfileRoute,
-  $settingsRoute,
+  $notificationSettingsRoute,
+  $privacySettingsRoute,
+  $accountDataRoute,
+  $appearanceRoute,
+  $helpSupportRoute,
   $designerOnboardingRoute,
   $payoutAccountRoute,
   $newMessageRoute,
@@ -100,6 +104,11 @@ RouteBase get $appShellRoute => StatefulShellRouteData.$route(
           path: '/orders',
           hasOverriddenOnExit: false,
           factory: $OrdersRoute._fromState,
+        ),
+        GoRouteData.$route(
+          path: '/settings',
+          hasOverriddenOnExit: false,
+          factory: $SettingsRoute._fromState,
         ),
       ],
     ),
@@ -843,27 +852,34 @@ mixin $FollowingRoute on GoRouteData {
   void replace(BuildContext context) => context.replace(location);
 }
 
-RouteBase get $settingsRoute => GoRouteData.$route(
-  path: '/settings',
+RouteBase get $notificationSettingsRoute => GoRouteData.$route(
+  path: '/settings/notifications',
   hasOverriddenOnExit: false,
-  factory: $SettingsRoute._fromState,
-  routes: [
-    GoRouteData.$route(
-      path: 'notifications',
-      hasOverriddenOnExit: false,
-      factory: $NotificationSettingsRoute._fromState,
-    ),
-    GoRouteData.$route(
-      path: 'privacy',
-      hasOverriddenOnExit: false,
-      factory: $PrivacySettingsRoute._fromState,
-    ),
-    GoRouteData.$route(
-      path: 'account',
-      hasOverriddenOnExit: false,
-      factory: $AccountDataRoute._fromState,
-    ),
-  ],
+  factory: $NotificationSettingsRoute._fromState,
+);
+
+RouteBase get $privacySettingsRoute => GoRouteData.$route(
+  path: '/settings/privacy',
+  hasOverriddenOnExit: false,
+  factory: $PrivacySettingsRoute._fromState,
+);
+
+RouteBase get $accountDataRoute => GoRouteData.$route(
+  path: '/settings/account',
+  hasOverriddenOnExit: false,
+  factory: $AccountDataRoute._fromState,
+);
+
+RouteBase get $appearanceRoute => GoRouteData.$route(
+  path: '/settings/appearance',
+  hasOverriddenOnExit: false,
+  factory: $AppearanceRoute._fromState,
+);
+
+RouteBase get $helpSupportRoute => GoRouteData.$route(
+  path: '/settings/help',
+  hasOverriddenOnExit: false,
+  factory: $HelpSupportRoute._fromState,
 );
 
 mixin $SettingsRoute on GoRouteData {
@@ -934,6 +950,48 @@ mixin $AccountDataRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/settings/account');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $AppearanceRoute on GoRouteData {
+  static AppearanceRoute _fromState(GoRouterState state) =>
+      const AppearanceRoute();
+
+  @override
+  String get location => GoRouteData.$location('/settings/appearance');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $HelpSupportRoute on GoRouteData {
+  static HelpSupportRoute _fromState(GoRouterState state) =>
+      const HelpSupportRoute();
+
+  @override
+  String get location => GoRouteData.$location('/settings/help');
 
   @override
   void go(BuildContext context) => context.go(location);
