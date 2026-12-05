@@ -7,10 +7,10 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_rail.dart';
 import 'package:apparule/src/core/ui/app_bar.dart';
-import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/double_tap_like.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
@@ -105,32 +105,11 @@ class _PostDetailBody extends ConsumerStatefulWidget {
 class _PostDetailBodyState extends ConsumerState<_PostDetailBody> {
   final PageController _pages = PageController();
   int _page = 0;
-  bool _burst = false;
 
   @override
   void dispose() {
     _pages.dispose();
     super.dispose();
-  }
-
-  void _doubleTapLike() {
-    // MI-1: double-tap to like — heart burst + fill + light haptic; the
-    // accessible like path stays the rail heart.
-    final post = widget.post;
-    if (!post.liked) {
-      unawaited(
-        runAction(
-          context,
-          () =>
-              ref.read(engagementActionsProvider.notifier).toggleLike(post.id),
-        ),
-      );
-      AppHaptics.light();
-    }
-    setState(() => _burst = true);
-    Future<void>.delayed(const Duration(milliseconds: 700), () {
-      if (mounted) setState(() => _burst = false);
-    });
   }
 
   @override
@@ -153,9 +132,7 @@ class _PostDetailBodyState extends ConsumerState<_PostDetailBody> {
           child: GestureDetector(
             onVerticalDragEnd: (details) {
               if ((details.primaryVelocity ?? 0) < -600) {
-                unawaited(
-                  PostCommentsRoute(id: post.id).push<void>(context),
-                );
+                unawaited(PostCommentsRoute(id: post.id).push<void>(context));
               }
             },
             child: ListView(
@@ -165,8 +142,18 @@ class _PostDetailBodyState extends ConsumerState<_PostDetailBody> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: <Widget>[
-                      GestureDetector(
-                        onDoubleTap: _doubleTapLike,
+                      DoubleTapLike(
+                        // MI-1: double-tap to like; the accessible like
+                        // path stays the rail heart.
+                        liked: post.liked,
+                        onLike: () => unawaited(
+                          runAction(
+                            context,
+                            () => ref
+                                .read(engagementActionsProvider.notifier)
+                                .toggleLike(post.id),
+                          ),
+                        ),
                         child: PageView.builder(
                           controller: _pages,
                           itemCount: post.media.length,
@@ -224,16 +211,6 @@ class _PostDetailBodyState extends ConsumerState<_PostDetailBody> {
                               unawaited(sharePostLink(context, ref, post.id)),
                         ),
                       ),
-                      if (_burst)
-                        IgnorePointer(
-                          child: Center(
-                            child: Icon(
-                              LucideIcons.heart,
-                              size: 96,
-                              color: colors.textOnMedia,
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ),
