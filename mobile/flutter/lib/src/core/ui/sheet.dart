@@ -19,6 +19,10 @@ class SheetStepper {
   final int current;
 }
 
+/// The Figma `overlay/modal-dim` scrim: black at 36%, behind every sheet and
+/// modal layer.
+const Color kModalDim = Color(0x5C000000);
+
 /// The Figma `size` axis: `default` (480px secondary-flow panel) / `wide`
 /// (the 896px two-column post-detail panel). On phone widths both fill the
 /// screen; the constraint matters on tablets.
@@ -70,8 +74,9 @@ class Sheet extends StatelessWidget {
   /// Sheet body (scrolls inside the 85%-height cap).
   final Widget child;
 
-  /// Presents [Sheet] as the modal bottom layer (z `sheet`, design.md §2)
-  /// with the 50% barrier the Figma master specs.
+  /// Presents [Sheet] as the modal bottom layer (z `sheet`, design.md §2) on
+  /// the root navigator, so the sheet and its [kModalDim] scrim cover the
+  /// whole screen, tab bar included, down to the bottom edge.
   static Future<T?> show<T>(
     BuildContext context, {
     required String title,
@@ -82,8 +87,9 @@ class Sheet extends StatelessWidget {
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
-      barrierColor: const Color(0x80000000),
+      barrierColor: kModalDim,
       builder: (context) =>
           Sheet(title: title, stepper: stepper, size: size, child: child),
     );
@@ -98,93 +104,87 @@ class Sheet extends StatelessWidget {
 
     final media = MediaQuery.of(context);
     final maxHeight = media.size.height * 0.85;
+    final ios = AppPlatform.resolve(context, platform).isIos;
 
-    return SafeArea(
-      top: false,
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: size.maxWidth,
-            maxHeight: maxHeight,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(radii.card),
-            ),
-            child: ColoredBox(
-              color: colors.bgElev,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  // Figma master (50:296): mobile grabber — 36×4, 2px radius.
-                  Padding(
-                    padding: EdgeInsets.only(
-                      top: AppPlatform.resolve(context, platform).isIos
-                          ? 8
-                          : 16,
-                    ),
-                    child: Container(
-                      width: AppPlatform.resolve(context, platform).isIos
-                          ? 36
-                          : 32,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: colors.border,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+    // The surface runs to the screen's bottom edge; the home indicator or
+    // gesture bar inset is padding inside it (Figma `Safe Area`).
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: size.maxWidth,
+          maxHeight: maxHeight,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(radii.xl)),
+          child: ColoredBox(
+            color: colors.bgElev,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                // Figma Sheet handle row: iOS 28 high with a 36 x 5 grabber,
+                // Android a 32 x 4 drag handle with more room above.
+                Padding(
+                  padding: EdgeInsets.only(top: ios ? 11.5 : 16),
+                  child: Container(
+                    width: ios ? 36 : 32,
+                    height: ios ? 5 : 4,
+                    decoration: BoxDecoration(
+                      color: colors.border,
+                      borderRadius: BorderRadius.circular(radii.full),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        // Leading spacer balances the close button so the
-                        // title centres optically (web sibling geometry).
-                        const SizedBox(width: 36, height: 36),
-                        Expanded(
-                          child: Text(
-                            title,
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: typography.body16SemiBold.copyWith(
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      // Leading spacer balances the close button so the
+                      // title centres optically (web sibling geometry).
+                      const SizedBox(width: 36, height: 36),
+                      Expanded(
+                        child: Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: typography.body16SemiBold.copyWith(
+                            color: colors.text,
+                          ),
+                        ),
+                      ),
+                      Semantics(
+                        label: 'Close',
+                        button: true,
+                        child: InkResponse(
+                          onTap: onClose ?? () => Navigator.of(context).pop(),
+                          radius: 18,
+                          child: SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: Icon(
+                              LucideIcons.x,
+                              size: 24,
                               color: colors.text,
                             ),
                           ),
                         ),
-                        Semantics(
-                          label: 'Close',
-                          button: true,
-                          child: InkResponse(
-                            onTap: onClose ?? () => Navigator.of(context).pop(),
-                            radius: 18,
-                            child: SizedBox(
-                              width: 36,
-                              height: 36,
-                              child: Icon(
-                                LucideIcons.x,
-                                size: 24,
-                                color: colors.text,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  if (stepper != null) _StepperHeader(stepper: stepper!),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(16),
-                      child: child,
-                    ),
+                ),
+                if (stepper != null) _StepperHeader(stepper: stepper!),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: child,
                   ),
-                ],
-              ),
+                ),
+                SizedBox(height: media.padding.bottom),
+              ],
             ),
           ),
         ),

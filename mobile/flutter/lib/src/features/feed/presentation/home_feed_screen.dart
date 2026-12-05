@@ -16,6 +16,7 @@ import 'package:apparule/src/core/ui/feed_tabs.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_rail_item.dart';
@@ -701,7 +702,9 @@ Future<void> sharePostLink(
   final typography = theme.extension<AppTypography>()!;
   await showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     showDragHandle: true,
+    barrierColor: kModalDim,
     backgroundColor: colors.bgSurface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(radii.xl)),
