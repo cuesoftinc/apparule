@@ -40,13 +40,13 @@ void main() {
     // Prefilled from the account: ready to go.
     expect(buttonEnabled(tester, 'Create Designer Profile'), isTrue);
 
-    // Clearing the display name kills the CTA (web "Display name is
+    // Clearing the brand name kills the CTA (web "Display name is
     // required" parity, enforced by construction).
-    await tester.enterText(find.byType(TextField).at(1), '');
+    await tester.enterText(find.byType(TextField).at(0), '');
     await tester.pumpAndSettle();
     expect(buttonEnabled(tester, 'Create Designer Profile'), isFalse);
 
-    await tester.enterText(find.byType(TextField).at(1), 'Temitope A.');
+    await tester.enterText(find.byType(TextField).at(0), 'Temitope A.');
     await tester.pumpAndSettle();
     expect(buttonEnabled(tester, 'Create Designer Profile'), isTrue);
   });
@@ -96,11 +96,14 @@ void main() {
       );
       expect(find.text('Become a Designer'), findsOneWidget);
       expect(
-        find.text('Post outfits. Get commissioned. Get paid.'),
+        find.text(
+          'Tell us about your brand. Your designer profile opens as soon as '
+          'you create it.',
+        ),
         findsOneWidget,
       );
       expect(find.text('Username'), findsOneWidget);
-      expect(find.text('Display Name'), findsOneWidget);
+      expect(find.text('Brand Name'), findsOneWidget);
       expect(find.text('Bio'), findsOneWidget);
       expectCleanFrame(tester);
     });

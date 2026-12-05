@@ -6,6 +6,7 @@ import 'package:apparule/src/features/earnings/presentation/payout_account_scree
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_screen.dart';
+import 'package:apparule/src/features/profile/presentation/help_support_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notification_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/privacy_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
@@ -46,6 +47,8 @@ void main() {
     );
     expect(const PrivacySettingsRoute().location, '/settings/privacy');
     expect(const AccountDataRoute().location, '/settings/account');
+    expect(const AppearanceRoute().location, '/settings/appearance');
+    expect(const HelpSupportRoute().location, '/settings/help');
     expect(const DesignerOnboardingRoute().location, '/designer/onboarding');
     expect(const PayoutAccountRoute().location, '/designer/onboarding/payout');
     expect(const EarningsRoute().location, '/earnings');
@@ -74,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(FollowListScreen), findsOneWidget);
 
-    // Settings subs stack the root beneath.
+    // Settings subs are full-screen siblings of the Settings root.
     router.go(const NotificationSettingsRoute().location);
     await tester.pumpAndSettle();
     expect(find.byType(NotificationSettingsScreen), findsOneWidget);
@@ -86,6 +89,14 @@ void main() {
     router.go(const AccountDataRoute().location);
     await tester.pumpAndSettle();
     expect(find.byType(AccountDataScreen), findsOneWidget);
+
+    router.go(const AppearanceRoute().location);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppearanceScreen), findsOneWidget);
+
+    router.go(const HelpSupportRoute().location);
+    await tester.pumpAndSettle();
+    expect(find.byType(HelpSupportScreen), findsOneWidget);
 
     router.go(const SettingsRoute().location);
     await tester.pumpAndSettle();
@@ -114,8 +125,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // Intro (canvas 204:1140): headline, bullets, prefilled form.
+    expect(find.text('Brand Name'), findsOneWidget);
     expect(
-      find.text('Post outfits. Get commissioned. Get paid.'),
+      find.text(
+        'Tell us about your brand. Your designer profile opens as soon as '
+        'you create it.',
+      ),
       findsOneWidget,
     );
     expect(find.widgetWithText(TextField, 'temi.adeyemi'), findsOneWidget);

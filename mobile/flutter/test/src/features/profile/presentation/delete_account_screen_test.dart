@@ -16,11 +16,7 @@ void main() {
   group('Delete Account in every variant', () {
     for (final variant in kScreenVariants) {
       testWidgets(variant.name, (tester) async {
-        var exported = 0;
-        await tester.pumpVariant(
-          DeleteAccountScreen(onExport: () => exported++),
-          variant,
-        );
+        await tester.pumpVariant(const DeleteAccountScreen(), variant);
         final ios = variant.platform == TargetPlatform.iOS;
         final dark = variant.mode == ThemeMode.dark;
         final colors = dark ? AppColors.dark : AppColors.light;
@@ -32,7 +28,6 @@ void main() {
 
         // Copy and case exactly as the frame.
         for (final text in <String>[
-          'Account',
           'Delete Account',
           // A Figma string: one line keeps it greppable against the frame.
           // ignore: lines_longer_than_80_chars
@@ -54,8 +49,7 @@ void main() {
         }
         expect(find.byType(AppInfoRow), findsNWidgets(4));
 
-        // The iOS header carries the back chevron and a centred "Settings";
-        // Android a plain back arrow and no title.
+        // The iOS header carries the back chevron, Android a plain back arrow.
         expect(
           find.byIcon(AppIcons.chevronLeft),
           ios ? findsOneWidget : findsNothing,
@@ -80,31 +74,26 @@ void main() {
               .kind,
           ButtonKind.secondary,
         );
-
-        // The export escape hatch survives.
-        await tester.tap(find.text('Export Everything First'));
-        await tester.pumpAndSettle();
-        expect(exported, 1);
       });
     }
   });
 
   testWidgets('Delete My Account opens the typed confirm step', (tester) async {
     await tester.pumpVariant(
-      DeleteAccountScreen(onExport: () {}),
+      const DeleteAccountScreen(),
       kScreenVariants.first,
     );
     await tester.tap(find.text('Delete My Account'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Are You Sure?'), findsOneWidget);
+    expect(find.textContaining('Type DELETE below'), findsOneWidget);
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (
     tester,
   ) async {
     applyNotchedView(tester);
-    await tester.pumpApp(DeleteAccountScreen(onExport: () {}));
+    await tester.pumpApp(const DeleteAccountScreen());
     await tester.pumpAndSettle();
     await expectContentClearOfTopInsets(tester);
   });

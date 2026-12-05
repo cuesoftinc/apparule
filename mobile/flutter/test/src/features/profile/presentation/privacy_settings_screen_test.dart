@@ -51,7 +51,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Privacy policy — accepted Jun 12, 2026'), findsOneWidget);
-    expect(find.text('Read the privacy policy →'), findsOneWidget);
+    expect(find.text('Privacy Policy'), findsOneWidget);
 
     // Turning AI processing off persists (capture consent gate).
     await tester.tap(find.byType(AppSwitch).first);
@@ -73,7 +73,7 @@ void main() {
 
         expect(
           tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          colors.bgGround,
+          colors.bgSurface,
         );
         expect(find.byType(AppSwitch), findsNWidgets(2));
         expect(tester.takeException(), isNull);

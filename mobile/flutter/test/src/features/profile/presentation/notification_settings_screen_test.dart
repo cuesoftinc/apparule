@@ -9,8 +9,8 @@ import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/pump_variant.dart';
 
-/// B7 Notifications sub-screen: the seven canvas toggles (207:2),
-/// persisting through the account repository.
+/// B7 Notifications sub-screen (562:21503): the seven toggles as flat icon
+/// rows under section heads, persisting through the account repository.
 void main() {
   final pinned = DateTime.utc(2026, 7, 22, 12);
 
@@ -34,6 +34,9 @@ void main() {
     expect(find.text('Fresh Outfits from People You Follow'), findsOneWidget);
     expect(find.text('Measurement Freshness Reminders'), findsOneWidget);
     expect(find.text('Email Digest'), findsOneWidget);
+    expect(find.text('Activity'), findsOneWidget);
+    expect(find.text('Updates'), findsOneWidget);
+    expect(find.text('Email'), findsOneWidget);
     expect(
       find.text(
         'Payment receipts and delivery confirmations are '
@@ -42,12 +45,13 @@ void main() {
       findsOneWidget,
     );
 
-    // Seeded states: new-followers + email-digest start off.
+    // Seeded states (rows in Figma order): new-followers + email-digest
+    // start off.
     final switches = tester
         .widgetList<AppSwitch>(find.byType(AppSwitch))
         .toList();
     expect(switches.map((s) => s.value), <bool>[
-      true, true, true, false, true, true, false, //
+      true, false, true, true, true, true, false, //
     ]);
 
     // Toggling persists through the repository (MI-18 optimistic).
@@ -70,7 +74,7 @@ void main() {
 
         expect(
           tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          colors.bgGround,
+          colors.bgSurface,
         );
         expect(find.byType(AppSwitch), findsNWidgets(7));
         expect(tester.takeException(), isNull);

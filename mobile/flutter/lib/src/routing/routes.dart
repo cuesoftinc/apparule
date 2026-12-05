@@ -42,9 +42,11 @@ import 'package:apparule/src/features/orders/presentation/order_thread_screen.da
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
+import 'package:apparule/src/features/profile/presentation/appearance_screen.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/help_support_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notification_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
@@ -97,6 +99,7 @@ part 'routes.g.dart';
       routes: <TypedRoute<RouteData>>[
         TypedGoRoute<ProfileRoute>(path: '/profile'),
         TypedGoRoute<OrdersRoute>(path: '/orders'),
+        TypedGoRoute<SettingsRoute>(path: '/settings'),
       ],
     ),
   ],
@@ -488,16 +491,9 @@ class FollowingRoute extends GoRouteData with $FollowingRoute {
   );
 }
 
-/// B7 — settings (C9's gear). The three sub-screens nest beneath so a
-/// sub-screen deep link stacks the root under it.
-@TypedGoRoute<SettingsRoute>(
-  path: '/settings',
-  routes: <TypedRoute<RouteData>>[
-    TypedGoRoute<NotificationSettingsRoute>(path: 'notifications'),
-    TypedGoRoute<PrivacySettingsRoute>(path: 'privacy'),
-    TypedGoRoute<AccountDataRoute>(path: 'account'),
-  ],
-)
+/// B7 — settings (C9's gear): a route of the You branch, its Figma frames
+/// carry the tab bar. The sub-screens are full-screen siblings (their frames
+/// carry the home indicator), so they draw over the tab bar.
 class SettingsRoute extends GoRouteData with $SettingsRoute {
   const SettingsRoute();
 
@@ -507,6 +503,7 @@ class SettingsRoute extends GoRouteData with $SettingsRoute {
 }
 
 /// B7 sub-screen — per-event notification toggles.
+@TypedGoRoute<NotificationSettingsRoute>(path: '/settings/notifications')
 class NotificationSettingsRoute extends GoRouteData
     with $NotificationSettingsRoute {
   const NotificationSettingsRoute();
@@ -517,6 +514,7 @@ class NotificationSettingsRoute extends GoRouteData
 }
 
 /// B7 sub-screen — privacy & consent.
+@TypedGoRoute<PrivacySettingsRoute>(path: '/settings/privacy')
 class PrivacySettingsRoute extends GoRouteData with $PrivacySettingsRoute {
   const PrivacySettingsRoute();
 
@@ -526,12 +524,33 @@ class PrivacySettingsRoute extends GoRouteData with $PrivacySettingsRoute {
 }
 
 /// B7 sub-screen — account & data (the danger ladder lives here).
+@TypedGoRoute<AccountDataRoute>(path: '/settings/account')
 class AccountDataRoute extends GoRouteData with $AccountDataRoute {
   const AccountDataRoute();
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const AccountDataScreen();
+}
+
+/// B7 sub-screen — appearance: theme, language and measurement set.
+@TypedGoRoute<AppearanceRoute>(path: '/settings/appearance')
+class AppearanceRoute extends GoRouteData with $AppearanceRoute {
+  const AppearanceRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const AppearanceScreen();
+}
+
+/// B7 sub-screen — help and support: the guide and the legal pages.
+@TypedGoRoute<HelpSupportRoute>(path: '/settings/help')
+class HelpSupportRoute extends GoRouteData with $HelpSupportRoute {
+  const HelpSupportRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const HelpSupportScreen();
 }
 
 /// C13 — designer onboarding intro (§5 route map).
