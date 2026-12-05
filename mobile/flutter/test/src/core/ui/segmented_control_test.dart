@@ -119,5 +119,10 @@ void main() {
       );
       handle.dispose();
     });
+
+    testWidgets('a selection outside the segments is refused', (tester) async {
+      await pumpComponent(tester, _control('nowhere', (_) {}));
+      expect(tester.takeException(), isA<AssertionError>());
+    });
   });
 }

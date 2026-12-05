@@ -35,7 +35,7 @@ void main() {
   }
 
   Future<void> scrollToSave(WidgetTester tester) => tester.scrollUntilVisible(
-    find.text('Save to vault'),
+    find.text('Save to Vault'),
     120,
     scrollable: find.byType(Scrollable).first,
   );
@@ -53,14 +53,11 @@ void main() {
     expect(find.text('Chest girth'), findsNothing);
 
     // Every women row exists in the virtualized list (18 measures).
-    expect(
-      kManualTemplates[MeasurementTemplate.women],
-      hasLength(18),
-    );
+    expect(kManualTemplates[MeasurementTemplate.women], hasLength(18));
 
     // No value yet → the save CTA is the disabled Button state.
     await scrollToSave(tester);
-    await tester.tap(find.text('Save to vault'));
+    await tester.tap(find.text('Save to Vault'));
     await tester.pumpAndSettle();
     expect(find.byType(VaultScreen), findsNothing);
   });
@@ -74,7 +71,7 @@ void main() {
     await tester.pump();
 
     await scrollToSave(tester);
-    await tester.tap(find.text('Save to vault'));
+    await tester.tap(find.text('Save to Vault'));
     await tester.pumpAndSettle();
 
     expect(find.byType(VaultScreen), findsOneWidget);
@@ -84,7 +81,7 @@ void main() {
     expect(find.text('21.0 in'), findsOneWidget);
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Manual entry'), findsWidgets);
+    expect(find.textContaining('Manual Entry'), findsWidgets);
   });
 
   testWidgets('out-of-range values prompt a double-check, never a block', (
@@ -106,7 +103,7 @@ void main() {
 
     // Advisory only: the save still goes through (bodies vary).
     await scrollToSave(tester);
-    await tester.tap(find.text('Save to vault'));
+    await tester.tap(find.text('Save to Vault'));
     await tester.pumpAndSettle();
     expect(find.byType(VaultScreen), findsOneWidget);
     expect(find.text('90.0 in'), findsOneWidget);
@@ -118,20 +115,17 @@ void main() {
     await bootToManualEntry(tester, profileRepository: profileRepository);
 
     // Chooser replaces the rows — no measure inputs, no save CTA yet.
-    expect(find.text('Save to vault'), findsNothing);
+    expect(find.text('Save to Vault'), findsNothing);
     expect(find.text('Shoulder'), findsNothing);
 
-    await tester.tap(find.text('Men’s measurements'));
+    await tester.tap(find.text('Men’s Measurements'));
     await tester.pumpAndSettle();
 
     // The men template renders in place (14 measures; neck is men-only).
     expect(find.text('Shoulder'), findsOneWidget);
     expect(find.text('Chest'), findsOneWidget);
     expect(find.text('Bust'), findsNothing);
-    expect(
-      kManualTemplates[MeasurementTemplate.men],
-      hasLength(14),
-    );
+    expect(kManualTemplates[MeasurementTemplate.men], hasLength(14));
 
     // Persisted (the PATCH /me analogue): the profile now carries it.
     final me = await profileRepository.me();

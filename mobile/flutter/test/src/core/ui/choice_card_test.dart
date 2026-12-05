@@ -15,7 +15,7 @@ void main() {
             width: 358,
             child: ChoiceCard(
               icon: LucideIcons.camera,
-              title: 'Take measurements',
+              title: 'Take Measurements',
               subtitle: 'Two photos — about a minute',
               primary: true,
               onTap: () => taps++,
@@ -24,7 +24,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Take measurements'), findsOneWidget);
+      expect(find.text('Take Measurements'), findsOneWidget);
       expect(find.text('Two photos — about a minute'), findsOneWidget);
       expect(find.byIcon(LucideIcons.camera), findsOneWidget);
 
@@ -89,7 +89,7 @@ void main() {
             width: 358,
             child: ChoiceCard(
               icon: LucideIcons.shirt,
-              title: 'Post an outfit',
+              title: 'Post an Outfit',
               subtitle: 'Become a designer to post',
               onTap: () {},
             ),
@@ -98,7 +98,7 @@ void main() {
       );
 
       expect(
-        find.bySemanticsLabel('Post an outfit. Become a designer to post'),
+        find.bySemanticsLabel('Post an Outfit. Become a designer to post'),
         findsOneWidget,
       );
     });

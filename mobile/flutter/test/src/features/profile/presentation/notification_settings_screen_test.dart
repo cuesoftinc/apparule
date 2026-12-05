@@ -27,13 +27,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AppSwitch), findsNWidgets(7));
-    expect(find.text('Quotes & order status'), findsOneWidget);
-    expect(find.text('New requests (designers)'), findsOneWidget);
-    expect(find.text('Likes & comments'), findsOneWidget);
-    expect(find.text('New followers'), findsOneWidget);
-    expect(find.text('Fresh outfits from people you follow'), findsOneWidget);
-    expect(find.text('Measurement freshness reminders'), findsOneWidget);
-    expect(find.text('Email digest'), findsOneWidget);
+    expect(find.text('Quotes and Order Status'), findsOneWidget);
+    expect(find.text('New Requests (Designers)'), findsOneWidget);
+    expect(find.text('Likes and Comments'), findsOneWidget);
+    expect(find.text('New Followers'), findsOneWidget);
+    expect(find.text('Fresh Outfits from People You Follow'), findsOneWidget);
+    expect(find.text('Measurement Freshness Reminders'), findsOneWidget);
+    expect(find.text('Email Digest'), findsOneWidget);
     expect(
       find.text(
         'Payment receipts and delivery confirmations are '

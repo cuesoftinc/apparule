@@ -50,15 +50,11 @@ void main() {
     return orders;
   }
 
-  Finder pill(String label) => find.descendant(
-    of: find.byType(StatusPill),
-    matching: find.text(label),
-  );
+  Finder pill(String label) =>
+      find.descendant(of: find.byType(StatusPill), matching: find.text(label));
 
-  Finder inSheet(String label) => find.descendant(
-    of: find.byType(Sheet),
-    matching: find.text(label),
-  );
+  Finder inSheet(String label) =>
+      find.descendant(of: find.byType(Sheet), matching: find.text(label));
 
   group('#APR-1042 (in_progress, customer)', () {
     testWidgets('renders timeline, escrow box and the frozen snapshot', (
@@ -85,15 +81,10 @@ void main() {
       expect(find.text('38.0 in'), findsOneWidget);
 
       // MI-17 thread narrates the order.
-      expect(
-        find.textContaining('Fabric cut today'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Fabric cut today'), findsOneWidget);
     });
 
-    testWidgets('the counterparty line opens their C9 profile', (
-      tester,
-    ) async {
+    testWidgets('the counterparty line opens their C9 profile', (tester) async {
       await bootToOrder(tester, 'req-apr-1042');
 
       // Web OrderDetailView parity: the counterparty links their
@@ -197,10 +188,7 @@ void main() {
     await bootToOrder(tester, 'req-apr-1036');
 
     expect(find.text('₦35,000 held in escrow'), findsOneWidget);
-    expect(
-      find.textContaining('Your money stays with Apparule'),
-      findsNothing,
-    );
+    expect(find.textContaining('Your money stays with Apparule'), findsNothing);
   });
 
   testWidgets('#APR-1044 (shipped): confirm delivery passes the ARMED '
@@ -424,19 +412,12 @@ void main() {
   });
 
   group('D43: decline/dispute reasons surface to the counterparty', () {
-    testWidgets('#APR-1012 (declined) renders the reason line', (
-      tester,
-    ) async {
+    testWidgets('#APR-1012 (declined) renders the reason line', (tester) async {
       await bootToOrder(tester, 'req-apr-1012');
-      expect(
-        find.text('Declined: Fully booked this month'),
-        findsOneWidget,
-      );
+      expect(find.text('Declined: Fully booked this month'), findsOneWidget);
     });
 
-    testWidgets('#APR-1018 (disputed) renders reason + detail', (
-      tester,
-    ) async {
+    testWidgets('#APR-1018 (disputed) renders reason + detail', (tester) async {
       await bootToOrder(tester, 'req-apr-1018');
       expect(
         find.textContaining('Dispute open (Not as described)'),
@@ -491,14 +472,14 @@ void main() {
       // The text SURVIVES in the failed bubble, with the retry
       // affordance — never silently discarded.
       expect(find.textContaining('Any progress photos?'), findsOneWidget);
-      expect(find.text("Couldn't send — tap to retry"), findsOneWidget);
+      expect(find.text('Couldn’t send — tap to retry'), findsOneWidget);
 
       // Retry re-sends the same body (the seam has disarmed).
-      await tester.tap(find.text("Couldn't send — tap to retry"));
+      await tester.tap(find.text('Couldn’t send — tap to retry'));
       await tester.pump();
       await tester.pump();
       expect(find.textContaining('Any progress photos?'), findsOneWidget);
-      expect(find.text("Couldn't send — tap to retry"), findsNothing);
+      expect(find.text('Couldn’t send — tap to retry'), findsNothing);
       // Flush the MI-17 hold-back the successful send scheduled.
       await tester.pump(const Duration(milliseconds: 1600));
       await tester.pumpAndSettle();

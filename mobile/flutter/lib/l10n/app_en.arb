@@ -65,11 +65,11 @@
   "@welcomeLegalPrivacy": {
     "description": "Welcome screen legal link → https://privacy.cuesoft.io."
   },
-  "signInLegalTerms": "Terms",
+  "signInLegalTerms": "Terms of service",
   "@signInLegalTerms": {
     "description": "Legal footer link text → https://terms.cuesoft.io."
   },
-  "signInLegalPrivacy": "Privacy Policy",
+  "signInLegalPrivacy": "Privacy policy",
   "@signInLegalPrivacy": {
     "description": "Legal footer link text → https://privacy.cuesoft.io."
   },
@@ -124,7 +124,7 @@
   "@signInErrorAccountConflict": {
     "description": "API account_conflict on Apple sign-in."
   },
-  "signInErrorNetwork": "You're offline — check your connection and try again.",
+  "signInErrorNetwork": "You’re offline — check your connection and try again.",
   "@signInErrorNetwork": {
     "description": "Firebase network-request-failed (flows/auth.md §4)."
   },
@@ -139,14 +139,14 @@
   "ageTitle": "Your Age",
   "ageEyebrow": "One Last Step",
   "ageHeading": "How Old Are You?",
-  "ageSubtitle": "Apparule is for people 13 and over. Under 18? A parent or guardian must agree first.",
+  "ageSubtitle": "Apparule is for people 13 and over. Under 18s need a parent or guardian to agree.",
   "ageAdult": "I am 18 or older",
   "ageAdultDetail": "You agree to the terms for yourself.",
   "ageTeen": "I am 13 to 17",
-  "ageTeenDetail": "A parent or guardian must agree before you continue.",
+  "ageTeenDetail": "A parent or guardian must agree before you can use Apparule.",
   "ageParentEmailLabel": "Parent or Guardian Email",
   "ageParentEmailHint": "parent@example.com",
-  "ageParentEmailHelper": "We will email them a link to approve your account.",
+  "ageParentEmailHelper": "We will email them a link to approve you.",
   "ageAskedParent": "I have asked my parent or guardian",
   "ageSendConsent": "Send Consent Request",
   "ageContinue": "Continue",
@@ -163,21 +163,21 @@
     }
   },
   "firstActionSubtitle": "Two ways to start — you can always do the other later.",
-  "firstActionMeasure": "Take your first measurement",
+  "firstActionMeasure": "Take Your First Measurement",
   "firstActionMeasureMeta": "Two photos — about a minute",
-  "firstActionExplore": "Explore outfits",
+  "firstActionExplore": "Explore Outfits",
   "firstActionExploreMeta": "Browse Lagos designers first",
-  "firstActionSkip": "Skip for now",
+  "firstActionSkip": "Skip for Now",
   "createChooserTitle": "Create",
-  "createChooserMeasureTitle": "Take measurements",
+  "createChooserMeasureTitle": "Take Measurements",
   "createChooserMeasureMeta": "Two photos — about a minute",
-  "createChooserPostTitle": "Post an outfit",
+  "createChooserPostTitle": "Post an Outfit",
   "createChooserPostMetaNonDesigner": "Become a designer to post",
   "createChooserPostMetaDesigner": "Share a look with its fit data",
   "@createChooserPostMetaDesigner": {
     "description": "M-11 create chooser (canvas 548:2725): the ➕ tab's two-option sheet. Non-designers route Post-an-outfit to C13 become-a-designer; designers see the fit-data subtitle and route to the C15 composer."
   },
-  "composerTitle": "New post",
+  "composerTitle": "New Post",
   "composerPhotosLabel": "Photos ({count}/10)",
   "@composerPhotosLabel": {
     "description": "C15 media-grid section label (canvas 551:2866/551:4152) — count moves with the picked set; 10 is the ratified cap.",
@@ -187,14 +187,14 @@
       }
     }
   },
-  "composerAddPhotos": "Add photos",
+  "composerAddPhotos": "Add Photos",
   "composerLimitsHelper": "Up to 10 photos — JPEG, PNG or WebP, 10 MB max.",
   "@composerLimitsHelper": {
     "description": "C15 empty-state helper under the dashed add-zone — the ratified media contract in canvas voice."
   },
   "composerCaptionLabel": "Caption",
   "composerCaptionHint": "Tell customers about the piece — fabric, fit, occasion…",
-  "composerSnapshotTitle": "Attach measurement snapshot",
+  "composerSnapshotTitle": "Attach Measurement Snapshot",
   "composerSnapshotHelper": "Posts carry the fit data this look was tailored for — buyers request with exact measurements.",
   "@composerSnapshotHelper": {
     "description": "C15 snapshot-attach card helper (canvas 551:4251) — the M-11 differentiator copy."
@@ -231,7 +231,7 @@
     "description": "C15 action on an unsure photo: sends it to the trust and safety queue (POST /media/appeals) — web composer copy verbatim."
   },
   "composerReviewSent": "Sent for review. Remove this photo to carry on.",
-  "composerReviewFailed": "Couldn't send it. Try again.",
+  "composerReviewFailed": "Couldn’t send it. Try again.",
   "composerRejectedType": "Images must be JPEG, PNG, or WebP",
   "@composerRejectedType": {
     "description": "C15 pick rejection — web B5 composer copy verbatim."
@@ -252,7 +252,7 @@
   "@vaultSessionScan": {
     "description": "C7 session-group label for pipeline sessions."
   },
-  "vaultSessionManual": "Manual entry",
+  "vaultSessionManual": "Manual Entry",
   "@vaultSessionManual": {
     "description": "C7 session-group label for method: manual sessions."
   },
@@ -269,7 +269,7 @@
   "vaultFreshnessAging": "Aging",
   "vaultFreshnessStale": "Stale",
   "vaultRetake": "Retake",
-  "vaultRetakeSheetTitle": "Retake your measurements",
+  "vaultRetakeSheetTitle": "Retake Your Measurements",
   "@vaultRetakeSheetTitle": {
     "description": "The B4/C7 capture-options sheet the header Retake opens (canvas 173:698)."
   },
@@ -277,12 +277,12 @@
   "@vaultConsentNote": {
     "description": "C7 consent + retention notice (canvas 173:698; data-model.md §4)."
   },
-  "vaultDownloadData": "Download my data",
-  "vaultDeleteAll": "Delete all measurements",
+  "vaultDownloadData": "Download My Data",
+  "vaultDeleteAll": "Delete All Measurements",
   "@vaultDeleteAll": {
     "description": "The B4-parity rights links — both resolve at the B7 Account & data screen."
   },
-  "vaultHistoryTitle": "{name} history",
+  "vaultHistoryTitle": "{name} History",
   "@vaultHistoryTitle": {
     "description": "C7 metric history sheet title (pages.md C7 = B4: sessions list, method chips, delete session).",
     "placeholders": {
@@ -291,19 +291,19 @@
       }
     }
   },
-  "vaultDeleteSession": "Delete session",
+  "vaultDeleteSession": "Delete Session",
   "vaultSessionDeleted": "Session deleted",
-  "vaultExportSession": "Export session",
-  "vaultExportSheetTitle": "Export session",
+  "vaultExportSession": "Export Session",
+  "vaultExportSheetTitle": "Export Session",
   "vaultExportPdf": "PDF",
   "vaultExportCsv": "CSV",
   "vaultExportedToast": "Session exported — CSV copied to clipboard",
   "@vaultExportedToast": {
     "description": "C7 per-session export (F2-9): the fake export lands on the clipboard until a share seam is ratified."
   },
-  "vaultLoadError": "The vault couldn't load — try again",
+  "vaultLoadError": "The vault couldn’t load — try again",
   "vaultRetry": "Retry",
-  "guideTitle": "How to measure",
+  "guideTitle": "How to Measure",
   "@guideTitle": {
     "description": "C6 guide top-bar title — legacy salvage copy (§11)."
   },
@@ -312,7 +312,7 @@
     "description": "Guide skip affordance — rendered only after the first completion (§10 persisted flag)."
   },
   "guideNext": "Next",
-  "guideStartCapture": "Start capture",
+  "guideStartCapture": "Start Capture",
   "@guideStartCapture": {
     "description": "Guide last-page CTA into the C6 camera."
   },
@@ -333,26 +333,26 @@
   "@guideStep1Body1": {
     "description": "GuidePage step=intro body (canvas 529:2441 — two-photo canon, M-10)."
   },
-  "guideStep2Title": "Get ready",
+  "guideStep2Title": "Get Ready",
   "guideStep2Body1": "Wear fitted clothes — loose fabric hides your shape. Tie long hair back.",
   "guideStep2Body2": "Bare feet on the floor — socks are fine.",
-  "guideStep3Title": "Set your phone up",
+  "guideStep3Title": "Set Your Phone Up",
   "guideStep3Body1": "Stand your phone upright on a flat surface, camera facing you, and step 5–6 feet back.",
   "guideStep3Body2": "Make sure no one else is in the frame.",
   "guideStep3Body3": "Face the light — even, bright lighting keeps the photo sharp.",
   "@guideStep3Body3": {
     "description": "GuidePage step=setup lighting bullet — NEW canvas copy (529:8935): teaches the poor_lighting/blurry QC checks before the camera opens."
   },
-  "guideStep4Title": "Strike the pose",
+  "guideStep4Title": "Strike the Pose",
   "guideStep4Body1": "Stand tall facing the camera, head high.",
   "guideStep4Body2": "Raise both arms to about 45 degrees and keep your feet about a foot apart.",
-  "guideStep5Title": "Turn to the side",
+  "guideStep5Title": "Turn to the Side",
   "guideStep5Body1": "Turn right 90 degrees — your side to the camera.",
   "guideStep5Body2": "Stand straight with your arms relaxed at your sides.",
   "@guideStep5Body2": {
     "description": "GuidePage step=pose-side (canvas 540:9172, M-10) — the side pose teaches the arms-relaxed QC rule."
   },
-  "captureHeightTitle": "Your height",
+  "captureHeightTitle": "Your Height",
   "captureHeightBody": "Height turns your photos’ pixels into real measurements — it’s collected once per capture and frozen into the session.",
   "@captureHeightBody": {
     "description": "Height-step explainer (capture-qc.md §3 scale; flows/vault.md §1) — unit-neutral canvas copy (typographic apostrophes are canvas-exact); the pipeline stays canonical cm internally."
@@ -413,10 +413,9 @@
   "captureHeaderTitle": "Body Capture",
   "captureHelp": "Help",
   "captureBack": "Back",
-  "captureStepFront": "Step 1 of 2 · Front Photo",
-  "captureStepSide": "Step 1 of 2 · Side Photo",
-  "captureStepHeight": "Step 1 of 2 · Your Height",
-  "captureStepCheck": "Step 2 of 2 · Quality Check",
+  "captureStepFront": "Pose 1 of 2 · Front Photo",
+  "captureStepSide": "Pose 2 of 2 · Side Photo",
+  "captureStepCheck": "Quality Check",
   "captureTip1": "Stand 2–3 m away",
   "captureTip2": "Arms slightly out",
   "captureTip2Side": "Arms relaxed at your sides",
@@ -517,7 +516,7 @@
       }
     }
   },
-  "manualEntryTitle": "Enter measurements manually",
+  "manualEntryTitle": "Enter Measurements Manually",
   "manualEntryBody": "Use a tape measure and enter values in inches. Out-of-range values just ask for a double-check — bodies vary.",
   "@manualEntryBody": {
     "description": "MI-13 manual-entry explainer (flows/vault.md §2 advisory ranges) — inches are the default display unit (A-9)."
@@ -538,12 +537,12 @@
     }
   },
   "vaultShare": "Share",
-  "vaultShareSheetTitle": "Share measurements",
+  "vaultShareSheetTitle": "Share Measurements",
   "vaultShareText": "Text message (WhatsApp, SMS)",
   "vaultShareCopied": "Measurements copied",
-  "shareSheetTitle": "Share this outfit",
-  "shareLinkOnly": "Share link",
-  "shareLinkWithMeasurements": "Share link + my measurements",
+  "shareSheetTitle": "Share This Outfit",
+  "shareLinkOnly": "Share Link",
+  "shareLinkWithMeasurements": "Share Link + My Measurements",
   "shareWithMeasurementsHint": "Adding measurements shares your latest tape values as text — handy when asking a tailor to make you this style.",
   "feedShareCopiedWithMeasurements": "Link + measurements copied",
   "manualTemplateTitle": "Choose Your Measurement Set",
@@ -551,14 +550,14 @@
   "@manualTemplateBody": {
     "description": "A-10 one-time chooser body on the manual entry screen (flows/vault.md §2)."
   },
-  "manualTemplateWomen": "Women’s measurements",
-  "manualTemplateMen": "Men’s measurements",
+  "manualTemplateWomen": "Women’s Measurements",
+  "manualTemplateMen": "Men’s Measurements",
   "manualTemplateWomenShort": "Women",
   "manualTemplateMenShort": "Men",
-  "settingsMeasurementSet": "Measurement set",
+  "settingsMeasurementSet": "Measurement Set",
   "settingsMeasurementSetMeta": "The tape fields offered by manual entry",
-  "manualEntrySave": "Save to vault",
-  "manualEntryUseCamera": "Use the camera instead",
+  "manualEntrySave": "Save to Vault",
+  "manualEntryUseCamera": "Use the Camera Instead",
   "@manualEntryUseCamera": {
     "description": "Manual-entry escape hatch back to the C6 camera (canvas 267:2)."
   },
@@ -591,16 +590,16 @@
   "@feedShareCopied": {
     "description": "MI-9 share confirmation after the post permalink lands on the clipboard."
   },
-  "feedErrorLine": "The feed couldn't load — try again.",
+  "feedErrorLine": "The feed couldn’t load — try again.",
   "feedRetry": "Retry",
   "postOptionsLabel": "More options",
   "@postOptionsLabel": {
     "description": "PostCard ⋯ overflow semantics label (opens the post-options sheet)."
   },
-  "postOptionsTitle": "Post options",
-  "postOptionsCopyLink": "Copy link",
-  "postOptionsReport": "Report post",
-  "reportTitle": "Report post",
+  "postOptionsTitle": "Post Options",
+  "postOptionsCopyLink": "Copy Link",
+  "postOptionsReport": "Report Post",
+  "reportTitle": "Report Post",
   "reportReasonLabel": "Why are you reporting this?",
   "reportReasonSpam": "Spam",
   "reportReasonInappropriate": "Inappropriate content",
@@ -614,13 +613,13 @@
   "@reportSentToast": {
     "description": "SOC-009 report confirmation (web PostOptionsSheet copy parity)."
   },
-  "reportFailedToast": "Couldn't send the report",
+  "reportFailedToast": "Couldn’t send the report",
   "exploreSearchHint": "Search designers, styles, tags...",
-  "exploreRecentSearches": "Recent searches",
+  "exploreRecentSearches": "Recent Searches",
   "@exploreRecentSearches": {
     "description": "C3 recent-searches dropdown semantics label (web ExploreView nav aria-label parity)."
   },
-  "exploreNearMe": "Near me",
+  "exploreNearMe": "Near Me",
   "@exploreNearMe": {
     "description": "C3 proximity re-rank chip (pages.md B2: ranking, not a hard filter)."
   },
@@ -643,7 +642,7 @@
       }
     }
   },
-  "exploreClearSearch": "Clear search",
+  "exploreClearSearch": "Clear Search",
   "exploreNoFilterResults": "Nothing matches that filter",
   "exploreNoDesigners": "No designers match \"{query}\"",
   "@exploreNoDesigners": {
@@ -654,7 +653,7 @@
     }
   },
   "postDetailTitle": "Post",
-  "postRequestCta": "Request this outfit",
+  "postRequestCta": "Request This Outfit",
   "@postRequestCta": {
     "description": "C4 pinned bottom CTA → the C5 stepper (same copy as the PostCard module's cta axis)."
   },
@@ -810,7 +809,7 @@
   },
   "requestSubmit": "Submit Request",
   "requestSuccessTitle": "Request Sent",
-  "requestSuccessBody": "{designer} usually replies with a quote within a day. We'll notify you the moment it lands.",
+  "requestSuccessBody": "{designer} usually replies with a quote within a day. We’ll notify you the moment it lands.",
   "@requestSuccessBody": {
     "placeholders": {
       "designer": {
@@ -823,7 +822,7 @@
   "ordersAsCustomer": "As Customer",
   "ordersAsDesigner": "As Designer",
   "screenBackLabel": "Back",
-  "screenLoadFailed": "We couldn't load this. Try again.",
+  "screenLoadFailed": "We couldn’t load this. Try again.",
   "screenRetry": "Retry",
   "dateSheetConfirm": "Select Date",
   "dateSheetPreviousMonth": "Previous Month",
@@ -936,12 +935,12 @@
   "disputeFooter": "Payout is frozen while we review. For size disputes, the measurement snapshot from this order is attached automatically.",
   "disputeReasonNotReceived": "Never arrived",
   "disputeReasonNotAsDescribed": "Not as described",
-  "disputeReasonSizeWrong": "Size doesn't fit",
+  "disputeReasonSizeWrong": "Size doesn’t fit",
   "disputeReasonOther": "Something else",
   "declineTitle": "Decline This Request",
   "declineReasonLabel": "Reason",
   "declineNoteLabel": "Add a Note (Optional)",
-  "declineNoteHint": "Thanks for the interest — I can't take this on before your date.",
+  "declineNoteHint": "Thanks for the interest — I can’t take this on before your date.",
   "declineSubmit": "Decline Request",
   "declineFooter": "The customer is notified right away, and their measurement snapshot is removed from your view.",
   "declineReasonWorkload": "Fully booked this month",
@@ -1015,7 +1014,7 @@
   "@threadSending": {
     "description": "D40/MI-18 — the optimistic bubble's in-flight meta line."
   },
-  "threadFailedRetry": "Couldn't send — tap to retry",
+  "threadFailedRetry": "Couldn’t send — tap to retry",
   "@threadFailedRetry": {
     "description": "D40/MI-18 — the failed bubble's retry affordance; the text survives in the bubble."
   },
@@ -1023,8 +1022,8 @@
   "@requestRecipientName": {
     "description": "D15 — part of the six-field REQUIRED_DELIVERY set (web AddressFieldset parity)."
   },
-  "requestBudgetWarning": "Your budget is below the designer's base price — they may decline or quote higher.",
-  "requestTurnaroundWarning": "Designer's typical turnaround is {days} days — that date may be tight.",
+  "requestBudgetWarning": "Your budget is below the designer’s base price — they may decline or quote higher.",
+  "requestTurnaroundWarning": "Designer’s typical turnaround is {days} days — that date may be tight.",
   "@requestTurnaroundWarning": {
     "description": "D44 soft warning (web turnaroundWarning parity) — warn, never block.",
     "placeholders": {
@@ -1076,8 +1075,8 @@
   "profilePosts": "posts",
   "profileFollowers": "followers",
   "profileFollowingLabel": "following",
-  "profileEditProfile": "Edit profile",
-  "profileMeasurementVault": "Measurement vault",
+  "profileEditProfile": "Edit Profile",
+  "profileMeasurementVault": "Measurement Vault",
   "profileTabPosts": "Posts",
   "@profileTabPosts": {
     "description": "Semantic label for the C9 grid tab when a designer side exists."
@@ -1089,11 +1088,11 @@
   "profileTabSaved": "Saved looks",
   "profileLikedEmpty": "Outfits you like will collect here.",
   "profilePostsEmpty": "Publish your first outfit and it will show here.",
-  "profileSavedEmpty": "Save outfits you love and they'll collect here.",
+  "profileSavedEmpty": "Save outfits you love and they’ll collect here.",
   "@profileSavedEmpty": {
     "description": "Web ProfileView saved-tab empty copy, verbatim."
   },
-  "profileNotFound": "@{username} doesn't exist (or isn't visible).",
+  "profileNotFound": "@{username} doesn’t exist (or isn’t visible).",
   "@profileNotFound": {
     "description": "C9 public profile miss — web ProfileView copy.",
     "placeholders": {
@@ -1102,19 +1101,19 @@
       }
     }
   },
-  "profileNotFoundTitle": "Profile not found",
+  "profileNotFoundTitle": "Profile Not Found",
   "@profileNotFoundTitle": {
     "description": "Not-found state title on a profile or follow list that does not exist (web ProfileView heading)."
   },
-  "profileNotFoundOwn": "This profile doesn't exist (or isn't visible).",
+  "profileNotFoundOwn": "This profile doesn’t exist (or isn’t visible).",
   "@profileNotFoundOwn": {
     "description": "Not-found state body on the own-profile tab, where no username is in hand."
   },
-  "postNotFoundTitle": "Post not found",
+  "postNotFoundTitle": "Post Not Found",
   "@postNotFoundTitle": {
     "description": "Not-found state title on a post or its comments when the post is missing, removed or hidden."
   },
-  "postNotFound": "This post doesn't exist (or isn't visible).",
+  "postNotFound": "This post doesn’t exist (or isn’t visible).",
   "@postNotFound": {
     "description": "Not-found state body on a post or its comments when the post is missing, removed or hidden."
   },
@@ -1122,7 +1121,7 @@
   "@profileMeasurementsPrivate": {
     "description": "Regular-user profile lock line (web ProfileView; APP-005 story)."
   },
-  "profileRequestOutfit": "Request an outfit",
+  "profileRequestOutfit": "Request an Outfit",
   "unfollowTitle": "Unfollow?",
   "unfollowBody": "Their new outfits will stop showing in your feed.",
   "unfollowConfirm": "Unfollow @{username}",
@@ -1162,7 +1161,7 @@
       }
     }
   },
-  "editProfileDisplayName": "Display name",
+  "editProfileDisplayName": "Display Name",
   "editProfileDisplayNameHelper": "Shown on your posts and profile",
   "editProfileBio": "Bio",
   "editProfileBioHint": "A line about your style",
@@ -1173,23 +1172,41 @@
   "@editProfileLocationHelper": {
     "description": "X-10 tier-1 explainer, pages.md B7 verbatim."
   },
-  "editProfileSave": "Save changes",
+  "editProfileSave": "Save Changes",
   "settingsTitle": "Settings",
   "settingsDeletionPendingBanner": "Account deletion requested — your data will be removed after the 30-day grace period.",
   "@settingsDeletionPendingBanner": {
     "description": "Web SettingsView banner copy, verbatim."
   },
   "settingsAccountSection": "Account",
-  "settingsGoogleIdentity": "{email} (Google)",
-  "@settingsGoogleIdentity": {
-    "description": "X-1: Google is the only identity — the email renders as fact, not editable.",
+  "settingsIdentityGoogle": "{email} (Google)",
+  "@settingsIdentityGoogle": {
+    "description": "Settings account line for a Google sign-in; the email renders as fact, not editable.",
     "placeholders": {
       "email": {
         "type": "String"
       }
     }
   },
-  "settingsCreatorSection": "Creator profile",
+  "settingsIdentityApple": "{email} (Apple)",
+  "@settingsIdentityApple": {
+    "description": "Settings account line for a Sign in with Apple account.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsIdentityEmailCode": "{email} (email code)",
+  "@settingsIdentityEmailCode": {
+    "description": "Settings account line for an email one-time code account.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsCreatorSection": "Creator Profile",
   "settingsBecomeDesigner": "Become a Designer",
   "settingsBecomeDesignerMeta": "Post outfits, get commissioned, get paid",
   "settingsDesignerActive": "Designer profile active",
@@ -1197,7 +1214,7 @@
   "settingsPayoutLapsedMeta": "Payout verification lapsed — re-verify",
   "settingsPayoutPendingMeta": "Finish verification to accept requests",
   "settingsEarningsMeta": "Balance, escrow, payout history",
-  "settingsAppearanceSection": "Appearance & language",
+  "settingsAppearanceSection": "Appearance and Language",
   "settingsTheme": "Theme",
   "settingsThemeSystem": "System",
   "settingsThemeLight": "Light",
@@ -1206,32 +1223,32 @@
   "settingsLanguageEnglish": "English",
   "settingsNotificationsRow": "Notifications",
   "settingsNotificationsRowMeta": "Quotes, order status, social, payouts",
-  "settingsPrivacyRow": "Privacy & consent",
+  "settingsPrivacyRow": "Privacy and Consent",
   "settingsPrivacyRowMeta": "Consent history, capture-data retention",
-  "settingsAccountDataRow": "Account & data",
+  "settingsAccountDataRow": "Account and Data",
   "settingsAccountDataRowMeta": "Download my data · Delete all",
-  "notifPrefQuotesOrderStatus": "Quotes & order status",
-  "notifPrefNewRequests": "New requests (designers)",
-  "notifPrefLikesComments": "Likes & comments",
-  "notifPrefNewFollowers": "New followers",
-  "notifPrefFreshOutfits": "Fresh outfits from people you follow",
-  "notifPrefFreshnessReminders": "Measurement freshness reminders",
-  "notifPrefEmailDigest": "Email digest",
+  "notifPrefQuotesOrderStatus": "Quotes and Order Status",
+  "notifPrefNewRequests": "New Requests (Designers)",
+  "notifPrefLikesComments": "Likes and Comments",
+  "notifPrefNewFollowers": "New Followers",
+  "notifPrefFreshOutfits": "Fresh Outfits from People You Follow",
+  "notifPrefFreshnessReminders": "Measurement Freshness Reminders",
+  "notifPrefEmailDigest": "Email Digest",
   "notifPrefAlwaysSent": "Payment receipts and delivery confirmations are always sent.",
   "@notifPrefAlwaysSent": {
     "description": "B7-mobile Notifications footer (canvas 207:2) — no toggle by design."
   },
-  "privacyAiSection": "AI processing",
-  "privacyAiToggle": "Process my photos to estimate measurements",
+  "privacyAiSection": "AI Processing",
+  "privacyAiToggle": "Process My Photos to Estimate Measurements",
   "privacyAiHelper": "Required for camera capture. Manual entry stays available if you turn this off.",
-  "privacyRetentionSection": "Photo retention",
+  "privacyRetentionSection": "Photo Retention",
   "privacyRetentionBody": "Capture photos are deleted automatically 30 days after a session is saved. Your measurements are kept until you delete them.",
   "@privacyRetentionBody": {
     "description": "data-model.md §4 retention story (canvas 207:7155 verbatim)."
   },
-  "privacyNearbyToggle": "Use my city for nearby recommendations",
+  "privacyNearbyToggle": "Use My City for Nearby Recommendations",
   "privacyNearbyHelper": "Used only to recommend nearby designers — never shown on your posts.",
-  "privacyConsentSection": "Consent history",
+  "privacyConsentSection": "Consent History",
   "privacyConsentLine": "{document} — accepted {date}",
   "@privacyConsentLine": {
     "placeholders": {
@@ -1250,17 +1267,17 @@
   "accountDataSignedInWithApple": "Signed in with Apple",
   "accountDataSignedInWithEmailCode": "Signed in with an email code",
   "accountDataSignedIn": "Signed in",
-  "accountDataYourData": "Your data",
-  "accountDataDownload": "Download my data",
-  "accountDataDownloadHelper": "Measurements, sessions, posts and orders as JSON — we'll email a link within 24 hours.",
-  "accountDataExportQueued": "Export requested — we'll email a link within 24 hours.",
-  "accountDataDangerZone": "Danger zone",
-  "accountDataDelete": "Delete account & all data",
+  "accountDataYourData": "Your Data",
+  "accountDataDownload": "Download My Data",
+  "accountDataDownloadHelper": "Measurements, sessions, posts and orders as JSON — we’ll email a link within 24 hours.",
+  "accountDataExportQueued": "Export requested — we’ll email a link within 24 hours.",
+  "accountDataDangerZone": "Danger Zone",
+  "accountDataDelete": "Delete Account",
   "accountDataDeleteHelper": "Removes your measurements, photos, posts and order history. Open orders must finish or cancel first.",
   "accountDataDeletionRequested": "Deletion requested",
-  "accountDataDeletionFailed": "Couldn't request deletion",
-  "accountDataLogOut": "Log out",
-  "deleteSheetExportFirst": "Export everything first",
+  "accountDataDeletionFailed": "Couldn’t request deletion",
+  "accountDataLogOut": "Log Out",
+  "deleteSheetExportFirst": "Export Everything First",
   "@deleteSheetExportFirst": {
     "description": "The export escape hatch on the Delete Account screen — rights-first (data-model.md §4); not drawn in Figma."
   },
@@ -1305,7 +1322,7 @@
   "designerOnboardingBioHint": "Ankara & aso-oke, made to measure",
   "designerOnboardingBioHelper": "A line about what you sew",
   "designerOnboardingCreate": "Create Designer Profile",
-  "designerOnboardingFooter": "Post right away — add banking details when you're ready to accept requests.",
+  "designerOnboardingFooter": "Post right away — add banking details when you’re ready to accept requests.",
   "payoutTitle": "Payout Account",
   "payoutIntro": "Requests pay out to this account. We confirm it with your bank through Paystack.",
   "payoutBankLabel": "Bank",
@@ -1315,7 +1332,7 @@
   "payoutResolving": "Checking with your bank…",
   "payoutResolvedHelper": "Account name matches your profile",
   "payoutSave": "Save Payout Account",
-  "payoutFailedTitle": "We couldn't verify that account",
+  "payoutFailedTitle": "We couldn’t verify that account",
   "payoutFailedHelper": "Check the bank and account number, then try again.",
   "payoutRetry": "Retry Verification",
   "payoutContactSupport": "Still stuck after a few tries? Contact support",
@@ -1382,7 +1399,7 @@
   "onboardingGarmentBadge": "Made to Measure",
   "onboardingDesignersEyebrow": "For Designers",
   "onboardingDesignersTitle": "Sell Made to Measure without the Back and Forth",
-  "onboardingDesignersBody": "Upload your designs, sketch new ones and take orders cut to each customer's measurements.",
+  "onboardingDesignersBody": "Upload your designs, sketch new ones and take orders cut to each customer’s measurements.",
   "bodyBack": "Back",
   "yourBodyTitle": "Your Body",
   "@yourBodyTitle": {
@@ -1416,7 +1433,7 @@
   "yourBodyHips": "Hips",
   "yourBodyHeight": "Height",
   "yourBodyShoulder": "Shoulder",
-  "yourBodyTrouserLength": "Trouser length",
+  "yourBodyTrouserLength": "Trouser Length",
   "yourBodyAccuracy": "Within {value}",
   "@yourBodyAccuracy": {
     "placeholders": {

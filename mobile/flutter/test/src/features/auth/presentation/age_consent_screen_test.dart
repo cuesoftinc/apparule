@@ -50,8 +50,8 @@ void main() {
         expect(find.text('How Old Are You?'), findsOneWidget);
         expect(
           find.text(
-            'Apparule is for people 13 and over. Under 18? A parent or '
-            'guardian must agree first.',
+            'Apparule is for people 13 and over. Under 18s need a parent or '
+            'guardian to agree.',
           ),
           findsOneWidget,
         );
@@ -62,7 +62,9 @@ void main() {
         );
         expect(find.text('I am 13 to 17'), findsOneWidget);
         expect(
-          find.text('A parent or guardian must agree before you continue.'),
+          find.text(
+            'A parent or guardian must agree before you can use Apparule.',
+          ),
           findsOneWidget,
         );
         expect(find.text('Continue'), findsOneWidget);
@@ -84,13 +86,10 @@ void main() {
         expect(find.text('Parent or Guardian Email'), findsOneWidget);
         expect(find.text('parent@example.com'), findsOneWidget);
         expect(
-          find.text('We will email them a link to approve your account.'),
+          find.text('We will email them a link to approve you.'),
           findsOneWidget,
         );
-        expect(
-          find.text('I have asked my parent or guardian'),
-          findsOneWidget,
-        );
+        expect(find.text('I have asked my parent or guardian'), findsOneWidget);
         expect(find.text('Send Consent Request'), findsOneWidget);
         expect(_enabled(tester), isFalse);
         expect(tester.takeException(), isNull);

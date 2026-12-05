@@ -6,10 +6,7 @@ import '../../../helpers/pump_app.dart';
 
 void main() {
   group('ProcessingConstellation', () {
-    Future<void> pumpState(
-      WidgetTester tester,
-      ProcessingState state,
-    ) async {
+    Future<void> pumpState(WidgetTester tester, ProcessingState state) async {
       await tester.pumpApp(
         SingleChildScrollView(
           child: Center(
@@ -36,7 +33,7 @@ void main() {
 
     testWidgets('failed shows the retake line', (tester) async {
       await pumpState(tester, ProcessingState.failed);
-      expect(find.text("Couldn't measure — retake"), findsOneWidget);
+      expect(find.text('Couldn’t measure — retake'), findsOneWidget);
     });
   });
 }

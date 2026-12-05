@@ -73,7 +73,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '0023456789');
     await tester.pumpAndSettle();
 
-    expect(find.text("We couldn't verify that account"), findsOneWidget);
+    expect(find.text('We couldn’t verify that account'), findsOneWidget);
     expect(find.widgetWithText(Button, 'Retry Verification'), findsOneWidget);
     expect(buttonEnabled(tester, 'Save Payout Account'), isFalse);
   });

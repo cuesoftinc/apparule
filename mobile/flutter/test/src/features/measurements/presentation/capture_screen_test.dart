@@ -20,8 +20,8 @@ import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/notched.dart';
 
 /// C6 two-pose capture over the fake camera (mobile-implementation.md
-/// §10, M-10), in the new design: front "Step 1 of 2 · Front Photo" → side
-/// "Step 1 of 2 · Side Photo" → processing → measurements list, the height
+/// §10, M-10), in the new design: front "Pose 1 of 2 · Front Photo" → side
+/// "Pose 2 of 2 · Side Photo" → processing → measurements list, the height
 /// field and step, per-pose first-failure Photo Check with
 /// retry-never-advances semantics, the permission-denied fallback, and
 /// save-to-vault (C7).
@@ -68,9 +68,9 @@ void main() {
 
   /// Front + side, then the fake pipeline's simulated latency.
   Future<void> shootBothPosesThroughProcessing(WidgetTester tester) async {
-    expect(find.text('Step 1 of 2 · Front Photo'), findsOneWidget);
+    expect(find.text('Pose 1 of 2 · Front Photo'), findsOneWidget);
     await shootPose(tester);
-    expect(find.text('Step 1 of 2 · Side Photo'), findsOneWidget);
+    expect(find.text('Pose 2 of 2 · Side Photo'), findsOneWidget);
     await shootPose(tester);
     // The side capture's async take-photo → submit chain, then the
     // fake pipeline's simulated latency (the processing constellation
@@ -89,7 +89,7 @@ void main() {
       expect(find.byType(CaptureOverlay), findsOneWidget);
       expect(find.text('Body Capture'), findsOneWidget);
       expect(find.text('Help'), findsOneWidget);
-      expect(find.text('Step 1 of 2 · Front Photo'), findsOneWidget);
+      expect(find.text('Pose 1 of 2 · Front Photo'), findsOneWidget);
       expect(
         tester.widget<AppStepIndicator>(find.byType(AppStepIndicator)).step,
         1,
@@ -109,7 +109,7 @@ void main() {
       expect(find.text('168 cm'), findsOneWidget);
       expect(find.bySemanticsLabel('Take Photo'), findsOneWidget);
       expect(find.text('Timer 5s'), findsOneWidget);
-      expect(find.text('Your height'), findsNothing);
+      expect(find.textContaining('Height turns your photos'), findsNothing);
     });
 
     testWidgets('advances to the side step with the side silhouette hint '
@@ -118,10 +118,10 @@ void main() {
 
       await shootPose(tester);
 
-      expect(find.text('Step 1 of 2 · Side Photo'), findsOneWidget);
+      expect(find.text('Pose 2 of 2 · Side Photo'), findsOneWidget);
       expect(
         tester.widget<AppStepIndicator>(find.byType(AppStepIndicator)).step,
-        1,
+        2,
       );
       expect(find.text('Arms relaxed at your sides'), findsOneWidget);
       expect(find.text('Turn your right side to the camera'), findsOneWidget);
@@ -169,7 +169,7 @@ void main() {
 
       expect(find.byType(CaptureOverlay), findsOneWidget);
       expect(find.byType(MeasurementsView), findsNothing);
-      expect(find.text('Step 1 of 2 · Front Photo'), findsOneWidget);
+      expect(find.text('Pose 1 of 2 · Front Photo'), findsOneWidget);
 
       // The auto-capture re-arms for the next shot.
       await tester.pump(kCaptureAlignDelay);
@@ -193,9 +193,9 @@ void main() {
       await shootPose(tester);
 
       // The height step (canvas 530:4) — no stored height to prefill.
-      expect(find.text('Your height'), findsOneWidget);
-      expect(find.text('Step 1 of 2 · Your Height'), findsOneWidget);
-      expect(find.textContaining('Step 2 of 2'), findsNothing);
+      expect(find.text('Your Height'), findsOneWidget);
+      expect(find.textContaining('Pose'), findsNothing);
+      expect(find.textContaining('Step'), findsNothing);
 
       // Entry is inches by default (A-9): 30 in = 76.2 cm, under the
       // canonical 100 cm floor — the gate copy renders the band in the
@@ -270,7 +270,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Step 1 of 2 · Side Photo'), findsOneWidget);
+      expect(find.text('Pose 2 of 2 · Side Photo'), findsOneWidget);
       expect(find.bySemanticsLabel('Capturing in 3'), findsNothing);
     });
 
@@ -282,12 +282,12 @@ void main() {
       await tester.pump();
       await tester.pump(kCaptureAlignDelay * 2);
       expect(find.bySemanticsLabel('Capturing in 3'), findsNothing);
-      expect(find.text('Step 1 of 2 · Front Photo'), findsOneWidget);
+      expect(find.text('Pose 1 of 2 · Front Photo'), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Take Photo'));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Step 1 of 2 · Side Photo'), findsOneWidget);
+      expect(find.text('Pose 2 of 2 · Side Photo'), findsOneWidget);
       // The side step stays manual.
       await tester.pump(kCaptureAlignDelay * 2);
       expect(find.bySemanticsLabel('Capturing in 3'), findsNothing);
@@ -317,15 +317,12 @@ void main() {
         await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
       }
-      await tester.tap(find.text('Start capture'));
+      await tester.tap(find.text('Start Capture'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(CaptureGuideScreen), findsNothing);
       // Finishing pops back to the one live viewfinder; none is stacked.
-      expect(
-        find.byType(CaptureScreen, skipOffstage: false),
-        findsOneWidget,
-      );
+      expect(find.byType(CaptureScreen, skipOffstage: false), findsOneWidget);
       expect(find.byType(CaptureOverlay), findsOneWidget);
     });
 
@@ -429,8 +426,9 @@ void main() {
       await reachPhotoCheck(tester);
 
       expect(find.byType(PhotoCheckView), findsOneWidget);
-      expect(find.text('Step 2 of 2 · Quality Check'), findsOneWidget);
-      expect(find.textContaining('Step 1 of 2'), findsNothing);
+      expect(find.text('Quality Check'), findsOneWidget);
+      expect(find.textContaining('Pose'), findsNothing);
+      expect(find.textContaining('Step'), findsNothing);
       expect(find.text('One Small Fix Needed'), findsOneWidget);
       expect(find.text('We can’t see you in the photo'), findsOneWidget);
       expect(
@@ -448,7 +446,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.byType(PhotoCheckView), findsNothing);
-      expect(find.text('Step 1 of 2 · Front Photo'), findsOneWidget);
+      expect(find.text('Pose 1 of 2 · Front Photo'), findsOneWidget);
       expect(find.text('Fit Your Whole Body in the Outline'), findsOneWidget);
     });
 
@@ -489,8 +487,8 @@ void main() {
       await tester.tap(find.text('Retake Side Photo'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Step 1 of 2 · Side Photo'), findsOneWidget);
-      expect(find.text('Step 1 of 2 · Front Photo'), findsNothing);
+      expect(find.text('Pose 2 of 2 · Side Photo'), findsOneWidget);
+      expect(find.text('Pose 1 of 2 · Front Photo'), findsNothing);
 
       // One side shot later the session resolves — the kept front frame
       // rides the resubmit.
@@ -509,10 +507,7 @@ void main() {
       await reachPhotoCheck(tester);
 
       expect(find.text('You aren’t turned side-on'), findsOneWidget);
-      expect(
-        find.text('Turn your right side to the camera.'),
-        findsOneWidget,
-      );
+      expect(find.text('Turn your right side to the camera.'), findsOneWidget);
       expect(find.text('Retake Side Photo'), findsOneWidget);
     });
 
@@ -536,10 +531,10 @@ void main() {
       await tester.tap(find.text('Retake Both Photos'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Step 1 of 2 · Front Photo'), findsOneWidget);
+      expect(find.text('Pose 1 of 2 · Front Photo'), findsOneWidget);
 
       await shootPose(tester);
-      expect(find.text('Step 1 of 2 · Side Photo'), findsOneWidget);
+      expect(find.text('Pose 2 of 2 · Side Photo'), findsOneWidget);
       await shootPose(tester);
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 700));

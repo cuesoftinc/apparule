@@ -14,13 +14,13 @@ enum QcFailCode {
   noBody('no_body', 'Make sure your whole body is visible', LucideIcons.user),
   multipleBodies(
     'multiple_bodies',
-    "Make sure you're alone in frame",
+    'Make sure you’re alone in frame',
     LucideIcons.user,
   ),
   partialBody('partial_body', 'Include head to ankles', LucideIcons.ruler),
   undecodableImage(
     'undecodable_image',
-    "That image couldn't be read — try another photo",
+    'That image couldn’t be read — try another photo',
     LucideIcons.x,
   ),
   lowResolution(
@@ -34,22 +34,14 @@ enum QcFailCode {
     LucideIcons.camera,
   ),
   blurry('blurry', 'Hold steady and retake', LucideIcons.camera),
-  notFrontal(
-    'not_frontal',
-    'Face the camera straight on',
-    LucideIcons.user,
-  ),
+  notFrontal('not_frontal', 'Face the camera straight on', LucideIcons.user),
   cameraTilt('camera_tilt', 'Hold the phone upright', LucideIcons.camera),
   armsPosition(
     'arms_position',
     'Keep arms slightly away from your body',
     LucideIcons.user,
   ),
-  tooFar(
-    'too_far',
-    'Move closer — fill more of the frame',
-    LucideIcons.search,
-  ),
+  tooFar('too_far', 'Move closer — fill more of the frame', LucideIcons.search),
   notSideProfile(
     'not_side_profile',
     'Turn your right side to the camera',
@@ -57,7 +49,7 @@ enum QcFailCode {
   ),
   notMeasurable(
     'not_measurable',
-    "We couldn't read your measurements — retake in fitted clothes, arms "
+    'We couldn’t read your measurements — retake in fitted clothes, arms '
         'slightly away, plain background',
     LucideIcons.camera,
   );
