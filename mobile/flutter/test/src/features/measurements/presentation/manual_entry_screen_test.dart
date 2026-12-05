@@ -34,11 +34,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> scrollToSave(WidgetTester tester) => tester.scrollUntilVisible(
-    find.text('Save to vault'),
-    120,
-    scrollable: find.byType(Scrollable).first,
-  );
+  Future<void> scrollToSave(WidgetTester tester) async {
+    await tester.scrollUntilVisible(
+      find.text('Save to vault'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Save to vault'));
+    await tester.pump();
+  }
 
   testWidgets('renders the seeded women template and disables save until '
       'a value exists', (tester) async {

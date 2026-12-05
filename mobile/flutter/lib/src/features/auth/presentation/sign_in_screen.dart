@@ -35,8 +35,6 @@ class SignInScreen extends ConsumerStatefulWidget {
 enum _Active { google, apple }
 
 class _SignInScreenState extends ConsumerState<SignInScreen> {
-  static const String _heroAsset = 'assets/images/welcome_hero.jpg';
-
   _Active? _active;
 
   Future<void> _run(_Active which, Future<void> Function() action) async {

@@ -66,9 +66,9 @@ void main() {
         );
         expect(find.text('Settings'), ios ? findsOneWidget : findsNothing);
 
-        // 52 px rounded buttons on iOS, 40 px pills on Android.
+        // 52 px rounded buttons on iOS, 44 px pills on Android.
         final deleteButton = find.widgetWithText(Button, 'Delete My Account');
-        expect(tester.getSize(deleteButton).height, ios ? 52 : 40);
+        expect(tester.getSize(deleteButton).height, ios ? 52 : 44);
         expect(
           tester.widget<Button>(deleteButton).kind,
           ButtonKind.destructive,
