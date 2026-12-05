@@ -4,7 +4,10 @@ import 'package:apparule/src/features/messaging/domain/conversation.dart';
 
 /// The TEST_MODE messaging fake over the sample world.
 class ConversationRepositoryFake implements ConversationRepository {
-  ConversationRepositoryFake({this.viewer = 'temi.adeyemi'}) {
+  ConversationRepositoryFake({
+    this.viewer = 'temi.adeyemi',
+    this.states = false,
+  }) {
     for (final c in sampleConversations) {
       _threads[c.id] = <Message>[
         for (final m in c.messages)
@@ -35,6 +38,16 @@ class ConversationRepositoryFake implements ConversationRepository {
   }
 
   final String viewer;
+
+  /// Phone pictures of the Loading, Error, Empty and No Access states: the
+  /// inbox answers after a long wait, Requests fails once then answers
+  /// empty, the first thread and New Message list fail once and then wait
+  /// before answering, and the Atelier Fans group has removed the viewer.
+  final bool states;
+  static const Duration _stateWait = Duration(seconds: 40);
+  int _requestCalls = 0;
+  int _threadCalls = 0;
+  int _peopleCalls = 0;
   final Map<String, List<Message>> _threads = <String, List<Message>>{};
   final Map<String, SampleConversation> _meta = <String, SampleConversation>{};
   final List<String> _primaryIds = <String>[];
@@ -85,17 +98,31 @@ class ConversationRepositoryFake implements ConversationRepository {
         ..sort((a, b) => b.lastAt.compareTo(a.lastAt));
 
   @override
-  Future<List<ConversationSummary>> inbox() async =>
-      _sortedSummaries(_primaryIds);
+  Future<List<ConversationSummary>> inbox() async {
+    if (states) await Future<void>.delayed(_stateWait);
+    return _sortedSummaries(_primaryIds);
+  }
 
   @override
-  Future<List<ConversationSummary>> requests() async =>
-      _sortedSummaries(_requestIds);
+  Future<List<ConversationSummary>> requests() async {
+    if (states && _requestCalls++ == 0) {
+      throw StateError('Requests unavailable');
+    }
+    return states
+        ? const <ConversationSummary>[]
+        : _sortedSummaries(_requestIds);
+  }
 
   @override
   Future<ConversationThread> thread(String id) async {
+    if (states) {
+      final call = _threadCalls++;
+      if (call == 0) throw StateError('Thread unavailable');
+      if (call == 1) await Future<void>.delayed(_stateWait);
+    }
     _unread.remove(id);
     return ConversationThread(
+      canSend: !(states && id == 'conv-atelier-fans'),
       summary: _summary(id),
       members: _meta[id]!.members,
       messages: List<Message>.unmodifiable(_threads[id]!),
@@ -213,6 +240,11 @@ class ConversationRepositoryFake implements ConversationRepository {
 
   @override
   Future<List<MessagePerson>> people(String query) async {
+    if (states) {
+      final call = _peopleCalls++;
+      if (call == 0) throw StateError('People unavailable');
+      if (call == 1) await Future<void>.delayed(_stateWait);
+    }
     final needle = query.trim().toLowerCase();
     return <MessagePerson>[
       for (final p in samplePeople)

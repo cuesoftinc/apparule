@@ -74,6 +74,11 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 /// Empty states on a phone: Reels over the state fake, never the API.
 const bool _reelStates = String.fromEnvironment('SAMPLE_REELS') == 'states';
 
+/// `--dart-define=SAMPLE_MESSAGES=states` draws the Messages Loading, Error,
+/// Empty and No Access states on a phone: messaging over the state fake.
+const bool _messageStates =
+    String.fromEnvironment('SAMPLE_MESSAGES') == 'states';
+
 /// The signed-in account for the social API repositories. It rebuilds when
 /// the session's account changes, so no repository keeps another account's
 /// identity or per-session caches across a sign-out and a sign-in.
@@ -307,6 +312,9 @@ List<Override> fakeRepositoryOverrides({
               )
             : ConversationRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
+                // The define is invisible to the analyzer.
+                // ignore: avoid_redundant_argument_values
+                states: _messageStates,
               )),
   ),
   liveRepositoryProvider.overrideWith(
