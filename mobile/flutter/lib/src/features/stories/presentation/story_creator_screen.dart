@@ -16,7 +16,6 @@ import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -30,7 +29,6 @@ import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/features/stories/presentation/story_states.dart';
 import 'package:apparule/src/routing/routes.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -360,7 +358,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                     onPressed: ready ? () => unawaited(_shoot()) : null,
                     semanticLabel: l10n.storyPostLabel,
                   ),
-                  tools: <CreatorToolSpec>[
+                  tools: const <CreatorToolSpec>[
                     CreatorToolSpec(
                       icon: AppIcons.flash,
                       label: 'Flash',
@@ -506,7 +504,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                           onPressed: () => unawaited(_pickLook()),
                         ),
                       ),
-                      CreatorTool(
+                      const CreatorTool(
                         spec: CreatorToolSpec(
                           icon: AppIcons.sparkles,
                           label: 'Effects',

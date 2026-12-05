@@ -43,7 +43,7 @@ class ViewerRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: <Widget>[
-              Avatar(name: name, size: AvatarSize.s44, image: image),
+              Avatar(name: name, image: image),
               const SizedBox(width: AppSpaceTokens.s12),
               Expanded(
                 child: Column(

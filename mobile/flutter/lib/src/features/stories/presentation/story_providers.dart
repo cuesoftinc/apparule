@@ -17,6 +17,7 @@ final storyViewersProvider = FutureProvider.autoDispose
     );
 
 /// The signed-in account's own stories (the tray's own ring names it).
+// ignore: specify_nonobvious_property_types
 final ownStoryGroupProvider = FutureProvider.autoDispose<StoryGroup>((
   ref,
 ) async {

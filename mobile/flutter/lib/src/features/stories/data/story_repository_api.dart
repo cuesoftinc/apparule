@@ -126,7 +126,7 @@ class StoryRepositoryApi implements StoryRepository {
           'media_id': mediaId,
           'audience': audience.name,
           if (caption != null && caption.isNotEmpty) 'text_overlay': caption,
-          if (lookPostId != null) 'look_post_id': lookPostId,
+          'look_post_id': ?lookPostId,
         },
       ),
     );
@@ -140,7 +140,7 @@ class StoryRepositoryApi implements StoryRepository {
           '/api/v1/stories/$itemId/reply',
           data: <String, Object?>{
             if (body != null && body.isNotEmpty) 'body': body,
-            if (reaction != null) 'reaction': reaction,
+            'reaction': ?reaction,
           },
         ),
       );

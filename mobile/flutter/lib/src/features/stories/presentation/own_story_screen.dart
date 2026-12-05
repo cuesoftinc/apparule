@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/features/stories/presentation/story_player.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
