@@ -421,15 +421,9 @@ class _SnapshotStep extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
 
     if (sessions.isEmpty) {
-      return Center(
-        child: SingleChildScrollView(
-          padding: appScrollPadding(context, _stepPadding),
-          child: EmptyState(
-            kind: EmptyStateKind.vault,
-            line: l10n.requestEmptyVaultLine,
-            onCta: () => launchCaptureFlow(context, ref),
-          ),
-        ),
+      return EmptyStateBody(
+        kind: EmptyStateKind.measurements,
+        onCta: () => launchCaptureFlow(context, ref),
       );
     }
 

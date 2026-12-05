@@ -59,9 +59,7 @@ class PublicProfileScreen extends ConsumerWidget {
       body: switch (state) {
         AsyncValue(:final value?) => _PublicProfileBody(state: value),
         AsyncError(:final error) when isNotFound(error) => NotFoundState(
-          title: l10n.profileNotFoundTitle,
-          line: l10n.profileNotFound(username),
-          backLabel: l10n.screenBackLabel,
+          kind: EmptyStateKind.profileUnavailable,
           onBack: () => leaveScreen(context),
         ),
         AsyncError() => AppLoadFailed(

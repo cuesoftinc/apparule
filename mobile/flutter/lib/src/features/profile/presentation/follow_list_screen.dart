@@ -105,9 +105,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                 kind: _kind,
               ),
               AsyncError(:final error) when isNotFound(error) => NotFoundState(
-                title: l10n.profileNotFoundTitle,
-                line: l10n.profileNotFound(widget.username),
-                backLabel: l10n.screenBackLabel,
+                kind: EmptyStateKind.profileUnavailable,
                 onBack: () => leaveScreen(context),
               ),
               AsyncError() => AppLoadFailed(
@@ -151,13 +149,10 @@ class _FollowList extends ConsumerWidget {
     final typography = theme.extension<AppTypography>()!;
 
     if (rows.isEmpty) {
-      return Center(
-        child: Text(
-          kind == FollowListKind.followers
-              ? l10n.followListNoFollowers
-              : l10n.followListNoFollowing,
-          style: typography.body.copyWith(color: colors.textSecondary),
-        ),
+      return EmptyStateBody(
+        kind: kind == FollowListKind.followers
+            ? EmptyStateKind.followers
+            : EmptyStateKind.following,
       );
     }
 

@@ -125,7 +125,7 @@ class CommentsBody extends ConsumerWidget {
       data: (rows) => rows.isEmpty
           ? SizedBox(
               height: 280,
-              child: EmptyState(kind: EmptyStateKind.comments, onCta: () {}),
+              child: const EmptyStateBody(kind: EmptyStateKind.comments),
             )
           : ListView(
               shrinkWrap: true,

@@ -586,8 +586,6 @@
   "@feedShareCopied": {
     "description": "MI-9 share confirmation after the post permalink lands on the clipboard."
   },
-  "feedErrorLine": "The feed couldn’t load — try again.",
-  "feedRetry": "Retry",
   "postOptionsLabel": "More options",
   "@postOptionsLabel": {
     "description": "PostCard ⋯ overflow semantics label (opens the post-options sheet)."
@@ -635,16 +633,7 @@
   },
   "exploreFollow": "Follow",
   "exploreFollowing": "Following",
-  "exploreNoResults": "No results for \"{query}\"",
-  "@exploreNoResults": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      }
-    }
-  },
   "exploreClearSearch": "Clear Search",
-  "exploreNoFilterResults": "Nothing matches that filter",
   "exploreNoDesigners": "No designers match \"{query}\"",
   "@exploreNoDesigners": {
     "placeholders": {
@@ -745,10 +734,6 @@
   "requestSnapshotFrozen": "The values you pick are frozen into the order — later vault changes never touch it.",
   "@requestSnapshotFrozen": {
     "description": "C5 step-1 footer explainer (order-lifecycle.md §1 snapshot freeze)."
-  },
-  "requestEmptyVaultLine": "You need a measurement session before requesting — take your first scan.",
-  "@requestEmptyVaultLine": {
-    "description": "C5 step-1 empty-vault line; the CTA routes into C6."
   },
   "requestContinue": "Continue",
   "requestNotesLabel": "Notes for the Designer",
@@ -1087,37 +1072,6 @@
     "description": "Semantic label for the C9 grid tab on a regular account (pages.md C9: grid of liked/saved)."
   },
   "profileTabSaved": "Saved looks",
-  "profileLikedEmpty": "Outfits you like will collect here.",
-  "profilePostsEmpty": "Publish your first outfit and it will show here.",
-  "profileSavedEmpty": "Save outfits you love and they’ll collect here.",
-  "@profileSavedEmpty": {
-    "description": "Web ProfileView saved-tab empty copy, verbatim."
-  },
-  "profileNotFound": "@{username} doesn’t exist (or isn’t visible).",
-  "@profileNotFound": {
-    "description": "C9 public profile miss — web ProfileView copy.",
-    "placeholders": {
-      "username": {
-        "type": "String"
-      }
-    }
-  },
-  "profileNotFoundTitle": "Profile Not Found",
-  "@profileNotFoundTitle": {
-    "description": "Not-found state title on a profile or follow list that does not exist (web ProfileView heading)."
-  },
-  "profileNotFoundOwn": "This profile doesn’t exist (or isn’t visible).",
-  "@profileNotFoundOwn": {
-    "description": "Not-found state body on the own-profile tab, where no username is in hand."
-  },
-  "postNotFoundTitle": "Post Not Found",
-  "@postNotFoundTitle": {
-    "description": "Not-found state title on a post or its comments when the post is missing, removed or hidden."
-  },
-  "postNotFound": "This post doesn’t exist (or isn’t visible).",
-  "@postNotFound": {
-    "description": "Not-found state body on a post or its comments when the post is missing, removed or hidden."
-  },
   "profileMeasurementsPrivate": "Measurements are private — shared only inside a request.",
   "@profileMeasurementsPrivate": {
     "description": "Regular-user profile lock line (web ProfileView; APP-005 story)."
@@ -1151,8 +1105,6 @@
       }
     }
   },
-  "followListNoFollowers": "No followers yet.",
-  "followListNoFollowing": "Not following anyone.",
   "followListDesignerMeta": "{displayName} · designer",
   "@followListDesignerMeta": {
     "description": "C12 row meta for designer accounts (canvas 205:7203).",
@@ -1352,11 +1304,9 @@
     "description": "Web EarningsView explainer, verbatim."
   },
   "earningsRecentActivity": "Recent Activity",
-  "earningsBecomeDesignerLine": "Earnings are for designer profiles — become a designer to start earning.",
   "earningsChangeAccount": "Change →",
   "earningsAddAccount": "Add Account →",
   "earningsNoAccount": "No payout account yet — requests stay locked until one is verified.",
-  "earningsEmptyLedger": "Payouts and escrow holds will itemize here — publish outfits to get commissioned.",
   "earningsProcessing": "Processing",
   "@earningsProcessing": {
     "description": "Ledger meta for a just-requested payout — pending until the provider settles."
@@ -1444,11 +1394,6 @@
   },
   "yourBodyAccuracyNote": "Fit read from your photos and height.",
   "yourBodyTryLooks": "Try Looks on Your Body",
-  "yourBodyEmptyLine": "No 3D body yet. Take your measurements to build one.",
-  "@yourBodyEmptyLine": {
-    "description": "Design-silent: Figma file A draws no empty state for Your Body."
-  },
-  "yourBodyEmptyCta": "Take Measurements",
   "yourBodyErrorLine": "Your 3D body could not be loaded.",
   "@yourBodyErrorLine": {
     "description": "Design-silent: Figma file A draws no error state for Your Body."
@@ -1511,11 +1456,6 @@
     }
   },
   "tryOnOrder": "Order Made to Measure",
-  "tryOnNeedsBodyLine": "Build your 3D body first, then try looks on it.",
-  "@tryOnNeedsBodyLine": {
-    "description": "Design-silent: Try On needs a body to read the fit against."
-  },
-  "tryOnNeedsBodyCta": "Take Measurements",
   "tryOnErrorLine": "This look could not be loaded.",
   "@tryOnErrorLine": {
     "description": "Design-silent: Figma file A draws no error state for Try On."
@@ -1582,10 +1522,6 @@
   "@feedOpenPost": {
     "description": "Caption of a feed look opens the post detail."
   },
-  "feedEmptyCurated": "Nothing here yet",
-  "@feedEmptyCurated": {
-    "description": "Empty For You or Runways tab."
-  },
   "postViewAllComments": "View all {count} comments",
   "@postViewAllComments": {
     "description": "Post detail: opens the comments sheet.",
@@ -1628,18 +1564,6 @@
   "homeStoriesEmptyHint": "Follow designers to see their stories here",
   "@homeStoriesEmptyHint": {
     "description": "Story tray, Empty: the line beside Your Story."
-  },
-  "homeEmptyTitle": "Follow designers to fill your feed",
-  "@homeEmptyTitle": {
-    "description": "Home Empty State title (Figma Empty State)."
-  },
-  "homeEmptyBody": "Posts, Reels and looks from designers you follow show up here.",
-  "@homeEmptyBody": {
-    "description": "Home Empty State body."
-  },
-  "homeFindDesigners": "Find Designers",
-  "@homeFindDesigners": {
-    "description": "Home Empty State button: opens Discover."
   },
   "homeErrorTitle": "Couldn’t load your feed",
   "@homeErrorTitle": {

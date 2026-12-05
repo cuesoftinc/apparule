@@ -152,16 +152,11 @@ class CaptureScreen extends ConsumerWidget {
                 backLabel: l10n.captureBack,
               ),
               Expanded(
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(AppSpaceTokens.s16),
-                    child: EmptyState(
-                      kind: EmptyStateKind.cameraPermission,
-                      onCta: _openSystemSettings,
-                      onSecondaryCta: () =>
-                          const ManualEntryRoute().pushReplacement(context),
-                    ),
-                  ),
+                child: EmptyStateBody(
+                  kind: EmptyStateKind.cameraPermission,
+                  onCta: _openSystemSettings,
+                  onSecondaryCta: () =>
+                      const ManualEntryRoute().pushReplacement(context),
                 ),
               ),
             ],
