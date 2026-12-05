@@ -14,8 +14,8 @@ SEED_DETECT       ?= 1
 SEED_IMAGES_DIR   ?= $(CURDIR)/dev/seed/images
 SEED_IMAGES_SRC   ?= $(HOME)/work/apparule-seed-intl/images
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        seed-images seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model run-segmentation run-commerce run-web run-mobile \
-        test-common-short verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-web \
+        test-ads-redis seed-images seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model run-segmentation run-commerce run-web run-mobile \
+        test-common-short verify verify-common test-ads-redis verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
 
@@ -124,6 +124,11 @@ verify: verify-common verify-uploads verify-moderation verify-segmentation verif
 
 verify-common: ## Test api/common (includes the RLS suite on an embedded Postgres)
 	cd api/common && go test ./...
+
+test-ads-redis: ## Run the ad counters and the serving path on a throwaway Redis (the tests skip without TEST_REDIS_ADDR)
+	@id=$$(docker run -d --rm -p 127.0.0.1:0:6379 redis:7-alpine) && trap "docker rm -f $$id >/dev/null" EXIT && sleep 2 && \
+	  addr=127.0.0.1:$$(docker port $$id 6379/tcp | head -1 | sed 's/.*://') && \
+	  cd api/common && TEST_REDIS_ADDR=$$addr go test ./internal/ads ./internal/service -run 'TestRedisCounters|TestAdsServeCountAndFlushOnRedis' -count=1
 
 test-common-short: ## Run only api/common's unit tests
 	cd api/common && go test -short ./...

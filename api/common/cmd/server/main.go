@@ -102,8 +102,9 @@ func run() error {
 			kafka.EventModerationDecided: s.OnModerationDecided,
 		},
 		kafka.TopicResults: {
-			kafka.EventCaptureMeasured: s.OnCaptureMeasured,
-			kafka.EventPaymentsOutcome: s.OnPaymentOutcome,
+			kafka.EventCaptureMeasured:  s.OnCaptureMeasured,
+			kafka.EventPaymentsOutcome:  s.OnPaymentOutcome,
+			kafka.EventAdsCampaignState: s.OnAdsCampaignState,
 		},
 	}
 	failures := map[string]kafka.Failure{

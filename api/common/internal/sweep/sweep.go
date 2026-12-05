@@ -45,6 +45,9 @@ func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 		"retention": s.Retention,
 		"reconcile": s.Reconcile,
 		"payments":  s.Payments,
+		// The ads domain (docs/social-contract.md): counters_flush's ad half and ads_schedule.
+		"ads_flush":    s.AdsFlush,
+		"ads_schedule": s.AdsSchedule,
 	}
 }
 

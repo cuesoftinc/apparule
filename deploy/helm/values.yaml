@@ -181,6 +181,8 @@ jobs:
     captures: "* * * * *"
     orders: "7 * * * *"
     payments: "*/5 * * * *"
+    ads_flush: "* * * * *"
+    ads_schedule: "*/5 * * * *"
     reconcile: "13 * * * *"
     retention: "17 3 * * *"
 
