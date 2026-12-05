@@ -63,17 +63,29 @@ class SkeletonRow extends StatelessWidget {
         );
       case SkeletonRowKind.notification:
         return Padding(
-          padding: pad,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpaceTokens.s16,
+            vertical: AppSpaceTokens.s12,
+          ),
           child: Row(
             children: <Widget>[
-              const Skeleton(kind: SkeletonKind.avatar),
+              const Skeleton.block(width: 44, height: 44, round: true),
               const SizedBox(width: AppSpaceTokens.s12),
-              Expanded(child: _lines(first: 220, second: 140)),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    Skeleton.block(width: 200, height: 12),
+                    Skeleton.block(width: 120, height: 12),
+                  ],
+                ),
+              ),
               const SizedBox(width: AppSpaceTokens.s12),
               SizedBox.square(
                 dimension: 44,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(context.appRadii.sm),
+                  borderRadius: BorderRadius.circular(context.appRadii.md),
                   child: const Skeleton(kind: SkeletonKind.media),
                 ),
               ),

@@ -716,12 +716,20 @@
     "description": "Post Detail Error State title."
   },
   "notificationsTitle": "Notifications",
-  "notificationsToday": "Today",
-  "notificationsYesterday": "Yesterday",
+  "notificationsNew": "New",
+  "@notificationsNew": {
+    "description": "Notifications group header for rows not yet seen."
+  },
   "notificationsEarlier": "Earlier",
   "@notificationsEarlier": {
-    "description": "C10 day-group header for rows older than yesterday."
+    "description": "Notifications group header for rows already seen."
   },
+  "notificationsFollowBack": "Follow Back",
+  "notificationsLoadFailedTitle": "Couldn’t load notifications",
+  "notificationsLoadFailedBody": "Check your connection and try again.",
+  "notificationsLoadFailedRetry": "Try Again",
+  "notificationsOrdersFailedTitle": "Couldn’t load order updates",
+  "notificationsOrdersFailedBody": "Showing your other notifications.",
   "notificationsClearLabel": "Clear notification",
   "@notificationsClearLabel": {
     "description": "C10 swipe-to-clear semantics label."
