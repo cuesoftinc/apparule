@@ -7,18 +7,29 @@ class QuickReactions extends StatelessWidget {
   const QuickReactions({
     required this.onReact,
     this.reactions = const <String>['❤️', '🔥', '👏', '😍', '😂', '😮'],
+    this.emojiSize = 28,
+    this.packed = false,
     super.key,
   });
 
   final ValueChanged<String> onReact;
   final List<String> reactions;
 
+  /// The emoji size: 28 on the story bars, 20 in the Comments Sheet.
+  final double emojiSize;
+
+  /// Boxes side by side in the middle (the Comments Sheet) instead of spread
+  /// to the edges.
+  final bool packed;
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: 44,
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: packed
+            ? MainAxisAlignment.center
+            : MainAxisAlignment.spaceBetween,
         children: <Widget>[
           for (final emoji in reactions)
             AppTapArea(
@@ -28,7 +39,7 @@ class QuickReactions extends StatelessWidget {
               builder: (context, state) => SizedBox.square(
                 dimension: 44,
                 child: Center(
-                  child: Text(emoji, style: const TextStyle(fontSize: 28)),
+                  child: Text(emoji, style: TextStyle(fontSize: emojiSize)),
                 ),
               ),
             ),
