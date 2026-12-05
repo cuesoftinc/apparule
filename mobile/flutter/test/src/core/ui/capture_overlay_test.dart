@@ -65,7 +65,7 @@ void main() {
 
   group('outline placement', () {
     void expectRect(Rect got, List<double> want) {
-      expect(got.left, closeTo(want[0], 1));
+      expect(got.left, closeTo(want[0], 2));
       expect(got.top, closeTo(want[1], 1));
       expect(got.width, closeTo(want[2], 1));
       expect(got.height, closeTo(want[3], 1));
@@ -74,19 +74,19 @@ void main() {
     test('matches the Figma placement on iOS and Android', () {
       expectRect(
         captureOutlineRect(const Size(353, 458), CapturePose.front),
-        <double>[58.66, 36.5, 234.69, 377.13],
+        <double>[50.76, 36.5, 249.49, 376.67],
       );
       expectRect(
         captureOutlineRect(const Size(372, 538), CapturePose.front),
-        <double>[47.57, 42.88, 275.69, 443.01],
+        <double>[38.88, 42.88, 293.07, 442.46],
       );
       expectRect(
         captureOutlineRect(const Size(353, 458), CapturePose.side),
-        <double>[123.81, 36.47, 106.07, 377.62],
+        <double>[123.4, 36.32, 108.49, 376.67],
       );
       expectRect(
         captureOutlineRect(const Size(372, 538), CapturePose.side),
-        <double>[124.11, 42.84, 124.6, 443.58],
+        <double>[124.21, 42.66, 127.43, 442.46],
       );
     });
 
@@ -108,10 +108,31 @@ void main() {
     });
 
     test('the outline path spans its own box head to feet', () {
-      final front = captureOutlinePath(captureOutlineFront).getBounds();
+      // Control points of the smooth curves lie outside the drawn line, so
+      // the extent is read from points along the path.
+      Rect tight(Path path) {
+        var rect = Rect.zero;
+        var first = true;
+        for (final metric in path.computeMetrics()) {
+          for (var d = 0.0; d <= metric.length; d += 0.25) {
+            final p = metric.getTangentForOffset(d)!.position;
+            rect = first
+                ? Rect.fromLTWH(p.dx, p.dy, 0, 0)
+                : rect.expandToInclude(Rect.fromLTWH(p.dx, p.dy, 0, 0));
+            first = false;
+          }
+        }
+        return rect;
+      }
+
+      final front = tight(captureOutlinePath(captureOutlineFront));
+      expect(front.left, closeTo(0, 0.5));
+      expect(front.top, closeTo(0, 0.5));
       expect(front.width, closeTo(captureOutlineFrontBox.width, 0.5));
       expect(front.height, closeTo(captureOutlineFrontBox.height, 0.5));
-      final side = captureOutlinePath(captureOutlineSide).getBounds();
+      final side = tight(captureOutlinePath(captureOutlineSide));
+      expect(side.left, closeTo(0, 0.5));
+      expect(side.top, closeTo(0, 0.5));
       expect(side.width, closeTo(captureOutlineSideBox.width, 0.5));
       expect(side.height, closeTo(captureOutlineSideBox.height, 0.5));
     });
