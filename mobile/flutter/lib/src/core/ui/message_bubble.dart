@@ -1,8 +1,8 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
-import 'package:apparule/src/core/ui/date_divider.dart';
 import 'package:apparule/src/core/ui/badge.dart';
+import 'package:apparule/src/core/ui/date_divider.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 

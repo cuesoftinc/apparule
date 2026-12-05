@@ -81,7 +81,9 @@ void main() {
         kind: MessageKind.sharedLook,
         card: SharedLookCard(
           title: 'Ankara Suit',
-          subtitle: 'Kola Studio · ₦142,000',
+          price: '₦142,000',
+          authorName: 'Kola Studio',
+          fitLabel: 'Fits You',
           image: null,
           onOpen: () {},
         ),

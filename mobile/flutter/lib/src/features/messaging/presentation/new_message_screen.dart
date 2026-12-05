@@ -102,7 +102,6 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                   0,
                 ),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
                     Text(
                       l10n.newMessageTo,
