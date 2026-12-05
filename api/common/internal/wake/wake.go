@@ -1,159 +1,131 @@
-// Package wake settles a scaled-to-zero service so its Kafka consumers run
-// (shared-messaging.md, "Scale to zero"). Cloud Run gives an instance CPU
-// only while it serves a request (S-14), so a bare GET /health starts it but
-// its consumers stall once that answer is sent. Settle is the wake that
-// waits: POST /internal/settle, which the target answers only after it has
-// handled what is waiting for it.
+// Package wake settles the services that sleep (scale to zero, S-14): on
+// request-based CPU a consumer reads Kafka only while a request runs, so after
+// common publishes for it, common sends POST /internal/settle and the service
+// handles what is waiting for it.
 //
-// Settling is best-effort: a missed settle leaves the message in Kafka, and
-// the next captures pass settles the target again (Retry).
+// A call waits at most SettleTimeout for the answer. A cold start can take
+// longer, and Cloud Run finishes a request after its client gave up, so a
+// call that timed out after the request was sent is Dispatched, not failed.
+// Whether the target really handled the rows is read from the outbox ledger
+// at a later pass (Dispatcher.Recheck), never from memory.
 package wake
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"os"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"time"
-
-	"golang.org/x/sync/errgroup"
 )
 
 const (
-	// coldStart is the longest start-to-ready measured on staging behind Direct VPC egress
-	// (112 s over 139 cold starts, 28 Nov to 5 Dec 2026).
-	coldStart = 115 * time.Second
 	// targetBudget is the settle budget of commerce and segmentation (BUDGET_SECONDS in their settle.py).
 	targetBudget = 20 * time.Second
 	settleMargin = 5 * time.Second
-	// SettleTimeout is one call's deadline: a cold start, then the target's own budget.
-	SettleTimeout = coldStart + targetBudget + settleMargin
-	// retryAfter spaces the retries of a target whose settle failed.
-	retryAfter = 30 * time.Second
+	// SettleTimeout is how long one call waits: a warm target's own budget and a margin.
+	SettleTimeout = targetBudget + settleMargin
 )
 
 const metadataIdentity = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
 
+// Outcome says what a call achieved.
+type Outcome int
+
+const (
+	// Failed: the request was not sent, or the target refused it.
+	Failed Outcome = iota
+	// Settled: the target answered.
+	Settled
+	// Dispatched: the request was sent and no answer came in time; the target finishes it.
+	Dispatched
+)
+
+// Result is what one call learned.
+type Result struct {
+	Outcome Outcome
+	// CaughtUp is the target's own answer: its consumer group has committed everything.
+	CaughtUp bool
+}
+
 type Waker struct {
 	client  *http.Client
 	timeout time.Duration
-	now     func() time.Time
 	// idTokens: on Cloud Run, sign each call with the service account's ID
 	// token, because the processing services only accept authenticated calls.
 	idTokens bool
 	identity string
-
-	mu sync.Mutex
-	// missed holds the targets whose last settle failed, by base URL.
-	missed map[string]miss
-}
-
-type miss struct {
-	reason string
-	at     time.Time
-	// retrying: a Retry call has this target in flight.
-	retrying bool
 }
 
 // New returns a Waker. On Cloud Run (a service sets K_SERVICE, a job
-// CLOUD_RUN_JOB) calls carry an ID token for the target; elsewhere they go
-// out unauthenticated.
+// CLOUD_RUN_JOB) calls are signed; elsewhere they are plain.
 func New() *Waker {
 	return &Waker{
 		client:   &http.Client{},
 		timeout:  SettleTimeout,
-		now:      time.Now,
-		missed:   map[string]miss{},
 		idTokens: os.Getenv("K_SERVICE") != "" || os.Getenv("CLOUD_RUN_JOB") != "",
 		identity: metadataIdentity,
 	}
 }
 
 // Settle asks base to handle everything waiting for it and waits for the
-// answer, up to SettleTimeout or the caller's earlier deadline. A failed
-// settle is remembered for Retry. An empty base (compose, Helm: the services
-// always run) does nothing.
-func (w *Waker) Settle(ctx context.Context, base, reason string) error {
+// answer, up to SettleTimeout or the caller's earlier deadline. An empty base
+// (compose, Helm: the services always run) does nothing and counts as settled.
+// The error is set only for Failed.
+func (w *Waker) Settle(ctx context.Context, base, reason string) (Result, error) {
 	if base == "" {
-		return nil
+		return Result{Outcome: Settled, CaughtUp: true}, nil
 	}
 	base = strings.TrimRight(base, "/")
 	ctx, cancel := context.WithTimeout(ctx, w.timeout)
 	defer cancel()
-	caughtUp, err := w.call(ctx, base)
-	w.record(base, reason, err)
-	if err != nil {
+	started := time.Now()
+	var sent atomic.Bool
+	caughtUp, err := w.call(ctx, base, &sent)
+	switch {
+	case err == nil:
+		slog.InfoContext(ctx, "settled service", "step", "settle", "target", host(base), "reason", reason, "caught_up", caughtUp)
+		return Result{Outcome: Settled, CaughtUp: caughtUp}, nil
+	case sent.Load() && (errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)):
+		slog.InfoContext(ctx, "settle dispatched; the target finishes it and a later pass confirms it", "step", "settle",
+			"target", host(base), "reason", reason, "waited_ms", time.Since(started).Milliseconds())
+		return Result{Outcome: Dispatched}, nil
+	default:
 		slog.WarnContext(ctx, "settle failed", "step", "settle", "target", host(base), "reason", reason, "error", err)
-		return err
+		return Result{Outcome: Failed}, err
 	}
-	slog.InfoContext(ctx, "settled service", "step", "settle", "target", host(base), "reason", reason, "caught_up", caughtUp)
-	return nil
 }
 
-func (w *Waker) record(base, reason string, err error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if err == nil {
-		delete(w.missed, base)
-		return
-	}
-	w.missed[base] = miss{reason: reason, at: w.now()}
-}
-
-// Retry settles again every target whose last settle failed at least
-// retryAfter ago and is not already being retried, and waits for all of them.
-func (w *Waker) Retry(ctx context.Context) {
-	due := map[string]string{}
-	w.mu.Lock()
-	for base, m := range w.missed {
-		if !m.retrying && w.now().Sub(m.at) >= retryAfter {
-			m.retrying = true
-			w.missed[base] = m
-			due[base] = m.reason
-		}
-	}
-	w.mu.Unlock()
-	if len(due) > 0 {
-		slog.InfoContext(ctx, "retrying missed settles", "step", "settle", "targets", len(due))
-	}
-	var g errgroup.Group
-	for base, reason := range due {
-		g.Go(func() error { return w.Settle(ctx, base, reason) })
-	}
-	_ = g.Wait()
-}
-
-// SettleAll settles every distinct non-empty base at once and returns when
-// all have answered.
-func (w *Waker) SettleAll(ctx context.Context, reason string, bases ...string) {
-	var g errgroup.Group
-	seen := map[string]bool{}
-	for _, base := range bases {
-		if base == "" || seen[base] {
-			continue
-		}
-		seen[base] = true
-		g.Go(func() error { return w.Settle(ctx, base, reason) })
-	}
-	_ = g.Wait()
-}
-
-func (w *Waker) call(ctx context.Context, base string) (bool, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/internal/settle", nil)
-	if err != nil {
-		return false, err
-	}
+func (w *Waker) call(ctx context.Context, base string, sent *atomic.Bool) (bool, error) {
 	if w.idTokens {
+		// The token fetch is a request of its own: only the settle request counts as sent.
 		token, err := w.idToken(ctx, base)
 		if err != nil {
 			return false, fmt.Errorf("id token: %w", err)
 		}
+		return w.post(ctx, base, token, sent)
+	}
+	return w.post(ctx, base, "", sent)
+}
+
+func (w *Waker) post(ctx context.Context, base, token string, sent *atomic.Bool) (bool, error) {
+	trace := &httptrace.ClientTrace{WroteRequest: func(info httptrace.WroteRequestInfo) {
+		if info.Err == nil {
+			sent.Store(true)
+		}
+	}}
+	req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, trace), http.MethodPost, base+"/internal/settle", nil)
+	if err != nil {
+		return false, err
+	}
+	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	res, err := w.client.Do(req)

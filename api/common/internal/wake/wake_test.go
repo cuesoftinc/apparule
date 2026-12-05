@@ -1,16 +1,53 @@
 package wake
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"regexp"
 	"strconv"
-	"sync/atomic"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 )
+
+// capture sends slog output to a buffer for the test.
+type capture struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (c *capture) Write(p []byte) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.buf.Write(p)
+}
+
+func (c *capture) String() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.buf.String()
+}
+
+func logs(t *testing.T) *capture {
+	t.Helper()
+	c := &capture{}
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(c, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	return c
+}
+
+func plain() *Waker {
+	w := New()
+	w.idTokens = false
+	return w
+}
 
 func TestSettleWaitsForTheAnswer(t *testing.T) {
 	var method, path, auth string
@@ -21,11 +58,10 @@ func TestSettleWaitsForTheAnswer(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	w := New()
-	w.idTokens = false
 	start := time.Now()
-	if err := w.Settle(context.Background(), srv.URL+"/", "test"); err != nil {
-		t.Fatal(err)
+	res, err := plain().Settle(context.Background(), srv.URL+"/", "test")
+	if err != nil || res.Outcome != Settled || !res.CaughtUp {
+		t.Fatalf("Settle = %+v, %v; want settled and caught up", res, err)
 	}
 	if method != http.MethodPost || path != "/internal/settle" || auth != "" {
 		t.Fatalf("called %s %s auth=%q; want an unsigned POST /internal/settle", method, path, auth)
@@ -48,7 +84,7 @@ func TestSettleSignsWithAnIDTokenForTheTarget(t *testing.T) {
 
 	w := New()
 	w.idTokens, w.identity = true, meta.URL
-	if err := w.Settle(context.Background(), srv.URL, "test"); err != nil {
+	if _, err := w.Settle(context.Background(), srv.URL, "test"); err != nil {
 		t.Fatal(err)
 	}
 	if auth != "Bearer signed-token" || gotAudience != srv.URL || gotFlavor != "Google" {
@@ -56,45 +92,114 @@ func TestSettleSignsWithAnIDTokenForTheTarget(t *testing.T) {
 	}
 }
 
-func TestSettleReportsAFailedTarget(t *testing.T) {
+func TestSettleReportsATargetThatRefused(t *testing.T) {
+	out := logs(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer srv.Close()
-	w := New()
-	w.idTokens = false
-	if err := w.Settle(context.Background(), srv.URL, "test"); err == nil {
-		t.Fatal("Settle on a 503 = nil; want an error")
+	res, err := plain().Settle(context.Background(), srv.URL, "test")
+	if err == nil || res.Outcome != Failed {
+		t.Fatalf("Settle on a 503 = %+v, %v; want Failed with an error", res, err)
+	}
+	if !strings.Contains(out.String(), "level=WARN") || !strings.Contains(out.String(), "settle failed") {
+		t.Fatalf("a refused settle must warn: %s", out)
 	}
 }
 
-func TestSettleWithoutATargetDoesNothing(t *testing.T) {
-	w := New()
-	w.idTokens = false
-	if err := w.Settle(context.Background(), "", "nothing configured"); err != nil {
+func TestSettleToAnUnreachableTargetFailsAndWarns(t *testing.T) {
+	out := logs(t)
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
 		t.Fatal(err)
 	}
-}
-
-func TestSettleAllCallsEachDistinctTargetOnceAndWaitsForAll(t *testing.T) {
-	var hits atomic.Int32
-	slow := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		time.Sleep(100 * time.Millisecond)
-		hits.Add(1)
-	}))
-	defer slow.Close()
-	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
-	defer other.Close()
-
-	w := New()
-	w.idTokens = false
-	w.SettleAll(context.Background(), "test", slow.URL, "", other.URL, slow.URL)
-	if hits.Load() != 2 {
-		t.Fatalf("hits = %d; want 2 once SettleAll returns", hits.Load())
+	base := "http://" + l.Addr().String()
+	_ = l.Close() // nothing listens: the request is never sent
+	res, err := plain().Settle(context.Background(), base, "test")
+	if err == nil || res.Outcome != Failed {
+		t.Fatalf("Settle = %+v, %v; want Failed: the request was never sent", res, err)
+	}
+	if !strings.Contains(out.String(), "level=WARN") {
+		t.Fatalf("a request that was never sent must warn: %s", out)
 	}
 }
 
-func TestSettleTimeoutOutlastsAColdStartAndTheTargetsBudget(t *testing.T) {
+func TestSettleWhoseIDTokenFailsFailsAndWarns(t *testing.T) {
+	out := logs(t)
+	meta := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusInternalServerError) }))
+	defer meta.Close()
+	var hits int
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits++ }))
+	defer srv.Close()
+	w := New()
+	w.idTokens, w.identity = true, meta.URL
+	res, err := w.Settle(context.Background(), srv.URL, "test")
+	if err == nil || res.Outcome != Failed || hits != 0 {
+		t.Fatalf("Settle = %+v, %v, %d hits; want Failed with nothing sent", res, err, hits)
+	}
+	if !strings.Contains(out.String(), "level=WARN") {
+		t.Fatalf("an unsigned call must warn: %s", out)
+	}
+}
+
+// A target still starting does not answer in time: the request was sent, the
+// target finishes it, and this is information, not a warning.
+func TestSettleThatTimedOutAfterTheRequestWasSentIsDispatched(t *testing.T) {
+	out := logs(t)
+	got := make(chan struct{}, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got <- struct{}{}
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	w := plain()
+	w.timeout = 100 * time.Millisecond
+	res, err := w.Settle(context.Background(), srv.URL, "apparule.ledger.reconcile_requested")
+	if err != nil || res.Outcome != Dispatched || res.CaughtUp {
+		t.Fatalf("Settle = %+v, %v; want Dispatched without an error", res, err)
+	}
+	select {
+	case <-got:
+	default:
+		t.Fatal("the target never received the request")
+	}
+	if strings.Contains(out.String(), "level=WARN") || !strings.Contains(out.String(), "settle dispatched") {
+		t.Fatalf("a dispatched settle is information, never a warning: %s", out)
+	}
+}
+
+func TestSettleThatTheCallerCancelledAfterTheRequestWasSentIsDispatched(t *testing.T) {
+	got := make(chan struct{}, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got <- struct{}{}
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { <-got; cancel() }()
+	res, err := plain().Settle(ctx, srv.URL, "test")
+	if err != nil || res.Outcome != Dispatched {
+		t.Fatalf("Settle = %+v, %v; want Dispatched", res, err)
+	}
+}
+
+func TestSettleCancelledBeforeTheRequestWasSentFails(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	res, err := plain().Settle(ctx, "http://127.0.0.1:1", "test")
+	if err == nil || res.Outcome != Failed {
+		t.Fatalf("Settle = %+v, %v; want Failed: nothing was sent", res, err)
+	}
+}
+
+func TestSettleWithoutATargetIsSettled(t *testing.T) {
+	res, err := plain().Settle(context.Background(), "", "nothing configured")
+	if err != nil || res.Outcome != Settled || !res.CaughtUp {
+		t.Fatalf("Settle = %+v, %v; want settled", res, err)
+	}
+}
+
+func TestSettleTimeoutOutlastsTheTargetsBudget(t *testing.T) {
 	for _, path := range []string{"../../../commerce/settle.py", "../../../segmentation/settle.py"} {
 		src, err := os.ReadFile(path)
 		if err != nil {
@@ -109,86 +214,8 @@ func TestSettleTimeoutOutlastsAColdStartAndTheTargetsBudget(t *testing.T) {
 		if budget != targetBudget {
 			t.Fatalf("%s: BUDGET_SECONDS = %s; wake.targetBudget = %s", path, budget, targetBudget)
 		}
-		if SettleTimeout <= coldStart+budget {
-			t.Fatalf("SettleTimeout %s does not outlast a cold start %s plus the target's budget %s", SettleTimeout, coldStart, budget)
+		if SettleTimeout <= budget {
+			t.Fatalf("SettleTimeout %s does not outlast the target's budget %s", SettleTimeout, budget)
 		}
-	}
-}
-
-func failingTarget(t *testing.T, status *atomic.Int32, hits *atomic.Int32) *httptest.Server {
-	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		hits.Add(1)
-		w.WriteHeader(int(status.Load()))
-	}))
-	t.Cleanup(srv.Close)
-	return srv
-}
-
-func TestRetrySettlesAgainATargetThatFailed(t *testing.T) {
-	var status, hits atomic.Int32
-	status.Store(http.StatusServiceUnavailable)
-	srv := failingTarget(t, &status, &hits)
-	clock := time.Unix(1_000, 0)
-	w := New()
-	w.idTokens = false
-	w.now = func() time.Time { return clock }
-
-	if err := w.Settle(context.Background(), srv.URL, "ledger.reconcile_requested"); err == nil {
-		t.Fatal("Settle on a 503 = nil; want an error")
-	}
-	w.Retry(context.Background())
-	if hits.Load() != 1 {
-		t.Fatalf("hits = %d right after the failure; want 1 (retries are spaced)", hits.Load())
-	}
-
-	clock = clock.Add(retryAfter)
-	status.Store(http.StatusOK)
-	w.Retry(context.Background())
-	if hits.Load() != 2 {
-		t.Fatalf("hits = %d after retryAfter; want 2", hits.Load())
-	}
-
-	clock = clock.Add(time.Hour)
-	w.Retry(context.Background())
-	if hits.Load() != 2 {
-		t.Fatalf("hits = %d after a successful retry; want 2 (nothing left to retry)", hits.Load())
-	}
-}
-
-func TestRetryKeepsRetryingUntilTheTargetAnswers(t *testing.T) {
-	var status, hits atomic.Int32
-	status.Store(http.StatusServiceUnavailable)
-	srv := failingTarget(t, &status, &hits)
-	clock := time.Unix(1_000, 0)
-	w := New()
-	w.idTokens = false
-	w.now = func() time.Time { return clock }
-	_ = w.Settle(context.Background(), srv.URL, "test")
-
-	for want := int32(2); want <= 3; want++ {
-		clock = clock.Add(retryAfter)
-		w.Retry(context.Background())
-		if hits.Load() != want {
-			t.Fatalf("hits = %d; want %d: a failed retry stays queued", hits.Load(), want)
-		}
-	}
-}
-
-func TestSettleUsesItsTimeoutAndRemembersTheMiss(t *testing.T) {
-	var hits atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits.Add(1)
-		<-r.Context().Done()
-	}))
-	defer srv.Close()
-	w := New()
-	w.idTokens = false
-	w.timeout = 50 * time.Millisecond
-	if err := w.Settle(context.Background(), srv.URL, "test"); err == nil {
-		t.Fatal("Settle on a target slower than the timeout = nil; want an error")
-	}
-	if _, ok := w.missed[srv.URL]; !ok {
-		t.Fatal("a timed-out settle was not remembered for Retry")
 	}
 }

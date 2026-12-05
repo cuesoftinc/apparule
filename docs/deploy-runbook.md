@@ -359,8 +359,8 @@ Cloud Scheduler POSTs `/internal/jobs/<name>` on `apparule-api-common` for
 (`13 * * * *`), `payments` (`*/5 * * * *`) and `retention` (`17 3 * * *`), with an OIDC token from
 `scheduler-invoker` whose audience is the common URL; the jobs are created
 paused and resumed once this release is deployed. There is no load balancer:
-the web proxies `/api/v1/*` to common. The `captures` job (180 s attempt
-deadline) runs the sweep and then a settle of up to 150 s.
+the web proxies `/api/v1/*` to common. The `captures` job (60 s attempt
+deadline) runs the sweep and then a settle of up to 40 s.
 
 Payment settlement does not depend on Paystack delivering `charge.success` to
 Apparule. After checkout succeeds, the authenticated customer return flow asks

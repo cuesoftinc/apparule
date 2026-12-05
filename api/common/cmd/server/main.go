@@ -15,7 +15,6 @@ import (
 	"os"
 	"os/signal"
 	"slices"
-	"strings"
 	"syscall"
 	"time"
 
@@ -84,15 +83,8 @@ func run() error {
 	// the services it published for. Where CPU is always allocated they loop.
 	settleOnRequest := cfg.OnCloudRun
 	publisher := &outbox.Publisher{DB: a.DB, Producer: producer, Interval: time.Second}
-	if settleOnRequest {
-		publisher.Wake = func(ctx context.Context, events []string) {
-			bases := make([]string, 0, len(events))
-			for _, event := range events {
-				bases = append(bases, wakeFor(event))
-			}
-			waker.SettleAll(ctx, strings.Join(events, ","), bases...)
-		}
-	}
+	dispatcher := &wake.Dispatcher{Waker: waker, Ledger: outbox.Ledger{DB: a.DB}, BaseFor: wakeFor}
+	recheck := wireDispatcher(settleOnRequest, publisher, dispatcher)
 
 	s := a.Services
 	consumers := map[string]map[string]kafka.Handler{
@@ -141,8 +133,8 @@ func run() error {
 		}
 		return nil
 	}
-	settle := settler{
-		drain: func(ctx context.Context, budget time.Duration) bool {
+	settle := newSettler(
+		func(ctx context.Context, budget time.Duration) bool {
 			caughtUp := make([]bool, len(running))
 			var dg errgroup.Group
 			for i, c := range running {
@@ -158,14 +150,11 @@ func run() error {
 			_ = dg.Wait()
 			return !slices.Contains(caughtUp, false)
 		},
-		flush:  publisher.Flush,
-		budget: settleBudget,
-	}
+		publisher.Flush, recheck, settleBudget)
 	jobs := &handler.Jobs{Run: a.Jobs(false, func(ctx context.Context) {
 		if !settle.run(ctx) {
 			slog.WarnContext(ctx, "settle did not catch up; the next pass continues", "step", "settle")
 		}
-		waker.Retry(ctx)
 	}), Verifier: handler.NewGoogleVerifier(), Audience: cfg.SchedulerAudience, Invoker: cfg.SchedulerInvokerEmail}
 	settles := &handler.Settle{Run: settle.run, Verifier: handler.NewGoogleVerifier(), Audience: cfg.SchedulerAudience,
 		Invokers: append([]string{cfg.SchedulerInvokerEmail}, cfg.SettleInvokerEmails...)}

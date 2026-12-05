@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/outbox"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 )
@@ -14,9 +15,9 @@ import (
 const (
 	// flushTimeout bounds publishing and settling before a response.
 	flushTimeout = 30 * time.Second
-	// settleBudget is one settle's time, enough for a wake to a cold target;
-	// the captures job's attempt deadline (Cloud Scheduler) must exceed it.
-	settleBudget = wake.SettleTimeout + 10*time.Second
+	// settleBudget is one settle's time: the captures job runs its sweep first and
+	// must answer inside Cloud Scheduler's 60 s attempt deadline.
+	settleBudget = 40 * time.Second
 	// settleRounds caps the drain-then-publish rounds of one settle.
 	settleRounds = 4
 )
@@ -80,16 +81,33 @@ func flushBeforeResponse(next http.Handler, flush func(context.Context)) http.Ha
 	})
 }
 
+// wireDispatcher makes the publisher wake the consumers of what it publishes and returns the recheck every
+// settle pass ends with. Where CPU is always allocated the consumers run on their own: nothing to wake.
+func wireDispatcher(onRequestCPU bool, p *outbox.Publisher, d *wake.Dispatcher) (recheck func(context.Context)) {
+	if !onRequestCPU {
+		return func(context.Context) {}
+	}
+	p.Wake = d.Wake
+	return d.Recheck
+}
+
 // settler is one settle (S-14): common's consumers handle what is waiting
 // (their handlers queue outbox rows), the outbox is published and its
 // consumers settled, and common's consumers handle the results that
-// produced, until a round publishes nothing or the budget ends.
+// produced, until a round publishes nothing or the budget ends. Then the
+// consumers whose earlier settle was never confirmed are settled again.
 type settler struct {
 	// drain reports whether every consumer caught up within the budget.
 	drain func(ctx context.Context, budget time.Duration) bool
 	// flush publishes the outbox and returns how many rows it sent.
-	flush  func(ctx context.Context) (int, error)
-	budget time.Duration
+	flush func(ctx context.Context) (int, error)
+	// recheck settles again the consumers of rows published and never confirmed.
+	recheck func(ctx context.Context)
+	budget  time.Duration
+}
+
+func newSettler(drain func(context.Context, time.Duration) bool, flush func(context.Context) (int, error), recheck func(context.Context), budget time.Duration) settler {
+	return settler{drain: drain, flush: flush, recheck: recheck, budget: budget}
 }
 
 // run answers whether everything was handled: a round found the lanes
@@ -97,6 +115,15 @@ type settler struct {
 func (s settler) run(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, s.budget)
 	defer cancel()
+	caughtUp := s.rounds(ctx)
+	// Every pass that publishes ends here, so a settle that was only dispatched is confirmed or repeated.
+	if ctx.Err() == nil {
+		s.recheck(ctx)
+	}
+	return caughtUp
+}
+
+func (s settler) rounds(ctx context.Context) bool {
 	for range settleRounds {
 		// Half of what is left: a deep backlog must not starve the publish.
 		caughtUp := s.drain(ctx, remaining(ctx)/2)

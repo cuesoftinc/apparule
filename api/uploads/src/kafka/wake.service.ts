@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { CONFIG, type Config } from "../config/config";
 
-/** The upload waits at most this long; common's captures job finishes the rest. */
+/** The upload waits at most this long; common finishes its settle regardless and its next pass catches up. */
 const SETTLE_TIMEOUT_MS = 30_000;
 
 const METADATA_IDENTITY =
@@ -14,7 +14,8 @@ const METADATA_IDENTITY =
  * consumer read the message and publish what that causes. Awaited inside the
  * upload request, because this service's CPU is only allocated while a
  * request runs. Best-effort: a missed settle leaves the message in Kafka, and
- * common's next captures pass settles it.
+ * common's next captures pass settles it. A call that was sent and got no
+ * answer in time is dispatched, not failed: common finishes it.
  */
 @Injectable()
 export class WakeService {
@@ -53,6 +54,16 @@ export class WakeService {
         caught_up: answer.caught_up ?? false,
       });
     } catch (error) {
+      // The connect timeout (10 s) is shorter than ours, so a TimeoutError means the request was sent.
+      if ((error as Error).name === "TimeoutError") {
+        this.logger.log({
+          message: "settle dispatched; common finishes it",
+          step: "settle",
+          target,
+          reason,
+        });
+        return;
+      }
       this.logger.warn({
         message: "settle failed",
         step: "settle",

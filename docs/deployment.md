@@ -105,19 +105,29 @@ runs after a response: no background publisher, consumer loop or timer
 - Settling is `POST /internal/settle` on the consumer, answered only after it
   has drained its consumer group within its budget (`caught_up` says whether it
   finished). `common` settles `segmentation` or `commerce`; `uploads` settles
-  `common` after each upload. Base URLs come from `WAKE_<TARGET>_URL`. A call
-  from a job waits at most 140 s: a cold start (115 s, the longest measured
-  behind Direct VPC egress) and the target's 20 s budget. A request's flush
-  stops waiting at 30 s and uploads at 30 s, because a user never waits on a
-  cold start; a failed call is logged and `common` retries it at the next
-  captures pass.
+  `common` after each upload. Base URLs come from `WAKE_<TARGET>_URL`; a call
+  waits at most 25 s (uploads: 30 s). A target that is still starting does not
+  answer in that time, and Cloud Run finishes the request after the caller
+  gives up, so a call that was sent and timed out is logged as `settle
+  dispatched` (information); a call that could not be sent is `settle failed`
+  (warning).
+- `common` keeps in the outbox (`settled_at`) which published rows a settle has
+  covered: an answer with `caught_up` after the rows were published covers
+  them. Every settle pass ends by settling again the target of any row still
+  uncovered 45 s after it was published, and warns `published rows still
+  unhandled` for rows uncovered after 10 minutes. The record is in Postgres,
+  so it survives `common` scaling to zero.
 - `POST /internal/settle` on `common` drains its own consumers, publishes the
-  outbox and settles downstream, for up to four rounds in 150 s, so the
-  results a settle caused are handled in the same call.
-- The `captures` job runs a settle after its sweep, then settles again every
-  target whose last settle failed, so work stuck anywhere drains at the next
-  pass (every minute; staging runs the jobs every 15 minutes). The job's
-  attempt deadline is 180 s.
+  outbox and settles downstream, for up to four rounds in 40 s, so the
+  results a settle caused are handled in the same call. It runs to its budget
+  even when the caller stops waiting.
+- The `captures` and `payments` jobs run a settle after their work, so work
+  stuck anywhere drains at the next pass. On staging Cloud Scheduler gives each
+  job a 60 s attempt deadline and runs `captures` every minute.
+- `commerce` and `segmentation` probe the Kafka brokers with 1 s TCP connects,
+  one every 0.5 s, before each Kafka client starts: Direct VPC egress can
+  delay the first connections of a new instance by a minute or more. Startup
+  gives up after 150 s.
 - `commerce` sends the push summary of a closed social window inside a settle
   (or when the next social notification arrives), not on a timer.
 

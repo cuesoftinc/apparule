@@ -21,7 +21,7 @@ from fastapi.responses import JSONResponse
 
 log = logging.getLogger(__name__)
 
-# api/common waits up to 140 s for the answer: a cold start (115 s) plus this budget (api/common/internal/wake).
+# api/common waits up to 25 s for the answer.
 BUDGET_SECONDS = 20.0
 
 

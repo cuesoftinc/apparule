@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Config } from "../config/config";
@@ -92,5 +93,45 @@ describe("WakeService", () => {
     expect(
       (calls[1].init?.headers as Record<string, string>).Authorization,
     ).toBe("Bearer tok");
+  });
+
+  describe("when the answer does not come", () => {
+    const fails = (error: Error) => {
+      const fetchSpy = jest.spyOn(globalThis, "fetch").mockRejectedValue(error);
+      const warn = jest.spyOn(Logger.prototype, "warn").mockImplementation();
+      const log = jest.spyOn(Logger.prototype, "log").mockImplementation();
+      return {
+        warn,
+        log,
+        restore: () => [fetchSpy, warn, log].forEach((m) => m.mockRestore()),
+      };
+    };
+
+    it("logs a timeout as dispatched, not as a failure", async () => {
+      const spies = fails(new DOMException("timed out", "TimeoutError"));
+      try {
+        await wake(base).common("test");
+        expect(spies.warn).not.toHaveBeenCalled();
+        expect(spies.log).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: expect.stringContaining("dispatched"),
+          }),
+        );
+      } finally {
+        spies.restore();
+      }
+    });
+
+    it("still warns when the request could not be sent", async () => {
+      const spies = fails(new TypeError("fetch failed"));
+      try {
+        await wake(base).common("test");
+        expect(spies.warn).toHaveBeenCalledWith(
+          expect.objectContaining({ message: "settle failed" }),
+        );
+      } finally {
+        spies.restore();
+      }
+    });
   });
 });

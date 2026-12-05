@@ -20,6 +20,7 @@ from health import router as health_router
 from kafka import topics
 from kafka.consumer import Consumer
 from kafka.producer import Producer
+from kafka.startup import BUDGET_SECONDS, connect_with_retry, wait_for_brokers
 from pipeline import CapturePipeline
 from pose.detector import PoseAnalyzer
 from storage import from_settings
@@ -72,8 +73,13 @@ async def lifespan(app: FastAPI):
         return {"caught_up": await consumer.drain(budget)}
 
     app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
-    await producer.start()
-    await consumer.start()
+
+    async def brokers_ready(until: float) -> bool:
+        return await wait_for_brokers(settings.kafka_broker_list, until)
+
+    deadline = time.monotonic() + BUDGET_SECONDS
+    await connect_with_retry("producer", producer.start, deadline, ready=brokers_ready)
+    await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
     app.state.consumers = [consumer]
     try:
         yield

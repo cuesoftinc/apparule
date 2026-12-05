@@ -496,7 +496,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Settles outlast cold starts, and missed settles retry at the next pass.
+- Late settle answers are logged as dispatched and confirmed by a later pass.
+- Commerce and segmentation connect to Kafka as soon as the network is up.
 - Release deploys also retry while the region is out of CPU quota.
 - Retention sweep reports attempted, deleted, absent, failed and oldest outstanding deletions.
 - Partial retention sweeps fail with HTTP 500 instead of reporting success.

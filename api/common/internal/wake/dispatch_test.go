@@ -1,0 +1,234 @@
+package wake
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// memLedger is the outbox's record of published rows, in memory.
+type memLedger struct {
+	mu      sync.Mutex
+	rows    []Row
+	settled []int64
+}
+
+func (l *memLedger) Unsettled(_ context.Context, minAge time.Duration) ([]Row, error) {
+	l.mu.Lock()
+	var out []Row
+	for _, r := range l.rows {
+		if r.Age >= minAge && !slices.Contains(l.settled, r.ID) {
+			out = append(out, r)
+		}
+	}
+	l.mu.Unlock()
+	return out, nil
+}
+
+func (l *memLedger) Settled(_ context.Context, ids []int64) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.settled = append(l.settled, ids...)
+	return nil
+}
+
+func (l *memLedger) done() []int64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := slices.Clone(l.settled)
+	slices.Sort(out)
+	return out
+}
+
+func (l *memLedger) add(r Row) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.rows = append(l.rows, r)
+}
+
+type target struct {
+	srv  *httptest.Server
+	mu   sync.Mutex
+	hits int
+	// onHit runs when a request arrives (something is published while the call is in flight).
+	onHit func()
+}
+
+func (t *target) count() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.hits
+}
+
+// serve answers after `delay` with caught_up; a handler that outlives the client stops when it hangs up.
+func serve(t *testing.T, delay time.Duration, caughtUp string) *target {
+	t.Helper()
+	tg := &target{}
+	tg.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tg.mu.Lock()
+		tg.hits++
+		hook := tg.onHit
+		tg.mu.Unlock()
+		if hook != nil {
+			hook()
+		}
+		select {
+		case <-time.After(delay):
+			_, _ = w.Write([]byte(`{"caught_up":` + caughtUp + `}`))
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(tg.srv.Close)
+	return tg
+}
+
+const (
+	evCommerce = "apparule.ledger.reconcile_requested"
+	evSegment  = "apparule.capture.ready"
+)
+
+func dispatcher(l Ledger, commerce, segmentation *target, timeout time.Duration) *Dispatcher {
+	w := plain()
+	w.timeout = timeout
+	base := func(event string) string {
+		switch event {
+		case evSegment:
+			return segmentation.srv.URL
+		default:
+			return commerce.srv.URL
+		}
+	}
+	return &Dispatcher{Waker: w, Ledger: l, BaseFor: base}
+}
+
+func TestWakeConfirmsOnlyTheRowsOfTheTargetThatAnsweredCaughtUp(t *testing.T) {
+	commerce, segmentation := serve(t, 0, "true"), serve(t, 0, "false")
+	l := &memLedger{rows: []Row{{1, evCommerce, 0}, {2, evSegment, 0}, {3, evCommerce, 0}}}
+	dispatcher(l, commerce, segmentation, time.Second).Wake(context.Background(), []string{evCommerce, evSegment})
+	if got := l.done(); !slices.Equal(got, []int64{1, 3}) {
+		t.Fatalf("settled %v; want commerce's rows [1 3] only: segmentation answered caught_up=false", got)
+	}
+}
+
+func TestWakeToAColdTargetLeavesItsRowsUnconfirmedWithoutAWarning(t *testing.T) {
+	out := logs(t)
+	commerce, segmentation := serve(t, time.Minute, "true"), serve(t, 0, "true")
+	l := &memLedger{rows: []Row{{1, evCommerce, 0}}}
+	dispatcher(l, commerce, segmentation, 100*time.Millisecond).Wake(context.Background(), []string{evCommerce})
+	if got := l.done(); len(got) != 0 {
+		t.Fatalf("settled %v; a request that got no answer confirms nothing", got)
+	}
+	if commerce.count() != 1 {
+		t.Fatalf("commerce hit %d times; want the one request", commerce.count())
+	}
+	if strings.Contains(out.String(), "level=WARN") {
+		t.Fatalf("a dispatched wake must not warn: %s", out)
+	}
+}
+
+func TestWakeConfirmsNothingPublishedAfterItsCallBegan(t *testing.T) {
+	commerce, segmentation := serve(t, 0, "true"), serve(t, 0, "true")
+	l := &memLedger{rows: []Row{{1, evCommerce, 0}}}
+	commerce.onHit = func() { l.add(Row{2, evCommerce, 0}) }
+	dispatcher(l, commerce, segmentation, time.Second).Wake(context.Background(), []string{evCommerce})
+	if got := l.done(); !slices.Equal(got, []int64{1}) {
+		t.Fatalf("settled %v; want [1]: row 2 was published after the call began", got)
+	}
+}
+
+func TestWakeForATargetThatIsNotConfiguredConfirmsItsRowsWithoutACall(t *testing.T) {
+	l := &memLedger{rows: []Row{{1, evCommerce, 0}}}
+	d := &Dispatcher{Waker: plain(), Ledger: l, BaseFor: func(string) string { return "" }}
+	d.Wake(context.Background(), []string{evCommerce})
+	if got := l.done(); !slices.Equal(got, []int64{1}) {
+		t.Fatalf("settled %v; want [1]: a service that always runs has nothing to wake", got)
+	}
+}
+
+// The state is in the ledger, not in the process: a new instance after
+// scale-to-zero settles what the old one only dispatched.
+func TestRecheckOnANewInstanceSettlesWhatAnEarlierOneOnlyDispatched(t *testing.T) {
+	commerce, segmentation := serve(t, time.Minute, "true"), serve(t, 0, "true")
+	l := &memLedger{rows: []Row{{1, evCommerce, 0}}}
+	dispatcher(l, commerce, segmentation, 50*time.Millisecond).Wake(context.Background(), []string{evCommerce})
+	if len(l.done()) != 0 {
+		t.Fatal("the cold wake must stay unconfirmed")
+	}
+
+	warm := serve(t, 0, "true")
+	l.mu.Lock()
+	l.rows[0].Age = RecheckAfter + time.Second
+	l.mu.Unlock()
+	fresh := dispatcher(l, warm, segmentation, time.Second) // no state shared with the instance that dispatched
+	fresh.Recheck(context.Background())
+	if warm.count() != 1 || !slices.Equal(l.done(), []int64{1}) {
+		t.Fatalf("warm hits %d, settled %v; want one call that confirms row 1", warm.count(), l.done())
+	}
+	fresh.Recheck(context.Background())
+	if warm.count() != 1 {
+		t.Fatalf("warm hits %d; a confirmed row is not settled again", warm.count())
+	}
+}
+
+func TestRecheckLeavesRowsThatAreStillWithinTheCallThatDispatchedThem(t *testing.T) {
+	commerce, segmentation := serve(t, 0, "true"), serve(t, 0, "true")
+	l := &memLedger{rows: []Row{{1, evCommerce, RecheckAfter - time.Second}}}
+	dispatcher(l, commerce, segmentation, time.Second).Recheck(context.Background())
+	if commerce.count() != 0 || len(l.done()) != 0 {
+		t.Fatalf("commerce hit %d times, settled %v; a row younger than RecheckAfter waits for the call that dispatched it", commerce.count(), l.done())
+	}
+}
+
+func TestRecheckSettlesEachTargetOnceAndOnlyTheOnesWithUnconfirmedRows(t *testing.T) {
+	commerce, segmentation := serve(t, 0, "true"), serve(t, 0, "true")
+	old := RecheckAfter + time.Second
+	l := &memLedger{rows: []Row{{1, evCommerce, old}, {2, evCommerce, old}, {3, "apparule.orders.transition", old}}}
+	dispatcher(l, commerce, segmentation, time.Second).Recheck(context.Background())
+	if commerce.count() != 1 || segmentation.count() != 0 {
+		t.Fatalf("commerce %d, segmentation %d; want one call to commerce only", commerce.count(), segmentation.count())
+	}
+	if got := l.done(); !slices.Equal(got, []int64{1, 2, 3}) {
+		t.Fatalf("settled %v; want all three of commerce's rows", got)
+	}
+}
+
+func TestRecheckWarnsOnlyWhenARowStaysUnhandledPastTheBound(t *testing.T) {
+	cases := []struct {
+		name  string
+		age   time.Duration
+		reply string
+		warn  bool
+	}{
+		{"unhandled past the bound", UnhandledAfter + time.Minute, "false", true},
+		{"unhandled but within the bound", UnhandledAfter - time.Minute, "false", false},
+		{"old but handled by the recheck", UnhandledAfter + time.Minute, "true", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			out := logs(t)
+			commerce, segmentation := serve(t, 0, c.reply), serve(t, 0, "true")
+			l := &memLedger{rows: []Row{{1, evCommerce, c.age}}}
+			dispatcher(l, commerce, segmentation, time.Second).Recheck(context.Background())
+			warned := strings.Contains(out.String(), "published rows still unhandled")
+			if warned != c.warn {
+				t.Fatalf("warned = %v, want %v: %s", warned, c.warn, out)
+			}
+			if warned && !strings.Contains(out.String(), "level=WARN") {
+				t.Fatalf("the report must be a warning: %s", out)
+			}
+		})
+	}
+}
+
+func TestRecheckWithNothingUnconfirmedCallsNobody(t *testing.T) {
+	commerce, segmentation := serve(t, 0, "true"), serve(t, 0, "true")
+	dispatcher(&memLedger{}, commerce, segmentation, time.Second).Recheck(context.Background())
+	if commerce.count()+segmentation.count() != 0 {
+		t.Fatal("a recheck with nothing unconfirmed woke a service")
+	}
+}
