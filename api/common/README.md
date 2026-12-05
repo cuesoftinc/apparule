@@ -19,6 +19,7 @@ migrations/            forward-only SQL; Postgres with FORCE row-level security
 internal/config        typed env config (fails fast)
 internal/auth          Google and Apple OAuth flows, emailed codes, session JWTs (X-1)
 internal/mail          Brevo REST sender and a logging stub for the emailed code
+internal/currency      the one place an amount becomes text: symbol joined to the number, never an ISO code (C60)
 internal/middleware    request id, logs, CORS, auth → principal
 internal/router        the /api/v1 surface (the web mock's contract)
 internal/handler       thin HTTP handlers

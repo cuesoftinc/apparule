@@ -61,7 +61,7 @@ account-scoped with row-level security behind it; cross-account access is
 | Method & path | Purpose |
 | --- | --- |
 | `GET /feed` | followed designers' posts, ranked; cursor = frozen rank snapshot (24 h) |
-| `GET /explore?q&tags&price_band&max_turnaround_days&near_me` | filtered posts; bands `budget` < 25k, `mid` 25–100k, `premium` > 100k are NGN amounts and match only posts priced in NGN (no exchange rate until C37's daily rate lands); `near_me=1` ranks by proximity tier (city > state > country), never a gate |
+| `GET /explore?q&tags&price_band&max_turnaround_days&near_me` | filtered posts; bands `budget` < ₦25k, `mid` ₦25k–₦100k, `premium` > ₦100k match only posts priced in naira (no exchange rate until C37's daily rate lands); `near_me=1` ranks by proximity tier (city > state > country), never a gate |
 | `POST /media/tickets` · `GET /media/batches/{id}` | reserve a composer upload `{count}` (designers) and poll it; items carry a preview URL; a refused batch carries `moderation {outcome, message, appeal, can_appeal}` |
 | `POST /media/appeals` | Ask for Review `{appeal_token}`: send a photo the upload gate was unsure about to staff, once, by the account that was refused (`404 appeal_not_found` · `409 appeal_closed` · `410 appeal_expired`) |
 | `POST /posts` · `GET /posts/{id}` · `DELETE /posts/{id}` | create (`media: [{media_id \| url, alt_text}]`, 1–10 images; a designer profile is needed, KYC is not); read; delete (author) |
@@ -106,6 +106,7 @@ The upload gate (ruling C25, [flows/upload-gate.md](flows/upload-gate.md)) sits 
   payload is `409 idempotency_conflict`.
 - Rate limits answer `429 rate_limited` with `Retry-After` (engineering.md §3).
 - Money is integer minor units (kobo) with an ISO 4217 currency (NGN in v1).
+- Display never shows the code: a price reads £85, ₦45,000, €120 or $85 (a dollar is `$` alone; `US$`, `CA$` or `A$` only where two dollar currencies share a screen or message, C60). Go services write it with `internal/currency`; a guard test fails on a code or a letter N beside a number.
 
 ## 4. Events (ECO-ANALYTICS) **[Planned]**
 
