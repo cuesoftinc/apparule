@@ -136,6 +136,125 @@
       "followers_count": 6,
       "following_count": 0,
       "posts_count": 5
+    },
+    {
+      "id": "des-wanjiru",
+      "account_id": "acc-wanjiru",
+      "username": "wanjiru.tailoring",
+      "display_name": "Wanjiru Tailoring",
+      "bio": "Tailoring for women and men in Nairobi. Sharp shoulders, kitenge and kanga details, fittings in Westlands.",
+      "avatar_url": "/social/avatars/wanjiru.tailoring.jpg",
+      "verified": true,
+      "location": {
+        "city": "Nairobi",
+        "state": "Nairobi",
+        "country": "KE"
+      },
+      "followers_count": 0,
+      "following_count": 0,
+      "posts_count": 0
+    },
+    {
+      "id": "des-thandi",
+      "account_id": "acc-thandi",
+      "username": "thandi.studio",
+      "display_name": "Thandi Nkosi Studio",
+      "bio": "Joburg tailoring and street-ready shweshwe. Made in Maboneng, shipped everywhere.",
+      "avatar_url": "/social/avatars/thandi.studio.jpg",
+      "verified": true,
+      "location": {
+        "city": "Johannesburg",
+        "state": "Gauteng",
+        "country": "ZA"
+      },
+      "followers_count": 0,
+      "following_count": 0,
+      "posts_count": 0
+    },
+    {
+      "id": "des-awa",
+      "account_id": "acc-awa",
+      "username": "awa.dakar",
+      "display_name": "Awa Sarr Couture",
+      "bio": "Grands boubous, kaftans et wax, cousus à Dakar. Teranga dans chaque couture.",
+      "avatar_url": "/social/avatars/awa.dakar.jpg",
+      "verified": true,
+      "location": {
+        "city": "Dakar",
+        "state": "Dakar",
+        "country": "SN"
+      },
+      "followers_count": 0,
+      "following_count": 0,
+      "posts_count": 0
+    },
+    {
+      "id": "des-salimata",
+      "account_id": "acc-salimata",
+      "username": "salimata.paris",
+      "display_name": "Salimata Paris",
+      "bio": "Robes du soir et kaftans, de Paris à Dakar. Coupe française, couleurs d'Afrique de l'Ouest.",
+      "avatar_url": "/social/avatars/salimata.paris.jpg",
+      "verified": true,
+      "location": {
+        "city": "Paris",
+        "state": "Île-de-France",
+        "country": "FR"
+      },
+      "followers_count": 0,
+      "following_count": 0,
+      "posts_count": 0
+    },
+    {
+      "id": "des-noor",
+      "account_id": "acc-noor",
+      "username": "noor.dubai",
+      "display_name": "Noor Modest",
+      "bio": "Modest wear for every occasion. Abayas, kaftans and linen sets, made to measure in Dubai.",
+      "avatar_url": "/social/avatars/noor.dubai.jpg",
+      "verified": true,
+      "location": {
+        "city": "Dubai",
+        "state": "Dubai",
+        "country": "AE"
+      },
+      "followers_count": 0,
+      "following_count": 0,
+      "posts_count": 0
+    },
+    {
+      "id": "des-jiwoo",
+      "account_id": "acc-jiwoo",
+      "username": "jiwoo.han.studio",
+      "display_name": "Jiwoo Han Studio",
+      "bio": "Seoul street style. Oversized shapes, layered techwear, quiet details. Small runs.",
+      "avatar_url": "/social/avatars/jiwoo.han.studio.jpg",
+      "verified": true,
+      "location": {
+        "city": "Seoul",
+        "state": "Seoul",
+        "country": "KR"
+      },
+      "followers_count": 0,
+      "following_count": 0,
+      "posts_count": 0
+    },
+    {
+      "id": "des-aiko",
+      "account_id": "acc-aiko",
+      "username": "aiko.matsuda.tokyo",
+      "display_name": "Aiko Matsuda Tokyo",
+      "bio": "Kimono-inspired jackets and dresses from Tokyo, made with vintage and new Nishijin silk.",
+      "avatar_url": "/social/avatars/aiko.matsuda.tokyo.jpg",
+      "verified": true,
+      "location": {
+        "city": "Tokyo",
+        "state": "Tokyo",
+        "country": "JP"
+      },
+      "followers_count": 0,
+      "following_count": 0,
+      "posts_count": 0
     }
   ]
 }

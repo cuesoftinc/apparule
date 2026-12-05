@@ -31,7 +31,7 @@ class SamplePerson {
   String get avatarAsset => sampleAvatarAsset(username);
 }
 
-/// The canonical cast: eight designers and thirteen shoppers of the
+/// The canonical cast: the fifteen designers and twenty-five shoppers of the
 /// international seed. The viewer and the designer persona match
 /// `assets/seed/dev/me.json` and `designers.json`.
 const List<SamplePerson> samplePeople = <SamplePerson>[
@@ -222,6 +222,157 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     bio:
         'Mumbai. Silk, bright colour and a fusion wardrobe with West African '
         'prints.',
+  ),
+  SamplePerson(
+    username: 'wanjiru.tailoring',
+    displayName: 'Wanjiru Tailoring',
+    city: 'Nairobi',
+    role: SampleRole.designer,
+    bio:
+        'Tailoring for women and men in Nairobi. Sharp shoulders, kitenge and kanga details, fittings in Westlands.',
+    verified: true,
+  ),
+  SamplePerson(
+    username: 'thandi.studio',
+    displayName: 'Thandi Nkosi Studio',
+    city: 'Johannesburg',
+    role: SampleRole.designer,
+    bio:
+        'Joburg tailoring and street-ready shweshwe. Made in Maboneng, shipped everywhere.',
+    verified: true,
+  ),
+  SamplePerson(
+    username: 'awa.dakar',
+    displayName: 'Awa Sarr Couture',
+    city: 'Dakar',
+    role: SampleRole.designer,
+    bio:
+        'Grands boubous, kaftans et wax, cousus à Dakar. Teranga dans chaque couture.',
+    verified: true,
+  ),
+  SamplePerson(
+    username: 'salimata.paris',
+    displayName: 'Salimata Paris',
+    city: 'Paris',
+    role: SampleRole.designer,
+    bio:
+        'Robes du soir et kaftans, de Paris à Dakar. Coupe française, couleurs d\'Afrique de l\'Ouest.',
+    verified: true,
+  ),
+  SamplePerson(
+    username: 'noor.dubai',
+    displayName: 'Noor Modest',
+    city: 'Dubai',
+    role: SampleRole.designer,
+    bio:
+        'Modest wear for every occasion. Abayas, kaftans and linen sets, made to measure in Dubai.',
+    verified: true,
+  ),
+  SamplePerson(
+    username: 'jiwoo.han.studio',
+    displayName: 'Jiwoo Han Studio',
+    city: 'Seoul',
+    role: SampleRole.designer,
+    bio:
+        'Seoul street style. Oversized shapes, layered techwear, quiet details. Small runs.',
+    verified: true,
+  ),
+  SamplePerson(
+    username: 'aiko.matsuda.tokyo',
+    displayName: 'Aiko Matsuda Tokyo',
+    city: 'Tokyo',
+    role: SampleRole.designer,
+    bio:
+        'Kimono-inspired jackets and dresses from Tokyo, made with vintage and new Nishijin silk.',
+    verified: true,
+  ),
+  SamplePerson(
+    username: 'ibi.briggs',
+    displayName: 'Ibinabo Briggs',
+    city: 'Port Harcourt',
+    role: SampleRole.shopper,
+    bio: 'Port Harcourt. Tall, so I only buy what is cut to my length.',
+  ),
+  SamplePerson(
+    username: 'amani.said',
+    displayName: 'Amani Said',
+    city: 'Mombasa',
+    role: SampleRole.shopper,
+    bio: 'Mombasa, old town. Kanga and kitenge, linen for the coast heat.',
+  ),
+  SamplePerson(
+    username: 'aicha.kone',
+    displayName: 'Aïcha Koné',
+    city: 'Abidjan',
+    role: SampleRole.shopper,
+    bio: 'Abidjan. Boubous for ceremonies, pagnes for the rest of the week.',
+  ),
+  SamplePerson(
+    username: 'fatou.ndiaye',
+    displayName: 'Fatou Ndiaye',
+    city: 'Dakar',
+    role: SampleRole.shopper,
+    bio: 'Dakar. Tabaski outfits planned a year ahead, wax and bazin only.',
+  ),
+  SamplePerson(
+    username: 'sanne.devries',
+    displayName: 'Sanne de Vries',
+    city: 'Amsterdam',
+    role: SampleRole.shopper,
+    bio: 'Amsterdam. Cycling in wax-print jumpsuits, tall sizes only.',
+  ),
+  SamplePerson(
+    username: 'giulia.fe',
+    displayName: 'Giulia Ferrante',
+    city: 'Rome',
+    role: SampleRole.shopper,
+    bio:
+        'Rome. Planning a wedding with an African dress and Italian tailoring.',
+  ),
+  SamplePerson(
+    username: 'imani.carter',
+    displayName: 'Imani Carter',
+    city: 'Atlanta',
+    role: SampleRole.shopper,
+    bio:
+        'Atlanta. Collecting looks from the diaspora, aso-ebi for every wedding.',
+  ),
+  SamplePerson(
+    username: 'sofia.reyes.la',
+    displayName: 'Sofia Reyes',
+    city: 'Los Angeles',
+    role: SampleRole.shopper,
+    bio: 'Los Angeles. Colour, embroidery and prints, always made to measure.',
+  ),
+  SamplePerson(
+    username: 'tobenna.ugwu',
+    displayName: 'Tobenna Ugwu',
+    city: 'Houston',
+    role: SampleRole.shopper,
+    bio:
+        'Houston, Nigerian American. Agbada for the family weddings back home.',
+  ),
+  SamplePerson(
+    username: 'ayesha.rahman',
+    displayName: 'Ayesha Rahman',
+    city: 'Toronto',
+    role: SampleRole.shopper,
+    bio: 'Toronto. Modest wear and festival outfits, fitted by video call.',
+  ),
+  SamplePerson(
+    username: 'seoyeon.park',
+    displayName: 'Seo-yeon Park',
+    city: 'Seoul',
+    role: SampleRole.shopper,
+    bio:
+        'Seoul. Oversized shapes, layers and quiet details from small studios.',
+  ),
+  SamplePerson(
+    username: 'haruto.nk',
+    displayName: 'Haruto Nakamura',
+    city: 'Tokyo',
+    role: SampleRole.shopper,
+    bio: 'Tokyo. Vintage textiles, workwear and jackets that fit properly.',
   ),
 ];
 
