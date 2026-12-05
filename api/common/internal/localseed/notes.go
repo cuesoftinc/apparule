@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
@@ -48,7 +49,7 @@ func (r *run) orderNotes(tx pgx.Tx, customer string, plan orderPlan, st *postSta
 	switch plan.Status {
 	case "quoted":
 		kind, unread = "quote", true
-		text = fmt.Sprintf("%s quoted your request #%s — %s", designer, o.OrderNumber, fmtMoney(*plan.QuoteMinor, r.spec.Currencies[*st.spec.Currency]))
+		text = fmt.Sprintf("%s quoted your request #%s — %s", designer, o.OrderNumber, currency.Format(*plan.QuoteMinor, *st.spec.Currency))
 	case "in_progress":
 		text, unread = fmt.Sprintf("%s started work on your order #%s", designer, o.OrderNumber), true
 	case "shipped":

@@ -71,68 +71,46 @@
  },
  "currency_table": {
   "NGN": {
-   "exponent": 2,
-   "symbol": "₦",
    "indicative_ngn_per_unit": 1,
    "provider": "paystack"
   },
   "GHS": {
-   "exponent": 2,
-   "symbol": "GH₵",
    "indicative_ngn_per_unit": 140,
    "provider": "paystack"
   },
   "KES": {
-   "exponent": 2,
-   "symbol": "KSh",
    "indicative_ngn_per_unit": 12,
    "provider": "paystack"
   },
   "ZAR": {
-   "exponent": 2,
-   "symbol": "R",
    "indicative_ngn_per_unit": 87,
    "provider": "paystack"
   },
   "XOF": {
-   "exponent": 0,
-   "symbol": "CFA",
    "indicative_ngn_per_unit": 2.66,
    "provider": "paystack"
   },
   "USD": {
-   "exponent": 2,
-   "symbol": "$",
    "indicative_ngn_per_unit": 1550,
    "provider": "paystack"
   },
   "GBP": {
-   "exponent": 2,
-   "symbol": "£",
    "indicative_ngn_per_unit": 2050,
    "provider": "stripe"
   },
   "EUR": {
-   "exponent": 2,
-   "symbol": "€",
    "indicative_ngn_per_unit": 1750,
    "provider": "stripe"
   },
   "AED": {
-   "exponent": 2,
-   "symbol": "AED",
    "indicative_ngn_per_unit": 422,
    "provider": "stripe"
   },
   "KRW": {
-   "exponent": 0,
-   "symbol": "₩",
    "indicative_ngn_per_unit": 1.12,
    "provider": "stripe"
   },
   "JPY": {
-   "exponent": 0,
-   "symbol": "¥",
    "indicative_ngn_per_unit": 10.3,
    "provider": "stripe"
   }
