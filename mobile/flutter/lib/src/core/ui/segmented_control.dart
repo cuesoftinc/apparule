@@ -7,9 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// AppSegmentedControl — the Figma `Segmented Control` set (17:120 iOS,
 /// 36:325 Android) for a small set of exclusive choices such as Front, Side
-/// and Back. iOS is a surface pill with an accent-filled selected segment;
-/// Android is a 40 px outlined bar with dividers and a tinted, ticked
-/// selected segment.
+/// and Back, or Primary and Requests. iOS is a row of 44 px segments, each a
+/// 36 px pill with the selected one on the accent tint; Android is a 44 px
+/// outlined bar with dividers and a tinted, ticked selected segment.
 class AppSegmentedControl<T> extends StatelessWidget {
   const AppSegmentedControl({
     required this.segments,
@@ -56,27 +56,13 @@ class AppSegmentedControl<T> extends StatelessWidget {
     ];
 
     if (ios) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.bgSurface,
-          border: Border.all(color: colors.lineHairline),
-          borderRadius: BorderRadius.circular(radii.full),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpaceTokens.s4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: AppSpaceTokens.s4,
-            children: children,
-          ),
-        ),
-      );
+      return Row(mainAxisSize: MainAxisSize.min, children: children);
     }
     return Container(
-      height: 40,
+      height: 44,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        border: Border.all(color: colors.lineStrong),
+        border: Border.all(color: colors.lineHairline),
         borderRadius: BorderRadius.circular(radii.full),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: children),
@@ -114,25 +100,31 @@ class _Segment extends StatelessWidget {
         final Widget content;
         if (ios) {
           content = Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpaceTokens.s14,
-              vertical: AppSpaceTokens.s6,
-            ),
-            decoration: BoxDecoration(
-              color: selected ? colors.accentDefault : null,
-              borderRadius: radius,
-            ),
-            child: Text(
-              label,
-              maxLines: 1,
-              style: typography.label.copyWith(
-                color: selected ? colors.textOnAccent : colors.textSecondary,
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s4),
+            alignment: Alignment.center,
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s14,
+              ),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? colors.accentTint : null,
+                borderRadius: radius,
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                style: typography.label.copyWith(
+                  color: selected ? colors.textPrimary : colors.textSecondary,
+                ),
               ),
             ),
           );
         } else {
           content = Container(
-            height: 40,
+            height: 44,
             padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
             color: selected ? colors.accentTint : null,
             child: Row(
@@ -146,7 +138,7 @@ class _Segment extends StatelessWidget {
                   label,
                   maxLines: 1,
                   style: typography.bodyStrong.copyWith(
-                    color: selected ? colors.accentPressed : colors.textPrimary,
+                    color: colors.textPrimary,
                   ),
                 ),
               ],

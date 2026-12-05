@@ -87,7 +87,52 @@ class AppHeader extends StatelessWidget {
   bool get _social =>
       style != AppHeaderStyle.largeTitle && style != AppHeaderStyle.inline;
 
+  /// The Figma chat `Header` (538:27627): 56 px on the surface with a
+  /// hairline under it, the 44 px back button, the person or group and the
+  /// 44 px more button, 4 px in from the left and 8 px from the right.
+  Widget _buildChat(BuildContext context) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+    final ios = AppPlatform.resolve(context, platform).isIos;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.bgSurface,
+        border: Border(bottom: BorderSide(color: colors.lineHairline)),
+      ),
+      child: SizedBox(
+        height: 56,
+        child: Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpaceTokens.s4,
+            right: AppSpaceTokens.s8,
+          ),
+          child: Row(
+            spacing: AppSpaceTokens.s4,
+            children: <Widget>[
+              if (onBack != null)
+                AppIconButton(
+                  icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
+                  plain: true,
+                  size: AppIconButtonSize.l,
+                  onPressed: onBack,
+                  semanticLabel: backLabel!,
+                )
+              else
+                const SizedBox(width: AppSpaceTokens.s8),
+              Expanded(
+                child: Align(alignment: Alignment.centerLeft, child: center),
+              ),
+              ?trailing,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSocial(BuildContext context) {
+    if (style == AppHeaderStyle.chat || style == AppHeaderStyle.chatGroup) {
+      return _buildChat(context);
+    }
     final colors = Theme.of(context).extension<AppColors>()!;
     final typography = Theme.of(context).extension<AppTypography>()!;
     final ios = AppPlatform.resolve(context, platform).isIos;
@@ -448,7 +493,7 @@ class ChatHeaderIdentity extends StatelessWidget {
               )
             else
               Avatar(name: name, size: AvatarSize.s32, image: image),
-            const SizedBox(width: AppSpaceTokens.s8),
+            const SizedBox(width: AppSpaceTokens.s4),
             Flexible(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
