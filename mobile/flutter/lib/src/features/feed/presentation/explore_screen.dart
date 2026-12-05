@@ -3,48 +3,65 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
-import 'package:apparule/src/core/ui/chip.dart';
+import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/edge_resist_physics.dart';
-import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
-import 'package:apparule/src/core/ui/icon_button.dart';
-import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/live_tile.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/search_field.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/user_row.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/presentation/explore_filter_sheet.dart';
+import 'package:apparule/src/features/feed/presentation/explore_filters.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
+import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
+import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The C3 tag chips — real style tags from the seeded narrative (the
-/// canvas chips are placeholders; honest data wins, same rule as the
-/// story rail).
-const List<String> _tagChips = <String>[
-  'ankara',
-  'bridal',
-  'traditional',
-  'menswear',
-];
-
 /// Recent-searches cap — web `RECENT_MAX` parity.
 const int _recentMax = 5;
 
-/// C3 — explore/discover (pages.md: search + 3-col grid; search-results
-/// state = B2's sectioned Designers-above-Outfits; "Near me" re-ranks,
-/// never hard-filters). The search field grows the recent-searches
-/// dropdown on focus (D36) and the grid pull-refreshes (MI-5, D25).
+/// The result tabs a search shows, in the Figma Chip Row order.
+enum _Scope { top, looks, designers, reels, live }
+
+/// The Reels a search matches.
+// The family provider type has no public name.
+// ignore: specify_nonobvious_property_types
+final _discoverReelsProvider = FutureProvider.autoDispose
+    .family<List<Reel>, String>((ref, query) async {
+      final needle = query.trim().toLowerCase();
+      final all = await ref.watch(reelRepositoryProvider).reels();
+      return <Reel>[
+        for (final reel in all)
+          if (reel.caption.toLowerCase().contains(needle) ||
+              reel.designer.toLowerCase().contains(needle) ||
+              reel.displayName.toLowerCase().contains(needle))
+            reel,
+      ];
+    });
+
+/// Discover: the Figma `Discover` frames. The search field, the category
+/// chips, the Runways and Events rail over the Looks grid, and the search
+/// results (designers and looks) with their empty, loading and error states.
+/// The search field grows the recent-searches list on focus (D36) and the
+/// scroller pull-refreshes (MI-5, D25).
 class ExploreScreen extends ConsumerStatefulWidget {
   const ExploreScreen({super.key});
 
@@ -56,14 +73,13 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   final TextEditingController _search = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   String _query = '';
-  String? _tag;
-  bool _nearMe = true;
+  ExploreFilters _filters = const ExploreFilters();
+  _Scope _scope = _Scope.top;
   List<String> _recent = <String>[];
 
   @override
   void initState() {
     super.initState();
-    // Focus + text drive the dropdown and the in-field clear affordance.
     _searchFocus.addListener(_onSearchChrome);
     _search.addListener(_onSearchChrome);
     unawaited(_loadRecent());
@@ -73,14 +89,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   Future<void> _loadRecent() async {
     // Best-effort local view preference (web localStorage parity) — a
-    // storage failure just means an empty dropdown.
+    // storage failure just means an empty list.
     try {
       final recent = await ref
           .read(persistenceServiceProvider)
           .readRecentSearches();
       if (mounted) setState(() => _recent = recent);
     } on Object {
-      // Storage unavailable — the dropdown simply won't persist.
+      // Storage unavailable — the list simply won't persist.
     }
   }
 
@@ -93,7 +109,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   void _submit(String value) {
     final query = value.trim();
-    setState(() => _query = query);
+    setState(() {
+      _query = query;
+      _scope = _Scope.top;
+    });
     if (query.isEmpty) return;
     // Newest first, deduped, capped at 5 (web `submit` parity).
     final next = <String>[
@@ -108,7 +127,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     try {
       await ref.read(persistenceServiceProvider).writeRecentSearches(terms);
     } on Object {
-      // Storage unavailable — the dropdown simply won't persist.
+      // Storage unavailable — the list simply won't persist.
     }
   }
 
@@ -118,81 +137,136 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     _submit(term);
   }
 
-  void _clear() {
-    _search.clear();
-    setState(() => _query = '');
+  /// The search field's clear control or an emptied field.
+  void _onSearchChanged(String text) {
+    if (text.trim().isEmpty && _query.isNotEmpty) {
+      setState(() {
+        _query = '';
+        _scope = _Scope.top;
+      });
+    }
   }
+
+  void _clearFilters() {
+    _search.clear();
+    setState(() {
+      _query = '';
+      _scope = _Scope.top;
+      _filters = const ExploreFilters();
+    });
+  }
+
+  Future<void> _openFilters() async {
+    final posts = ref
+        .read(exploreViewModelProvider(query: _query, nearMe: _filters.fitsYou))
+        .value
+        ?.posts;
+    final cities = <String>{
+      for (final post in posts ?? const <Post>[]) ?post.designer.locality,
+    }.toList()..sort();
+    final next = await showExploreFilterSheet(
+      context,
+      current: _filters,
+      cities: cities,
+    );
+    if (next != null && mounted) setState(() => _filters = next);
+  }
+
+  void _retry() {
+    ref
+      ..invalidate(exploreViewModelProvider)
+      ..invalidate(runwayRailProvider)
+      ..invalidate(_discoverReelsProvider);
+  }
+
+  Future<void> _refresh() => runAction(context, () {
+    _retry();
+    return ref.read(runwayRailProvider.future);
+  });
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
-    final state = ref.watch(
-      exploreViewModelProvider(query: _query, tag: _tag, nearMe: _nearMe),
+    final colors = context.appColors;
+    final type = context.appType;
+    final searching = _query.isNotEmpty;
+    final rail = ref.watch(runwayRailProvider);
+    final explore = ref.watch(
+      exploreViewModelProvider(query: _query, nearMe: _filters.fitsYou),
     );
-    // Recent-searches dropdown on focus with an empty field (web
-    // ExploreView `showRecent` parity).
     final showRecent =
         _searchFocus.hasFocus && _recent.isNotEmpty && _search.text.isEmpty;
 
+    final labels = searching
+        ? <String>[
+            l10n.discoverChipTop,
+            l10n.discoverChipLooks,
+            l10n.discoverChipDesigners,
+            l10n.discoverChipReels,
+            l10n.discoverChipLive,
+          ]
+        : <String>[
+            l10n.discoverChipFitsYou,
+            l10n.discoverChipAll,
+            l10n.discoverChipWomen,
+            l10n.discoverChipMen,
+            l10n.discoverChipAnkara,
+            l10n.discoverChipAsoOke,
+            l10n.discoverChipLagos,
+          ];
+    final selected = searching ? <int>{_scope.index} : _filters.chipSelection;
+
+    final Widget body;
+    if (explore.hasError || rail.hasError) {
+      body = _Centered(
+        child: StateMessage(
+          kind: StateMessageKind.error,
+          icon: LucideIcons.circleAlert,
+          title: l10n.discoverErrorTitle,
+          body: l10n.discoverErrorBody,
+          actionLabel: l10n.discoverErrorAction,
+          onAction: _retry,
+        ),
+      );
+    } else if (!explore.hasValue || !rail.hasValue) {
+      body = const _DiscoverSkeleton();
+    } else {
+      body = GradientRefreshSpinner(
+        onRefresh: _refresh,
+        child: _Results(
+          explore: explore.requireValue,
+          rail: rail.requireValue,
+          query: _query,
+          filters: _filters,
+          scope: _scope,
+          onClear: _clearFilters,
+        ),
+      );
+    }
+
     return Scaffold(
-      backgroundColor: colors.bgGround,
+      backgroundColor: colors.bgSurface,
       body: SafeArea(
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpaceTokens.s16,
-                AppSpaceTokens.s12,
+                AppSpaceTokens.s8,
                 AppSpaceTokens.s16,
-                0,
+                AppSpaceTokens.s4,
               ),
-              child: TextField(
+              child: SearchField(
                 controller: _search,
                 focusNode: _searchFocus,
+                hint: l10n.discoverSearchHint,
+                filterLabel: l10n.discoverFilterLabel,
+                clearLabel: l10n.exploreClearSearch,
+                onChanged: _onSearchChanged,
                 onSubmitted: _submit,
-                textInputAction: TextInputAction.search,
-                cursorColor: colors.accentDefault,
-                style: typography.body.copyWith(color: colors.textPrimary),
-                decoration: InputDecoration(
-                  hintText: l10n.exploreSearchHint,
-                  hintStyle: typography.body.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                  prefixIcon: Icon(
-                    LucideIcons.search,
-                    size: 20,
-                    color: colors.textSecondary,
-                  ),
-                  // In-field clear (D36) — the empty-state CTA is no
-                  // longer the only escape from a submitted query.
-                  suffixIcon: _search.text.isEmpty
-                      ? null
-                      : AppIconButton(
-                          icon: LucideIcons.x,
-                          plain: true,
-                          size: AppIconButtonSize.s,
-                          semanticLabel: l10n.exploreClearSearch,
-                          onPressed: _clear,
-                        ),
-                  isDense: true,
-                  filled: true,
-                  fillColor: colors.bgSurface,
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: AppSpaceTokens.s12,
-                  ),
-                  border: _searchBorder(colors.lineHairline, radii.md),
-                  enabledBorder: _searchBorder(colors.lineHairline, radii.md),
-                  focusedBorder: _searchBorder(
-                    colors.accentDefault,
-                    radii.md,
-                    width: 2,
-                  ),
-                ),
+                onFilter: _openFilters,
               ),
             ),
             if (showRecent)
@@ -210,37 +284,27 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     decoration: BoxDecoration(
                       color: colors.bgSurface,
                       border: Border.all(color: colors.lineHairline),
-                      borderRadius: BorderRadius.circular(radii.md),
+                      borderRadius: BorderRadius.circular(context.appRadii.md),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         for (final term in _recent)
-                          AppPressable(
+                          AppTapArea(
                             onPressed: () => _submitRecent(term),
+                            radius: BorderRadius.circular(context.appRadii.md),
                             semanticLabel: term,
-                            excludeSemantics: true,
-                            builder: (context, state) => Stack(
-                              clipBehavior: Clip.none,
-                              children: <Widget>[
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpaceTokens.s12,
-                                    vertical: AppSpaceTokens.s10,
-                                  ),
-                                  child: Text(
-                                    term,
-                                    style: typography.body.copyWith(
-                                      color: colors.textPrimary,
-                                    ),
-                                  ),
+                            builder: (context, state) => Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpaceTokens.s12,
+                                vertical: AppSpaceTokens.s10,
+                              ),
+                              child: Text(
+                                term,
+                                style: type.body.copyWith(
+                                  color: colors.textPrimary,
                                 ),
-                                ...appControlOverlays(
-                                  context,
-                                  state,
-                                  radius: BorderRadius.circular(radii.md),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                       ],
@@ -248,67 +312,21 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   ),
                 ),
               ),
-            SizedBox(
-              height: 56,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s16,
-                  vertical: AppSpaceTokens.s14,
-                ),
-                children: <Widget>[
-                  Padding(
-                    padding: const EdgeInsets.only(right: AppSpaceTokens.s8),
-                    child: AppChip(
-                      label: l10n.exploreNearMe,
-                      selected: _nearMe,
-                      onPressed: () => setState(() => _nearMe = !_nearMe),
-                    ),
-                  ),
-                  for (final tag in _tagChips)
-                    Padding(
-                      padding: const EdgeInsets.only(right: AppSpaceTokens.s8),
-                      child: AppChip(
-                        label: humanizeMeasureName(tag),
-                        selected: _tag == tag,
-                        onPressed: () =>
-                            setState(() => _tag = _tag == tag ? null : tag),
-                      ),
-                    ),
-                ],
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+              child: ChipRow.filter(
+                labels: labels,
+                selected: selected,
+                onToggle: (i) => setState(() {
+                  if (searching) {
+                    _scope = _Scope.values[i];
+                  } else {
+                    _filters = _filters.tapChip(i);
+                  }
+                }),
               ),
             ),
-            Expanded(
-              // Value-preserving switch (CLASS 2): the MI-5 refresh and
-              // the follow fan-out re-derive this family — the rendered
-              // grid must survive the rebuild.
-              child: switch (state) {
-                AsyncValue(:final value?) => GradientRefreshSpinner(
-                  // MI-5 pull-to-refresh (D25) — re-derives the family.
-                  onRefresh: () => runAction(context, () {
-                    ref.invalidate(exploreViewModelProvider);
-                    return ref.read(
-                      exploreViewModelProvider(
-                        query: _query,
-                        tag: _tag,
-                        nearMe: _nearMe,
-                      ).future,
-                    );
-                  }),
-                  child: _ExploreResultsView(
-                    results: value,
-                    query: _query,
-                    onClearSearch: _clear,
-                  ),
-                ),
-                AsyncError() => AppLoadFailed(
-                  message: l10n.screenLoadFailed,
-                  retryLabel: l10n.screenRetry,
-                  onRetry: () => ref.invalidate(exploreViewModelProvider),
-                ),
-                _ => const _ExploreSkeleton(),
-              },
-            ),
+            Expanded(child: body),
           ],
         ),
       ),
@@ -316,140 +334,283 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   }
 }
 
-OutlineInputBorder _searchBorder(
-  Color color,
-  double radius, {
-  double width = 1,
-}) => OutlineInputBorder(
-  borderRadius: BorderRadius.circular(radius),
-  borderSide: BorderSide(color: color, width: width),
-);
+class _Centered extends StatelessWidget {
+  const _Centered({required this.child});
 
-const SliverGridDelegateWithFixedCrossAxisCount _gridDelegate =
-    SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: 3,
-      mainAxisSpacing: AppSpaceTokens.s4,
-      crossAxisSpacing: AppSpaceTokens.s4,
-    );
+  final Widget child;
 
-/// The C3-explore-loading frame: a 3-col media-skeleton grid.
-class _ExploreSkeleton extends StatelessWidget {
-  const _ExploreSkeleton();
+  @override
+  Widget build(BuildContext context) =>
+      Center(child: SingleChildScrollView(child: child));
+}
+
+/// The Figma `Loading Content`: three rail skeletons over a two-row grid of
+/// 172 px skeletons, 2 px apart.
+class _DiscoverSkeleton extends StatelessWidget {
+  const _DiscoverSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return GridView.builder(
+    final width = MediaQuery.sizeOf(context).width;
+    final cell = (width - 2 * AppSpaceTokens.s2) / 3;
+    return ListView(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-      gridDelegate: _gridDelegate,
-      itemCount: 12,
-      itemBuilder: (context, index) => const Skeleton(kind: SkeletonKind.media),
+      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+      children: <Widget>[
+        SizedBox(
+          height: 260,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+            children: <Widget>[
+              for (var i = 0; i < 3; i++)
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpaceTokens.s8),
+                  child: Skeleton.block(
+                    width: 170,
+                    height: 260,
+                    radius: context.appRadii.lg,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpaceTokens.s12),
+        for (var row = 0; row < 2; row++)
+          Padding(
+            padding: EdgeInsets.only(top: row == 0 ? 0 : AppSpaceTokens.s2),
+            child: Row(
+              children: <Widget>[
+                for (var col = 0; col < 3; col++) ...<Widget>[
+                  if (col > 0) const SizedBox(width: AppSpaceTokens.s2),
+                  Skeleton.block(width: cell, height: 172, radius: 0),
+                ],
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
 
-class _ExploreResultsView extends ConsumerWidget {
-  const _ExploreResultsView({
-    required this.results,
+const SliverGridDelegateWithFixedCrossAxisCount _gridDelegate =
+    SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 3,
+      mainAxisSpacing: AppSpaceTokens.s2,
+      crossAxisSpacing: AppSpaceTokens.s2,
+      mainAxisExtent: 172,
+    );
+
+class _Results extends ConsumerWidget {
+  const _Results({
+    required this.explore,
+    required this.rail,
     required this.query,
-    required this.onClearSearch,
+    required this.filters,
+    required this.scope,
+    required this.onClear,
   });
 
-  final ExploreResults results;
+  final ExploreResults explore;
+  final List<RunwayCard> rail;
   final String query;
-  final VoidCallback onClearSearch;
+  final ExploreFilters filters;
+  final _Scope scope;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
     final searching = query.isNotEmpty;
-
-    if (results.posts.isEmpty && results.designers.isEmpty) {
-      return EmptyStateBody(
-        kind: EmptyStateKind.discover,
-        onCta: onClearSearch,
-      );
-    }
+    final posts = filters.apply(explore.posts, searching: searching);
 
     // Top-edge overscroll drives the MI-5 spinner on both platforms.
     const physics = EdgeResistPhysics(parent: AlwaysScrollableScrollPhysics());
-    final grid = SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-      sliver: SliverGrid(
-        gridDelegate: _gridDelegate,
-        delegate: SliverChildBuilderDelegate(
-          childCount: results.posts.length,
-          (context, index) => _GridTile(post: results.posts[index]),
-        ),
+    final inset = appScrollPadding(context, EdgeInsets.zero);
+
+    Widget scroll(List<Widget> slivers) => CustomScrollView(
+      physics: physics,
+      slivers: <Widget>[
+        ...slivers,
+        SliverPadding(padding: inset),
+      ],
+    );
+
+    Widget empty() => _Centered(
+      child: StateMessage(
+        kind: StateMessageKind.empty,
+        icon: LucideIcons.search,
+        title: l10n.discoverEmptyTitle,
+        body: l10n.discoverEmptyBody,
+        actionLabel: l10n.discoverEmptyAction,
+        onAction: onClear,
       ),
     );
 
+    SliverToBoxAdapter head(String title, {bool action = false}) =>
+        SliverToBoxAdapter(
+          child: AppSectionHead(
+            title,
+            actionLabel: action ? l10n.discoverSeeAll : null,
+            onAction: action
+                ? () => unawaited(const RunwaysRoute().push<void>(context))
+                : null,
+          ),
+        );
+
     if (!searching) {
-      return CustomScrollView(physics: physics, slivers: <Widget>[grid]);
+      if (posts.isEmpty) return empty();
+      return scroll(<Widget>[
+        head(l10n.discoverRunwaysTitle, action: true),
+        SliverToBoxAdapter(child: _Rail(cards: rail)),
+        head(
+          filters.fitsYou ? l10n.discoverLooksForYou : l10n.discoverLooksTitle,
+        ),
+        _grid(posts),
+      ]);
     }
 
-    // Search-results state (pages.md B2 [Specified 2026-07-18]):
-    // Designers (UserRow + MI-7 Follow) above the Outfits grid, with
-    // per-section empty copy.
-    final sectionHeader = typography.bodyStrong.copyWith(
-      color: colors.textPrimary,
-    );
-    return CustomScrollView(
-      physics: physics,
-      slivers: <Widget>[
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s8,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s4,
-          ),
-          sliver: SliverToBoxAdapter(
-            child: Text(l10n.exploreDesignersSection, style: sectionHeader),
-          ),
-        ),
-        if (results.designers.isEmpty)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
-              AppSpaceTokens.s4,
-              AppSpaceTokens.s16,
-              AppSpaceTokens.s8,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: Text(
-                l10n.exploreNoDesigners(query),
-                style: typography.caption.copyWith(color: colors.textSecondary),
+    final designers = explore.designers;
+    switch (scope) {
+      case _Scope.top:
+        if (posts.isEmpty && designers.isEmpty) return empty();
+        return scroll(<Widget>[
+          if (designers.isNotEmpty) ...<Widget>[
+            head(l10n.discoverDesignersTitle),
+            _designerList(designers.take(3).toList()),
+          ],
+          if (posts.isNotEmpty) ...<Widget>[
+            head(l10n.discoverLooksTitle),
+            _grid(posts),
+          ],
+        ]);
+      case _Scope.looks:
+        if (posts.isEmpty) return empty();
+        return scroll(<Widget>[head(l10n.discoverLooksTitle), _grid(posts)]);
+      case _Scope.designers:
+        if (designers.isEmpty) return empty();
+        return scroll(<Widget>[
+          head(l10n.discoverDesignersTitle),
+          _designerList(designers),
+        ]);
+      case _Scope.reels:
+        final reels = ref.watch(_discoverReelsProvider(query));
+        return switch (reels) {
+          AsyncValue(:final value?) when value.isEmpty => empty(),
+          AsyncValue(:final value?) => scroll(<Widget>[
+            head(l10n.discoverReelsTitle),
+            SliverGrid(
+              gridDelegate: _gridDelegate,
+              delegate: SliverChildBuilderDelegate(
+                childCount: value.length,
+                (context, index) => ReelGridTile(
+                  image: seedMediaImage(value[index].posterAsset),
+                  semanticLabel: value[index].caption,
+                  views: formatCount(value[index].views),
+                  onPressed: () =>
+                      unawaited(const ReelsRoute().push<void>(context)),
+                ),
               ),
             ),
-          )
-        else
-          SliverList(
-            delegate: SliverChildBuilderDelegate(
-              childCount: results.designers.length,
-              (context, index) =>
-                  _DesignerRow(designer: results.designers[index]),
+          ]),
+          AsyncError() => _Centered(
+            child: StateMessage(
+              kind: StateMessageKind.error,
+              icon: LucideIcons.circleAlert,
+              title: l10n.discoverErrorTitle,
+              body: l10n.discoverErrorBody,
+              actionLabel: l10n.discoverErrorAction,
+              onAction: () => ref.invalidate(_discoverReelsProvider),
             ),
           ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s8,
-          ),
-          sliver: SliverToBoxAdapter(
-            child: Text(
-              l10n.exploreOutfitsSection(results.posts.length),
-              style: sectionHeader,
+          _ => const _DiscoverSkeleton(),
+        };
+      case _Scope.live:
+        final needle = query.toLowerCase();
+        final cards = <RunwayCard>[
+          for (final card in rail)
+            if (card.title.toLowerCase().contains(needle) ||
+                card.host.toLowerCase().contains(needle) ||
+                card.hostName.toLowerCase().contains(needle))
+              card,
+        ];
+        if (cards.isEmpty) return empty();
+        return scroll(<Widget>[
+          head(l10n.discoverLiveTitle),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+            sliver: SliverToBoxAdapter(
+              child: Wrap(
+                spacing: AppSpaceTokens.s8,
+                runSpacing: AppSpaceTokens.s8,
+                children: <Widget>[for (final c in cards) _RunwayTile(card: c)],
+              ),
             ),
           ),
-        ),
-        grid,
-      ],
+        ]);
+    }
+  }
+
+  Widget _grid(List<Post> posts) => SliverGrid(
+    gridDelegate: _gridDelegate,
+    delegate: SliverChildBuilderDelegate(
+      childCount: posts.length,
+      (context, index) => _GridTile(post: posts[index]),
+    ),
+  );
+
+  Widget _designerList(List<DesignerSummary> designers) => SliverList(
+    delegate: SliverChildBuilderDelegate(
+      childCount: designers.length,
+      (context, index) => _DesignerRow(designer: designers[index]),
+    ),
+  );
+}
+
+/// The Runways and Events rail: 170 x 260 tiles, 8 px apart, 16 px in.
+class _Rail extends StatelessWidget {
+  const _Rail({required this.cards});
+
+  final List<RunwayCard> cards;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 260,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        itemCount: cards.length,
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s8),
+        itemBuilder: (_, i) => _RunwayTile(card: cards[i]),
+      ),
+    );
+  }
+}
+
+class _RunwayTile extends StatelessWidget {
+  const _RunwayTile({required this.card});
+
+  final RunwayCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    return LiveTile(
+      kind: switch (card.kind) {
+        RunwayKind.live => LiveTileKind.live,
+        RunwayKind.upcoming => LiveTileKind.upcoming,
+        RunwayKind.replay => LiveTileKind.replay,
+      },
+      title: card.title,
+      host: card.hostName,
+      hostImage: seedMediaImageOrNull(card.hostAvatarAsset),
+      image: seedMediaImageOrNull(card.posterAsset),
+      meta: card.meta,
+      onPressed: () => unawaited(
+        (card.isEvent ? EventRoute(id: card.id) : LiveViewerRoute(id: card.id))
+            .push<void>(context),
+      ),
     );
   }
 }
@@ -461,35 +622,38 @@ class _DesignerRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // The canonical B2-parity search row is UserRow (design.md §8.2b):
-    // the row body opens the C9 profile, the trailing button carries the
-    // MI-7 morph — optimistic through FollowGraphController's overlay
-    // (D02/D19: this frame, not after the round-trip), unfollow armed
-    // behind the confirm sheet.
+    // The row body opens the profile; the chip carries the MI-7 morph,
+    // optimistic through FollowGraphController's overlay (D02/D19) with
+    // unfollow armed behind the confirm sheet.
+    final l10n = context.l10n;
     final follows =
         ref.watch(followGraphControllerProvider)[designer.username] ??
         designer.viewerFollows;
-    return UserRow(
-      username: designer.username,
-      meta: '${designer.displayName} · ${designer.locality}',
-      image: seedMediaImageOrNull(designer.avatarUrl),
+    final image = seedMediaImageOrNull(designer.avatarUrl);
+    return PersonRow(
+      name: designer.displayName,
+      meta: designer.locality,
+      image: image,
       verified: designer.verified,
-      trailing: follows ? UserRowTrailing.following : UserRowTrailing.follow,
-      onTap: () =>
+      following: follows,
+      followLabel: l10n.exploreFollow,
+      followingLabel: l10n.exploreFollowing,
+      onPressed: () =>
           PublicProfileRoute(username: designer.username).push<void>(context),
-      onFollow: () => unawaited(
-        runAction(
-          context,
-          () => ref
-              .read(followGraphControllerProvider.notifier)
-              .setFollow(designer.username, follow: true),
-        ),
-      ),
-      onFollowingTap: () async {
+      onFollowTap: () async {
+        if (!follows) {
+          await runAction(
+            context,
+            () => ref
+                .read(followGraphControllerProvider.notifier)
+                .setFollow(designer.username, follow: true),
+          );
+          return;
+        }
         final confirmed = await showUnfollowConfirmSheet(
           context,
           username: designer.username,
-          image: seedMediaImageOrNull(designer.avatarUrl),
+          image: image,
         );
         if (confirmed && context.mounted) {
           await runAction(
@@ -527,45 +691,31 @@ class _GridTileState extends State<_GridTile> {
   @override
   Widget build(BuildContext context) {
     final post = widget.post;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final radius = BorderRadius.circular(radii.md);
+    final colors = context.appColors;
     return GestureDetector(
       onLongPressStart: (_) => _setPeek(peeking: true),
       onLongPressEnd: (_) => _setPeek(peeking: false),
       onLongPressCancel: () => _setPeek(peeking: false),
-      child: AppPressable(
-        onPressed: () => PostDetailRoute(id: post.id).push<void>(context),
-        semanticLabel: post.media.first.altText,
-        excludeSemantics: true,
-        builder: (context, state) => AnimatedScale(
-          scale: state.pressed || _peeking ? 0.97 : 1,
-          duration: const Duration(milliseconds: 120),
-          child: Stack(
-            clipBehavior: Clip.none,
-            fit: StackFit.expand,
-            children: <Widget>[
-              ClipRRect(
-                borderRadius: radius,
+      child: AnimatedScale(
+        scale: _peeking ? 0.97 : 1,
+        duration: const Duration(milliseconds: 120),
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            ReelGridTile(
+              image: seedMediaImage(post.media.first.url),
+              kind: ReelGridKind.post,
+              semanticLabel: post.media.first.altText,
+              onPressed: () =>
+                  unawaited(PostDetailRoute(id: post.id).push<void>(context)),
+            ),
+            if (_peeking)
+              IgnorePointer(
                 child: ColoredBox(
-                  color: colors.bgRaised,
-                  child: Image(
-                    image: seedMediaImage(post.media.first.url),
-                    fit: BoxFit.cover,
-                  ),
+                  color: colors.textPrimary.withValues(alpha: 0.25),
                 ),
               ),
-              if (state.pressed || _peeking)
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.textPrimary.withValues(alpha: 0.25),
-                    borderRadius: radius,
-                  ),
-                ),
-              ...appControlOverlays(context, state, radius: radius),
-            ],
-          ),
+          ],
         ),
       ),
     );

@@ -17,7 +17,8 @@ mixin _$PostDesigner {
 
  String get id; String get username; String get displayName;/// Seed-relative media URL (`/demo/...`) — resolved to an image
 /// provider by `seedMediaImage` (core/utils); `null` renders initials.
- String? get avatarUrl; bool get verified;
+ String? get avatarUrl; bool get verified;/// The designer's city, for the Discover city filter.
+ String? get locality;
 /// Create a copy of PostDesigner
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +29,16 @@ $PostDesignerCopyWith<PostDesigner> get copyWith => _$PostDesignerCopyWithImpl<P
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PostDesigner&&(identical(other.id, id) || other.id == id)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&(identical(other.verified, verified) || other.verified == verified));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PostDesigner&&(identical(other.id, id) || other.id == id)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&(identical(other.verified, verified) || other.verified == verified)&&(identical(other.locality, locality) || other.locality == locality));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,username,displayName,avatarUrl,verified);
+int get hashCode => Object.hash(runtimeType,id,username,displayName,avatarUrl,verified,locality);
 
 @override
 String toString() {
-  return 'PostDesigner(id: $id, username: $username, displayName: $displayName, avatarUrl: $avatarUrl, verified: $verified)';
+  return 'PostDesigner(id: $id, username: $username, displayName: $displayName, avatarUrl: $avatarUrl, verified: $verified, locality: $locality)';
 }
 
 
@@ -48,7 +49,7 @@ abstract mixin class $PostDesignerCopyWith<$Res>  {
   factory $PostDesignerCopyWith(PostDesigner value, $Res Function(PostDesigner) _then) = _$PostDesignerCopyWithImpl;
 @useResult
 $Res call({
- String id, String username, String displayName, String? avatarUrl, bool verified
+ String id, String username, String displayName, String? avatarUrl, bool verified, String? locality
 });
 
 
@@ -65,14 +66,15 @@ class _$PostDesignerCopyWithImpl<$Res>
 
 /// Create a copy of PostDesigner
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? username = null,Object? displayName = null,Object? avatarUrl = freezed,Object? verified = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? username = null,Object? displayName = null,Object? avatarUrl = freezed,Object? verified = null,Object? locality = freezed,}) {
   return _then(PostDesigner(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,username: null == username ? _self.username : username // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,avatarUrl: freezed == avatarUrl ? _self.avatarUrl : avatarUrl // ignore: cast_nullable_to_non_nullable
 as String?,verified: null == verified ? _self.verified : verified // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,locality: freezed == locality ? _self.locality : locality // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -157,10 +159,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String username,  String displayName,  String? avatarUrl,  bool verified)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String username,  String displayName,  String? avatarUrl,  bool verified,  String? locality)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PostDesigner() when $default != null:
-return $default(_that.id,_that.username,_that.displayName,_that.avatarUrl,_that.verified);case _:
+return $default(_that.id,_that.username,_that.displayName,_that.avatarUrl,_that.verified,_that.locality);case _:
   return orElse();
 
 }
@@ -178,10 +180,10 @@ return $default(_that.id,_that.username,_that.displayName,_that.avatarUrl,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String username,  String displayName,  String? avatarUrl,  bool verified)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String username,  String displayName,  String? avatarUrl,  bool verified,  String? locality)  $default,) {final _that = this;
 switch (_that) {
 case _PostDesigner():
-return $default(_that.id,_that.username,_that.displayName,_that.avatarUrl,_that.verified);case _:
+return $default(_that.id,_that.username,_that.displayName,_that.avatarUrl,_that.verified,_that.locality);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -198,10 +200,10 @@ return $default(_that.id,_that.username,_that.displayName,_that.avatarUrl,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String username,  String displayName,  String? avatarUrl,  bool verified)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String username,  String displayName,  String? avatarUrl,  bool verified,  String? locality)?  $default,) {final _that = this;
 switch (_that) {
 case _PostDesigner() when $default != null:
-return $default(_that.id,_that.username,_that.displayName,_that.avatarUrl,_that.verified);case _:
+return $default(_that.id,_that.username,_that.displayName,_that.avatarUrl,_that.verified,_that.locality);case _:
   return null;
 
 }
@@ -213,7 +215,7 @@ return $default(_that.id,_that.username,_that.displayName,_that.avatarUrl,_that.
 
 
 class _PostDesigner implements PostDesigner {
-  const _PostDesigner({required this.id, required this.username, required this.displayName, this.avatarUrl, this.verified = false});
+  const _PostDesigner({required this.id, required this.username, required this.displayName, this.avatarUrl, this.verified = false, this.locality});
   
 
 @override final  String id;
@@ -223,6 +225,8 @@ class _PostDesigner implements PostDesigner {
 /// provider by `seedMediaImage` (core/utils); `null` renders initials.
 @override final  String? avatarUrl;
 @override@JsonKey() final  bool verified;
+/// The designer's city, for the Discover city filter.
+@override final  String? locality;
 
 /// Create a copy of PostDesigner
 /// with the given fields replaced by the non-null parameter values.
@@ -234,16 +238,16 @@ _$PostDesignerCopyWith<_PostDesigner> get copyWith => __$PostDesignerCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PostDesigner&&(identical(other.id, id) || other.id == id)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&(identical(other.verified, verified) || other.verified == verified));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PostDesigner&&(identical(other.id, id) || other.id == id)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&(identical(other.verified, verified) || other.verified == verified)&&(identical(other.locality, locality) || other.locality == locality));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,username,displayName,avatarUrl,verified);
+int get hashCode => Object.hash(runtimeType,id,username,displayName,avatarUrl,verified,locality);
 
 @override
 String toString() {
-  return 'PostDesigner(id: $id, username: $username, displayName: $displayName, avatarUrl: $avatarUrl, verified: $verified)';
+  return 'PostDesigner(id: $id, username: $username, displayName: $displayName, avatarUrl: $avatarUrl, verified: $verified, locality: $locality)';
 }
 
 
@@ -254,7 +258,7 @@ abstract mixin class _$PostDesignerCopyWith<$Res> implements $PostDesignerCopyWi
   factory _$PostDesignerCopyWith(_PostDesigner value, $Res Function(_PostDesigner) _then) = __$PostDesignerCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String username, String displayName, String? avatarUrl, bool verified
+ String id, String username, String displayName, String? avatarUrl, bool verified, String? locality
 });
 
 
@@ -271,14 +275,15 @@ class __$PostDesignerCopyWithImpl<$Res>
 
 /// Create a copy of PostDesigner
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? username = null,Object? displayName = null,Object? avatarUrl = freezed,Object? verified = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? username = null,Object? displayName = null,Object? avatarUrl = freezed,Object? verified = null,Object? locality = freezed,}) {
   return _then(_PostDesigner(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,username: null == username ? _self.username : username // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,avatarUrl: freezed == avatarUrl ? _self.avatarUrl : avatarUrl // ignore: cast_nullable_to_non_nullable
 as String?,verified: null == verified ? _self.verified : verified // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,locality: freezed == locality ? _self.locality : locality // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

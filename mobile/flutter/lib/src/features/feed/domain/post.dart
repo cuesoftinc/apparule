@@ -14,6 +14,9 @@ abstract class PostDesigner with _$PostDesigner {
     /// provider by `seedMediaImage` (core/utils); `null` renders initials.
     String? avatarUrl,
     @Default(false) bool verified,
+
+    /// The designer's city, for the Discover city filter.
+    String? locality,
   }) = _PostDesigner;
 }
 

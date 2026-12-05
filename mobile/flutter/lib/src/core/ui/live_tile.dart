@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
@@ -11,8 +12,9 @@ enum LiveTileKind { live, upcoming, replay }
 
 /// LiveTile — the Figma `Live Tile` set (282:1715): a 170 x 260 tile for
 /// the Runways row and Discover. Live shows the red badge and the viewer
-/// count, Upcoming the start time pill, Replay the Replay badge. The host
-/// and the title sit over a bottom scrim. [meta] is the viewer count or
+/// count, Upcoming the date chip, Replay the Replay badge and the count.
+/// The host chip (a 32 px avatar, the host name over the title) sits 10 px
+/// from the bottom-left over a bottom scrim. [meta] is the viewer count or
 /// the start time, formatted by the caller from the sample clock.
 class LiveTile extends StatelessWidget {
   const LiveTile({
@@ -55,8 +57,8 @@ class LiveTile extends StatelessWidget {
               const Positioned(
                 left: 0,
                 right: 0,
-                bottom: 0,
-                height: 140,
+                top: 140,
+                height: 120,
                 child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
               ),
               Positioned(
@@ -70,17 +72,27 @@ class LiveTile extends StatelessWidget {
                   LiveTileKind.upcoming => Container(
                     height: 24,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: colors.glassPill,
+                      color: colors.overlayScrim,
                       borderRadius: BorderRadius.circular(
                         context.appRadii.full,
                       ),
-                      border: Border.all(color: colors.glassRim),
                     ),
-                    child: Text(
-                      meta,
-                      style: type.label.copyWith(color: colors.textOnMedia),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          AppIcons.calendar,
+                          size: 12,
+                          color: colors.textOnMedia,
+                        ),
+                        const SizedBox(width: AppSpaceTokens.s4),
+                        Text(
+                          meta,
+                          maxLines: 1,
+                          style: type.label.copyWith(color: colors.textOnMedia),
+                        ),
+                      ],
                     ),
                   ),
                 },
@@ -92,41 +104,42 @@ class LiveTile extends StatelessWidget {
                   child: ViewerCountChip(count: meta),
                 ),
               Positioned(
-                left: AppSpaceTokens.s8,
-                right: AppSpaceTokens.s8,
-                bottom: AppSpaceTokens.s8,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                left: 10,
+                bottom: 10,
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.bodyStrong.copyWith(
-                        color: colors.textOnMedia,
-                      ),
+                    Avatar(
+                      name: host,
+                      size: AvatarSize.s32,
+                      image: hostImage,
+                      hairline: true,
                     ),
-                    const SizedBox(height: AppSpaceTokens.s4),
-                    Row(
-                      children: <Widget>[
-                        Avatar(
-                          name: host,
-                          size: AvatarSize.xs,
-                          image: hostImage,
-                        ),
-                        const SizedBox(width: AppSpaceTokens.s6),
-                        Expanded(
-                          child: Text(
+                    const SizedBox(width: AppSpaceTokens.s8),
+                    SizedBox(
+                      width: 112,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(
                             host,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: type.caption.copyWith(
-                              color: colors.textOnMediaSoft,
+                            style: type.label.copyWith(
+                              color: colors.textOnMedia,
                             ),
                           ),
-                        ),
-                      ],
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.caption.copyWith(
+                              color: colors.textOnMedia,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

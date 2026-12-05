@@ -91,6 +91,11 @@ const bool _messageStates =
 const bool _settingsStates =
     String.fromEnvironment('SAMPLE_SETTINGS') == 'states';
 
+/// `--dart-define=SAMPLE_DISCOVER=states` draws Discover's Loading and Error
+/// states on a phone: the live read fails once, then waits.
+const bool _discoverStates =
+    String.fromEnvironment('SAMPLE_DISCOVER') == 'states';
+
 /// `--dart-define=SAMPLE_NOTIFICATIONS=states` draws the Notifications
 /// Loading, Error, Empty and Order Load Error states on a phone, one per
 /// visit.
@@ -306,7 +311,6 @@ List<Override> fakeRepositoryOverrides({
             : ReelRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
                 // The define is invisible to the analyzer.
-                // ignore: avoid_redundant_argument_values
                 states: _reelStates,
               )),
   ),
@@ -344,10 +348,13 @@ List<Override> fakeRepositoryOverrides({
   liveRepositoryProvider.overrideWith(
     (ref) =>
         liveRepository ??
-        (apiSocial
+        (apiSocial && !_discoverStates
             ? LiveRepositoryApi(dio: _socialDio(ref))
             : LiveRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
+                // The define is invisible to the analyzer.
+                // ignore: avoid_redundant_argument_values
+                states: _discoverStates,
               )),
   ),
   eventRepositoryProvider.overrideWith(

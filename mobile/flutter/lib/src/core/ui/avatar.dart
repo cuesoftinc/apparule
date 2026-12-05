@@ -42,6 +42,7 @@ class Avatar extends StatelessWidget {
     this.ring = AvatarRing.none,
     this.badge = AvatarBadge.none,
     this.image,
+    this.hairline = false,
     super.key,
   });
 
@@ -54,6 +55,10 @@ class Avatar extends StatelessWidget {
 
   /// Avatar photo; `null` renders the initials fallback.
   final ImageProvider<Object>? image;
+
+  /// Draws the 1 px line/hairline stroke the Figma Avatar carries inside
+  /// its frame.
+  final bool hairline;
 
   /// MI-11 freshness → ring mapping (design.md §2) — one mapping for every
   /// own-avatar surface. `null` freshness (no measurements) reads gray.
@@ -103,6 +108,12 @@ class Avatar extends StatelessWidget {
       width: photoDimension,
       height: photoDimension,
       alignment: Alignment.center,
+      foregroundDecoration: hairline
+          ? BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: colors.lineHairline),
+            )
+          : null,
       decoration: BoxDecoration(
         color: colors.lineHairline,
         shape: BoxShape.circle,
