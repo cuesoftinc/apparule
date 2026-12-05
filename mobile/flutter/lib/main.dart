@@ -36,8 +36,10 @@ Future<void> main() => bootstrap(
     apiPosts: const String.fromEnvironment('API_URL') != '',
     // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
     apiMeasurements: const String.fromEnvironment('API_URL') != '',
-    // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
-    apiSocial: const String.fromEnvironment('API_URL') != '',
+    // SOCIAL_FAKE=true keeps the sample world on the phone (dev pictures).
+    apiSocial:
+        const String.fromEnvironment('API_URL') != '' &&
+        const String.fromEnvironment('SOCIAL_FAKE') != 'true',
     // CAPTURE_PHOTOS=files reads each pose's frame from the app's storage
     // (dev proof on a phone), with no camera access asked.
     cameraService: const String.fromEnvironment('CAPTURE_PHOTOS') == 'files'
