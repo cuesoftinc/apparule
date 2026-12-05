@@ -275,6 +275,9 @@ class PostRepositoryApi implements PostRepository {
 
   // -- JSON ------------------------------------------------------------------
 
+  /// A post payload as the domain post.
+  static Post postFromJson(Map<String, dynamic> json) => _post(json);
+
   static Post _post(Map<String, dynamic> json) {
     final designer = json['designer'] as Map<String, dynamic>;
     return Post(

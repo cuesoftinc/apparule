@@ -1,0 +1,229 @@
+import 'dart:io';
+
+import 'package:apparule/src/core/data/api_viewer.dart';
+import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
+import 'package:apparule/src/features/stories/data/story_repository_api.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../../helpers/recording_dio.dart';
+
+Map<String, Object?> _account(String username, {String? avatar}) => {
+  'id': 'id-$username',
+  'username': username,
+  'display_name': username.toUpperCase(),
+  'avatar_url': avatar,
+  'is_designer': true,
+  'verified': false,
+};
+
+Map<String, Object?> _story(String id, String author, {bool video = false}) => {
+  'id': id,
+  'author': _account(author, avatar: 'https://cdn.example.com/$author.jpg'),
+  'kind': video ? 'video' : 'photo',
+  'media': {
+    'url': 'https://cdn.example.com/$id.${video ? 'mp4' : 'jpg'}',
+    'poster_url': 'https://cdn.example.com/$id-poster.jpg',
+  },
+  'audience': 'followers',
+  'text_overlay': 'Fitting day',
+  'look': {'post_id': 'post-9'},
+  'seen': false,
+  'created_at': '2026-12-05T08:00:00Z',
+  'expires_at': '2026-12-06T08:00:00Z',
+};
+
+ResponseBody _handle(RequestOptions o, String body) {
+  final path = o.path;
+  if (path == '/api/v1/me') {
+    return jsonReply(200, {'id': 'id-viewer', 'username': 'viewer'});
+  }
+  if (path == '/api/v1/stories/tray') {
+    return jsonReply(200, {
+      'items': [
+        {
+          'account': _account('kente'),
+          'unseen': true,
+          'latest_at': '2026-12-05T07:00:00Z',
+          'has_live': true,
+        },
+        {
+          'account': _account('noor'),
+          'unseen': false,
+          'latest_at': '2026-12-05T06:00:00Z',
+        },
+      ],
+      'next_cursor': null,
+    });
+  }
+  if (path == '/api/v1/live') {
+    return jsonReply(200, {
+      'now': [
+        {
+          'id': 'live-1',
+          'host': _account('kente'),
+          'title': 't',
+          'status': 'live',
+        },
+      ],
+      'upcoming': <Object?>[],
+      'replays': <Object?>[],
+    });
+  }
+  if (path == '/api/v1/profiles/kente/stories') {
+    return jsonReply(200, {
+      'items': [_story('s1', 'kente'), _story('s2', 'kente', video: true)],
+    });
+  }
+  if (path == '/api/v1/profiles/ghost/stories') {
+    return jsonReply(404, {
+      'error': {
+        'code': 'not_found',
+        'message': 'none',
+        'details': <String, Object?>{},
+      },
+    });
+  }
+  if (path == '/api/v1/stories/s1/viewers') {
+    return jsonReply(200, {
+      'items': [
+        {
+          'account': _account('noor'),
+          'viewed_at': '2026-12-05T09:00:00Z',
+          'reaction': 'fire',
+          'replied': true,
+        },
+      ],
+      'next_cursor': null,
+    });
+  }
+  if (path == '/api/v1/stories/views') return ResponseBody.fromString('', 204);
+  if (path == '/api/v1/stories/s1' && o.method == 'DELETE') {
+    return ResponseBody.fromString('', 204);
+  }
+  if (path == '/api/v1/media/tickets') {
+    return jsonReply(201, {
+      'id': 'batch-1',
+      'kind': 'story',
+      'status': 'awaiting_upload',
+      'items': <Object?>[],
+      'upload': {
+        'ticket': 'v1.ticket',
+        'url': 'https://uploads.example.com/api/v1/uploads',
+        'fields': ['images'],
+      },
+    });
+  }
+  if (path == '/api/v1/media/batches/batch-1') {
+    return jsonReply(200, {
+      'id': 'batch-1',
+      'status': 'ready',
+      'items': [
+        {'id': 'media-1'},
+      ],
+    });
+  }
+  if (path == '/api/v1/stories' && o.method == 'POST') {
+    return jsonReply(201, _story('s-new', 'viewer'));
+  }
+  return jsonReply(500, {'unexpected': path});
+}
+
+void main() {
+  late RecordingDio rig;
+  late RecordingDio uploads;
+  late StoryRepositoryApi repo;
+
+  setUp(() {
+    rig = RecordingDio(_handle);
+    uploads = RecordingDio((o, b) => jsonReply(202, {'ok': true}));
+    repo = StoryRepositoryApi(
+      dio: rig.dio,
+      viewer: ApiViewer(rig.dio),
+      uploader: MediaUploader(
+        rig.dio,
+        pollEvery: Duration.zero,
+        uploadDio: uploads.dio,
+      ),
+    );
+  });
+
+  test('the tray puts live first, then the own ring, then the rest', () async {
+    final tray = await repo.tray();
+    expect(tray.map((e) => '${e.username}:${e.kind.name}'), <String>[
+      'kente:live',
+      'viewer:own',
+      'noor:seen',
+    ]);
+    expect(tray.first.liveStreamId, 'live-1');
+  });
+
+  test('a group maps photo and video stories to their stills', () async {
+    final group = await repo.group('kente');
+    expect(group.items.map((i) => i.id), <String>['s1', 's2']);
+    expect(group.items.first.mediaAsset, 'https://cdn.example.com/s1.jpg');
+    expect(
+      group.items.last.mediaAsset,
+      'https://cdn.example.com/s2-poster.jpg',
+    );
+    expect(group.items.first.caption, 'Fitting day');
+    expect(group.items.first.lookPostId, 'post-9');
+    expect(group.items.first.isOwn, isFalse);
+  });
+
+  test('a group with no allowed stories is a not-found', () async {
+    await expectLater(
+      repo.group('ghost'),
+      throwsA(predicate<Object>(isNotFound)),
+    );
+  });
+
+  test('viewers carry the reaction and whether they replied', () async {
+    final viewers = await repo.viewers('s1');
+    expect(viewers.single.username, 'noor');
+    expect(viewers.single.reaction, 'fire');
+    expect(viewers.single.replied, isTrue);
+  });
+
+  test('markSeen posts the id to the batch route', () async {
+    await repo.markSeen('s1');
+    final sent = rig.requests.last;
+    expect(sent.options.path, '/api/v1/stories/views');
+    expect(sent.body, contains('"ids":["s1"]'));
+  });
+
+  test('delete removes the story', () async {
+    await repo.delete('s1');
+    expect(rig.requests.last.options.method, 'DELETE');
+  });
+
+  test(
+    'post reserves a ticket, uploads, waits for ready, then publishes',
+    () async {
+      final file = File('${Directory.systemTemp.path}/story_test.jpg')
+        ..writeAsBytesSync(<int>[1, 2, 3]);
+      addTearDown(file.deleteSync);
+      final item = await repo.post(mediaAsset: file.path, caption: 'Hi');
+      expect(item.id, 's-new');
+      expect(item.isOwn, isTrue);
+      expect(
+        rig.requests.map((r) => '${r.options.method} ${r.options.path}'),
+        containsAllInOrder(<String>[
+          'POST /api/v1/media/tickets',
+          'GET /api/v1/media/batches/batch-1',
+          'POST /api/v1/stories',
+        ]),
+      );
+      final ticket = rig.requests.firstWhere(
+        (r) => r.options.path == '/api/v1/media/tickets',
+      );
+      expect(ticket.body, contains('"kind":"story"'));
+      final upload = uploads.requests.single;
+      expect(upload.options.headers['Upload-Ticket'], 'v1.ticket');
+      final create = rig.requests.last;
+      expect(create.body, contains('"media_id":"media-1"'));
+      expect(create.body, contains('"text_overlay":"Hi"'));
+    },
+  );
+}
