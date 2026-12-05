@@ -74,8 +74,7 @@
     "name": { "family": "Space Grotesk", "weight": 700, "size": 14, "line": 20 },
     "count": { "family": "Space Grotesk", "weight": 500, "size": 12, "line": 16 },
     "count-large": { "family": "Space Grotesk", "weight": 500, "size": 14, "line": 20 },
-    "price": { "family": "Space Grotesk", "weight": 700, "size": 16, "line": 20 },
-    "bar-title": { "family": "Space Grotesk", "weight": 700, "size": 17, "line": 22 }
+    "price": { "family": "Space Grotesk", "weight": 700, "size": 16, "line": 20 }
   },
   "space": {
     "2": 2,

@@ -589,7 +589,6 @@ class AppTypography extends ThemeExtension<AppTypography> {
     required this.count,
     required this.countLarge,
     required this.price,
-    required this.barTitle,
   });
 
   final TextStyle display;
@@ -606,7 +605,6 @@ class AppTypography extends ThemeExtension<AppTypography> {
   final TextStyle count;
   final TextStyle countLarge;
   final TextStyle price;
-  final TextStyle barTitle;
 
   static const String displayFamily = 'Space Grotesk';
   static const String bodyFamily = 'Plus Jakarta Sans';
@@ -626,7 +624,6 @@ class AppTypography extends ThemeExtension<AppTypography> {
     count: AppTypeTokens.count,
     countLarge: AppTypeTokens.countLarge,
     price: AppTypeTokens.price,
-    barTitle: AppTypeTokens.barTitle,
   );
 
   // Compatibility names of the previous design.
@@ -655,7 +652,6 @@ class AppTypography extends ThemeExtension<AppTypography> {
     TextStyle? count,
     TextStyle? countLarge,
     TextStyle? price,
-    TextStyle? barTitle,
   }) {
     return AppTypography(
       display: display ?? this.display,
@@ -672,7 +668,6 @@ class AppTypography extends ThemeExtension<AppTypography> {
       count: count ?? this.count,
       countLarge: countLarge ?? this.countLarge,
       price: price ?? this.price,
-      barTitle: barTitle ?? this.barTitle,
     );
   }
 
@@ -694,7 +689,6 @@ class AppTypography extends ThemeExtension<AppTypography> {
       count: TextStyle.lerp(count, other.count, t)!,
       countLarge: TextStyle.lerp(countLarge, other.countLarge, t)!,
       price: TextStyle.lerp(price, other.price, t)!,
-      barTitle: TextStyle.lerp(barTitle, other.barTitle, t)!,
     );
   }
 }
