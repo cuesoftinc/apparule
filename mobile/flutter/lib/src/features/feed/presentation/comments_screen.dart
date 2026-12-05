@@ -354,27 +354,30 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                             ],
                           ),
                         ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpaceTokens.s16,
-                          vertical: AppSpaceTokens.s4,
+                      // Figma: the reactions sit above the composer only with a
+                      // list of comments (not in Loading, Empty or Error).
+                      if (state.hasValue && comments.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpaceTokens.s16,
+                            vertical: AppSpaceTokens.s4,
+                          ),
+                          child: QuickReactions(
+                            reactions: const <String>[
+                              '❤️',
+                              '😂',
+                              '😮',
+                              '😍',
+                              '👏',
+                              '🔥',
+                              '😢',
+                              '🙌',
+                            ],
+                            emojiSize: 20,
+                            packed: true,
+                            onReact: _react,
+                          ),
                         ),
-                        child: QuickReactions(
-                          reactions: const <String>[
-                            '❤️',
-                            '😂',
-                            '😮',
-                            '😍',
-                            '👏',
-                            '🔥',
-                            '😢',
-                            '🙌',
-                          ],
-                          emojiSize: 20,
-                          packed: true,
-                          onReact: _react,
-                        ),
-                      ),
                       CommentComposer(
                         controller: _composer,
                         focusNode: _composerFocus,

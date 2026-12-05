@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -116,7 +117,12 @@ class _StateButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
-    final radius = BorderRadius.circular(context.appRadii.md);
+    // Figma Button: iOS a 12 px radius with the Button type, Android a pill
+    // with Body Strong.
+    final ios = AppPlatform.resolve(context).isIos;
+    final radius = BorderRadius.circular(
+      ios ? context.appRadii.md : context.appRadii.full,
+    );
     return AppTapArea(
       onPressed: onPressed,
       radius: radius,
@@ -138,7 +144,7 @@ class _StateButton extends StatelessWidget {
           child: Text(
             label,
             maxLines: 1,
-            style: type.button.copyWith(
+            style: (ios ? type.button : type.bodyStrong).copyWith(
               color: filled ? colors.textOnAccent : colors.textPrimary,
             ),
           ),

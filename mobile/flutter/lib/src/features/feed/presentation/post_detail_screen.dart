@@ -3,10 +3,10 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_composer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -50,47 +50,63 @@ class PostDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: colors.bgSurface,
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: l10n.postDetailTitle,
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            // Deep-linked (`/p/{post_id}` app link) with an empty stack.
-            const HomeRoute().go(context);
-          }
-        },
+      // Figma: an inline Header on the white screen, with no bar fill.
+      body: Column(
+        children: <Widget>[
+          SafeArea(
+            bottom: false,
+            child: AppHeader(
+              title: l10n.postDetailTitle,
+              backLabel: l10n.screenBackLabel,
+              onBack: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  // Deep-linked (`/p/{post_id}` app link) with an empty stack.
+                  const HomeRoute().go(context);
+                }
+              },
+            ),
+          ),
+          Expanded(child: _body(context, ref, state, card)),
+        ],
       ),
-      // Value-preserving switch: the engagement façade invalidates this
-      // family on every like and save, and the post must survive that.
-      body: switch (state) {
-        AsyncValue(:final value?) => _PostDetailBody(post: value),
-        AsyncError(:final error) when isNotFound(error) => card(
-          EmptyState(
-            kind: EmptyStateKind.postUnavailable,
-            onCta: () => const HomeRoute().go(context),
-          ),
-        ),
-        AsyncError() => card(
-          StateMessage(
-            kind: StateMessageKind.error,
-            icon: LucideIcons.circleAlert,
-            title: l10n.postErrorTitle,
-            body: l10n.homeErrorBody,
-            actionLabel: l10n.homeTryAgain,
-            onAction: () => ref.invalidate(postDetailViewModelProvider(postId)),
-          ),
-        ),
-        _ => _PostDetailFrame(
-          postId: postId,
-          list: const SingleChildScrollView(
-            physics: NeverScrollableScrollPhysics(),
-            child: SkeletonRow(kind: SkeletonRowKind.feedPost),
-          ),
-        ),
-      },
     );
+  }
+
+  Widget _body(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue<Post> state,
+    Widget Function(Widget child) card,
+  ) {
+    final l10n = context.l10n;
+    return switch (state) {
+      AsyncValue(:final value?) => _PostDetailBody(post: value),
+      AsyncError(:final error) when isNotFound(error) => card(
+        EmptyState(
+          kind: EmptyStateKind.postUnavailable,
+          onCta: () => const HomeRoute().go(context),
+        ),
+      ),
+      AsyncError() => card(
+        StateMessage(
+          kind: StateMessageKind.error,
+          icon: LucideIcons.circleAlert,
+          title: l10n.postErrorTitle,
+          body: l10n.homeErrorBody,
+          actionLabel: l10n.homeTryAgain,
+          onAction: () => ref.invalidate(postDetailViewModelProvider(postId)),
+        ),
+      ),
+      _ => _PostDetailFrame(
+        postId: postId,
+        list: const SingleChildScrollView(
+          physics: NeverScrollableScrollPhysics(),
+          child: SkeletonRow(kind: SkeletonRowKind.feedPost),
+        ),
+      ),
+    };
   }
 }
 
