@@ -221,13 +221,22 @@ func (h *Handlers) Explore(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) Post(w http.ResponseWriter, r *http.Request) {
-	p, err := h.S.Post(r.Context(), principal(r), r.PathValue("id"))
+	p, err := h.S.PostOrReel(r.Context(), principal(r), r.PathValue("id"))
 	respond(w, r, http.StatusOK, p, err)
 }
 
 func (h *Handlers) CreatePost(w http.ResponseWriter, r *http.Request) {
 	var in service.PostInput
 	if !decode(w, r, &in) {
+		return
+	}
+	if in.Kind == "reel" {
+		reel, err := h.S.CreateReel(r.Context(), principal(r), in)
+		respond(w, r, http.StatusAccepted, reel, err)
+		return
+	}
+	if in.Kind != "" && in.Kind != "image" {
+		writeError(w, http.StatusUnprocessableEntity, "validation_failed", "kind must be image or reel", nil)
 		return
 	}
 	p, err := h.S.CreatePost(r.Context(), principal(r), in)
@@ -314,11 +323,14 @@ func (h *Handlers) SearchDesigners(w http.ResponseWriter, r *http.Request) {
 // ── Media (create-then-upload) ──────────────────────────────────────────
 
 func (h *Handlers) StartPostMedia(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Count int }
+	var in struct {
+		Kind  string `json:"kind"`
+		Count int    `json:"count"`
+	}
 	if !decode(w, r, &in) {
 		return
 	}
-	out, err := h.S.StartPostMedia(r.Context(), principal(r), in.Count)
+	out, err := h.S.StartMedia(r.Context(), principal(r), in.Kind, in.Count)
 	respond(w, r, http.StatusCreated, out, err)
 }
 

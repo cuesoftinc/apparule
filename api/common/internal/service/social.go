@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -119,10 +120,13 @@ func (s *Services) Post(ctx context.Context, p *Principal, id string) (*model.Po
 // PostInput is POST /posts. Media items name uploaded media by id, or by
 // the URL a media batch returned (the mock's {url, alt_text} shape).
 type PostInput struct {
-	Caption        string   `json:"caption"`
-	StyleTags      []string `json:"style_tags"`
-	BasePriceCents *int64   `json:"base_price_cents"`
-	TurnaroundDays *int     `json:"turnaround_days"`
+	// Kind is image (the default) or reel (docs/api.md §2.7).
+	Kind           string      `json:"kind"`
+	Price          *PriceInput `json:"price"`
+	Caption        string      `json:"caption"`
+	StyleTags      []string    `json:"style_tags"`
+	BasePriceCents *int64      `json:"base_price_cents"`
+	TurnaroundDays *int        `json:"turnaround_days"`
 	Media          []struct {
 		MediaID string `json:"media_id"`
 		URL     string `json:"url"`
@@ -157,12 +161,15 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 	if in.BasePriceCents != nil && *in.BasePriceCents <= 0 {
 		return nil, invalid("base_price_cents must be positive or null")
 	}
-	tags := make([]string, 0, len(in.StyleTags))
-	for _, t := range in.StyleTags {
-		if t = strings.ToLower(strings.TrimSpace(t)); t != "" && len(tags) < 10 {
-			tags = append(tags, t)
+	priceCurrency := ""
+	if in.Price != nil {
+		amount, code, err := priceOf(in.Price)
+		if err != nil {
+			return nil, err
 		}
+		in.BasePriceCents, priceCurrency = amount, code
 	}
+	tags := cleanTags(in.StyleTags)
 	ids := make([]string, len(in.Media))
 	for i, m := range in.Media {
 		ids[i] = m.MediaID
@@ -240,7 +247,7 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 			items[i].Key = moves[i][1]
 		}
 		if _, err := repository.InsertPost(ctx, tx, repository.NewPost{
-			ID: postID, DesignerID: designerID, Caption: in.Caption, StyleTags: tags, BasePriceCents: in.BasePriceCents, TurnaroundDays: turnaround,
+			ID: postID, DesignerID: designerID, Caption: in.Caption, StyleTags: tags, BasePriceCents: in.BasePriceCents, Currency: priceCurrency, TurnaroundDays: turnaround,
 		}, items); err != nil {
 			return err
 		}
@@ -652,6 +659,7 @@ func (s *Services) OnMediaUploaded(ctx context.Context, raw json.RawMessage) err
 			ID   string `json:"id"`
 		} `json:"target"`
 		Images []imageRef `json:"images"`
+		Video  *videoRef  `json:"video"`
 	}
 	if err := jsonUnmarshal(raw, &msg); err != nil {
 		return err
@@ -666,6 +674,19 @@ func (s *Services) OnMediaUploaded(ctx context.Context, raw json.RawMessage) err
 		}
 		if t.TargetID != msg.Target.ID || t.AccountID != msg.AccountID || t.TargetKind != msg.Target.Kind {
 			return nil
+		}
+		if msg.Video != nil {
+			if !s.inTmp(msg.Video) {
+				slog.Warn("upload dropped", "step", "media", "reason", "foreign_key", "ticket", msg.TicketID)
+				return nil
+			}
+			var poster *string
+			if msg.Video.Poster != nil {
+				poster = &msg.Video.Poster.Key
+			}
+			_, err = repository.FillVideoBatch(ctx, tx, msg.Target.ID, msg.AccountID, msg.Target.Kind, msg.Video.Object.Key,
+				msg.Video.Width, msg.Video.Height, msg.Video.Object.Size, msg.Video.DurationMS, poster)
+			return err
 		}
 		rows := make([]repository.MediaRow, len(msg.Images))
 		for i, img := range msg.Images {

@@ -67,6 +67,19 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"GET /api/v1/media/batches/{id}":            h.MediaBatch,
 		"POST /api/v1/media/appeals":                h.AskForReview,
 
+		// Stories and Reels (docs/api.md §2.6, §2.7).
+		"POST /api/v1/stories":                    h.CreateStory,
+		"GET /api/v1/stories/tray":                h.StoryTray,
+		"POST /api/v1/stories/views":              h.StoryViews,
+		"GET /api/v1/stories/{id}/viewers":        h.StoryViewers,
+		"DELETE /api/v1/stories/{id}":             h.DeleteStory,
+		"POST /api/v1/stories/{id}/reply":         h.ReplyToStory,
+		"GET /api/v1/profiles/{username}/stories": h.ProfileStories,
+		"GET /api/v1/profiles/{username}/reels":   h.ProfileReels,
+		"GET /api/v1/reels":                       h.ForYouReels,
+		"GET /api/v1/reels/following":             h.FollowingReels,
+		"POST /api/v1/posts/{id}/views":           h.ReelViews,
+
 		// Orders (order-lifecycle.md).
 		"GET /api/v1/requests":                           h.Orders,
 		"POST /api/v1/posts/{id}/requests":               h.CreateRequest,

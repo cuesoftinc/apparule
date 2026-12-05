@@ -102,14 +102,17 @@ func run() error {
 			kafka.EventModerationDecided: s.OnModerationDecided,
 		},
 		kafka.TopicResults: {
-			kafka.EventCaptureMeasured: s.OnCaptureMeasured,
-			kafka.EventPaymentsOutcome: s.OnPaymentOutcome,
+			kafka.EventCaptureMeasured:      s.OnCaptureMeasured,
+			kafka.EventPaymentsOutcome:      s.OnPaymentOutcome,
+			kafka.EventMediaTranscodeResult: s.OnTranscodeResult,
 		},
 	}
 	failures := map[string]kafka.Failure{
 		kafka.EventCaptureUploaded: s.OnCaptureUploadedFailed,
 		kafka.EventCaptureMeasured: s.OnCaptureMeasuredFailed,
 		kafka.EventPaymentsOutcome: s.OnPaymentOutcomeFailed,
+
+		kafka.EventMediaTranscodeResult: s.OnTranscodeResultFailed,
 	}
 	var running []*kafka.Consumer
 	for topic, handlers := range consumers {

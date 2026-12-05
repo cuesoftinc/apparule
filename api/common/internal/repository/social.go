@@ -31,7 +31,7 @@ const designerCols = `d.id, d.account_id, a.username, d.display_name, d.bio, a.a
 	d.payout_attempt_id, a.profile_location,
 	(SELECT count(*) FROM follow f WHERE f.designer_id = d.id),
 	(SELECT count(*) FROM follow f WHERE f.follower_id = d.account_id),
-	(SELECT count(*) FROM post p WHERE p.designer_id = d.id AND p.hidden_at IS NULL)`
+	(SELECT count(*) FROM post p WHERE p.designer_id = d.id AND p.hidden_at IS NULL AND p.playback_state = 'ready')`
 
 func scanDesigner(r pgx.Row) (*DesignerRow, error) {
 	var d DesignerRow
@@ -159,7 +159,7 @@ func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]m
 
 // GetPost reads a visible post with the viewer's engagement state.
 func GetPost(ctx context.Context, tx pgx.Tx, viewerID, postID string, url MediaURL) (*model.Post, error) {
-	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE p.id = $2 AND p.hidden_at IS NULL`+notBlocked, viewerID, postID)
+	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE p.id = $2 AND p.hidden_at IS NULL AND (p.playback_state = 'ready' OR a.id = $1)`+notBlocked, viewerID, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -200,7 +200,7 @@ func PostsByIDs(ctx context.Context, tx pgx.Tx, viewerID string, ids []string, u
 // first (api.md §5 v1 ranking).
 func FeedIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]string, error) {
 	return ids(ctx, tx, `SELECT p.id::text`+postFrom+`
-		WHERE p.hidden_at IS NULL AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)`+notBlocked+`
+		WHERE p.hidden_at IS NULL AND p.kind = 'image' AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)`+notBlocked+`
 		ORDER BY p.created_at DESC, p.id LIMIT $2`, viewerID, max)
 }
 
@@ -233,7 +233,7 @@ func priceBandCondition(band string) string {
 // ExploreIDs ranks explore: filtered, newest first; near_me orders by
 // proximity tier (same city > state > country > none, X-10), recency within.
 func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter, home *model.Location, max int) ([]string, error) {
-	where := []string{"p.hidden_at IS NULL"}
+	where := []string{"p.hidden_at IS NULL", "p.kind = 'image'"}
 	args := []any{viewerID, max}
 	add := func(cond string, v any) {
 		args = append(args, v)
@@ -265,7 +265,7 @@ func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter
 }
 
 func PostsByDesigner(ctx context.Context, tx pgx.Tx, viewerID, designerID string, offset, limit int, url MediaURL) ([]model.Post, error) {
-	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE d.id = $2 AND p.hidden_at IS NULL`+notBlocked+`
+	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE d.id = $2 AND p.hidden_at IS NULL AND p.kind = 'image'`+notBlocked+`
 		ORDER BY p.created_at DESC, p.id OFFSET $3 LIMIT $4`, viewerID, designerID, offset, limit)
 	if err != nil {
 		return nil, err
@@ -275,7 +275,7 @@ func PostsByDesigner(ctx context.Context, tx pgx.Tx, viewerID, designerID string
 
 func SavedPosts(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int, url MediaURL) ([]model.Post, error) {
 	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` JOIN post_save sv ON sv.post_id = p.id AND sv.account_id = $1
-		WHERE p.hidden_at IS NULL`+notBlocked+` ORDER BY sv.created_at DESC, p.id OFFSET $2 LIMIT $3`, viewerID, offset, limit)
+		WHERE p.hidden_at IS NULL AND p.kind = 'image'`+notBlocked+` ORDER BY sv.created_at DESC, p.id OFFSET $2 LIMIT $3`, viewerID, offset, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -288,6 +288,7 @@ type NewPost struct {
 	Caption        string
 	StyleTags      []string
 	BasePriceCents *int64
+	Currency       string // empty: NGN
 	TurnaroundDays int
 }
 
@@ -303,9 +304,9 @@ func InsertPost(ctx context.Context, tx pgx.Tx, p NewPost, media []NewPostMedia)
 	if p.StyleTags == nil {
 		p.StyleTags = []string{}
 	}
-	err := tx.QueryRow(ctx, `INSERT INTO post (id, designer_id, caption, style_tags, base_price_cents, turnaround_days)
-		VALUES (coalesce(nullif($6, '')::uuid, gen_random_uuid()), $1, $2, $3, $4, $5) RETURNING id`,
-		p.DesignerID, p.Caption, p.StyleTags, p.BasePriceCents, p.TurnaroundDays, p.ID).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO post (id, designer_id, caption, style_tags, base_price_cents, turnaround_days, currency)
+		VALUES (coalesce(nullif($6, '')::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, coalesce(nullif($7, ''), 'NGN')) RETURNING id`,
+		p.DesignerID, p.Caption, p.StyleTags, p.BasePriceCents, p.TurnaroundDays, p.ID, p.Currency).Scan(&id)
 	if err != nil {
 		return "", err
 	}
@@ -357,7 +358,7 @@ func GetPostAuthor(ctx context.Context, tx pgx.Tx, postID string) (*PostAuthor, 
 	err := tx.QueryRow(ctx, `SELECT d.id, d.account_id, a.username, p.caption,
 			(SELECT object_key FROM post_media m WHERE m.post_id = p.id ORDER BY position LIMIT 1)
 		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE p.id = $1 AND p.hidden_at IS NULL AND a.suspended_at IS NULL`, postID).Scan(&p.DesignerID, &p.AccountID, &p.Username, &p.Caption, &p.ThumbKey)
+		WHERE p.id = $1 AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.suspended_at IS NULL`, postID).Scan(&p.DesignerID, &p.AccountID, &p.Username, &p.Caption, &p.ThumbKey)
 	return &p, translate(err)
 }
 
