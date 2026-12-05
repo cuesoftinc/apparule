@@ -1,6 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -238,33 +237,37 @@ class _CommentsLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    return const Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         spacing: AppSpaceTokens.s12,
+        children: <Widget>[_LoadingRow(), _LoadingRow(), _LoadingRow()],
+      ),
+    );
+  }
+}
+
+class _LoadingRow extends StatelessWidget {
+  const _LoadingRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+      child: Row(
         children: <Widget>[
-          for (var i = 0; i < 3; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
-              ),
-              child: Row(
-                children: <Widget>[
-                  const Skeleton.block(width: 44, height: 44, round: true),
-                  const SizedBox(width: AppSpaceTokens.s12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: AppSpaceTokens.s8,
-                      children: <Widget>[
-                        Skeleton.block(width: double.infinity, height: 12),
-                        Skeleton.block(width: 140, height: 12),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+          Skeleton.block(width: 44, height: 44, round: true),
+          SizedBox(width: AppSpaceTokens.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                Skeleton.block(width: double.infinity, height: 12),
+                Skeleton.block(width: 140, height: 12),
+              ],
             ),
+          ),
         ],
       ),
     );
