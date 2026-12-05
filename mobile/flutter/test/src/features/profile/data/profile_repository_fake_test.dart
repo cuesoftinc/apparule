@@ -20,7 +20,7 @@ void main() {
       expect(me.username, 'temi.adeyemi');
       expect(me.displayName, 'Temitope Adeyemi');
       expect(me.email, 'temi.adeyemi@example.com');
-      expect(me.bio, 'aso-ebi sets & bridal');
+      expect(me.bio, 'Lagos girl who lives in ankara and lace. Saving looks for owambe season.');
       expect(me.location?.city, 'Lagos');
       expect(me.deletionPending, isFalse);
     });
