@@ -105,7 +105,7 @@ void main() {
       expect(title.left, greaterThanOrEqualTo(back.right - 1));
     });
 
-    testWidgets('Android sub title sits left, after the back button', (
+    testWidgets('Android sub title is centred on the bar like iOS', (
       tester,
     ) async {
       await tester.pumpApp(
@@ -121,7 +121,7 @@ void main() {
 
       final bar = tester.getRect(find.byType(AppTopBar));
       final title = tester.getRect(find.text('Vault'));
-      expect(title.left, lessThan(bar.center.dx));
+      expect(title.center.dx, moreOrLessEquals(bar.center.dx, epsilon: 1));
     });
   });
 }

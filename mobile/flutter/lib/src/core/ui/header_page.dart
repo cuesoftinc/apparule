@@ -1,11 +1,12 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AppHeaderPage — the Figma page recipe of the Settings frames (68:870):
-/// ground colour, the large-title [AppHeader] under the status bar, a body
+/// AppHeaderPage — the Figma page recipe of the Settings frames (562:21420):
+/// ground colour, the inline [AppHeader] under the status bar, a body
 /// that fills the middle and an optional [actions] stack pinned above the
 /// home indicator (20 px sides, 12 px gap). The body runs to the bottom edge
 /// of the screen and its scroller pads for the home indicator with
@@ -27,7 +28,7 @@ class AppHeaderPage extends StatelessWidget {
 
   final String heading;
 
-  /// iOS: the small centred title between back and action.
+  /// The bar title when [heading] is empty.
   final String? title;
   final String? eyebrow;
   final String? subtitle;
@@ -74,12 +75,15 @@ class AppHeaderPage extends StatelessWidget {
             if (actions.isNotEmpty)
               SafeArea(
                 top: false,
+                minimum: EdgeInsets.only(
+                  bottom: AppPlatform.resolve(context).isIos ? 34 : 24,
+                ),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpaceTokens.s20,
                     AppSpaceTokens.s8,
                     AppSpaceTokens.s20,
-                    AppSpaceTokens.s4,
+                    0,
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
