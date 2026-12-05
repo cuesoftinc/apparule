@@ -68,6 +68,10 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
   'entrypoint',
 );
 
+/// `--dart-define=SAMPLE_REELS=states` draws the Reels Loading, Error and
+/// Empty states on a phone: Reels over the state fake, never the API.
+const bool _reelStates = String.fromEnvironment('SAMPLE_REELS') == 'states';
+
 /// The `*Fake` repository set — dev runs entirely on these (§6); prod
 /// carries them too until the auth/API waves swap in the real
 /// implementations (API auth behind `API_URL`, `*Remote` at §1 phase 4).
@@ -251,15 +255,11 @@ List<Override> fakeRepositoryOverrides({
   reelRepositoryProvider.overrideWith(
     (ref) =>
         reelRepository ??
-        (apiSocial
+        (apiSocial && !_reelStates
             ? ReelRepositoryApi(dio: ref.watch(apiClientProvider))
             : ReelRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
-                // A define the analyzer cannot see; off in every normal build.
-                states:
-                    // The define is invisible to the analyzer.
-                    // ignore: avoid_redundant_argument_values
-                    const String.fromEnvironment('SAMPLE_REELS') == 'states',
+                states: _reelStates,
               )),
   ),
   adsRepositoryProvider.overrideWith(

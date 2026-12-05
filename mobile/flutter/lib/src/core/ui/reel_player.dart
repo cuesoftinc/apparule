@@ -17,7 +17,9 @@ import 'package:material_ui/material_ui.dart';
 /// more) and the audio line; a 2 px track along the bottom fills as it
 /// plays. Tap toggles sound, double tap likes, holding pauses. The stack
 /// ends 112 dp above the bottom on iOS (clear of the floating glass bar)
-/// and 95 dp on Android (above the docked bar). Counts arrive formatted.
+/// and 35 dp on Android (just above the docked bar, where the Figma
+/// Loading frame puts it), so no empty video band sits over the bar.
+/// Counts arrive formatted.
 /// State Paused adds the centre play glyph.
 class ReelPlayer extends StatelessWidget {
   const ReelPlayer({
@@ -102,11 +104,12 @@ class ReelPlayer extends StatelessWidget {
   final AppPlatform? platform;
 
   /// The stack's bottom edge, from the player's bottom (Figma 740 of 852
-  /// on iOS, of 835 on Android).
-  static double stackBottom({required bool ios}) => ios ? 112 : 95;
+  /// on iOS; 800 of 835 on Android, as the Loading frame draws it).
+  static double stackBottom({required bool ios}) => ios ? 112 : 35;
 
-  /// The progress track's bottom edge (Figma top 748, 2 high).
-  static double trackBottom({required bool ios}) => ios ? 102 : 85;
+  /// The progress track's bottom edge (iOS Figma top 748, 2 high; Android
+  /// 10 dp under the stack).
+  static double trackBottom({required bool ios}) => ios ? 102 : 25;
 
   @override
   Widget build(BuildContext context) {

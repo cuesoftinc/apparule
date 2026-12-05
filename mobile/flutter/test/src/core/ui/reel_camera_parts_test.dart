@@ -98,6 +98,34 @@ void main() {
           expect(find.bySemanticsLabel('Playback position'), findsOneWidget);
         });
 
+        testWidgets('ReelPlayer audio line ends above the bar, no empty band', (
+          tester,
+        ) async {
+          await pump(
+            tester,
+            const SizedBox(
+              width: 393,
+              height: 852,
+              child: ReelPlayer(
+                video: ColoredBox(color: Color(0xFF8E9AB5)),
+                authorName: 'Atelier Ifeoma',
+                authorImage: null,
+                caption: 'Walking the Ankara look',
+                audioLabel: 'Original audio · Atelier Ifeoma',
+                likeCount: '18.4k',
+              ),
+            ),
+          );
+          final ios = platform == TargetPlatform.iOS;
+          final audio = tester.getRect(
+            find.text('Original audio · Atelier Ifeoma'),
+          );
+          final stackEnd = 852 - ReelPlayer.stackBottom(ios: ios);
+          expect(ReelPlayer.stackBottom(ios: ios), ios ? 112 : 35);
+          expect(audio.bottom, lessThanOrEqualTo(stackEnd + 0.5));
+          expect(audio.bottom, greaterThan(stackEnd - 24));
+        });
+
         testWidgets('ReelPlayer paused shows the centre glyph', (tester) async {
           await pump(
             tester,
