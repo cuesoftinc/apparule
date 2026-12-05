@@ -25,42 +25,45 @@ class AppInfoRow extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: colors.accentTint,
-            borderRadius: BorderRadius.circular(radii.full),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 38),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: colors.accentTint,
+              borderRadius: BorderRadius.circular(radii.full),
+            ),
+            child: Icon(icon, size: 24, color: colors.accentPressed),
           ),
-          child: Icon(icon, size: 24, color: colors.accentPressed),
-        ),
-        const SizedBox(width: AppSpaceTokens.s12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            spacing: 2,
-            children: <Widget>[
-              Text(
-                title,
-                style: typography.bodyStrong.copyWith(
-                  color: colors.textPrimary,
-                ),
-              ),
-              if (detail != null)
+          const SizedBox(width: AppSpaceTokens.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              spacing: 2,
+              children: <Widget>[
                 Text(
-                  detail!,
-                  style: typography.caption.copyWith(
-                    color: colors.textSecondary,
+                  title,
+                  style: typography.bodyStrong.copyWith(
+                    color: colors.textPrimary,
                   ),
                 ),
-            ],
+                if (detail != null)
+                  Text(
+                    detail!,
+                    style: typography.caption.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

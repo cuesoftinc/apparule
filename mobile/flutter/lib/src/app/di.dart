@@ -43,6 +43,7 @@ import 'package:apparule/src/features/profile/data/notification_repository_fake.
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
+import 'package:apparule/src/features/profile/data/profile_repository_states.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
@@ -78,6 +79,12 @@ const bool _reelStates = String.fromEnvironment('SAMPLE_REELS') == 'states';
 /// Empty and No Access states on a phone: messaging over the state fake.
 const bool _messageStates =
     String.fromEnvironment('SAMPLE_MESSAGES') == 'states';
+
+/// `--dart-define=SAMPLE_SETTINGS=states` draws the Settings and Delete
+/// Confirm Loading and Error states on a phone: the account read and the
+/// deletion request wait, then fail.
+const bool _settingsStates =
+    String.fromEnvironment('SAMPLE_SETTINGS') == 'states';
 
 /// The signed-in account for the social API repositories. It rebuilds when
 /// the session's account changes, so no repository keeps another account's
@@ -238,13 +245,16 @@ List<Override> fakeRepositoryOverrides({
   // [profileRepository]/[earningsRepository] are the profile/earnings
   // wave's seams: tests pin the fake's clock or switch the seeded viewer
   // (`maisonadaora` renders the populated C14 canvas story).
-  profileRepositoryProvider.overrideWith(
-    (ref) =>
+  profileRepositoryProvider.overrideWith((ref) {
+    final inner =
         profileRepository ??
         (apiAuth
             ? ProfileRepositoryApi(dio: ref.watch(apiClientProvider))
-            : ProfileRepositoryFake()),
-  ),
+            : ProfileRepositoryFake());
+    // The define is invisible to the analyzer.
+    // ignore: dead_code
+    return _settingsStates ? ProfileRepositoryStates(inner) : inner;
+  }),
   earningsRepositoryProvider.overrideWith(
     (ref) =>
         earningsRepository ??
