@@ -63,6 +63,7 @@ type Account struct {
 	SignInMethod        string            `json:"sign_in_method"`
 	AvatarURL           *string           `json:"avatar_url"`
 	ProfileLocation     *Location         `json:"profile_location"`
+	Bio                 string            `json:"bio"`
 	DeletionState       string            `json:"deletion_state"`
 	Designer            DesignerFlags     `json:"designer"`
 	IsStaff             bool              `json:"is_staff"`
@@ -256,9 +257,14 @@ type UserSummary struct {
 }
 
 type ProfileAccount struct {
-	Username    string  `json:"username"`
-	DisplayName string  `json:"display_name"`
-	AvatarURL   *string `json:"avatar_url"`
+	Username       string    `json:"username"`
+	DisplayName    string    `json:"display_name"`
+	AvatarURL      *string   `json:"avatar_url"`
+	Bio            string    `json:"bio"`
+	Location       *Location `json:"location"`
+	FollowersCount int       `json:"followers_count"`
+	FollowingCount int       `json:"following_count"`
+	PostsCount     int       `json:"posts_count"`
 }
 
 // PublicProfile is the designer or user form of GET /profiles/{username}.

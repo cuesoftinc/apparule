@@ -39,7 +39,7 @@ class _HostState extends State<_Host> {
     child: SingleChildScrollView(
       child: FeedPost(
         kind: widget.kind,
-        authorName: 'Atelier Zainab',
+        authorName: 'Atelier Ifeoma',
         authorSubtitle: 'Abuja · Made to Measure',
         media: GestureDetector(
           key: _media,

@@ -31,20 +31,25 @@ void main() {
     scenarios: <String, Widget Function()>{
       for (final kind in StoryRingKind.values)
         'L ${kind.name}': () => Center(
-          child: StoryRing(name: 'Kola Studio', image: null, kind: kind),
+          child: StoryRing(name: 'Sartoria Marchetti', image: null, kind: kind),
         ),
       'S unseen': () => const Center(
         child: StoryRing(
-          name: 'Kola Studio',
+          name: 'Sartoria Marchetti',
           image: null,
           size: StoryRingSize.s,
         ),
       ),
       'L loading': () => const Center(
-        child: StoryRing(name: 'Kola Studio', image: null, loading: true),
+        child: StoryRing(
+          name: 'Sartoria Marchetti',
+          image: null,
+          loading: true,
+        ),
       ),
-      'L disabled': () =>
-          const Center(child: StoryRing(name: 'Kola Studio', image: null)),
+      'L disabled': () => const Center(
+        child: StoryRing(name: 'Sartoria Marchetti', image: null),
+      ),
     },
   );
 
@@ -59,7 +64,7 @@ void main() {
           items: const <StoryTrayItem>[
             StoryTrayItem(
               id: 'live',
-              name: 'House of Ade',
+              name: 'Kemi Aso-Ebi House',
               image: null,
               kind: StoryRingKind.live,
             ),
@@ -71,13 +76,13 @@ void main() {
             ),
             StoryTrayItem(
               id: 'kola',
-              name: 'Kola Studio',
+              name: 'Sartoria Marchetti',
               image: null,
               kind: StoryRingKind.unseen,
             ),
             StoryTrayItem(
               id: 'nneka',
-              name: 'Nneka',
+              name: 'Obiageli',
               image: null,
               kind: StoryRingKind.seen,
             ),
@@ -97,7 +102,7 @@ void main() {
       ),
       'header': () => GoldenMediaBackdrop(
         child: StoryViewerHeader(
-          name: 'Kola Studio',
+          name: 'Sartoria Marchetti',
           image: null,
           age: '2h',
           onMenu: () {},
@@ -106,7 +111,7 @@ void main() {
       ),
       'header sponsored': () => GoldenMediaBackdrop(
         child: StoryViewerHeader(
-          name: 'House of Ade',
+          name: 'Kemi Aso-Ebi House',
           image: null,
           age: '',
           sponsored: true,
@@ -155,7 +160,7 @@ void main() {
     width: 361,
     scenarios: <String, Widget Function()>{
       'viewer row': () => ViewerRow(
-        name: 'Nneka Obi',
+        name: 'Obiageli Nnamdi',
         image: null,
         seenAgo: '12m',
         reaction: '🔥',
@@ -163,7 +168,7 @@ void main() {
         onPressed: () {},
       ),
       'viewer row plain': () => ViewerRow(
-        name: 'Chidi Okafor',
+        name: 'Chinedu Okeke',
         image: null,
         seenAgo: '1h',
         onPressed: () {},

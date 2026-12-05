@@ -10,7 +10,6 @@ import 'package:apparule/src/features/auth/presentation/email_request_screen.dar
 import 'package:apparule/src/features/auth/presentation/first_action_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_create_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_screen.dart';
@@ -32,6 +31,7 @@ import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_details_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_posting_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_record_screen.dart';
+import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:apparule/src/features/stories/presentation/own_story_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_viewer_screen.dart';
@@ -173,7 +173,7 @@ void main() {
 
     await tester.tap(tab('Reels'));
     await tester.pumpAndSettle();
-    expect(find.byType(HomeFeedScreen), findsOneWidget);
+    expect(find.byType(ReelsScreen), findsOneWidget);
 
     await tester.tap(tab('Messages'));
     await tester.pumpAndSettle();
@@ -211,25 +211,28 @@ void main() {
     await pumpBootedApp(tester, authRepository: _signedIn());
     final routes = <(GoRouteData, Type)>[
       (const NewMessageRoute(), NewMessageScreen),
-      (const ChatRoute(id: 'conv-nneka'), ChatScreen),
+      (const ChatRoute(id: 'conv-obi'), ChatScreen),
       (const OrderThreadRoute(orderId: 'req-apr-1042'), OrderThreadScreen),
       (const OwnStoryRoute(), OwnStoryScreen),
-      (const StoryViewerRoute(username: 'kola.studio'), StoryViewerScreen),
+      (
+        const StoryViewerRoute(username: 'sartoria.marchetti'),
+        StoryViewerScreen,
+      ),
       (const StoryCreatorRoute(), StoryCreatorScreen),
       (const ReelRecordRoute(), ReelRecordScreen),
       (const ReelDetailsRoute(), ReelDetailsScreen),
       (const ReelPostingRoute(), ReelPostingScreen),
       (const RunwaysRoute(), RunwaysScreen),
       (const GoLiveRoute(), GoLiveScreen),
-      (const LiveViewerRoute(id: 'live-zainab-fittings'), LiveViewerScreen),
+      (const LiveViewerRoute(id: 'live-ifeoma-fittings'), LiveViewerScreen),
       (const EventCreateRoute(), EventCreateScreen),
-      (const EventRoute(id: 'evt-aso-oke-runway'), EventScreen),
+      (const EventRoute(id: 'evt-bridal-runway'), EventScreen),
       (const FashionWeeksRoute(), FashionWeeksScreen),
       (const FashionWeekRoute(id: 'fw-afw-nigeria'), FashionWeekScreen),
       (const AdsManagerRoute(), AdsManagerScreen),
       (const AdsCreateRoute(), AdsCreateScreen),
       (const AdReceiptsRoute(), AdReceiptsScreen),
-      (const AdsCampaignRoute(id: 'cmp-amara-suit'), AdsCampaignScreen),
+      (const AdsCampaignRoute(id: 'cmp-adaora-mermaid'), AdsCampaignScreen),
     ];
     final router = routerOf(tester);
     for (final (route, screen) in routes) {

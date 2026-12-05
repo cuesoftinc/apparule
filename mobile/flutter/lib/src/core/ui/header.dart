@@ -4,11 +4,14 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Figma `Header` style axis (18:223): a large title with eyebrow,
-/// heading and subtitle, or an inline title between back and action.
+/// The Figma `Header` style axis (18:223): an inline title between back and
+/// action. [largeTitle] keeps the older call shape (eyebrow, heading,
+/// subtitle) and draws the inline header with an [AppPageLead] under it, the
+/// way the Figma screens do.
 enum AppHeaderStyle {
   largeTitle,
   inline,
@@ -30,10 +33,10 @@ enum AppHeaderStyle {
 }
 
 /// AppHeader — the Figma `Header` set (18:223), Platform iOS and Android.
-/// iOS draws a bordered round back button and a centred inline title; Android
-/// draws a plain back button and a left-aligned Space Grotesk title. The
-/// large-title block is shared. [trailing] is the action slot (see
-/// [AppHeaderAction]).
+/// Both platforms centre the inline title between two 80 px slots (owner,
+/// 5 Dec 2026: titles centred on Android too); iOS is 44 px tall with 20 px
+/// sides, Android 52 px with 12 px sides and a 2 px top and bottom.
+/// [trailing] is the action slot (see [AppHeaderAction]).
 class AppHeader extends StatelessWidget {
   const AppHeader({
     this.style = AppHeaderStyle.inline,
@@ -53,17 +56,17 @@ class AppHeader extends StatelessWidget {
 
   final AppHeaderStyle style;
 
-  /// Inline: the bar title. Large title: the small title between back and
-  /// action (iOS only; Android has none).
+  /// Inline: the bar title. Large title: the bar title when [heading] is
+  /// null.
   final String? title;
 
-  /// Large title: the accent eyebrow line.
+  /// Large title: the page lead's first line, under the bar.
   final String? eyebrow;
 
-  /// Large title: the 26 px heading.
+  /// Large title: the bar title.
   final String? heading;
 
-  /// Large title: the secondary subtitle.
+  /// Large title: the page lead's secondary line.
   final String? subtitle;
 
   /// The back button; hidden when null.
@@ -87,11 +90,58 @@ class AppHeader extends StatelessWidget {
   bool get _social =>
       style != AppHeaderStyle.largeTitle && style != AppHeaderStyle.inline;
 
+  /// The Figma chat `Header` (538:27627): 56 px on the surface with a
+  /// hairline under it, the 44 px back button, the person or group and the
+  /// 44 px more button, 4 px in from the left and 8 px from the right.
+  Widget _buildChat(BuildContext context) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+    final ios = AppPlatform.resolve(context, platform).isIos;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.bgSurface,
+        border: Border(bottom: BorderSide(color: colors.lineHairline)),
+      ),
+      child: SizedBox(
+        height: 56,
+        child: Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpaceTokens.s4,
+            right: AppSpaceTokens.s8,
+          ),
+          child: Row(
+            spacing: AppSpaceTokens.s4,
+            children: <Widget>[
+              if (onBack != null)
+                AppIconButton(
+                  icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
+                  plain: true,
+                  size: AppIconButtonSize.l,
+                  onPressed: onBack,
+                  semanticLabel: backLabel!,
+                )
+              else
+                const SizedBox(width: AppSpaceTokens.s8),
+              Expanded(
+                child: Align(alignment: Alignment.centerLeft, child: center),
+              ),
+              ?trailing,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSocial(BuildContext context) {
+    if (style == AppHeaderStyle.chat || style == AppHeaderStyle.chatGroup) {
+      return _buildChat(context);
+    }
     final colors = Theme.of(context).extension<AppColors>()!;
     final typography = Theme.of(context).extension<AppTypography>()!;
     final ios = AppPlatform.resolve(context, platform).isIos;
     final onMedia = style == AppHeaderStyle.reels;
+    final chat =
+        style == AppHeaderStyle.chat || style == AppHeaderStyle.chatGroup;
     final ink = onMedia ? colors.textOnMedia : colors.textPrimary;
     final back = onBack == null
         ? null
@@ -117,31 +167,61 @@ class AppHeader extends StatelessWidget {
                             : typography.bodyStrong)
                         .copyWith(color: ink),
               ));
-    final centred =
-        ios || style == AppHeaderStyle.home || style == AppHeaderStyle.reels;
-    final bar = SizedBox(
-      height: 44,
-      child: Row(
-        children: <Widget>[
-          SizedBox(width: centred ? 44 : null, child: lead),
-          if (centred)
-            Expanded(child: Center(child: mid))
-          else
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(left: AppSpaceTokens.s4),
+
+    // Chat and Chat Group (765:87544): 56 px bar, 4 px left, 8 px right, 4 px
+    // between back, identity and menu; the identity sits left on both
+    // platforms.
+    if (chat) {
+      return SizedBox(
+        height: 56,
+        child: Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpaceTokens.s4,
+            right: AppSpaceTokens.s8,
+          ),
+          child: Row(
+            spacing: AppSpaceTokens.s4,
+            children: <Widget>[
+              SizedBox(width: 44, child: lead),
+              Expanded(
                 child: Align(alignment: Alignment.centerLeft, child: mid),
               ),
-            ),
+              SizedBox(
+                width: 44,
+                child: Align(alignment: Alignment.centerRight, child: trailing),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Home, Reels and Profile centre their content between two 44 px slots on
+    // both platforms. Home's row has 4 px sides (483:2538), Reels and Profile
+    // 8 px (483:2602, 636:4418); Profile adds 4 px above and below around a
+    // 44 px (iOS) or 48 px (Android) row.
+    final profile = style == AppHeaderStyle.profile;
+    final rowHeight = profile && !ios ? 48.0 : 44.0;
+    final bar = SizedBox(
+      height: rowHeight,
+      child: Row(
+        children: <Widget>[
+          SizedBox(width: 44, child: lead),
+          Expanded(child: Center(child: mid)),
           SizedBox(
-            width: centred ? 44 : null,
+            width: 44,
             child: Align(alignment: Alignment.centerRight, child: trailing),
           ),
         ],
       ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s4),
+      padding: EdgeInsets.symmetric(
+        horizontal: style == AppHeaderStyle.home
+            ? AppSpaceTokens.s4
+            : AppSpaceTokens.s8,
+        vertical: profile ? AppSpaceTokens.s4 : 0,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -160,136 +240,40 @@ class AppHeader extends StatelessWidget {
 
   Widget _content(BuildContext context) {
     if (_social) return _buildSocial(context);
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
     final resolved = AppPlatform.resolve(context, platform);
     final ios = resolved.isIos;
-    final inline = style == AppHeaderStyle.inline;
-
-    if (inline) {
-      return _buildInline(
-        context,
-        resolved,
-        back: onBack == null
-            ? null
-            : AppIconButton(
-                icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
-                plain: true,
-                size: AppIconButtonSize.l,
-                onPressed: onBack,
-                semanticLabel: backLabel!,
-              ),
-      );
-    }
-
-    final back = onBack == null
-        ? null
-        : AppIconButton(
-            icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
-            plain: !ios,
-            onPressed: onBack,
-            semanticLabel: backLabel!,
-          );
-    final slotHeight = ios ? 40.0 : 48.0;
-    const iosSlotWidth = 80.0;
-
-    final Widget nav;
-    if (ios) {
-      nav = Row(
-        children: <Widget>[
-          SizedBox(
-            width: iosSlotWidth,
-            height: slotHeight,
-            child: Align(alignment: Alignment.centerLeft, child: back),
-          ),
-          Expanded(
-            child: Text(
-              title ?? '',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: typography.bodyStrong.copyWith(color: colors.textPrimary),
+    final bar = _buildInline(
+      context,
+      resolved,
+      back: onBack == null
+          ? null
+          : AppIconButton(
+              icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
+              plain: true,
+              size: AppIconButtonSize.l,
+              onPressed: onBack,
+              semanticLabel: backLabel!,
             ),
-          ),
-          SizedBox(
-            width: iosSlotWidth,
-            height: slotHeight,
-            child: Align(alignment: Alignment.centerRight, child: trailing),
-          ),
-        ],
-      );
-    } else {
-      nav = Row(
-        children: <Widget>[
-          if (back != null)
-            SizedBox(
-              height: slotHeight,
-              child: Align(alignment: Alignment.centerLeft, child: back),
-            ),
-          const Spacer(),
-          SizedBox(
-            height: slotHeight,
-            child: Align(alignment: Alignment.centerRight, child: trailing),
-          ),
-        ],
-      );
-    }
-
-    final headingBlock = Padding(
-      padding: EdgeInsets.symmetric(horizontal: ios ? 0 : AppSpaceTokens.s8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          if (eyebrow != null)
-            Text(
-              eyebrow!,
-              style: typography.label.copyWith(color: colors.accentPressed),
-            ),
-          if (heading != null) ...<Widget>[
-            const SizedBox(height: AppSpaceTokens.s4),
-            Text(
-              heading!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: typography.title.copyWith(color: colors.textPrimary),
-            ),
-          ],
-          if (subtitle != null) ...<Widget>[
-            const SizedBox(height: AppSpaceTokens.s4),
-            Text(
-              subtitle!,
-              style: typography.body.copyWith(color: colors.textSecondary),
-            ),
-          ],
-        ],
-      ),
     );
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        ios ? AppSpaceTokens.s20 : AppSpaceTokens.s12,
-        AppSpaceTokens.s8,
-        ios ? AppSpaceTokens.s20 : AppSpaceTokens.s12,
-        AppSpaceTokens.s12,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          nav,
-          const SizedBox(height: AppSpaceTokens.s8),
-          headingBlock,
-        ],
-      ),
+    if (style == AppHeaderStyle.inline ||
+        (eyebrow == null && subtitle == null)) {
+      return bar;
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        bar,
+        AppPageLead(eyebrow: eyebrow, subtitle: subtitle),
+      ],
     );
   }
 }
 
 extension on AppHeader {
-  /// The inline Figma `Header` (18:223 iOS, 36:750 Android): a plain 44 px
-  /// back control, the 17 px Bar Title (centred on iOS between two 80 px
-  /// slots, left-aligned on Android) and the trailing action slot.
+  /// The inline Figma `Header` (18:213 iOS, 36:750 Android): a 44 px back
+  /// control, the 17 px Bar Title centred between two 80 px slots on both
+  /// platforms (owner, 5 Dec 2026), and the trailing action slot.
   Widget _buildInline(
     BuildContext context,
     AppPlatform resolved, {
@@ -302,10 +286,10 @@ extension on AppHeader {
     final slotHeight = ios ? 44.0 : 48.0;
     const slotWidth = 80.0;
     final titleText = Text(
-      title ?? '',
+      (style == AppHeaderStyle.largeTitle ? heading : null) ?? title ?? '',
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      textAlign: ios ? TextAlign.center : TextAlign.start,
+      textAlign: TextAlign.center,
       style: typography.barTitle.copyWith(color: colors.textPrimary),
     );
     return Padding(
@@ -357,29 +341,30 @@ class AppHeaderAction extends StatelessWidget {
 
     return AppPressable(
       onPressed: onPressed,
-      builder: (context, state) => appDim(
-        state,
-        SizedBox(
-          height: 40,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s8,
-                ),
-                child: Center(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: (ios ? typography.button : typography.bodyStrong)
-                        .copyWith(color: colors.accentPressed),
-                  ),
+      builder: (context, state) => SizedBox(
+        height: 40,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s8,
+              ),
+              child: Center(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: (ios ? typography.button : typography.bodyStrong)
+                      .copyWith(
+                        color: onPressed == null
+                            ? colors.textSecondary
+                            : colors.accentPressed,
+                      ),
                 ),
               ),
-              ...appControlOverlays(context, state, radius: radius),
-            ],
-          ),
+            ),
+            ...appControlOverlays(context, state, radius: radius),
+          ],
         ),
       ),
     );
@@ -415,9 +400,10 @@ class ChatHeaderIdentity extends StatelessWidget {
       onPressed: onPressed,
       semanticLabel: '$name, $status',
       excludeSemantics: true,
-      builder: (context, state) => appDim(
-        state,
-        Row(
+      builder: (context, state) => _dimWhenTappable(
+        enabled: onPressed != null,
+        state: state,
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             if (group)
@@ -448,7 +434,7 @@ class ChatHeaderIdentity extends StatelessWidget {
               )
             else
               Avatar(name: name, size: AvatarSize.s32, image: image),
-            const SizedBox(width: AppSpaceTokens.s8),
+            const SizedBox(width: AppSpaceTokens.s4),
             Flexible(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -478,3 +464,11 @@ class ChatHeaderIdentity extends StatelessWidget {
     );
   }
 }
+
+/// Dims [child] with the pressed state only when it can be tapped: the chat
+/// identity is plain text when it opens nothing.
+Widget _dimWhenTappable({
+  required bool enabled,
+  required AppControlState state,
+  required Widget child,
+}) => enabled ? appDim(state, child) : child;

@@ -54,9 +54,7 @@ class CameraServiceFake implements CameraService {
   );
 
   @override
-  Future<CapturePhoto> takePhoto({
-    CapturePose pose = CapturePose.front,
-  }) async {
+  Future<CapturePhoto> takePhoto({CapturePose pose = CapturePose.front}) async {
     final front = pose == CapturePose.front;
     final data = await _bundle.load(front ? _frontAsset : _sideAsset);
     return CapturePhoto(

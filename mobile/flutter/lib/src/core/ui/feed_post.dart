@@ -71,7 +71,7 @@ class FeedPost extends StatefulWidget {
   final ImageProvider<Object>? authorImage;
   final StoryRingKind ring;
 
-  /// "Reposted by Kola Studio" row (RP2).
+  /// "Reposted by Sartoria Marchetti" row (RP2).
   final String? repostedBy;
 
   /// A followed author shows no Follow chip.

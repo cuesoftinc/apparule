@@ -56,10 +56,8 @@ class OrderRepositoryApi implements OrderRepository {
     return items;
   }
 
-  Order _order(Map<String, dynamic> json, OrderRole role) => orderFromJson(
-    json,
-    role,
-  );
+  Order _order(Map<String, dynamic> json, OrderRole role) =>
+      orderFromJson(json, role);
 
   @override
   Future<List<Order>> orders() async {
@@ -90,9 +88,7 @@ class OrderRepositoryApi implements OrderRepository {
   @override
   Future<Order> order(String id) async {
     final viewer = await _viewer();
-    final response = await _dio.get<Map<String, dynamic>>(
-      '$_requestsPath/$id',
-    );
+    final response = await _dio.get<Map<String, dynamic>>('$_requestsPath/$id');
     final json = response.data!;
     final isCustomer =
         (json['customer'] as Map<String, dynamic>)['id'] == viewer;
@@ -119,9 +115,8 @@ class OrderRepositoryApi implements OrderRepository {
   Future<List<ThreadMessage>> messages(String orderId) async {
     final viewer = await _viewer();
     final items = await _pages('$_requestsPath/$orderId/messages');
-    return <ThreadMessage>[
-      for (final json in items) _message(json, viewer),
-    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return <ThreadMessage>[for (final json in items) _message(json, viewer)]
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
   }
 
   @override
@@ -194,10 +189,8 @@ class OrderRepositoryApi implements OrderRepository {
     } on DioException catch (error) {
       throw switch (error.response?.statusCode) {
         409 => const OrderException(OrderErrorCode.duplicateRequest),
-        400 || 422 => OrderException(
-          OrderErrorCode.snapshotInvalid,
-          error.message,
-        ),
+        400 ||
+        422 => OrderException(OrderErrorCode.snapshotInvalid, error.message),
         _ => OrderException(OrderErrorCode.networkFailed, error.message),
       };
     }
@@ -252,11 +245,11 @@ class OrderRepositoryApi implements OrderRepository {
       _act(id, 'status', const <String, Object?>{'status': 'in_progress'});
 
   @override
-  Future<Order> ship(String id, {String? tracking}) =>
-      _act(id, 'status', <String, Object?>{
-        'status': 'shipped',
-        'tracking': tracking,
-      });
+  Future<Order> ship(String id, {String? tracking}) => _act(
+    id,
+    'status',
+    <String, Object?>{'status': 'shipped', 'tracking': tracking},
+  );
 
   static String _day(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-'

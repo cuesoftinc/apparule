@@ -46,7 +46,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(buttonEnabled(tester, 'Create Designer Profile'), isFalse);
 
-    await tester.enterText(find.byType(TextField).at(1), 'Kiki A.');
+    await tester.enterText(find.byType(TextField).at(1), 'Temitope A.');
     await tester.pumpAndSettle();
     expect(buttonEnabled(tester, 'Create Designer Profile'), isTrue);
   });

@@ -12,9 +12,11 @@ import 'package:dio/dio.dart';
 /// The real post, feed and comment calls over `/api/v1` (api.md §5): feed,
 /// explore, post, like, save, follow, comments, report, saved and a
 /// designer's posts. The API has no endpoint yet for stories, comment
-/// likes, comment replies, profile headers, the liked list, follower lists,
+/// likes, comment replies, the liked list,
 /// publishing (the media-ticket upload needs the picked bytes) or the
 /// review appeal; those answer from [_fallback] until the backend adds them.
+/// A profile header is the real `GET /profiles/{username}`: a designer's
+/// bio, city and counts, a regular account's bio, city and following count.
 class PostRepositoryApi implements PostRepository {
   PostRepositoryApi({required this._dio, required this._fallback});
 
@@ -196,6 +198,50 @@ class PostRepositoryApi implements PostRepository {
       _user(json),
   ];
 
+  @override
+  Future<PublicProfile> publicProfile(String username) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/v1/profiles/$username',
+    );
+    final json = response.data!;
+    final self = json['viewer_is_self'] as bool? ?? false;
+    if (json['kind'] == 'designer') {
+      final designer = json['designer'] as Map<String, dynamic>;
+      return PublicProfile(
+        username: designer['username'] as String,
+        displayName: designer['display_name'] as String,
+        avatarUrl: designer['avatar_url'] as String?,
+        bio: _bioOf(designer['bio']),
+        locality: _cityOf(designer['location']),
+        isDesigner: true,
+        verified: designer['verified'] as bool? ?? false,
+        postsCount: designer['posts_count'] as int? ?? 0,
+        followersCount: designer['followers_count'] as int? ?? 0,
+        followingCount: designer['following_count'] as int? ?? 0,
+        viewerFollows: json['viewer_follows'] as bool? ?? false,
+        viewerIsSelf: self,
+      );
+    }
+    final account = json['account'] as Map<String, dynamic>;
+    return PublicProfile(
+      username: account['username'] as String,
+      displayName: account['display_name'] as String,
+      avatarUrl: account['avatar_url'] as String?,
+      bio: _bioOf(account['bio']),
+      locality: _cityOf(account['location']),
+      postsCount: account['posts_count'] as int? ?? 0,
+      followersCount: account['followers_count'] as int? ?? 0,
+      followingCount: account['following_count'] as int? ?? 0,
+      viewerIsSelf: self,
+    );
+  }
+
+  static String? _bioOf(Object? bio) =>
+      bio is String && bio.trim().isNotEmpty ? bio : null;
+
+  static String? _cityOf(Object? location) =>
+      location is Map<String, dynamic> ? location['city'] as String? : null;
+
   // -- No endpoint yet --------------------------------------------------------
 
   @override
@@ -208,10 +254,6 @@ class PostRepositoryApi implements PostRepository {
   @override
   Future<PostComment> toggleCommentLike(String commentId) =>
       _fallback.toggleCommentLike(commentId);
-
-  @override
-  Future<PublicProfile> publicProfile(String username) =>
-      _fallback.publicProfile(username);
 
   @override
   Future<List<Post>> likedPosts() => _fallback.likedPosts();

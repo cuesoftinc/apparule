@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `AppBar` set's `kind` axis (85:994).
@@ -24,8 +25,8 @@ enum AppTopBarKind {
 /// renamed off Material's `AppBar`). Consumed by every C-frame except the
 /// full-bleed C6 camera/processing frames and C1/C1b.
 ///
-/// Sub screens draw the Figma [AppHeader] inline style (iOS centred title,
-/// Android left title). Notch-aware like Material's `AppBar`: the surface
+/// Sub screens draw the Figma [AppHeader] inline style (centred title on iOS
+/// and Android). Notch-aware like Material's `AppBar`: the surface
 /// extends up behind the status bar while the content row insets below it;
 /// [preferredSize] stays the content height because `Scaffold` adds the
 /// top padding to the slot itself.
@@ -54,9 +55,21 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// Header drawing for [AppTopBarKind.sub]; the theme platform when null.
   final AppPlatform? platform;
 
+  /// Sub bars are the inline header's own height (44 iOS, 52 Android) plus
+  /// the hairline, so the title sits where Figma puts it.
   @override
-  Size get preferredSize =>
-      Size.fromHeight(kind == AppTopBarKind.sub ? 65 : 56);
+  Size get preferredSize => Size.fromHeight(switch (kind) {
+    AppTopBarKind.sub => _subIsIos ? 45 : 53,
+    _ => 56,
+  });
+
+  bool get _subIsIos => switch (platform) {
+    AppPlatform.ios => true,
+    AppPlatform.android => false,
+    null =>
+      defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -124,6 +137,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       );
     } else {
       content = Align(
+        alignment: Alignment.topCenter,
         child: AppHeader(
           title: title,
           onBack: onBack,

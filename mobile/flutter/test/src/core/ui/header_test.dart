@@ -38,7 +38,7 @@ void main() {
       );
     });
 
-    testWidgets('Android draws the arrow back and a left title', (
+    testWidgets('Android draws the arrow back and a centred title', (
       tester,
     ) async {
       await pumpComponent(
@@ -54,7 +54,10 @@ void main() {
       );
       expect(find.byIcon(AppIcons.arrowBack), findsOneWidget);
       expect(find.byIcon(AppIcons.chevronLeft), findsNothing);
-      expect(tester.getTopLeft(find.text('Settings')).dx, lessThan(412 / 2));
+      expect(
+        tester.getCenter(find.text('Settings')).dx,
+        moreOrLessEquals(412 / 2, epsilon: 1),
+      );
     });
 
     testWidgets('no onBack hides the back button', (tester) async {
@@ -81,11 +84,10 @@ void main() {
     });
   });
 
-  group('AppHeader large title', () {
+  group('AppHeader large title call shape', () {
     for (final brightness in Brightness.values) {
-      testWidgets('eyebrow, heading and subtitle (${brightness.name})', (
-        tester,
-      ) async {
+      testWidgets('heading is the bar title, the lead is secondary text '
+          '(${brightness.name})', (tester) async {
         final colors = colorsOf(brightness);
         await pumpComponent(
           tester,
@@ -100,7 +102,7 @@ void main() {
         );
         expect(
           tester.widget<Text>(find.text('Your Body')).style!.color,
-          colors.accentPressed,
+          colors.textSecondary,
         );
         expect(
           tester.widget<Text>(find.text('Measurements')).style!.color,

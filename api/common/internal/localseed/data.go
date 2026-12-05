@@ -20,9 +20,13 @@ type loc struct{ City, State, Country string }
 type walkerSpec struct {
 	Username, Display string
 	Loc               loc
+	// FaceOf is the cast member whose photograph and bio the walker accounts
+	// wear: they are test accounts with no persona of their own, and the
+	// C47 set has no spare face.
+	FaceOf string
 }
 
-var walker = walkerSpec{"owner.walk", "Owner Walk", loc{"Lagos", "Lagos", "NG"}}
+var walker = walkerSpec{"owner.walk", "Owner Walk", loc{"Lagos", "Lagos", "NG"}, "temi.adeyemi"}
 
 // walkerFollows are the designers every walker follows, across six cities; the
 // rest are left out so Discover has someone to suggest.
@@ -56,11 +60,13 @@ var walkerMeasures = []Measure{
 }
 
 // retiredAccounts, retiredPosts and retiredOrderKeys name what the earlier
-// seed made (the Nigerian cast, its eleven posts and the orders it gave each
-// walker). A run removes them, and nothing else, by these names.
+// seed made (the Nigerian cast, the Inbox friends who were not in the C47
+// cast, its eleven posts and the orders it gave each walker). A run removes
+// them, and nothing else, by these names.
 var (
 	retiredAccounts = []string{"ada.eze", "funmi.b", "chidi.n", "zainab.k", "emeka.u", "tola.mak",
-		"amara.designs", "tunde.o", "maisonbisi", "eniola.stitches", "zuri.atelier"}
+		"amara.designs", "tunde.o", "maisonbisi", "eniola.stitches", "zuri.atelier",
+		"nneka.obi", "chidi.okafor", "femi.alade", "tolu.adeyemi", "emeka.eze", "tunde.bello", "dayo.akin"}
 	retiredPosts = []string{"atelier-abuja", "ankara-skirt", "print-couple", "asooke-set", "bridal-gown", "agbada",
 		"print-brothers", "runway-orange", "fabric-drop", "evening-gown", "dance-troupe"}
 	retiredOrderKeys = []string{"requested", "quoted", "paid", "in-progress", "shipped", "delivered", "declined", "disputed"}

@@ -147,6 +147,8 @@ class _AppBannerState extends State<AppBanner> {
 class AppBannerRow extends StatelessWidget {
   const AppBannerRow({
     required this.message,
+    this.title,
+    this.icon,
     this.tone = BannerTone.info,
     this.actionLabel,
     this.onAction,
@@ -154,6 +156,13 @@ class AppBannerRow extends StatelessWidget {
   });
 
   final String message;
+
+  /// A title makes the Figma `Banner Row` (700:4346): a 24 px glyph, the
+  /// title in Body Strong over the message in Caption, a hairline under it.
+  final String? title;
+
+  /// The glyph of the titled row; the tone's glyph when null.
+  final IconData? icon;
   final BannerTone tone;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -185,6 +194,66 @@ class AppBannerRow extends StatelessWidget {
         LucideIcons.circleCheck,
       ),
     };
+    if (title != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: colors.lineHairline)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: <Widget>[
+                Icon(icon ?? glyph, size: 24, color: ink),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        title!,
+                        style: typography.bodyStrong.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        message,
+                        style: typography.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (actionLabel != null)
+                  AppPressable(
+                    onPressed: onAction,
+                    semanticLabel: actionLabel,
+                    excludeSemantics: true,
+                    builder: (context, state) => appDim(
+                      state,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: 44,
+                          minWidth: 44,
+                        ),
+                        child: Center(
+                          child: Text(
+                            actionLabel!,
+                            style: typography.label.copyWith(color: ink),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Container(
       constraints: const BoxConstraints(minHeight: 44),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

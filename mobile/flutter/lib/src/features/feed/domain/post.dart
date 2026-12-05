@@ -21,10 +21,8 @@ abstract class PostDesigner with _$PostDesigner {
 /// mobile surfaces render).
 @freezed
 abstract class PostMedia with _$PostMedia {
-  const factory PostMedia({
-    required String url,
-    required String altText,
-  }) = _PostMedia;
+  const factory PostMedia({required String url, required String altText}) =
+      _PostMedia;
 }
 
 /// A published outfit post (data-model.md §5 POST; web mock seed parity —

@@ -6,7 +6,7 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 /// 2,000 minor units of 100 (₦2,000); the creative check rejects a headline
 /// that is empty.
 class AdsRepositoryFake implements AdsRepository {
-  AdsRepositoryFake({this.viewer = 'amara.designs'}) {
+  AdsRepositoryFake({this.viewer = 'maisonadaora'}) {
     for (final c in sampleCampaigns) {
       _all.add(
         Campaign(

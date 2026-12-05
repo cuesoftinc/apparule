@@ -15,14 +15,14 @@ import 'package:flutter/services.dart';
 /// list re-reads.
 class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   /// [viewer] switches the seeded role perspective over the SAME
-  /// narrative: the default is the §6 test user (`kiki.adeyemi`,
-  /// customer side); tests pass a designer username (`tunde.o`) to walk
+  /// narrative: the default is the §6 test user (`temi.adeyemi`,
+  /// customer side); tests pass a designer username (`iyabo.asooke`) to walk
   /// the designer surfaces (quote/decline) — the web store's
   /// username-scoped method shape.
   OrderRepositoryFake({
     AssetBundle? bundle,
     DateTime Function()? now,
-    this.viewer = 'kiki.adeyemi',
+    this.viewer = 'temi.adeyemi',
   }) : _bundle = bundle ?? PlatformAssetBundle(),
        _now = now ?? DateTime.now;
 
@@ -329,7 +329,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
       orderNumber: 'APR-${_firstLocalOrderNumber + _orderSequence - 1}',
       post: post,
       // The §6 signed-in test user submits as the customer.
-      customer: OrderParty(id: 'acc-kiki', username: viewer),
+      customer: OrderParty(id: 'acc-temi', username: viewer),
       designer: designer,
       status: OrderStatus.requested,
       viewerRole: OrderRole.customer,

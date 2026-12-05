@@ -6,26 +6,24 @@ import '../../../helpers/pump_app.dart';
 void main() {
   group('Avatar', () {
     testWidgets('renders initials when no image is provided', (tester) async {
-      await tester.pumpApp(const Avatar(name: 'Eniola Stitches'));
+      await tester.pumpApp(const Avatar(name: 'Aisha Garba Atelier'));
       expect(find.text('ES'), findsOneWidget);
     });
 
-    testWidgets('username separators drive the initials split', (
-      tester,
-    ) async {
-      await tester.pumpApp(const Avatar(name: 'eniola.stitches'));
+    testWidgets('username separators drive the initials split', (tester) async {
+      await tester.pumpApp(const Avatar(name: 'aisha.garba.atelier'));
       expect(find.text('ES'), findsOneWidget);
     });
 
     testWidgets('semantics label is the name', (tester) async {
-      await tester.pumpApp(const Avatar(name: 'Eniola Stitches'));
-      expect(find.bySemanticsLabel('Eniola Stitches'), findsOneWidget);
+      await tester.pumpApp(const Avatar(name: 'Aisha Garba Atelier'));
+      expect(find.bySemanticsLabel('Aisha Garba Atelier'), findsOneWidget);
     });
 
     testWidgets('designer-verified badge is announced', (tester) async {
       await tester.pumpApp(
         const Avatar(
-          name: 'Eniola Stitches',
+          name: 'Aisha Garba Atelier',
           badge: AvatarBadge.designerVerified,
         ),
       );

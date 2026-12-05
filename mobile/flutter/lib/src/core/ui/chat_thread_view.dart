@@ -22,9 +22,13 @@ class ChatThreadItem {
     this.storyImage,
     this.authorName,
     this.authorImage,
+    this.reaction,
   });
 
   final String id;
+
+  /// The quick reaction the viewer left on this message.
+  final String? reaction;
   final MessageSide side;
   final MessageKind kind;
   final DateTime at;
@@ -54,6 +58,12 @@ class ChatThreadView extends StatelessWidget {
     this.typing = false,
     this.composerState = ChatComposerState.empty,
     this.banner,
+    this.onLongPress,
+    this.composerHint = 'Message',
+    this.composerDisabledHint = 'You can’t message this account',
+    this.showComposer = true,
+    this.composerFocus,
+    this.empty,
     this.todayLabel = 'Today',
     this.yesterdayLabel = 'Yesterday',
     this.platform,
@@ -71,6 +81,18 @@ class ChatThreadView extends StatelessWidget {
 
   /// A strip over the list, such as a Request Banner.
   final Widget? banner;
+
+  /// Long press on a message, by its id.
+  final ValueChanged<String>? onLongPress;
+  final String composerHint;
+  final String composerDisabledHint;
+
+  /// False draws no composer (a request waiting to be accepted).
+  final bool showComposer;
+  final FocusNode? composerFocus;
+
+  /// Drawn in place of the list when there are no items.
+  final Widget? empty;
   final String todayLabel;
   final String yesterdayLabel;
   final AppPlatform? platform;
@@ -95,7 +117,15 @@ class ChatThreadView extends StatelessWidget {
           previous.at.year != item.at.year ||
           previous.at.month != item.at.month ||
           previous.at.day != item.at.day) {
-        rows.add(DateDivider(label: _day(item.at)));
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.only(
+              top: AppSpaceTokens.s8,
+              bottom: AppSpaceTokens.s4,
+            ),
+            child: DateDivider(label: _day(item.at)),
+          ),
+        );
       }
       final lastOfRun =
           item.side == MessageSide.received &&
@@ -112,6 +142,8 @@ class ChatThreadView extends StatelessWidget {
           showAvatar: lastOfRun,
           avatarName: item.authorName,
           avatarImage: item.authorImage,
+          reaction: item.reaction,
+          onLongPress: onLongPress == null ? null : () => onLongPress!(item.id),
           onRetry: onRetry == null ? null : () => onRetry!(item.id),
         ),
       );
@@ -131,19 +163,37 @@ class ChatThreadView extends StatelessWidget {
       children: <Widget>[
         ?banner,
         Expanded(
-          child: ListView(
-            reverse: true,
-            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-            children: rows.reversed.toList(),
+          child: items.isEmpty && empty != null
+              ? empty!
+              : LayoutBuilder(
+                  builder: (context, box) => SingleChildScrollView(
+                    reverse: true,
+                    padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: box.maxHeight - AppSpaceTokens.s8,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        spacing: AppSpaceTokens.s4,
+                        children: rows,
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+        if (showComposer)
+          ChatComposer(
+            controller: controller,
+            onSend: onSend,
+            onCamera: onCamera,
+            state: composerState,
+            focusNode: composerFocus,
+            hint: composerHint,
+            disabledHint: composerDisabledHint,
+            platform: platform,
           ),
-        ),
-        ChatComposer(
-          controller: controller,
-          onSend: onSend,
-          onCamera: onCamera,
-          state: composerState,
-          platform: platform,
-        ),
       ],
     );
   }

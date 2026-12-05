@@ -64,7 +64,8 @@ void main() {
           find.byIcon(AppIcons.arrowBack),
           ios ? findsNothing : findsOneWidget,
         );
-        expect(find.text('Settings'), ios ? findsOneWidget : findsNothing);
+        // One bar title on both platforms: the heading; no small parent title.
+        expect(find.text('Settings'), findsNothing);
 
         // 52 px rounded buttons on iOS, 44 px pills on Android.
         final deleteButton = find.widgetWithText(Button, 'Delete My Account');

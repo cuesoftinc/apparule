@@ -128,7 +128,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
       );
       routerOf(
         tester,
-      ).go(const RequestRoute(postId: 'post-ankara-gown').location);
+      ).go(const RequestRoute(postId: 'post-adaora-ivory-mermaid').location);
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
@@ -160,8 +160,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
           initialSession: AuthRepositoryFake.seedSession,
         ),
       );
-      routerOf(tester).go(const ReelsRoute().location);
-      await tester.pumpAndSettle();
+      await openFullBleedFeed(tester);
     },
   ),
   MiRegistryEntry(
@@ -192,7 +191,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
           child: SizedBox(
             width: 390,
             child: PostCard(
-              username: 'eniola.stitches',
+              username: 'aisha.garba.atelier',
               media: List<ImageProvider<Object>>.filled(2, pixelImage),
               liked: false,
               saved: false,
@@ -218,8 +217,8 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
     pump: (tester) async {
       await tester.pumpApp(
         UserRow(
-          username: 'amara.designs',
-          meta: 'Amara Okafor · designer',
+          username: 'maisonadaora',
+          meta: 'Adaora Okafor · designer',
           trailing: UserRowTrailing.follow,
           onFollow: () {},
         ),
@@ -263,7 +262,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
       );
       routerOf(
         tester,
-      ).go(const RequestRoute(postId: 'post-ankara-gown').location);
+      ).go(const RequestRoute(postId: 'post-adaora-ivory-mermaid').location);
       await tester.pumpAndSettle();
     },
   ),

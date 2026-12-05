@@ -23,7 +23,7 @@ import '../../../../helpers/in_memory_persistence.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const postId = 'post-print-couple';
+  const postId = 'post-adaora-lace-aso-ebi';
 
   late ProviderContainer container;
   late int feedRebuilds;
@@ -143,7 +143,10 @@ void main() {
 
   group('createPost (C15) — the declared create fan-out', () {
     const media = <PostMedia>[
-      PostMedia(url: '/demo/outfit-w16.jpg', altText: 'Outfit by Kiki'),
+      PostMedia(
+        url: '/social/looks/adaora-lace-aso-ebi.jpg',
+        altText: 'Outfit by Temitope',
+      ),
     ];
 
     late ProviderContainer container;
@@ -165,7 +168,7 @@ void main() {
           // from `postsBy(viewer)` only while the earnings side says
           // designer (the chooser's C15 gate).
           earningsRepository: EarningsRepositoryFake(
-            viewer: 'amara.designs',
+            viewer: 'maisonadaora',
             resolveDelay: Duration.zero,
           ),
         ),

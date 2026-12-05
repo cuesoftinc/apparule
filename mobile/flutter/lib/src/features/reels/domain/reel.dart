@@ -20,8 +20,11 @@ class Reel {
     this.videoAsset,
     this.lookPostId,
     this.views = 0,
+    this.saves = 0,
     this.liked = false,
     this.reposted = false,
+    this.saved = false,
+    this.lookLabel,
     this.audioLabel,
   });
 
@@ -38,35 +41,49 @@ class Reel {
   final int reposts;
   final int shares;
   final int views;
+  final int saves;
   final DateTime createdAt;
   final String? lookPostId;
   final bool liked;
   final bool reposted;
+  final bool saved;
+
+  /// The look tag text: "Ankara Suit · £85"; null when no look is tagged.
+  final String? lookLabel;
 
   /// "Original audio · Name"; there is no music library.
   final String? audioLabel;
 
   Duration get duration => Duration(milliseconds: durationMs);
 
-  Reel copyWith({bool? liked, int? likes, bool? reposted, int? reposts}) =>
-      Reel(
-        id: id,
-        designer: designer,
-        displayName: displayName,
-        avatarAsset: avatarAsset,
-        caption: caption,
-        posterAsset: posterAsset,
-        videoAsset: videoAsset,
-        durationMs: durationMs,
-        likes: likes ?? this.likes,
-        comments: comments,
-        reposts: reposts ?? this.reposts,
-        shares: shares,
-        views: views,
-        createdAt: createdAt,
-        lookPostId: lookPostId,
-        liked: liked ?? this.liked,
-        reposted: reposted ?? this.reposted,
-        audioLabel: audioLabel,
-      );
+  Reel copyWith({
+    bool? liked,
+    int? likes,
+    bool? reposted,
+    int? reposts,
+    bool? saved,
+    int? saves,
+  }) => Reel(
+    id: id,
+    designer: designer,
+    displayName: displayName,
+    avatarAsset: avatarAsset,
+    caption: caption,
+    posterAsset: posterAsset,
+    videoAsset: videoAsset,
+    durationMs: durationMs,
+    likes: likes ?? this.likes,
+    comments: comments,
+    reposts: reposts ?? this.reposts,
+    shares: shares,
+    views: views,
+    saves: saves ?? this.saves,
+    createdAt: createdAt,
+    lookPostId: lookPostId,
+    liked: liked ?? this.liked,
+    reposted: reposted ?? this.reposted,
+    saved: saved ?? this.saved,
+    lookLabel: lookLabel,
+    audioLabel: audioLabel,
+  );
 }

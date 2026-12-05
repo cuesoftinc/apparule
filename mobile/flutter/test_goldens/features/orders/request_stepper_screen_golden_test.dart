@@ -24,7 +24,7 @@ void main() {
         GoldenTestScenario(
           name: 'snapshot picker',
           child: screenFrame(
-            const RequestStepperScreen(postId: 'post-ankara-gown'),
+            const RequestStepperScreen(postId: 'post-adaora-ivory-mermaid'),
             postRepository: PostRepositoryFake(now: () => pinned),
             orderRepository: OrderRepositoryFake(now: () => pinned),
             measurementRepository: MeasurementRepositoryFake(

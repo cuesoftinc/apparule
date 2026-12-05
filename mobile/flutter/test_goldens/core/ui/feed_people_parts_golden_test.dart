@@ -10,12 +10,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/platform_golden.dart';
 
 const _caption =
-    'Kola Studio bespoke tailoring, cut to your measure and ready in two '
-    'weeks, finished by hand with a hidden zip and a full lining.';
+    'Sartoria Marchetti bespoke tailoring, cut to your measure and ready in '
+    'two weeks, finished by hand with a hidden zip and a full lining.';
 
 Widget _post(FeedPostKind kind, {bool following = true}) => FeedPost(
   kind: kind,
-  authorName: 'Atelier Zainab',
+  authorName: 'Atelier Ifeoma',
   authorSubtitle: 'Abuja · Made to Measure',
   media: const ColoredBox(color: Color(0xFF8E9AB5)),
   mediaCount: 3,
@@ -30,7 +30,9 @@ Widget _post(FeedPostKind kind, {bool following = true}) => FeedPost(
   commentCount: '86',
   repostCount: '142',
   shareCount: '318',
-  repostedBy: kind == FeedPostKind.organic ? 'Reposted by Kola Studio' : null,
+  repostedBy: kind == FeedPostKind.organic
+      ? 'Reposted by Sartoria Marchetti'
+      : null,
   following: following,
   onFollow: () {},
   onLike: () {},
@@ -74,7 +76,7 @@ void main() {
               ? GoldenMediaBackdrop(
                   width: 393,
                   child: CommentRow(
-                    name: 'Nneka Obi',
+                    name: 'Obiageli Nnamdi',
                     image: null,
                     text: 'The colour is unreal',
                     age: '2h',
@@ -84,7 +86,7 @@ void main() {
                   ),
                 )
               : CommentRow(
-                  name: 'Nneka Obi',
+                  name: 'Obiageli Nnamdi',
                   image: null,
                   text: 'The colour is unreal',
                   age: '2h',
@@ -102,7 +104,7 @@ void main() {
       for (final kind in ProfileHeaderKind.values)
         kind.name: () => ProfileHeader(
           kind: kind,
-          name: 'Atelier Zainab',
+          name: 'Atelier Ifeoma',
           image: null,
           bio: 'Aso oke and ankara, made to measure in Abuja.',
           meta: 'Abuja · Made to Measure · Ready in 10 days',
@@ -128,7 +130,7 @@ void main() {
           for (final kind in NotificationRowKind.values.take(6))
             NotificationRow(
               kind: kind,
-              actor: 'Nneka Obi',
+              actor: 'Obiageli Nnamdi',
               message: 'liked your look.',
               age: '2m',
               image: null,

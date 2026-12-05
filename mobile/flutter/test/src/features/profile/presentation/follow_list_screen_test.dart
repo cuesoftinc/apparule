@@ -26,7 +26,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpApp(
-      FollowListScreen(username: 'amara.designs', initialKind: kind),
+      FollowListScreen(username: 'maisonadaora', initialKind: kind),
       postRepository: PostRepositoryFake(now: () => pinned),
     );
     await tester.pumpAndSettle();
@@ -40,11 +40,11 @@ void main() {
     expect(find.text('2 following'), findsOneWidget);
     expect(find.byType(UserRow), findsNWidgets(8));
     // Designer follower rows carry meta + morph; community rows none.
-    expect(find.text('Tunde Okonkwo · designer'), findsOneWidget);
-    expect(find.text('Ada Eze'), findsOneWidget);
-    // kiki follows none of amara's followers → all designer rows read
-    // Follow (tunde/bisi/eniola aren't followed by kiki... bisi is).
-    expect(find.text('Following'), findsOneWidget); // maisonbisi
+    expect(find.text('Iyabo Aso-Oke House · designer'), findsOneWidget);
+    expect(find.text('Chloe Mensah-Roberts'), findsOneWidget);
+    // temi follows none of adaora's followers → all designer rows read
+    // Follow (iyabo/yaba/aisha aren't followed by temi... yaba is).
+    expect(find.text('Following'), findsOneWidget); // yabathreadclub
   });
 
   testWidgets('the tabs switch lists', (tester) async {
@@ -53,10 +53,10 @@ void main() {
     await tester.tap(find.text('2 following'));
     await tester.pumpAndSettle();
 
-    // amara follows tunde.o + maisonbisi.
+    // adaora follows iyabo.asooke + yabathreadclub.
     expect(find.byType(UserRow), findsNWidgets(2));
-    expect(find.text('tunde.o'), findsOneWidget);
-    expect(find.text('maisonbisi'), findsOneWidget);
+    expect(find.text('iyabo.asooke'), findsOneWidget);
+    expect(find.text('yabathreadclub'), findsOneWidget);
   });
 
   testWidgets('MI-7 from a row: Follow morphs and the graph moves', (
@@ -64,7 +64,7 @@ void main() {
   ) async {
     await pump(tester, kind: FollowListKind.following);
 
-    // tunde.o is not followed by the viewer → gradient Follow.
+    // iyabo.asooke is not followed by the viewer → gradient Follow.
     final followButtons = find.text('Follow');
     expect(followButtons, findsOneWidget);
 
@@ -81,14 +81,14 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpApp(
       const FollowListScreen(
-        username: 'amara.designs',
+        username: 'maisonadaora',
         initialKind: FollowListKind.following,
       ),
       postRepository: _GatedPostRepository(pinned),
     );
     await tester.pumpAndSettle();
 
-    // tunde.o is not followed by the viewer → gradient Follow.
+    // iyabo.asooke is not followed by the viewer → gradient Follow.
     await expectMorphsWhilePending(
       tester,
       trigger: find.text('Follow'),
@@ -107,7 +107,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Unfollow?'), findsOneWidget);
 
-    await tester.tap(find.text('Unfollow @maisonbisi'));
+    await tester.tap(find.text('Unfollow @yabathreadclub'));
     await tester.pumpAndSettle();
     expect(find.text('Following'), findsNothing);
     expect(find.text('Follow'), findsNWidgets(2));
@@ -126,7 +126,7 @@ void main() {
       testWidgets(variant.name, (tester) async {
         await tester.pumpVariant(
           const FollowListScreen(
-            username: 'amara.designs',
+            username: 'maisonadaora',
             initialKind: FollowListKind.followers,
           ),
           variant,

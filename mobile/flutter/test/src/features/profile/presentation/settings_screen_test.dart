@@ -48,9 +48,9 @@ void main() {
     await pump(tester);
 
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.textContaining('Kiki Adeyemi'), findsOneWidget);
+    expect(find.textContaining('Temitope Adeyemi'), findsOneWidget);
     expect(
-      find.textContaining('kiki.adeyemi@example.com (Google)'),
+      find.textContaining('temi.adeyemi@example.com (Google)'),
       findsOneWidget,
     );
     // Non-designer → the become-a-designer row.
@@ -87,7 +87,7 @@ void main() {
     await pump(
       tester,
       earnings: EarningsRepositoryFake(
-        viewer: 'amara.designs',
+        viewer: 'maisonadaora',
         now: () => pinned,
         resolveDelay: Duration.zero,
       ),
@@ -169,10 +169,10 @@ void main() {
   }
 
   for (final (method, line) in <(SignInMethod?, String)>[
-    (SignInMethod.google, 'kiki.adeyemi@example.com (Google)'),
-    (SignInMethod.apple, 'kiki.adeyemi@example.com (Apple)'),
-    (SignInMethod.emailCode, 'kiki.adeyemi@example.com (email code)'),
-    (null, 'kiki.adeyemi@example.com'),
+    (SignInMethod.google, 'temi.adeyemi@example.com (Google)'),
+    (SignInMethod.apple, 'temi.adeyemi@example.com (Apple)'),
+    (SignInMethod.emailCode, 'temi.adeyemi@example.com (email code)'),
+    (null, 'temi.adeyemi@example.com'),
   ]) {
     testWidgets('the account line names the ${method?.name} sign-in', (
       tester,

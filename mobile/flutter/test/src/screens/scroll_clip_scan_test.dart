@@ -37,8 +37,8 @@ const _locations = <String>[
   '/settings/privacy',
   '/settings/account',
   '/profile/edit',
-  '/profile/amara.designs',
-  '/profile/amara.designs/followers',
+  '/profile/maisonadaora',
+  '/profile/maisonadaora/followers',
   '/notifications',
   '/earnings',
   '/designer/onboarding',
@@ -47,10 +47,10 @@ const _locations = <String>[
   '/capture/guide',
   '/capture/manual',
   '/create/post',
-  '/post/post-ankara-gown',
-  '/post/post-ankara-gown/comments',
+  '/post/post-adaora-ivory-mermaid',
+  '/post/post-adaora-ivory-mermaid/comments',
   '/orders/req-apr-1042',
-  '/request/post-ankara-gown',
+  '/request/post-adaora-ivory-mermaid',
 ];
 
 void main() {

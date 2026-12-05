@@ -33,10 +33,7 @@ void main() {
         );
         expect(find.text('Email Address'), findsOneWidget);
         expect(find.text('you@example.com'), findsOneWidget);
-        expect(
-          find.text('We will email you a 6-digit code.'),
-          findsOneWidget,
-        );
+        expect(find.text('We will email you a 6-digit code.'), findsOneWidget);
         expect(find.text('Send Code'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
@@ -133,10 +130,7 @@ void main() {
 
   testWidgets('the send button is a real button', (tester) async {
     await tester.pumpApp(const EmailRequestScreen());
-    expect(
-      tester.widget<Button>(find.byType(Button)).onPressed,
-      isNotNull,
-    );
+    expect(tester.widget<Button>(find.byType(Button)).onPressed, isNotNull);
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (

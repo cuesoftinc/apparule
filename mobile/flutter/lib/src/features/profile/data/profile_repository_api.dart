@@ -4,10 +4,11 @@ import 'package:dio/dio.dart';
 
 /// The real account repository over `/api/v1`:
 ///
-///   `GET`/`PATCH /me` (identity, location, template, notification flags),
+///   `GET`/`PATCH /me` (identity, bio, location, template, notification
+///   flags),
 ///   `GET /me/export`, `POST /me/deletion`.
 ///
-/// The API has no field for the bio, the privacy switches or the
+/// The API has no field for the privacy switches or the
 /// newRequests/newFollowers/freshOutfits/freshnessReminders/emailDigest
 /// switches, so those live in memory for the session. The API's four
 /// notification flags map onto the app's switches: quotes and order_status
@@ -18,7 +19,6 @@ class ProfileRepositoryApi implements ProfileRepository {
 
   final Dio _dio;
 
-  String? _bio;
   NotificationPrefs _localPrefs = const NotificationPrefs();
   PrivacyPrefs _privacy = const PrivacyPrefs();
   bool _payouts = true;
@@ -42,9 +42,9 @@ class ProfileRepositoryApi implements ProfileRepository {
     ProfileLocation? location,
     bool clearLocation = false,
   }) async {
-    if (bio != null) _bio = bio.isEmpty ? null : bio;
     final body = <String, Object?>{
       'display_name': ?displayName,
+      'bio': ?bio,
       if (clearLocation)
         'profile_location': null
       else if (location != null)
@@ -127,7 +127,10 @@ class ProfileRepositoryApi implements ProfileRepository {
       username: json['username'] as String,
       displayName: json['display_name'] as String,
       email: json['email'] as String? ?? '',
-      bio: _bio,
+      bio: switch (json['bio']) {
+        final String bio when bio.isNotEmpty => bio,
+        _ => null,
+      },
       avatarUrl: json['avatar_url'] as String?,
       location: location == null
           ? null

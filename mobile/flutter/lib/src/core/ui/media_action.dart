@@ -101,8 +101,19 @@ class MediaAction extends StatelessWidget {
         : Text(
             count!,
             maxLines: 1,
-            style: (rail ? context.appType.label : context.appType.countLarge)
-                .copyWith(color: rail ? colors.textOnMedia : ink),
+            style: (rail ? context.appType.count : context.appType.countLarge)
+                .copyWith(
+                  color: rail ? colors.textOnMedia : ink,
+                  shadows: rail
+                      ? <Shadow>[
+                          Shadow(
+                            color: colors.overlayShadow,
+                            offset: const Offset(0, 1),
+                            blurRadius: 3,
+                          ),
+                        ]
+                      : null,
+                ),
           );
     return AppTapArea(
       onPressed: onPressed,

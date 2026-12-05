@@ -28,44 +28,58 @@ class LookTagChip extends StatelessWidget {
     final type = context.appType;
     final look = kind == LookTagKind.look;
     final radius = BorderRadius.circular(context.appRadii.full);
+    final shadow = <Shadow>[
+      Shadow(
+        color: colors.overlayShadow,
+        offset: const Offset(0, 1),
+        blurRadius: 3,
+      ),
+    ];
     return AppTapArea(
       onPressed: onPressed,
       radius: radius,
       semanticLabel: label,
       hoverColor: colors.overlayHover,
       builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         child: Center(
           widthFactor: 1,
           heightFactor: 1,
           child: Container(
-            height: 32,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s12),
+            height: look ? 32 : 28,
+            padding: EdgeInsets.symmetric(
+              horizontal: look ? AppSpaceTokens.s12 : AppSpaceTokens.s16,
+            ),
             decoration: BoxDecoration(
               color: look ? colors.mediaPill : null,
               borderRadius: radius,
-              border: look ? null : Border.all(color: colors.textOnMedia),
+              border: Border.all(
+                color: look ? colors.glassRim : colors.textOnMedia,
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 if (look) ...<Widget>[
                   Icon(AppIcons.tryOn, size: 16, color: colors.textOnMedia),
-                  const SizedBox(width: AppSpaceTokens.s6),
+                  const SizedBox(width: AppSpaceTokens.s8),
                 ],
                 Flexible(
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: type.label.copyWith(color: colors.textOnMedia),
+                    style: type.label.copyWith(
+                      color: colors.textOnMedia,
+                      shadows: shadow,
+                    ),
                   ),
                 ),
                 if (look) ...<Widget>[
-                  const SizedBox(width: AppSpaceTokens.s4),
+                  const SizedBox(width: AppSpaceTokens.s8),
                   Icon(
                     AppIcons.chevronRight,
-                    size: 16,
+                    size: 14,
                     color: colors.textOnMedia,
                   ),
                 ],

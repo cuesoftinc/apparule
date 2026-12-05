@@ -39,7 +39,7 @@ void main() {
             await pump(
               tester,
               StoryRing(
-                name: 'Kola Studio',
+                name: 'Sartoria Marchetti',
                 image: null,
                 kind: kind,
                 onPressed: () => taps++,
@@ -55,7 +55,7 @@ void main() {
           await pump(
             tester,
             const StoryRing(
-              name: 'Kola Studio',
+              name: 'Sartoria Marchetti',
               image: null,
               kind: StoryRingKind.live,
             ),
@@ -64,7 +64,7 @@ void main() {
           await pump(
             tester,
             const StoryRing(
-              name: 'Kola Studio',
+              name: 'Sartoria Marchetti',
               image: null,
               size: StoryRingSize.s,
             ),
@@ -73,7 +73,10 @@ void main() {
         });
 
         testWidgets('StoryRing disabled ignores taps', (tester) async {
-          await pump(tester, const StoryRing(name: 'Kola Studio', image: null));
+          await pump(
+            tester,
+            const StoryRing(name: 'Sartoria Marchetti', image: null),
+          );
           await tester.tap(find.byType(StoryRing));
           expect(tester.takeException(), isNull);
         });
@@ -89,13 +92,13 @@ void main() {
             ),
             StoryTrayItem(
               id: 'b',
-              name: 'Kola Studio',
+              name: 'Sartoria Marchetti',
               image: null,
               kind: StoryRingKind.unseen,
             ),
             StoryTrayItem(
               id: 'c',
-              name: 'Nneka',
+              name: 'Obiageli',
               image: null,
               kind: StoryRingKind.seen,
             ),
@@ -110,7 +113,7 @@ void main() {
               ),
             ),
           );
-          expect(find.text('Kola Studio'), findsOneWidget);
+          expect(find.text('Sartoria Marchetti'), findsOneWidget);
           await tester.tap(find.byType(StoryRing).at(1));
           await tester.tap(find.byType(StoryRing).at(2));
           expect(opened, <String>['b', 'c']);
@@ -152,7 +155,7 @@ void main() {
             SizedBox(
               width: 361,
               child: StoryViewerHeader(
-                name: 'Kola Studio',
+                name: 'Sartoria Marchetti',
                 image: null,
                 age: '2h',
                 onMenu: () => calls.add('menu'),
@@ -169,7 +172,7 @@ void main() {
             SizedBox(
               width: 361,
               child: StoryViewerHeader(
-                name: 'Kola Studio',
+                name: 'Sartoria Marchetti',
                 image: null,
                 age: '2h',
                 onMenu: null,
@@ -256,7 +259,7 @@ void main() {
             SizedBox(
               width: 361,
               child: ViewerRow(
-                name: 'Nneka Obi',
+                name: 'Obiageli Nnamdi',
                 image: null,
                 seenAgo: '12m',
                 reaction: '🔥',

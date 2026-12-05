@@ -41,7 +41,7 @@ void main() {
                   width: 393,
                   child: ConversationRow(
                     kind: kind,
-                    name: 'Nneka Obi',
+                    name: 'Obiageli Nnamdi',
                     preview: 'Can you do it in ivory?',
                     time: '2m',
                     unread: unread,
@@ -97,7 +97,7 @@ void main() {
                 kind: MessageKind.storyReply,
                 text: 'Love the colour!',
                 showAvatar: true,
-                avatarName: 'Nneka Obi',
+                avatarName: 'Obiageli Nnamdi',
               ),
             ),
           );
@@ -165,13 +165,19 @@ void main() {
               width: 393,
               child: SharedLookCard(
                 title: 'Ankara Suit',
-                subtitle: 'Kola Studio · ₦142,000',
+                price: '₦142,000',
+                authorName: 'Sartoria Marchetti',
                 image: null,
+                fitLabel: 'Fits You',
                 onOpen: () => opened++,
               ),
             ),
           );
-          await tester.tap(find.text('View Look'));
+          expect(tester.getSize(find.byType(SharedLookCard)).width, 180);
+          expect(tester.getSize(find.byType(SharedLookCard)).height, 320);
+          expect(find.text('Sartoria Marchetti'), findsOneWidget);
+          expect(find.text('Fits You'), findsOneWidget);
+          await tester.tap(find.text('Ankara Suit'));
           expect(opened, 2);
         });
 
@@ -241,7 +247,7 @@ void main() {
                     kind: MessageKind.text,
                     at: DateTime(2026, 12, 4, 20),
                     text: 'Can you make it in ivory?',
-                    authorName: 'Nneka Obi',
+                    authorName: 'Obiageli Nnamdi',
                   ),
                   ChatThreadItem(
                     id: 'b',
@@ -275,7 +281,7 @@ void main() {
                 SizedBox(
                   width: 393,
                   child: RequestBanner(
-                    title: 'Tolu Adeyemi wants to message you',
+                    title: 'Akosua Boateng',
                     onAccept: () => taps.add('accept'),
                     onDecline: () => taps.add('decline'),
                   ),
@@ -283,7 +289,7 @@ void main() {
                 SizedBox(
                   width: 393,
                   child: MemberRow(
-                    name: 'Chidi Okafor',
+                    name: 'Chinedu Okeke',
                     handle: '@chidi.o',
                     image: null,
                     trailing: MemberTrailing.check,
@@ -292,7 +298,7 @@ void main() {
                   ),
                 ),
                 RecipientChip(
-                  name: 'Femi',
+                  name: 'Lerato Dlamini',
                   image: null,
                   onRemove: () => taps.add('remove'),
                 ),
@@ -301,11 +307,11 @@ void main() {
           );
           await tester.tap(find.text('Accept'));
           await tester.tap(find.text('Decline'));
-          await tester.tap(find.text('Chidi Okafor'));
-          await tester.tap(find.text('Femi'));
+          await tester.tap(find.text('Chinedu Okeke'));
+          await tester.tap(find.text('Lerato Dlamini'));
           expect(taps, <String>['accept', 'decline', 'member', 'remove']);
           expect(
-            find.text('Declining mutes this person for 30 days'),
+            find.text('Declining mutes this person for 30 days.'),
             findsOneWidget,
           );
         });
@@ -319,7 +325,7 @@ void main() {
                 width: 393,
                 child: OrderCard(
                   title: 'Ankara Maxi Skirt Set',
-                  subtitle: 'Designer · amara.designs',
+                  subtitle: 'Designer · maisonadaora',
                   price: '₦40,000',
                   statusLabel: status.name,
                   status: status,

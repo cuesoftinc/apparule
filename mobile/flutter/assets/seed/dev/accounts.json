@@ -1,62 +1,287 @@
 {
-  "_comment": "§6 social-graph seed — the community cast + the follow edge list VERBATIM from web/src/mocks/seed.ts (makeCommunityAccount entries + seedFollows, usernames in place of the web's account ids). The designers' followers_count in designers.json mirrors this graph exactly (amara 8 · tunde 4 · bisi 6 · eniola 1 — the web P1 realism invariant: the profile header and the followers sheet must never disagree). PostRepositoryFake derives the C12 followers/following lists and every profile count from these edges.",
+  "_comment": "§6 social-graph seed — the community cast (C47 shoppers, each with their own photograph, bio and city) and the follow edge list: the web seed's edges for the four Nigerian designers, plus the C47 follows of the four international designers. PostRepositoryFake derives the C12 followers/following lists and every profile count from these edges; the four Nigerian designers' follower counts stay as the web seed had them (maisonadaora 8 · iyabo.asooke 4 · yabathreadclub 6 · aisha.garba.atelier 1).",
   "accounts": [
     {
-      "username": "ada.eze",
-      "display_name": "Ada Eze",
-      "avatar_url": null,
-      "location": { "city": "Lagos", "state": "Lagos", "country": "NG" }
+      "username": "chloe.mr",
+      "display_name": "Chloe Mensah-Roberts",
+      "avatar_url": "/social/avatars/chloe.mr.jpg",
+      "bio": "Manchester, Ghanaian roots. Mixing kente with British tailoring.",
+      "location": {
+        "city": "Manchester",
+        "state": "England",
+        "country": "GB"
+      }
     },
     {
-      "username": "funmi.b",
-      "display_name": "Funmi Balogun",
-      "avatar_url": null,
-      "location": { "city": "Lagos", "state": "Lagos", "country": "NG" }
+      "username": "ines.benali",
+      "display_name": "Inès Benali",
+      "avatar_url": "/social/avatars/ines.benali.jpg",
+      "bio": "Lyon. Caftans for my family's weddings in Algiers, robes du soir for the rest.",
+      "location": {
+        "city": "Lyon",
+        "state": "Auvergne-Rhône-Alpes",
+        "country": "FR"
+      }
     },
     {
-      "username": "chidi.n",
-      "display_name": "Chidi Nwosu",
-      "avatar_url": null,
-      "location": { "city": "Enugu", "state": "Enugu", "country": "NG" }
+      "username": "jonas.vogel",
+      "display_name": "Jonas Vogel",
+      "avatar_url": "/social/avatars/jonas.vogel.jpg",
+      "bio": "Berlin. Clean cuts, dark colours, and one bold West African shirt.",
+      "location": {
+        "city": "Berlin",
+        "state": "Berlin",
+        "country": "DE"
+      }
     },
     {
-      "username": "zainab.k",
-      "display_name": "Zainab Kassim",
-      "avatar_url": null,
-      "location": { "city": "Abuja", "state": "FCT", "country": "NG" }
+      "username": "hessa.almarri",
+      "display_name": "Hessa Al Marri",
+      "avatar_url": "/social/avatars/hessa.almarri.jpg",
+      "bio": "Doha. Abayas and evening wear, made to measure and delivered to the door.",
+      "location": {
+        "city": "Doha",
+        "state": "Doha",
+        "country": "QA"
+      }
     },
     {
-      "username": "emeka.u",
-      "display_name": "Emeka Udo",
-      "avatar_url": null,
-      "location": { "city": "Lagos", "state": "Lagos", "country": "NG" }
+      "username": "khalid.mansoori",
+      "display_name": "Khalid Al Mansoori",
+      "avatar_url": "/social/avatars/khalid.mansoori.jpg",
+      "bio": "Dubai. Kandura details, linen sets and tailoring for the Gulf summer.",
+      "location": {
+        "city": "Dubai",
+        "state": "Dubai",
+        "country": "AE"
+      }
     },
     {
-      "username": "tola.mak",
-      "display_name": "Tola Makinde",
-      "avatar_url": null,
-      "location": { "city": "Ibadan", "state": "Oyo", "country": "NG" }
+      "username": "ananya.iyer",
+      "display_name": "Ananya Iyer",
+      "avatar_url": "/social/avatars/ananya.iyer.jpg",
+      "bio": "Mumbai. Silk, bright colour and a fusion wardrobe with West African prints.",
+      "location": {
+        "city": "Mumbai",
+        "state": "Maharashtra",
+        "country": "IN"
+      }
+    },
+    {
+      "username": "obi.nnamdi",
+      "display_name": "Obiageli Nnamdi",
+      "avatar_url": "/social/avatars/obi.nnamdi.jpg",
+      "bio": "Enugu. Plus-size and proud, I want clothes that fit the first time.",
+      "location": {
+        "city": "Enugu",
+        "state": "Enugu",
+        "country": "NG"
+      }
+    },
+    {
+      "username": "chinedu.ok",
+      "display_name": "Chinedu Okeke",
+      "avatar_url": "/social/avatars/chinedu.ok.jpg",
+      "bio": "Lekki, weekends on the rooftop. Agbada and sharp suits made to measure.",
+      "location": {
+        "city": "Lagos",
+        "state": "Lagos",
+        "country": "NG"
+      }
+    },
+    {
+      "username": "lerato.dlm",
+      "display_name": "Lerato Dlamini",
+      "avatar_url": "/social/avatars/lerato.dlm.jpg",
+      "bio": "Cape Town. Shweshwe dresses, Sunday markets and one great tailor wish list.",
+      "location": {
+        "city": "Cape Town",
+        "state": "Western Cape",
+        "country": "ZA"
+      }
+    },
+    {
+      "username": "akosua.b",
+      "display_name": "Akosua Boateng",
+      "avatar_url": "/social/avatars/akosua.b.jpg",
+      "bio": "Kumasi student. Kente for graduation, wax prints for everything else.",
+      "location": {
+        "city": "Kumasi",
+        "state": "Ashanti",
+        "country": "GH"
+      }
+    },
+    {
+      "username": "brian.otieno",
+      "display_name": "Brian Otieno",
+      "avatar_url": "/social/avatars/brian.otieno.jpg",
+      "bio": "Nairobi. Tailored shirts and jackets, nothing off the rack.",
+      "location": {
+        "city": "Nairobi",
+        "state": "Nairobi",
+        "country": "KE"
+      }
+    },
+    {
+      "username": "marcus.bellamy",
+      "display_name": "Marcus Bellamy",
+      "avatar_url": "/social/avatars/marcus.bellamy.jpg",
+      "bio": "Brooklyn. Dashikis and made to measure suits for every cookout and wedding.",
+      "location": {
+        "city": "New York",
+        "state": "New York",
+        "country": "US"
+      }
     }
   ],
   "follows": [
-    ["kiki.adeyemi", "amara.designs"],
-    ["kiki.adeyemi", "maisonbisi"],
-    ["amara.designs", "tunde.o"],
-    ["amara.designs", "maisonbisi"],
-    ["tunde.o", "amara.designs"],
-    ["maisonbisi", "amara.designs"],
-    ["eniola.stitches", "amara.designs"],
-    ["zainab.k", "eniola.stitches"],
-    ["ada.eze", "amara.designs"],
-    ["ada.eze", "maisonbisi"],
-    ["funmi.b", "amara.designs"],
-    ["funmi.b", "maisonbisi"],
-    ["funmi.b", "tunde.o"],
-    ["chidi.n", "tunde.o"],
-    ["zainab.k", "amara.designs"],
-    ["zainab.k", "maisonbisi"],
-    ["emeka.u", "amara.designs"],
-    ["emeka.u", "tunde.o"],
-    ["tola.mak", "maisonbisi"]
+    [
+      "temi.adeyemi",
+      "maisonadaora"
+    ],
+    [
+      "temi.adeyemi",
+      "yabathreadclub"
+    ],
+    [
+      "maisonadaora",
+      "iyabo.asooke"
+    ],
+    [
+      "maisonadaora",
+      "yabathreadclub"
+    ],
+    [
+      "iyabo.asooke",
+      "maisonadaora"
+    ],
+    [
+      "yabathreadclub",
+      "maisonadaora"
+    ],
+    [
+      "aisha.garba.atelier",
+      "maisonadaora"
+    ],
+    [
+      "hessa.almarri",
+      "aisha.garba.atelier"
+    ],
+    [
+      "chloe.mr",
+      "maisonadaora"
+    ],
+    [
+      "chloe.mr",
+      "yabathreadclub"
+    ],
+    [
+      "ines.benali",
+      "maisonadaora"
+    ],
+    [
+      "ines.benali",
+      "yabathreadclub"
+    ],
+    [
+      "ines.benali",
+      "iyabo.asooke"
+    ],
+    [
+      "jonas.vogel",
+      "iyabo.asooke"
+    ],
+    [
+      "hessa.almarri",
+      "maisonadaora"
+    ],
+    [
+      "hessa.almarri",
+      "yabathreadclub"
+    ],
+    [
+      "khalid.mansoori",
+      "maisonadaora"
+    ],
+    [
+      "khalid.mansoori",
+      "iyabo.asooke"
+    ],
+    [
+      "ananya.iyer",
+      "yabathreadclub"
+    ],
+    [
+      "akosua.b",
+      "kente.kwabena"
+    ],
+    [
+      "ananya.iyer",
+      "kente.kwabena"
+    ],
+    [
+      "brian.otieno",
+      "kente.kwabena"
+    ],
+    [
+      "chinedu.ok",
+      "kemi.asoebi"
+    ],
+    [
+      "chloe.mr",
+      "atelier.ifeoma"
+    ],
+    [
+      "chloe.mr",
+      "kemi.asoebi"
+    ],
+    [
+      "chloe.mr",
+      "kente.kwabena"
+    ],
+    [
+      "ines.benali",
+      "kemi.asoebi"
+    ],
+    [
+      "jonas.vogel",
+      "kemi.asoebi"
+    ],
+    [
+      "khalid.mansoori",
+      "sartoria.marchetti"
+    ],
+    [
+      "lerato.dlm",
+      "atelier.ifeoma"
+    ],
+    [
+      "lerato.dlm",
+      "kente.kwabena"
+    ],
+    [
+      "lerato.dlm",
+      "sartoria.marchetti"
+    ],
+    [
+      "marcus.bellamy",
+      "kemi.asoebi"
+    ],
+    [
+      "obi.nnamdi",
+      "atelier.ifeoma"
+    ],
+    [
+      "obi.nnamdi",
+      "kemi.asoebi"
+    ],
+    [
+      "obi.nnamdi",
+      "kente.kwabena"
+    ],
+    [
+      "obi.nnamdi",
+      "sartoria.marchetti"
+    ]
   ]
 }

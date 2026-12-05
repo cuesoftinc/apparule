@@ -93,6 +93,11 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   /// render the seed's original casing).
   final Map<String, String> _designerDisplayBios = <String, String>{};
 
+  /// A regular account's header text (bio and city), by username: me and
+  /// the accounts.json community cast.
+  final Map<String, ({String? bio, String? locality})> _regulars =
+      <String, ({String? bio, String? locality})>{};
+
   /// Every known account (me + designers + the accounts.json community
   /// cast) — the C12 rows' display fields.
   final Map<String, ({String displayName, String? avatarUrl})> _accounts =
@@ -104,8 +109,8 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   /// (feed, story rail, explore morphs) reads the same state C12 mutates.
   final List<(String, String)> _graphEdges = <(String, String)>[];
 
-  String _viewerUsername = 'kiki.adeyemi';
-  String _viewerId = 'acc-kiki';
+  String _viewerUsername = 'temi.adeyemi';
+  String _viewerId = 'acc-temi';
   int _commentSequence = 0;
   int _postSequence = 0;
 
@@ -137,6 +142,10 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
       if (me['profile_location'] case final Map<String, dynamic> location) {
         _viewerLocation = _locationOf(location);
       }
+      _regulars[_viewerUsername] = (
+        bio: me['bio'] as String?,
+        locality: _viewerLocation?.city,
+      );
     }
 
     if (await loadSeedJson(_bundle, _designersAsset) case final seed?) {
@@ -167,9 +176,15 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     if (await loadSeedJson(_bundle, _accountsAsset) case final seed?) {
       for (final entry in seed['accounts'] as List<dynamic>) {
         final json = entry as Map<String, dynamic>;
-        _accounts[json['username'] as String] = (
+        final username = json['username'] as String;
+        _accounts[username] = (
           displayName: json['display_name'] as String,
           avatarUrl: json['avatar_url'] as String?,
+        );
+        _regulars[username] = (
+          bio: json['bio'] as String?,
+          locality:
+              (json['location'] as Map<String, dynamic>?)?['city'] as String?,
         );
       }
       for (final entry in seed['follows'] as List<dynamic>) {
@@ -502,7 +517,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
       id: 'cmt-local-${++_commentSequence}',
       postId: postId,
       // The signed-in §6 test user authors composer comments.
-      author: const CommentAuthor(id: 'acc-kiki', username: 'kiki.adeyemi'),
+      author: const CommentAuthor(id: 'acc-temi', username: 'temi.adeyemi'),
       body: body,
       createdAt: _now(),
       parentId: parentId,
@@ -606,10 +621,13 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
         viewerIsSelf: username == _viewerUsername,
       );
     }
+    final regular = _regulars[username];
     return PublicProfile(
       username: username,
       displayName: account.displayName,
       avatarUrl: account.avatarUrl,
+      bio: regular?.bio,
+      locality: regular?.locality,
       followersCount: followers,
       followingCount: following,
       viewerIsSelf: username == _viewerUsername,

@@ -29,7 +29,7 @@ void main() {
         for (final unread in <bool>[false, true])
           '${kind.name}${unread ? ' unread' : ''}': () => ConversationRow(
             kind: kind,
-            name: 'Nneka Obi',
+            name: 'Obiageli Nnamdi',
             preview: 'Can you do it in ivory?',
             time: '2m',
             unread: unread,
@@ -55,14 +55,14 @@ void main() {
         kind: MessageKind.text,
         text: 'Can you make it in ivory?',
         showAvatar: true,
-        avatarName: 'Nneka Obi',
+        avatarName: 'Obiageli Nnamdi',
       ),
       'story reply': () => const MessageBubble(
         side: MessageSide.received,
         kind: MessageKind.storyReply,
         text: 'Love the colour!',
         showAvatar: true,
-        avatarName: 'Nneka Obi',
+        avatarName: 'Obiageli Nnamdi',
       ),
       'order card': () => MessageBubble(
         side: MessageSide.sent,
@@ -81,7 +81,9 @@ void main() {
         kind: MessageKind.sharedLook,
         card: SharedLookCard(
           title: 'Ankara Suit',
-          subtitle: 'Kola Studio · ₦142,000',
+          price: '₦142,000',
+          authorName: 'Sartoria Marchetti',
+          fitLabel: 'Fits You',
           image: null,
           onOpen: () {},
         ),
@@ -123,14 +125,14 @@ void main() {
         ),
       'date divider': () => const DateDivider(label: 'Today'),
       'request banner': () => RequestBanner(
-        title: 'Tolu Adeyemi wants to message you',
+        title: 'Akosua Boateng wants to message you',
         onAccept: () {},
         onDecline: () {},
       ),
       'member row': () => Column(
         children: <Widget>[
           MemberRow(
-            name: 'Chidi Okafor',
+            name: 'Chinedu Okeke',
             handle: '@chidi.o',
             image: null,
             trailing: MemberTrailing.check,
@@ -138,7 +140,7 @@ void main() {
             onPressed: () {},
           ),
           MemberRow(
-            name: 'Femi',
+            name: 'Lerato Dlamini',
             handle: '@femi',
             image: null,
             trailing: MemberTrailing.remove,
@@ -149,8 +151,8 @@ void main() {
       'recipient chip': () => Wrap(
         spacing: 8,
         children: <Widget>[
-          RecipientChip(name: 'Femi', image: null, onRemove: () {}),
-          RecipientChip(name: 'Chidi Okafor', image: null, onRemove: () {}),
+          RecipientChip(name: 'Lerato Dlamini', image: null, onRemove: () {}),
+          RecipientChip(name: 'Chinedu Okeke', image: null, onRemove: () {}),
         ],
       ),
     },
@@ -176,7 +178,7 @@ void main() {
               kind: MessageKind.text,
               at: DateTime(2026, 12, 5, 8),
               text: 'Can you make it in ivory, with slightly longer sleeves?',
-              authorName: 'Nneka Obi',
+              authorName: 'Obiageli Nnamdi',
             ),
             ChatThreadItem(
               id: 'b',
@@ -199,7 +201,7 @@ void main() {
       for (final status in OrderCardStatus.values)
         'order ${status.name}': () => OrderCard(
           title: 'Ankara Maxi Skirt Set',
-          subtitle: 'Designer · amara.designs',
+          subtitle: 'Designer · maisonadaora',
           price: '₦40,000',
           statusLabel: status.name,
           status: status,

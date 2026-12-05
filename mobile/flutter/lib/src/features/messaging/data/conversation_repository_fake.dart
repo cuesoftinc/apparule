@@ -4,7 +4,7 @@ import 'package:apparule/src/features/messaging/domain/conversation.dart';
 
 /// The TEST_MODE messaging fake over the sample world.
 class ConversationRepositoryFake implements ConversationRepository {
-  ConversationRepositoryFake({this.viewer = 'kiki.adeyemi'}) {
+  ConversationRepositoryFake({this.viewer = 'temi.adeyemi'}) {
     for (final c in sampleConversations) {
       _threads[c.id] = <Message>[
         for (final m in c.messages)
@@ -57,7 +57,16 @@ class ConversationRepositoryFake implements ConversationRepository {
     final order = c.orderId == null
         ? null
         : sampleOrders.firstWhere((o) => o.id == c.orderId);
+    final quote = order?.quote;
     return ConversationSummary(
+      lastAuthor: c.kind == SampleConversationKind.group
+          ? sampleOf(last.author).displayName.split(' ').first
+          : null,
+      orderLine: order == null
+          ? null
+          : quote == null
+          ? _orderStatusLabel(order.status)
+          : '${_orderStatusLabel(order.status)} · ${quote.text}',
       id: id,
       kind: kind,
       title: c.title,
@@ -90,6 +99,18 @@ class ConversationRepositoryFake implements ConversationRepository {
       summary: _summary(id),
       members: _meta[id]!.members,
       messages: List<Message>.unmodifiable(_threads[id]!),
+      memberAvatars: <String, String>{
+        for (final u in <String>[viewer, ..._meta[id]!.members])
+          u: sampleAvatarAsset(u),
+      },
+      memberCities: <String, String>{
+        for (final u in <String>[viewer, ..._meta[id]!.members])
+          u: sampleOf(u).city,
+      },
+      memberNames: <String, String>{
+        for (final u in <String>[viewer, ..._meta[id]!.members])
+          u: sampleOf(u).displayName,
+      },
     );
   }
 
@@ -124,6 +145,28 @@ class ConversationRepositoryFake implements ConversationRepository {
   }
 
   @override
+  Future<void> react(
+    String conversationId,
+    String messageId,
+    String emoji,
+  ) async {
+    final list = _threads[conversationId]!;
+    final i = list.indexWhere((m) => m.id == messageId);
+    final same = list[i].reaction == emoji;
+    list[i] = list[i].copyWith(
+      reaction: same ? null : emoji,
+      clearReaction: same,
+    );
+  }
+
+  @override
+  Future<void> deleteMessage(String conversationId, String messageId) async {
+    final list = _threads[conversationId]!;
+    final i = list.indexWhere((m) => m.id == messageId);
+    list[i] = list[i].copyWith(kind: MessageKind.deleted);
+  }
+
+  @override
   Future<void> accept(String conversationId) async {
     if (_requestIds.remove(conversationId)) _primaryIds.add(conversationId);
   }
@@ -135,6 +178,16 @@ class ConversationRepositoryFake implements ConversationRepository {
 
   @override
   Future<ConversationSummary> create(List<String> usernames) async {
+    if (usernames.length == 1) {
+      for (final id in _primaryIds) {
+        final c = _meta[id]!;
+        if (c.kind == SampleConversationKind.direct &&
+            c.members.length == 1 &&
+            c.members.first == usernames.first) {
+          return _summary(id);
+        }
+      }
+    }
     final id = 'conv-new-${_meta.length + 1}';
     _meta[id] = SampleConversation(
       id: id,
@@ -159,5 +212,32 @@ class ConversationRepositoryFake implements ConversationRepository {
   }
 
   @override
+  Future<List<MessagePerson>> people(String query) async {
+    final needle = query.trim().toLowerCase();
+    return <MessagePerson>[
+      for (final p in samplePeople)
+        if (p.username != viewer &&
+            (needle.isEmpty ||
+                p.displayName.toLowerCase().contains(needle) ||
+                p.username.toLowerCase().contains(needle)))
+          MessagePerson(
+            username: p.username,
+            displayName: p.displayName,
+            city: p.city,
+            avatarAsset: p.avatarAsset,
+            isDesigner: p.isDesigner,
+          ),
+    ];
+  }
+
+  @override
   Future<int> unreadCount() async => _primaryIds.where(_unread.contains).length;
 }
+
+/// The sentence-case status in an order row's preview.
+String _orderStatusLabel(String status) => switch (status) {
+  'in_progress' => 'In progress',
+  'requested' => 'Requested',
+  'quoted' => 'Quote sent',
+  _ => '${status[0].toUpperCase()}${status.substring(1).replaceAll('_', ' ')}',
+};

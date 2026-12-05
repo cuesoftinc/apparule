@@ -39,7 +39,7 @@ void main() {
 
   group('AppSegmentedControl', () {
     for (final brightness in Brightness.values) {
-      testWidgets('iOS selected segment is accent filled '
+      testWidgets('iOS selected segment is a 36 px accent-tint pill '
           '(${brightness.name})', (tester) async {
         final colors = colorsOf(brightness);
         await pumpComponent(
@@ -47,10 +47,14 @@ void main() {
           _control('side', (_) {}, platform: AppPlatform.ios),
           brightness: brightness,
         );
-        expect(fillOf(colors.accentDefault), findsOneWidget);
+        expect(fillOf(colors.accentTint), findsOneWidget);
         expect(
           tester.widget<Text>(find.text('Side')).style!.color,
-          colors.textOnAccent,
+          colors.textPrimary,
+        );
+        expect(
+          tester.getSize(find.byType(AppSegmentedControl<String>)).height,
+          44,
         );
         expect(
           tester.widget<Text>(find.text('Front')).style!.color,
@@ -70,11 +74,11 @@ void main() {
         expect(find.byIcon(AppIcons.check), findsOneWidget);
         expect(
           tester.widget<Text>(find.text('Side')).style!.color,
-          colors.accentPressed,
+          colors.textPrimary,
         );
         expect(
           tester.getSize(find.byType(AppSegmentedControl<String>)).height,
-          40,
+          44,
         );
       });
     }

@@ -36,7 +36,7 @@ void main() {
         child: SizedBox(
           width: 390,
           child: PostCard(
-            username: 'eniola.stitches',
+            username: 'aisha.garba.atelier',
             media: List<ImageProvider<Object>>.filled(mediaCount, _pixel),
             liked: liked,
             saved: false,
@@ -125,7 +125,7 @@ void main() {
       // The header identity is ONE labelled control covering avatar and
       // username (the live-QA defect: neither navigated).
       await tester.tap(
-        find.bySemanticsLabel('View eniola.stitches profile').first,
+        find.bySemanticsLabel('View aisha.garba.atelier profile').first,
       );
       await tester.pump();
 
@@ -156,7 +156,7 @@ void main() {
       await tester.pumpApp(card());
 
       expect(
-        find.bySemanticsLabel('View eniola.stitches profile'),
+        find.bySemanticsLabel('View aisha.garba.atelier profile'),
         findsNothing,
       );
     });

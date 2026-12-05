@@ -46,7 +46,10 @@ class BodyViewerSurfaceSpec {
 
 /// The seam between [BodyViewer3D] and the platform web view.
 typedef BodyViewerSurfaceBuilder =
-    Widget Function(BuildContext context, BodyViewerSurfaceSpec spec);
+    Widget Function(
+      BuildContext context,
+      BodyViewerSurfaceSpec spec,
+    );
 
 const String _channel = 'BodyViewer';
 

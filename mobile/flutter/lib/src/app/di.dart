@@ -199,7 +199,7 @@ List<Override> fakeRepositoryOverrides({
   ),
   // [profileRepository]/[earningsRepository] are the profile/earnings
   // wave's seams: tests pin the fake's clock or switch the seeded viewer
-  // (`amara.designs` renders the populated C14 canvas story).
+  // (`maisonadaora` renders the populated C14 canvas story).
   profileRepositoryProvider.overrideWith(
     (ref) =>
         profileRepository ??
@@ -232,7 +232,12 @@ List<Override> fakeRepositoryOverrides({
   reelRepositoryProvider.overrideWith(
     (ref) =>
         reelRepository ??
-        ReelRepositoryFake(viewer: ref.watch(viewerPersonaProvider).username),
+        ReelRepositoryFake(
+          viewer: ref.watch(viewerPersonaProvider).username,
+          // A define the analyzer cannot see; off in every normal build.
+          // ignore: avoid_redundant_argument_values
+          states: const String.fromEnvironment('SAMPLE_REELS') == 'states',
+        ),
   ),
   adsRepositoryProvider.overrideWith(
     (ref) =>

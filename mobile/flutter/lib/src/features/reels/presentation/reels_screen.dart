@@ -1,0 +1,412 @@
+import 'dart:async' show unawaited;
+
+import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/feed_tabs.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/reel_player.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/clock.dart';
+import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
+import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
+import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/reels/domain/reel.dart';
+import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+
+/// The two Reels tabs in the header.
+enum ReelsTab { reels, following }
+
+/// The Reels of a tab, newest first.
+// ignore: specify_nonobvious_property_types
+final reelsListProvider = FutureProvider.autoDispose
+    .family<List<Reel>, ReelsTab>(
+      (ref, tab) => ref
+          .watch(reelRepositoryProvider)
+          .reels(following: tab == ReelsTab.following),
+    );
+
+/// The Reels tab: the Figma `Reels` frames. Full-screen vertical Reels that
+/// snap one at a time, autoplay with the track filling, a Sound Toggle (tap
+/// toggles sound, SI-2), the action rail, look tag, author, caption and
+/// audio line, and the comments sheet; Loading, Empty and Error. The tab is
+/// always drawn on its dark immersive ground, in Light too.
+class ReelsScreen extends ConsumerStatefulWidget {
+  const ReelsScreen({super.key});
+
+  @override
+  ConsumerState<ReelsScreen> createState() => _ReelsScreenState();
+}
+
+class _ReelsScreenState extends ConsumerState<ReelsScreen>
+    with SingleTickerProviderStateMixin {
+  final PageController _pages = PageController();
+  late final AnimationController _play = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 24),
+  );
+  ReelsTab _tab = ReelsTab.reels;
+  int _index = 0;
+  bool _muted = true;
+  bool _held = false;
+  final Map<String, Reel> _changed = <String, Reel>{};
+  final Set<String> _followed = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_play.repeat());
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    _play.dispose();
+    super.dispose();
+  }
+
+  void _select(ReelsTab tab) {
+    if (tab == _tab) return;
+    setState(() {
+      _tab = tab;
+      _index = 0;
+      _held = false;
+    });
+    unawaited(_play.repeat());
+  }
+
+  void _onPage(int index, List<Reel> reels) {
+    setState(() {
+      _index = index;
+      _held = false;
+    });
+    _play
+      ..duration = reels[index].duration
+      ..value = 0;
+    unawaited(_play.repeat());
+  }
+
+  void _hold({required bool on}) {
+    setState(() => _held = on);
+    if (on) {
+      _play.stop();
+    } else {
+      unawaited(_play.repeat(min: 0, max: 1));
+    }
+  }
+
+  Reel _of(Reel base) => _changed[base.id] ?? base;
+
+  Future<void> _apply(Future<Reel> Function(ReelRepository r) call) async {
+    final updated = await call(ref.read(reelRepositoryProvider));
+    if (mounted) setState(() => _changed[updated.id] = updated);
+  }
+
+  Future<void> _follow(Reel reel) async {
+    setState(() => _followed.add(reel.designer));
+    await ref
+        .read(postRepositoryProvider)
+        .setFollow(reel.designer, follow: true);
+  }
+
+  Future<void> _share(Reel reel) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final copied = context.l10n.feedShareCopied;
+    final link = 'https://apparule.cuesoft.io/reels/${reel.id}';
+    try {
+      await SharePlus.instance.share(ShareParams(text: link));
+    } on Object {
+      await Clipboard.setData(ClipboardData(text: link));
+      messenger.showSnackBar(SnackBar(content: Text(copied)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.dark();
+    final ground = dark.extension<AppColors>()!.bgImmersive;
+    final feed = ref.watch(reelsListProvider(_tab));
+    // The video, its scrims and the rail follow the app's theme (Figma
+    // Light and Dark rows differ in the scrim); the header and the states
+    // are always on the dark immersive ground.
+    Widget onDark(Widget child) => Theme(data: dark, child: child);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: ColoredBox(
+        color: ground,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            switch (feed) {
+              AsyncValue(:final value?) when value.isEmpty => onDark(
+                Builder(builder: (context) => _stateOf(context, empty: true)),
+              ),
+              AsyncValue(:final value?) => _pager(context, value),
+              AsyncError() => onDark(
+                Builder(builder: (context) => _stateOf(context, empty: false)),
+              ),
+              _ => onDark(const _ReelsLoading()),
+            },
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: SafeArea(
+                bottom: false,
+                child: onDark(Builder(builder: _header)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context) {
+    final l10n = context.l10n;
+    final ink = context.appColors.textOnMedia;
+    return AppHeader(
+      style: AppHeaderStyle.reels,
+      leading: AppIconButton(
+        icon: AppIcons.plus,
+        size: AppIconButtonSize.l,
+        style: AppIconButtonStyle.bare,
+        iconColor: ink,
+        semanticLabel: l10n.homeCreateLabel,
+        onPressed: () => unawaited(showCreateChooser(context)),
+      ),
+      center: AppFeedTabs<ReelsTab>(
+        tabs: <(ReelsTab, String)>[
+          (ReelsTab.reels, l10n.reelsTabReels),
+          (ReelsTab.following, l10n.reelsTabFollowing),
+        ],
+        selected: _tab,
+        onChanged: _select,
+      ),
+      trailing: AppIconButton(
+        icon: AppIcons.filter,
+        size: AppIconButtonSize.l,
+        style: AppIconButtonStyle.bare,
+        iconColor: ink,
+        semanticLabel: l10n.reelsFilterLabel,
+        onPressed: () {},
+      ),
+    );
+  }
+
+  Widget _stateOf(BuildContext context, {required bool empty}) {
+    final l10n = context.l10n;
+    final ios = AppPlatform.resolve(context).isIos;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: EdgeInsets.only(top: ios ? 256 : 287.5),
+        child: empty
+            ? StateMessage(
+                kind: StateMessageKind.empty,
+                icon: LucideIcons.video,
+                title: l10n.reelsEmptyTitle,
+                body: l10n.reelsEmptyBody,
+                actionLabel: l10n.reelsFindDesigners,
+                onAction: () => const ExploreRoute().go(context),
+              )
+            : StateMessage(
+                kind: StateMessageKind.error,
+                icon: LucideIcons.circleAlert,
+                title: l10n.reelsErrorTitle,
+                body: l10n.reelsErrorBody,
+                actionLabel: l10n.homeTryAgain,
+                onAction: () => ref.invalidate(reelsListProvider(_tab)),
+              ),
+      ),
+    );
+  }
+
+  void _syncDuration(List<Reel> reels) {
+    final d = reels[_index.clamp(0, reels.length - 1)].duration;
+    if (_play.duration == d) return;
+    _play.duration = d;
+    if (!_held) unawaited(_play.repeat());
+  }
+
+  Widget _pager(BuildContext context, List<Reel> reels) {
+    final l10n = context.l10n;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncDuration(reels);
+    });
+    final now = ref.read(clockProvider)();
+    return PageView.builder(
+      key: ValueKey<ReelsTab>(_tab),
+      controller: _pages,
+      scrollDirection: Axis.vertical,
+      onPageChanged: (i) => _onPage(i, reels),
+      itemCount: reels.length,
+      itemBuilder: (context, i) {
+        final reel = _of(reels[i]);
+        final current = i == _index;
+        return AnimatedBuilder(
+          animation: _play,
+          builder: (context, _) => ReelPlayer(
+            video: Image(
+              image: seedMediaImage(reel.posterAsset),
+              fit: BoxFit.cover,
+              excludeFromSemantics: true,
+            ),
+            authorName: reel.displayName,
+            authorImage: seedMediaImageOrNull(reel.avatarAsset),
+            caption: reel.caption,
+            audioLabel: l10n.reelsOriginalAudio(reel.displayName),
+            following:
+                _followed.contains(reel.designer) || _tab == ReelsTab.following,
+            lookLabel: reel.lookLabel,
+            likeCount: formatCount(reel.likes),
+            commentCount: formatCount(reel.comments),
+            repostCount: formatCount(reel.reposts),
+            shareCount: formatCount(reel.shares),
+            saveCount: formatCount(reel.saves),
+            liked: reel.liked,
+            reposted: reel.reposted,
+            saved: reel.saved,
+            muted: _muted,
+            paused: current && _held,
+            progress: current ? _play.value : 0,
+            moreLabel: l10n.homeCaptionMore,
+            followLabel: l10n.reelsFollow,
+            soundOffLabel: l10n.reelsSoundOff,
+            soundOnLabel: l10n.reelsSoundOn,
+            onTap: () => setState(() => _muted = !_muted),
+            onDoubleTap: () {
+              if (!reel.liked) {
+                unawaited(
+                  runAction(
+                    context,
+                    () => _apply((r) => r.toggleLike(reel.id)),
+                  ),
+                );
+              }
+            },
+            onHold: (on) => current ? _hold(on: on) : null,
+            onAuthor: () => unawaited(
+              PublicProfileRoute(username: reel.designer).push<void>(context),
+            ),
+            onFollow: () => unawaited(runAction(context, () => _follow(reel))),
+            onLook: () {
+              final post = reel.lookPostId;
+              if (post != null) unawaited(showLookSheet(context, postId: post));
+            },
+            onLike: () => unawaited(
+              runAction(context, () => _apply((r) => r.toggleLike(reel.id))),
+            ),
+            onComment: () => unawaited(
+              showReelCommentsSheet(context, reelId: reel.id, now: now),
+            ),
+            onRepost: () => unawaited(
+              runAction(context, () => _apply((r) => r.toggleRepost(reel.id))),
+            ),
+            onShare: () => unawaited(_share(reel)),
+            onSave: () => unawaited(
+              runAction(context, () => _apply((r) => r.toggleSave(reel.id))),
+            ),
+            onMenu: () => unawaited(
+              showReportSheet(
+                context,
+                ReportSubject(ReportSubjectKind.reel, reel.id),
+              ),
+            ),
+            onToggleSound: () => setState(() => _muted = !_muted),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Loading: placeholders where the author, caption and rail will be, the
+/// Figma `Reels · Loading` frames (iOS ends 29 dp higher than Android's
+/// body because the Figma Android frames place them 60 dp lower).
+class _ReelsLoading extends StatelessWidget {
+  const _ReelsLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    final ios = AppPlatform.resolve(context).isIos;
+    final height = ios ? 852.0 : 835.0;
+    final shift = ios ? 0.0 : 60.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        Widget at({
+          required double top,
+          required double h,
+          required Widget child,
+          double? left,
+          double? right,
+        }) => Positioned(
+          left: left,
+          right: right,
+          bottom: height - top - h,
+          child: child,
+        );
+
+        return Stack(
+          children: <Widget>[
+            at(
+              left: 16,
+              top: 625 + shift,
+              h: 44,
+              child: const Skeleton.block(width: 44, height: 44, round: true),
+            ),
+            at(
+              left: 68,
+              top: 633 + shift,
+              h: 12,
+              child: const Skeleton.block(width: 120, height: 12),
+            ),
+            at(
+              left: 68,
+              top: 651 + shift,
+              h: 12,
+              child: const Skeleton.block(width: 80, height: 12),
+            ),
+            at(
+              left: 16,
+              top: 689 + shift,
+              h: 12,
+              child: Skeleton.block(width: width - 110, height: 12),
+            ),
+            at(
+              left: 16,
+              top: 709 + shift,
+              h: 12,
+              child: const Skeleton.block(width: 200, height: 12),
+            ),
+            for (var i = 0; i < 5; i++)
+              at(
+                right: 16,
+                top: 445 + shift + i * 60,
+                h: 44,
+                child: const Skeleton.block(width: 44, height: 44, round: true),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}

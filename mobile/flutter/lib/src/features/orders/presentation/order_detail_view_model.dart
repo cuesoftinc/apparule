@@ -109,9 +109,8 @@ class OrderDetailViewModel extends _$OrderDetailViewModel {
 
   Future<void> withdraw() => _apply(() => _repository.cancel(orderId));
 
-  Future<void> openDispute(DisputeReason reason, {String? detail}) => _apply(
-    () => _repository.openDispute(orderId, reason, detail: detail),
-  );
+  Future<void> openDispute(DisputeReason reason, {String? detail}) =>
+      _apply(() => _repository.openDispute(orderId, reason, detail: detail));
 
   Future<void> decline(DeclineReason reason, {String? note}) =>
       _apply(() => _repository.decline(orderId, reason, note: note));

@@ -154,10 +154,7 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
                 spacing: AppSpaceTokens.s16,
                 children: <Widget>[
                   Semantics(
-                    label: l10n.guidePageLabel(
-                      _currentIndex + 1,
-                      steps.length,
-                    ),
+                    label: l10n.guidePageLabel(_currentIndex + 1, steps.length),
                     // The dots are presentational; the label carries the
                     // position.
                     excludeSemantics: true,

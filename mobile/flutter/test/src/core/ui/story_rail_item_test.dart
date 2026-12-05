@@ -11,13 +11,13 @@ void main() {
       await tester.pumpApp(
         Center(
           child: StoryRailItem(
-            username: 'eniola.stitches',
+            username: 'aisha.garba.atelier',
             onTap: () => taps++,
           ),
         ),
       );
 
-      expect(find.text('eniola.stitches'), findsOneWidget);
+      expect(find.text('aisha.garba.atelier'), findsOneWidget);
 
       await tester.tap(find.byType(StoryRailItem));
       await tester.pump();
@@ -30,7 +30,7 @@ void main() {
       await tester.pumpApp(
         const Center(
           child: StoryRailItem(
-            username: 'eniola.stitches',
+            username: 'aisha.garba.atelier',
             state: StoryRailItemState.loading,
           ),
         ),

@@ -30,7 +30,7 @@ void main() {
   Future<OrderRepositoryFake> bootToOrder(
     WidgetTester tester,
     String orderId, {
-    String viewer = 'kiki.adeyemi',
+    String viewer = 'temi.adeyemi',
     OrderRepositoryFake? repository,
   }) async {
     disableTestAnimations(tester);
@@ -89,13 +89,13 @@ void main() {
 
       // Web OrderDetailView parity: the counterparty links their
       // profile (live-QA sweep — the line rendered as static text).
-      await tester.tap(find.bySemanticsLabel('View amara.designs profile'));
+      await tester.tap(find.bySemanticsLabel('View maisonadaora profile'));
       await tester.pumpAndSettle();
 
       final profile = tester.widget<PublicProfileScreen>(
         find.byType(PublicProfileScreen),
       );
-      expect(profile.username, 'amara.designs');
+      expect(profile.username, 'maisonadaora');
     });
 
     testWidgets('the dispute sheet is born DISARMED: the destructive '
@@ -204,7 +204,7 @@ void main() {
     expect(find.byType(Sheet), findsOneWidget);
     expect(find.text('Confirm Delivery?'), findsOneWidget);
     expect(
-      find.textContaining('This releases the payout to tunde.o'),
+      find.textContaining('This releases the payout to iyabo.asooke'),
       findsOneWidget,
     );
     expect(
@@ -288,16 +288,16 @@ void main() {
     );
   });
 
-  group('designer view (viewer=tunde.o / amara.designs)', () {
+  group('designer view (viewer=iyabo.asooke / maisonadaora)', () {
     testWidgets('#APR-1031: the decline sheet is born DISARMED and the '
         'note rides the repository call (D04/D12)', (tester) async {
       final repository = await bootToOrder(
         tester,
         'req-apr-1031',
-        viewer: 'tunde.o',
+        viewer: 'iyabo.asooke',
       );
 
-      expect(find.text('Customer · kiki.adeyemi'), findsOneWidget);
+      expect(find.text('Customer · temi.adeyemi'), findsOneWidget);
       expect(find.text('Send Quote'), findsOneWidget);
 
       await tester.tap(find.text('Decline Request'));
@@ -344,7 +344,7 @@ void main() {
       final repository = await bootToOrder(
         tester,
         'req-apr-1033',
-        viewer: 'amara.designs',
+        viewer: 'maisonadaora',
       );
 
       // The designer finally has a path to edit a live quote.
@@ -380,7 +380,7 @@ void main() {
       final repository = await bootToOrder(
         tester,
         'req-apr-1042',
-        viewer: 'amara.designs',
+        viewer: 'maisonadaora',
       );
 
       await tester.tap(find.text('Mark Shipped'));

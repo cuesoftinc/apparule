@@ -1,0 +1,93 @@
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
+import 'package:apparule/src/features/reels/domain/reel.dart';
+import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../helpers/pump_app.dart';
+
+Future<void> _pump(WidgetTester tester, ReelRepository repository) async {
+  tester.view.physicalSize = const Size(393, 852);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpApp(
+    const ReelsScreen(),
+    overrides: [reelRepositoryProvider.overrideWithValue(repository)],
+  );
+  // The track repeats, so never settle.
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+void main() {
+  testWidgets('draws the first Reel, toggles sound and likes', (tester) async {
+    final reels = await ReelRepositoryFake().reels();
+    final first = reels.first;
+    await _pump(tester, ReelRepositoryFake());
+
+    expect(find.text(first.displayName), findsWidgets);
+    expect(find.text('Reels'), findsOneWidget);
+    expect(find.text('Following'), findsWidgets);
+    expect(find.bySemanticsLabel('Sound off'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Sound off'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.bySemanticsLabel('Sound on'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Like').first);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.bySemanticsLabel('Unlike'), findsWidgets);
+  });
+
+  testWidgets('a swipe up snaps to the next Reel', (tester) async {
+    final reels = await ReelRepositoryFake().reels();
+    await _pump(tester, ReelRepositoryFake());
+
+    await tester.fling(find.byType(PageView), const Offset(0, -600), 1500);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text(reels[1].displayName), findsWidgets);
+  });
+
+  testWidgets('comment opens the comments sheet', (tester) async {
+    await _pump(tester, ReelRepositoryFake());
+    await tester.tap(find.bySemanticsLabel('Comment').first);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Comments'), findsOneWidget);
+  });
+
+  testWidgets('Loading, Error and Empty', (tester) async {
+    await _pump(tester, ReelRepositoryFake(states: true));
+    expect(find.byType(Skeleton), findsNWidgets(10));
+
+    await tester.tap(find.text('Following').first);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Couldn’t load Reels'), findsOneWidget);
+
+    await tester.tap(find.text('Try Again'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Follow designers to see their Reels'), findsOneWidget);
+    expect(find.text('Find Designers'), findsOneWidget);
+  });
+
+  test('the Reel copy keeps its counts', () {
+    final reel = Reel(
+      id: 'r',
+      designer: 'd',
+      displayName: 'D',
+      avatarAsset: 'a',
+      caption: 'c',
+      posterAsset: 'p',
+      durationMs: 3000,
+      likes: 1,
+      comments: 0,
+      reposts: 0,
+      shares: 0,
+      createdAt: DateTime(2026),
+      saves: 2,
+    ).copyWith(saved: true, saves: 3);
+    expect(reel.saved, isTrue);
+    expect(reel.saves, 3);
+    expect(reel.likes, 1);
+  });
+}

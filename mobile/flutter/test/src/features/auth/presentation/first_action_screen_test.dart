@@ -34,7 +34,7 @@ void main() {
   ) async {
     await bootToFirstAction(tester);
 
-    expect(find.text('Welcome, Kiki 👋'), findsOneWidget);
+    expect(find.text('Welcome, Temitope 👋'), findsOneWidget);
     expect(
       find.text('Two ways to start — you can always do the other later.'),
       findsOneWidget,

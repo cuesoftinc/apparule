@@ -12,8 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../helpers/pump_component.dart';
 
 const _caption =
-    'Kola Studio bespoke tailoring, cut to your measure and ready in two '
-    'weeks, finished by hand with a hidden zip and a full lining.';
+    'Sartoria Marchetti bespoke tailoring, cut to your measure and ready in '
+    'two weeks, finished by hand with a hidden zip and a full lining.';
 
 Widget _post({
   FeedPostKind kind = FeedPostKind.organic,
@@ -24,7 +24,7 @@ Widget _post({
   child: SingleChildScrollView(
     child: FeedPost(
       kind: kind,
-      authorName: 'Atelier Zainab',
+      authorName: 'Atelier Ifeoma',
       authorSubtitle: 'Abuja · Made to Measure',
       media: const ColoredBox(color: Color(0xFF8E9AB5)),
       mediaCount: 3,
@@ -40,7 +40,7 @@ Widget _post({
       commentCount: '86',
       repostCount: '142',
       shareCount: '318',
-      repostedBy: 'Reposted by Kola Studio',
+      repostedBy: 'Reposted by Sartoria Marchetti',
       following: following,
       onFollow: () => taps?.add('follow'),
       onLike: () => taps?.add('like'),
@@ -78,8 +78,8 @@ void main() {
         ) async {
           final taps = <String>[];
           await pump(tester, _post(taps: taps, following: false));
-          expect(find.text('Atelier Zainab'), findsOneWidget);
-          expect(find.text('Reposted by Kola Studio'), findsOneWidget);
+          expect(find.text('Atelier Ifeoma'), findsOneWidget);
+          expect(find.text('Reposted by Sartoria Marchetti'), findsOneWidget);
           expect(find.text('£85'), findsOneWidget);
           expect(find.text('Fits You'), findsOneWidget);
           expect(find.text('View all 86 comments'), findsOneWidget);
@@ -87,7 +87,7 @@ void main() {
           expect(find.text('Sponsored'), findsNothing);
           expect(find.text('Shop the Look'), findsNothing);
           for (final label in <String>[
-            'Follow Atelier Zainab',
+            'Follow Atelier Ifeoma',
             'Like',
             'Comment',
             'Repost',
@@ -121,7 +121,7 @@ void main() {
           expect(find.text('Sponsored'), findsNWidgets(2));
           expect(find.text('Shop the Look'), findsOneWidget);
           expect(find.bySemanticsLabel('Repost'), findsNothing);
-          expect(find.bySemanticsLabel('Follow Atelier Zainab'), findsNothing);
+          expect(find.bySemanticsLabel('Follow Atelier Ifeoma'), findsNothing);
           await tester.tap(find.text('Shop the Look'));
           await tester.tap(find.byType(SponsoredChip));
           expect(taps, <String>['cta', 'why']);
@@ -146,7 +146,7 @@ void main() {
                 SizedBox(
                   width: 393,
                   child: CommentRow(
-                    name: 'Nneka Obi',
+                    name: 'Obiageli Nnamdi',
                     image: null,
                     text: 'The colour is unreal',
                     age: '2h',
@@ -178,7 +178,7 @@ void main() {
                 width: 393,
                 child: ProfileHeader(
                   kind: kind,
-                  name: 'Atelier Zainab',
+                  name: 'Atelier Ifeoma',
                   image: null,
                   bio: 'Aso oke and ankara, made to measure in Abuja.',
                   meta: 'Abuja · Made to Measure · Ready in 10 days',
@@ -251,7 +251,7 @@ void main() {
                 width: 393,
                 child: NotificationRow(
                   kind: kind,
-                  actor: 'Nneka Obi',
+                  actor: 'Obiageli Nnamdi',
                   message: 'liked your look.',
                   age: '2m',
                   image: null,

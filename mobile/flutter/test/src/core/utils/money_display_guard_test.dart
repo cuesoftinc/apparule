@@ -256,7 +256,9 @@ void main() {
     }
 
     final arb =
-        jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync())
+        jsonDecode(
+              File('lib/l10n/app_en.arb').readAsStringSync(),
+            )
             as Map<String, Object?>;
     var arbStrings = 0;
     _walkJson(arb, null, (value) {

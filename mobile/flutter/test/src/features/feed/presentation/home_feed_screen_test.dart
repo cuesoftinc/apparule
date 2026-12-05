@@ -46,9 +46,8 @@ void main() {
       ),
       postRepository: postRepository,
     );
-    // The full-bleed feed is the Reels tab now; Home is the list feed.
-    routerOf(tester).go(const ReelsRoute().location);
-    await tester.pumpAndSettle();
+    // No tab shows the full-bleed feed now; open it over the app.
+    await openFullBleedFeed(tester);
     if (following) {
       await tester.tap(find.bySemanticsLabel('Following').first);
       await tester.pumpAndSettle();
@@ -84,7 +83,7 @@ void main() {
 
     expect(find.byType(StoryRailItem), findsNWidgets(2));
     final plate = firstPlate(tester);
-    expect(plate.designer, 'Amara Designs');
+    expect(plate.designer, 'Maison Adaora');
     expect(plate.city, 'Lagos');
     expect(plate.price, '₦38,000');
     expect(plate.madeLabel, 'Made to Measure');
@@ -105,7 +104,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Runways').first);
     await tester.pumpAndSettle();
 
-    expect(firstPlate(tester).designer, 'Maison Bisi');
+    expect(firstPlate(tester).designer, 'Yaba Thread Club');
     expect(find.text('On request'), findsOneWidget);
   });
 
@@ -119,7 +118,7 @@ void main() {
     expect(find.text('19'), findsOneWidget);
 
     // The repository — not widget state — carries the change.
-    final post = await repository.post('post-print-couple');
+    final post = await repository.post('post-adaora-lace-aso-ebi');
     expect(post.liked, isTrue);
     expect(post.likeCount, 19);
   });
@@ -140,7 +139,7 @@ void main() {
     await tester.pump();
     expect(find.byType(HeartBurst), findsNothing);
 
-    final post = await repository.post('post-print-couple');
+    final post = await repository.post('post-adaora-lace-aso-ebi');
     expect(post.liked, isTrue);
   });
 
@@ -152,7 +151,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Save').first);
     await tester.pumpAndSettle();
 
-    final post = await repository.post('post-print-couple');
+    final post = await repository.post('post-adaora-lace-aso-ebi');
     expect(post.saved, isTrue);
     expect(find.text('Saved to your looks'), findsOneWidget);
 
@@ -265,13 +264,13 @@ void main() {
   ) async {
     await bootToFeed(tester);
 
-    await tester.tap(find.bySemanticsLabel('View amara.designs profile').first);
+    await tester.tap(find.bySemanticsLabel('View maisonadaora profile').first);
     await tester.pumpAndSettle();
 
     final profile = tester.widget<PublicProfileScreen>(
       find.byType(PublicProfileScreen),
     );
-    expect(profile.username, 'amara.designs');
+    expect(profile.username, 'maisonadaora');
   });
 
   testWidgets('the caption opens the post detail', (tester) async {
@@ -289,7 +288,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Comments').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('Comments · 2'), findsOneWidget);
+    expect(find.text('Comments'), findsOneWidget);
   });
 
   testWidgets('a story ring opens the designer C9 profile and consumes '

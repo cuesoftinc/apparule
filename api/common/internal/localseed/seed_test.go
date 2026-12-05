@@ -326,11 +326,11 @@ func TestRunIsIdempotent(t *testing.T) {
 	for _, sc := range seedChats {
 		lines += len(sc.Lines)
 	}
-	if c.Conversations != walkers*len(seedChats) || c.ChatMessages != walkers*lines || c.ChatPeople != len(chatCast) {
-		t.Fatalf("first run wrote %d conversations, %d chat messages and %d friends; want %d, %d and %d", c.Conversations, c.ChatMessages, c.ChatPeople,
-			walkers*len(seedChats), walkers*lines, len(chatCast))
+	if c.Conversations != walkers*len(seedChats) || c.ChatMessages != walkers*lines {
+		t.Fatalf("first run wrote %d conversations and %d chat messages; want %d and %d", c.Conversations, c.ChatMessages,
+			walkers*len(seedChats), walkers*lines)
 	}
-	c.Notifications, c.Messages, c.Conversations, c.ChatMessages, c.ChatPeople = 0, 0, 0, 0, 0
+	c.Notifications, c.Messages, c.Conversations, c.ChatMessages = 0, 0, 0, 0
 	if c != exp {
 		t.Fatalf("first run created %+v, want %+v", c, exp)
 	}
@@ -470,11 +470,12 @@ func TestRunIsIdempotent(t *testing.T) {
 			pictures++
 		}
 	}
-	if avatars != 40 || pictures != 107 {
-		t.Fatalf("stored %d avatars and %d post pictures, want 40 and 107", avatars, pictures)
+	// The 40 cast members and the walker, who wears one of their faces.
+	if avatars != 41 || pictures != 107 {
+		t.Fatalf("stored %d avatars and %d post pictures, want 41 and 107", avatars, pictures)
 	}
-	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url LIKE 'http://192.168.100.30:8333/test/%'`); n != 40 {
-		t.Fatalf("%d accounts carry a public avatar URL, want 40", n)
+	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url LIKE 'http://192.168.100.30:8333/test/%'`); n != 41 {
+		t.Fatalf("%d accounts carry a public avatar URL, want 41", n)
 	}
 	// An earlier seed spelled the amount in a quote note another way: a rerun rewrites that row, never adds a second.
 	quotes := count(t, db, `SELECT count(*) FROM notification WHERE kind = 'quote'`)
@@ -502,15 +503,15 @@ func TestRunIsIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if skipped.AvatarsSkipped != 40 || count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`) != 0 {
+	if skipped.AvatarsSkipped != 41 || count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`) != 0 {
 		t.Fatalf("unreachable avatars were stored: skipped %d", skipped.AvatarsSkipped)
 	}
 	o.Reachable = func(string) bool { return true }
 	if _, err := Run(ctx, db, store, o); err != nil {
 		t.Fatal(err)
 	}
-	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`); n != 40 {
-		t.Fatalf("%d avatars after the store began serving them, want 40", n)
+	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`); n != 41 {
+		t.Fatalf("%d avatars after the store began serving them, want 41", n)
 	}
 }
 
@@ -791,7 +792,7 @@ func checkInbox(t *testing.T, db *repository.DB, store storage.Store, phone stri
 	if chats != 4 || orders != len(walkerOrderStatuses) {
 		t.Fatalf("Primary holds %d conversations and %d order threads, want 4 and %d", chats, orders, len(walkerOrderStatuses))
 	}
-	for _, want := range []string{"directNneka Obi", "directTunde Bello", "groupAtelier Fans", "groupLagos Fashion Week Crew"} {
+	for _, want := range []string{"directObiageli Nnamdi", "directMarcus Bellamy", "groupAtelier Fans", "groupLagos Fashion Week Crew"} {
 		if !titles[want] {
 			t.Errorf("Primary has no %s: %v", want, titles)
 		}
@@ -837,11 +838,11 @@ func checkInbox(t *testing.T, db *repository.DB, store storage.Store, phone stri
 				t.Errorf("%s: a shared look that is not available", row.Title)
 			}
 		}
-		if row.Title == "Nneka Obi" && row.Unread != 2 {
-			t.Errorf("Nneka Obi has %d unread, want 2", row.Unread)
+		if row.Title == "Obiageli Nnamdi" && row.Unread != 2 {
+			t.Errorf("Obiageli Nnamdi has %d unread, want 2", row.Unread)
 		}
-		if row.Title == "Tunde Bello" && (msgs.Items[len(msgs.Items)-1].Kind != "shared_post" || row.Unread != 0) {
-			t.Errorf("Tunde Bello opens with a shared look and is read: %+v", row)
+		if row.Title == "Marcus Bellamy" && (msgs.Items[len(msgs.Items)-1].Kind != "shared_post" || row.Unread != 0) {
+			t.Errorf("Marcus Bellamy opens with a shared look and is read: %+v", row)
 		}
 	}
 	// Text is unique to a thread: no line repeats across one account's chats.
@@ -852,5 +853,94 @@ func checkInbox(t *testing.T, db *repository.DB, store storage.Store, phone stri
 			WHERE m.kind = 'text' GROUP BY m.body HAVING count(DISTINCT m.conversation_id) > 1) d`, phone).Scan(&dup)
 	}); err != nil || dup != 0 {
 		t.Errorf("a line repeats across chats: %d %v", dup, err)
+	}
+}
+
+func TestRunWritesEveryProfile(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	spec, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	addAccount(t, db, "walkiphone9@"+EmailDomain, "walkiphone9")
+	if _, err := Run(ctx, db, newStore(), options(writeImages(t, spec), false)); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range spec.Accounts {
+		var bio string
+		var avatar, city *string
+		err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT bio, avatar_url, profile_location->>'city' FROM account WHERE username = $1`, a.Username).Scan(&bio, &avatar, &city)
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", a.Username, err)
+		}
+		if bio != a.Bio || bio == "" || avatar == nil || city == nil || *city != a.Location.City {
+			t.Fatalf("%s: bio %q avatar %v city %v, want bio %q, an avatar and %s", a.Username, bio, avatar, city, a.Bio, a.Location.City)
+		}
+	}
+	face := ""
+	for _, a := range spec.Accounts {
+		if a.Username == walker.FaceOf {
+			face = a.Bio
+		}
+	}
+	for _, id := range []string{walker.Username, "walkiphone9"} {
+		var bio string
+		var avatar *string
+		if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT bio, avatar_url FROM account WHERE username = $1`, id).Scan(&bio, &avatar)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if bio != face || avatar == nil {
+			t.Fatalf("%s wears bio %q avatar %v, want the face of %s", id, bio, avatar, walker.FaceOf)
+		}
+	}
+	// A Reel is not a grid post: the header count equals the grid behind it.
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE post SET kind = 'reel', duration_ms = 5000 WHERE id =
+			(SELECT p.id FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
+			 WHERE a.username = 'maisonadaora' LIMIT 1)`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range spec.Accounts {
+		if a.Kind != "designer" {
+			continue
+		}
+		var header, grid int
+		if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+			d, err := repository.DesignerByUsername(ctx, tx, a.Username)
+			if err != nil {
+				return err
+			}
+			header = d.PostsCount
+			posts, err := repository.PostsByDesigner(ctx, tx, d.AccountID, d.ID, 0, 100, nil)
+			grid = len(posts)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if header != grid || grid == 0 {
+			t.Fatalf("%s: header counts %d posts, the grid holds %d", a.Username, header, grid)
+		}
+	}
+	cast := map[string]bool{}
+	for _, a := range spec.Accounts {
+		cast[a.Username] = true
+	}
+	for _, c := range seedChats {
+		people := append([]string{c.Owner}, c.Members...)
+		for _, l := range c.Lines {
+			people = append(people, l.From)
+		}
+		for _, u := range people {
+			if u != "" && u != walkerSender && !cast[u] {
+				t.Fatalf("chat %s names %s, who is not in the C47 cast", c.Key, u)
+			}
+		}
 	}
 }

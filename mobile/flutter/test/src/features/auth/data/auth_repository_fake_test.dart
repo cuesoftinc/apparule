@@ -31,7 +31,7 @@ void main() {
         final session = await repository.signInWithGoogle();
 
         expect(session, AuthRepositoryFake.seedSession);
-        expect(session.uid, 'test-uid-kiki');
+        expect(session.uid, 'test-uid-temi');
         expect(await repository.restoreSession(), session);
         await pumpEventQueue();
         expect(emissions, <AuthSession?>[session]);
@@ -116,10 +116,7 @@ void main() {
         ..sessionToken = AuthRepositoryFake.fakeSessionToken;
       final relaunched = AuthRepositoryFake(persistenceService: persistence);
 
-      expect(
-        await relaunched.restoreSession(),
-        AuthRepositoryFake.seedSession,
-      );
+      expect(await relaunched.restoreSession(), AuthRepositoryFake.seedSession);
     });
 
     test('restore is null over empty persistence — first-ever launch is '

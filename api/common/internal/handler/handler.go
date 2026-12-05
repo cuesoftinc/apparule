@@ -39,6 +39,8 @@ func (h *Handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {
 			err = json.Unmarshal(v, &in.Username)
 		case "display_name":
 			err = json.Unmarshal(v, &in.DisplayName)
+		case "bio":
+			err = json.Unmarshal(v, &in.Bio)
 		case "profile_location":
 			if string(v) == "null" {
 				in.ClearLocation = true

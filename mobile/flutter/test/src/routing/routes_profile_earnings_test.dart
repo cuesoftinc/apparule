@@ -28,16 +28,16 @@ void main() {
   test('typed routes carry their paths', () {
     expect(const EditProfileRoute().location, '/profile/edit');
     expect(
-      const PublicProfileRoute(username: 'amara.designs').location,
-      '/profile/amara.designs',
+      const PublicProfileRoute(username: 'maisonadaora').location,
+      '/profile/maisonadaora',
     );
     expect(
-      const FollowersRoute(username: 'amara.designs').location,
-      '/profile/amara.designs/followers',
+      const FollowersRoute(username: 'maisonadaora').location,
+      '/profile/maisonadaora/followers',
     );
     expect(
-      const FollowingRoute(username: 'kiki.adeyemi').location,
-      '/profile/kiki.adeyemi/following',
+      const FollowingRoute(username: 'temi.adeyemi').location,
+      '/profile/temi.adeyemi/following',
     );
     expect(const SettingsRoute().location, '/settings');
     expect(
@@ -65,12 +65,12 @@ void main() {
     expect(find.byType(EditProfileScreen), findsOneWidget);
     expect(find.byType(PublicProfileScreen), findsNothing);
 
-    router.go(const PublicProfileRoute(username: 'amara.designs').location);
+    router.go(const PublicProfileRoute(username: 'maisonadaora').location);
     await tester.pumpAndSettle();
     expect(find.byType(PublicProfileScreen), findsOneWidget);
 
     // A C12 deep link stacks the profile beneath the list.
-    router.go(const FollowersRoute(username: 'amara.designs').location);
+    router.go(const FollowersRoute(username: 'maisonadaora').location);
     await tester.pumpAndSettle();
     expect(find.byType(FollowListScreen), findsOneWidget);
 
@@ -118,9 +118,9 @@ void main() {
       find.text('Post outfits. Get commissioned. Get paid.'),
       findsOneWidget,
     );
-    expect(find.widgetWithText(TextField, 'kiki.adeyemi'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'temi.adeyemi'), findsOneWidget);
     expect(
-      find.text('Your page: apparule.cuesoft.io/kiki.adeyemi'),
+      find.text('Your page: apparule.cuesoft.io/temi.adeyemi'),
       findsOneWidget,
     );
 
@@ -140,7 +140,7 @@ void main() {
     // A resolvable number confirms the holder name (uppercased).
     await tester.enterText(find.byType(TextField), '0123454521');
     await tester.pumpAndSettle();
-    expect(find.text('KIKI ADEYEMI'), findsOneWidget);
+    expect(find.text('TEMITOPE ADEYEMI'), findsOneWidget);
     expect(find.text('Account name matches your profile'), findsOneWidget);
 
     await tester.tap(find.text('Save Payout Account'));
@@ -163,8 +163,8 @@ void main() {
     // run outside the FakeAsync test zone.
     await tester.runAsync(
       () => earnings.enableDesigner(
-        username: 'kiki.adeyemi',
-        displayName: 'Kiki Adeyemi',
+        username: 'temi.adeyemi',
+        displayName: 'Temitope Adeyemi',
       ),
     );
     await pumpBootedApp(

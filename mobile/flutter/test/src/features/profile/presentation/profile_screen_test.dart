@@ -47,8 +47,8 @@ void main() {
       'off the graph', (tester) async {
     await pump(tester);
 
-    expect(find.text('kiki.adeyemi'), findsOneWidget);
-    expect(find.text('Kiki Adeyemi'), findsOneWidget);
+    expect(find.text('temi.adeyemi'), findsOneWidget);
+    expect(find.text('Temitope Adeyemi'), findsOneWidget);
     expect(
       find.text('Lagos · aso-ebi sets & bridal · vault is private'),
       findsOneWidget,
@@ -89,7 +89,7 @@ void main() {
       '(viewer-private)', (tester) async {
     await pump(tester);
 
-    // kiki's liked set seeds 3 posts.
+    // temi's liked set seeds 3 posts.
     expect(find.byType(Image), findsNWidgets(3));
 
     await tester.tap(find.byIcon(LucideIcons.bookmark));
@@ -122,12 +122,12 @@ void main() {
           ],
         );
 
-        expect(find.text('Kiki Adeyemi'), findsOneWidget);
+        expect(find.text('Temitope Adeyemi'), findsOneWidget);
         expect(find.text('Edit Profile'), findsOneWidget);
         final colors = variant.mode == ThemeMode.dark
             ? AppColors.dark
             : AppColors.light;
-        final name = tester.widget<Text>(find.text('Kiki Adeyemi'));
+        final name = tester.widget<Text>(find.text('Temitope Adeyemi'));
         expect(name.style?.color, colors.textPrimary);
         expect(tester.takeException(), isNull);
       });

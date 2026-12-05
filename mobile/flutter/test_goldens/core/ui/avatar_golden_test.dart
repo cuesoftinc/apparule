@@ -19,7 +19,7 @@ void main() {
             GoldenTestScenario(
               name: '${size.name} ring ${ring.name}',
               child: Avatar(
-                name: 'Eniola Stitches',
+                name: 'Aisha Garba Atelier',
                 size: size,
                 ring: ring,
               ),
@@ -38,7 +38,7 @@ void main() {
           GoldenTestScenario(
             name: '${size.name} designer-verified',
             child: Avatar(
-              name: 'Eniola Stitches',
+              name: 'Aisha Garba Atelier',
               size: size,
               badge: AvatarBadge.designerVerified,
             ),

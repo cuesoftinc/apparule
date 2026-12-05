@@ -17,15 +17,18 @@ import 'package:material_ui/material_ui.dart';
 Future<void> showPostOptionsSheet(
   BuildContext context, {
   required String postId,
+  VoidCallback? onRequest,
 }) async {
   final l10n = context.l10n;
   final action = await Sheet.show<_PostOption>(
     context,
     title: l10n.postOptionsTitle,
-    child: const _OptionsMenu(),
+    child: _OptionsMenu(canRequest: onRequest != null),
   );
   if (!context.mounted) return;
   switch (action) {
+    case _PostOption.request:
+      onRequest?.call();
     case _PostOption.copyLink:
       await _copyPermalink(context, postId);
     case _PostOption.report:
@@ -49,10 +52,12 @@ Future<void> _copyPermalink(BuildContext context, String postId) async {
   messenger.showSnackBar(SnackBar(content: Text(copied)));
 }
 
-enum _PostOption { copyLink, report }
+enum _PostOption { request, copyLink, report }
 
 class _OptionsMenu extends StatelessWidget {
-  const _OptionsMenu();
+  const _OptionsMenu({required this.canRequest});
+
+  final bool canRequest;
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +65,12 @@ class _OptionsMenu extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
+        if (canRequest)
+          _MenuRow(
+            label: l10n.postRequestCta,
+            icon: LucideIcons.ruler,
+            onTap: () => Navigator.of(context).pop(_PostOption.request),
+          ),
         _MenuRow(
           label: l10n.postOptionsCopyLink,
           icon: LucideIcons.copy,

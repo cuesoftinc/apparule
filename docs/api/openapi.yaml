@@ -1240,6 +1240,7 @@ components:
         id: { type: string }
         username: { type: string }
         email: { type: string }
+        bio: { type: string, description: "at most 300 characters; set by PATCH /me" }
         sign_in_method: { enum: [google, apple, email], description: "how the account signs in" }
         age_band: { enum: ["13_17", "18_plus", null], description: "set by PUT /me/age-band; null until answered, and null is held to the 13_17 rules (D72)" }
         designer: { type: object, properties: { enabled: { type: boolean }, kyc_complete: { type: boolean } } }
