@@ -498,6 +498,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Late settle answers are logged as dispatched and confirmed by a later pass.
 - Commerce and segmentation connect to Kafka as soon as the network is up.
+- Commerce and segmentation Kafka connects take a bounded share of NAT ports.
+- Settle passes always keep time to confirm and report unhandled rows.
+- Uploads logs a failed ID token fetch as a failed settle.
+- Published outbox rows from before the upgrade count as settled.
 - Release deploys also retry while the region is out of CPU quota.
 - Retention sweep reports attempted, deleted, absent, failed and oldest outstanding deletions.
 - Partial retention sweeps fail with HTTP 500 instead of reporting success.

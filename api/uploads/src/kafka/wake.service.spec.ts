@@ -122,6 +122,32 @@ describe("WakeService", () => {
       }
     });
 
+    it("warns, not dispatched, when the ID token fetch times out before the settle is sent", async () => {
+      const calls: string[] = [];
+      const fetchSpy = jest
+        .spyOn(globalThis, "fetch")
+        .mockImplementation((input) => {
+          calls.push(String(input));
+          return Promise.reject(new DOMException("timed out", "TimeoutError"));
+        });
+      const warn = jest.spyOn(Logger.prototype, "warn").mockImplementation();
+      const log = jest.spyOn(Logger.prototype, "log").mockImplementation();
+      try {
+        await new WakeService({
+          wakeCommonUrl: "https://common.example/",
+          onCloudRun: true,
+        } as Config).common("test");
+        expect(calls).toHaveLength(1);
+        expect(calls[0]).toContain("metadata");
+        expect(log).not.toHaveBeenCalled();
+        expect(warn).toHaveBeenCalledWith(
+          expect.objectContaining({ message: "settle failed" }),
+        );
+      } finally {
+        [fetchSpy, warn, log].forEach((m) => m.mockRestore());
+      }
+    });
+
     it("still warns when the request could not be sent", async () => {
       const spies = fails(new TypeError("fetch failed"));
       try {

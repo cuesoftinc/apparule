@@ -1,11 +1,12 @@
-"""Startup connects that wait for the network instead of exiting."""
+"""Startup connects that wait for the network instead of exiting, and a bound on the NAT ports they take."""
 
 import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable, Sequence
 
-from aiokafka.errors import KafkaError
+import aiokafka.client
+from aiokafka.errors import KafkaConnectionError, KafkaError
 
 log = logging.getLogger(__name__)
 
@@ -14,9 +15,11 @@ log = logging.getLogger(__name__)
 # The startup probe allows 240 s; one attempt can run 40 s past the deadline.
 RETRY_SECONDS = 2.0
 BUDGET_SECONDS = 150.0
-# A probe connect is abandoned after PROBE_TIMEOUT_SECONDS and a fresh SYN follows PROBE_INTERVAL_SECONDS later.
+# Every fresh connect takes one of the instance's Cloud NAT ports (64 by default), which an unanswered one holds
+# for about 30 s. A probe is abandoned after PROBE_TIMEOUT_SECONDS; after the n-th failed attempt on a host the
+# next waits PROBE_BACKOFF_SECONDS[n-1] (the last value from then on).
 PROBE_TIMEOUT_SECONDS = 1.0
-PROBE_INTERVAL_SECONDS = 0.5
+PROBE_BACKOFF_SECONDS = (0.5, 1.0, 2.0, 4.0)
 
 
 async def _dial(host: str, port: int) -> None:
@@ -24,34 +27,131 @@ async def _dial(host: str, port: int) -> None:
     writer.close()
 
 
-async def wait_for_brokers(
-    hosts: Sequence[str],
-    deadline: float,
-    dial: Callable[[str, int], Awaitable[None]] = _dial,
-    timeout: float = PROBE_TIMEOUT_SECONDS,
-    interval: float = PROBE_INTERVAL_SECONDS,
-) -> bool:
-    """Probes every `host:port` with short TCP connects until one answers or `deadline` (monotonic) passes.
-
-    A fresh connect each round: a dropped SYN is never waited out. Answers whether a broker was reached;
-    False lets the client's own connect run (and fail with its own error)."""
-    targets = []
+def _targets(hosts: Sequence[str]) -> list[tuple[str, int]]:
+    out = []
     for entry in hosts:
         host, _, port = entry.rpartition(":")
-        targets.append((host, int(port)) if host and port.isdigit() else (entry, 9092))
-    started = time.monotonic()
-    rounds = 0
-    while True:
-        rounds += 1
-        results = await asyncio.gather(*(asyncio.wait_for(dial(h, p), timeout) for h, p in targets), return_exceptions=True)
-        if any(r is None for r in results):
-            waited = time.monotonic() - started
-            log.log(logging.INFO if rounds == 1 else logging.WARNING, "kafka network ready", extra={"rounds": rounds, "waited_s": round(waited, 1)})
-            return True
-        if time.monotonic() + interval >= deadline:
-            log.warning("kafka network still unreachable", extra={"rounds": rounds, "waited_s": round(time.monotonic() - started, 1)})
-            return False
-        await asyncio.sleep(interval)
+        out.append((host, int(port)) if host and port.isdigit() else (entry, 9092))
+    return out
+
+
+class _Host:
+    def __init__(self) -> None:
+        self.lock = asyncio.Lock()
+        self.reached = False
+        self.failures = 0
+        self.next_at = 0.0
+
+
+class BrokerGate:
+    """One probe or connect at a time per host:port, a backoff after every failed attempt (kept across calls), and
+    a TCP probe before the first real connect to a host. Ports held per host: 8 in the first 30 s of unanswered
+    attempts (at 0, 1.5, 3.5, 6.5, 11.5, 16.5, 21.5, 26.5 s), 6 in each 30 s after, 10 if connects fail fast."""
+
+    def __init__(
+        self,
+        dial: Callable[[str, int], Awaitable[None]] = _dial,
+        timeout: float = PROBE_TIMEOUT_SECONDS,
+        backoff: Sequence[float] = PROBE_BACKOFF_SECONDS,
+    ) -> None:
+        self._dial = dial
+        self._timeout = timeout
+        self._backoff = tuple(backoff)
+        self._hosts: dict[tuple[str, int], _Host] = {}
+        self.attempts = 0
+
+    def _host(self, host: str, port: int) -> _Host:
+        return self._hosts.setdefault((host, port), _Host())
+
+    def _fail(self, h: _Host) -> None:
+        h.failures += 1
+        h.next_at = time.monotonic() + self._backoff[min(h.failures, len(self._backoff)) - 1]
+
+    async def _reach(self, h: _Host, host: str, port: int, deadline: float) -> bool:
+        """With h.lock held: waits out the backoff and probes until the host answers or `deadline` passes."""
+        while True:
+            wait = max(h.next_at - time.monotonic(), 0.0)
+            if time.monotonic() + wait >= deadline:
+                return False
+            if wait:
+                await asyncio.sleep(wait)
+            if h.reached:
+                return True
+            answered = False
+            self.attempts += 1
+            try:
+                await asyncio.wait_for(self._dial(host, port), min(self._timeout, deadline - time.monotonic()))
+                answered = True
+            except (TimeoutError, OSError):
+                pass
+            finally:
+                if answered:
+                    h.reached = True
+                else:
+                    self._fail(h)
+
+    async def reach(self, host: str, port: int, deadline: float) -> bool:
+        h = self._host(host, port)
+        async with h.lock:
+            return await self._reach(h, host, port, deadline)
+
+    async def wait_for_brokers(self, hosts: Sequence[str], deadline: float) -> bool:
+        """Answers whether one broker was reached before `deadline` (monotonic); False lets the client's own
+        connect run (and fail with its own error)."""
+        started, attempts = time.monotonic(), self.attempts
+        tasks = [asyncio.create_task(self.reach(h, p, deadline)) for h, p in _targets(hosts)]
+        reached = False
+        try:
+            for done in asyncio.as_completed(tasks):
+                if await done:
+                    reached = True
+                    break
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+        extra = {"probes": self.attempts - attempts, "waited_s": round(time.monotonic() - started, 1)}
+        if reached:
+            log.log(logging.INFO if extra["probes"] <= len(tasks) else logging.WARNING, "kafka network ready", extra=extra)
+        else:
+            log.warning("kafka network still unreachable", extra=extra)
+        return reached
+
+    def create_conn(self, real: Callable[..., Awaitable]) -> Callable[..., Awaitable]:
+        """`real` behind the gate; aiokafka connects through create_conn to the bootstrap hosts and every advertised broker."""
+
+        async def gated(host, port, **kwargs):
+            h = self._host(host, port)
+            async with h.lock:
+                until = time.monotonic() + kwargs.get("request_timeout_ms", 40000) / 1000
+                if not await self._reach(h, host, port, until):
+                    raise KafkaConnectionError(f"{host}:{port} did not answer")
+                self.attempts += 1
+                connected = False
+                try:
+                    conn = await real(host, port, **kwargs)
+                    connected = True
+                    return conn
+                except TimeoutError:
+                    h.reached = False  # a lost SYN: the network is not ready, probe again
+                    raise
+                finally:
+                    if connected:
+                        h.failures, h.next_at = 0, 0.0
+                    else:
+                        self._fail(h)
+
+        return gated
+
+    def install(self) -> Callable[[], None]:
+        """Routes every connect of every aiokafka client in this process through the gate; returns the undo."""
+        original = aiokafka.client.create_conn
+        aiokafka.client.create_conn = self.create_conn(original)
+
+        def restore() -> None:
+            aiokafka.client.create_conn = original
+
+        return restore
 
 
 async def connect_with_retry(

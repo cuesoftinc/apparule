@@ -84,7 +84,6 @@ func run() error {
 	settleOnRequest := cfg.OnCloudRun
 	publisher := &outbox.Publisher{DB: a.DB, Producer: producer, Interval: time.Second}
 	dispatcher := &wake.Dispatcher{Waker: waker, Ledger: outbox.Ledger{DB: a.DB}, BaseFor: wakeFor}
-	recheck := wireDispatcher(settleOnRequest, publisher, dispatcher)
 
 	s := a.Services
 	consumers := map[string]map[string]kafka.Handler{
@@ -133,7 +132,7 @@ func run() error {
 		}
 		return nil
 	}
-	settle := newSettler(
+	settle := wireSettle(settleOnRequest, publisher, dispatcher,
 		func(ctx context.Context, budget time.Duration) bool {
 			caughtUp := make([]bool, len(running))
 			var dg errgroup.Group
@@ -149,8 +148,7 @@ func run() error {
 			}
 			_ = dg.Wait()
 			return !slices.Contains(caughtUp, false)
-		},
-		publisher.Flush, recheck, settleBudget)
+		}, publisher.Flush)
 	jobs := &handler.Jobs{Run: a.Jobs(false, func(ctx context.Context) {
 		if !settle.run(ctx) {
 			slog.WarnContext(ctx, "settle did not catch up; the next pass continues", "step", "settle")

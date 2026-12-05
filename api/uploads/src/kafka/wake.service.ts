@@ -32,11 +32,13 @@ export class WakeService {
     // No URL: compose and Helm run common all the time.
     if (!this.base) return;
     const target = new URL(this.base).host;
+    let requestStarted = false;
     try {
       const headers: Record<string, string> = {};
       if (this.onCloudRun) {
         headers.Authorization = `Bearer ${await this.idToken()}`;
       }
+      requestStarted = true;
       const res = await fetch(`${this.base}/internal/settle`, {
         method: "POST",
         headers,
@@ -54,8 +56,9 @@ export class WakeService {
         caught_up: answer.caught_up ?? false,
       });
     } catch (error) {
-      // The connect timeout (10 s) is shorter than ours, so a TimeoutError means the request was sent.
-      if ((error as Error).name === "TimeoutError") {
+      // The connect timeout (10 s) is shorter than ours, so a TimeoutError on the settle call means the request was
+      // sent; a TimeoutError from the ID token fetch means nothing was sent.
+      if (requestStarted && (error as Error).name === "TimeoutError") {
         this.logger.log({
           message: "settle dispatched; common finishes it",
           step: "settle",

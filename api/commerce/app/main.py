@@ -25,7 +25,7 @@ from health import router as health_router
 from kafka import topics
 from kafka.consumer import Consumer
 from kafka.producer import Producer
-from kafka.startup import BUDGET_SECONDS, connect_with_retry, wait_for_brokers
+from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
 from notify import Notifier
 from notify.brevo import Brevo
 from notify.fcm import FCM
@@ -113,23 +113,28 @@ async def lifespan(app: FastAPI):
         return {"caught_up": caught_up, "summaries": await notifier.flush_due()}
 
     app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
-    deadline = time.monotonic() + BUDGET_SECONDS
+    gate = BrokerGate()
+    restore_connects = gate.install()
 
     async def brokers_ready(until: float) -> bool:
-        return await wait_for_brokers(settings.kafka_broker_list, until)
+        return await gate.wait_for_brokers(settings.kafka_broker_list, until)
 
-    await connect_with_retry("producer", producer.start, deadline, ready=brokers_ready)
-    await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
-    app.state.consumers = [consumer]
     try:
-        yield
+        deadline = time.monotonic() + BUDGET_SECONDS
+        await connect_with_retry("producer", producer.start, deadline, ready=brokers_ready)
+        await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
+        app.state.consumers = [consumer]
+        try:
+            yield
+        finally:
+            await consumer.stop()
+            await producer.stop()
+            await notifier.aclose()
+            for client in (paystack, fcm, brevo):
+                if client is not None:
+                    await client.aclose()
     finally:
-        await consumer.stop()
-        await producer.stop()
-        await notifier.aclose()
-        for client in (paystack, fcm, brevo):
-            if client is not None:
-                await client.aclose()
+        restore_connects()
 
 
 app = FastAPI(title="apparule-api-commerce", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

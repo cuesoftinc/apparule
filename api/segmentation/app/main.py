@@ -20,7 +20,7 @@ from health import router as health_router
 from kafka import topics
 from kafka.consumer import Consumer
 from kafka.producer import Producer
-from kafka.startup import BUDGET_SECONDS, connect_with_retry, wait_for_brokers
+from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
 from pipeline import CapturePipeline
 from pose.detector import PoseAnalyzer
 from storage import from_settings
@@ -74,19 +74,25 @@ async def lifespan(app: FastAPI):
 
     app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
 
-    async def brokers_ready(until: float) -> bool:
-        return await wait_for_brokers(settings.kafka_broker_list, until)
+    gate = BrokerGate()
+    restore_connects = gate.install()
 
-    deadline = time.monotonic() + BUDGET_SECONDS
-    await connect_with_retry("producer", producer.start, deadline, ready=brokers_ready)
-    await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
-    app.state.consumers = [consumer]
+    async def brokers_ready(until: float) -> bool:
+        return await gate.wait_for_brokers(settings.kafka_broker_list, until)
+
     try:
-        yield
+        deadline = time.monotonic() + BUDGET_SECONDS
+        await connect_with_retry("producer", producer.start, deadline, ready=brokers_ready)
+        await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
+        app.state.consumers = [consumer]
+        try:
+            yield
+        finally:
+            await consumer.stop()
+            await producer.stop()
+            analyzer.close()
     finally:
-        await consumer.stop()
-        await producer.stop()
-        analyzer.close()
+        restore_connects()
 
 
 app = FastAPI(title="apparule-api-segmentation", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

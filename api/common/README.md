@@ -60,9 +60,13 @@ internal/wake          settle calls to scaled-to-zero services
   variable unset 503, unknown job 404. The `captures` job ends with a settle.
 - **Settle** (S-14): `POST /internal/settle` drains common's consumers,
   publishes the outbox, settles segmentation and commerce, and drains again
-  for the results, for up to four rounds in 40 s, then settles again the
-  services whose published rows no answer has confirmed (`outbox.settled_at`).
-  It answers
+  for the results, for up to four rounds in the first 30 s of a 40 s budget,
+  then settles again the services whose published rows no answer has confirmed
+  (`outbox.settled_at`) in the last 10 s, which the rounds cannot use. A
+  service that got no answer in 25 s is dispatched, not failed (Cloud Run
+  finishes the request, as staging's request logs show); the next pass confirms
+  it, which on staging (`captures` at `*/15`) is up to 15 minutes later. It
+  answers
   `{"caught_up","ms"}`. The caller's Google ID token must carry the audience
   `SCHEDULER_AUDIENCE` and the verified email `SCHEDULER_INVOKER_EMAIL` or one
   of `SETTLE_INVOKERS`. On Cloud Run (`K_SERVICE` set) nothing publishes

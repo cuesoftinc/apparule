@@ -1,7 +1,9 @@
 package wake
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -230,5 +232,63 @@ func TestRecheckWithNothingUnconfirmedCallsNobody(t *testing.T) {
 	dispatcher(&memLedger{}, commerce, segmentation, time.Second).Recheck(context.Background())
 	if commerce.count()+segmentation.count() != 0 {
 		t.Fatal("a recheck with nothing unconfirmed woke a service")
+	}
+}
+
+func TestTheDispatchDefaultsArePinned(t *testing.T) {
+	for name, c := range map[string]struct{ got, want time.Duration }{
+		"RecheckAfter":   {RecheckAfter, 45 * time.Second},
+		"UnhandledAfter": {UnhandledAfter, 10 * time.Minute},
+		"recordTimeout":  {recordTimeout, 5 * time.Second},
+		"SettleTimeout":  {SettleTimeout, 25 * time.Second},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s = %s; want %s", name, c.got, c.want)
+		}
+	}
+}
+
+// ctxLedger records the state of the context each Settled call receives.
+type ctxLedger struct {
+	memLedger
+	ctxErr error
+	called int
+}
+
+func (l *ctxLedger) Settled(ctx context.Context, ids []int64) error {
+	l.called++
+	l.ctxErr = ctx.Err()
+	return l.memLedger.Settled(ctx, ids)
+}
+
+// afterAnswer returns the target's answer and then cancels the caller's context, as a pass whose budget ends
+// the moment the answer arrives.
+type afterAnswer struct{ cancel context.CancelFunc }
+
+func (a afterAnswer) RoundTrip(r *http.Request) (*http.Response, error) {
+	res, err := http.DefaultTransport.RoundTrip(r)
+	if err != nil {
+		return nil, err
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	res.Body = io.NopCloser(bytes.NewReader(body))
+	a.cancel()
+	return res, nil
+}
+
+func TestTheSettleIsRecordedEvenIfThePassEndedAfterTheAnswer(t *testing.T) {
+	commerce, segmentation := serve(t, 0, "true"), serve(t, 0, "true")
+	l := &ctxLedger{memLedger: memLedger{rows: []Row{{1, evCommerce, 0}}}}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	d := dispatcher(l, commerce, segmentation, time.Second)
+	d.Waker.client = &http.Client{Transport: afterAnswer{cancel}}
+	d.Wake(ctx, []string{evCommerce})
+	if ctx.Err() == nil {
+		t.Fatal("the pass's context was never cancelled: the test proves nothing")
+	}
+	if l.called != 1 || l.ctxErr != nil || !slices.Equal(l.done(), []int64{1}) {
+		t.Fatalf("recorded %d times with ctx error %v, settled %v; want the record written with a live context", l.called, l.ctxErr, l.done())
 	}
 }
