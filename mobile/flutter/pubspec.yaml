@@ -118,10 +118,11 @@ flutter_launcher_icons:
   # masks full-bleed itself.
   image_path_android: "assets/brand/icon_android_legacy.png"
   image_path_ios: "assets/brand/icon_ios.png"
-  # Adaptive icon (26+): Violet background + white-mark foreground drawn
-  # inside the 66 of 108 dp safe circle; monochrome feeds Android 13+
-  # themed icons. The inset is 0 because the safe zone is already in the
-  # artwork (the default 16% would shrink the mark again).
+  # iOS 18 dark appearance: the opaque Violet Dark tile of the Figma App Icon.
+  image_path_ios_dark_transparent: "assets/brand/icon_ios_dark.png"
+  # Adaptive icon (26+): Violet background + white-mark foreground, ring 38.8
+  # of 108 dp as in the Figma App Icon; monochrome feeds Android 13+ themed
+  # icons. The inset is 0 because the size is already in the artwork.
   adaptive_icon_background: "assets/brand/icon_adaptive_bg.png"
   adaptive_icon_foreground: "assets/brand/icon_adaptive_fg.png"
   adaptive_icon_foreground_inset: 0

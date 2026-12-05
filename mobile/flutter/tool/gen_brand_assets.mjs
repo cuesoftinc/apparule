@@ -8,10 +8,12 @@
  * flutter_native_splash consume (assets/brand/ — tool inputs, never
  * bundled at runtime):
  *
- *   icon_ios.png               1024 opaque full-bleed Violet tile, white mark
- *   icon_android_legacy.png    1024 Violet tile, corner radius 20%, white mark
+ *   icon_ios.png               1024 opaque full-bleed Violet tile, white mark,
+ *                              ring 54.5% of the tile (Figma App Icon iOS Light)
+ *   icon_ios_dark.png          1024 opaque Violet Dark tile, dark mark (iOS Dark)
+ *   icon_android_legacy.png    1024 Violet tile, corner radius 20%, same mark
  *   icon_adaptive_bg.png       1024 solid Violet (adaptive background)
- *   icon_adaptive_fg.png       1024 white mark inside the 66 of 108 dp safe circle
+ *   icon_adaptive_fg.png       1024 white mark, ring 38.8 of 108 dp (Figma Android)
  *   icon_adaptive_mono.png     same geometry (Android 13+ themed icons)
  *   splash_tile.png            512 px = 128 dp, mark 112 dp wide, Violet, transparent
  *   splash_tile_dark.png       512 mark, Violet Dark
@@ -57,8 +59,13 @@ const INK = "#1E2433"; // text (Light), the themed-icon layer colour
 const RING_OUTER = 248;
 const MAX_INK = 251;
 
-const IOS_RING = 0.78; // ring diameter as a share of the tile
+// Figma file A, Brand App Icon page: the ring measures 558 of 1024 px on the
+// iOS tiles and 388 of 1080 px (108 dp canvas) on the Android adaptive frames.
+const IOS_RING = 558 / 1024; // ring diameter as a share of the tile
+const ADAPTIVE_RING_DP = 38.8; // ring diameter on the 108 dp adaptive canvas
 const SAFE_DP = 66; // Android adaptive safe circle diameter
+const ACCENT_DARK = "#A296F4"; // accent (Dark)
+const ON_ACCENT_DARK = "#141824"; // on-accent (Dark)
 const ADAPTIVE_DP = 108; // Android adaptive canvas
 const SPLASH_MARK_DP = 112; // the splash mark's width in the Figma Splash frames
 
@@ -114,6 +121,14 @@ async function main() {
   const tile = (radius) =>
     `<rect width="1024" height="1024" rx="${radius}" fill="${ACCENT}"/>${centred(1024, iosScale, light, ON_ACCENT)}`;
   await shoot("icon_ios", 1024, doc(1024, tile(0)));
+  await shoot(
+    "icon_ios_dark",
+    1024,
+    doc(
+      1024,
+      `<rect width="1024" height="1024" fill="${ACCENT_DARK}"/>${centred(1024, iosScale, light, ON_ACCENT_DARK)}`,
+    ),
+  );
   // Pre-26 launchers render the PNG as-is: a rounded tile.
   await shoot(
     "icon_android_legacy",
@@ -121,11 +136,11 @@ async function main() {
     doc(1024, tile(Math.round(1024 * 0.2))),
   );
 
-  // Adaptive (26+): solid background, mark inside the 66 of 108 dp circle
-  // with 2 px of margin at the 1024 source scale.
+  // Adaptive (26+): solid background, the ring 38.8 dp wide centred on the
+  // 108 dp canvas (well inside the 66 dp safe circle).
   const k = 1024 / ADAPTIVE_DP; // px per dp
   const safeR = (SAFE_DP / 2) * k;
-  const adaptiveScale = (safeR - 2) / MAX_INK;
+  const adaptiveScale = (ADAPTIVE_RING_DP * k) / (RING_OUTER * 2);
   await shoot(
     "icon_adaptive_bg",
     1024,
@@ -200,6 +215,34 @@ async function main() {
   for (let i = 3; i < ios.data.length; i += 4)
     minAlpha = Math.min(minAlpha, ios.data[i]);
   check(minAlpha === 255, "icon_ios is fully opaque");
+  const iosDark = await raw("icon_ios_dark");
+  check(
+    iosDark.data[0] === 0xa2 && iosDark.data[1] === 0x96 && iosDark.data[2] === 0xf4,
+    "icon_ios_dark is Violet Dark",
+  );
+  let minAlphaDark = 255;
+  for (let i = 3; i < iosDark.data.length; i += 4)
+    minAlphaDark = Math.min(minAlphaDark, iosDark.data[i]);
+  check(minAlphaDark === 255, "icon_ios_dark is fully opaque");
+  for (const [name, img] of [["icon_ios", ios], ["icon_ios_dark", iosDark]]) {
+    let max = 0;
+    const bgPx = [img.data[0], img.data[1], img.data[2]];
+    for (let y = 0; y < 1024; y++) {
+      for (let x = 0; x < 1024; x++) {
+        const i = (y * 1024 + x) * 4;
+        const d =
+          Math.abs(img.data[i] - bgPx[0]) +
+          Math.abs(img.data[i + 1] - bgPx[1]) +
+          Math.abs(img.data[i + 2] - bgPx[2]);
+        if (d > 120) max = Math.max(max, Math.hypot(x + 0.5 - 512, y + 0.5 - 512));
+      }
+    }
+    const share = (2 * max * (RING_OUTER / MAX_INK)) / 1024;
+    check(
+      Math.abs(share - IOS_RING) < 0.004,
+      `${name} ring ${(share * 100).toFixed(1)}% of the tile, the ${(IOS_RING * 100).toFixed(1)}% of Figma`,
+    );
+  }
 
   const legacy = await raw("icon_android_legacy");
   check(legacy.data[3] === 0, "icon_android_legacy has transparent corners");
@@ -211,9 +254,10 @@ async function main() {
       max <= safeR,
       `${name} ink radius ${max.toFixed(1)} within safe ${safeR.toFixed(1)}`,
     );
+    const ringDp = ((2 * max * (RING_OUTER / MAX_INK)) / k);
     check(
-      max >= safeR - 6,
-      `${name} ink radius ${max.toFixed(1)} fills the safe circle`,
+      Math.abs(ringDp - ADAPTIVE_RING_DP) < 0.4,
+      `${name} ring ${ringDp.toFixed(1)} dp, the ${ADAPTIVE_RING_DP} dp of Figma`,
     );
   }
   for (const name of ["splash_android12", "splash_android12_dark"]) {
