@@ -14,6 +14,10 @@
 | Post photos (`POST /media/tickets`) | `post` | fashion and safety |
 | Post videos (not live: the gateway has no video route yet and answers `415`) | `video` | fashion and safety, on frames sampled by time and at every cut |
 | Show or product media | `show`, `product` | fashion and safety |
+| Story photo or video (`kind: story`, **[Specified 2026-12-04]**) | `story` | fashion and safety (video on sampled frames), a video of at most 15 s |
+| Reel (`kind: reel`, **[Specified]**) | `video` | fashion and safety, 3 to 90 s |
+| Ad creative (`kind: ad_creative`, **[Specified]**) | `ad` | fashion and safety, then the text policy of [ads.md](ads.md) §4 |
+| A live frame (sampled every 10 s by `api/media`, not an upload, **[Specified]**) | `live_frame` | safety only; an unsafe frame cuts the stream (the gate unreachable for 60 s cuts it too) |
 | Avatar | `avatar` | safety only |
 | Thread attachment | `attachment` | safety only |
 | The two measurement photos of a capture | none | skipped, never sent to the gate |
@@ -136,6 +140,10 @@ says is believed:
 | More than `VIDEO_MAX_CUTS` (120) different cuts: the clip is refused, never partly checked, so decoys cannot push the real thing out | `422 video_too_large` (`details.reason` `cuts`) |
 | More than `MAX_REQUEST_FRAMES` (480) frames scored across one request's files; frames are scored at no more than `VIDEO_FRAME_EDGE` (512) pixels on the long side, over the 384 the model reads | `422 video_too_large` (`details.reason` `frames`) |
 | A body over `MAX_REQUEST_BYTES` (refused before it is read), or the videos of one request decoding past `REQUEST_DEADLINE_SECONDS` together | `413 file_too_large`; `422 video_too_large` (`details.reason` `deadline`) |
+
+Per-kind length limits are checked at the gateway before the gate (**[Specified 2026-12-04]**, D67, D68): a story video over 15 seconds is
+`422 video_too_long`, a Reel over 90 seconds is `422 video_too_long`, a Reel under 3 seconds is `422 video_too_short` (all with
+`details.max_seconds` or `min_seconds`); the gate's own `VIDEO_MAX_SECONDS` (120) stays the outer limit for every other video.
 
 Not live yet: the gateway has no video route and answers `415`, and nothing in it calls
 the re-encoder below. The gate's video side is built and tested ahead of that route.

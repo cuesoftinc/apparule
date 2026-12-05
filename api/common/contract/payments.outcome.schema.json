@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://apparule.cuesoft.io/contract/payments.outcome.schema.json",
   "title": "apparule.payments.outcome",
-  "description": "commerce -> common, on cuelabs.results. A money decision for common to store as made (S-6): a charge that settles an order, a payout or refund executed or failed, a payout recipient verified, or a reconciliation mismatch for a human (§6.4). `charge_duplicate` is a validated acknowledgement that a successful transaction already settled; common marks its provider event processed without storing another outcome. `ledger` lines are the movement to append. Key: request id (designer id for recipient kinds, \"reconcile\" for mismatches).",
+  "description": "commerce -> common, on cuelabs.results. A money decision for common to store as made (S-6): a charge that settles an order, a payout or refund executed or failed, a payout recipient verified, or a reconciliation mismatch for a human (§6.4); or an ad charge settled or refused and an ad refund issued or failed (`ad_*` kinds, D76: they name a `campaign_id` and carry `ad_amount` in the campaign's own currency, C37). `charge_duplicate` is a validated acknowledgement that a successful transaction already settled; common marks its provider event processed without storing another outcome. `ledger` lines are the movement to append. Key: request id (campaign id for ad kinds, designer id for recipient kinds, \"reconcile\" for mismatches).",
   "type": "object",
   "required": ["outcome_id", "kind"],
   "additionalProperties": false,
@@ -14,10 +14,13 @@
         "payout_released", "payout_failed",
         "refund_issued", "refund_failed",
         "recipient_verified", "recipient_failed",
-        "mismatch"
+        "mismatch",
+        "ad_charge_settled", "ad_charge_rejected", "ad_refund_issued", "ad_refund_failed"
       ]
     },
     "request_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "campaign_id": { "$ref": "defs.schema.json#/$defs/id", "description": "On the ad_* kinds." },
+    "ad_amount": { "$ref": "defs.schema.json#/$defs/money_any", "description": "On the ad_* kinds: the charge or the refund, in the campaign's currency." },
     "designer_id": { "$ref": "defs.schema.json#/$defs/id" },
     "attempt_id": { "$ref": "defs.schema.json#/$defs/id" },
     "provider_event_id": { "$ref": "defs.schema.json#/$defs/id" },
@@ -41,6 +44,8 @@
     "reason": { "type": "string", "description": "A machine code: amount_mismatch, currency_mismatch, unknown_reference, order_not_payable, stale_checkout_reference, invalid_transaction_id, reference_mismatch, provider_reference_mismatch, name_mismatch, account_invalid, provider_error, processing_failed, missing_in_provider, missing_in_ledger." }
   },
   "allOf": [
+    { "if": { "properties": { "kind": { "enum": ["ad_charge_settled", "ad_charge_rejected", "ad_refund_issued", "ad_refund_failed"] } } }, "then": { "required": ["campaign_id", "ad_amount"], "not": { "required": ["request_id"] } } },
+    { "if": { "properties": { "kind": { "enum": ["ad_charge_settled", "ad_refund_issued"] } } }, "then": { "required": ["ledger"] } },
     { "if": { "properties": { "kind": { "const": "charge_duplicate" } } }, "then": { "required": ["request_id", "provider_event_id", "reference", "provider_ref", "amount"] } },
     { "if": { "properties": { "kind": { "enum": ["recipient_verified", "recipient_failed"] } } }, "then": { "required": ["designer_id", "attempt_id"] } },
     { "if": { "properties": { "kind": { "enum": ["charge_settled", "payout_released", "refund_issued"] } } }, "then": { "required": ["request_id", "amount", "ledger"] } },

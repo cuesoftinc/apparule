@@ -351,8 +351,8 @@ gateway answers `503` with `Retry-After` while the bus is away.
   and the legacy `provider ^6.0.5` package is superseded outright, not
   bridged; **go_router + go_router_builder** typed routes accepted **in
   maintenance mode** (first-party; revisit only on a successor package),
-  `StatefulShellRoute` driving the Home·Explore·➕·Orders·Profile tab
-  shell (pages.md Part C) with one top-level auth `redirect` off the
+  `StatefulShellRoute` driving the tab shell (pages.md Part C: built
+  Home·Explore·➕·Orders·Profile, target Home·Reels·Messages·Discover·You, C43) with one top-level auth `redirect` off the
   session provider. ☑
 - **M-3 Legacy auth retirement, X-1 execution via the quarantine
   pattern (RATIFIED 2026-07-21, revised same day)**:

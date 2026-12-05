@@ -237,7 +237,12 @@ with the answer known. C0 precedes the router — it has no route of its
 own.
 
 Tab shell per pages.md Part C: **Home · Explore · ➕ · Orders · Profile**
-(design.md §3). The centre `➕` tab opens the **two-option create
+(design.md §3) as built. **Target [Specified 2026-12-04, not built, C43]:**
+**Home · Reels · Messages · Discover · You**; `/explore` becomes the
+Discover tab, `/orders` stops being a tab and opens from a Messages order
+thread and from You, and the ➕ chooser becomes a plus at the top left of
+Home and Reels opening Story (everyone), Look and Reel (designers), with
+"Take measurements" opening from the vault. The centre `➕` tab opens the **two-option create
 chooser** (M-11, both platforms): "Take measurements" pushes the
 `/capture` flow (§10); "Post an outfit" is designer-gated — designers
 open the post composer (`/create/post`, C15), non-designers route

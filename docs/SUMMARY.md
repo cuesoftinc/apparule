@@ -18,6 +18,7 @@
 - [Architecture](architecture.md)
 - [Data Model](data-model.md)
 - [API Surface](api.md)
+- [Social Set Contract](social-contract.md)
 - [Order Lifecycle](order-lifecycle.md)
 - [Capture QC & Confidence](capture-qc.md)
 - [OpenAPI Draft](api/openapi.yaml)
@@ -33,3 +34,5 @@
 - [Commission Request](flows/request.md)
 - [Designer Side](flows/designer.md)
 - [The Upload Gate](flows/upload-gate.md)
+- [Ads](flows/ads.md)
+- [Trust and Safety for the Social Set](flows/trust-safety.md)

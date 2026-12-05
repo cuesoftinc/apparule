@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apparule.cuesoft.io/contract/ads.refund_requested.schema.json",
+  "title": "apparule.ads.refund_requested",
+  "description": "common (outbox) -> commerce, on cuelabs.requests. Refund the unspent remainder of a campaign to the original method within 1 business day, provider fees absorbed (D76). common sends it when a campaign ends, is cancelled after payment, or its promoted post is deleted. commerce works the remainder out from its own ledger (budget paid, minus ad_revenue recognised), so a late spend batch cannot be refunded twice; the answer is a payments.outcome of kind ad_refund_issued or ad_refund_failed. Key: campaign id.",
+  "type": "object",
+  "required": ["campaign_id", "reason"],
+  "additionalProperties": false,
+  "properties": {
+    "campaign_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "reason": { "enum": ["ended", "cancelled", "post_deleted", "rejected_after_payment", "staff"] }
+  }
+}

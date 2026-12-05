@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Apparule API
-  version: 0.3.0
+  version: 0.4.0
   description: >-
     Contract for /api/v1 as built (docs/api.md is the narrative source; this
     file is the Scalar-rendered reference). /api/v1/uploads is served by
@@ -9,6 +9,9 @@ info:
     else is api/common. Auth: a session JWT issued by api/common after Google or
     Apple sign-in or an emailed one-time code (X-1 hardened), sent as a bearer token or the session cookie. Errors use
     the ecosystem envelope (engineering.md §1); codes are snake_case and stable.
+    The social set (stories, Reels, messages, live, events, ads, safety) is
+    specified here ahead of the code (docs/social-contract.md); every such
+    operation carries x-domain, the build domain that owns it.
 servers:
   - url: https://api.apparule.cuesoft.io
     description: sandbox (the only environment, X-6)
@@ -19,6 +22,12 @@ tags:
   - { name: vault, description: "Measurement vault and asynchronous capture (flows/vault.md, system-design.md §6.1)" }
   - { name: uploads, description: The ticketed upload gateway (api/uploads) }
   - { name: social, description: "Posts, feed, engagement (pages.md B1-B6)" }
+  - { name: stories, description: "24-hour stories, tray, viewers, replies (D67) [Specified, not built]" }
+  - { name: reels, description: "Short video: Reels, views, replays (D68) [Specified, not built]" }
+  - { name: messages, description: "Direct and group messages, requests, realtime ticket (D70, D71) [Specified, not built]" }
+  - { name: live, description: "Live runway streams (D73) [Specified, not built]" }
+  - { name: events, description: "Events, RSVPs, fashion weeks (D74) [Specified, not built]" }
+  - { name: ads, description: "Promoted posts and story ads, rate card, billing (D75-D80) [Specified, not built]" }
   - { name: requests, description: Commission lifecycle (order-lifecycle.md) }
   - { name: designer, description: "Designer profile, earnings (flows/designer.md)" }
   - { name: safety, description: Trust & safety (data-model §6.2) }
@@ -198,7 +207,13 @@ paths:
     post: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Generate PDF/CSV export, requestBody: { content: { application/json: { schema: { type: object, properties: { format: { enum: [pdf, csv] } } } } } }, responses: { "201": { description: Signed URL (TTL) } } }
 
   /api/v1/feed:
-    get: { tags: [social], summary: "Ranked home feed (rank frozen per cursor, 24h lifetime — api.md §5)", parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }], responses: { "200": { description: Posts page } } }
+    get:
+      tags: ["social"]
+      summary: "Ranked home feed (rank frozen per cursor, 24h). Following also carries posts and Reels reposted by followed accounts (reposted_by, C43; For You never does) and a sponsored card for every 5 organic cards, never in the first 3 (D77); a story ad is a tray group"
+      x-domain: "safety-feed-glue"
+      parameters: [{"name": "tab", "in": "query", "schema": {"enum": ["following", "for_you"], "default": "for_you"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Posts page: items are posts, Reel cards (kind reel) or sponsored cards (sponsored set)"}
   /api/v1/explore:
     get:
       tags: [social]
@@ -210,9 +225,28 @@ paths:
         - { $ref: "#/components/parameters/Cursor" }
       responses: { "200": { description: Posts page } }
   /api/v1/posts:
-    post: { tags: [social], summary: "Create outfit post (designer, KYC-gated; <=10 images <=10MB each, JPEG/PNG/WebP; alt text)", responses: { "201": { description: Post }, "403": { description: kyc_incomplete } } }
+    post:
+      tags: ["social", "reels"]
+      summary: "Create a post or a Reel. kind image (default): 1 to 10 images; kind reel: exactly one video of 3 to 90 s, created playback_state processing"
+      description: "A designer profile is needed, KYC is not. Reel: designers only (403 forbidden designer_required); counts against the 20 posts a day; 422 video_too_short | video_too_long (details.max_seconds 90). A Reel is hidden from every feed until its transcode is ready and the gate passed."
+      x-domain: "stories-reels"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["media"], "properties": {"kind": {"enum": ["image", "reel"], "default": "image"}, "caption": {"type": "string", "maxLength": 500}, "style_tags": {"type": "array", "items": {"type": "string"}}, "price": {"$ref": "#/components/schemas/Money"}, "turnaround_days": {"type": "integer", "minimum": 1, "maximum": 365}, "media": {"type": "array", "minItems": 1, "maxItems": 10, "items": {"$ref": "#/components/schemas/PostCreateMedia"}}}}}}}
+      responses:
+        "201": {"description": "Post (image)"}
+        "202": {"description": "Reel accepted, playback processing", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Reel"}}}}
+        "403": {"description": "forbidden designer_required | kyc_incomplete", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed | video_too_short | video_too_long", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/posts/{id}:
-    get: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Post detail (public permalink /p/{id})", security: [], responses: { "200": { description: Post } } }
+    get:
+      tags: ["social", "reels"]
+      summary: "Post detail (public permalink /p/{id}); a Reel adds kind, duration_ms, view_count, repost_count, reposted and playback; a post that is not ready is 404 to everyone but its author"
+      x-domain: "stories-reels"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      security: []
+      responses:
+        "200": {"description": "Post or Reel", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Reel"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
     delete: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Delete own post, responses: { "204": { description: Deleted } } }
   /api/v1/posts/{id}/like:
     post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Like (idempotent toggle), responses: { "204": { description: OK } } }
@@ -293,7 +327,15 @@ paths:
   /api/v1/requests/{id}/attachments/tickets:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Reserve a thread attachment upload (parties only), responses: { "201": { description: Media batch with an upload ticket }, "429": { description: "rate_limited | uploads_paused (five refusals in an hour pause uploads for an hour; Retry-After)" } } }
   /api/v1/media/tickets:
-    post: { tags: [social], summary: Reserve a composer upload (designers), requestBody: { content: { application/json: { schema: { type: object, required: [count], properties: { count: { type: integer, minimum: 1, maximum: 10 } } } } } }, responses: { "201": { description: Media batch with an upload ticket }, "429": { description: "rate_limited | uploads_paused (five refusals in an hour pause uploads for an hour; Retry-After)" } } }
+    post:
+      tags: ["social", "stories", "reels"]
+      summary: "Reserve an upload: a composer batch (designers), a story (1 item), a Reel (1 video) or an ad creative; the gate runs on upload exactly as for posts"
+      x-domain: "stories-reels"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["count"], "properties": {"kind": {"enum": ["post", "story", "reel", "ad_creative"], "default": "post"}, "count": {"type": "integer", "minimum": 1, "maximum": 10}}}}}}
+      responses:
+        "201": {"description": "Media batch with an upload ticket"}
+        "403": {"description": "forbidden designer_required (reel, ad_creative)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited | uploads_paused (five refusals in an hour pause uploads for an hour; Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/media/batches/{id}:
     get: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Poll a media batch: awaiting_upload | in_review | ready | refused, with item ids and preview URLs; a refused batch carries moderation (BatchModeration)", responses: { "200": { description: Media batch } } }
   /api/v1/media/appeals:
@@ -321,17 +363,47 @@ paths:
     get: { tags: [designer], summary: Balance + payout history, responses: { "200": { description: Earnings } } }
 
   /api/v1/reports:
-    post: { tags: [safety], summary: Report content/account, requestBody: { content: { application/json: { schema: { type: object, required: [subject_kind, subject_id, reason], properties: { subject_kind: { enum: [post, comment, account] }, subject_id: { type: string }, reason: { enum: [spam, inappropriate, counterfeit, harassment, other] }, detail: { type: string } } } } } }, responses: { "201": { description: Filed } } }
+    post:
+      tags: ["safety"]
+      summary: "Report anything the reporter can see; never tells the reported account who reported"
+      x-domain: "safety-feed-glue"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReportCreate"}}}}
+      responses:
+        "201": {"description": "Filed"}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/blocks/{account}:
-    post: { tags: [safety], parameters: [{ name: account, in: path, required: true, schema: { type: string } }], summary: Block (silent; semantics data-model §6.2), responses: { "204": { description: OK } } }
-    delete: { tags: [safety], parameters: [{ name: account, in: path, required: true, schema: { type: string } }], summary: Unblock, responses: { "204": { description: OK } } }
+    post: { tags: [safety], x-domain: safety-feed-glue, parameters: [{ name: account, in: path, required: true, schema: { type: string } }], summary: "Block (silent; data-model §6.2). A blocked account sees none of the blocker's stories, Reels, live, events or ads and cannot message, comment, join live or react; every messaging refusal is 409 messaging_unavailable so a block is never revealed (D81)", responses: { "204": { description: OK } } }
+    delete: { tags: [safety], x-domain: safety-feed-glue, parameters: [{ name: account, in: path, required: true, schema: { type: string } }], summary: Unblock, responses: { "204": { description: OK } } }
   /api/v1/moderation/queue:
-    get: { tags: [safety], summary: Open reports (moderator only), responses: { "200": { description: Queue }, "403": { description: forbidden } } }
+    get:
+      tags: ["safety"]
+      summary: "Open reports (staff only), sorted by the review targets of D86 (minor_safety 1 h; scam, impersonation, unsafe 4 h; the rest 24 h) then by report count; includes system reports and the subjects story, reel, live, event, message, conversation, ad"
+      x-domain: "safety-feed-glue"
+      parameters: [{"name": "subject_kind", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Queue", "content": {"application/json": {"schema": {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/ModerationQueueItem"}}, "next_cursor": {"type": ["string", "null"]}}}}}}
+        "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/moderation/reports/{id}/action:
-    post: { tags: [safety], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Act on a report, requestBody: { content: { application/json: { schema: { type: object, required: [action], properties: { action: { enum: [hide_post, suspend_account, approve_upload, dismiss], description: "approve_upload applies only to an appeal (subject_kind upload): it releases the held photos into the batch; dismiss refuses them" } } } } } }, responses: { "200": { description: Actioned } } }
+    post:
+      tags: ["safety"]
+      summary: "Act on a report (staff); approve_upload applies only to an appeal (subject_kind upload): it releases the held photos into the batch; dismiss refuses them"
+      x-domain: "safety-feed-glue"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StaffAction"}}}}
+      responses:
+        "200": {"description": "Actioned"}
+        "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
 
   /api/v1/notifications:
-    get: { tags: [notifications], summary: Activity list (90d retention), parameters: [{ $ref: "#/components/parameters/Cursor" }], responses: { "200": { description: Page } } }
+    get:
+      tags: ["notifications"]
+      summary: "Activity list (90d retention); the social set adds the kinds message, message_request, story_reply, event_reminder, live_started, ad_review, ad_budget_used and ad_ended (D82)"
+      x-domain: "safety-feed-glue"
+      parameters: [{"$ref": "#/components/parameters/Cursor"}]
+      responses:
+        "200": {"description": "Page"}
   /api/v1/notifications/read:
     post: { tags: [notifications], summary: Mark read (clears badges), responses: { "204": { description: OK } } }
 
@@ -345,6 +417,776 @@ paths:
       summary: Paystack webhook — signature-auth only (never bearer); unverified => 401 + ops alert
       security: []
       responses: { "200": { description: Processed (idempotent by provider reference) }, "401": { description: Invalid signature } }
+
+  # ── The social set (docs/social-contract.md): x-domain names the build domain ──
+  /api/v1/stories:
+    post:
+      tags: ["stories"]
+      summary: "Post a story: one photo or one video of at most 15 s; 30 items in any rolling 24 h; lives 24 h (D67)"
+      x-domain: "stories-reels"
+      parameters: [{"$ref": "#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StoryCreate"}}}}
+      responses:
+        "201": {"description": "Story with expires_at", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Story"}}}}
+        "403": {"description": "forbidden: details.reason age_band (everyone on a 13_17 or unknown-age account) | designer_required (everyone on a non-designer)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed | video_too_long (details.max_seconds 15)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/stories/tray:
+    get:
+      tags: ["stories"]
+      summary: "The ring row: followed accounts with an unexpired story, unseen first then newest, own entry first; a story ad is a group of one"
+      x-domain: "stories-reels"
+      parameters: [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Tray page", "content": {"application/json": {"schema": {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/StoryTrayItem"}}, "next_cursor": {"type": ["string", "null"]}}}}}}
+  /api/v1/profiles/{username}/stories:
+    get:
+      tags: ["stories"]
+      summary: "One account's unexpired stories in order; 404 when none or not allowed (blocked, followers only and not following, minor rules)"
+      x-domain: "stories-reels"
+      parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Stories", "content": {"application/json": {"schema": {"type": "object", "required": ["items"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Story"}}}}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/stories/views:
+    post:
+      tags: ["stories"]
+      summary: "Mark stories seen (at most 50); idempotent; counted for the author once per viewer"
+      x-domain: "stories-reels"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StoryViewsCreate"}}}}
+      responses:
+        "204": {"description": "Recorded"}
+  /api/v1/stories/{id}/viewers:
+    get:
+      tags: ["stories"]
+      summary: "Author only: who viewed, newest first, with the quick reaction and whether they replied; 404 for anyone else and for an expired story"
+      x-domain: "stories-reels"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Viewer page", "content": {"application/json": {"schema": {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/StoryViewer"}}, "next_cursor": {"type": ["string", "null"]}}}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/stories/{id}:
+    delete:
+      tags: ["stories"]
+      summary: "Author removes the story at once and the purge starts"
+      x-domain: "stories-reels"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "204": {"description": "Deleted"}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/stories/{id}/reply:
+    post:
+      tags: ["stories", "messages"]
+      summary: "A reply or a quick reaction: a story_reply message in the direct conversation with the author (never a public comment); the Requests and messaging_unavailable rules of messages apply"
+      x-domain: "stories-reels"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StoryReplyCreate"}}}}
+      responses:
+        "201": {"description": "The message", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Message"}}}}
+        "409": {"description": "messaging_unavailable | request_pending", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "410": {"description": "story_expired", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/reels:
+    get:
+      tags: ["reels"]
+      summary: "For You: ranked Reels from the account's follows and affinity plus a recency floor; frozen 24 h snapshot like /feed; sponsored cards are never placed here"
+      x-domain: "stories-reels"
+      parameters: [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Reels page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReelPage"}}}}
+  /api/v1/reels/following:
+    get:
+      tags: ["reels"]
+      summary: "Reels from followed designers, newest first, plus Reels reposted by followed accounts with reposted_by (C43)"
+      x-domain: "stories-reels"
+      parameters: [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Reels page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReelPage"}}}}
+  /api/v1/profiles/{username}/reels:
+    get:
+      tags: ["reels"]
+      summary: "A designer's Reels grid; same visibility rule as the profile"
+      x-domain: "stories-reels"
+      parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Reels page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReelPage"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/posts/{id}/views:
+    post:
+      tags: ["reels"]
+      summary: "Report Reel views in a batch (the path id is the first post; the body lists up to 20); counts a qualifying view once per account per 24 h; 204 always"
+      x-domain: "stories-reels"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReelViewsCreate"}}}}
+      responses:
+        "204": {"description": "Absorbed"}
+  /api/v1/inbox:
+    get:
+      tags: ["messages"]
+      summary: "Conversations and order threads together, newest first; requests lists the Requests folder; an order row carries the order card and opens the order"
+      x-domain: "messaging"
+      parameters: [{"name": "folder", "in": "query", "schema": {"enum": ["primary", "requests"], "default": "primary"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Inbox page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/InboxPage"}}}}
+  /api/v1/inbox/unread:
+    get:
+      tags: ["messages"]
+      summary: "Counts for the badge and the Requests dot"
+      x-domain: "messaging"
+      responses:
+        "200": {"description": "Counts", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UnreadCounts"}}}}
+  /api/v1/inbox/recipients:
+    get:
+      tags: ["messages"]
+      summary: "People the caller may message, for New Message and New Group; blocked accounts and a minor's restricted pairs are never listed"
+      x-domain: "messaging"
+      parameters: [{"name": "q", "in": "query", "schema": {"type": "string"}, "description": "name or username; empty lists people you follow"}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Recipients", "content": {"application/json": {"schema": {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Recipient"}}, "next_cursor": {"type": ["string", "null"]}}}}}}
+  /api/v1/conversations:
+    post:
+      tags: ["messages"]
+      summary: "Start a direct (idempotent by pair) or a group (2 to 32 members) conversation, optionally with a first message"
+      x-domain: "messaging"
+      parameters: [{"$ref": "#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConversationCreate"}}}}
+      responses:
+        "200": {"description": "The existing direct conversation", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Conversation"}}}}
+        "201": {"description": "Created", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Conversation"}}}}
+        "409": {"description": "messaging_unavailable (every refusal: blocked either way, a minor's rule, a restriction) | conversation_full", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/conversations/{id}:
+    get:
+      tags: ["messages"]
+      summary: "Members, mute state, and the request when the caller is its recipient"
+      x-domain: "messaging"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Conversation", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Conversation"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    patch:
+      tags: ["messages"]
+      summary: "Rename a group (owner) or mute or unmute (any member)"
+      x-domain: "messaging"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConversationPatch"}}}}
+      responses:
+        "200": {"description": "Conversation", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Conversation"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/conversations/{id}/messages:
+    get:
+      tags: ["messages"]
+      summary: "before pages older (newest first); after catches up (oldest first); in the Requests folder links and images are withheld until accepted"
+      x-domain: "messaging"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "before", "in": "query", "schema": {"type": "string"}}, {"name": "after", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Messages", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MessagePage"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    post:
+      tags: ["messages"]
+      summary: "Send. Idempotency-Key is the client's message id: the same key and payload returns the same message"
+      x-domain: "messaging"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MessageCreate"}}}}
+      responses:
+        "201": {"description": "The message", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Message"}}}}
+        "409": {"description": "messaging_unavailable | request_pending", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "413": {"description": "file_too_large", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed | refused_unsafe (an image the gate refused; nothing stored)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/conversations/{id}/messages/{message_id}:
+    delete:
+      tags: ["messages"]
+      summary: "Sender deletes for everyone (a tombstone)"
+      x-domain: "messaging"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "message_id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "204": {"description": "Deleted"}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/conversations/{id}/read:
+    post:
+      tags: ["messages"]
+      summary: "Move the read marker (monotonic); no read receipt is shown to the other side"
+      x-domain: "messaging"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["message_id"], "properties": {"message_id": {"type": "string", "format": "uuid"}}}}}}
+      responses:
+        "204": {"description": "Recorded"}
+  /api/v1/conversations/{id}/accept:
+    post:
+      tags: ["messages"]
+      summary: "Recipient accepts a request: it moves to Primary"
+      x-domain: "messaging"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Conversation", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Conversation"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/conversations/{id}/decline:
+    post:
+      tags: ["messages"]
+      summary: "Recipient declines: hides it and mutes that sender for 30 days"
+      x-domain: "messaging"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "204": {"description": "Declined"}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/conversations/{id}/members:
+    post:
+      tags: ["messages"]
+      summary: "Group owner adds members"
+      x-domain: "messaging"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["members"], "properties": {"members": {"type": "array", "items": {"type": "string", "format": "uuid"}, "minItems": 1}}}}}}
+      responses:
+        "200": {"description": "Conversation", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Conversation"}}}}
+        "409": {"description": "messaging_unavailable | conversation_full", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/conversations/{id}/members/{account}:
+    delete:
+      tags: ["messages"]
+      summary: "Owner removes a member, or any member removes themself (leave)"
+      x-domain: "messaging"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "account", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "204": {"description": "Removed"}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/conversations/{id}/attachments/tickets:
+    post:
+      tags: ["messages"]
+      summary: "Reserve one image upload for a message through the attachment gate kind (safety only)"
+      x-domain: "messaging"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"count": {"type": "integer", "const": 1}}}}}}
+      responses:
+        "201": {"description": "Media batch with an upload ticket"}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/realtime/ticket:
+    post:
+      tags: ["messages", "live"]
+      summary: "A single-use 60 s ticket for the WebSocket at api/realtime; frames are pointer-only, the client always fetches the body over REST"
+      x-domain: "messaging"
+      responses:
+        "201": {"description": "Ticket", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RealtimeTicket"}}}}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live:
+    get:
+      tags: ["live"]
+      summary: "The Live ring and the Runways and events section: now, upcoming, replays"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Cursor"}]
+      responses:
+        "200": {"description": "Live lists", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveList"}}}}
+    post:
+      tags: ["live"]
+      summary: "Create a stream (designer of 18 and over, no open strike, no live suspension); the channel is opened by api/media, so ingest comes from POST /live/{id}/ingest"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveCreate"}}}}
+      responses:
+        "201": {"description": "Stream, status preparing (or scheduled when scheduled_at is more than an hour away)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveStream"}}}}
+        "403": {"description": "forbidden: details.reason designer_required | age_band | strike", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "409": {"description": "live_already_active", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/ingest:
+    post:
+      tags: ["live"]
+      summary: "Host: get the encoder address and key once; 202 while the channel is being opened; asking again after a 200 issues a new key"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Ingest (shown once)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveIngest"}}}}
+        "202": {"description": "Channel not ready yet; retry after Retry-After"}
+        "410": {"description": "live_ended", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/start:
+    post:
+      tags: ["live"]
+      summary: "Host: go live once the provider sees the encoder"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Stream, status live", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveStream"}}}}
+        "409": {"description": "stream_not_ready", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "502": {"description": "provider_unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/end:
+    post:
+      tags: ["live"]
+      summary: "Host ends the stream; the same effect as 5 minutes without ingest or the 4-hour cap"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Stream, status ended", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveStream"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}:
+    get:
+      tags: ["live"]
+      summary: "The stream with a signed low-latency HLS URL and the viewer count; 410 for a joiner of an ended or cut stream (the host reads the summary)"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Stream", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveStream"}}}}
+        "410": {"description": "live_ended", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/summary:
+    get:
+      tags: ["live"]
+      summary: "Host only: the ended summary (duration, peak and unique viewers, comments, hearts, replay state)"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Summary", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveSummary"}}}}
+        "409": {"description": "live_not_ended", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/join:
+    post:
+      tags: ["live"]
+      summary: "Count the viewer once; a blocked account gets 404"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "204": {"description": "Counted"}
+        "410": {"description": "live_ended", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/comments:
+    get:
+      tags: ["live"]
+      summary: "Comments after a cursor, oldest first"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "after", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Comments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveCommentPage"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    post:
+      tags: ["live"]
+      summary: "Comment (200 characters); slow mode default 3 s a person; the text filter refuses slurs and off-platform payment links"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["body"], "properties": {"body": {"type": "string", "minLength": 1, "maxLength": 200}}}}}}
+      responses:
+        "201": {"description": "Comment", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveComment"}}}}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/pin:
+    post:
+      tags: ["live"]
+      summary: "Host pins a comment"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["comment_id"], "properties": {"comment_id": {"type": "string", "format": "uuid"}}}}}}
+      responses:
+        "204": {"description": "Pinned"}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/slow-mode:
+    post:
+      tags: ["live"]
+      summary: "Host sets slow mode, 0 to 30 s"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["seconds"], "properties": {"seconds": {"type": "integer", "minimum": 0, "maximum": 30}}}}}}
+      responses:
+        "204": {"description": "Set"}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/replay:
+    post:
+      tags: ["live", "reels"]
+      summary: "Host publishes the recording as a replay post (kind replay) after it is transcoded and gated; 202 while processing"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"caption": {"type": "string", "maxLength": 500}}}}}}
+      responses:
+        "202": {"description": "Replay post, playback processing", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Reel"}}}}
+        "409": {"description": "live_not_ended | recording_unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/moderation/live/{id}/cut:
+    post:
+      tags: ["safety", "live"]
+      summary: "Staff: end a stream now; the reason is internal; records a strike and a 7-day hosting suspension (D85)"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": false, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveCut"}}}}
+      responses:
+        "204": {"description": "Cut"}
+        "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/events:
+    get:
+      tags: ["events"]
+      summary: "Published events, soonest first"
+      x-domain: "live-events"
+      parameters: [{"name": "from", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "to", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "fashion_week", "in": "query", "schema": {"type": "string"}, "description": "slug"}, {"name": "city", "in": "query", "schema": {"type": "string"}}, {"name": "q", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Events page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventPage"}}}}
+    post:
+      tags: ["events"]
+      summary: "Create a draft event (designer or staff)"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventWrite"}}}}
+      responses:
+        "201": {"description": "Draft event", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Event"}}}}
+        "403": {"description": "forbidden designer_required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "event_in_past | validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/events/{id}:
+    get:
+      tags: ["events"]
+      summary: "The event page; a draft is 404 to everyone but its host"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      security: []
+      responses:
+        "200": {"description": "Event", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Event"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    patch:
+      tags: ["events"]
+      summary: "Host or staff edits; status published or cancelled included (a cancelled event notifies its RSVPs once)"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventWrite"}}}}
+      responses:
+        "200": {"description": "Event", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Event"}}}}
+        "422": {"description": "event_in_past | validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    delete:
+      tags: ["events"]
+      summary: "Delete while a draft"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "204": {"description": "Deleted"}
+        "409": {"description": "event_not_draft", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/events/{id}.ics:
+    get:
+      tags: ["events"]
+      summary: "Calendar file"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      security: []
+      responses:
+        "200": {"description": "text/calendar"}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/events/{id}/rsvp:
+    post:
+      tags: ["events"]
+      summary: "Going or Interested; idempotent"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Rsvp"}}}}
+      responses:
+        "200": {"description": "Event", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Event"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    delete:
+      tags: ["events"]
+      summary: "Remove the RSVP"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "204": {"description": "Removed"}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/events/{id}/attendees:
+    get:
+      tags: ["events"]
+      summary: "Host only: the going list"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Attendees", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AttendeePage"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/fashion-weeks:
+    get:
+      tags: ["events"]
+      summary: "The hub; an empty list until staff enter rows (D74)"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      security: []
+      responses:
+        "200": {"description": "Fashion weeks", "content": {"application/json": {"schema": {"type": "object", "required": ["items"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/FashionWeek"}}, "next_cursor": {"type": ["string", "null"]}}}}}}
+  /api/v1/fashion-weeks/{slug}:
+    get:
+      tags: ["events"]
+      summary: "One week with its events"
+      x-domain: "live-events"
+      parameters: [{"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}}]
+      security: []
+      responses:
+        "200": {"description": "Fashion week", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FashionWeek"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/staff/fashion-weeks:
+    post:
+      tags: ["events"]
+      summary: "Staff entry from the fashion-weeks research"
+      x-domain: "live-events"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FashionWeekWrite"}}}}
+      responses:
+        "201": {"description": "Fashion week", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FashionWeek"}}}}
+        "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "409": {"description": "slug_taken", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/staff/fashion-weeks/{id}:
+    patch:
+      tags: ["events"]
+      summary: "Staff edit"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FashionWeekWrite"}}}}
+      responses:
+        "200": {"description": "Fashion week", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FashionWeek"}}}}
+        "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/rate-card:
+    get:
+      tags: ["ads"]
+      summary: "Placements, price per 1,000, the minimum budget, supported currencies and the provider each routes to"
+      x-domain: "ads"
+      parameters: [{"name": "currency", "in": "query", "schema": {"type": "string", "pattern": "^[A-Z]{3}$"}}]
+      responses:
+        "200": {"description": "Rate card", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdRateCard"}}}}
+  /api/v1/ads/estimate:
+    post:
+      tags: ["ads"]
+      summary: "Impressions and reach for a draft audience and budget; a reach under 1,000 answers {under: 1000}"
+      x-domain: "ads"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdEstimateRequest"}}}}
+      responses:
+        "200": {"description": "Estimate", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdEstimate"}}}}
+        "422": {"description": "audience_invalid | currency_unsupported", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/campaigns:
+    post:
+      tags: ["ads"]
+      summary: "Create a draft campaign (a designer profile of 18 and over)"
+      x-domain: "ads"
+      parameters: [{"$ref": "#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaignCreate"}}}}
+      responses:
+        "201": {"description": "Draft campaign", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaign"}}}}
+        "403": {"description": "forbidden designer_required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "budget_too_low (details.min_budget_minor) | currency_unsupported | audience_invalid", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    get:
+      tags: ["ads"]
+      summary: "The advertiser's own campaigns"
+      x-domain: "ads"
+      parameters: [{"name": "status", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Campaigns", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaignPage"}}}}
+  /api/v1/ads/campaigns/{id}:
+    get:
+      tags: ["ads"]
+      summary: "One of the advertiser's own campaigns"
+      x-domain: "ads"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Campaign", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaign"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    patch:
+      tags: ["ads"]
+      summary: "Edit (see AdCampaignPatch for what a live campaign allows)"
+      x-domain: "ads"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaignPatch"}}}}
+      responses:
+        "200": {"description": "Campaign", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaign"}}}}
+        "409": {"description": "campaign_not_editable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "budget_too_low | audience_invalid", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    delete:
+      tags: ["ads"]
+      summary: "Delete a draft only"
+      x-domain: "ads"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "204": {"description": "Deleted"}
+        "409": {"description": "campaign_not_editable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/campaigns/{id}/submit:
+    post:
+      tags: ["ads"]
+      summary: "draft to in_review; answers with the review state (target 5 minutes automatic, 24 hours human)"
+      x-domain: "ads"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Campaign", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaign"}}}}
+        "409": {"description": "campaign_not_editable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/campaigns/{id}/pay:
+    post:
+      tags: ["ads"]
+      summary: "Start the checkout after approval: the whole budget up front, never charged for a rejected creative; routed to Paystack or Stripe by currency"
+      x-domain: "ads"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/IdempotencyKey"}]
+      responses:
+        "200": {"description": "Campaign with checkout", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCheckout"}}}}
+        "409": {"description": "campaign_not_approved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "502": {"description": "provider_unavailable (a Stripe-only currency until Stripe keys exist)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/campaigns/{id}/verify-payment:
+    post:
+      tags: ["ads"]
+      summary: "Verify a pending adc_ reference from the backend, as /requests/{id}/verify-payment does"
+      x-domain: "ads"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdVerifyPayment"}}}}
+      responses:
+        "200": {"description": "{status: pending | verification_started}"}
+        "409": {"description": "payment_not_pending | payment_reference_mismatch", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "502": {"description": "provider_unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/campaigns/{id}/pause:
+    post:
+      tags: ["ads"]
+      summary: "Advertiser pauses delivery"
+      x-domain: "ads"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Campaign", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaign"}}}}
+        "409": {"description": "campaign_not_editable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/campaigns/{id}/resume:
+    post:
+      tags: ["ads"]
+      summary: "Resume (not while an edit awaits review)"
+      x-domain: "ads"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Campaign", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaign"}}}}
+        "409": {"description": "campaign_not_editable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/campaigns/{id}/end:
+    post:
+      tags: ["ads"]
+      summary: "End now; the unspent remainder is refunded to the original method within 1 business day"
+      x-domain: "ads"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Campaign", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaign"}}}}
+        "409": {"description": "campaign_not_editable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/campaigns/{id}/cancel:
+    post:
+      tags: ["ads"]
+      summary: "Cancel an approved campaign before it runs (refunds a payment made)"
+      x-domain: "ads"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Campaign", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaign"}}}}
+        "409": {"description": "campaign_not_editable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/campaigns/{id}/report:
+    get:
+      tags: ["ads"]
+      summary: "Impressions, reach, clicks, CTR, spend, remaining and average frequency from the rollups"
+      x-domain: "ads"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "from", "in": "query", "schema": {"type": "string", "format": "date"}}, {"name": "to", "in": "query", "schema": {"type": "string", "format": "date"}}, {"name": "breakdown", "in": "query", "schema": {"enum": ["day", "placement"], "default": "day"}}]
+      responses:
+        "200": {"description": "Report", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdReport"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/receipts:
+    get:
+      tags: ["ads"]
+      summary: "The advertiser's receipts"
+      x-domain: "ads"
+      parameters: [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Receipts", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdReceiptPage"}}}}
+  /api/v1/ads/receipts/{id}:
+    get:
+      tags: ["ads"]
+      summary: "One receipt with a signed PDF URL (15 minutes)"
+      x-domain: "ads"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Receipt", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdReceipt"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/events:
+    post:
+      tags: ["ads"]
+      summary: "Report impressions and clicks with the serve_id the server issued (at most 50); a serve_id counts once; 204 always"
+      x-domain: "ads"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdEventsCreate"}}}}
+      responses:
+        "204": {"description": "Absorbed"}
+  /api/v1/ads/serves/{serve_id}/hide:
+    post:
+      tags: ["ads"]
+      summary: "Hide this ad: the campaign never returns to this account"
+      x-domain: "ads"
+      parameters: [{"name": "serve_id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": false, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdHide"}}}}
+      responses:
+        "204": {"description": "Hidden"}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/serves/{serve_id}/why:
+    get:
+      tags: ["ads"]
+      summary: "Why am I seeing this, in plain words"
+      x-domain: "ads"
+      parameters: [{"name": "serve_id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Reasons", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdWhy"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/moderation/ads/{creative_id}/decision:
+    post:
+      tags: ["safety", "ads"]
+      summary: "Staff: approve or reject an ad creative the gate was unsure about, or one that was appealed"
+      x-domain: "ads"
+      parameters: [{"name": "creative_id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdDecision"}}}}
+      responses:
+        "200": {"description": "Campaign", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaign"}}}}
+        "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/age-band:
+    put:
+      tags: ["auth", "safety"]
+      summary: "Set the age band from the Age and Parent Consent screen; the date of birth is never stored; 13_17 needs parent_consent"
+      x-domain: "safety-feed-glue"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgeBandSet"}}}}
+      responses:
+        "200": {"description": "Account with age_band", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Account"}}}}
+        "409": {"description": "age_band_locked (13_17 cannot be raised to 18_plus by the account itself)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "parent_consent_required | validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/blocks:
+    get:
+      tags: ["safety"]
+      summary: "The caller's blocked accounts"
+      x-domain: "safety-feed-glue"
+      parameters: [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Blocked accounts", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BlockedPage"}}}}
+  /api/v1/posts/{id}/repost:
+    post:
+      tags: ["social"]
+      summary: "Repost after comment (C43): idempotent, any signed-in account, on a post or a ready Reel visible to the caller; answers {reposted, repost_count}; never from a story, an ad, a message or a live"
+      x-domain: "safety-feed-glue"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "{reposted: true, repost_count}"}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    delete:
+      tags: ["social"]
+      summary: "Remove the repost; idempotent"
+      x-domain: "safety-feed-glue"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "{reposted: false, repost_count}"}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/profiles/{username}/reposts:
+    get:
+      tags: ["social"]
+      summary: "The Reposts tab: posts and Reels the account reposted, newest repost first, as tiles"
+      x-domain: "safety-feed-glue"
+      parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Reels and posts page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReelPage"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
 
 components:
   securitySchemes:
@@ -397,6 +1239,7 @@ components:
         username: { type: string }
         email: { type: string }
         sign_in_method: { enum: [google, apple, email], description: "how the account signs in" }
+        age_band: { enum: ["13_17", "18_plus", null], description: "set by PUT /me/age-band; null until answered, and null is held to the 13_17 rules (D72)" }
         designer: { type: object, properties: { enabled: { type: boolean }, kyc_complete: { type: boolean } } }
         consent: { type: array, items: { type: object, properties: { document: { type: string }, version: { type: string } } } }
     MeasurementSession:
@@ -447,3 +1290,75 @@ components:
             city: { type: string }
             state: { type: string }
             country: { type: string, default: NG }
+
+    # ── The social set ──
+    Money: {"type": "object", "description": "An amount in any currency; the client prints the symbol (£85, ₦45,000, $85).", "required": ["amount_minor", "currency"], "properties": {"amount_minor": {"type": "integer", "minimum": 0, "description": "minor units of the currency (C37)"}, "currency": {"type": "string", "pattern": "^[A-Z]{3}$", "description": "ISO 4217; display shows the symbol, never the code (C60)"}}}
+    AccountRef: {"type": "object", "required": ["id", "username", "display_name"], "properties": {"id": {"type": "string", "format": "uuid"}, "username": {"type": "string"}, "display_name": {"type": "string"}, "avatar_url": {"type": ["string", "null"]}, "is_designer": {"type": "boolean"}, "verified": {"type": "boolean"}}}
+    Playback: {"type": "object", "description": "A Reel's playback (D68). A post that is not ready is 404 to everyone but its author.", "required": ["state"], "properties": {"state": {"enum": ["processing", "ready", "failed"]}, "manifest_url": {"type": "string", "description": "short-lived signed CDN prefix URL (HLS); absent until ready"}, "poster_url": {"type": "string"}, "error_code": {"enum": ["transcode_failed", "unsupported_codec", "provider_unavailable"]}}}
+    Sponsored: {"type": "object", "description": "On a feed card or a story group that is an ad (D77); never sent to a 13_17 or unknown-age account.", "required": ["serve_id", "label", "advertiser", "expires_at"], "properties": {"serve_id": {"type": "string", "description": "single-use, signed; the only handle for events, hide and why (D80)"}, "label": {"const": "Sponsored"}, "advertiser": {"$ref": "#/components/schemas/AccountRef"}, "cta": {"enum": ["view_look", "request_look", "view_profile"]}, "expires_at": {"type": "string", "format": "date-time"}}}
+    RepostedBy: {"type": "object", "description": "Following only: one followed name and how many other followed accounts reposted too (C43).", "required": ["account", "others"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "others": {"type": "integer", "minimum": 0}}}
+    StoryLook: {"type": "object", "description": "The tagged look; opens Request this look. The price is in its own currency.", "required": ["post_id"], "properties": {"post_id": {"type": "string", "format": "uuid"}, "caption": {"type": "string"}, "price": {"$ref": "#/components/schemas/Money"}, "designer": {"$ref": "#/components/schemas/AccountRef"}}}
+    Story: {"type": "object", "required": ["id", "author", "kind", "media", "audience", "created_at", "expires_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "author": {"$ref": "#/components/schemas/AccountRef"}, "kind": {"enum": ["photo", "video"]}, "media": {"type": "object", "required": ["url"], "properties": {"url": {"type": "string", "description": "signed"}, "poster_url": {"type": "string"}, "width": {"type": "integer"}, "height": {"type": "integer"}, "duration_ms": {"type": "integer"}}}, "audience": {"enum": ["followers", "everyone"]}, "text_overlay": {"type": ["string", "null"]}, "look": {"$ref": "#/components/schemas/StoryLook"}, "seen": {"type": "boolean"}, "view_count": {"type": "integer", "description": "author only"}, "created_at": {"type": "string", "format": "date-time"}, "expires_at": {"type": "string", "format": "date-time"}, "under_review": {"type": "boolean", "description": "five reporters hid it pending review (D81); the author sees Under review"}, "sponsored": {"$ref": "#/components/schemas/Sponsored"}}}
+    StoryCreate: {"type": "object", "required": ["media_id"], "properties": {"media_id": {"type": "string", "format": "uuid", "description": "an item of a media batch of kind story, after the gate allowed it"}, "audience": {"enum": ["followers", "everyone"], "default": "followers"}, "text_overlay": {"type": "string", "maxLength": 80}, "look_post_id": {"type": "string", "format": "uuid"}}}
+    StoryTrayItem: {"type": "object", "description": "One ring. A story ad is a group of one with `sponsored` set and no account stories behind it.", "required": ["account", "unseen", "latest_at"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "unseen": {"type": "boolean"}, "latest_at": {"type": "string", "format": "date-time"}, "has_live": {"type": "boolean"}, "own": {"type": "boolean"}, "sponsored": {"$ref": "#/components/schemas/Sponsored"}}}
+    StoryViewer: {"type": "object", "required": ["account", "viewed_at", "replied"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "viewed_at": {"type": "string", "format": "date-time"}, "reaction": {"enum": ["love", "fire", "clap", "laugh", "wow", "sad", null], "description": "the quick reaction the viewer sent (six names, a dated default)"}, "replied": {"type": "boolean"}}}
+    StoryReplyCreate: {"type": "object", "description": "A reply or one quick reaction, never both empty", "properties": {"body": {"type": "string", "minLength": 1, "maxLength": 1000}, "reaction": {"enum": ["love", "fire", "clap", "laugh", "wow", "sad"]}}, "minProperties": 1}
+    StoryViewsCreate: {"type": "object", "required": ["ids"], "properties": {"ids": {"type": "array", "items": {"type": "string", "format": "uuid"}, "minItems": 1, "maxItems": 50}}}
+    Reel: {"type": "object", "description": "A post of kind reel or replay. Likes, saves, comments, shares, reports and Request this look are the post endpoints.", "required": ["id", "kind", "designer", "duration_ms", "playback"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"enum": ["reel", "replay"]}, "designer": {"$ref": "#/components/schemas/AccountRef"}, "caption": {"type": "string"}, "style_tags": {"type": "array", "items": {"type": "string"}}, "price": {"$ref": "#/components/schemas/Money"}, "duration_ms": {"type": "integer"}, "playback": {"$ref": "#/components/schemas/Playback"}, "like_count": {"type": "integer"}, "comment_count": {"type": "integer"}, "repost_count": {"type": "integer"}, "view_count": {"type": "integer"}, "liked": {"type": "boolean"}, "saved": {"type": "boolean"}, "reposted": {"type": "boolean"}, "reposted_by": {"$ref": "#/components/schemas/RepostedBy"}, "sponsored": {"$ref": "#/components/schemas/Sponsored"}, "created_at": {"type": "string", "format": "date-time"}}}
+    ReelPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Reel"}}, "next_cursor": {"type": ["string", "null"]}}}
+    ReelViewsCreate: {"type": "object", "description": "Batched by the client; a qualifying view is 3 s or half the clip, once per account per 24 h; the answer is always 204 so the rule is never learned (D68).", "required": ["views"], "properties": {"views": {"type": "array", "maxItems": 20, "items": {"type": "object", "required": ["post_id", "watched_ms", "duration_ms"], "properties": {"post_id": {"type": "string", "format": "uuid"}, "watched_ms": {"type": "integer", "minimum": 0}, "duration_ms": {"type": "integer", "minimum": 1}}}}}}
+    PostCreateMedia: {"type": "object", "required": ["media_id", "alt_text"], "properties": {"media_id": {"type": "string", "format": "uuid"}, "alt_text": {"type": "string"}}}
+    OrderCard: {"type": "object", "description": "The card an order thread shows (garment thumbnail, status badge, price, View Order). It exists only on kind order Inbox rows and in the order thread; money and status never appear in a direct conversation (D71).", "required": ["request_id", "order_number", "status"], "properties": {"request_id": {"type": "string", "format": "uuid"}, "order_number": {"type": "string"}, "thumb_url": {"type": "string"}, "status": {"enum": ["requested", "quoted", "paid", "in_progress", "shipped", "delivered", "refunded", "declined", "disputed", "cancelled"]}, "status_label": {"type": "string"}, "price": {"$ref": "#/components/schemas/Money"}}}
+    InboxItem: {"type": "object", "required": ["kind", "id", "title", "unread", "muted"], "properties": {"kind": {"enum": ["direct", "group", "order"]}, "id": {"type": "string", "description": "the conversation id, or the request id for an order thread (it opens the order)"}, "title": {"type": "string"}, "avatar_url": {"type": ["string", "null"]}, "participants": {"type": "array", "items": {"$ref": "#/components/schemas/AccountRef"}}, "last_message": {"type": "object", "required": ["preview", "at"], "properties": {"preview": {"type": "string"}, "at": {"type": "string", "format": "date-time"}, "sender_id": {"type": "string", "format": "uuid"}, "kind": {"type": "string"}}}, "unread": {"type": "integer", "minimum": 0}, "muted": {"type": "boolean"}, "order": {"$ref": "#/components/schemas/OrderCard"}}}
+    InboxPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/InboxItem"}}, "next_cursor": {"type": ["string", "null"]}}}
+    Message: {"type": "object", "required": ["id", "conversation_id", "kind", "created_at", "deleted"], "properties": {"id": {"type": "string", "format": "uuid"}, "conversation_id": {"type": "string", "format": "uuid"}, "sender": {"$ref": "#/components/schemas/AccountRef"}, "kind": {"enum": ["text", "image", "shared_post", "shared_reel", "shared_story", "story_reply", "system"]}, "body": {"type": ["string", "null"]}, "image_url": {"type": "string", "description": "signed; absent while the message is in the Requests folder and not accepted (D71)"}, "shared_ref": {"type": "object", "required": ["type", "id"], "properties": {"type": {"enum": ["post", "reel", "story"]}, "id": {"type": "string", "format": "uuid"}, "available": {"type": "boolean", "description": "false for an expired story: Story no longer available"}}}, "reaction": {"enum": ["love", "fire", "clap", "laugh", "wow", "sad"]}, "reply_to_id": {"type": ["string", "null"]}, "created_at": {"type": "string", "format": "date-time"}, "deleted": {"type": "boolean", "description": "a tombstone: body and image erased"}}}
+    MessageCreate: {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["text", "image", "shared_post", "shared_reel", "shared_story"]}, "body": {"type": "string", "minLength": 1, "maxLength": 1000}, "media_id": {"type": "string", "format": "uuid", "description": "kind image: an item of a message attachment batch the gate allowed"}, "shared_ref": {"type": "object", "required": ["type", "id"], "properties": {"type": {"enum": ["post", "reel", "story"]}, "id": {"type": "string", "format": "uuid"}}}, "reply_to_id": {"type": "string", "format": "uuid"}}}
+    MessagePage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Message"}}, "next_cursor": {"type": ["string", "null"]}}}
+    Conversation: {"type": "object", "required": ["id", "kind", "members", "locked"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"enum": ["direct", "group"]}, "title": {"type": ["string", "null"]}, "members": {"type": "array", "items": {"type": "object", "required": ["account", "role", "state"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "role": {"enum": ["owner", "member"]}, "state": {"enum": ["active", "requested", "left", "removed"]}}}}, "muted_until": {"type": ["string", "null"]}, "request": {"type": "object", "description": "Present when the caller is the recipient of a request", "required": ["from", "state"], "properties": {"from": {"$ref": "#/components/schemas/AccountRef"}, "state": {"enum": ["pending", "accepted", "declined"]}}}, "locked": {"type": "boolean", "description": "the composer is replaced by You can't message this account / You're no longer in this group"}, "created_at": {"type": "string", "format": "date-time"}}}
+    ConversationCreate: {"type": "object", "required": ["members"], "properties": {"members": {"type": "array", "items": {"type": "string", "format": "uuid"}, "minItems": 1, "maxItems": 31, "description": "one other member is direct (idempotent by pair), two to thirty-one is a group"}, "title": {"type": "string", "maxLength": 60}, "message": {"$ref": "#/components/schemas/MessageCreate"}}}
+    ConversationPatch: {"type": "object", "properties": {"title": {"type": "string", "maxLength": 60}, "muted_until": {"type": ["string", "null"]}}}
+    UnreadCounts: {"type": "object", "required": ["primary", "requests"], "properties": {"primary": {"type": "integer"}, "requests": {"type": "integer"}}}
+    RealtimeTicket: {"type": "object", "description": "Single use, 60 s; frames are pointer-only, see api.md section 2.5.", "required": ["url", "ticket", "expires_at"], "properties": {"url": {"type": "string", "description": "wss URL of api/realtime"}, "ticket": {"type": "string"}, "expires_at": {"type": "string", "format": "date-time"}}}
+    Recipient: {"type": "object", "description": "Someone the caller may message; accounts they cannot message are never listed (DM5).", "required": ["account"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "follows_you": {"type": "boolean"}, "you_follow": {"type": "boolean"}}}
+    LiveStream: {"type": "object", "required": ["id", "host", "title", "status"], "properties": {"id": {"type": "string", "format": "uuid"}, "host": {"$ref": "#/components/schemas/AccountRef"}, "title": {"type": "string"}, "status": {"enum": ["scheduled", "preparing", "live", "ended", "cut"]}, "cover_url": {"type": ["string", "null"]}, "event_id": {"type": ["string", "null"]}, "scheduled_at": {"type": ["string", "null"]}, "started_at": {"type": ["string", "null"]}, "viewers": {"type": "integer", "description": "now, from Redis"}, "followed": {"type": "boolean", "description": "the caller follows the host: the Live ring"}, "playback": {"type": "object", "properties": {"manifest_url": {"type": "string"}}}, "comments_slow_mode_s": {"type": "integer", "minimum": 0, "maximum": 30}}}
+    LiveCreate: {"type": "object", "required": ["title"], "properties": {"title": {"type": "string", "minLength": 1, "maxLength": 80}, "event_id": {"type": "string", "format": "uuid"}, "scheduled_at": {"type": "string", "format": "date-time"}, "cover_media_id": {"type": "string", "format": "uuid"}}}
+    LiveIngest: {"type": "object", "required": ["url", "stream_key"], "properties": {"url": {"type": "string", "pattern": "^rtmps?://"}, "stream_key": {"type": "string", "description": "shown once; asking again after a 200 issues a new key and the old one stops working"}}}
+    LiveList: {"type": "object", "required": ["now", "upcoming", "replays"], "properties": {"now": {"type": "array", "items": {"$ref": "#/components/schemas/LiveStream"}}, "upcoming": {"type": "array", "items": {"$ref": "#/components/schemas/LiveStream"}}, "replays": {"type": "array", "items": {"$ref": "#/components/schemas/Reel"}}, "next_cursor": {"type": ["string", "null"]}}}
+    LiveComment: {"type": "object", "required": ["id", "author", "body", "created_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "author": {"$ref": "#/components/schemas/AccountRef"}, "body": {"type": "string", "maxLength": 200}, "pinned": {"type": "boolean"}, "created_at": {"type": "string", "format": "date-time"}}}
+    LiveCommentPage: {"type": "object", "required": ["items"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/LiveComment"}}, "next_cursor": {"type": ["string", "null"]}}}
+    LiveSummary: {"type": "object", "description": "Host only, after the stream ended or was cut. A cut shows no reason beyond cut (the reason is internal).", "required": ["status", "started_at", "ended_at", "duration_s", "peak_viewers", "unique_viewers", "comment_count", "heart_count", "replay"], "properties": {"status": {"enum": ["ended", "cut"]}, "started_at": {"type": "string", "format": "date-time"}, "ended_at": {"type": "string", "format": "date-time"}, "duration_s": {"type": "integer"}, "peak_viewers": {"type": "integer"}, "unique_viewers": {"type": "integer"}, "comment_count": {"type": "integer"}, "heart_count": {"type": "integer"}, "replay": {"type": "object", "required": ["state"], "properties": {"state": {"enum": ["none", "processing", "ready", "published"]}, "post_id": {"type": ["string", "null"]}}}}}
+    Venue: {"type": "object", "required": ["name", "city", "country"], "properties": {"name": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}}}
+    Event: {"type": "object", "required": ["id", "kind", "title", "starts_at", "ends_at", "timezone", "online", "status"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"enum": ["runway_show", "fashion_week", "launch", "popup", "workshop"]}, "title": {"type": "string"}, "description": {"type": "string"}, "cover_url": {"type": ["string", "null"]}, "starts_at": {"type": "string", "format": "date-time"}, "ends_at": {"type": "string", "format": "date-time"}, "timezone": {"type": "string", "description": "IANA"}, "venue": {"$ref": "#/components/schemas/Venue"}, "online": {"type": "boolean"}, "host": {"$ref": "#/components/schemas/AccountRef"}, "fashion_week": {"$ref": "#/components/schemas/FashionWeekRef"}, "status": {"enum": ["draft", "published", "cancelled"]}, "going_count": {"type": "integer"}, "interested_count": {"type": "integer"}, "my_rsvp": {"$ref": "#/components/schemas/Rsvp"}, "live": {"type": "object", "properties": {"stream_id": {"type": "string", "format": "uuid"}, "status": {"type": "string"}}}, "share_url": {"type": "string", "description": "/e/{id}"}}}
+    FashionWeekRef: {"type": "object", "required": ["id", "slug", "name"], "properties": {"id": {"type": "string", "format": "uuid"}, "slug": {"type": "string"}, "name": {"type": "string"}}}
+    EventWrite: {"type": "object", "description": "Create takes everything but status (a draft); PATCH takes any field, status published or cancelled included. venue is refused for a minor (D72). Past starts: 422 event_in_past.", "required": ["kind", "title", "starts_at", "ends_at", "timezone"], "properties": {"kind": {"enum": ["runway_show", "fashion_week", "launch", "popup", "workshop"]}, "title": {"type": "string", "minLength": 1, "maxLength": 120}, "description": {"type": "string", "maxLength": 2000}, "starts_at": {"type": "string", "format": "date-time"}, "ends_at": {"type": "string", "format": "date-time"}, "timezone": {"type": "string"}, "venue": {"$ref": "#/components/schemas/Venue"}, "online": {"type": "boolean"}, "fashion_week": {"type": "string", "description": "slug"}, "cover_media_id": {"type": "string", "format": "uuid"}, "status": {"enum": ["published", "cancelled"]}}}
+    EventPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Event"}}, "next_cursor": {"type": ["string", "null"]}}}
+    Rsvp: {"type": "object", "required": ["state"], "properties": {"state": {"enum": ["going", "interested"]}, "remind": {"type": "boolean", "default": true}}}
+    Attendee: {"type": "object", "required": ["account", "state", "created_at"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "state": {"enum": ["going", "interested"]}, "created_at": {"type": "string", "format": "date-time"}}}
+    AttendeePage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Attendee"}}, "next_cursor": {"type": ["string", "null"]}}}
+    FashionWeek: {"type": "object", "description": "events is present on the single-week read, grouped by day by the client.", "required": ["id", "slug", "name", "city", "country", "starts_on", "ends_on"], "properties": {"id": {"type": "string", "format": "uuid"}, "slug": {"type": "string"}, "name": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}, "starts_on": {"type": "string", "format": "date"}, "ends_on": {"type": "string", "format": "date"}, "source_url": {"type": "string"}, "events": {"type": "array", "items": {"$ref": "#/components/schemas/Event"}}}}
+    FashionWeekWrite: {"type": "object", "required": ["slug", "name", "city", "country", "starts_on", "ends_on", "source_url"], "properties": {"slug": {"type": "string", "pattern": "^[a-z0-9-]{3,60}$"}, "name": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}, "starts_on": {"type": "string", "format": "date"}, "ends_on": {"type": "string", "format": "date"}, "source_url": {"type": "string", "format": "uri"}}}
+    AdAudience: {"type": "object", "description": "Targeting is a rule, never a list of people; the age band is fixed to 18 and over (D78). interests needs style_tags or regions (422 audience_invalid).", "required": ["kind"], "properties": {"kind": {"enum": ["everyone", "followers", "interests"]}, "regions": {"type": "array", "items": {"type": "object", "required": ["country"], "properties": {"country": {"type": "string", "description": "ISO 3166-1 alpha-2"}, "state": {"type": "string"}, "city": {"type": "string"}}}}, "style_tags": {"type": "array", "items": {"type": "string"}}}}
+    AdCreative: {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["promoted_post", "story_ad"]}, "post_id": {"type": "string", "format": "uuid", "description": "promoted_post: an own post or Reel"}, "media_id": {"type": "string", "format": "uuid", "description": "story_ad: a media batch item of kind ad_creative"}, "headline": {"type": "string", "maxLength": 40}, "cta": {"enum": ["view_look", "request_look", "view_profile"]}, "review_state": {"enum": ["pending", "approved", "rejected"]}, "rejection_reason": {"enum": ["not_fashion", "unsafe", "misleading", "prohibited_product", "text_policy", "low_quality"]}}}
+    AdCampaign: {"type": "object", "description": "Every amount is {minor units, currency} in the campaign's own currency (C37). Never carries a person.", "required": ["id", "name", "status", "placements", "audience", "creative", "currency", "budget_minor", "spent_minor", "starts_at", "ends_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string"}, "status": {"enum": ["draft", "in_review", "rejected", "approved", "scheduled", "active", "paused", "budget_used", "ended", "cancelled"]}, "paused_reason": {"enum": ["advertiser", "edit_in_review", "reports", "staff", "dispute"]}, "placements": {"type": "array", "items": {"enum": ["feed", "story"]}}, "audience": {"$ref": "#/components/schemas/AdAudience"}, "creative": {"$ref": "#/components/schemas/AdCreative"}, "currency": {"type": "string", "pattern": "^[A-Z]{3}$"}, "budget_minor": {"type": "integer"}, "spent_minor": {"type": "integer"}, "remaining_minor": {"type": "integer"}, "daily_cap_minor": {"type": ["integer", "null"]}, "frequency_cap_per_day": {"type": "integer", "minimum": 1, "maximum": 3}, "cpm_minor": {"type": "object", "description": "frozen at approval", "properties": {"feed": {"type": "integer"}, "story": {"type": "integer"}}}, "starts_at": {"type": "string", "format": "date-time"}, "ends_at": {"type": "string", "format": "date-time"}, "paid": {"type": "boolean"}, "created_at": {"type": "string", "format": "date-time"}}}
+    AdCampaignCreate: {"type": "object", "description": "A campaign runs 1 to 30 days, starts at least one hour after submit; below the minimum budget (5,000 impressions): 422 budget_too_low with details.min_budget_minor.", "required": ["name", "creative", "placements", "audience", "currency", "budget_minor", "starts_at", "ends_at"], "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 80}, "creative": {"$ref": "#/components/schemas/AdCreative"}, "placements": {"type": "array", "items": {"enum": ["feed", "story"]}, "minItems": 1, "maxItems": 2, "uniqueItems": true}, "audience": {"$ref": "#/components/schemas/AdAudience"}, "currency": {"type": "string", "pattern": "^[A-Z]{3}$"}, "budget_minor": {"type": "integer", "minimum": 1}, "daily_cap_minor": {"type": "integer", "minimum": 1}, "frequency_cap_per_day": {"type": "integer", "minimum": 1, "maximum": 3, "description": "feed 1 to 3, story 1 to 2; advertisers lower it, never raise it"}, "starts_at": {"type": "string", "format": "date-time"}, "ends_at": {"type": "string", "format": "date-time"}}}
+    AdCampaignPatch: {"type": "object", "description": "A draft: any field. A live campaign: name, a later ends_at, a higher budget_minor (a top-up charge). An audience or creative edit pauses delivery and re-enters review (D79). Anything else: 409 campaign_not_editable.", "properties": {"name": {"type": "string"}, "creative": {"$ref": "#/components/schemas/AdCreative"}, "audience": {"$ref": "#/components/schemas/AdAudience"}, "budget_minor": {"type": "integer"}, "daily_cap_minor": {"type": "integer"}, "frequency_cap_per_day": {"type": "integer"}, "ends_at": {"type": "string", "format": "date-time"}, "starts_at": {"type": "string", "format": "date-time"}, "placements": {"type": "array", "items": {"enum": ["feed", "story"]}}}}
+    AdCampaignPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/AdCampaign"}}, "next_cursor": {"type": ["string", "null"]}}}
+    AdRateCard: {"type": "object", "required": ["currency", "supported_currencies", "placements"], "properties": {"currency": {"type": "string"}, "supported_currencies": {"type": "array", "items": {"type": "object", "required": ["currency", "provider", "available"], "properties": {"currency": {"type": "string"}, "provider": {"enum": ["paystack", "stripe"]}, "available": {"type": "boolean", "description": "false for a Stripe-only currency until Stripe keys exist (D76)"}}}}, "placements": {"type": "array", "items": {"type": "object", "required": ["placement", "cpm_minor"], "properties": {"placement": {"enum": ["feed", "story"]}, "cpm_minor": {"type": "integer"}, "min_budget_minor": {"type": "integer"}}}}, "min_budget_minor": {"type": "integer", "description": "5,000 impressions at the dearer chosen placement; per placement set in placements[].min_budget_minor"}}}
+    AdEstimateRequest: {"type": "object", "required": ["placements", "audience", "budget_minor", "currency", "starts_at", "ends_at"], "properties": {"placements": {"type": "array", "items": {"enum": ["feed", "story"]}}, "audience": {"$ref": "#/components/schemas/AdAudience"}, "budget_minor": {"type": "integer"}, "currency": {"type": "string"}, "starts_at": {"type": "string", "format": "date-time"}, "ends_at": {"type": "string", "format": "date-time"}}}
+    AdEstimate: {"type": "object", "required": ["impressions", "reach", "cpm_minor"], "properties": {"impressions": {"type": "object", "properties": {"low": {"type": "integer"}, "high": {"type": "integer"}}}, "reach": {"oneOf": [{"type": "object", "required": ["low", "high"], "properties": {"low": {"type": "integer"}, "high": {"type": "integer"}}}, {"type": "object", "required": ["under"], "properties": {"under": {"const": 1000}}}], "description": "an audience under 1,000 people is Under 1,000, never a number (D78)"}, "cpm_minor": {"type": "object", "properties": {"feed": {"type": "integer"}, "story": {"type": "integer"}}}}}
+    AdCheckout: {"type": "object", "description": "Same shape as an order checkout.", "required": ["campaign", "checkout"], "properties": {"campaign": {"$ref": "#/components/schemas/AdCampaign"}, "checkout": {"type": "object", "required": ["provider", "reference", "amount_minor", "currency"], "properties": {"provider": {"enum": ["paystack", "stripe"]}, "reference": {"type": "string", "pattern": "^adc_"}, "amount_minor": {"type": "integer"}, "currency": {"type": "string"}, "email": {"type": "string"}, "public_key": {"type": "string"}}}}}
+    AdVerifyPayment: {"type": "object", "required": ["reference"], "properties": {"reference": {"type": "string", "pattern": "^adc_"}}}
+    AdReport: {"type": "object", "description": "From ad_rollup; amounts in the campaign's currency, never converted.", "required": ["campaign_id", "totals", "rows"], "properties": {"campaign_id": {"type": "string", "format": "uuid"}, "from": {"type": "string", "format": "date"}, "to": {"type": "string", "format": "date"}, "totals": {"type": "object", "properties": {"impressions": {"type": "integer"}, "reach": {"type": "integer"}, "clicks": {"type": "integer"}, "ctr": {"type": "number"}, "spend_minor": {"type": "integer"}, "remaining_minor": {"type": "integer"}, "avg_frequency": {"type": "number"}, "currency": {"type": "string"}}}, "rows": {"type": "array", "items": {"type": "object", "properties": {"day": {"type": "string", "format": "date"}, "placement": {"enum": ["feed", "story"]}, "impressions": {"type": "integer"}, "reach": {"type": "integer"}, "clicks": {"type": "integer"}, "spend_minor": {"type": "integer"}}}}}}
+    AdReceipt: {"type": "object", "description": "Amount without tax (D76).", "required": ["id", "number", "campaign_id", "amount_minor", "currency", "issued_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "number": {"type": "string", "description": "APR-AD-yyyymm-sequence"}, "campaign_id": {"type": "string", "format": "uuid"}, "amount_minor": {"type": "integer"}, "currency": {"type": "string"}, "provider": {"enum": ["paystack", "stripe"]}, "provider_reference": {"type": "string"}, "issued_at": {"type": "string", "format": "date-time"}, "pdf_url": {"type": "string", "description": "signed, 15 minutes, on the single read only"}}}
+    AdReceiptPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/AdReceipt"}}, "next_cursor": {"type": ["string", "null"]}}}
+    AdEventsCreate: {"type": "object", "description": "A serve_id counts once; a forged, repeated or expired one counts nothing; the answer is always 204.", "required": ["events"], "properties": {"events": {"type": "array", "maxItems": 50, "items": {"type": "object", "required": ["serve_id", "kind", "at"], "properties": {"serve_id": {"type": "string"}, "kind": {"enum": ["impression", "click"]}, "at": {"type": "string", "format": "date-time"}}}}}}
+    AdWhy: {"type": "object", "description": "Plain words: the advertiser's name, You follow this designer, You like looks tagged {tag}, You're in {region}, or Shown to everyone 18 and over.", "required": ["reasons"], "properties": {"reasons": {"type": "array", "items": {"type": "string"}}}}
+    AdHide: {"type": "object", "properties": {"reason": {"type": "string", "maxLength": 200}}}
+    AdDecision: {"type": "object", "description": "reject needs a reason.", "required": ["outcome"], "properties": {"outcome": {"enum": ["approve", "reject"]}, "reason": {"enum": ["not_fashion", "unsafe", "misleading", "prohibited_product", "text_policy", "low_quality"]}}}
+    AgeBandSet: {"type": "object", "required": ["band"], "properties": {"band": {"enum": ["13_17", "18_plus"]}, "parent_consent": {"type": "boolean", "description": "required true for 13_17 (13+ with a parent's consent); the date of birth is never sent or stored"}}}
+    BlockedAccount: {"type": "object", "required": ["account", "blocked_at"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "blocked_at": {"type": "string", "format": "date-time"}}}
+    BlockedPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/BlockedAccount"}}, "next_cursor": {"type": ["string", "null"]}}}
+    ReportCreate: {"type": "object", "description": "misleading_ad is for subject ad only. A report never tells the reported account who reported; the answer is 201. A live comment is reported as subject live with the comment id in detail's subject_id as live_comment:{id}.", "required": ["subject_kind", "subject_id", "reason"], "properties": {"subject_kind": {"enum": ["post", "comment", "account", "story", "reel", "live", "event", "message", "conversation", "ad"]}, "subject_id": {"type": "string"}, "reason": {"enum": ["spam", "inappropriate", "counterfeit", "harassment", "other", "minor_safety", "scam", "impersonation", "misleading_ad", "intellectual_property"]}, "detail": {"type": "string", "maxLength": 500}}}
+    StaffAction: {"type": "object", "description": "Each stores actioned_by and the time (D86). restrict_messaging: the account may not start conversations or send to non-followers.", "required": ["action"], "properties": {"action": {"enum": ["hide_post", "hide_story", "hide_event", "cut_live", "pause_ad", "restrict_messaging", "suspend_account", "dismiss", "approve_upload"]}, "days": {"type": "integer", "enum": [7, 30], "description": "restrict_messaging only"}}}
+    ModerationQueueItem: {"type": "object", "description": "Sorted by due_at (D86), then by report count.", "required": ["id", "subject_kind", "subject_id", "reason", "report_count", "due_at", "status"], "properties": {"id": {"type": "string", "format": "uuid"}, "subject_kind": {"type": "string"}, "subject_id": {"type": "string"}, "reason": {"type": "string"}, "source": {"enum": ["user", "system"]}, "report_count": {"type": "integer"}, "due_at": {"type": "string", "format": "date-time"}, "preview": {"type": "object", "description": "the subject as staff see it; message and conversation reports show only the evidence hold"}, "evidence_hold_until": {"type": ["string", "null"]}, "status": {"enum": ["open", "actioned", "dismissed"]}}}
+    LiveCut: {"type": "object", "properties": {"reason": {"type": "string", "maxLength": 500, "description": "internal, never shown to the host"}}}
