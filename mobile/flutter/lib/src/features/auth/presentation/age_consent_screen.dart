@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/auth/domain/age_band.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_view_model.dart';
@@ -77,18 +78,15 @@ class _AgeConsentScreenState extends ConsumerState<AgeConsentScreen> {
 
     return AuthStepScaffold(
       header: AppHeader(
-        style: AppHeaderStyle.largeTitle,
         platform: platform,
-        title: l10n.ageTitle,
-        eyebrow: l10n.ageEyebrow,
-        heading: l10n.ageHeading,
-        subtitle: l10n.ageSubtitle,
+        title: l10n.ageHeading,
         backLabel: l10n.signInBack,
         onBack: () => ref.read(ageConsentViewModelProvider.notifier).leave(),
       ),
+      lead: AppPageLead(eyebrow: l10n.ageEyebrow, subtitle: l10n.ageSubtitle),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpaceTokens.s12,
+        spacing: AppSpaceTokens.s8,
         children: <Widget>[
           AppChoiceRow(
             title: l10n.ageAdult,
