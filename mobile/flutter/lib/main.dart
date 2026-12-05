@@ -2,6 +2,7 @@ import 'package:apparule/src/app/bootstrap.dart';
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_live.dart';
+import 'package:apparule/src/features/measurements/data/camera_service_files.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_live.dart';
 
 /// prod entrypoint (the default): bare applicationId
@@ -27,14 +28,19 @@ Future<void> main() => bootstrap(
   flavor: AppFlavor.prod,
   // The real C6 viewfinder and the real C15 photo picker (hardware and
   // the photo library aren't env-gated the way `*Remote` repositories
-  // are); measurements ride the fake set until the API wave;
-  // posts go to the API when API_URL is set.
+  // are); measurements and posts go to the API when API_URL is set.
   overrides: fakeRepositoryOverrides(
     // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
     apiAuth: const String.fromEnvironment('API_URL') != '',
     // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
     apiPosts: const String.fromEnvironment('API_URL') != '',
-    cameraService: CameraServiceLive(),
+    // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
+    apiMeasurements: const String.fromEnvironment('API_URL') != '',
+    // CAPTURE_PHOTOS=files reads each pose's frame from the app's storage
+    // (dev proof on a phone); the viewfinder stays the real camera's.
+    cameraService: const String.fromEnvironment('CAPTURE_PHOTOS') == 'files'
+        ? CameraServiceFiles(camera: CameraServiceLive())
+        : CameraServiceLive(),
     mediaPickerService: MediaPickerServiceLive(),
   ),
 );

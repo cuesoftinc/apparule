@@ -1,0 +1,321 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:apparule/src/core/utils/capture_pose.dart';
+import 'package:apparule/src/features/measurements/data/measurement_repository_api.dart';
+import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../../helpers/stub_dio.dart';
+
+Map<String, dynamic> _session({
+  String id = 's-1',
+  String status = 'pending_save',
+  List<Map<String, dynamic>>? measurements,
+  Map<String, dynamic>? qc,
+  String? errorCode,
+}) => {
+  'id': id,
+  'method': 'anny_fit_v1',
+  'status': status,
+  'input_height_cm': 159.1,
+  'created_at': '2026-12-05T10:00:00Z',
+  'measurements':
+      measurements ??
+      [
+        {
+          'id': 'm-1',
+          'name': 'bust',
+          'value_cm': 90.6,
+          'source': 'pipeline',
+          'confidence': 0.9,
+        },
+      ],
+  'qc': ?qc,
+  'error_code': ?errorCode,
+};
+
+Map<String, dynamic> _error(String code, [Map<String, dynamic>? details]) => {
+  'error': {'code': code, 'message': code, 'details': details ?? {}},
+};
+
+final _photo = CapturePhoto(bytes: Uint8List.fromList(utf8.encode('photo')));
+
+void main() {
+  late Dio dio;
+  late Dio uploads;
+  late StubAdapter api;
+  late StubAdapter uploadAdapter;
+  late List<Map<String, dynamic>> sessionReads;
+  var created = 0;
+  Map<String, dynamic>? createError;
+  ResponseBody Function(RequestOptions)? uploadReply;
+
+  MeasurementRepositoryApi build() => MeasurementRepositoryApi(
+    dio: dio,
+    uploadDio: uploads,
+    pollInterval: Duration.zero,
+    processingTimeout: const Duration(seconds: 5),
+  );
+
+  setUp(() {
+    created = 0;
+    createError = null;
+    uploadReply = null;
+    sessionReads = [
+      _session(status: 'processing'),
+      _session(status: 'processing'),
+      _session(),
+    ];
+    dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'));
+    uploads = Dio();
+    api = StubAdapter((options, body) {
+      final path = options.path;
+      if (path == '/api/v1/me/sessions' && options.method == 'POST') {
+        if (createError != null) {
+          final error = createError!;
+          createError = null;
+          return stubJson(403, error);
+        }
+        created++;
+        return stubJson(201, {
+          ..._session(status: 'awaiting_upload', measurements: []),
+          'upload': {
+            'ticket': 'tk-1',
+            'url': 'https://uploads.example.com/api/v1/uploads',
+          },
+        });
+      }
+      if (path == '/api/v1/sessions/s-1' && options.method == 'GET') {
+        return stubJson(
+          200,
+          sessionReads.length > 1 ? sessionReads.removeAt(0) : sessionReads[0],
+        );
+      }
+      if (options.method == 'DELETE') return stubJson(204, {});
+      if (path.endsWith('/save')) {
+        return stubJson(200, _session(status: 'complete'));
+      }
+      if (path.endsWith('/exports')) {
+        return stubJson(201, {'url': 'https://files.example.com/x.csv'});
+      }
+      if (path == '/api/v1/consent' || path == '/api/v1/me') {
+        return stubJson(200, {});
+      }
+      return stubJson(404, _error('not_found'));
+    });
+    uploadAdapter = StubAdapter((options, body) {
+      if (options.uri.host == 'files.example.com') {
+        return ResponseBody.fromString('Measurement,Inches\nBust,35.7\n', 200);
+      }
+      final custom = uploadReply;
+      if (custom != null) return custom(options);
+      return stubJson(202, {});
+    });
+    dio.httpClientAdapter = api;
+    uploads.httpClientAdapter = uploadAdapter;
+  });
+
+  Future<MeasurementSession> submit() => build().submitCapture(
+    front: _photo,
+    side: _photo,
+    userHeightCm: 159.1,
+    template: MeasurementTemplate.women,
+  );
+
+  test('a capture creates the session, uploads both photos and waits', () async {
+    final session = await submit();
+
+    expect(session.status, SessionStatus.pendingSave);
+    expect(session.method, 'anny_fit_v1');
+    expect(session.measurements.single.valueCm, 90.6);
+    final create = api.requests.first;
+    expect(create.options.headers['Idempotency-Key'], isNotEmpty);
+    expect(jsonDecode(create.body), {'input_height_cm': 159.1});
+    final upload = uploadAdapter.requests.single;
+    expect(upload.options.uri.toString(), contains('uploads.example.com'));
+    expect(upload.options.headers['Upload-Ticket'], 'tk-1');
+    expect(upload.body, contains('name="image_front"'));
+    expect(upload.body, contains('name="image_side"'));
+    expect(
+      api.requests.where((r) => r.options.path == '/api/v1/sessions/s-1'),
+      hasLength(3),
+    );
+  });
+
+  test('a relative ticket url resolves against the API origin', () async {
+    api = StubAdapter((options, body) {
+      if (options.method == 'POST') {
+        return stubJson(201, {
+          ..._session(status: 'awaiting_upload'),
+          'upload': {'ticket': 'tk-1', 'url': '/api/v1/uploads'},
+        });
+      }
+      return stubJson(200, _session());
+    });
+    dio.httpClientAdapter = api;
+    await submit();
+    expect(
+      uploadAdapter.requests.single.options.uri.toString(),
+      'https://api.example.com/api/v1/uploads',
+    );
+  });
+
+  test('consent_required records both documents and retries once', () async {
+    createError = _error('consent_required');
+    await submit();
+
+    final paths = [for (final r in api.requests) r.options.path];
+    expect(paths.where((p) => p == '/api/v1/consent'), hasLength(2));
+    expect(created, 1);
+    expect(
+      jsonDecode(
+        api.requests.firstWhere((r) => r.options.path == '/api/v1/consent').body,
+      ),
+      {'document': 'tos', 'version': '1'},
+    );
+  });
+
+  test('template_required sets the template and retries', () async {
+    createError = _error('template_required');
+    await submit();
+
+    final patch = api.requests.firstWhere((r) => r.options.method == 'PATCH');
+    expect(jsonDecode(patch.body), {'measurement_template': 'women'});
+    expect(created, 1);
+  });
+
+  test('failed_qc throws the server code and pose and deletes the session', () async {
+    sessionReads = [
+      _session(
+        status: 'failed_qc',
+        qc: {'code': 'not_side_profile', 'pose': 'side'},
+      ),
+    ];
+
+    await expectLater(
+      submit(),
+      throwsA(
+        isA<CaptureQcException>()
+            .having((e) => e.code, 'code', 'not_side_profile')
+            .having((e) => e.pose, 'pose', CapturePose.side),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(api.requests.any((r) => r.options.method == 'DELETE'), isTrue);
+  });
+
+  test('an unknown qc code reads as not_measurable', () async {
+    sessionReads = [
+      _session(status: 'failed_qc', qc: {'code': 'new_code', 'pose': 'front'}),
+    ];
+
+    await expectLater(
+      submit(),
+      throwsA(
+        isA<CaptureQcException>().having(
+          (e) => e.code,
+          'code',
+          'not_measurable',
+        ),
+      ),
+    );
+  });
+
+  test('an undecodable photo names its pose', () async {
+    uploadReply = (_) => stubJson(
+      422,
+      _error('undecodable_image', {'pose': 'side'}),
+    );
+
+    await expectLater(
+      submit(),
+      throwsA(
+        isA<CaptureQcException>()
+            .having((e) => e.code, 'code', 'undecodable_image')
+            .having((e) => e.pose, 'pose', CapturePose.side),
+      ),
+    );
+  });
+
+  test('an unavailable gateway or a failed pipeline can be retried', () async {
+    uploadReply = (_) => stubJson(503, _error('service_unavailable'));
+    await expectLater(
+      submit(),
+      throwsA(isA<CaptureUnavailableException>()),
+    );
+
+    uploadReply = null;
+    sessionReads = [_session(status: 'failed', errorCode: 'pipeline_busy')];
+    await expectLater(
+      submit(),
+      throwsA(
+        isA<CaptureUnavailableException>().having(
+          (e) => e.reason,
+          'reason',
+          'pipeline_busy',
+        ),
+      ),
+    );
+  });
+
+  test('the vault lists complete sessions with corrections applied', () async {
+    api = StubAdapter((options, body) {
+      return stubJson(200, {
+        'items': [
+          _session(status: 'pending_save'),
+          _session(
+            id: 's-2',
+            status: 'complete',
+            measurements: [
+              {
+                'id': 'a',
+                'name': 'bust',
+                'value_cm': 90.0,
+                'source': 'pipeline',
+                'confidence': 0.9,
+              },
+              {
+                'id': 'b',
+                'name': 'bust',
+                'value_cm': 92.0,
+                'source': 'manual_correction',
+                'confidence': null,
+              },
+            ],
+          ),
+        ],
+        'next_cursor': null,
+      });
+    });
+    dio.httpClientAdapter = api;
+    final repository = build();
+
+    final sessions = await repository.vaultSessions();
+
+    expect(sessions.map((s) => s.id), ['s-2']);
+    expect(sessions.single.measurements.single.valueCm, 92);
+    expect(sessions.single.measurements.single.confidence, isNull);
+    expect(await repository.lastInputHeightCm(), 159.1);
+  });
+
+  test('save, manual entry and the csv export use their routes', () async {
+    final repository = build();
+
+    final saved = await repository.saveSession('s-1');
+    expect(saved.status, SessionStatus.complete);
+    expect(await repository.exportSessionCsv('s-1'), startsWith('Measurement'));
+    await repository.discardSession('s-1');
+
+    final paths = [
+      for (final r in api.requests) '${r.options.method} ${r.options.path}',
+    ];
+    expect(paths, contains('POST /api/v1/sessions/s-1/save'));
+    expect(paths, contains('POST /api/v1/sessions/s-1/exports'));
+    expect(paths, contains('DELETE /api/v1/sessions/s-1'));
+  });
+}
