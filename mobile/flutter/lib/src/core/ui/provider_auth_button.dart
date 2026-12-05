@@ -17,7 +17,7 @@ enum AppAuthProvider {
 }
 
 /// ProviderAuthButton — the Figma `Provider Button` set (61:603): Apple and
-/// Google sign-in on iOS (52 px, 12 px corners) and Android (40 px, pill).
+/// Google sign-in on iOS (52 px, 12 px corners) and Android (44 px, pill).
 /// Apple is a black fill with a white mark and title; Google is a white fill
 /// with a hairline outline, the multi-colour G and dark title; both follow
 /// the Light and Dark variables. [loading] keeps the mark and swaps the
@@ -86,7 +86,7 @@ class ProviderAuthButton extends StatelessWidget {
           clipBehavior: Clip.none,
           children: <Widget>[
             Container(
-              height: ios ? 52 : 40,
+              height: ios ? 52 : 44,
               padding: EdgeInsets.symmetric(
                 horizontal: ios ? AppSpaceTokens.s20 : AppSpaceTokens.s24,
               ),

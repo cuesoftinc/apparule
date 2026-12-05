@@ -3,26 +3,24 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/brand_wordmark.dart';
+import 'package:apparule/src/core/ui/brand_mark.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/fit_readout.dart';
-import 'package:apparule/src/core/ui/photo_slot.dart';
-import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/provider_auth_button.dart';
 import 'package:apparule/src/features/auth/data/auth_providers.dart';
 import 'package:apparule/src/features/auth/presentation/auth_error_copy.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// The Welcome screen (Figma `Welcome`, iOS 68:586 and Android 69:632, Light
-/// and Dark): the wordmark, the hero photo with its Fit Read-out, the
-/// promise, then Apple, Google and Email (iOS order) or Google, Apple and
-/// Email (Android order), and the legal links. Google and Apple go through
-/// the system browser tab; Email pushes the emailed-code request (X-1:
-/// never a password).
+/// The Welcome screen (Figma `Welcome`, iOS 68:586 and Android 567:22985,
+/// Light and Dark): the full-width hero photo with its media pill, the mark,
+/// the promise, then Apple, Google and Email and the legal line. Google and
+/// Apple go through the system browser tab; Email pushes the emailed-code
+/// request (X-1: never a password).
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({this.platform, super.key});
 
@@ -78,7 +76,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final email = Button(
       label: l10n.signInContinueWithEmail,
       kind: ButtonKind.secondary,
-      icon: AppIcons.mail,
       expand: true,
       platform: platform,
       onPressed: () => const EmailRequestRoute().push<void>(context),
@@ -86,6 +83,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
     return Scaffold(
       body: SafeArea(
+        bottom: false,
+        minimum: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
         child: CustomScrollView(
           slivers: <Widget>[
             SliverFillRemaining(
@@ -93,45 +92,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpaceTokens.s20,
-                      AppSpaceTokens.s12,
-                      AppSpaceTokens.s20,
-                      0,
-                    ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: BrandWordmark(height: 32),
-                    ),
-                  ),
+                  // The slot grows with the screen but reports a 180 px
+                  // intrinsic height, so a short screen scrolls instead of
+                  // sizing the hero to the photo's full height.
                   Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpaceTokens.s20,
-                        AppSpaceTokens.s16,
-                        AppSpaceTokens.s20,
-                        0,
-                      ),
-                      // The slot grows with the screen but reports a 180 px
-                      // intrinsic height, so a short screen scrolls instead
-                      // of sizing the hero to the photo's full height.
-                      child: SizedOverflowBox(
-                        size: const Size(0, 180),
-                        child: AppPhotoSlot(
-                          image: const AssetImage(_heroAsset),
-                          height: null,
-                          radius: theme.extension<AppRadii>()!.xl,
-                          semanticLabel: l10n.welcomeHeroLabel,
-                          child: Positioned(
-                            left: AppSpaceTokens.s16,
-                            bottom: AppSpaceTokens.s16,
-                            child: AppFitReadout(
-                              title: l10n.welcomeFitTitle,
-                              detail: l10n.welcomeFitDetail,
-                            ),
-                          ),
-                        ),
+                    child: SizedOverflowBox(
+                      size: const Size(0, 180),
+                      child: _Hero(
+                        label: l10n.welcomeHeroLabel,
+                        pill: l10n.welcomeFitLabel,
                       ),
                     ),
                   ),
@@ -140,20 +109,22 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       AppSpaceTokens.s20,
                       AppSpaceTokens.s16,
                       AppSpaceTokens.s20,
-                      AppSpaceTokens.s12,
+                      AppSpaceTokens.s8,
                     ),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: AppSpaceTokens.s6,
                       children: <Widget>[
+                        const BrandMark(size: 32),
                         Text(
                           l10n.welcomeHeading,
-                          style: typography.display.copyWith(
+                          textAlign: TextAlign.center,
+                          style: typography.title.copyWith(
                             color: colors.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: AppSpaceTokens.s8),
                         Text(
                           l10n.welcomePromise,
+                          textAlign: TextAlign.center,
                           style: typography.body.copyWith(
                             color: colors.textSecondary,
                           ),
@@ -163,23 +134,18 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
-                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s16,
                       AppSpaceTokens.s8,
-                      AppSpaceTokens.s20,
-                      AppSpaceTokens.s4,
+                      AppSpaceTokens.s16,
+                      0,
                     ),
                     child: Column(
-                      spacing: AppSpaceTokens.s12,
+                      spacing: AppSpaceTokens.s8,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         if (providers != null) ...<Widget>[
-                          if (platform.isIos) ...<Widget>[
-                            if (providers.apple) apple,
-                            if (providers.google) google,
-                          ] else ...<Widget>[
-                            if (providers.google) google,
-                            if (providers.apple) apple,
-                          ],
+                          if (providers.apple) apple,
+                          if (providers.google) google,
                           if (providers.email) email,
                           if (!providers.any)
                             Text(
@@ -190,36 +156,20 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                               ),
                             ),
                         ],
+                        if (notice != null)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              notice,
+                              textAlign: TextAlign.center,
+                              style: typography.caption.copyWith(
+                                color: colors.stateDanger,
+                              ),
+                            ),
+                          ),
+                        const _LegalLine(),
                       ],
                     ),
-                  ),
-                  if (notice != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpaceTokens.s20,
-                        AppSpaceTokens.s8,
-                        AppSpaceTokens.s20,
-                        0,
-                      ),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          notice,
-                          textAlign: TextAlign.center,
-                          style: typography.caption.copyWith(
-                            color: colors.stateDanger,
-                          ),
-                        ),
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpaceTokens.s20,
-                      AppSpaceTokens.s4,
-                      AppSpaceTokens.s20,
-                      AppSpaceTokens.s8,
-                    ),
-                    child: _LegalBlock(platform: platform),
                   ),
                 ],
               ),
@@ -231,19 +181,66 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   }
 }
 
-/// The legal block: the caption line, then the Terms of service and Privacy
-/// policy links, each a 36 px accent text control opening the canonical
-/// Cuesoft policy in the browser.
-class _LegalBlock extends StatelessWidget {
-  const _LegalBlock({required this.platform});
+/// The hero (Figma `Hero`): the photo across the full width, cover-fitted,
+/// with the media pill 16 px from the left and bottom edges.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.label, required this.pill});
 
-  final AppPlatform platform;
+  static const String _asset = 'assets/images/welcome_hero.jpg';
 
+  final String label;
+  final String pill;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        Semantics(
+          image: true,
+          label: label,
+          child: ExcludeSemantics(
+            child: Image.asset(_asset, fit: BoxFit.cover),
+          ),
+        ),
+        Positioned(
+          left: AppSpaceTokens.s16,
+          bottom: AppSpaceTokens.s16,
+          child: AppMediaPill(label: pill, icon: AppIcons.check),
+        ),
+      ],
+    );
+  }
+}
+
+/// The legal line (Figma 544:16269): one centred caption sentence whose
+/// Terms of service and Privacy policy open the canonical Cuesoft policy in
+/// the browser.
+class _LegalLine extends StatefulWidget {
+  const _LegalLine();
+
+  @override
+  State<_LegalLine> createState() => _LegalLineState();
+}
+
+class _LegalLineState extends State<_LegalLine> {
   static final Uri _termsUri = Uri.parse('https://terms.cuesoft.io');
   static final Uri _privacyUri = Uri.parse('https://privacy.cuesoft.io');
 
+  late final TapGestureRecognizer _terms = TapGestureRecognizer()
+    ..onTap = () => _open(_termsUri);
+  late final TapGestureRecognizer _privacy = TapGestureRecognizer()
+    ..onTap = () => _open(_privacyUri);
+
   Future<void> _open(Uri uri) =>
       launchUrl(uri, mode: LaunchMode.externalApplication);
+
+  @override
+  void dispose() {
+    _terms.dispose();
+    _privacy.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -251,81 +248,18 @@ class _LegalBlock extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
-    return Column(
-      children: <Widget>[
-        Text(
-          l10n.welcomeLegalPrefix,
-          textAlign: TextAlign.center,
-          style: typography.caption.copyWith(color: colors.textSecondary),
-        ),
-        Wrap(
-          alignment: WrapAlignment.center,
-          children: <Widget>[
-            _LegalLink(
-              label: l10n.welcomeLegalTerms,
-              platform: platform,
-              onPressed: () => _open(_termsUri),
-            ),
-            _LegalLink(
-              label: l10n.welcomeLegalPrivacy,
-              platform: platform,
-              onPressed: () => _open(_privacyUri),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// One Figma legal link (68:634): a 36 px control with 8 px sides and the
-/// platform radius, in accent-pressed text (iOS Button type, Android Body
-/// Strong). The shared ghost `Button` has no 36 px iOS drawing at the Button
-/// type, so this composes the shared press primitive instead.
-class _LegalLink extends StatelessWidget {
-  const _LegalLink({
-    required this.label,
-    required this.platform,
-    required this.onPressed,
-  });
-
-  final String label;
-  final AppPlatform platform;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
-    final ios = platform.isIos;
-    final radius = BorderRadius.circular(ios ? radii.md : radii.full);
-    return AppPressable(
-      onPressed: onPressed,
-      builder: (context, state) => SizedBox(
-        height: 36,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s8,
-              ),
-              child: Center(
-                widthFactor: 1,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: (ios ? typography.button : typography.bodyStrong)
-                      .copyWith(color: colors.accentPressed),
-                ),
-              ),
-            ),
-            ...appControlOverlays(context, state, radius: radius),
-          ],
-        ),
+    return Text.rich(
+      TextSpan(
+        style: typography.caption.copyWith(color: colors.textSecondary),
+        children: <InlineSpan>[
+          TextSpan(text: '${l10n.welcomeLegalPrefix} '),
+          TextSpan(text: l10n.welcomeLegalTerms, recognizer: _terms),
+          TextSpan(text: ' ${l10n.welcomeLegalAnd} '),
+          TextSpan(text: l10n.welcomeLegalPrivacy, recognizer: _privacy),
+          TextSpan(text: l10n.welcomeLegalEnd),
+        ],
       ),
+      textAlign: TextAlign.center,
     );
   }
 }

@@ -11,7 +11,7 @@ enum ButtonKind {
   /// Accent fill, on-accent label.
   primary,
 
-  /// Strong hairline border, no fill, primary-text label.
+  /// Raised fill, no border, primary-text label.
   secondary,
 
   /// No chrome, accent-pressed label.
@@ -35,8 +35,9 @@ enum ButtonSize { md, sm }
 
 /// Button — the Figma `Button` set (14:88): Platform (iOS 12 px radius and
 /// Button type, Android pill and Body Strong) x Style x State. Hover,
-/// pressed, focus and disabled are runtime states; [loading] swaps the label
-/// for a spinner and blocks taps.
+/// pressed, focus and disabled are runtime states; [loading] blocks taps and
+/// swaps the label for a spinner, or, with a [loadingLabel], for the Figma
+/// Loading drawing (raised fill, that label in secondary text).
 class Button extends StatelessWidget {
   const Button({
     required this.label,
@@ -44,6 +45,7 @@ class Button extends StatelessWidget {
     this.kind = ButtonKind.primary,
     this.size = ButtonSize.md,
     this.loading = false,
+    this.loadingLabel,
     this.expand = false,
     this.icon,
     this.platform,
@@ -58,6 +60,9 @@ class Button extends StatelessWidget {
   final ButtonKind kind;
   final ButtonSize size;
   final bool loading;
+
+  /// The busy wording ('Sending…'); no spinner is drawn when set.
+  final String? loadingLabel;
 
   /// Stretch to the parent's width.
   final bool expand;
@@ -99,9 +104,8 @@ class Button extends StatelessWidget {
         fill = colors.accentDefault;
         foreground = colors.textOnAccent;
       case ButtonKind.secondary:
-        fill = null;
+        fill = colors.bgRaised;
         foreground = colors.textPrimary;
-        bordered = true;
       case ButtonKind.ghost:
         fill = null;
         foreground = colors.accentPressed;
@@ -113,19 +117,20 @@ class Button extends StatelessWidget {
         foreground = colors.stateDanger;
         bordered = true;
     }
+    final worded = loading && loadingLabel != null;
     final labelStyle =
         (ios && !compact ? typography.button : typography.bodyStrong).copyWith(
-          color: foreground,
+          color: worded ? colors.textSecondary : foreground,
         );
     final edge = bordered ? 1.0 : 0.0;
 
     return AppPressable(
       onPressed: loading ? null : onPressed,
       focusNode: focusNode,
-      semanticLabel: label,
+      semanticLabel: worded ? loadingLabel : label,
       excludeSemantics: true,
       builder: (context, state) {
-        final content = loading
+        final content = loading && !worded
             ? SizedBox(
                 width: 18,
                 height: 18,
@@ -143,7 +148,7 @@ class Button extends StatelessWidget {
                   ],
                   Flexible(
                     child: Text(
-                      label,
+                      worded ? loadingLabel! : label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       softWrap: false,
@@ -160,7 +165,7 @@ class Button extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: horizontal),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: fill,
+                color: worded ? colors.bgRaised : fill,
                 borderRadius: radius,
                 border: bordered ? Border.all(color: colors.lineStrong) : null,
               ),

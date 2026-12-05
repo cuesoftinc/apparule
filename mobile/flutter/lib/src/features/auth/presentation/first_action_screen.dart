@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/first_action_flag.dart';
 import 'package:apparule/src/features/auth/presentation/auth_step_scaffold.dart';
@@ -69,12 +70,8 @@ class FirstActionScreen extends ConsumerWidget {
     );
 
     return AuthStepScaffold(
-      header: AppHeader(
-        style: AppHeaderStyle.largeTitle,
-        platform: resolved,
-        heading: l10n.firstActionTitle(name),
-        subtitle: l10n.firstActionSubtitle,
-      ),
+      header: AppHeader(platform: resolved, title: l10n.firstActionTitle(name)),
+      lead: AppPageLead(eyebrow: l10n.firstActionSubtitle),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpaceTokens.s20,

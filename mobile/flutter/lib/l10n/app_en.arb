@@ -9,10 +9,6 @@
   "tabExplore": "Explore",
   "tabOrders": "Orders",
   "tabProfile": "Profile",
-  "signInTitle": "Sign In",
-  "@signInTitle": {
-    "description": "Sign-in screens: the iOS bar title on the email and code steps."
-  },
   "signInBack": "Back",
   "@signInBack": {
     "description": "Back button name on the email, code and age steps."
@@ -29,13 +25,9 @@
   "@welcomeHeroLabel": {
     "description": "Welcome screen: accessible description of the hero photo."
   },
-  "welcomeFitTitle": "Fits You",
-  "@welcomeFitTitle": {
-    "description": "Welcome screen: the hero Fit Read-out title."
-  },
-  "welcomeFitDetail": "Bust 36.5 in · Shoulder 15.0 in",
-  "@welcomeFitDetail": {
-    "description": "Welcome screen: the hero Fit Read-out detail."
+  "welcomeFitLabel": "Fits You · Bust 36.5 in · Shoulder 15.0 in",
+  "@welcomeFitLabel": {
+    "description": "Welcome screen: the hero media pill."
   },
   "signInContinueWithGoogle": "Continue with Google",
   "@signInContinueWithGoogle": {
@@ -61,9 +53,17 @@
   "@welcomeLegalTerms": {
     "description": "Welcome screen legal link → https://terms.cuesoft.io."
   },
+  "welcomeLegalAnd": "and",
+  "@welcomeLegalAnd": {
+    "description": "Welcome screen legal line, between the Terms of service and Privacy policy links."
+  },
   "welcomeLegalPrivacy": "Privacy policy",
   "@welcomeLegalPrivacy": {
     "description": "Welcome screen legal link → https://privacy.cuesoft.io."
+  },
+  "welcomeLegalEnd": ".",
+  "@welcomeLegalEnd": {
+    "description": "Welcome screen legal line, the closing full stop."
   },
   "signInLegalTerms": "Terms",
   "@signInLegalTerms": {
@@ -82,15 +82,12 @@
   "emailRequestSend": "Send Code",
   "emailCodeEyebrow": "Step 2 of 2",
   "emailCodeHeading": "Enter Your Code",
-  "emailCodeSubtitle": "We sent a 6-digit code to {email}. It expires in {minutes, plural, =1{1 minute} other{{minutes} minutes}}.",
+  "emailCodeSubtitle": "We sent a 6-digit code to {email}.",
   "@emailCodeSubtitle": {
     "description": "Code step subtitle; the API answers the same for any address.",
     "placeholders": {
       "email": {
         "type": "String"
-      },
-      "minutes": {
-        "type": "int"
       }
     }
   },
@@ -136,17 +133,16 @@
   "@signInErrorGeneric": {
     "description": "Fallback sign-in failure copy; the CTA is the retry."
   },
-  "ageTitle": "Your Age",
-  "ageEyebrow": "One Last Step",
+  "ageEyebrow": "Your Age",
   "ageHeading": "How Old Are You?",
-  "ageSubtitle": "Apparule is for people 13 and over. Under 18? A parent or guardian must agree first.",
+  "ageSubtitle": "Apparule is for people 13 and over. Under 18s need a parent or guardian to agree.",
   "ageAdult": "I am 18 or older",
   "ageAdultDetail": "You agree to the terms for yourself.",
   "ageTeen": "I am 13 to 17",
-  "ageTeenDetail": "A parent or guardian must agree before you continue.",
+  "ageTeenDetail": "A parent or guardian must agree before you can use Apparule.",
   "ageParentEmailLabel": "Parent or Guardian Email",
   "ageParentEmailHint": "parent@example.com",
-  "ageParentEmailHelper": "We will email them a link to approve your account.",
+  "ageParentEmailHelper": "We will email them a link to approve you.",
   "ageAskedParent": "I have asked my parent or guardian",
   "ageSendConsent": "Send Consent Request",
   "ageContinue": "Continue",
@@ -1554,7 +1550,11 @@
   "feedViewProfile": "View {username} profile",
   "@feedViewProfile": {
     "description": "Designer name on a feed look opens that profile.",
-    "placeholders": {"username": {"type": "String"}}
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
   },
   "feedOpenPost": "Open post",
   "@feedOpenPost": {
@@ -1567,10 +1567,18 @@
   "postViewAllComments": "View all {count} comments",
   "@postViewAllComments": {
     "description": "Post detail: opens the comments sheet.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "postMoreOptions": "More options",
   "@postMoreOptions": {
     "description": "Post detail top bar: opens the post options sheet."
+  },
+  "emailRequestSending": "Sending…",
+  "@emailRequestSending": {
+    "description": "Send Code button while the request is in flight (Figma Email Code Request Loading)."
   }
 }

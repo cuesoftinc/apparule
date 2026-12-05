@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 /// "Didn’t get a code?" followed by either the muted [countdownLabel]
 /// ("Resend in 0:42") while counting, or the accent [resendLabel] button
 /// ("Resend Code") once ready. iOS rows are 52 px with a 12 px radius;
-/// Android rows are 40 px with a pill radius.
+/// Android rows are 44 px with a pill radius.
 class AppResendRow extends StatelessWidget {
   const AppResendRow({
     required this.prompt,
@@ -36,7 +36,7 @@ class AppResendRow extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
     final ios = AppPlatform.resolve(context, platform).isIos;
-    final height = ios ? 52.0 : 40.0;
+    final height = ios ? 52.0 : 44.0;
     final radius = BorderRadius.circular(ios ? radii.md : radii.full);
     final counting = countdownLabel != null;
 

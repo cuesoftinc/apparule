@@ -32,6 +32,14 @@ abstract final class AppTypeTokens {
     letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
+  static const TextStyle barTitle = TextStyle(
+    fontFamily: 'Space Grotesk',
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
+    height: 22 / 17,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
   static const TextStyle body = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
     fontSize: 14,

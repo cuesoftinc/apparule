@@ -3,8 +3,8 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AppTextField — the Figma `Input` set (16:56): a labelled 52 px field with
-/// an optional unit suffix and a helper line. States Default / Hover / Focus
+/// AppTextField — the Figma `Input` set (16:56): a label, a 52 px field
+/// ruled by a bottom hairline, an optional unit suffix and a helper line. States Default / Hover / Focus
 /// / Filled / Error / Disabled are runtime state: hover follows the pointer,
 /// focus follows the focus node, Filled is a non-empty value, Error is a
 /// non-null [errorText] (which replaces [helperText]) and Disabled is
@@ -105,7 +105,6 @@ class _AppTextFieldState extends State<AppTextField> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
     final disabled = !widget.enabled;
@@ -113,28 +112,22 @@ class _AppTextFieldState extends State<AppTextField> {
     final focused = _focused && !disabled;
     final hovered = _hovered && !disabled && !focused;
 
-    final Color fill;
     final Color borderColor;
     final double borderWidth;
     if (disabled) {
-      fill = colors.bgRaised;
-      borderColor = colors.lineStrong;
+      borderColor = colors.lineHairline;
       borderWidth = 1;
     } else if (error) {
-      fill = colors.bgSurface;
       borderColor = colors.stateDanger;
       borderWidth = 1.5;
     } else if (focused) {
-      fill = colors.bgSurface;
       borderColor = colors.focusRing;
       borderWidth = 2;
     } else if (hovered) {
-      fill = colors.bgSurface;
-      borderColor = colors.textSecondary;
+      borderColor = colors.lineStrong;
       borderWidth = 1;
     } else {
-      fill = colors.bgSurface;
-      borderColor = colors.lineStrong;
+      borderColor = colors.lineHairline;
       borderWidth = 1;
     }
 
@@ -144,13 +137,12 @@ class _AppTextFieldState extends State<AppTextField> {
     final field = Container(
       constraints: const BoxConstraints(minHeight: 52),
       padding: EdgeInsets.symmetric(
-        horizontal: AppSpaceTokens.s16,
         vertical: multiline ? AppSpaceTokens.s12 : 0,
       ),
       decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(radii.md),
-        border: Border.all(color: borderColor, width: borderWidth),
+        border: Border(
+          bottom: BorderSide(color: borderColor, width: borderWidth),
+        ),
       ),
       child: Row(
         children: <Widget>[
