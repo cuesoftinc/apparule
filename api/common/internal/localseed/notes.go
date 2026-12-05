@@ -185,6 +185,10 @@ func (r *run) totals(tx pgx.Tx) error {
 		{&t.Notifications, `SELECT count(*) FROM notification WHERE account_id::text = ANY($1)`, []any{owners}},
 		{&t.Sessions, `SELECT count(*) FROM measurement_session WHERE idempotency_key = $1`, []any{sessionKey}},
 		{&t.Measurements, `SELECT count(*) FROM measurement m JOIN measurement_session s ON s.id = m.session_id WHERE s.idempotency_key = $1`, []any{sessionKey}},
+		{&t.AgeBands, `SELECT count(*) FROM account WHERE age_band IS NOT NULL AND id::text = ANY($1)`, []any{owners}},
+		{&t.Blocks, `SELECT count(*) FROM block WHERE blocker_id::text = ANY($1)`, []any{owners}},
+		{&t.Reposts, `SELECT count(*) FROM repost WHERE post_id::text = ANY($1)`, []any{ids}},
+		{&t.Reports, `SELECT count(*) FROM report WHERE id::text = ANY($1)`, []any{r.glueReportIDs()}},
 	} {
 		if err := q(step.dst, step.sql, step.args...); err != nil {
 			return err
