@@ -99,6 +99,7 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
             ),
         ],
         deletionPending: me['deletion_state'] == 'deletion_pending',
+        signInMethod: SignInMethod.fromWire(me['sign_in_method']),
       );
     }
   }
