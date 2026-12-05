@@ -8,7 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
 import type { Post } from "@/models";
-import { formatAgo, formatNaira } from "@/lib/format";
+import { formatAgo, formatMoney } from "@/lib/format";
 import { usePost } from "@/controllers/use-post";
 import { useAuth } from "@/auth/AuthContext";
 import { ActionRow } from "@/components/ui/ActionRow";
@@ -155,7 +155,7 @@ export function PostDetailView({
           <p className="pt-1 text-caption text-text-2">
             {post.style_tags.map((t) => `#${t}`).join(" ")}
             {post.base_price_cents !== null
-              ? ` · from ${formatNaira(post.base_price_cents)}`
+              ? ` · from ${formatMoney(post.base_price_cents, post.currency)}`
               : " · quote on request"}
             {` · ${post.turnaround_days}d turnaround`}
           </p>

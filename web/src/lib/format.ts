@@ -1,14 +1,70 @@
 // Formatting utilities — money and measurements render with tabular
 // numerals (design.md §2 Type); pair these with the `tnum` class.
 
-/** Kobo/cents → "₦45,000" (whole naira; v1 amounts are whole-naira). */
-export function formatNaira(cents: number, currency = "NGN"): string {
-  const naira = cents / 100;
-  const formatted = new Intl.NumberFormat("en-NG", {
-    maximumFractionDigits: naira % 1 === 0 ? 0 : 2,
-  }).format(Math.abs(naira));
-  const symbol = currency === "NGN" ? "₦" : `${currency} `;
-  return `${cents < 0 ? "−" : ""}${symbol}${formatted}`;
+export interface MoneyOptions {
+  /** Two dollar currencies on one screen: US$, CA$, A$ instead of a bare $. */
+  disambiguate?: boolean;
+}
+
+const MONEY_LOCALE = "en-NG";
+
+function currencyPart(
+  currency: string,
+  currencyDisplay: "symbol" | "narrowSymbol",
+): string | undefined {
+  return new Intl.NumberFormat(MONEY_LOCALE, {
+    style: "currency",
+    currency,
+    currencyDisplay,
+  })
+    .formatToParts(0)
+    .find((part) => part.type === "currency")?.value;
+}
+
+/**
+ * The currency's own symbol ("₦", "£", "€", "$"), never an ISO code.
+ * Currencies with no distinct CLDR symbol return what CLDR gives.
+ */
+export function currencySymbol(currency = "NGN"): string {
+  try {
+    return currencyPart(currency, "narrowSymbol") ?? "¤";
+  } catch {
+    return "¤";
+  }
+}
+
+/**
+ * Minor units → "₦45,000" / "£85" / "$85" (C60: the symbol joined to the
+ * number, never an ISO code). Whole units drop the decimals. `disambiguate`
+ * writes US$ / CA$ / A$ for a dollar currency; use it only where two dollar
+ * currencies share a screen or message.
+ */
+export function formatMoney(
+  cents: number,
+  currency = "NGN",
+  { disambiguate = false }: MoneyOptions = {},
+): string {
+  const units = cents / 100;
+  const digits = units % 1 === 0 ? 0 : 2;
+  const sign = cents < 0 ? "−" : "";
+  try {
+    const narrow = currencyPart(currency, "narrowSymbol");
+    const wide = currencyPart(currency, "symbol");
+    const currencyDisplay =
+      disambiguate && narrow === "$" && wide !== currency.toUpperCase()
+        ? "symbol"
+        : "narrowSymbol";
+    const formatted = new Intl.NumberFormat(MONEY_LOCALE, {
+      style: "currency",
+      currency,
+      currencyDisplay,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(Math.abs(units));
+    return `${sign}${formatted}`;
+  } catch {
+    return `${sign}¤${Math.abs(units)}`;
+  }
 }
 
 /** Unit-toggle conversion canon (MI-13): storage is always cm. */

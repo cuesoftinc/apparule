@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Clock } from "lucide-react";
 import type { CommissionRequest, OrderStatus } from "@/models";
-import { formatCm, formatNaira } from "@/lib/format";
+import { formatCm, formatMoney } from "@/lib/format";
 import { useAuth } from "@/auth/AuthContext";
 import { useOrder } from "@/controllers/use-orders";
 import { useThread } from "@/controllers/use-thread";
@@ -114,7 +114,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
     const eventLabel = (kind: string): string => {
       if (kind === "quoted") {
         return order.quote_cents !== null
-          ? `Quote sent · ${formatNaira(order.quote_cents)}`
+          ? `Quote sent · ${formatMoney(order.quote_cents, order.currency)}`
           : "Quote sent";
       }
       if (kind === "paid") return "Payment held in escrow";

@@ -7,7 +7,7 @@
 import clsx from "clsx";
 import Image from "next/image";
 import type { CommissionRequest, OrderStatus } from "@/models";
-import { formatNaira } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { Button } from "./Button";
 import { StatusPill } from "./StatusPill";
 
@@ -73,7 +73,7 @@ export function RequestCard({
     action = { label: "View order" };
   }
   const amount = order.quote_cents ?? order.budget_cents;
-  const price = amount !== null ? formatNaira(amount, order.currency) : null;
+  const price = amount !== null ? formatMoney(amount, order.currency) : null;
 
   return (
     <div

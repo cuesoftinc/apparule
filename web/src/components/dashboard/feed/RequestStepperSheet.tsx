@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import type { Post } from "@/models";
-import { formatNaira, formatCm } from "@/lib/format";
+import { formatMoney, formatCm } from "@/lib/format";
 import {
   useRequestStepper,
   type StepperDetails,
@@ -210,7 +210,7 @@ export function RequestStepperSheet({
                 label="Budget (optional)"
                 helper={
                   post.base_price_cents !== null
-                    ? `Designer's base price is ${formatNaira(post.base_price_cents)}`
+                    ? `Designer's base price is ${formatMoney(post.base_price_cents, post.currency)}`
                     : undefined
                 }
               >
@@ -218,6 +218,7 @@ export function RequestStepperSheet({
                   id={budgetId}
                   kind="currency"
                   aria-label="Budget"
+                  currency={post.currency}
                   placeholder="45,000"
                   value={
                     details.budgetCents !== null
@@ -294,7 +295,7 @@ export function RequestStepperSheet({
                   <p className="text-caption text-text-2">
                     {post.designer.username}
                     {post.base_price_cents !== null
-                      ? ` · from ${formatNaira(post.base_price_cents)}`
+                      ? ` · from ${formatMoney(post.base_price_cents, post.currency)}`
                       : " · quote on request"}
                   </p>
                 </div>
@@ -352,7 +353,7 @@ export function RequestStepperSheet({
                   <dt className="text-text-2">Budget</dt>
                   <dd className="tnum text-text">
                     {details.budgetCents !== null
-                      ? formatNaira(details.budgetCents)
+                      ? formatMoney(details.budgetCents, post.currency)
                       : "Open to quote"}
                   </dd>
                 </div>

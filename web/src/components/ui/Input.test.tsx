@@ -50,9 +50,15 @@ describe("Input (§8.2 + §8.2b kinds)", () => {
     expect(onUnitChange).toHaveBeenCalledWith("cm");
   });
 
-  it("currency kind shows the ₦ prefix", () => {
+  it("currency kind shows the ₦ prefix and no ISO code", () => {
     render(<Input kind="currency" aria-label="budget" />);
     expect(screen.getByText("₦")).toBeInTheDocument();
+    expect(screen.queryByText("NGN")).not.toBeInTheDocument();
+  });
+
+  it("currency kind takes the symbol of the given currency", () => {
+    render(<Input kind="currency" currency="GBP" aria-label="budget" />);
+    expect(screen.getByText("£")).toBeInTheDocument();
   });
 
   it("textarea kind counts down from 500 (0–500 counter)", async () => {

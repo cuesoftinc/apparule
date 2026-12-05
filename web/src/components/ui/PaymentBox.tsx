@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
-import { formatNaira } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { Button } from "./Button";
 
 export type PaymentBoxState =
@@ -155,9 +155,9 @@ export function PaymentBox({
   const shape = shapeFor(
     state,
     role,
-    formatNaira(quoteCents, currency),
-    formatNaira(fee, currency),
-    formatNaira(net, currency),
+    formatMoney(quoteCents, currency),
+    formatMoney(fee, currency),
+    formatMoney(net, currency),
   );
   const Icon = shape.icon;
 
