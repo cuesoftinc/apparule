@@ -61,14 +61,14 @@ account-scoped with row-level security behind it; cross-account access is
 | Method & path | Purpose |
 | --- | --- |
 | `GET /feed` | followed designers' posts, ranked; cursor = frozen rank snapshot (24 h) |
-| `GET /explore?q&tags&price_band&max_turnaround_days&near_me` | filtered posts; bands `budget` < 25k, `mid` 25–100k, `premium` > 100k NGN; `near_me=1` ranks by proximity tier (city > state > country), never a gate |
+| `GET /explore?q&tags&price_band&max_turnaround_days&near_me` | filtered posts; bands `budget` < 25k, `mid` 25–100k, `premium` > 100k are NGN amounts and match only posts priced in NGN (no exchange rate until C37's daily rate lands); `near_me=1` ranks by proximity tier (city > state > country), never a gate |
 | `POST /media/tickets` · `GET /media/batches/{id}` | reserve a composer upload `{count}` (designers) and poll it; items carry a preview URL; a refused batch carries `moderation {outcome, message, appeal, can_appeal}` |
 | `POST /media/appeals` | Ask for Review `{appeal_token}`: send a photo the upload gate was unsure about to staff, once, by the account that was refused (`404 appeal_not_found` · `409 appeal_closed` · `410 appeal_expired`) |
 | `POST /posts` · `GET /posts/{id}` · `DELETE /posts/{id}` | create (`media: [{media_id \| url, alt_text}]`, 1–10 images; a designer profile is needed, KYC is not); read; delete (author) |
 | `POST/DELETE /posts/{id}/like` · `POST/DELETE /posts/{id}/save` | idempotent toggles |
 | `GET/POST /posts/{id}/comments` | comments (≤ 500 chars) |
 | `POST/DELETE /follows/{designer}` | follow a designer (idempotent) |
-| `GET /profiles/{username}` · `/posts` · `/followers` · `/following` | public profiles with derived counts |
+| `GET /profiles/{username}` · `/posts` · `/followers` · `/following` | public profiles with derived counts; `/followers` of a user with no followers (any regular user included) is `200` with an empty `items`, `404` only for a missing, suspended or blocked profile |
 | `GET /designers?q=` · `GET /designers/suggested` | designer search and suggestions |
 | `POST /reports` · `POST/DELETE /blocks/{account}` | reports (`post \| comment \| account`); silent blocks |
 | `GET /moderation/queue` · `POST /moderation/reports/{id}/action` | staff: queue; `hide_post \| suspend_account \| dismiss`, and `approve_upload` on an appeal (a report with subject `upload`) |
