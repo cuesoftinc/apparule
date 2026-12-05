@@ -20,7 +20,14 @@ const CODE = `(?:${ISO})`;
 const SCAN_DIRS = ["src", "e2e", "public", "dev-assets", "scripts"];
 const SCAN_FILES = ["README.md"];
 const EXTENSIONS = /\.(ts|tsx|js|jsx|mjs|cjs|json|ya?ml|html|md|mdx|svg|txt)$/;
-const SKIP_DIRS = new Set(["node_modules", ".next", "out", "build", "legacy"]);
+const SKIP_DIRS = new Set([
+  "node_modules",
+  ".next",
+  "out",
+  "build",
+  "legacy",
+  "generated",
+]);
 const SKIP_FILES = new Set([
   "scripts/check-currency.mjs",
   "src/lib/check-currency.test.ts",
