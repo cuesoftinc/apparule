@@ -16,13 +16,14 @@ class CameraServiceFiles implements CameraService {
 
   final String _directory;
 
-  /// iOS keeps the app container's Documents under `$HOME`; Android reads
-  /// the app's external files folder.
+  /// iOS keeps the proof frames in the app container's Documents (the
+  /// container is the parent of the temp folder); Android reads the app's
+  /// external files folder.
   static String defaultDirectory() {
     if (Platform.isAndroid) {
       return '/storage/emulated/0/Android/data/io.cuesoft.apparule.dev/files';
     }
-    return '${Platform.environment['HOME']}/Documents/capture-proof';
+    return '${Directory.systemTemp.parent.path}/Documents/capture-proof';
   }
 
   File _file(CapturePose pose) => File('$_directory/${pose.wireName}.jpg');
