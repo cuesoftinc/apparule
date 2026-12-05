@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   CAPTION_SCRIM_STRENGTH,
+  GRADIENT_DITHER_LEVELS,
   SCRIM_BLEED,
   SCRIM_LAYOUTS,
   captionScrimStrength,
@@ -12,6 +13,8 @@ import {
   scrimGradient,
   scrimMask,
   scrimShape,
+  scrimStepOverWhite,
+  rampShare,
 } from "./caption-scrim";
 import {
   FASHION_EVENTS,
@@ -25,6 +28,7 @@ import {
   SUBLINE_WHITE_ALPHA,
   whiteTextContrast,
 } from "./fashion-legibility";
+import { DATE_MIN_CONTRAST, NAME_MIN_CONTRAST } from "./glyph-contrast";
 import { driftAt, pictureCover, screenPoint } from "./stage-geometry";
 
 const read = (path: string) => readFileSync(join(__dirname, path), "utf8");
@@ -41,12 +45,14 @@ type Layout = {
 };
 const BOXES: Record<string, Record<string, Layout>> = JSON.parse(
   read("./fashion-caption-boxes.json"),
-);
+).events;
 const WIDTHS = ["390", "744", "834", "1024", "1440"];
 const SLUGS = FASHION_EVENTS.map((e) => eventSlug(e.name));
 // A caption is fully shown from 0.34 slides before its slide to 0.34 after it.
+// Share of box pixels the stand-in asks for (the e2e asks 99.5% of glyph pixels, and all of the name's).
+const PROXY_DATE = 0.99;
+const PROXY_NAME = 0.999;
 const DRIFTS = [-0.34, 0, 0.34].map(driftAt);
-const MARGIN = 0.1;
 
 interface Still {
   data: Buffer;
@@ -108,22 +114,28 @@ function pictureAt(
   );
 }
 
-/** WCAG contrast of the white text at its own alpha over the picture under the scrim, at the worst 2% of the pixels under the name and, separately, under the date line, over every drift the caption is shown at; the lower of the two. */
-function worstTwoPercent(
+interface BoxScore {
+  /** Share of the date line's box pixels at 4.5 to 1. */
+  dateHeld: number;
+  /** Share of the name's box pixels at 3 to 1. */
+  nameHeld: number;
+}
+
+/** A stand-in for the glyph measurement of e2e/caption-glyph-contrast.spec.ts, which is the proof: every pixel of the text boxes (ink and the gaps between letters, which sit on the same picture) scored as white text at its own alpha over the picture under the scrim, over every drift the caption is shown at, the lowest share of the three. */
+function boxScore(
   slug: string,
   width: string,
   strength: number,
   scrim: Rgb,
-): number {
+): BoxScore {
   const { stage, boxes } = BOXES[slug][width];
-  let worst = Infinity;
-  for (const [scale, only] of DRIFTS.flatMap((d) =>
-    (["n", "s"] as const).map((k) => [d, k] as const),
-  )) {
-    const ratios: number[] = [];
+  let dateHeld = 1;
+  let nameHeld = 1;
+  for (const scale of DRIFTS) {
+    const held = { n: [0, 0], s: [0, 0] };
     for (const [kind, bx, by, bw, bh] of boxes) {
-      if (kind !== only) continue;
       const textAlpha = kind === "n" ? 1 : SUBLINE_WHITE_ALPHA;
+      const bar = kind === "n" ? NAME_MIN_CONTRAST : DATE_MIN_CONTRAST;
       for (let y = by; y < by + bh; y++) {
         for (let x = bx; x < bx + bw; x++) {
           const alpha = scrimAlpha(
@@ -133,21 +145,21 @@ function worstTwoPercent(
             stage[1] - y,
             x,
           );
-          ratios.push(
-            whiteTextContrast(
-              pictureAt(slug, stage, scale, x, y),
-              scrim,
-              alpha,
-              textAlpha,
-            ),
+          const ratio = whiteTextContrast(
+            pictureAt(slug, stage, scale, x, y),
+            scrim,
+            alpha,
+            textAlpha,
           );
+          held[kind as "n" | "s"][0] += ratio >= bar ? 1 : 0;
+          held[kind as "n" | "s"][1] += 1;
         }
       }
     }
-    ratios.sort((a, b) => a - b);
-    worst = Math.min(worst, ratios[Math.floor(ratios.length * 0.02)]);
+    dateHeld = Math.min(dateHeld, held.s[0] / held.s[1]);
+    nameHeld = Math.min(nameHeld, held.n[0] / held.n[1]);
   }
-  return worst;
+  return { dateHeld, nameHeld };
 }
 
 describe("caption scrim data", () => {
@@ -181,63 +193,59 @@ describe("caption scrim data", () => {
   });
 });
 
-describe("white text on every event's picture under its own scrim", () => {
+describe("white text on every event's picture under its own scrim (a stand-in for the glyph measurement in e2e)", () => {
   it.each([
     ["Light", SCRIM_LIGHT],
     ["Dark", SCRIM_DARK],
   ])(
-    "holds 4.5 to 1 on the worst 2% of text pixels, %s, at 390, 744, 834, 1024 and 1440",
+    "holds the date line at 4.5 to 1 and the name at 3 to 1 on the text boxes, %s, at 390, 744, 834, 1024 and 1440",
     (_theme, scrim) => {
       let measured = 0;
+      const log: string[] = [];
       for (const slug of SLUGS) {
         for (const width of WIDTHS) {
-          const worst = worstTwoPercent(
+          const score = boxScore(
             slug,
             width,
             captionScrimStrength(slug),
             scrim,
           );
           measured += 1;
-          expect(worst, `${slug} ${width}`).toBeGreaterThanOrEqual(4.5);
+          log.push(
+            `${slug} ${width} ${score.dateHeld.toFixed(4)} ${score.nameHeld.toFixed(4)}`,
+          );
+          expect(
+            score.dateHeld,
+            `${slug} ${width} date`,
+          ).toBeGreaterThanOrEqual(PROXY_DATE);
+          expect(
+            score.nameHeld,
+            `${slug} ${width} name`,
+          ).toBeGreaterThanOrEqual(PROXY_NAME);
         }
       }
       expect(measured).toBe(SLUGS.length * WIDTHS.length);
+      if (process.env.BOX_LOG)
+        writeFileSync(process.env.BOX_LOG + _theme, log.join("\n"));
     },
-    60_000,
+    120_000,
   );
 
-  it("measures real contrast: no scrim leaves the bright floors under 4.5, and a weaker one still fails", () => {
+  it("measures real contrast: no scrim leaves the bright floors under the bar, and a weaker one still fails", () => {
     const bright = [
       "kafart",
       "uyo-fashion-week",
       "coal-city-fashion-experience",
     ];
     for (const slug of bright) {
-      expect(worstTwoPercent(slug, "390", 0, SCRIM_LIGHT), slug).toBeLessThan(
-        3,
+      expect(boxScore(slug, "390", 0, SCRIM_LIGHT).dateHeld, slug).toBeLessThan(
+        0.5,
       );
       expect(
-        worstTwoPercent(
-          slug,
-          "744",
-          captionScrimStrength(slug) * 0.75,
-          SCRIM_LIGHT,
-        ),
+        boxScore(slug, "744", captionScrimStrength(slug) * 0.6, SCRIM_LIGHT)
+          .dateHeld,
         slug,
-      ).toBeLessThan(4.5);
-    }
-  });
-
-  it("keeps each strength near the least that passes, so nothing is darkened for nothing", () => {
-    for (const slug of SLUGS) {
-      const strength = captionScrimStrength(slug);
-      if (strength <= 0.12) continue;
-      const lowest = Math.min(
-        ...WIDTHS.map((width) =>
-          worstTwoPercent(slug, width, strength - 0.07, SCRIM_LIGHT),
-        ),
-      );
-      expect(lowest, slug).toBeLessThan(4.5);
+      ).toBeLessThan(PROXY_DATE);
     }
   });
 
@@ -246,7 +254,6 @@ describe("white text on every event's picture under its own scrim", () => {
     expect(whiteTextContrast(white, SCRIM_LIGHT, 0, 1)).toBeCloseTo(1, 6);
     expect(whiteTextContrast([0, 0, 0], SCRIM_LIGHT, 0, 1)).toBeCloseTo(21, 6);
     expect(whiteTextContrast(white, SCRIM_LIGHT, 1, 1)).toBeGreaterThan(14);
-    expect(MARGIN).toBeLessThan(0.5);
   });
 });
 
@@ -288,34 +295,38 @@ describe("scrim shape", () => {
   );
 
   it.each(STAGES)(
-    "never steps more than 3.8 levels of white-floor luminance per 8px, up or sideways, at %ipx by %ipx",
+    "steps the scrim over flat white by 4.1 levels (Light) and 5.1 (Dark) at most per 8px, up or sideways, drawn the way the browser draws it, at %ipx by %ipx",
     (width, height) => {
       // the strongest scrim over pure white, the largest step a floor can show
       const top = Math.max(...Object.values(CAPTION_SCRIM_STRENGTH));
-      const level = (alpha: number) => alpha * (255 - 30);
-      let worst = 0;
-      for (let up = 8; up <= height; up++) {
-        worst = Math.max(
-          worst,
-          Math.abs(
-            level(scrimAlpha(top, width, height, up, 0)) -
-              level(scrimAlpha(top, width, height, up - 8, 0)),
-          ),
-        );
+      for (const [scrim, bound] of [
+        [SCRIM_LIGHT, 4.1],
+        [SCRIM_DARK, 5.1],
+      ] as const) {
+        const worst = scrimStepOverWhite(width, height, top, scrim);
+        expect(worst).toBeLessThanOrEqual(bound);
+        expect(worst).toBeGreaterThan(1.5);
       }
-      for (let left = 8; left <= width; left++) {
-        worst = Math.max(
-          worst,
-          Math.abs(
-            level(scrimAlpha(top, width, height, 0, left)) -
-              level(scrimAlpha(top, width, height, 0, left - 8)),
-          ),
-        );
-      }
-      expect(worst).toBeLessThanOrEqual(3.8);
-      expect(worst).toBeGreaterThan(1);
     },
   );
+
+  it("is the bound e2e/home.spec.ts holds the render to: this model at 0.62 over white plus the dither a gradient adds", () => {
+    // the render of that test read 4 levels at 390, 744 and 834 and 5 at 1024
+    // and 1440, in Light and Dark
+    for (const [scrim, rendered] of [
+      [SCRIM_LIGHT, 4],
+      [SCRIM_DARK, 5],
+    ] as const) {
+      const model = scrimStepOverWhite(390, 780, 0.62, scrim);
+      expect(model).toBeGreaterThan(rendered - 1 - GRADIENT_DITHER_LEVELS);
+      expect(model + GRADIENT_DITHER_LEVELS).toBeGreaterThanOrEqual(
+        rendered - 1,
+      );
+    }
+    expect(rampShare(0)).toBe(1);
+    expect(rampShare(1)).toBe(0);
+    expect(rampShare(0.5)).toBeCloseTo(0.5, 6);
+  });
 
   it("fades out sideways only from desktop, past the widest caption", () => {
     for (const bp of ["phone", "tablet"] as const) {

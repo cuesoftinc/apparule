@@ -1,9 +1,9 @@
 // Draws the walker's current video frame onto a canvas lit by the venue: a key
-// light across the figure, a rim on its lit edge for night and dusk, and a
-// mirrored copy for the reflection on glossy runways. Everything is drawn from
-// the same frame in the same call, so the layers never fall out of step with
-// the scrubbed time, and the key light and rim are drawn source-atop so they
-// only ever land on the walker.
+// light across the figure, the venue picture's film grain, and a mirrored copy
+// for the reflection on glossy runways. Everything is drawn from the same frame
+// in the same call, so the layers never fall out of step with the scrubbed
+// time, and the key light and the grain are drawn source-atop so they only ever
+// land on the walker.
 import type { Rgb, WalkerLook } from "@/data/fashion-events";
 import { WALKER_FEET, WALKER_SOLES } from "@/data/walker-feet";
 
@@ -12,9 +12,14 @@ type Ctx = CanvasRenderingContext2D;
 /** Canvas pixel size of the walker clip. */
 export const WALKER_W = 1080;
 export const WALKER_H = 1920;
-// The rim is cut at a quarter of the size, which also softens it.
-const RIM_DIV = 4;
-const RIM_SHIFT = 2;
+// Film grain: a tile of seeded Gaussian noise, white where it is above zero and
+// black where below, laid source-atop. Drawn at alpha A it moves a pixel of
+// luminance p by A * |v| * (255 - p) / 3 up or A * |v| * p / 3 down; measured on
+// screen (grain-eval at phone and desktop, torso pixels) the standard deviation
+// is A * GRAIN_GAIN levels, so a look's `grain` is that standard deviation.
+export const GRAIN_TILE = 128;
+export const GRAIN_GAIN = 39;
+const GRAIN_SEED = 0x9e3779b9;
 // Subject extent in the clip: half width and half height as fractions of the canvas.
 const HALF_W = 0.27;
 const HALF_H = 0.43;
@@ -85,18 +90,64 @@ export function plantedAt(frac: number): number {
 export interface WalkerSurface {
   main: Ctx;
   reflection: Ctx | null;
-  rim: { a: Ctx; b: Ctx; width: number; height: number } | null;
+  grain: CanvasPattern | null;
 }
 
 function rgba(color: Rgb, alpha: number): string {
   return `rgba(${color[0]},${color[1]},${color[2]},${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
 }
 
-function offscreen(width: number, height: number): Ctx | null {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  return canvas.getContext("2d");
+function mulberry32(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** The grain tile's RGBA bytes: seeded Gaussian noise (clipped at 3 sigma) as white above zero and black below, alpha |v| / 3, so the same tile comes out on every machine. */
+export function grainTileData(): Uint8ClampedArray<ArrayBuffer> {
+  const next = mulberry32(GRAIN_SEED);
+  const data = new Uint8ClampedArray(
+    new ArrayBuffer(GRAIN_TILE * GRAIN_TILE * 4),
+  );
+  for (let i = 0; i < GRAIN_TILE * GRAIN_TILE; i++) {
+    const v = Math.max(
+      -3,
+      Math.min(
+        3,
+        Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next()),
+      ),
+    );
+    const level = v >= 0 ? 255 : 0;
+    data[i * 4] = level;
+    data[i * 4 + 1] = level;
+    data[i * 4 + 2] = level;
+    data[i * 4 + 3] = Math.round((Math.abs(v) / 3) * 255);
+  }
+  return data;
+}
+
+function grainPattern(ctx: Ctx): CanvasPattern | null {
+  try {
+    const tile = document.createElement("canvas");
+    tile.width = GRAIN_TILE;
+    tile.height = GRAIN_TILE;
+    const tileCtx = tile.getContext("2d");
+    if (!tileCtx) return null;
+    tileCtx.putImageData(
+      new ImageData(grainTileData(), GRAIN_TILE, GRAIN_TILE),
+      0,
+      0,
+    );
+    return ctx.createPattern(tile, "repeat");
+  } catch {
+    // grain is cosmetic: a browser without ImageData or patterns shows her without it
+    return null;
+  }
 }
 
 /** 2D contexts for the walker canvas and its reflection, or null where canvas is unavailable. */
@@ -106,14 +157,10 @@ export function createSurface(
 ): WalkerSurface | null {
   const ctx = main.getContext("2d", { willReadFrequently: false });
   if (!ctx) return null;
-  const rw = Math.round(main.width / RIM_DIV);
-  const rh = Math.round(main.height / RIM_DIV);
-  const a = offscreen(rw, rh);
-  const b = offscreen(rw, rh);
   return {
     main: ctx,
     reflection: reflection ? reflection.getContext("2d") : null,
-    rim: a && b ? { a, b, width: rw, height: rh } : null,
+    grain: grainPattern(ctx),
   };
 }
 
@@ -147,38 +194,34 @@ function keyLight(
   ctx.fillRect(0, 0, width, height);
 }
 
-/** Edge of the figure that faces the light: the clip minus itself shifted inwards, tinted. */
-function rimLayer(
-  rim: NonNullable<WalkerSurface["rim"]>,
-  video: HTMLVideoElement,
-  look: WalkerLook,
-): boolean {
-  if (!look.rim) return false;
-  const { a, b, width, height } = rim;
-  const shifts =
-    look.rim.sides === "left"
-      ? [RIM_SHIFT]
-      : look.rim.sides === "right"
-        ? [-RIM_SHIFT]
-        : [RIM_SHIFT, -RIM_SHIFT];
-  a.globalCompositeOperation = "source-over";
-  a.globalAlpha = 1;
-  a.clearRect(0, 0, width, height);
-  a.drawImage(video, shifts[0], 0, width, height);
-  for (const shift of shifts.slice(1)) {
-    a.globalCompositeOperation = "destination-in";
-    a.drawImage(video, shift, 0, width, height);
-  }
-  b.globalCompositeOperation = "source-over";
-  b.globalAlpha = 1;
-  b.clearRect(0, 0, width, height);
-  b.drawImage(video, 0, 0, width, height);
-  b.globalCompositeOperation = "destination-out";
-  b.drawImage(a.canvas, 0, 0);
-  b.globalCompositeOperation = "source-in";
-  b.fillStyle = rgba(look.rim.color, 1);
-  b.fillRect(0, 0, width, height);
-  return true;
+/** Film grain over the figure: `sigma` levels of noise seen on screen, one grain cell being `cell` canvas pixels (the canvas pixels under one screen pixel), the tile shifted by a hash of `frame` so the grain changes with each frame of the clip as film's does. */
+function filmGrain(
+  ctx: Ctx,
+  pattern: CanvasPattern,
+  width: number,
+  height: number,
+  sigma: number,
+  cell: number,
+  frame: number,
+): void {
+  const alpha = Math.min(1, sigma / GRAIN_GAIN);
+  if (alpha <= 0) return;
+  const step = GRAIN_TILE * cell;
+  const dx = ((Math.imul(frame + 1, 73856093) >>> 0) % GRAIN_TILE) * cell;
+  const dy = ((Math.imul(frame + 1, 19349663) >>> 0) % GRAIN_TILE) * cell;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(dx - step, dy - step);
+  ctx.scale(cell, cell);
+  ctx.fillStyle = pattern;
+  ctx.fillRect(
+    0,
+    0,
+    (width + step) / cell + GRAIN_TILE,
+    (height + step) / cell + GRAIN_TILE,
+  );
+  ctx.restore();
 }
 
 /** The figure sits in the first frame's centre column: a draw that leaves it empty did not take. */
@@ -204,6 +247,12 @@ export interface PaintResult {
   gloss: number;
 }
 
+/** How the film grain is laid: `cell` canvas pixels per screen pixel and the clip's frame number. */
+export interface GrainSetting {
+  cell: number;
+  frame: number;
+}
+
 /** Paints the current frame lit by the blend of `from` and `to` (`weight` 0 to 1 towards `to`). */
 export function paintWalker(
   surface: WalkerSurface,
@@ -213,6 +262,7 @@ export function paintWalker(
   weight: number,
   width = WALKER_W,
   height = WALKER_H,
+  grain: GrainSetting = { cell: 1, frame: 0 },
 ): PaintResult {
   const gloss = from.gloss * (1 - weight) + to.gloss * weight;
   if (video.readyState < 2) return { drawn: false, gloss };
@@ -229,17 +279,20 @@ export function paintWalker(
     [to, weight],
   ] as const) {
     keyLight(ctx, width, height, look, w);
-    if (
-      look.rim &&
-      w > 0 &&
-      surface.rim &&
-      rimLayer(surface.rim, video, look)
-    ) {
-      ctx.globalAlpha = look.rim.strength * w;
-      ctx.drawImage(surface.rim.b.canvas, 0, 0, width, height);
-    }
   }
   ctx.globalAlpha = 1;
+  const sigma = from.grain * (1 - weight) + to.grain * weight;
+  if (surface.grain && sigma > 0) {
+    filmGrain(
+      ctx,
+      surface.grain,
+      width,
+      height,
+      sigma,
+      Math.max(1, grain.cell),
+      grain.frame,
+    );
+  }
   ctx.globalCompositeOperation = "source-over";
 
   const reflection = surface.reflection;

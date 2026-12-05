@@ -5,10 +5,14 @@
 // neutral "Star" label (no third-party fetch in CI).
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { soleAt } from "../src/components/home/walker-paint";
+import {
+  GRADIENT_DITHER_LEVELS,
+  scrimStepOverWhite,
+} from "../src/data/caption-scrim";
+import { SCRIM_DARK, SCRIM_LIGHT } from "../src/data/fashion-legibility";
 import { WALKER_SOLE_Y } from "../src/data/walker-feet";
 import {
   FASHION_EVENTS,
-  eventSlug,
   slideshowEvents,
   todayIso,
   walkerAnchor,
@@ -42,7 +46,8 @@ test.describe("Marketing site — home page", () => {
     const order = slideshowEvents(todayIso());
     await page.goto("/");
     const section = page.locator("#fashion-weeks");
-    await section.scrollIntoViewIfNeeded();
+    // the section is 26 stages tall: align its top, so the first slide is up whatever has loaded above it
+    await section.evaluate((node) => node.scrollIntoView());
     const stage = section.getByTestId("fashion-stage");
     await expect(stage).toBeVisible();
     await expect(section.getByTestId("fashion-gallery-frame")).toBeHidden();
@@ -246,7 +251,7 @@ test.describe("Marketing site — home page", () => {
       }, index);
     }
 
-    test("the walker's video never shows a native control, with scripts off or on", async ({
+    test("the walker's video is control-free and unpainted by its attributes and styles, in the server HTML and once scripts run (the rendered proof is native-control.spec.ts)", async ({
       browser,
       baseURL,
       request,
@@ -489,7 +494,7 @@ test.describe("Marketing site — home page", () => {
       });
 
       for (const scheme of ["light", "dark"] as const) {
-        test(`${view.name}: the scrim has no visible edge at ${scheme}: no step above 5 levels per 8 px over flat white, nothing left at the top`, async ({
+        test(`${view.name}: the scrim has no visible edge at ${scheme}: no step above the modelled step plus gradient dither per 8 px over flat white, nothing left at the top`, async ({
           browser,
           baseURL,
         }) => {
@@ -556,8 +561,16 @@ test.describe("Marketing site — home page", () => {
             );
             const label = `${order[i].name} ${view.name} ${scheme}`;
             expect(out.reads, label).toBeGreaterThan(1000);
-            expect(out.up, `${label} up`).toBeLessThanOrEqual(5);
-            expect(out.across, `${label} across`).toBeLessThanOrEqual(5);
+            // the step the model draws at this strength over white, plus the dither a browser adds to a gradient
+            const bound =
+              scrimStepOverWhite(
+                g.stage.right - g.stage.left,
+                g.stage.bottom - g.stage.top,
+                0.62,
+                scheme === "light" ? SCRIM_LIGHT : SCRIM_DARK,
+              ) + GRADIENT_DITHER_LEVELS;
+            expect(out.up, `${label} up`).toBeLessThanOrEqual(bound);
+            expect(out.across, `${label} across`).toBeLessThanOrEqual(bound);
             expect(out.topLum, `${label} top`).toBeGreaterThanOrEqual(254);
           }
           await context.close();
@@ -565,155 +578,7 @@ test.describe("Marketing site — home page", () => {
       }
     }
 
-    for (const scheme of ["light", "dark"] as const) {
-      test(`white text holds 4.5 to 1 on the worst 2% of pixels for all 26 events, ${scheme}`, async ({
-        browser,
-        baseURL,
-      }) => {
-        test.setTimeout(900_000);
-        for (const view of WIDTHS) {
-          const { context, page } = await open(browser, baseURL, view, scheme);
-          const order = slideshowEvents(todayIso());
-          for (const [i, event] of order.entries()) {
-            const slug = eventSlug(event.name);
-            await scrollToStep(page, i);
-            await page.waitForFunction((n) => {
-              const img = document.querySelectorAll<HTMLImageElement>(
-                '[data-testid="fashion-track"] [data-testid="fashion-picture"] img',
-              )[n];
-              return !!img && img.complete && img.naturalWidth > 0;
-            }, i);
-            await page.waitForTimeout(300);
-            const rects = await page.evaluate((n) => {
-              const caption = document.querySelectorAll(
-                '[data-testid="fashion-track"] [data-testid="fashion-caption"]',
-              )[n]!;
-              const out: {
-                x: number;
-                y: number;
-                w: number;
-                h: number;
-                a: number;
-              }[] = [];
-              for (const el of caption.querySelectorAll(
-                'h3, [data-testid="fashion-dateline"] > span',
-              )) {
-                const range = document.createRange();
-                range.selectNodeContents(el);
-                for (const q of range.getClientRects()) {
-                  out.push({
-                    x: q.left,
-                    y: q.top,
-                    w: q.width,
-                    h: q.height,
-                    a: el.tagName === "H3" ? 1 : 0.88,
-                  });
-                }
-              }
-              return out;
-            }, i);
-            const withText = (await page.screenshot({ type: "png" })).toString(
-              "base64",
-            );
-            const hide = await page.addStyleTag({
-              content:
-                '[data-testid="fashion-caption"] h3,[data-testid="fashion-dateline"]{visibility:hidden !important}',
-            });
-            const without = (await page.screenshot({ type: "png" })).toString(
-              "base64",
-            );
-            await hide.evaluate((node) => (node as HTMLElement).remove());
-            const worst = await page.evaluate(
-              async ({ a, b, boxes }) => {
-                const decode = async (data: string) => {
-                  const blob = await (
-                    await fetch(`data:image/png;base64,${data}`)
-                  ).blob();
-                  const bitmap = await createImageBitmap(blob);
-                  const canvas = document.createElement("canvas");
-                  canvas.width = bitmap.width;
-                  canvas.height = bitmap.height;
-                  const ctx = canvas.getContext("2d")!;
-                  ctx.drawImage(bitmap, 0, 0);
-                  return ctx.getImageData(0, 0, bitmap.width, bitmap.height);
-                };
-                const [shown, clear] = [await decode(a), await decode(b)];
-                const lum = (r: number, g: number, bl: number) => {
-                  const f = (v: number) => {
-                    const c = v / 255;
-                    return c <= 0.03928
-                      ? c / 12.92
-                      : ((c + 0.055) / 1.055) ** 2.4;
-                  };
-                  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(bl);
-                };
-                const ratios: number[] = [];
-                const names: number[] = [];
-                for (const box of boxes) {
-                  for (
-                    let y = Math.max(0, Math.floor(box.y));
-                    y < Math.min(clear.height, Math.ceil(box.y + box.h));
-                    y++
-                  ) {
-                    for (
-                      let x = Math.max(0, Math.floor(box.x));
-                      x < Math.min(clear.width, Math.ceil(box.x + box.w));
-                      x++
-                    ) {
-                      const k = (y * clear.width + x) * 4;
-                      const diff = Math.max(
-                        Math.abs(shown.data[k] - clear.data[k]),
-                        Math.abs(shown.data[k + 1] - clear.data[k + 1]),
-                        Math.abs(shown.data[k + 2] - clear.data[k + 2]),
-                      );
-                      if (diff < 40) continue;
-                      const [r, g, bl] = [
-                        clear.data[k],
-                        clear.data[k + 1],
-                        clear.data[k + 2],
-                      ];
-                      const white = (v: number) =>
-                        255 * box.a + v * (1 - box.a);
-                      const ratio =
-                        (lum(white(r), white(g), white(bl)) + 0.05) /
-                        (lum(r, g, bl) + 0.05);
-                      ratios.push(ratio);
-                      if (box.a === 1) names.push(ratio);
-                    }
-                  }
-                }
-                ratios.sort((p, q) => p - q);
-                names.sort((p, q) => p - q);
-                return {
-                  pixels: ratios.length,
-                  worst: ratios[Math.floor(ratios.length * 0.02)],
-                  nameWorst: names[Math.floor(names.length * 0.02)],
-                  namePixels: names.length,
-                };
-              },
-              { a: withText, b: without, boxes: rects },
-            );
-            expect(
-              worst.pixels,
-              `${slug} ${view.name} text pixels`,
-            ).toBeGreaterThan(300);
-            expect(
-              worst.namePixels,
-              `${slug} ${view.name} name pixels`,
-            ).toBeGreaterThan(100);
-            expect(
-              worst.nameWorst,
-              `${slug} ${view.name} ${scheme} name`,
-            ).toBeGreaterThanOrEqual(4.5);
-            expect(
-              worst.worst,
-              `${slug} ${view.name} ${scheme}`,
-            ).toBeGreaterThanOrEqual(4.5);
-          }
-          await context.close();
-        }
-      });
-    }
+    // The caption's contrast is proved on glyph pixels in caption-glyph-contrast.spec.ts.
 
     test("one caption at a time, with at most a tenth of every scroll step empty", async ({
       page,

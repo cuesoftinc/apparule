@@ -83,6 +83,8 @@ const PUSH = 0.03;
 // The walker box is laid out with her soles on this line of the stage; each
 // event's feet line moves her by transform from there.
 const BASE_FEET = 88;
+// Frames per second of the walker's clip.
+const CLIP_FPS = 24;
 // Room kept between her shoes and the caption's top on phones and tablets.
 const CAPTION_CLEARANCE_PX = 24;
 // Sizes of a picture: the stage is cover-cropped 16:9, so when it is narrower
@@ -147,9 +149,12 @@ const SHADOW_OCCLUSION =
 // faint mirror of the legs shows on a glossy floor.
 const REFLECTION_CANVAS =
   "pointer-events-none absolute inset-0 size-full opacity-0 transition-[filter] duration-700 ease-out";
-// Her poster frame sits behind the clip from the first paint, so she is on the
-// runway before the clip loads. It is a CSS background inside the stage, which
-// the reduced-motion media query hides, so Reduce Motion never fetches it.
+// Her poster frame is the only thing of hers painted until the canvas shows a
+// frame of the clip, so she is on the runway before the clip loads. It is a CSS
+// background inside the stage, which the reduced-motion media query hides, so
+// Reduce Motion never fetches it. The video is a hidden frame source for the
+// canvas: it is never painted, so no browser can lay its own start-playback
+// control over her (WebKit does that on a bare video while scripts are off).
 const POSTER_LAYER =
   "pointer-events-none absolute inset-0 bg-contain bg-center bg-no-repeat transition-[filter] duration-700 ease-out";
 
@@ -443,6 +448,8 @@ function Pinned({
     // Walker box size in px, to turn the clip's foot positions into transforms.
     let boxW = 0;
     let boxH = 0;
+    // Canvas pixels under one screen pixel: one grain cell of the film grain.
+    let grainCell = 1;
 
     const seek = () => {
       if (!video || !Number.isFinite(video.duration)) return;
@@ -456,7 +463,10 @@ function Pinned({
       if (!video || !canvas || canvasBroken) return;
       surface ??= createSurface(canvas, reflectionRef.current);
       if (!surface) {
+        // No canvas: the clip itself stands in for her, as the poster stands down.
         canvasBroken = true;
+        video.style.visibility = "visible";
+        if (posterRef.current) posterRef.current.style.opacity = "0";
         return;
       }
       const result = paintWalker(
@@ -467,11 +477,11 @@ function Pinned({
         pair.weight,
         canvas.width,
         canvas.height,
+        { cell: grainCell, frame: Math.round(video.currentTime * CLIP_FPS) },
       );
       if (result.drawn && !canvasLive) {
         canvasLive = true;
         canvas.style.opacity = "1";
-        video.style.opacity = "0";
         if (posterRef.current) posterRef.current.style.opacity = "0";
       }
       if (reflectionRef.current) {
@@ -578,10 +588,6 @@ function Pinned({
       }
     };
 
-    // The clip has a decoded frame to show: the poster stands down.
-    const hidePoster = () => {
-      if (posterRef.current) posterRef.current.style.opacity = "0";
-    };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(apply);
     };
@@ -590,6 +596,11 @@ function Pinned({
       pinTop = Number.isFinite(top) ? top : NAV_FALLBACK_PX;
       boxW = walkerRef.current?.offsetWidth ?? 0;
       boxH = walkerRef.current?.offsetHeight ?? 0;
+      grainCell = clamp(
+        WALKER_H / Math.max(1, boxH * (window.devicePixelRatio || 1)),
+        1,
+        8,
+      );
       const width = stage.offsetWidth;
       const height = stage.offsetHeight;
       const sized = width > 0 && height > 0;
@@ -618,7 +629,6 @@ function Pinned({
     window.addEventListener("resize", measure);
     video?.addEventListener("loadedmetadata", schedule);
     video?.addEventListener("loadeddata", schedule);
-    video?.addEventListener("loadeddata", hidePoster);
     video?.addEventListener("seeked", seek);
     video?.addEventListener("seeked", paint);
     void document.fonts?.ready.then(measure);
@@ -628,7 +638,6 @@ function Pinned({
       window.removeEventListener("resize", measure);
       video?.removeEventListener("loadedmetadata", schedule);
       video?.removeEventListener("loadeddata", schedule);
-      video?.removeEventListener("loadeddata", hidePoster);
       video?.removeEventListener("seeked", seek);
       video?.removeEventListener("seeked", paint);
     };
@@ -782,7 +791,7 @@ function Pinned({
             disableRemotePlayback
             data-grade={grade}
             style={{ filter: grade }}
-            className="no-native-controls pointer-events-none relative size-full object-contain transition-[filter] duration-700 ease-out"
+            className="no-native-controls invisible pointer-events-none relative size-full object-contain transition-[filter] duration-700 ease-out"
           >
             {motion ? (
               <>

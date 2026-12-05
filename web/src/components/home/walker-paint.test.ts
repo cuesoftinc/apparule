@@ -6,10 +6,13 @@ import {
 } from "@/data/fashion-events";
 import { WALKER_FEET, WALKER_SOLES, WALKER_SOLE_Y } from "@/data/walker-feet";
 import {
+  GRAIN_GAIN,
+  GRAIN_TILE,
   REFLECTION_MAX,
   WALKER_H,
   WALKER_W,
   createSurface,
+  grainTileData,
   CONTACT_FLOOR,
   SHADOW_BOX,
   SHADOW_CONTACT_BOX,
@@ -34,6 +37,7 @@ interface Call {
 function harness(figure = true) {
   const log: Call[] = [];
   const make = (name: string) => {
+    const saved: [number, string][] = [];
     const ctx = {
       canvas: { name },
       globalAlpha: 1,
@@ -66,6 +70,38 @@ function harness(figure = true) {
         });
       }),
       createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+      save: vi.fn(() => {
+        saved.push([ctx.globalAlpha, ctx.globalCompositeOperation]);
+        log.push({
+          ctx: name,
+          op: "save",
+          comp: ctx.globalCompositeOperation,
+          alpha: ctx.globalAlpha,
+        });
+      }),
+      restore: vi.fn(() => {
+        const [alpha, comp] = saved.pop()!;
+        ctx.globalAlpha = alpha;
+        ctx.globalCompositeOperation = comp;
+      }),
+      translate: vi.fn((x: number, y: number) => {
+        log.push({
+          ctx: name,
+          op: "translate",
+          comp: ctx.globalCompositeOperation,
+          alpha: ctx.globalAlpha,
+          style: [x, y],
+        });
+      }),
+      scale: vi.fn((x: number) => {
+        log.push({
+          ctx: name,
+          op: "scale",
+          comp: ctx.globalCompositeOperation,
+          alpha: ctx.globalAlpha,
+          style: x,
+        });
+      }),
       getImageData: vi.fn(() => ({
         data: new Uint8ClampedArray(figure ? [9, 9, 9, 255] : [0, 0, 0, 0]),
       })),
@@ -75,19 +111,18 @@ function harness(figure = true) {
   const surface = {
     main: make("main"),
     reflection: make("reflection"),
-    rim: { a: make("rimA"), b: make("rimB"), width: 270, height: 480 },
+    grain: { pattern: true } as unknown as CanvasPattern,
   };
   const video = { readyState: 4 } as unknown as HTMLVideoElement;
   return { log, surface: surface as unknown as WalkerSurface, video };
 }
 
-// No event sets a rim (data/fashion-events.test.ts), so the paint path is
-// proved on a look that does: a glossy venue with a two-sided rim.
+// A glossy venue with a visible grain, to prove the paths the shipped looks use sparingly.
 const EPIC: WalkerLook = {
   ...WALKER_LOOKS["soweto-fashion-week"],
-  rim: { color: [255, 240, 214], strength: 0.3, sides: "both" },
+  grain: 1.5,
 };
-const MATTE = WALKER_LOOKS["nigeria-fashion-week"];
+const MATTE: WalkerLook = { ...WALKER_LOOKS["nigeria-fashion-week"], grain: 0 };
 
 describe("feetAt", () => {
   it("reads the foot table by loop fraction and clamps at both ends", () => {
@@ -196,8 +231,8 @@ describe("createSurface", () => {
     expect(createSurface(main, null)).toBeNull();
   });
 
-  it("builds quarter-size scratch canvases for the rim and a reflection context", () => {
-    const ctx = { canvas: {} };
+  it("builds the grain pattern from the seeded tile and a reflection context", () => {
+    const ctx = { canvas: {}, createPattern: vi.fn(() => ({ tile: true })) };
     const main = {
       width: 1080,
       height: 1920,
@@ -206,15 +241,61 @@ describe("createSurface", () => {
     const refl = {
       getContext: () => ({ r: 1 }),
     } as unknown as HTMLCanvasElement;
+    const put = vi.fn();
     const scratch = vi
       .spyOn(HTMLCanvasElement.prototype, "getContext")
-      .mockReturnValue({} as CanvasRenderingContext2D);
+      .mockReturnValue({
+        putImageData: put,
+      } as unknown as CanvasRenderingContext2D);
+    vi.stubGlobal(
+      "ImageData",
+      class {
+        constructor(
+          public data: Uint8ClampedArray,
+          public width: number,
+          public height: number,
+        ) {}
+      },
+    );
     const surface = createSurface(main, refl);
     expect(surface?.main).toBe(ctx);
     expect(surface?.reflection).toEqual({ r: 1 });
-    expect(surface?.rim).toMatchObject({ width: 270, height: 480 });
+    expect(surface?.grain).toEqual({ tile: true });
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(ctx.createPattern).toHaveBeenCalledWith(expect.anything(), "repeat");
     expect(createSurface(main, null)?.reflection).toBeNull();
+    vi.unstubAllGlobals();
+    // without ImageData she is shown ungrained, not broken
+    expect(createSurface(main, null)?.grain).toBeNull();
     scratch.mockRestore();
+  });
+});
+
+describe("grainTileData", () => {
+  it("is the same tile every time, white above zero and black below, with Gaussian strength", () => {
+    const tile = grainTileData();
+    expect(tile).toHaveLength(GRAIN_TILE * GRAIN_TILE * 4);
+    expect(Array.from(grainTileData().slice(0, 64))).toEqual(
+      Array.from(tile.slice(0, 64)),
+    );
+    let white = 0;
+    let sumSquares = 0;
+    let max = 0;
+    for (let i = 0; i < GRAIN_TILE * GRAIN_TILE; i++) {
+      const level = tile[i * 4];
+      expect([0, 255], `pixel ${i}`).toContain(level);
+      if (level === 255) white += 1;
+      const v = (tile[i * 4 + 3] / 255) * 3;
+      sumSquares += v * v;
+      max = Math.max(max, tile[i * 4 + 3]);
+    }
+    const count = GRAIN_TILE * GRAIN_TILE;
+    expect(white / count).toBeGreaterThan(0.47);
+    expect(white / count).toBeLessThan(0.53);
+    // the standard deviation of the noise is 1 (clipped at 3, which trims a hair)
+    expect(Math.sqrt(sumSquares / count)).toBeGreaterThan(0.95);
+    expect(Math.sqrt(sumSquares / count)).toBeLessThan(1.02);
+    expect(max).toBeLessThanOrEqual(255);
   });
 });
 
@@ -273,50 +354,69 @@ describe("paintWalker", () => {
     ).toHaveLength(0);
   });
 
-  it("rims a look at the rim's strength and every look without one not at all", () => {
-    for (const [slug, look] of Object.entries(WALKER_LOOKS)) {
-      const { log, surface, video } = harness();
-      paintWalker(surface, video, look, look, 0);
-      const rim = log.filter(
-        (c) => c.ctx === "main" && c.op === "drawImage" && c.src === "rimB",
-      );
-      if (look.rim) {
-        expect(rim, slug).toHaveLength(1);
-        expect(rim[0].alpha, slug).toBeCloseTo(look.rim.strength, 6);
-        expect(rim[0].comp, slug).toBe("source-atop");
-      } else {
-        expect(rim, slug).toHaveLength(0);
-      }
+  it("lays film grain source-atop at the look's strength over the gain, and none for a look without", () => {
+    const grained = harness();
+    paintWalker(grained.surface, grained.video, EPIC, EPIC, 0);
+    const fill = grained.log.filter(
+      (c) => c.ctx === "main" && c.op === "fillRect",
+    );
+    // one for the key light, one for the grain
+    expect(fill).toHaveLength(2);
+    expect(fill[1].comp).toBe("source-atop");
+    expect(fill[1].alpha).toBeCloseTo(EPIC.grain / GRAIN_GAIN, 6);
+    expect(fill[1].style).toEqual({ pattern: true });
+    const plain = harness();
+    paintWalker(plain.surface, plain.video, MATTE, MATTE, 0);
+    expect(
+      plain.log.filter((c) => c.ctx === "main" && c.op === "fillRect"),
+    ).toHaveLength(1);
+    const none = harness();
+    paintWalker(none.surface, none.video, NEUTRAL_LOOK, NEUTRAL_LOOK, 0);
+    expect(none.log.some((c) => c.op === "scale")).toBe(false);
+  });
+
+  it("scales the grain to one screen pixel and moves it with the frame, the same way for the same frame", () => {
+    const at = (cell: number, frame: number) => {
+      const h = harness();
+      paintWalker(h.surface, h.video, EPIC, EPIC, 0, WALKER_W, WALKER_H, {
+        cell,
+        frame,
+      });
+      return {
+        scale: h.log.find((c) => c.op === "scale")!.style,
+        shift: h.log.find((c) => c.op === "translate")!.style as number[],
+      };
+    };
+    expect(at(3, 5).scale).toBe(3);
+    expect(at(0.2, 5).scale).toBe(1);
+    expect(at(3, 5).shift).toEqual(at(3, 5).shift);
+    expect(at(3, 5).shift).not.toEqual(at(3, 6).shift);
+    for (const frame of [0, 1, 17, 64]) {
+      const [x, y] = at(2, frame).shift;
+      expect(x).toBeLessThanOrEqual(0);
+      expect(x).toBeGreaterThan(-2 * GRAIN_TILE * 2);
+      expect(y).toBeLessThanOrEqual(0);
     }
   });
 
-  it("cuts the rim as the clip minus itself shifted in, tinted the rim colour", () => {
-    const { log, surface, video } = harness();
-    paintWalker(surface, video, EPIC, EPIC, 0);
-    const b = log.filter((c) => c.ctx === "rimB");
-    expect(b.map((c) => c.op)).toEqual([
-      "clearRect",
-      "drawImage",
-      "drawImage",
-      "fillRect",
-    ]);
-    expect(b[2]).toMatchObject({ src: "rimA", comp: "destination-out" });
-    expect(b[3]).toMatchObject({ comp: "source-in" });
-    expect(String(b[3].style)).toMatch(/^rgba\(255,240,214,1\.000\)$/);
-    const a = log.filter((c) => c.ctx === "rimA" && c.op === "drawImage");
-    expect(a).toHaveLength(2);
-    expect(a[1].comp).toBe("destination-in");
+  it("blends the grain between two looks by weight", () => {
+    const half = harness();
+    paintWalker(half.surface, half.video, EPIC, MATTE, 0.5);
+    const fill = half.log.filter(
+      (c) => c.ctx === "main" && c.op === "fillRect" && c.alpha < 1,
+    );
+    expect(fill.at(-1)!.alpha).toBeCloseTo((EPIC.grain * 0.5) / GRAIN_GAIN, 6);
+    const end = harness();
+    paintWalker(end.surface, end.video, EPIC, MATTE, 1);
+    expect(end.log.some((c) => c.op === "scale")).toBe(false);
   });
 
-  it("fades the rim and the reflection out as the look blends to a matte one", () => {
+  it("fades the reflection out as the look blends to a matte one", () => {
     const half = harness();
     const r = paintWalker(half.surface, half.video, EPIC, MATTE, 0.5);
-    const rim = half.log.find((c) => c.ctx === "main" && c.src === "rimB");
-    expect(rim?.alpha).toBeCloseTo(EPIC.rim!.strength * 0.5, 6);
     expect(r.gloss).toBeCloseTo(EPIC.gloss * 0.5, 6);
     const done = harness();
     const end = paintWalker(done.surface, done.video, EPIC, MATTE, 1);
-    expect(done.log.some((c) => c.src === "rimB")).toBe(false);
     expect(end.gloss).toBe(0);
   });
 

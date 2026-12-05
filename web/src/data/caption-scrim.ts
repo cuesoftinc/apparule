@@ -83,6 +83,53 @@ export function scrimGradient(): string {
   return `linear-gradient(to top, ${stops.join(", ")})`;
 }
 
+/** Share of full strength the browser paints at fraction `u` (0 to 1) of a ramp written as `RAMP_STEPS` eased stops: straight lines between the stops, as a CSS gradient draws them. */
+export function rampShare(u: number): number {
+  const at = Math.min(1, Math.max(0, u)) * RAMP_STEPS;
+  const k = Math.min(RAMP_STEPS - 1, Math.floor(at));
+  const from = 1 - ease(k / RAMP_STEPS);
+  const to = 1 - ease((k + 1) / RAMP_STEPS);
+  return from + (to - from) * (at - k);
+}
+
+/** Luminance levels a browser can add to a gradient's neighbouring pixels by dithering, on top of the smooth step. */
+export const GRADIENT_DITHER_LEVELS = 2;
+
+/** The steepest luminance step per 8 px, up or sideways, of the scrim at `strength` laid over flat white on a stage of this size, drawn as the browser does: the ramp as straight lines between its stops, the scrim colour mixed over white and rounded to whole levels per channel, luminance by the WCAG weights on the encoded values. The painted step is this plus up to `GRADIENT_DITHER_LEVELS`. */
+export function scrimStepOverWhite(
+  stageWidth: number,
+  stageHeight: number,
+  strength: number,
+  scrim: readonly [number, number, number],
+): number {
+  const layout = SCRIM_LAYOUTS[scrimBreakpoint(stageWidth)];
+  const element = Math.min(
+    layout.plateau + layout.ramp + SCRIM_BLEED,
+    stageHeight + SCRIM_BLEED,
+  );
+  const plateau = layout.plateau + SCRIM_BLEED;
+  const level = (up: number, left: number): number => {
+    const above = up + SCRIM_BLEED;
+    const rise =
+      above <= plateau ? 1 : rampShare((above - plateau) / (element - plateau));
+    const side =
+      layout.x0 === null || layout.x1 === null || left <= layout.x0
+        ? 1
+        : rampShare((left - layout.x0) / (layout.x1 - layout.x0));
+    const alpha = strength * rise * side;
+    const [r, g, b] = scrim.map((c) => Math.round(255 - alpha * (255 - c)));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  let worst = 0;
+  for (let up = 8; up <= stageHeight; up++) {
+    worst = Math.max(worst, Math.abs(level(up, 0) - level(up - 8, 0)));
+  }
+  for (let left = 8; left <= stageWidth; left++) {
+    worst = Math.max(worst, Math.abs(level(0, left) - level(0, left - 8)));
+  }
+  return worst;
+}
+
 /** The sideways ease-out as a mask; `--scrim-x0` and `--scrim-x1` sit far off the stage below desktop, which leaves the mask solid. */
 export function scrimMask(): string {
   const stops = ["#000 0", "#000 var(--scrim-x0)"];
@@ -95,34 +142,34 @@ export function scrimMask(): string {
   return `linear-gradient(to right, ${stops.join(", ")})`;
 }
 
-/** Strength (0 to 1) of each event's scrim: the least that holds white text at 4.5 to 1 on the worst 2% of pixels under its caption at every width, measured on the stills (data/caption-scrim.test.ts re-derives it). */
+/** Strength (0 to 1) of each event's scrim: the least, plus 0.03 of headroom for the browser's gradient dither, that holds the caption's glyph pixels at 4.5 to 1 (date line, 99.5% of them) and 3 to 1 (name, all of them) at every width, in Light and Dark, over the three scroll positions it is fully shown at; measured in the render by e2e/caption-glyph-contrast.spec.ts and scored by src/data/glyph-contrast.ts. */
 export const CAPTION_SCRIM_STRENGTH: Readonly<Record<string, number>> = {
-  egbaliganza: 0.5,
-  "woven-threads": 0.53,
+  egbaliganza: 0.55,
+  "woven-threads": 0.54,
   "ibadan-urban-fashion-week": 0.12,
   "the-week-of-fashion-south-africa": 0.63,
-  "epic-fashion-week": 0.54,
-  "uyo-fashion-week": 0.62,
+  "epic-fashion-week": 0.55,
+  "uyo-fashion-week": 0.63,
   mafest: 0.34,
   "coal-city-fashion-experience": 0.63,
   "africa-fashion-up": 0.12,
   "africa-fashion-week-london": 0.12,
-  "african-fashion-week-toronto": 0.32,
-  "the-lagos-bridal-show": 0.5,
+  "african-fashion-week-toronto": 0.15,
+  "the-lagos-bridal-show": 0.51,
   "lagos-fashion-week": 0.52,
   "nigeria-fashion-week": 0.45,
   "fashion-fables-runway-africa": 0.12,
-  "south-african-fashion-week": 0.15,
-  "gtco-fashion-weekend": 0.25,
-  "runway-coterie": 0.47,
-  affest: 0.51,
-  kafart: 0.62,
+  "south-african-fashion-week": 0.17,
+  "gtco-fashion-weekend": 0.32,
+  "runway-coterie": 0.48,
+  affest: 0.6,
+  kafart: 0.63,
   "soweto-fashion-week": 0.12,
   "africa-fashion-week-nigeria": 0.6,
-  "edo-carnival": 0.39,
+  "edo-carnival": 0.26,
   "dakar-fashion-week": 0.55,
-  "accra-fashion-week": 0.6,
-  "african-fashion-week-miami": 0.47,
+  "accra-fashion-week": 0.48,
+  "african-fashion-week-miami": 0.49,
 };
 
 export const SCRIM_FALLBACK_STRENGTH = 0.6;

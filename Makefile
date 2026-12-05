@@ -6,7 +6,7 @@ DEPS   ?= postgres kafka kafka-init redis seaweedfs
 KEY_ID ?= $(shell date +%Y-%m)
 JOB    ?= captures
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model run-segmentation run-commerce run-web run-mobile \
+        deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model run-segmentation run-commerce run-web run-mobile caption-boxes \
         test-common-short verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
@@ -86,6 +86,9 @@ run-commerce: api/commerce/.env ## Run api/commerce natively on :8083
 
 run-web: ## Run the web app natively on :3000
 	cd web && npm install && npm run dev
+
+caption-boxes: ## Re-measure the landing caption boxes (web app on BASE, default :3311), then record their hash
+	cd web && node scripts/measure-caption-boxes.mjs && UPDATE_CAPTION_BOXES=1 npx vitest run src/data/caption-boxes.test.ts
 
 run-mobile: ## Run the Flutter app
 	cd mobile/flutter && flutter pub get && flutter run

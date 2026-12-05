@@ -451,7 +451,7 @@ describe("walker looks", () => {
       WALKER_LOOKS["epic-fashion-week"],
     );
     expect(walkerLook("Unknown Week")).toBe(NEUTRAL_LOOK);
-    expect(NEUTRAL_LOOK.rim).toBeNull();
+    expect(NEUTRAL_LOOK.grain).toBe(0);
     expect(NEUTRAL_LOOK.gloss).toBe(0);
   });
 
@@ -470,19 +470,22 @@ describe("walker looks", () => {
     ).toBeGreaterThan(8);
   });
 
-  it("sets no rim that could read as a fringe: a rim is one-sided, on the side the key light comes from, and faint", () => {
-    for (const [slug, { rim, light }] of Object.entries(WALKER_LOOKS)) {
-      if (rim === null) continue;
-      const lit = Math.sin((light.angle * Math.PI) / 180);
-      expect(rim.sides, slug).toBe(lit < 0 ? "left" : "right");
-      expect(Math.abs(lit), slug).toBeGreaterThan(0.5);
-      expect(rim.strength, slug).toBeLessThanOrEqual(0.15);
+  it("carries no rim: nothing of her edge is lit apart from her own pixels", () => {
+    for (const [slug, look] of Object.entries(WALKER_LOOKS)) {
+      expect(Object.keys(look).sort(), slug).toEqual(
+        ["gloss", "grade", "grain", "light"].sort(),
+      );
+    }
+  });
+
+  it("gives every event a faint film grain, at most 2 levels, zero where the picture is smooth", () => {
+    for (const [slug, { grain }] of Object.entries(WALKER_LOOKS)) {
+      expect(grain, slug).toBeGreaterThanOrEqual(0);
+      expect(grain, slug).toBeLessThanOrEqual(2);
     }
     expect(
-      Object.entries(WALKER_LOOKS)
-        .filter(([, l]) => l.rim !== null)
-        .map(([slug]) => slug),
-    ).toEqual([]);
+      Object.values(WALKER_LOOKS).filter((l) => l.grain > 0).length,
+    ).toBeGreaterThan(8);
   });
 
   it("reflects the walker only on the glossy runways", () => {

@@ -378,7 +378,7 @@ describe("FashionCalendar pinned slideshow", () => {
     );
   });
 
-  it("never gives the walker's video a native control, in the server HTML or once motion is on", () => {
+  it("marks the walker's video control-free and never painted, in the server HTML and once motion is on (the rendered proof is e2e/native-control.spec.ts)", () => {
     const server = new DOMParser().parseFromString(
       renderToString(<FashionCalendar today={TODAY} />),
       "text/html",
@@ -402,6 +402,7 @@ describe("FashionCalendar pinned slideshow", () => {
       expect(video.getAttribute("aria-hidden")).toBe("true");
       expect(video.className).toContain("pointer-events-none");
       expect(video.className).toContain("no-native-controls");
+      expect(video.className.split(" ")).toContain("invisible");
     }
     expect(server.querySelector("video")!.hasAttribute("muted")).toBe(true);
     expect(container.querySelector("video")!.muted).toBe(true);
@@ -778,7 +779,7 @@ describe("FashionCalendar pinned slideshow", () => {
     );
     rig.scrollTo(glossy);
     expect(canvas.style.opacity).toBe("1");
-    expect(video.style.opacity).toBe("0");
+    expect(video.style.visibility).toBe("");
     expect(Number(reflection.style.opacity)).toBeCloseTo(
       WALKER_LOOKS["soweto-fashion-week"].gloss * REFLECTION_MAX,
       3,
@@ -788,7 +789,7 @@ describe("FashionCalendar pinned slideshow", () => {
     expect(Number(reflection.style.opacity)).toBe(0);
   });
 
-  it("keeps the plain video when the canvas draw leaves no figure", () => {
+  it("keeps her poster frame and the hidden video when the canvas draw leaves no figure", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
       (() => fakeContext(false)) as never,
     );
@@ -799,13 +800,28 @@ describe("FashionCalendar pinned slideshow", () => {
     });
     rig.scrollTo(2);
     expect(screen.getByTestId("fashion-walker-canvas").style.opacity).toBe("");
-    expect(container.querySelector("video")!.style.opacity).toBe("");
+    expect(container.querySelector("video")!.style.visibility).toBe("");
+    expect(poster().style.opacity).toBe("");
     expect(Number(screen.getByTestId("fashion-reflection").style.opacity)).toBe(
       0,
     );
   });
 
-  it("stands her poster frame down once the canvas draws her or the clip has a frame", () => {
+  it("shows the clip itself, and stands the poster down, only where no canvas can be had", () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      (() => null) as never,
+    );
+    const rig = layout();
+    const { container } = render(<FashionCalendar today={TODAY} />);
+    const video = container.querySelector("video")!;
+    Object.defineProperty(video, "readyState", { value: 4 });
+    expect(video.style.visibility).toBe("");
+    rig.scrollTo(2);
+    expect(video.style.visibility).toBe("visible");
+    expect(poster().style.opacity).toBe("0");
+  });
+
+  it("stands her poster frame down only once the canvas draws her, not at the clip's first frame", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
       (() => fakeContext(true)) as never,
     );
@@ -813,12 +829,11 @@ describe("FashionCalendar pinned slideshow", () => {
     const { container } = render(<FashionCalendar today={TODAY} />);
     const video = container.querySelector("video")!;
     expect(poster().style.opacity).toBe("");
-    // the clip's first frame arrives before any canvas draw
+    // the clip's first frame arrives before any canvas draw: the video is never painted, so the poster stays
     act(() => {
       video.dispatchEvent(new Event("loadeddata"));
     });
-    expect(poster().style.opacity).toBe("0");
-    poster().style.opacity = "";
+    expect(poster().style.opacity).toBe("");
     Object.defineProperty(video, "readyState", { value: 4 });
     rig.scrollTo(2);
     expect(poster().style.opacity).toBe("0");

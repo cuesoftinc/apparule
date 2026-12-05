@@ -21,7 +21,16 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}`,
     trace: "on-first-retry",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // WebKit runs only the rendered checks that need it: Safari paints its own
+  // start-playback control over a bare <video>, which Chromium never does.
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "webkit",
+      use: { ...devices["Desktop Safari"] },
+      testMatch: /native-control\.spec\.ts/,
+    },
+  ],
   webServer: {
     command: process.env.CI
       ? `npm run start -- -p ${PORT} --hostname 127.0.0.1`
