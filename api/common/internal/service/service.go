@@ -75,6 +75,8 @@ type Services struct {
 	// tests; production uses the bounded default client and official API URL.
 	PaystackHTTPClient *http.Client
 	PaystackBaseURL    string
+	// Ads is the ads domain's outside parts (counters, serve tokens, text policy).
+	Ads AdsDeps
 }
 
 // mediaTTL is how long a signed image URL stays valid.

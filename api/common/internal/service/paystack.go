@@ -189,6 +189,15 @@ func (s *Services) enqueueVerified(ctx context.Context, data verifiedTransaction
 		if err != nil || !stored {
 			return err
 		}
+		if strings.HasPrefix(data.Reference, "adc_") {
+			adCharge, err := adChargeLookup(ctx, tx, data.Reference)
+			if err != nil || adCharge == nil {
+				return err
+			}
+			return repository.EnqueueRequest(ctx, tx, kafka.EventPaymentsProviderEvent, id, id, map[string]any{
+				"provider_event_id": id, "provider": "paystack", "event": "charge.success",
+				"received_at": received.UTC().Format(time.RFC3339Nano), "payload": json.RawMessage(raw), "ad_charge": adCharge})
+		}
 		order, err := repository.OrderByReference(ctx, tx, data.Reference)
 		if err != nil {
 			return err
