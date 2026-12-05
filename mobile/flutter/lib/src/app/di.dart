@@ -70,6 +70,10 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
   'entrypoint',
 );
 
+/// `--dart-define=SAMPLE_REELS=states` draws the Reels Loading, Error and
+/// Empty states on a phone: Reels over the state fake, never the API.
+const bool _reelStates = String.fromEnvironment('SAMPLE_REELS') == 'states';
+
 /// The signed-in account for the social API repositories. It rebuilds when
 /// the session's account changes, so no repository keeps another account's
 /// identity or per-session caches across a sign-out and a sign-in.
@@ -268,15 +272,11 @@ List<Override> fakeRepositoryOverrides({
   reelRepositoryProvider.overrideWith(
     (ref) =>
         reelRepository ??
-        (apiSocial
+        (apiSocial && !_reelStates
             ? ReelRepositoryApi(dio: _socialDio(ref))
             : ReelRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
-                // A define the analyzer cannot see; off in every normal build.
-                states:
-                    // The define is invisible to the analyzer.
-                    // ignore: avoid_redundant_argument_values
-                    const String.fromEnvironment('SAMPLE_REELS') == 'states',
+                states: _reelStates,
               )),
   ),
   adsRepositoryProvider.overrideWith(
