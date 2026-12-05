@@ -1,0 +1,279 @@
+import 'dart:io';
+
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
+import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../../helpers/recording_dio.dart';
+
+Map<String, Object?> _reel(
+  String id, {
+  bool liked = false,
+  bool saved = false,
+  bool reposted = false,
+  int likes = 4,
+  bool ready = true,
+}) => {
+  'id': id,
+  'kind': 'reel',
+  'designer': {
+    'id': 'id-maison',
+    'username': 'maisonadaora',
+    'display_name': 'Maison Adaora',
+    'avatar_url': 'https://cdn.example.com/maison.jpg',
+    'is_designer': true,
+    'verified': true,
+  },
+  'caption': 'Last look',
+  'price': {'amount_minor': 245000000, 'currency': 'NGN'},
+  'duration_ms': 5000,
+  'playback': ready
+      ? {
+          'state': 'ready',
+          'manifest_url': 'https://cdn.example.com/$id/master.m3u8',
+          'poster_url': 'https://cdn.example.com/$id/poster.jpg',
+        }
+      : {'state': 'processing'},
+  'like_count': likes,
+  'comment_count': 2,
+  'repost_count': 1,
+  'view_count': 90,
+  'liked': liked,
+  'saved': saved,
+  'reposted': reposted,
+  'created_at': '2026-12-05T08:00:00Z',
+};
+
+void main() {
+  test('For You and Following read their own routes', () async {
+    final rig = RecordingDio(
+      (o, _) => jsonReply(200, {
+        'items': [_reel('r1')],
+        'next_cursor': null,
+      }),
+    );
+    final repo = ReelRepositoryApi(dio: rig.dio);
+    final forYou = await repo.reels();
+    await repo.reels(following: true);
+    expect(rig.requests.map((r) => r.options.path), <String>[
+      '/api/v1/reels',
+      '/api/v1/reels/following',
+    ]);
+    final reel = forYou.single;
+    expect(reel.designer, 'maisonadaora');
+    expect(reel.posterAsset, 'https://cdn.example.com/r1/poster.jpg');
+    expect(reel.videoAsset, 'https://cdn.example.com/r1/master.m3u8');
+    expect(reel.likes, 4);
+    expect(reel.reposts, 1);
+    expect(reel.views, 90);
+    expect(reel.lookLabel, '₦2,450,000');
+  });
+
+  test('a Reel still processing has no video yet', () async {
+    final rig = RecordingDio(
+      (o, _) => jsonReply(200, _reel('r2', ready: false)),
+    );
+    final reel = await ReelRepositoryApi(dio: rig.dio).reel('r2');
+    expect(reel.videoAsset, isNull);
+  });
+
+  test('the feed shape (cents and currency) maps too', () async {
+    final json = _reel('r3')
+      ..remove('price')
+      ..['base_price_cents'] = 8500
+      ..['currency'] = 'GBP';
+    final rig = RecordingDio((o, _) => jsonReply(200, json));
+    final reel = await ReelRepositoryApi(dio: rig.dio).reel('r3');
+    expect(reel.lookLabel, '£85');
+    expect(reel.lookPostId, 'r3');
+  });
+
+  test('like turns on with a POST and reads the new count', () async {
+    var liked = false;
+    final rig = RecordingDio((o, _) {
+      if (o.method == 'POST' && o.path.endsWith('/like')) {
+        liked = true;
+        return ResponseBody.fromString('', 204);
+      }
+      return jsonReply(200, _reel('r1', liked: liked, likes: liked ? 5 : 4));
+    });
+    final reel = await ReelRepositoryApi(dio: rig.dio).toggleLike('r1');
+    expect(reel.liked, isTrue);
+    expect(reel.likes, 5);
+    expect(
+      rig.requests.any(
+        (r) =>
+            r.options.method == 'POST' &&
+            r.options.path == '/api/v1/posts/r1/like',
+      ),
+      isTrue,
+    );
+  });
+
+  test('like turns off with a DELETE when already liked', () async {
+    var liked = true;
+    final rig = RecordingDio((o, _) {
+      if (o.method == 'DELETE') {
+        liked = false;
+        return ResponseBody.fromString('', 204);
+      }
+      return jsonReply(200, _reel('r1', liked: liked));
+    });
+    final reel = await ReelRepositoryApi(dio: rig.dio).toggleLike('r1');
+    expect(reel.liked, isFalse);
+    expect(rig.requests.any((r) => r.options.method == 'DELETE'), isTrue);
+  });
+
+  test('save and repost use their own post routes', () async {
+    final rig = RecordingDio((o, _) {
+      if (o.method == 'GET') return jsonReply(200, _reel('r1'));
+      return ResponseBody.fromString('', 204);
+    });
+    final repo = ReelRepositoryApi(dio: rig.dio);
+    await repo.toggleSave('r1');
+    await repo.toggleRepost('r1');
+    final writes = rig.requests
+        .where((r) => r.options.method != 'GET')
+        .map((r) => r.options.path);
+    expect(writes, <String>[
+      '/api/v1/posts/r1/save',
+      '/api/v1/posts/r1/repost',
+    ]);
+  });
+
+  test('a Reel gone is a not-found', () async {
+    final rig = RecordingDio(
+      (o, _) => jsonReply(404, {
+        'error': {
+          'code': 'not_found',
+          'message': 'gone',
+          'details': <String, Object?>{},
+        },
+      }),
+    );
+    await expectLater(
+      ReelRepositoryApi(dio: rig.dio).reel('r9'),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  test('a rate limit on liking surfaces as rate-limited', () async {
+    final rig = RecordingDio((o, _) {
+      if (o.method == 'GET') return jsonReply(200, _reel('r1'));
+      return jsonReply(429, {
+        'error': {
+          'code': 'rate_limited',
+          'message': 'slow',
+          'details': <String, Object?>{},
+        },
+      });
+    });
+    await expectLater(
+      ReelRepositoryApi(dio: rig.dio).toggleLike('r1'),
+      throwsA(isA<RateLimitedError>()),
+    );
+  });
+
+  test("a profile grid reads that account's Reels", () async {
+    final rig = RecordingDio(
+      (o, _) => jsonReply(200, {
+        'items': [_reel('r1'), _reel('r2')],
+        'next_cursor': null,
+      }),
+    );
+    final reels = await ReelRepositoryApi(
+      dio: rig.dio,
+    ).viewsFor('maisonadaora');
+    expect(reels, hasLength(2));
+    expect(
+      rig.requests.single.options.path,
+      '/api/v1/profiles/maisonadaora/reels',
+    );
+  });
+
+  test(
+    'posting a Reel uploads through a reel ticket then creates it',
+    () async {
+      final rig = RecordingDio((o, body) {
+        if (o.path == '/api/v1/media/tickets') {
+          return jsonReply(201, {
+            'id': 'b1',
+            'upload': {
+              'ticket': 'v1.t',
+              'url': 'https://uploads.example.com/api/v1/uploads',
+              'fields': ['images'],
+            },
+          });
+        }
+        if (o.path == '/api/v1/media/batches/b1') {
+          return jsonReply(200, {
+            'status': 'ready',
+            'items': [
+              {'id': 'media-7'},
+            ],
+          });
+        }
+        return jsonReply(202, _reel('r-new', ready: false));
+      });
+      final uploads = RecordingDio((o, b) => jsonReply(202, {}));
+      final file = File('${Directory.systemTemp.path}/reel_test.mp4')
+        ..writeAsBytesSync(<int>[0, 1, 2]);
+      addTearDown(file.deleteSync);
+      final repo = ReelRepositoryApi(
+        dio: rig.dio,
+        uploader: MediaUploader(
+          rig.dio,
+          pollEvery: Duration.zero,
+          uploadDio: uploads.dio,
+        ),
+      );
+      final reel = await repo.post(
+        posterAsset: file.path,
+        duration: const Duration(seconds: 5),
+        caption: 'New one',
+      );
+      expect(reel.id, 'r-new');
+      expect(reel.videoAsset, isNull);
+      final ticket = rig.requests.firstWhere(
+        (r) => r.options.path == '/api/v1/media/tickets',
+      );
+      expect(ticket.body, contains('"kind":"reel"'));
+      final create = rig.requests.last;
+      expect(create.options.path, '/api/v1/posts');
+      expect(create.body, contains('"kind":"reel"'));
+      expect(create.body, contains('"media_id":"media-7"'));
+      expect(uploads.requests.single.options.headers['Upload-Ticket'], 'v1.t');
+    },
+  );
+
+  test('a refused upload throws a refusal and creates nothing', () async {
+    final rig = RecordingDio((o, body) {
+      if (o.path == '/api/v1/media/tickets') {
+        return jsonReply(201, {
+          'id': 'b1',
+          'upload': {'ticket': 't', 'url': 'https://u.example.com/x'},
+        });
+      }
+      return jsonReply(200, {'status': 'refused', 'items': <Object?>[]});
+    });
+    final uploads = RecordingDio((o, b) => jsonReply(202, {}));
+    final file = File('${Directory.systemTemp.path}/reel_refused.mp4')
+      ..writeAsBytesSync(<int>[0]);
+    addTearDown(file.deleteSync);
+    final repo = ReelRepositoryApi(
+      dio: rig.dio,
+      uploader: MediaUploader(
+        rig.dio,
+        pollEvery: Duration.zero,
+        uploadDio: uploads.dio,
+      ),
+    );
+    await expectLater(
+      repo.post(posterAsset: file.path, duration: const Duration(seconds: 5)),
+      throwsA(isA<ApiFailure>()),
+    );
+    expect(rig.requests.any((r) => r.options.path == '/api/v1/posts'), isFalse);
+  });
+}

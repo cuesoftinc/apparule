@@ -180,23 +180,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               child: thread != null
                   ? _body(context, thread)
                   : _loadFailed
-                  ? ListView(
-                      children: <Widget>[
-                        Padding(
-                          padding: const EdgeInsets.only(top: 106),
-                          child: StateMessage(
-                            kind: StateMessageKind.error,
-                            icon: LucideIcons.circleAlert,
-                            title: l10n.chatLoadErrorTitle,
-                            body: l10n.chatLoadErrorBody,
-                            actionLabel: l10n.messagesErrorAction,
-                            onAction: () {
-                              setState(() => _loadFailed = false);
-                              unawaited(_load());
-                            },
-                          ),
+                  ? Center(
+                      child: SingleChildScrollView(
+                        child: StateMessage(
+                          kind: StateMessageKind.error,
+                          icon: LucideIcons.circleAlert,
+                          title: l10n.chatLoadErrorTitle,
+                          body: l10n.chatLoadErrorBody,
+                          actionLabel: l10n.messagesErrorAction,
+                          onAction: () {
+                            setState(() => _loadFailed = false);
+                            unawaited(_load());
+                          },
                         ),
-                      ],
+                      ),
                     )
                   : ListView(
                       physics: const NeverScrollableScrollPhysics(),
@@ -352,6 +349,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         context,
       ).showSnackBar(SnackBar(content: Text(l10n.chatPhotosLater))),
       onRetry: (id) => unawaited(_retry(id)),
+      deliveryLabels: <ui.MessageDelivery, String>{
+        ui.MessageDelivery.sending: l10n.chatSending,
+        ui.MessageDelivery.sent: l10n.chatDelivered,
+        ui.MessageDelivery.failed: l10n.chatNotSent,
+        ui.MessageDelivery.read: l10n.chatDelivered,
+      },
       onLongPress: (id) => unawaited(_longPress(context, thread, all, id)),
       composerState: composerState,
       composerHint: l10n.chatComposerHint,
@@ -432,11 +435,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       return;
     }
     final l10n = context.l10n;
+    final index = all.indexWhere((m) => m.id == id);
     final result = await showMessageActionsOverlay(
       context,
       message: _item(context, thread, message),
       mine: message.mine,
       canCopy: message.text != null,
+      following: <ChatThreadItem>[
+        for (final m in all.skip(index + 1))
+          if (m.kind != MessageKind.system) _item(context, thread, m),
+      ],
     );
     if (!mounted || result == null) return;
     switch (result.action) {
@@ -494,7 +502,7 @@ class _Intro extends StatelessWidget {
               summary.title,
               style: type.heading.copyWith(color: colors.textPrimary),
             ),
-            const SizedBox(height: AppSpaceTokens.s4),
+            const SizedBox(height: AppSpaceTokens.s8),
             Text(
               city.isEmpty
                   ? '@$username'

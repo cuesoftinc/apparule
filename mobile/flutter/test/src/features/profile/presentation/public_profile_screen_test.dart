@@ -46,8 +46,8 @@ void main() {
     expect(find.text('Maison Adaora · Lagos'), findsOneWidget);
     expect(
       find.text(
-        'Ankara & contemporary tailoring. Lagos. '
-        'Made-to-measure only.',
+        'Bridal and eveningwear, cut and beaded by hand in Lagos. '
+        'Made to measure, two fittings included.',
       ),
       findsOneWidget,
     );
@@ -58,8 +58,8 @@ void main() {
     // Story-ring construction on designer headers (B6).
     final avatar = tester.widget<Avatar>(find.byType(Avatar).first);
     expect(avatar.ring, AvatarRing.gradient);
-    // The published grid renders beneath.
-    expect(find.byType(Image), findsNWidgets(3));
+    // The photograph and the published grid beneath it.
+    expect(find.byType(Image), findsNWidgets(4));
     // temi follows adaora → quiet Following + the request CTA.
     expect(find.text('Following'), findsOneWidget);
     expect(find.text('Request an Outfit'), findsOneWidget);

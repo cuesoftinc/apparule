@@ -2090,5 +2090,21 @@
   "chatPhotosLater": "Photos in chats are coming in a later update.",
   "@chatPhotosLater": {
     "description": "Shown when the composer camera is tapped; image messages are not built yet."
+  },
+  "reelsCommentsTitle": "Comments",
+  "@reelsCommentsTitle": {
+    "description": "Reels comments sheet title."
+  },
+  "reelsCommentsError": "Couldn’t load comments",
+  "@reelsCommentsError": {
+    "description": "Reels comments sheet error title."
+  },
+  "reelsCommentsPlaceholder": "Add a comment…",
+  "@reelsCommentsPlaceholder": {
+    "description": "Reels comments composer placeholder."
+  },
+  "reelsCommentsSend": "Send",
+  "@reelsCommentsSend": {
+    "description": "Reels comments composer send button."
   }
 }

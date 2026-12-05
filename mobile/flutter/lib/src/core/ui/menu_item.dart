@@ -16,6 +16,7 @@ class MenuItem extends StatelessWidget {
     required this.onPressed,
     this.detail,
     this.kind = MenuItemKind.defaultKind,
+    this.dense = false,
     super.key,
   });
 
@@ -23,6 +24,10 @@ class MenuItem extends StatelessWidget {
   final String label;
   final String? detail;
   final MenuItemKind kind;
+
+  /// The 48 px row of the Message Actions sheet and New Message: a 20 px
+  /// glyph, 12 px gap and a regular Body label.
+  final bool dense;
   final VoidCallback? onPressed;
 
   @override
@@ -36,16 +41,16 @@ class MenuItem extends StatelessWidget {
       radius: BorderRadius.circular(context.appRadii.md),
       semanticLabel: detail == null ? label : '$label, $detail',
       builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 52),
+        constraints: BoxConstraints(minHeight: dense ? 48 : 52),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
+          padding: EdgeInsets.symmetric(
             horizontal: AppSpaceTokens.s16,
-            vertical: AppSpaceTokens.s8,
+            vertical: dense ? AppSpaceTokens.s4 : AppSpaceTokens.s8,
           ),
           child: Row(
             children: <Widget>[
-              Icon(icon, size: 24, color: ink),
-              const SizedBox(width: AppSpaceTokens.s16),
+              Icon(icon, size: dense ? 20 : 24, color: ink),
+              SizedBox(width: dense ? AppSpaceTokens.s12 : AppSpaceTokens.s16),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -55,7 +60,9 @@ class MenuItem extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: type.bodyStrong.copyWith(color: ink),
+                      style: (dense ? type.body : type.bodyStrong).copyWith(
+                        color: ink,
+                      ),
                     ),
                     if (detail != null)
                       Text(

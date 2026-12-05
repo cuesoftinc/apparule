@@ -15,6 +15,7 @@ final FutureProvider<List<ConversationSummary>> requestsProvider =
     );
 
 /// The people New Message offers for a search `query`.
+// The family provider type has no public name.
 // ignore: specify_nonobvious_property_types
 final messagePeopleProvider = FutureProvider.autoDispose
     .family<List<MessagePerson>, String>(

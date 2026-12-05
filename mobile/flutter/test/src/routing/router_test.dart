@@ -172,7 +172,8 @@ void main() {
     );
 
     await tester.tap(tab('Reels'));
-    await tester.pumpAndSettle();
+    // The Reels track repeats while the tab shows, so it never settles.
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ReelsScreen), findsOneWidget);
 
     await tester.tap(tab('Messages'));

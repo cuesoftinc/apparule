@@ -100,6 +100,8 @@ class StateMessage extends StatelessWidget {
 }
 
 /// The 160 x 44 state button; a longer label widens it rather than clips.
+/// iOS draws the 12 px radius, 20 px sides and Button label; Android the
+/// pill, 24 px sides and Body Strong label (the Figma Android frames).
 class _StateButton extends StatelessWidget {
   const _StateButton({
     required this.label,
@@ -117,8 +119,6 @@ class _StateButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
-    // Figma Button: iOS a 12 px radius with the Button type, Android a pill
-    // with Body Strong.
     final ios = AppPlatform.resolve(context).isIos;
     final radius = BorderRadius.circular(
       ios ? context.appRadii.md : context.appRadii.full,
@@ -129,7 +129,9 @@ class _StateButton extends StatelessWidget {
       semanticLabel: label,
       builder: (context, state) => Container(
         constraints: const BoxConstraints(minWidth: 160, minHeight: 44),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+        padding: EdgeInsets.symmetric(
+          horizontal: ios ? AppSpaceTokens.s20 : AppSpaceTokens.s24,
+        ),
         decoration: BoxDecoration(
           color: filled
               ? colors.accentDefault

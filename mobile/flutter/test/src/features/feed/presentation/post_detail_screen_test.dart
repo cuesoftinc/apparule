@@ -45,7 +45,7 @@ void main() {
     expect(find.text('Post'), findsOneWidget);
     expect(find.text(designer), findsOneWidget);
     expect(find.textContaining('Made to Measure'), findsOneWidget);
-    expect(find.text('₦55,000'), findsOneWidget);
+    expect(find.text('₦520,000'), findsOneWidget);
     expect(find.text('View all 4 comments'), findsOneWidget);
     expect(find.text('Add a comment…'), findsOneWidget);
   });
@@ -95,7 +95,7 @@ void main() {
     final profile = tester.widget<PublicProfileScreen>(
       find.byType(PublicProfileScreen),
     );
-    expect(profile.username, 'tunde.o');
+    expect(profile.username, 'iyabo.asooke');
   });
 
   testWidgets('the comments entry opens the C11 sheet', (tester) async {

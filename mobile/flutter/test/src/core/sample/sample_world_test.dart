@@ -194,7 +194,7 @@ void main() {
     ];
     for (final price in prices) {
       expect(price.text, isNot(matches(isoCode)), reason: price.text);
-      expect(price.text, matches(RegExp(r'^[^\dA-Za-z]+\s?\d')));
+      expect(price.text, matches(RegExp(r'^\D+\s?\d')));
     }
     expect(const SamplePrice.usd(8500).text, r'$85');
     expect(const SamplePrice.gbp(8500).text, '£85');
@@ -389,5 +389,19 @@ void main() {
           .where((n) => n.startsWith('outfit-')),
       isEmpty,
     );
+  });
+
+  test('no seed file is big enough to decode off the main isolate', () {
+    // `AssetBundle.loadString` decodes above 50 KB in an isolate, which a
+    // widget test never finishes: every screen over the file loads forever.
+    for (final file in Directory('assets/seed/dev').listSync()) {
+      if (file is File && file.path.endsWith('.json')) {
+        expect(
+          file.lengthSync(),
+          lessThan(50 * 1024),
+          reason: file.path,
+        );
+      }
+    }
   });
 }

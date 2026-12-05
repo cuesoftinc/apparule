@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
@@ -67,7 +68,7 @@ class CommentRow extends StatelessWidget {
     final soft = reels ? colors.textOnMediaSoft : colors.textSecondary;
     final reply = kind == CommentKind.reply;
     final author = kind == CommentKind.author;
-    final textInk = author ? colors.accentDefault : ink;
+    final textInk = author && !reels ? colors.accentDefault : ink;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         reply ? AppSpaceTokens.s12 + 44 : AppSpaceTokens.s12,
@@ -114,7 +115,9 @@ class CommentRow extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: colors.accentTint,
+                              color: reels
+                                  ? AppColors.light.accentTint
+                                  : colors.accentTint,
                               borderRadius: BorderRadius.circular(
                                 context.appRadii.full,
                               ),
@@ -122,7 +125,9 @@ class CommentRow extends StatelessWidget {
                             child: Text(
                               authorLabel,
                               style: type.label.copyWith(
-                                color: colors.accentPressed,
+                                color: reels
+                                    ? AppColors.light.textPrimary
+                                    : colors.accentPressed,
                               ),
                             ),
                           ),
@@ -130,7 +135,13 @@ class CommentRow extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Text(text, style: type.body.copyWith(color: textInk)),
+                  Text.rich(
+                    _withMention(
+                      text,
+                      type.body.copyWith(color: textInk),
+                      reels ? colors.violetSoft : null,
+                    ),
+                  ),
                   AppTapArea(
                     onPressed: onReply,
                     radius: BorderRadius.circular(context.appRadii.sm),
@@ -153,6 +164,7 @@ class CommentRow extends StatelessWidget {
           ),
           MediaAction(
             kind: MediaActionKind.like,
+            layout: reels ? MediaActionLayout.rail : MediaActionLayout.inline,
             active: liked,
             count: likeCount,
             onPressed: onLike,
@@ -162,4 +174,22 @@ class CommentRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [text] with a leading @mention in [mention] when one is given.
+TextSpan _withMention(String text, TextStyle style, Color? mention) {
+  final match = mention == null
+      ? null
+      : RegExp('^@[A-Za-z0-9_.]+').firstMatch(text);
+  if (match == null) return TextSpan(text: text, style: style);
+  return TextSpan(
+    style: style,
+    children: <InlineSpan>[
+      TextSpan(
+        text: match.group(0),
+        style: style.copyWith(color: mention),
+      ),
+      TextSpan(text: text.substring(match.end)),
+    ],
+  );
 }

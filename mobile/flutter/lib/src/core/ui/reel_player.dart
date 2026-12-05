@@ -434,6 +434,8 @@ class _ReelCaption extends StatefulWidget {
 
 class _ReelCaptionState extends State<_ReelCaption> {
   bool _open = false;
+  String? _clipKey;
+  String? _clipHead;
 
   @override
   void didUpdateWidget(_ReelCaption old) {
@@ -444,6 +446,13 @@ class _ReelCaptionState extends State<_ReelCaption> {
   /// The longest head of the caption that still fits two lines with
   /// "… more" after it; null when the whole caption fits.
   String? _clip(double width, TextScaler scaler) {
+    final key = '${widget.text}|$width|${scaler.scale(14)}|${widget.moreLabel}';
+    if (key == _clipKey) return _clipHead;
+    _clipKey = key;
+    return _clipHead = _measure(width, scaler);
+  }
+
+  String? _measure(double width, TextScaler scaler) {
     bool fits(String value) {
       final painter = TextPainter(
         text: TextSpan(text: value, style: widget.style),

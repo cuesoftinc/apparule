@@ -59,6 +59,7 @@ class ChatThreadView extends StatelessWidget {
     this.composerState = ChatComposerState.empty,
     this.banner,
     this.onLongPress,
+    this.deliveryLabels,
     this.composerHint = 'Message',
     this.composerDisabledHint = 'You can’t message this account',
     this.showComposer = true,
@@ -84,6 +85,9 @@ class ChatThreadView extends StatelessWidget {
 
   /// Long press on a message, by its id.
   final ValueChanged<String>? onLongPress;
+
+  /// Delivery wording under sent bubbles; the part's English when null.
+  final Map<MessageDelivery, String>? deliveryLabels;
   final String composerHint;
   final String composerDisabledHint;
 
@@ -143,6 +147,7 @@ class ChatThreadView extends StatelessWidget {
           avatarName: item.authorName,
           avatarImage: item.authorImage,
           reaction: item.reaction,
+          deliveryLabels: deliveryLabels ?? MessageBubble.defaultDeliveryLabels,
           onLongPress: onLongPress == null ? null : () => onLongPress!(item.id),
           onRetry: onRetry == null ? null : () => onRetry!(item.id),
         ),
@@ -174,7 +179,7 @@ class ChatThreadView extends StatelessWidget {
                         minHeight: box.maxHeight - AppSpaceTokens.s8,
                       ),
                       child: Column(
-                        mainAxisAlignment: MainAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: AppSpaceTokens.s4,
                         children: rows,
                       ),

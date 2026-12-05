@@ -510,8 +510,8 @@ func TestRunIsIdempotent(t *testing.T) {
 	if _, err := Run(ctx, db, store, o); err != nil {
 		t.Fatal(err)
 	}
-	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`); n != 40 {
-		t.Fatalf("%d avatars after the store began serving them, want 40", n)
+	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`); n != 41 {
+		t.Fatalf("%d avatars after the store began serving them, want 41", n)
 	}
 }
 

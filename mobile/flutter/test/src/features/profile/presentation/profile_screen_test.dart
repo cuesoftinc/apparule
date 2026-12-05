@@ -50,7 +50,10 @@ void main() {
     expect(find.text('temi.adeyemi'), findsOneWidget);
     expect(find.text('Temitope Adeyemi'), findsOneWidget);
     expect(
-      find.text('Lagos · aso-ebi sets & bridal · vault is private'),
+      find.text(
+        'Lagos · Lagos girl who lives in ankara and lace. Saving looks for '
+        'owambe season. · vault is private',
+      ),
       findsOneWidget,
     );
     // Non-designer: 0 posts, 0 followers, following mirrors the graph.
