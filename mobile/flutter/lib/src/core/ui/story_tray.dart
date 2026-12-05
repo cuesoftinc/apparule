@@ -57,8 +57,13 @@ class StoryTray extends StatelessWidget {
     final shown = state == StoryTrayState.empty
         ? items.where((i) => i.kind == StoryRingKind.ownAdd).toList()
         : items;
+    // The caption line grows with the text scale; the tray grows with it.
+    final captionLine =
+        (type.caption.fontSize ?? 12) * (type.caption.height ?? 1);
+    final extra =
+        MediaQuery.textScalerOf(context).scale(captionLine) - captionLine;
     return SizedBox(
-      height: 100,
+      height: 100 + (extra > 0 ? extra : 0),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(
