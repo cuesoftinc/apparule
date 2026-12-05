@@ -29,7 +29,7 @@ CREATE TABLE conversation (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   kind             text NOT NULL CHECK (kind IN ('direct', 'group')),
   title            text CHECK (char_length(title) BETWEEN 1 AND 60),
-  created_by       uuid NOT NULL REFERENCES account (id),
+  created_by       uuid REFERENCES account (id) ON DELETE SET NULL,
   -- The two account ids sorted and joined: a direct conversation is unique by pair.
   direct_key       text UNIQUE,
   last_message_id  uuid,
@@ -57,8 +57,8 @@ CREATE INDEX conversation_last ON conversation (last_message_at DESC NULLS LAST)
 CREATE TABLE message (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   conversation_id  uuid NOT NULL REFERENCES conversation (id) ON DELETE CASCADE,
-  -- Null for a system line.
-  sender_id        uuid REFERENCES account (id),
+  -- Null for a system line, and for a deleted account's message (tombstoned first, data-model.md §7.3).
+  sender_id        uuid REFERENCES account (id) ON DELETE SET NULL,
   kind             text NOT NULL CHECK (kind IN
                    ('text', 'image', 'shared_post', 'shared_reel', 'shared_story', 'story_reply', 'system')),
   body             text CHECK (char_length(body) BETWEEN 1 AND 1000),
@@ -79,7 +79,7 @@ CREATE TABLE message (
          OR (kind IN ('shared_post', 'shared_reel', 'shared_story') AND shared_ref IS NOT NULL)
          OR (kind = 'story_reply' AND shared_ref IS NOT NULL AND (body IS NOT NULL OR reaction IS NOT NULL))
          OR (kind = 'system' AND body IS NOT NULL)),
-  CHECK ((kind = 'system') = (sender_id IS NULL))
+  CHECK (kind <> 'system' OR sender_id IS NULL)
 );
 CREATE UNIQUE INDEX message_client_key ON message (sender_id, client_key) WHERE client_key IS NOT NULL;
 CREATE INDEX message_conversation ON message (conversation_id, created_at DESC, id DESC);

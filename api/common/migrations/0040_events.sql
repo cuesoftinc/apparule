@@ -21,7 +21,7 @@ CREATE TABLE event (
   id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   -- Null for a staff event.
   host_id               uuid REFERENCES designer_profile (id) ON DELETE SET NULL,
-  created_by            uuid NOT NULL REFERENCES account (id),
+  created_by            uuid REFERENCES account (id) ON DELETE SET NULL,
   kind                  text NOT NULL CHECK (kind IN ('runway_show', 'fashion_week', 'launch', 'popup', 'workshop')),
   title                 text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 120),
   description           text NOT NULL DEFAULT '' CHECK (char_length(description) <= 2000),
