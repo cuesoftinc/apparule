@@ -165,13 +165,19 @@ void main() {
               width: 393,
               child: SharedLookCard(
                 title: 'Ankara Suit',
-                subtitle: 'Kola Studio · ₦142,000',
+                price: '₦142,000',
+                authorName: 'Kola Studio',
                 image: null,
+                fitLabel: 'Fits You',
                 onOpen: () => opened++,
               ),
             ),
           );
-          await tester.tap(find.text('View Look'));
+          expect(tester.getSize(find.byType(SharedLookCard)).width, 180);
+          expect(tester.getSize(find.byType(SharedLookCard)).height, 320);
+          expect(find.text('Kola Studio'), findsOneWidget);
+          expect(find.text('Fits You'), findsOneWidget);
+          await tester.tap(find.text('Ankara Suit'));
           expect(opened, 2);
         });
 
@@ -275,7 +281,7 @@ void main() {
                 SizedBox(
                   width: 393,
                   child: RequestBanner(
-                    title: 'Tolu Adeyemi wants to message you',
+                    title: 'Tolu Adeyemi',
                     onAccept: () => taps.add('accept'),
                     onDecline: () => taps.add('decline'),
                   ),
@@ -305,7 +311,7 @@ void main() {
           await tester.tap(find.text('Femi'));
           expect(taps, <String>['accept', 'decline', 'member', 'remove']);
           expect(
-            find.text('Declining mutes this person for 30 days'),
+            find.text('Declining mutes this person for 30 days.'),
             findsOneWidget,
           );
         });

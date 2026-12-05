@@ -15,8 +15,8 @@ class StateMessage extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.body,
-    required this.actionLabel,
-    required this.onAction,
+    this.actionLabel,
+    this.onAction,
     super.key,
   });
 
@@ -24,8 +24,10 @@ class StateMessage extends StatelessWidget {
   final IconData icon;
   final String title;
   final String body;
-  final String actionLabel;
-  final VoidCallback onAction;
+
+  /// No button when null (the Figma Empty State without an action).
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -67,27 +69,28 @@ class StateMessage extends StatelessWidget {
               style: type.body.copyWith(color: colors.textSecondary),
             ),
           ),
-          AppTapArea(
-            onPressed: onAction,
-            radius: BorderRadius.circular(context.appRadii.md),
-            semanticLabel: actionLabel,
-            builder: (context, state) => Container(
-              width: 160,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: empty ? colors.bgRaised : colors.accentDefault,
-                borderRadius: BorderRadius.circular(context.appRadii.md),
-              ),
-              child: Text(
-                actionLabel,
-                maxLines: 1,
-                style: type.button.copyWith(
-                  color: empty ? colors.textPrimary : colors.textOnAccent,
+          if (actionLabel != null)
+            AppTapArea(
+              onPressed: onAction,
+              radius: BorderRadius.circular(context.appRadii.md),
+              semanticLabel: actionLabel,
+              builder: (context, state) => Container(
+                width: 160,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: empty ? colors.bgRaised : colors.accentDefault,
+                  borderRadius: BorderRadius.circular(context.appRadii.md),
+                ),
+                child: Text(
+                  actionLabel!,
+                  maxLines: 1,
+                  style: type.button.copyWith(
+                    color: empty ? colors.textPrimary : colors.textOnAccent,
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
