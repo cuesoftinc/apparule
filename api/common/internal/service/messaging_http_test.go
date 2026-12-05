@@ -1242,3 +1242,146 @@ func TestStoryRepliesGoThroughTheSameDoor(t *testing.T) {
 		t.Fatalf("an expired story card is unavailable: %v", r)
 	}
 }
+
+func TestTwoFirstMessagesForOnePairMakeOneConversation(t *testing.T) {
+	c := newChat(t)
+	kiki, nneka := c.user(t, "kiki"), c.user(t, "nneka")
+	type result struct {
+		status int
+		out    map[string]any
+	}
+	results := make(chan result, 2)
+	for _, from := range []*chatUser{kiki, nneka} {
+		to := nneka
+		if from == nneka {
+			to = kiki
+		}
+		go func() {
+			status, out := c.do(t, from, "POST", "/conversations", map[string]any{"members": []string{to.AccountID}})
+			results <- result{status, out}
+		}()
+	}
+	a, b := <-results, <-results
+	if (a.status != 200 && a.status != 201) || (b.status != 200 && b.status != 201) || str(a.out, "id") != str(b.out, "id") || str(a.out, "id") == "" {
+		t.Fatalf("both sides opened the pair: %d %v / %d %v", a.status, a.out, b.status, b.out)
+	}
+	var n int
+	c.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*) FROM conversation WHERE kind = 'direct'`).Scan(&n)
+	})
+	if n != 1 {
+		t.Fatalf("%d direct conversations for one pair", n)
+	}
+}
+
+func TestPatchChecksItsInput(t *testing.T) {
+	c := newChat(t)
+	kiki, nneka := c.user(t, "kiki"), c.user(t, "nneka")
+	conv := c.open(t, kiki, nneka, "hi")
+	for name, body := range map[string]any{
+		"a title on a direct chat": map[string]any{"title": "Name"},
+		"a bad mute":               map[string]any{"muted_until": "tomorrow"},
+		"a title that is a number": map[string]any{"title": 5},
+	} {
+		if status, out := c.do(t, kiki, "PATCH", "/conversations/"+conv, body); status != 422 || errCode(out) != "validation_failed" {
+			t.Errorf("%s: %d %v", name, status, out)
+		}
+	}
+	// A request's recipient may mute it before deciding; a bad id is a plain 404.
+	if status, _ := c.do(t, nneka, "PATCH", "/conversations/"+conv, map[string]any{"muted_until": time.Now().Add(time.Hour).UTC().Format(time.RFC3339)}); status != 200 {
+		t.Errorf("mute a request: %d", status)
+	}
+}
+
+func TestADeletedAccountsMessagesStayAndItsChatLocks(t *testing.T) {
+	c := newChat(t)
+	kiki, amara := c.user(t, "kiki"), c.designer(t, "amara")
+	c.follow(t, kiki, amara)
+	conv := c.open(t, amara, kiki, "before I go")
+	c.sql(t, `DELETE FROM account WHERE id = $1`, amara.AccountID)
+	_, msgs := c.do(t, kiki, "GET", "/conversations/"+conv+"/messages", nil)
+	m := items(t, msgs)[0]
+	if str(m, "body") != "before I go" || m["sender"] != nil {
+		t.Fatalf("a deleted account's message: %v", m)
+	}
+	_, view := c.do(t, kiki, "GET", "/conversations/"+conv, nil)
+	if view["locked"] != true {
+		t.Fatalf("a chat with a deleted account is locked: %v", view)
+	}
+	if status, out := c.do(t, kiki, "POST", "/conversations/"+conv+"/messages", map[string]any{"kind": "text", "body": "hello?"}); status != 409 || errCode(out) != "messaging_unavailable" {
+		t.Fatalf("send to a deleted account: %d %v", status, out)
+	}
+	if _, inbox := c.do(t, kiki, "GET", "/inbox", nil); str(items(t, inbox)[0], "title") != "Deleted account" {
+		t.Fatalf("inbox row of a deleted account: %v", inbox)
+	}
+}
+
+// The database enforces membership on its own, beneath the service: a session
+// scoped to a stranger reads and writes none of a conversation's rows.
+func TestRowLevelSecurityKeepsConversationsToTheirMembers(t *testing.T) {
+	c := newChat(t)
+	kiki, nneka, mallory := c.user(t, "kiki"), c.user(t, "nneka"), c.user(t, "mallory")
+	conv := c.open(t, kiki, nneka, "private")
+	c.do(t, nneka, "POST", "/conversations/"+conv+"/decline", nil)
+	_, batch := c.do(t, kiki, "POST", "/conversations/"+conv+"/attachments/tickets", nil)
+	c.sql(t, `INSERT INTO ws_ticket (jti, account_id, expires_at) VALUES (gen_random_uuid(), $1, now() + interval '1 minute')`, kiki.AccountID)
+
+	tables := map[string][2]int{ // rows kiki sees, rows mallory sees
+		"conversation":            {1, 0},
+		"conversation_member":     {2, 0},
+		"message":                 {1, 0},
+		"conversation_attachment": {1, 0},
+		"ws_ticket":               {1, 0},
+	}
+	count := func(account, table string) int {
+		var n int
+		if err := c.db.AsAccount(context.Background(), account, func(tx pgx.Tx) error {
+			return tx.QueryRow(context.Background(), `SELECT count(*) FROM `+table).Scan(&n)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for table, want := range tables {
+		if got := count(kiki.AccountID, table); got != want[0] {
+			t.Errorf("%s: kiki sees %d rows, want %d", table, got, want[0])
+		}
+		if got := count(mallory.AccountID, table); got != want[1] {
+			t.Errorf("%s: a stranger sees %d rows, want %d", table, got, want[1])
+		}
+	}
+	// The decline mute belongs to the recipient alone.
+	for account, want := range map[string]int{nneka.AccountID: 1, kiki.AccountID: 0, mallory.AccountID: 0} {
+		if got := count(account, "message_mute"); got != want {
+			t.Errorf("message_mute seen by %s: %d, want %d", account, got, want)
+		}
+	}
+	// A stranger cannot write into the conversation or join it.
+	err := c.db.AsAccount(context.Background(), mallory.AccountID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(context.Background(), `INSERT INTO message (conversation_id, sender_id, kind, body) VALUES ($1, $2, 'text', 'x')`, conv, mallory.AccountID)
+		return err
+	})
+	if err == nil {
+		t.Error("a stranger inserted a message")
+	}
+	err = c.db.AsAccount(context.Background(), mallory.AccountID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(context.Background(), `INSERT INTO conversation_member (conversation_id, account_id) VALUES ($1, $2)`, conv, mallory.AccountID)
+		return err
+	})
+	if err == nil {
+		t.Error("a stranger joined a conversation")
+	}
+	var changed int64
+	if err := c.db.AsAccount(context.Background(), mallory.AccountID, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(context.Background(), `UPDATE conversation SET title = 'mine' WHERE id = $1`, conv)
+		changed = tag.RowsAffected()
+		return err
+	}); err != nil || changed != 0 {
+		t.Errorf("a stranger renamed a conversation: %d %v", changed, err)
+	}
+	// Someone else's upload batch is not reachable through the attachment table either.
+	if n := count(nneka.AccountID, "conversation_attachment"); n != 0 {
+		t.Errorf("the other member sees %d of kiki's reserved uploads", n)
+	}
+	_ = batch
+}

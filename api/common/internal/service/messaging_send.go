@@ -811,9 +811,16 @@ func (s *Services) StartConversationAttachment(ctx context.Context, p *Principal
 			return errMessagingUnavailable()
 		}
 		if c.Kind == conversationKindDirect {
-			others, err := s.otherMembers(ctx, tx, c.ID, p.AccountID)
+			// Whatever state the other side is in: a decline must not show.
+			members, err := repository.MembersOf(ctx, tx, c.ID)
 			if err != nil {
 				return err
+			}
+			var others []string
+			for _, m := range members {
+				if m.AccountID != p.AccountID {
+					others = append(others, m.AccountID)
+				}
 			}
 			blocked, err := repository.BlockedAmong(ctx, tx, p.AccountID, others)
 			if err != nil {

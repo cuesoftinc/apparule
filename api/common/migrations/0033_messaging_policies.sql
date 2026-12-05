@@ -7,3 +7,12 @@ DROP POLICY conversation_member ON conversation;
 CREATE POLICY conversation_member ON conversation
   USING (app_conversation_member(id) OR created_by = app_account())
   WITH CHECK (app_bypass() OR created_by = app_account() OR app_conversation_member(id));
+
+-- Nobody joins a conversation by writing their own member row: a row is added
+-- by a member (the group owner, through the service) or by the creator while
+-- the conversation is being made. 0030 also let any account insert its own row.
+DROP POLICY conversation_member_peers ON conversation_member;
+CREATE POLICY conversation_member_peers ON conversation_member
+  USING (account_id = app_account() OR app_conversation_member(conversation_id))
+  WITH CHECK (app_bypass() OR app_conversation_member(conversation_id)
+              OR EXISTS (SELECT 1 FROM conversation c WHERE c.id = conversation_id AND c.created_by = app_account()));
