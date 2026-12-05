@@ -153,7 +153,7 @@ class CommentRow extends StatelessWidget {
                       ),
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        replyLabel,
+                        replyText,
                         style: type.label.copyWith(color: soft),
                       ),
                     ),
