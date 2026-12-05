@@ -12,7 +12,7 @@ const PORT = Number(process.env.PW_PORT ?? 3311);
 const GLYPH = process.env.GLYPH === "1";
 const GLYPH_SPEC = /(caption-glyph-contrast|walker-look)\.spec\.ts/;
 const WEBKIT_SPECS =
-  /(native-control|caption-clearance|layout-shift|reduce-motion-header|scrim-step|header-backdrop)\.spec\.ts/;
+  /(native-control|caption-clearance|layout-shift|reduce-motion-header|scrim-step|header-glass)\.spec\.ts/;
 
 export default defineConfig({
   testDir: "./e2e",

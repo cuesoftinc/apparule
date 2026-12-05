@@ -6,8 +6,9 @@
 // compact star badge (star glyph + "Star" + the live count from the shared
 // cached fetch seam; TEST_MODE/failure keep the neutral "Star" label,
 // never a hardcoded count) — + theme-toggle slot + the "Sign in" text link
-// + the "Try Cloud" gradient primary CTA (→ /signin) · state top /
-// stuck-blurred (the page's own ground, opaque, on scroll). Below md the
+// + the "Try Cloud" gradient primary CTA (→ /signin) · Liquid Glass bar (C61):
+// the page shows through it, a soft tint of the page ground plus saturation,
+// no blur, no opaque fill; the hairline edge appears on scroll. Below md the
 // links collapse into a hamburger disclosure; the bar keeps the Try Cloud
 // CTA beside the hamburger and the panel carries the links + ThemeToggle +
 // Sign in
@@ -115,8 +116,9 @@ export function MarketingNav({
       data-state={stuck ? "stuck-blurred" : "top"}
       aria-label="Home"
       className={clsx(
-        "sticky top-0 z-10 h-16 px-6 transition-colors duration-200 ease-standard",
-        stuck || menuOpen ? "border-b border-border bg-bg" : "bg-transparent",
+        "sticky top-0 z-10 h-16 border-b px-6 transition-colors duration-200 ease-standard",
+        "bg-[color-mix(in_srgb,var(--ap-bg)_58%,transparent)] backdrop-saturate-[1.8]",
+        stuck || menuOpen ? "border-border/70" : "border-transparent",
         "motion-reduce:transition-none",
         className,
       )}
@@ -133,7 +135,7 @@ export function MarketingNav({
             <a
               key={link.label}
               href={link.href}
-              className="text-body text-text-2 hover:text-text"
+              className="text-body text-text hover:text-text-2"
             >
               {link.label}
             </a>
