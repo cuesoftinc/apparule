@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/app/boot_screen.dart';
-import 'package:apparule/src/core/ui/splash_mark.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
+import 'package:apparule/src/core/ui/splash_mark.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/domain/auth_session.dart';
