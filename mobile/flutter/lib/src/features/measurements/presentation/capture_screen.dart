@@ -41,8 +41,9 @@ import 'package:url_launcher/url_launcher.dart';
 /// C6 — measurement capture (mobile-implementation.md §10; pages.md C6;
 /// M-10 two-pose), in the Figma `Capture · Front` / `Capture · Checking` /
 /// `Measurements` frames: front viewfinder "Step 1 of 2 · Front Photo" →
-/// side viewfinder → height step when not on file → processing → Photo
-/// Check on a failure or the measurements list on success. The camera
+/// side viewfinder and height step when not on file (still Step 1 of 2, the
+/// capture) → processing → Photo Check "Step 2 of 2 · Quality Check" on a
+/// failure or the measurements list on success. The camera
 /// permission dead end and the MI-13 manual fallback stay.
 class CaptureScreen extends ConsumerWidget {
   const CaptureScreen({super.key});
@@ -245,7 +246,7 @@ class _CameraStep extends StatelessWidget {
                     0,
                   ),
                   child: AppStepIndicator(
-                    step: side ? 2 : 1,
+                    step: 1,
                     label: side ? l10n.captureStepSide : l10n.captureStepFront,
                   ),
                 ),

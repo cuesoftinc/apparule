@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -12,6 +13,7 @@ import 'package:apparule/src/core/ui/tabs.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
+import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -70,6 +72,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           onTab: (tab) => setState(() => _tab = tab),
         ),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
+        AsyncError(:final error) when isNotFound(error) => NotFoundState(
+          title: l10n.profileNotFoundTitle,
+          line: l10n.profileNotFoundOwn,
+          backLabel: l10n.screenBackLabel,
+          onBack: () => leaveScreen(context),
+        ),
         AsyncError() => AppLoadFailed(
           message: l10n.screenLoadFailed,
           retryLabel: l10n.screenRetry,

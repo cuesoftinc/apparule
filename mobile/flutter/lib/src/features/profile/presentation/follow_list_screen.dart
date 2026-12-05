@@ -1,10 +1,12 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tabs.dart';
@@ -14,6 +16,7 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
+import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -99,6 +102,12 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
               AsyncValue(:final value?) => _FollowList(
                 rows: value,
                 kind: _kind,
+              ),
+              AsyncError(:final error) when isNotFound(error) => NotFoundState(
+                title: l10n.profileNotFoundTitle,
+                line: l10n.profileNotFound(widget.username),
+                backLabel: l10n.screenBackLabel,
+                onBack: () => leaveScreen(context),
               ),
               AsyncError() => AppLoadFailed(
                 message: l10n.screenLoadFailed,

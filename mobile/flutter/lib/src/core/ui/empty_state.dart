@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,6 +40,12 @@ enum EmptyStateKind {
     'Back to Feed',
     ButtonKind.quiet,
   ),
+  notFound(
+    LucideIcons.searchX,
+    "This doesn't exist (or isn't visible).",
+    'Back',
+    ButtonKind.quiet,
+  ),
   cameraPermission(
     LucideIcons.camera,
     'Camera access is off — enable it in Settings to measure automatically',
@@ -71,6 +78,7 @@ enum EmptyStateKind {
 class EmptyState extends StatelessWidget {
   const EmptyState({
     required this.kind,
+    this.title,
     this.line,
     this.ctaLabel,
     this.onCta,
@@ -79,6 +87,10 @@ class EmptyState extends StatelessWidget {
   });
 
   final EmptyStateKind kind;
+
+  /// An optional heading above the line, for states that name what is
+  /// missing.
+  final String? title;
 
   /// Copy overrides for screens that spec their own line/CTA.
   final String? line;
@@ -123,6 +135,17 @@ class EmptyState extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
+                if (title != null) ...<Widget>[
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: Text(
+                      title!,
+                      textAlign: TextAlign.center,
+                      style: typography.bodyStrong.copyWith(color: colors.text),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s8),
+                ],
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 320),
                   child: Text(
@@ -151,6 +174,41 @@ class EmptyState extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// NotFoundState — the screen state of a profile, post or list that does
+/// not exist (a 404): the [EmptyState] ring, a [title], one [line] and a
+/// quiet way back, centred in the body. No retry, since asking again cannot
+/// find it.
+class NotFoundState extends StatelessWidget {
+  const NotFoundState({
+    required this.title,
+    required this.line,
+    required this.backLabel,
+    required this.onBack,
+    super.key,
+  });
+
+  final String title;
+  final String line;
+  final String backLabel;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpaceTokens.s16),
+        child: EmptyState(
+          kind: EmptyStateKind.notFound,
+          title: title,
+          line: line,
+          ctaLabel: backLabel,
+          onCta: onBack,
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
@@ -142,15 +143,20 @@ void main() {
     expect(find.byType(Image), findsNothing);
   });
 
-  testWidgets('an unknown username renders the designed error state', (
+  testWidgets('an unknown username renders the not-found state', (
     tester,
   ) async {
     await pump(tester, 'nobody.here');
 
-    expect(find.byType(AppLoadFailed), findsOneWidget);
-    expect(find.text("We couldn't load this. Try again."), findsOneWidget);
-    expect(find.text('Retry'), findsOneWidget);
-    expect(find.textContaining('nobody.here doesn'), findsNothing);
+    expect(find.byType(NotFoundState), findsOneWidget);
+    expect(find.text('Profile not found'), findsOneWidget);
+    expect(
+      find.text("@nobody.here doesn't exist (or isn't visible)."),
+      findsOneWidget,
+    );
+    expect(find.text('Back'), findsWidgets);
+    expect(find.byType(AppLoadFailed), findsNothing);
+    expect(find.text('Retry'), findsNothing);
     expect(find.textContaining('Exception'), findsNothing);
     expect(find.textContaining('StateError'), findsNothing);
   });

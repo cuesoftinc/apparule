@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
@@ -21,45 +22,56 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/pump_app.dart';
 
-/// Every API failure reaching a screen shows the designed error state
-/// (alert glyph, one line, Retry) — never the raw exception text.
+/// Every API failure reaching a screen shows a designed state, never the
+/// raw exception text: a 404 on a profile, post, follow list or comments is
+/// the not-found state (no Retry, a way back); every other failure is the
+/// load-failed state (alert glyph, one line, Retry).
 
-DioException _notFound() {
+DioException _status(int code) {
   final options = RequestOptions(path: '/api/v1/missing');
   return DioException(
     requestOptions: options,
-    response: Response<void>(requestOptions: options, statusCode: 404),
+    response: Response<void>(requestOptions: options, statusCode: code),
     type: DioExceptionType.badResponse,
   );
 }
 
 class _FailingProfiles implements ProfileRepository {
+  _FailingProfiles(this.status);
+
+  final int status;
   int calls = 0;
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
     calls++;
-    throw _notFound();
+    throw _status(status);
   }
 }
 
 class _FailingNotifications implements NotificationRepository {
+  _FailingNotifications(this.status);
+
+  final int status;
   int calls = 0;
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
     calls++;
-    throw _notFound();
+    throw _status(status);
   }
 }
 
 class _FailingPosts implements PostRepository {
+  _FailingPosts(this.status);
+
+  final int status;
   int calls = 0;
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
     calls++;
-    throw _notFound();
+    throw _status(status);
   }
 }
 
@@ -83,12 +95,31 @@ void main() {
     expect(find.textContaining('404'), findsNothing);
     expect(find.textContaining('validateStatus'), findsNothing);
     expect(find.textContaining("doesn't exist"), findsNothing);
+    expect(find.byType(NotFoundState), findsNothing);
+  }
+
+  Future<void> expectNotFound(
+    WidgetTester tester, {
+    required String title,
+    required String line,
+  }) async {
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NotFoundState), findsOneWidget);
+    expect(find.text(title), findsOneWidget);
+    expect(find.text(line), findsOneWidget);
+    expect(find.text('Back'), findsWidgets);
+    expect(find.byType(AppLoadFailed), findsNothing);
+    expect(find.text('Retry'), findsNothing);
+    expect(find.text("We couldn't load this. Try again."), findsNothing);
+    expect(find.textContaining('DioException'), findsNothing);
+    expect(find.textContaining('404'), findsNothing);
   }
 
   for (final entry in profileScreens.entries) {
-    testWidgets('${entry.key} maps an API 404 to the designed error and '
+    testWidgets('${entry.key} maps an API 500 to the designed error and '
         'Retry asks again', (tester) async {
-      final repository = _FailingProfiles();
+      final repository = _FailingProfiles(500);
       await tester.pumpApp(entry.value(), profileRepository: repository);
       await expectDesignedError(tester);
 
@@ -100,12 +131,12 @@ void main() {
     });
   }
 
-  testWidgets('Notifications maps an API 404 to the designed error', (
+  testWidgets('Notifications maps an API 500 to the designed error', (
     tester,
   ) async {
     await tester.pumpApp(
       const NotificationsScreen(),
-      notificationRepository: _FailingNotifications(),
+      notificationRepository: _FailingNotifications(500),
     );
     await expectDesignedError(tester);
   });
@@ -122,9 +153,9 @@ void main() {
   };
 
   for (final entry in postScreens.entries) {
-    testWidgets('${entry.key} maps an API 404 to the designed error and '
+    testWidgets('${entry.key} maps an API 500 to the designed error and '
         'Retry asks again', (tester) async {
-      final repository = _FailingPosts();
+      final repository = _FailingPosts(500);
       await tester.pumpApp(entry.value(), postRepository: repository);
       await expectDesignedError(tester);
 
@@ -135,4 +166,78 @@ void main() {
       expect(find.byType(AppLoadFailed), findsOneWidget);
     });
   }
+  group('a 404 means the thing does not exist', () {
+    testWidgets('Profile shows the not-found state', (tester) async {
+      await tester.pumpApp(
+        const ProfileScreen(),
+        profileRepository: _FailingProfiles(404),
+      );
+      await expectNotFound(
+        tester,
+        title: 'Profile not found',
+        line: "This profile doesn't exist (or isn't visible).",
+      );
+    });
+
+    testWidgets('Public profile names the username', (tester) async {
+      await tester.pumpApp(
+        const PublicProfileScreen(username: 'nobody.here'),
+        postRepository: _FailingPosts(404),
+      );
+      await expectNotFound(
+        tester,
+        title: 'Profile not found',
+        line: "@nobody.here doesn't exist (or isn't visible).",
+      );
+    });
+
+    testWidgets('Follow list names the username', (tester) async {
+      await tester.pumpApp(
+        const FollowListScreen(
+          username: 'nobody.here',
+          initialKind: FollowListKind.followers,
+        ),
+        postRepository: _FailingPosts(404),
+      );
+      await expectNotFound(
+        tester,
+        title: 'Profile not found',
+        line: "@nobody.here doesn't exist (or isn't visible).",
+      );
+    });
+
+    testWidgets('Post detail shows the post not-found state', (tester) async {
+      await tester.pumpApp(
+        const PostDetailScreen(postId: 'missing'),
+        postRepository: _FailingPosts(404),
+      );
+      await expectNotFound(
+        tester,
+        title: 'Post not found',
+        line: "This post doesn't exist (or isn't visible).",
+      );
+    });
+
+    testWidgets('Comments shows the post not-found state', (tester) async {
+      await tester.pumpApp(
+        const CommentsScreen(postId: 'missing'),
+        postRepository: _FailingPosts(404),
+      );
+      await expectNotFound(
+        tester,
+        title: 'Post not found',
+        line: "This post doesn't exist (or isn't visible).",
+      );
+    });
+
+    testWidgets('Discover keeps the load-failed state with Retry', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        const ExploreScreen(),
+        postRepository: _FailingPosts(404),
+      );
+      await expectDesignedError(tester);
+    });
+  });
 }
