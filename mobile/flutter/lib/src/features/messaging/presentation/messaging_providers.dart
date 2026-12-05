@@ -15,7 +15,8 @@ final FutureProvider<List<ConversationSummary>> requestsProvider =
     );
 
 /// The people New Message offers for a search `query`.
-final FutureProviderFamily<List<MessagePerson>, String> messagePeopleProvider =
-    FutureProvider.autoDispose.family<List<MessagePerson>, String>(
+// ignore: specify_nonobvious_property_types
+final messagePeopleProvider = FutureProvider.autoDispose
+    .family<List<MessagePerson>, String>(
       (ref, query) => ref.watch(conversationRepositoryProvider).people(query),
     );
