@@ -155,7 +155,8 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     city: 'Kumasi',
     role: SampleRole.shopper,
     bio:
-        'Kumasi student. Kente for graduation, wax prints for everything else.',
+        'Kumasi student. Kente for graduation, wax prints for everything '
+        'else.',
   ),
   SamplePerson(
     username: 'brian.otieno',
@@ -212,7 +213,8 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     city: 'Dubai',
     role: SampleRole.shopper,
     bio:
-        'Dubai. Kandura details, linen sets and tailoring for the Gulf summer.',
+        'Dubai. Kandura details, linen sets and tailoring for the Gulf '
+        'summer.',
   ),
   SamplePerson(
     username: 'ananya.iyer',
@@ -229,7 +231,8 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     city: 'Nairobi',
     role: SampleRole.designer,
     bio:
-        'Tailoring for women and men in Nairobi. Sharp shoulders, kitenge and kanga details, fittings in Westlands.',
+        'Tailoring for women and men in Nairobi. Sharp shoulders, kitenge '
+        'and kanga details, fittings in Westlands.',
     verified: true,
   ),
   SamplePerson(
@@ -238,7 +241,8 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     city: 'Johannesburg',
     role: SampleRole.designer,
     bio:
-        'Joburg tailoring and street-ready shweshwe. Made in Maboneng, shipped everywhere.',
+        'Joburg tailoring and street-ready shweshwe. Made in Maboneng, '
+        'shipped everywhere.',
     verified: true,
   ),
   SamplePerson(
@@ -247,7 +251,8 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     city: 'Dakar',
     role: SampleRole.designer,
     bio:
-        'Grands boubous, kaftans et wax, cousus à Dakar. Teranga dans chaque couture.',
+        'Grands boubous, kaftans et wax, cousus à Dakar. Teranga dans '
+        'chaque couture.',
     verified: true,
   ),
   SamplePerson(
@@ -256,7 +261,8 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     city: 'Paris',
     role: SampleRole.designer,
     bio:
-        'Robes du soir et kaftans, de Paris à Dakar. Coupe française, couleurs d\'Afrique de l\'Ouest.',
+        "Robes du soir et kaftans, de Paris à Dakar. Coupe française, "
+        "couleurs d'Afrique de l'Ouest.",
     verified: true,
   ),
   SamplePerson(
@@ -265,7 +271,8 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     city: 'Dubai',
     role: SampleRole.designer,
     bio:
-        'Modest wear for every occasion. Abayas, kaftans and linen sets, made to measure in Dubai.',
+        'Modest wear for every occasion. Abayas, kaftans and linen sets, '
+        'made to measure in Dubai.',
     verified: true,
   ),
   SamplePerson(
@@ -274,7 +281,8 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     city: 'Seoul',
     role: SampleRole.designer,
     bio:
-        'Seoul street style. Oversized shapes, layered techwear, quiet details. Small runs.',
+        'Seoul street style. Oversized shapes, layered techwear, quiet '
+        'details. Small runs.',
     verified: true,
   ),
   SamplePerson(
@@ -283,7 +291,8 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     city: 'Tokyo',
     role: SampleRole.designer,
     bio:
-        'Kimono-inspired jackets and dresses from Tokyo, made with vintage and new Nishijin silk.',
+        'Kimono-inspired jackets and dresses from Tokyo, made with '
+        'vintage and new Nishijin silk.',
     verified: true,
   ),
   SamplePerson(
@@ -327,7 +336,8 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     city: 'Rome',
     role: SampleRole.shopper,
     bio:
-        'Rome. Planning a wedding with an African dress and Italian tailoring.',
+        'Rome. Planning a wedding with an African dress and Italian '
+        'tailoring.',
   ),
   SamplePerson(
     username: 'imani.carter',
@@ -335,7 +345,8 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     city: 'Atlanta',
     role: SampleRole.shopper,
     bio:
-        'Atlanta. Collecting looks from the diaspora, aso-ebi for every wedding.',
+        'Atlanta. Collecting looks from the diaspora, aso-ebi for every '
+        'wedding.',
   ),
   SamplePerson(
     username: 'sofia.reyes.la',
@@ -350,7 +361,8 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     city: 'Houston',
     role: SampleRole.shopper,
     bio:
-        'Houston, Nigerian American. Agbada for the family weddings back home.',
+        'Houston, Nigerian American. Agbada for the family weddings back '
+        'home.',
   ),
   SamplePerson(
     username: 'ayesha.rahman',
@@ -365,7 +377,8 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     city: 'Seoul',
     role: SampleRole.shopper,
     bio:
-        'Seoul. Oversized shapes, layers and quiet details from small studios.',
+        'Seoul. Oversized shapes, layers and quiet details from small '
+        'studios.',
   ),
   SamplePerson(
     username: 'haruto.nk',
