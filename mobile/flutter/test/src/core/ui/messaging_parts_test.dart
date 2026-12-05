@@ -79,13 +79,15 @@ void main() {
             expect(
               find.text(
                 const <MessageDelivery, String>{
-                  MessageDelivery.sending: 'Sending',
+                  MessageDelivery.sending: 'Sending…',
                   MessageDelivery.sent: 'Sent',
-                  MessageDelivery.failed: 'Not sent',
-                  MessageDelivery.read: 'Read',
+                  MessageDelivery.failed: 'Not sent. Tap to retry',
+                  MessageDelivery.read: 'Sent',
                 }[delivery]!,
               ),
-              findsOneWidget,
+              delivery == MessageDelivery.sending
+                  ? findsNothing
+                  : findsOneWidget,
             );
           }
           await pump(
@@ -131,7 +133,7 @@ void main() {
               ),
             ),
           );
-          await tester.tap(find.text('Retry'));
+          await tester.tap(find.text('Not sent. Tap to retry'));
           expect(retried, 1);
         });
 
@@ -264,7 +266,7 @@ void main() {
           expect(find.text('Yesterday'), findsOneWidget);
           expect(find.text('Today'), findsOneWidget);
           expect(find.bySemanticsLabel('Responding'), findsOneWidget);
-          await tester.tap(find.text('Retry'));
+          await tester.tap(find.text('Not sent. Tap to retry'));
           expect(retried, <String>['b']);
         });
 
