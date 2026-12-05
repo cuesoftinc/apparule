@@ -31,15 +31,19 @@ class QuickReactions extends StatelessWidget {
             ? MainAxisAlignment.center
             : MainAxisAlignment.spaceBetween,
         children: <Widget>[
+          // Each box is 44 wide and shrinks together when the row is narrower.
           for (final emoji in reactions)
-            AppTapArea(
-              onPressed: () => onReact(emoji),
-              radius: BorderRadius.circular(context.appRadii.full),
-              semanticLabel: 'React $emoji',
-              builder: (context, state) => SizedBox.square(
-                dimension: 44,
-                child: Center(
-                  child: Text(emoji, style: TextStyle(fontSize: emojiSize)),
+            Flexible(
+              child: AppTapArea(
+                onPressed: () => onReact(emoji),
+                radius: BorderRadius.circular(context.appRadii.full),
+                semanticLabel: 'React $emoji',
+                builder: (context, state) => SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Center(
+                    child: Text(emoji, style: TextStyle(fontSize: emojiSize)),
+                  ),
                 ),
               ),
             ),
