@@ -1,8 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/ui/badge.dart';
-import 'package:apparule/src/core/ui/media_frame.dart';
-import 'package:apparule/src/core/ui/runway_tile.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/media_pill.dart';
 
 /// The five first-run pages, in the landing's order (C36, Figma file A
 /// Onboarding rows).
@@ -49,40 +47,28 @@ enum OnboardingPage {
     ),
   };
 
-  /// The page's picture, [height] tall: the Runway Tile on page 1, a Media
-  /// Frame with a Fits You, 3D Preview or Made to Measure badge on pages 2
-  /// to 4, and a bare Media Frame on page 5.
-  Widget media(AppLocalizations l10n, {required double height}) {
-    final image = AssetImage(imageAsset);
-    return switch (this) {
-      OnboardingPage.runway => SizedBox(
-        height: height,
-        child: AppRunwayTile(
-          image: image,
-          badgeLabel: l10n.onboardingRunwayBadge,
-          duration: l10n.onboardingRunwayDuration,
-        ),
-      ),
-      OnboardingPage.feed => AppMediaFrame(
-        image: image,
-        height: height,
-        badgeLabel: l10n.onboardingFeedBadge,
-        badgeKind: AppBadgeKind.fitsYou,
-      ),
-      OnboardingPage.body => AppMediaFrame(
-        image: image,
-        height: height,
-        badgeLabel: l10n.onboardingBodyBadge,
-        badgeKind: AppBadgeKind.preview3d,
-      ),
-      OnboardingPage.garment => AppMediaFrame(
-        image: image,
-        height: height,
-        badgeLabel: l10n.onboardingGarmentBadge,
-      ),
-      OnboardingPage.designers => AppMediaFrame(image: image, height: height),
-    };
-  }
+  /// The Media Pill at the picture's bottom left: Runway Walk with a play
+  /// glyph, Fits You with a check, 3D Preview with sparkles, Made to Measure
+  /// with a ruler; the Designers page has none.
+  AppMediaPill? pill(AppLocalizations l10n) => switch (this) {
+    OnboardingPage.runway => AppMediaPill(
+      label: l10n.onboardingRunwayBadge,
+      icon: AppIcons.play,
+    ),
+    OnboardingPage.feed => AppMediaPill(
+      label: l10n.onboardingFeedBadge,
+      icon: AppIcons.check,
+    ),
+    OnboardingPage.body => AppMediaPill(
+      label: l10n.onboardingBodyBadge,
+      icon: AppIcons.sparkles,
+    ),
+    OnboardingPage.garment => AppMediaPill(
+      label: l10n.onboardingGarmentBadge,
+      icon: AppIcons.ruler,
+    ),
+    OnboardingPage.designers => null,
+  };
 }
 
 /// Eyebrow, title and body of one page.

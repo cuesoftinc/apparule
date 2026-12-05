@@ -4,9 +4,8 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/brand_wordmark.dart';
+import 'package:apparule/src/core/ui/brand_mark.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
@@ -16,12 +15,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// First-run onboarding (C36): five swipeable pages that explain the fashion
-/// social app, drawn from the Figma Onboarding rows (iOS and Android differ:
-/// control shapes, brand row, media and copy offsets). The brand row and the
-/// footer (page dots and the button) stay put while the picture and copy
-/// swipe. Skip (pages 1 to 4) and Get Started (page 5) both leave for
-/// sign-in and set the persisted flag, so the screen shows once per install;
-/// for a signed-in user, who reaches it by replay, they return home.
+/// social app, drawn from the Figma Onboarding rows (iOS and Android differ
+/// only in the Skip and Next controls: iOS 12 px corners and Button type,
+/// Android pills and Body Strong). The mark row, the page dots and the Next
+/// button stay put while the full-width picture and its copy swipe. Skip
+/// (pages 1 to 4) and Get Started (page 5) both leave for sign-in and set
+/// the persisted flag, so the screen shows once per install; for a signed-in
+/// user, who reaches it by replay, they return home.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({this.platform, super.key});
 
@@ -81,18 +81,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final colors = Theme.of(context).extension<AppColors>()!;
     final platform = AppPlatform.resolve(context, widget.platform);
     final page = _pages[_index];
+    // The Figma Actions block ends 34 px above the screen edge, which is
+    // the iPhone home-indicator inset; a phone with less inset gets the 34.
+    final bottom = MediaQuery.viewPaddingOf(context).bottom;
 
     return Scaffold(
       backgroundColor: colors.bgGround,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: <Widget>[
-            _BrandRow(
-              platform: platform,
+            _TopRow(
               skip: page.isLast
                   ? null
-                  : AppHeaderAction(
+                  : Button(
                       label: l10n.onboardingSkip,
+                      kind: ButtonKind.ghost,
                       platform: platform,
                       onPressed: () => unawaited(_finish()),
                     ),
@@ -102,14 +106,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 controller: _controller,
                 itemCount: _pages.length,
                 onPageChanged: (value) => setState(() => _index = value),
-                itemBuilder: (context, index) =>
-                    _PageBody(page: _pages[index], platform: platform),
+                itemBuilder: (context, index) => _PageBody(page: _pages[index]),
               ),
             ),
-            _Footer(
-              platform: platform,
-              dots: AppPageDots(page: _index + 1, count: _pages.length),
-              button: Button(
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+              child: AppPageDots(page: _index + 1, count: _pages.length),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s8,
+                AppSpaceTokens.s16,
+                bottom < _actionsBottom ? _actionsBottom : bottom,
+              ),
+              child: Button(
                 label: page.isLast
                     ? l10n.onboardingGetStarted
                     : l10n.onboardingNext,
@@ -123,43 +134,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ),
     );
   }
+
+  static const double _actionsBottom = 34;
 }
 
-/// Wordmark at the left, Skip at the right; 44 px tall (iOS pads 4 above
-/// and below, Android 8 above only). The wordmark shrinks before Skip can
-/// overflow at large text scales.
-class _BrandRow extends StatelessWidget {
-  const _BrandRow({required this.platform, required this.skip});
+/// The ring-a mark at the left, Skip at the right, in a 44 px row.
+class _TopRow extends StatelessWidget {
+  const _TopRow({required this.skip});
 
-  final AppPlatform platform;
   final Widget? skip;
 
   @override
   Widget build(BuildContext context) {
-    final ios = platform.isIos;
     return SizedBox(
       height: 44,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpaceTokens.s20,
-          ios ? AppSpaceTokens.s4 : AppSpaceTokens.s8,
-          AppSpaceTokens.s20,
-          ios ? AppSpaceTokens.s4 : 0,
+        padding: const EdgeInsets.only(
+          left: AppSpaceTokens.s20,
+          right: AppSpaceTokens.s12,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            const Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: BrandWordmark(height: 32),
-              ),
-            ),
-            if (skip != null) ...<Widget>[
-              const SizedBox(width: AppSpaceTokens.s8),
-              skip!,
-            ],
+            const BrandMark(size: 32),
+            if (skip != null) SizedBox(height: 44, child: skip),
           ],
         ),
       ),
@@ -167,19 +165,21 @@ class _BrandRow extends StatelessWidget {
   }
 }
 
-/// One page's picture block and copy block.
+/// One page: the full-width picture with its Media Pill, then the copy.
 class _PageBody extends StatelessWidget {
-  const _PageBody({required this.page, required this.platform});
+  const _PageBody({required this.page});
 
   final OnboardingPage page;
-  final AppPlatform platform;
 
-  /// Design height of the picture block, its 16 px top padding included.
-  static const double _iosMedia = 428;
-  static const double _androidMedia = 466;
+  /// The Figma Copy block is 224 px tall; it grows only when large text
+  /// needs more room.
+  static const double _minCopy = 224;
 
-  /// The smallest picture block; below it the page scrolls so the copy is
-  /// never cut off or covered by the footer.
+  /// Padding inside the Copy block: 20 above, 8 below.
+  static const double _copyPadding = 28;
+
+  /// The smallest picture; below it the page scrolls so the copy is never
+  /// cut off or covered by the controls.
   static const double _minMedia = 160;
 
   @override
@@ -189,13 +189,11 @@ class _PageBody extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
     final copy = page.copy(l10n);
-    final ios = platform.isIos;
-    final copyTop = ios ? AppSpaceTokens.s20 : AppSpaceTokens.s32;
-    final design = ios ? _iosMedia : _androidMedia;
+    final pill = page.pill(l10n);
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
 
-    final eyebrowStyle = typography.label.copyWith(color: colors.accentPressed);
+    final eyebrowStyle = typography.label.copyWith(color: colors.textSecondary);
     final titleStyle = typography.title.copyWith(color: colors.textPrimary);
     final bodyStyle = typography.body.copyWith(color: colors.textSecondary);
 
@@ -204,7 +202,7 @@ class _PageBody extends StatelessWidget {
         // The copy is measured at the real width and text scale, so the
         // picture gives up exactly the room the copy needs.
         final textWidth = constraints.maxWidth - 2 * AppSpaceTokens.s20;
-        double lineHeight(String text, TextStyle style) {
+        double textHeight(String text, TextStyle style) {
           final painter = TextPainter(
             text: TextSpan(text: text, style: style),
             textDirection: direction,
@@ -215,39 +213,55 @@ class _PageBody extends StatelessWidget {
           return height;
         }
 
-        final copyHeight =
-            lineHeight(copy.eyebrow, eyebrowStyle) +
-            lineHeight(copy.title, titleStyle) +
-            lineHeight(copy.body, bodyStyle) +
-            2 * AppSpaceTokens.s8;
-        final room =
-            constraints.maxHeight - copyTop - copyHeight.ceilToDouble();
-        final block = room.clamp(_minMedia, design);
+        final natural =
+            textHeight(copy.eyebrow, eyebrowStyle) +
+            textHeight(copy.title, titleStyle) +
+            textHeight(copy.body, bodyStyle) +
+            2 * AppSpaceTokens.s6 +
+            _copyPadding;
+        final copyHeight = natural.ceilToDouble() < _minCopy
+            ? _minCopy
+            : natural.ceilToDouble();
+        final room = constraints.maxHeight - copyHeight;
+        final mediaHeight = room < _minMedia ? _minMedia : room;
+
         return SingleChildScrollView(
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Padding(
+                SizedBox(
+                  height: mediaHeight,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[
+                      ColoredBox(color: colors.bgRaised),
+                      Image(
+                        image: AssetImage(page.imageAsset),
+                        fit: BoxFit.cover,
+                        excludeFromSemantics: true,
+                      ),
+                      if (pill != null)
+                        Positioned(
+                          left: AppSpaceTokens.s16,
+                          bottom: AppSpaceTokens.s16,
+                          child: pill,
+                        ),
+                    ],
+                  ),
+                ),
+                Container(
+                  height: copyHeight,
                   padding: const EdgeInsets.fromLTRB(
                     AppSpaceTokens.s20,
-                    AppSpaceTokens.s16,
                     AppSpaceTokens.s20,
-                    0,
-                  ),
-                  child: page.media(l10n, height: block - AppSpaceTokens.s16),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
                     AppSpaceTokens.s20,
-                    copyTop,
-                    AppSpaceTokens.s20,
-                    0,
+                    AppSpaceTokens.s8,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: AppSpaceTokens.s8,
+                    spacing: AppSpaceTokens.s6,
                     children: <Widget>[
                       Text(copy.eyebrow, style: eyebrowStyle),
                       Semantics(
@@ -263,37 +277,6 @@ class _PageBody extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-/// Page dots above the full-width button; the bottom padding is 8 on iOS and
-/// 24 on Android.
-class _Footer extends StatelessWidget {
-  const _Footer({
-    required this.platform,
-    required this.dots,
-    required this.button,
-  });
-
-  final AppPlatform platform;
-  final Widget dots;
-  final Widget button;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s16,
-        AppSpaceTokens.s20,
-        platform.isIos ? AppSpaceTokens.s8 : AppSpaceTokens.s24,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: AppSpaceTokens.s16,
-        children: <Widget>[dots, button],
-      ),
     );
   }
 }
