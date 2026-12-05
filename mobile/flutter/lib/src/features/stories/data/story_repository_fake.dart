@@ -13,6 +13,7 @@ class StoryRepositoryFake implements StoryRepository {
     DateTime Function()? now,
     this.viewer = 'temi.adeyemi',
     this.states = '',
+    this.stateOf,
   }) : _now = now ?? (() => sampleNow) {
     for (final s in sampleStories) {
       final person = sampleOf(s.author);
@@ -30,6 +31,8 @@ class StoryRepositoryFake implements StoryRepository {
           sponsoredCampaignId: s.sponsoredCampaignId,
           lookLabel: _lookLabel(s.lookPostId),
           viewCount: s.author == viewer ? s.viewers.length : null,
+          video: s.video,
+          duration: s.video ? const Duration(seconds: 8) : null,
           seen: s.seen,
           isOwn: s.author == viewer,
         ),
@@ -48,6 +51,11 @@ class StoryRepositoryFake implements StoryRepository {
   /// for the viewers sheet; `post-uploading`, `post-checking`, `post-error`,
   /// `post-noaccess` and `post-limit` hold or refuse a posting story.
   final String states;
+
+  /// Reads the state on each call instead of [states] (the phone proof seam).
+  final String Function()? stateOf;
+
+  String get _state => stateOf?.call() ?? states;
 
   /// "Ankara Suit · £85" for the look behind [postId].
   static String? _lookLabel(String? postId) {
@@ -103,6 +111,7 @@ class StoryRepositoryFake implements StoryRepository {
   @override
   Future<StoryGroup> group(String username) async {
     final own = username == viewer;
+    final states = _state;
     if (states == 'loading' && !own || states == 'own-loading' && own) {
       return Completer<StoryGroup>().future;
     }
@@ -123,7 +132,7 @@ class StoryRepositoryFake implements StoryRepository {
 
   @override
   Future<List<StoryViewer>> viewers(String itemId) async {
-    switch (states) {
+    switch (_state) {
       case 'viewers-loading':
         return Completer<List<StoryViewer>>().future;
       case 'viewers-empty':
@@ -163,7 +172,7 @@ class StoryRepositoryFake implements StoryRepository {
     StoryAudience audience = StoryAudience.followers,
     void Function(StoryPostStage stage, double? fraction)? onStage,
   }) async {
-    switch (states) {
+    switch (_state) {
       case 'post-uploading':
         onStage?.call(StoryPostStage.uploading, 0.42);
         return Completer<StoryItem>().future;

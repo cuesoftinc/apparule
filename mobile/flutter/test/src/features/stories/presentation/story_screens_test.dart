@@ -107,7 +107,7 @@ void main() {
       states: 'post-uploading',
     );
     expect(
-      find.text("Tap for photo, hold for video · up to 15 s"),
+      find.text('Tap for photo, hold for video · up to 15 s'),
       findsOneWidget,
     );
     await tester.tap(find.bySemanticsLabel('Post story'));

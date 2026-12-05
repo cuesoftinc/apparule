@@ -16,6 +16,7 @@ import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -378,8 +379,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   modes: <String>[l10n.storyModeStory, l10n.storyModeReel],
                   selectedMode: 0,
                   onMode: (i) {
-                    if (i == 1)
+                    if (i == 1) {
                       const ReelRecordRoute().pushReplacement(context);
+                    }
                   },
                   onClose: _close,
                   onFlip: null,
@@ -454,6 +456,19 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 Image(
                   image: seedMediaImage(_path!),
                   fit: BoxFit.cover,
+                  frameBuilder: (context, child, frame, sync) =>
+                      frame == null && !sync
+                      ? Padding(
+                          padding: EdgeInsets.only(
+                            top: m.top + 60,
+                            bottom: 120,
+                          ),
+                          child: const Skeleton(
+                            kind: SkeletonKind.media,
+                            tone: SkeletonTone.onMedia,
+                          ),
+                        )
+                      : child,
                   errorBuilder: (context, error, stack) {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (mounted) setState(() => _photoFailed = true);

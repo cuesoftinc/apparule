@@ -51,6 +51,7 @@ import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_api.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
+import 'package:apparule/src/features/stories/data/story_proof.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository_api.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
@@ -293,7 +294,8 @@ List<Override> fakeRepositoryOverrides({
                 viewer: ref.watch(viewerPersonaProvider).username,
                 // The define is invisible to the analyzer.
                 // ignore: avoid_redundant_argument_values
-                states: _storyStates,
+                states: _storyStates == 'file' ? '' : _storyStates,
+                stateOf: _storyStates == 'file' ? storyProofState : null,
               )),
   ),
   reelRepositoryProvider.overrideWith(

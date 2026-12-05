@@ -2,6 +2,7 @@ import 'package:apparule/src/features/auth/data/age_gate.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/first_action_flag.dart';
 import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
+import 'package:apparule/src/features/stories/data/story_proof.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:cupertino_native_better/cupertino_native_better.dart'
     show CNTabBarRouteObserver;
@@ -57,7 +58,7 @@ GoRouter router(Ref ref) {
   return GoRouter(
     routes: $appRoutes,
     observers: <NavigatorObserver>[CNTabBarRouteObserver()],
-    initialLocation: homeLocation,
+    initialLocation: storyProofRoute() ?? homeLocation,
     refreshListenable: sessionRefresh,
     redirect: (context, state) {
       // The restore gate lives ABOVE the router (ApparuleApp holds the
