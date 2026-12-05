@@ -132,7 +132,7 @@ ResponseBody _handle(RequestOptions o, String body) {
   if (path == '/api/v1/conversations/c1/messages' && o.method == 'GET') {
     return jsonReply(200, {
       'items': [
-        _message('m3', 'obi', 'Lunch after?', at: '2026-12-05T10:00:00Z'),
+        _message('m3', 'obi', 'Lunch after?'),
         _message(
           'm2',
           'obi',

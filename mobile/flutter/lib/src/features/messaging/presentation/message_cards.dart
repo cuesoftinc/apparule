@@ -1,7 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/shared_look_card.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
