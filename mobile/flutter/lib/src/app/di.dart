@@ -52,6 +52,8 @@ import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository_api.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'di.g.dart';
@@ -67,6 +69,21 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
   'appFlavor is overridden by bootstrap() — run a main_<flavor>.dart '
   'entrypoint',
 );
+
+/// The signed-in account for the social API repositories. It rebuilds when
+/// the session's account changes, so no repository keeps another account's
+/// identity or per-session caches across a sign-out and a sign-in.
+final Provider<ApiViewer> apiViewerProvider = Provider<ApiViewer>((ref) {
+  ref.watch(authSessionProvider);
+  return ApiViewer(ref.watch(apiClientProvider));
+});
+
+/// The client every social API repository shares, bound to the signed-in
+/// account so each repository rebuilds with it.
+Dio _socialDio(Ref ref) {
+  ref.watch(apiViewerProvider);
+  return ref.watch(apiClientProvider);
+}
 
 /// The `*Fake` repository set — dev runs entirely on these (§6); prod
 /// carries them too until the auth/API waves swap in the real
@@ -241,7 +258,7 @@ List<Override> fakeRepositoryOverrides({
         storyRepository ??
         (apiSocial
             ? StoryRepositoryApi(
-                dio: ref.watch(apiClientProvider),
+                dio: _socialDio(ref),
                 viewer: ref.watch(apiViewerProvider),
               )
             : StoryRepositoryFake(
@@ -252,7 +269,7 @@ List<Override> fakeRepositoryOverrides({
     (ref) =>
         reelRepository ??
         (apiSocial
-            ? ReelRepositoryApi(dio: ref.watch(apiClientProvider))
+            ? ReelRepositoryApi(dio: _socialDio(ref))
             : ReelRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
                 // A define the analyzer cannot see; off in every normal build.
@@ -271,7 +288,7 @@ List<Override> fakeRepositoryOverrides({
     (ref) =>
         feedRepository ??
         (apiSocial
-            ? FeedRepositoryApi(dio: ref.watch(apiClientProvider))
+            ? FeedRepositoryApi(dio: _socialDio(ref))
             : FeedRepositoryFake(
                 posts: ref.watch(postRepositoryProvider),
                 reels: ref.watch(reelRepositoryProvider),
@@ -283,7 +300,7 @@ List<Override> fakeRepositoryOverrides({
         conversationRepository ??
         (apiSocial
             ? ConversationRepositoryApi(
-                dio: ref.watch(apiClientProvider),
+                dio: _socialDio(ref),
                 viewer: ref.watch(apiViewerProvider),
               )
             : ConversationRepositoryFake(
@@ -294,7 +311,7 @@ List<Override> fakeRepositoryOverrides({
     (ref) =>
         liveRepository ??
         (apiSocial
-            ? LiveRepositoryApi(dio: ref.watch(apiClientProvider))
+            ? LiveRepositoryApi(dio: _socialDio(ref))
             : LiveRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
               )),
@@ -303,7 +320,7 @@ List<Override> fakeRepositoryOverrides({
     (ref) =>
         eventRepository ??
         (apiSocial
-            ? EventRepositoryApi(dio: ref.watch(apiClientProvider))
+            ? EventRepositoryApi(dio: _socialDio(ref))
             : EventRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
               )),
@@ -312,7 +329,7 @@ List<Override> fakeRepositoryOverrides({
     (ref) =>
         safetyRepository ??
         (apiSocial
-            ? SafetyRepositoryApi(dio: ref.watch(apiClientProvider))
+            ? SafetyRepositoryApi(dio: _socialDio(ref))
             : SafetyRepositoryFake()),
   ),
 ];
