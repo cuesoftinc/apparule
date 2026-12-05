@@ -5,6 +5,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
@@ -54,7 +55,12 @@ class PublicProfileScreen extends ConsumerWidget {
       // the rebuild instead of flashing to skeleton per tap (D18).
       body: switch (state) {
         AsyncValue(:final value?) => _PublicProfileBody(state: value),
-        AsyncError() => Center(child: Text(l10n.profileNotFound(username))),
+        AsyncError() => AppLoadFailed(
+          message: l10n.screenLoadFailed,
+          retryLabel: l10n.screenRetry,
+          onRetry: () =>
+              ref.invalidate(publicProfileViewModelProvider(username)),
+        ),
         _ => const ProfileHeaderSkeleton(),
       },
     );

@@ -7,6 +7,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_rail.dart';
 import 'package:apparule/src/core/ui/app_bar.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -72,7 +73,11 @@ class PostDetailScreen extends ConsumerWidget {
       // must survive the rebuild instead of flashing the spinner.
       body: switch (state) {
         AsyncValue(:final value?) => _PostDetailBody(post: value),
-        AsyncError(:final error) => Center(child: Text('$error')),
+        AsyncError() => AppLoadFailed(
+          message: l10n.screenLoadFailed,
+          retryLabel: l10n.screenRetry,
+          onRetry: () => ref.invalidate(postDetailViewModelProvider(postId)),
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
     );

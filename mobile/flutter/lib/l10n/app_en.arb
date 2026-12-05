@@ -414,8 +414,8 @@
   "captureHelp": "Help",
   "captureBack": "Back",
   "captureStepFront": "Step 1 of 2 · Front Photo",
-  "captureStepSide": "Step 1 of 2 · Side Photo",
-  "captureStepHeight": "Step 1 of 2 · Your Height",
+  "captureStepSide": "Step 2 of 2 · Side Photo",
+  "captureStepHeight": "Step 2 of 2 · Your Height",
   "captureStepCheck": "Step 2 of 2 · Quality Check",
   "captureTip1": "Stand 2–3 m away",
   "captureTip2": "Arms slightly out",
@@ -1086,15 +1086,6 @@
   "@profileSavedEmpty": {
     "description": "Web ProfileView saved-tab empty copy, verbatim."
   },
-  "profileNotFound": "@{username} doesn't exist (or isn't visible).",
-  "@profileNotFound": {
-    "description": "C9 public profile miss — web ProfileView copy.",
-    "placeholders": {
-      "username": {
-        "type": "String"
-      }
-    }
-  },
   "profileMeasurementsPrivate": "Measurements are private — shared only inside a request.",
   "@profileMeasurementsPrivate": {
     "description": "Regular-user profile lock line (web ProfileView; APP-005 story)."
@@ -1224,6 +1215,9 @@
   "privacyConsentPrivacy": "Privacy policy",
   "privacyReadPolicy": "Read the privacy policy →",
   "accountDataSignedInWithGoogle": "Signed in with Google",
+  "accountDataSignedInWithApple": "Signed in with Apple",
+  "accountDataSignedInWithEmailCode": "Signed in with an email code",
+  "accountDataSignedIn": "Signed in",
   "accountDataYourData": "Your data",
   "accountDataDownload": "Download my data",
   "accountDataDownloadHelper": "Measurements, sessions, posts and orders as JSON — we'll email a link within 24 hours.",

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
@@ -141,15 +142,17 @@ void main() {
     expect(find.byType(Image), findsNothing);
   });
 
-  testWidgets('an unknown username renders the not-found state', (
+  testWidgets('an unknown username renders the designed error state', (
     tester,
   ) async {
     await pump(tester, 'nobody.here');
 
-    expect(
-      find.text("@nobody.here doesn't exist (or isn't visible)."),
-      findsOneWidget,
-    );
+    expect(find.byType(AppLoadFailed), findsOneWidget);
+    expect(find.text("We couldn't load this. Try again."), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.textContaining('nobody.here doesn'), findsNothing);
+    expect(find.textContaining('Exception'), findsNothing);
+    expect(find.textContaining('StateError'), findsNothing);
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (

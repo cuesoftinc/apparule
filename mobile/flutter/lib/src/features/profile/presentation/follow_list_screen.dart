@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tabs.dart';
@@ -99,7 +100,16 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                 rows: value,
                 kind: _kind,
               ),
-              AsyncError(:final error) => Center(child: Text('$error')),
+              AsyncError() => AppLoadFailed(
+                message: l10n.screenLoadFailed,
+                retryLabel: l10n.screenRetry,
+                onRetry: () => ref.invalidate(
+                  followListProvider(
+                    username: widget.username,
+                    kind: _kind,
+                  ),
+                ),
+              ),
               _ => ListView(
                 padding: const EdgeInsets.all(AppSpaceTokens.s16),
                 children: const <Widget>[

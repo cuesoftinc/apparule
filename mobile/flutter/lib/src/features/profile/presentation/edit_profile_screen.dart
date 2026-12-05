@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
@@ -126,7 +127,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           onHydrate: _hydrate,
         ),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
-        AsyncError(:final error) => Center(child: Text('$error')),
+        AsyncError() => AppLoadFailed(
+          message: l10n.screenLoadFailed,
+          retryLabel: l10n.screenRetry,
+          onRetry: () => ref.invalidate(editProfileViewModelProvider),
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
       actions: <Widget>[

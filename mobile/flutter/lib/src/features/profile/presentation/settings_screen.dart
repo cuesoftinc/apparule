@@ -4,6 +4,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
@@ -47,7 +48,11 @@ class SettingsScreen extends ConsumerWidget {
       body: switch (state) {
         AsyncData(:final value?) => _SettingsBody(profile: value),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
-        AsyncError(:final error) => Center(child: Text('$error')),
+        AsyncError() => AppLoadFailed(
+          message: l10n.screenLoadFailed,
+          retryLabel: l10n.screenRetry,
+          onRetry: () => ref.invalidate(settingsViewModelProvider),
+        ),
         _ => const SingleChildScrollView(
           physics: NeverScrollableScrollPhysics(),
           child: Column(

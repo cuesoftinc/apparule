@@ -245,7 +245,7 @@ class _CameraStep extends StatelessWidget {
                     0,
                   ),
                   child: AppStepIndicator(
-                    step: 1,
+                    step: side ? 2 : 1,
                     label: side ? l10n.captureStepSide : l10n.captureStepFront,
                   ),
                 ),

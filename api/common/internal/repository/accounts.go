@@ -174,18 +174,20 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	var location, prefs []byte
 	var designerID *string
 	var kyc *string
+	var hasApple bool
 	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, a.display_name, a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
-			d.id, d.kyc_state
+			d.id, d.kyc_state, a.apple_sub IS NOT NULL
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE a.id = $1`, accountID).
 		Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc)
+			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple)
 	if err != nil {
 		return nil, translate(err)
 	}
+	a.SignInMethod = model.SignInMethodFor(a.GoogleSub, hasApple)
 	if len(location) > 0 {
 		a.ProfileLocation = &model.Location{}
 		_ = json.Unmarshal(location, a.ProfileLocation)

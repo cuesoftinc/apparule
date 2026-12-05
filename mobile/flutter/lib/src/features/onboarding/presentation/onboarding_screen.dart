@@ -165,9 +165,9 @@ class _PageBody extends StatelessWidget {
   static const double _iosMedia = 428;
   static const double _androidMedia = 466;
 
-  /// Eyebrow, two title lines and three body lines with their gaps: the copy
-  /// the picture must leave room for.
-  static const double _copyLines = 16 + 8 + 64 + 8 + 63;
+  /// The smallest picture block; below it the page scrolls so the copy is
+  /// never cut off or covered by the footer.
+  static const double _minMedia = 160;
 
   @override
   Widget build(BuildContext context) {
@@ -179,61 +179,75 @@ class _PageBody extends StatelessWidget {
     final ios = platform.isIos;
     final copyTop = ios ? AppSpaceTokens.s20 : AppSpaceTokens.s32;
     final design = ios ? _iosMedia : _androidMedia;
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+
+    final eyebrowStyle = typography.label.copyWith(color: colors.accentPressed);
+    final titleStyle = typography.title.copyWith(color: colors.textPrimary);
+    final bodyStyle = typography.body.copyWith(color: colors.textSecondary);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final room = constraints.maxHeight - copyTop - _copyLines;
-        final block = room.clamp(160.0, design);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s20,
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s20,
-                0,
-              ),
-              child: page.media(l10n, height: block - AppSpaceTokens.s16),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpaceTokens.s20,
-                  copyTop,
-                  AppSpaceTokens.s20,
-                  0,
+        // The copy is measured at the real width and text scale, so the
+        // picture gives up exactly the room the copy needs.
+        final textWidth = constraints.maxWidth - 2 * AppSpaceTokens.s20;
+        double lineHeight(String text, TextStyle style) {
+          final painter = TextPainter(
+            text: TextSpan(text: text, style: style),
+            textDirection: direction,
+            textScaler: scaler,
+          )..layout(maxWidth: textWidth);
+          final height = painter.height;
+          painter.dispose();
+          return height;
+        }
+
+        final copyHeight =
+            lineHeight(copy.eyebrow, eyebrowStyle) +
+            lineHeight(copy.title, titleStyle) +
+            lineHeight(copy.body, bodyStyle) +
+            2 * AppSpaceTokens.s8;
+        final room =
+            constraints.maxHeight - copyTop - copyHeight.ceilToDouble();
+        final block = room.clamp(_minMedia, design);
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s20,
+                    AppSpaceTokens.s16,
+                    AppSpaceTokens.s20,
+                    0,
+                  ),
+                  child: page.media(l10n, height: block - AppSpaceTokens.s16),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppSpaceTokens.s8,
-                  children: <Widget>[
-                    Text(
-                      copy.eyebrow,
-                      style: typography.label.copyWith(
-                        color: colors.accentPressed,
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s20,
+                    copyTop,
+                    AppSpaceTokens.s20,
+                    0,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSpaceTokens.s8,
+                    children: <Widget>[
+                      Text(copy.eyebrow, style: eyebrowStyle),
+                      Semantics(
+                        header: true,
+                        child: Text(copy.title, style: titleStyle),
                       ),
-                    ),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        copy.title,
-                        style: typography.title.copyWith(
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      copy.body,
-                      style: typography.body.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
+                      Text(copy.body, style: bodyStyle),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         );
       },
     );

@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
+import '../../../../helpers/recording_dio.dart';
 
 /// B7 Account & data (207:7182) + the delete ladder (207:7204):
 /// export-first, quiet-danger arming, the typed-confirm gate, and the
@@ -51,6 +53,56 @@ void main() {
       find.widgetWithText(Button, 'Delete account & all data'),
     );
     expect(deleteButton.kind, ButtonKind.quietDanger);
+  });
+
+  group('the sign-in line names the real method', () {
+    Future<void> pumpMethod(WidgetTester tester, Object? method) async {
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final rig = RecordingDio(
+        (options, body) => jsonReply(200, <String, Object?>{
+          'id': 'acct-1',
+          'email': 'grace@example.com',
+          'username': 'grace',
+          'display_name': 'Grace',
+          'sign_in_method': ?method,
+        }),
+      );
+      await tester.pumpApp(
+        const AccountDataScreen(),
+        profileRepository: ProfileRepositoryApi(dio: rig.dio),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('an email code account is not called Google', (tester) async {
+      await pumpMethod(tester, 'email');
+
+      expect(find.text('Signed in with an email code'), findsOneWidget);
+      expect(find.text('Signed in with Google'), findsNothing);
+      expect(find.text('grace@example.com'), findsOneWidget);
+    });
+
+    testWidgets('a Google account says Google', (tester) async {
+      await pumpMethod(tester, 'google');
+
+      expect(find.text('Signed in with Google'), findsOneWidget);
+    });
+
+    testWidgets('an Apple account says Apple', (tester) async {
+      await pumpMethod(tester, 'apple');
+
+      expect(find.text('Signed in with Apple'), findsOneWidget);
+      expect(find.text('Signed in with Google'), findsNothing);
+    });
+
+    testWidgets('an unnamed method claims none', (tester) async {
+      await pumpMethod(tester, null);
+
+      expect(find.text('Signed in'), findsOneWidget);
+      expect(find.text('Signed in with Google'), findsNothing);
+    });
   });
 
   testWidgets('export confirms with the email-a-link snack', (tester) async {

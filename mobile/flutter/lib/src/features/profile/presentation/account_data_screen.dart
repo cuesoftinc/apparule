@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
@@ -13,7 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// B7 sub-screen — Account & data: the Google identity block, export-first
+/// B7 sub-screen — Account & data: the sign-in identity block, export-first
 /// ("Download my data"), and the danger ladder: a quiet-danger row opens the
 /// two-screen Delete Account flow ([DeleteAccountScreen], then the typed
 /// DELETE confirm), whose confirm is the only filled destructive control.
@@ -92,7 +93,11 @@ class _AccountDataScreenState extends ConsumerState<AccountDataScreen> {
           onDelete: _armDelete,
         ),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
-        AsyncError(:final error) => Center(child: Text('$error')),
+        AsyncError() => AppLoadFailed(
+          message: l10n.screenLoadFailed,
+          retryLabel: l10n.screenRetry,
+          onRetry: () => ref.invalidate(settingsViewModelProvider),
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
       actions: <Widget>[
@@ -149,7 +154,12 @@ class _AccountDataBody extends StatelessWidget {
           ),
           const SizedBox(height: AppSpaceTokens.s20),
         ],
-        AppSectionLabel(l10n.accountDataSignedInWithGoogle),
+        AppSectionLabel(switch (profile.signInMethod) {
+          SignInMethod.google => l10n.accountDataSignedInWithGoogle,
+          SignInMethod.apple => l10n.accountDataSignedInWithApple,
+          SignInMethod.emailCode => l10n.accountDataSignedInWithEmailCode,
+          null => l10n.accountDataSignedIn,
+        }),
         const SizedBox(height: AppSpaceTokens.s10),
         AppListGroup(children: <Widget>[AppListRow(title: profile.email)]),
         const SizedBox(height: AppSpaceTokens.s24),

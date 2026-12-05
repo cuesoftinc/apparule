@@ -49,6 +49,25 @@ void main() {
     expect(profile?.notificationPrefs.quotesOrderStatus, isFalse);
   });
 
+  test('me maps sign_in_method onto how the account signs in', () async {
+    Future<SignInMethod?> methodFor(Object? wire) async {
+      final rig = RecordingDio(
+        (options, body) => jsonReply(200, <String, Object?>{
+          ..._account,
+          'sign_in_method': ?wire,
+        }),
+      );
+      return (await ProfileRepositoryApi(dio: rig.dio).me())?.signInMethod;
+    }
+
+    expect(await methodFor('email'), SignInMethod.emailCode);
+    expect(await methodFor('google'), SignInMethod.google);
+    expect(await methodFor('apple'), SignInMethod.apple);
+    // An API that does not say never reads as Google.
+    expect(await methodFor(null), isNull);
+    expect(await methodFor('passkey'), isNull);
+  });
+
   test('a signed-out session reads as no profile', () async {
     final rig = RecordingDio(
       (options, body) => jsonReply(401, <String, String>{'code': 'unauth'}),

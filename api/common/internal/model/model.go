@@ -34,12 +34,33 @@ type DesignerFlags struct {
 	KYCComplete bool `json:"kyc_complete"`
 }
 
+// Sign-in methods an account is keyed on.
+const (
+	SignInGoogle = "google"
+	SignInApple  = "apple"
+	SignInEmail  = "email"
+)
+
+// SignInMethodFor names how the account signs in: the provider subject it
+// holds, else the code-verified email.
+func SignInMethodFor(googleSub string, hasAppleSub bool) string {
+	switch {
+	case googleSub != "":
+		return SignInGoogle
+	case hasAppleSub:
+		return SignInApple
+	default:
+		return SignInEmail
+	}
+}
+
 type Account struct {
 	ID                  string            `json:"id"`
 	GoogleSub           string            `json:"google_sub"`
 	Email               string            `json:"email"`
 	Username            string            `json:"username"`
 	DisplayName         string            `json:"display_name"`
+	SignInMethod        string            `json:"sign_in_method"`
 	AvatarURL           *string           `json:"avatar_url"`
 	ProfileLocation     *Location         `json:"profile_location"`
 	DeletionState       string            `json:"deletion_state"`

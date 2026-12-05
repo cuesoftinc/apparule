@@ -147,6 +147,7 @@ class ProfileRepositoryApi implements ProfileRepository {
           ),
       ],
       deletionPending: json['deletion_state'] == 'deletion_pending',
+      signInMethod: SignInMethod.fromWire(json['sign_in_method']),
       measurementTemplate: template == null
           ? null
           : MeasurementTemplate.values.asNameMap()[template],

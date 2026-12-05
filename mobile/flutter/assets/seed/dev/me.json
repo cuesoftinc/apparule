@@ -12,6 +12,7 @@
     "country": "NG"
   },
   "deletion_state": "active",
+  "sign_in_method": "google",
   "designer": {
     "enabled": false,
     "kyc_complete": false
