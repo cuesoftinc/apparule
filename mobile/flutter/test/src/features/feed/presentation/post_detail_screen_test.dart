@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
@@ -12,8 +13,9 @@ import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 
-/// C4 over the seeded fake: full anatomy, like mutation shared with the
-/// repository, comments entry, pinned Request CTA → C5. 390px width.
+/// Post Detail over the seeded fake: the Feed Post card, like mutation shared
+/// with the repository, comments entry and composer, Request in the ⋯ sheet
+/// → C5. 390px width.
 void main() {
   Future<void> bootToPost(
     WidgetTester tester, {
@@ -36,14 +38,16 @@ void main() {
 
   testWidgets('renders the post anatomy from seed', (tester) async {
     await bootToPost(tester);
+    final designer = (await PostRepositoryFake().post(
+      'post-agbada',
+    )).designer.displayName;
 
     expect(find.text('Post'), findsOneWidget);
-    expect(find.text('tunde.o'), findsOneWidget);
-    expect(find.text('Made to Measure'), findsOneWidget);
+    expect(find.text(designer), findsOneWidget);
+    expect(find.textContaining('Made to Measure'), findsOneWidget);
     expect(find.text('₦55,000'), findsOneWidget);
-    expect(find.text('27 likes'), findsOneWidget);
     expect(find.text('View all 4 comments'), findsOneWidget);
-    expect(find.text('Request This Outfit'), findsOneWidget);
+    expect(find.text('Add a comment…'), findsOneWidget);
   });
 
   testWidgets('liking on C4 mutates the same repository truth C2 reads', (
@@ -54,21 +58,38 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Like'));
     await tester.pumpAndSettle();
-    expect(find.text('28 likes'), findsOneWidget);
+    expect(find.text('28'), findsOneWidget);
 
     final post = await repository.post('post-agbada');
     expect(post.liked, isTrue);
     expect(post.likeCount, 28);
   });
 
+  testWidgets('the composer posts a comment and the count follows', (
+    tester,
+  ) async {
+    final repository = PostRepositoryFake();
+    await bootToPost(tester, postRepository: repository);
+
+    await tester.enterText(find.byType(TextField), 'Beautiful work');
+    await tester.tap(find.bySemanticsLabel('Post comment'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('View all 5 comments'), findsOneWidget);
+    final comments = await repository.comments('post-agbada');
+    expect(comments.last.body, 'Beautiful work');
+  });
+
   testWidgets('the header identity opens the designer C9 profile', (
     tester,
   ) async {
     await bootToPost(tester);
+    final designer = (await PostRepositoryFake().post(
+      'post-agbada',
+    )).designer.displayName;
 
-    // Web PostDetailView parity: header (and caption) username link the
-    // designer profile — the live-QA sweep wired the shared PostCard.
-    await tester.tap(find.bySemanticsLabel('View tunde.o profile').first);
+    // The header ring opens the designer profile.
+    await tester.tap(find.bySemanticsLabel(designer).first);
     await tester.pumpAndSettle();
 
     final profile = tester.widget<PublicProfileScreen>(
@@ -86,15 +107,20 @@ void main() {
     expect(find.byType(CommentsScreen), findsOneWidget);
   });
 
-  testWidgets('the pinned CTA hands off to the C5 stepper', (tester) async {
-    await bootToPost(tester);
+  testWidgets(
+    'Request This Outfit in the ⋯ sheet hands off to the C5 stepper',
+    (tester) async {
+      await bootToPost(tester);
 
-    await tester.tap(find.text('Request This Outfit'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('More options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Request This Outfit'));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(RequestStepperScreen), findsOneWidget);
-    expect(find.text('New Request · 1 of 3'), findsOneWidget);
-  });
+      expect(find.byType(RequestStepperScreen), findsOneWidget);
+      expect(find.text('New Request · 1 of 3'), findsOneWidget);
+    },
+  );
 
   testWidgets('keeps content clear of notch and status-bar top insets', (
     tester,
@@ -118,7 +144,7 @@ void main() {
     expect(post.liked, isTrue);
   });
 
-  testWidgets('the top-bar ⋯ opens the post options sheet', (tester) async {
+  testWidgets('the post header ⋯ opens the post options sheet', (tester) async {
     await bootToPost(tester);
 
     await tester.tap(find.bySemanticsLabel('More options'));
@@ -130,7 +156,7 @@ void main() {
   testWidgets('a look with several photos shows page dots', (tester) async {
     await bootToPost(tester, postId: 'post-fabric-drop');
 
-    expect(find.bySemanticsLabel('1 / 2'), findsOneWidget);
+    expect(find.byType(AppPageDots), findsOneWidget);
   });
 
   for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
@@ -156,7 +182,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Request This Outfit'), findsOneWidget);
+        expect(find.text('Add a comment…'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

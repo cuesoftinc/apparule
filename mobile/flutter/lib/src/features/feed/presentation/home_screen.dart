@@ -15,19 +15,13 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/story_tray.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
-import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart'
-    show sharePostLink, toggleSaveWithFirstSaveToast;
-import 'package:apparule/src/features/feed/presentation/post_labels.dart';
-import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart';
+import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
@@ -240,155 +234,23 @@ class _FeedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (item) {
-    FeedPostItem(:final post, :final repostedBy) => _PostCard(
+    FeedPostItem(:final post, :final repostedBy) => PostFeedCard(
       key: ValueKey<String>('post-${post.id}'),
       post: post,
       repostedBy: repostedBy,
-      ring: _ringOf(post.designer.username, tray),
+      ring: storyRingOf(post.designer.username, tray),
     ),
     FeedReelItem(:final reel, :final repostedBy) => _ReelFeedCard(
       key: ValueKey<String>('reel-${reel.id}'),
       reel: reel,
       repostedBy: repostedBy,
-      ring: _ringOf(reel.designer, tray),
+      ring: storyRingOf(reel.designer, tray),
     ),
     FeedSponsoredItem(:final campaignId) => _SponsoredCard(
       key: ValueKey<String>('ad-$campaignId'),
       campaignId: campaignId,
     ),
   };
-}
-
-StoryRingKind _ringOf(String username, List<StoryTrayEntry> tray) {
-  for (final entry in tray) {
-    if (entry.username != username) continue;
-    return switch (entry.kind) {
-      StoryTrayKind.live || StoryTrayKind.unseen => StoryRingKind.unseen,
-      _ => StoryRingKind.seen,
-    };
-  }
-  return StoryRingKind.seen;
-}
-
-/// "19 hours ago", "2 days ago": the age line under a card.
-String _ago(BuildContext context, WidgetRef ref, DateTime at) {
-  final l10n = context.l10n;
-  final elapsed = ref.read(clockProvider)().difference(at);
-  if (elapsed.inMinutes < 1) return l10n.homeAgoNow;
-  if (elapsed.inHours < 1) return l10n.homeAgoMinutes(elapsed.inMinutes);
-  if (elapsed.inDays < 1) return l10n.homeAgoHours(elapsed.inHours);
-  if (elapsed.inDays < 7) return l10n.homeAgoDays(elapsed.inDays);
-  if (elapsed.inDays < 30) return l10n.homeAgoWeeks(elapsed.inDays ~/ 7);
-  return formatDayMonth(at);
-}
-
-class _PostCard extends ConsumerStatefulWidget {
-  const _PostCard({
-    required this.post,
-    required this.ring,
-    this.repostedBy,
-    super.key,
-  });
-
-  final Post post;
-  final String? repostedBy;
-  final StoryRingKind ring;
-
-  @override
-  ConsumerState<_PostCard> createState() => _PostCardState();
-}
-
-class _PostCardState extends ConsumerState<_PostCard> {
-  int _page = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final post = widget.post;
-    final city = ref
-        .watch(designerLocalityProvider(post.designer.username))
-        .value;
-    final fits = ref.watch(feedFitDetailProvider).value;
-    return FeedPost(
-      authorName: post.designer.displayName,
-      authorSubtitle: city == null
-          ? l10n.feedMadeToMeasure
-          : l10n.homeAuthorSubtitle(city),
-      authorImage: seedMediaImageOrNull(post.designer.avatarUrl),
-      ring: widget.ring,
-      repostedBy: widget.repostedBy == null
-          ? null
-          : l10n.homeRepostedBy(widget.repostedBy!),
-      media: _Carousel(
-        media: post.media,
-        onPage: (page) => setState(() => _page = page),
-      ),
-      mediaCount: post.media.length,
-      mediaIndex: _page,
-      caption: post.caption,
-      age: _ago(context, ref, post.createdAt),
-      price: postPriceLabel(l10n, post),
-      fitsYouLabel: fits == null ? null : l10n.feedFitTitle,
-      commentsLabel: post.commentCount == 0
-          ? null
-          : l10n.homeViewAllComments(formatCount(post.commentCount)),
-      liked: post.liked,
-      saved: post.saved,
-      likeCount: formatCount(post.likeCount),
-      commentCount: formatCount(post.commentCount),
-      moreLabel: l10n.homeCaptionMore,
-      onAuthor: () => PublicProfileRoute(
-        username: post.designer.username,
-      ).push<void>(context),
-      onMenu: () => unawaited(showPostOptionsSheet(context, postId: post.id)),
-      onLike: () => unawaited(
-        runAction(
-          context,
-          () =>
-              ref.read(engagementActionsProvider.notifier).toggleLike(post.id),
-        ),
-      ),
-      onSave: () => unawaited(
-        toggleSaveWithFirstSaveToast(
-          context,
-          ref,
-          postId: post.id,
-          wasSaved: post.saved,
-        ),
-      ),
-      onComment: () => PostCommentsRoute(id: post.id).push<void>(context),
-      onOpenComments: () => PostCommentsRoute(id: post.id).push<void>(context),
-      onShare: () => unawaited(sharePostLink(context, ref, post.id)),
-    );
-  }
-}
-
-/// The 4:5 media of a post: one picture, or a swipeable set.
-class _Carousel extends StatelessWidget {
-  const _Carousel({required this.media, required this.onPage});
-
-  final List<PostMedia> media;
-  final ValueChanged<int> onPage;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget picture(PostMedia item) => Semantics(
-      image: true,
-      label: item.altText,
-      child: Image(
-        image: seedMediaImage(item.url),
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: double.infinity,
-        excludeFromSemantics: true,
-      ),
-    );
-    if (media.length == 1) return picture(media.first);
-    return PageView(
-      onPageChanged: onPage,
-      children: <Widget>[for (final item in media) picture(item)],
-    );
-  }
 }
 
 class _ReelFeedCard extends ConsumerStatefulWidget {
@@ -449,7 +311,7 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
         onTap: () => const ReelsRoute().go(context),
       ),
       caption: reel.caption,
-      age: _ago(context, ref, reel.createdAt),
+      age: postAgeLabel(context, ref, reel.createdAt),
       liked: reel.liked,
       reposted: reel.reposted,
       likeCount: formatCount(reel.likes),

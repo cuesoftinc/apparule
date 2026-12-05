@@ -1,5 +1,6 @@
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -13,6 +14,12 @@ import '../../../../helpers/pump_app.dart';
 /// C11 over the seeded fake: CommentRow list, comment hearts, MI-18
 /// composer — count == list stays true through mutations. 390px width.
 void main() {
+  // The route stacks over its parent post, which has a composer too.
+  final sheetField = find.descendant(
+    of: find.byType(CommentsScreen),
+    matching: find.byType(TextField),
+  );
+
   Future<void> bootToComments(
     WidgetTester tester, {
     PostRepositoryFake? postRepository,
@@ -27,21 +34,20 @@ void main() {
       ),
       postRepository: postRepository,
     );
-    routerOf(tester).go(
-      const PostCommentsRoute(id: 'post-ankara-gown').location,
-    );
+    routerOf(
+      tester,
+    ).go(const PostCommentsRoute(id: 'post-ankara-gown').location);
     await tester.pumpAndSettle();
   }
 
-  testWidgets('lists the seeded comments with their authors', (
-    tester,
-  ) async {
+  testWidgets('lists the seeded comments with their authors', (tester) async {
     await bootToComments(tester);
 
-    expect(find.text('Comments · 3'), findsOneWidget);
+    expect(find.text('Comments'), findsOneWidget);
     expect(find.textContaining('Obsessed with this print'), findsOneWidget);
-    expect(find.textContaining('maisonbisi '), findsOneWidget);
-    expect(find.textContaining('funmi.b '), findsOneWidget);
+    expect(find.text('maisonbisi'), findsWidgets);
+    expect(find.text('funmi.b'), findsWidgets);
+    expect(find.text('Add a comment…'), findsWidgets);
   });
 
   testWidgets('the composer appends through the repository (MI-18) and '
@@ -49,11 +55,10 @@ void main() {
     final repository = PostRepositoryFake();
     await bootToComments(tester, postRepository: repository);
 
-    await tester.enterText(find.byType(TextField), 'Gorgeous work!');
+    await tester.enterText(sheetField, 'Gorgeous work!');
     await tester.tap(find.bySemanticsLabel('Post comment'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Comments · 4'), findsOneWidget);
     expect(find.textContaining('Gorgeous work!'), findsOneWidget);
 
     final post = await repository.post('post-ankara-gown');
@@ -72,15 +77,12 @@ void main() {
 
     // Prefill + the replying-to chip.
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      tester.widget<TextField>(sheetField).controller?.text,
       '@maisonbisi ',
     );
     expect(find.text('Replying to @maisonbisi'), findsOneWidget);
 
-    await tester.enterText(
-      find.byType(TextField),
-      '@maisonbisi so good right?',
-    );
+    await tester.enterText(sheetField, '@maisonbisi so good right?');
     await tester.tap(find.bySemanticsLabel('Post comment'));
     await tester.pumpAndSettle();
 
@@ -106,7 +108,7 @@ void main() {
     await bootToComments(tester, postRepository: repository);
     repository.failNext = Exception('500');
 
-    await tester.enterText(find.byType(TextField), 'Lovely tailoring');
+    await tester.enterText(sheetField, 'Lovely tailoring');
     await tester.tap(find.bySemanticsLabel('Post comment'));
     await tester.pumpAndSettle();
 
@@ -115,19 +117,17 @@ void main() {
     expect(find.text('Something went wrong — try again.'), findsWidgets);
     // The user's text is preserved — clear only happens on success.
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      tester.widget<TextField>(sheetField).controller?.text,
       'Lovely tailoring',
     );
-    expect(find.text('Comments · 3'), findsOneWidget);
+    expect(find.text('Comments'), findsOneWidget);
   });
 
-  testWidgets('a commenter identity opens their C9 profile', (
-    tester,
-  ) async {
+  testWidgets('a commenter identity opens their C9 profile', (tester) async {
     await bootToComments(tester);
 
-    // Avatar and username-span are both labelled profile affordances
-    // (live-QA sweep: every entity reference navigates).
+    // The avatar is a labelled profile affordance (live-QA sweep: every
+    // entity reference navigates).
     await tester.tap(find.bySemanticsLabel('View maisonbisi profile').first);
     await tester.pumpAndSettle();
 
@@ -137,15 +137,33 @@ void main() {
     expect(profile.username, 'maisonbisi');
   });
 
+  testWidgets('a quick reaction adds the emoji to the composer', (
+    tester,
+  ) async {
+    await bootToComments(tester);
+
+    await tester.tap(find.bySemanticsLabel('React 😍'));
+    await tester.pump();
+
+    expect(tester.widget<TextField>(sheetField).controller?.text, '😍');
+  });
+
+  testWidgets('a post without comments shows the Empty State', (tester) async {
+    await bootToComments(tester, postRepository: _NoComments());
+
+    expect(find.text('No comments yet'), findsOneWidget);
+    expect(find.text('Start the conversation.'), findsOneWidget);
+    expect(find.text('Add a comment…'), findsWidgets);
+  });
+
   testWidgets('the heart toggles a comment like', (tester) async {
     await bootToComments(tester);
 
-    // cmt-1 leads with 4 likes ("34 likes" behind the sheet is the
-    // post's own counter — match the comment meta line's joined shape).
-    expect(find.textContaining('   4 likes'), findsOneWidget);
+    // cmt-1 leads with 4 likes, shown beside its heart.
+    expect(find.text('4'), findsWidgets);
     await tester.tap(find.bySemanticsLabel('Like comment').first);
     await tester.pumpAndSettle();
-    expect(find.textContaining('   5 likes'), findsOneWidget);
+    expect(find.text('5'), findsWidgets);
     // The filled DS Lucide heart announces the toggled state (D60).
     expect(find.bySemanticsLabel('Unlike comment'), findsOneWidget);
   });
@@ -181,10 +199,16 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Comments · 3'), findsOneWidget);
-        expect(find.bySemanticsLabel('Close'), findsOneWidget);
+        expect(find.text('Comments'), findsOneWidget);
+        expect(find.text('Add a comment…'), findsWidgets);
         expect(tester.takeException(), isNull);
       });
     }
   }
+}
+
+class _NoComments extends PostRepositoryFake {
+  @override
+  Future<List<PostComment>> comments(String postId) async =>
+      const <PostComment>[];
 }

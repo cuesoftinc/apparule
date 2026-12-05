@@ -658,7 +658,7 @@
   "@postRequestCta": {
     "description": "C4 pinned bottom CTA → the C5 stepper (same copy as the PostCard module's cta axis)."
   },
-  "postAddComment": "Add a comment...",
+  "postAddComment": "Add a comment…",
   "commentsTitle": "Comments · {count}",
   "@commentsTitle": {
     "placeholders": {
@@ -701,6 +701,42 @@
   "commentsSendLabel": "Post comment",
   "@commentsSendLabel": {
     "description": "C11 composer send semantics label (icon-only control)."
+  },
+  "commentsSheetTitle": "Comments",
+  "@commentsSheetTitle": {
+    "description": "Comments Sheet title (Figma Comments Sheet State)."
+  },
+  "commentsAuthorTag": "Author",
+  "@commentsAuthorTag": {
+    "description": "Comment Row tag on the post author's own comments."
+  },
+  "commentsEmptyTitle": "No comments yet",
+  "@commentsEmptyTitle": {
+    "description": "Comments Sheet Empty State title."
+  },
+  "commentsEmptyBody": "Start the conversation.",
+  "@commentsEmptyBody": {
+    "description": "Comments Sheet Empty State body."
+  },
+  "commentsErrorTitle": "Couldn’t load comments",
+  "@commentsErrorTitle": {
+    "description": "Comments Sheet Error State title."
+  },
+  "postErrorTitle": "Couldn’t load this post",
+  "@postErrorTitle": {
+    "description": "Post Detail Error State title."
+  },
+  "postUnavailableTitle": "This post is not available",
+  "@postUnavailableTitle": {
+    "description": "Post Detail No Access state title."
+  },
+  "postUnavailableBody": "It may have been removed or made private.",
+  "@postUnavailableBody": {
+    "description": "Post Detail No Access state body."
+  },
+  "postUnavailableBack": "Back to Home",
+  "@postUnavailableBack": {
+    "description": "Post Detail No Access state button."
   },
   "notificationsTitle": "Notifications",
   "notificationsToday": "Today",

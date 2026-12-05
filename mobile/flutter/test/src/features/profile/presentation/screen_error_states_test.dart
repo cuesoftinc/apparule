@@ -116,6 +116,21 @@ void main() {
     expect(find.textContaining('404'), findsNothing);
   }
 
+  Future<void> expectPostUnavailable(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+
+    expect(find.text('This post is not available'), findsOneWidget);
+    expect(
+      find.text('It may have been removed or made private.'),
+      findsOneWidget,
+    );
+    expect(find.text('Back to Home'), findsOneWidget);
+    expect(find.byType(AppLoadFailed), findsNothing);
+    expect(find.text('Retry'), findsNothing);
+    expect(find.textContaining('DioException'), findsNothing);
+    expect(find.textContaining('404'), findsNothing);
+  }
+
   for (final entry in profileScreens.entries) {
     testWidgets('${entry.key} maps an API 500 to the designed error and '
         'Retry asks again', (tester) async {
@@ -143,8 +158,6 @@ void main() {
 
   final postScreens = <String, Widget Function()>{
     'Public profile': () => const PublicProfileScreen(username: 'nobody.here'),
-    'Post detail': () => const PostDetailScreen(postId: 'missing'),
-    'Comments': () => const CommentsScreen(postId: 'missing'),
     'Discover': ExploreScreen.new,
     'Follow list': () => const FollowListScreen(
       username: 'nobody.here',
@@ -166,6 +179,37 @@ void main() {
       expect(find.byType(AppLoadFailed), findsOneWidget);
     });
   }
+  final postStateScreens = <String, (Widget Function(), String)>{
+    'Post detail': (
+      () => const PostDetailScreen(postId: 'missing'),
+      'Couldn’t load this post',
+    ),
+    'Comments': (
+      () => const CommentsScreen(postId: 'missing'),
+      'Couldn’t load comments',
+    ),
+  };
+
+  for (final entry in postStateScreens.entries) {
+    testWidgets('${entry.key} maps an API 500 to the Error State and Try '
+        'Again asks again', (tester) async {
+      final repository = _FailingPosts(500);
+      await tester.pumpApp(entry.value.$1(), postRepository: repository);
+      await tester.pumpAndSettle();
+
+      expect(find.text(entry.value.$2), findsOneWidget);
+      expect(find.text('Check your connection and try again.'), findsOneWidget);
+      expect(find.textContaining('DioException'), findsNothing);
+      expect(find.textContaining('500'), findsNothing);
+
+      final before = repository.calls;
+      await tester.tap(find.text('Try Again'));
+      await tester.pumpAndSettle();
+      expect(repository.calls, greaterThan(before));
+      expect(find.text(entry.value.$2), findsOneWidget);
+    });
+  }
+
   group('a 404 means the thing does not exist', () {
     testWidgets('Profile shows the not-found state', (tester) async {
       await tester.pumpApp(
@@ -211,11 +255,7 @@ void main() {
         const PostDetailScreen(postId: 'missing'),
         postRepository: _FailingPosts(404),
       );
-      await expectNotFound(
-        tester,
-        title: 'Post Not Found',
-        line: 'This post doesn’t exist (or isn’t visible).',
-      );
+      await expectPostUnavailable(tester);
     });
 
     testWidgets('Comments shows the post not-found state', (tester) async {
@@ -223,11 +263,7 @@ void main() {
         const CommentsScreen(postId: 'missing'),
         postRepository: _FailingPosts(404),
       );
-      await expectNotFound(
-        tester,
-        title: 'Post Not Found',
-        line: 'This post doesn’t exist (or isn’t visible).',
-      );
+      await expectPostUnavailable(tester);
     });
 
     testWidgets('Discover keeps the load-failed state with Retry', (

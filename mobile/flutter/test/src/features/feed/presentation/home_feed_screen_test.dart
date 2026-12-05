@@ -288,7 +288,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Comments').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('Comments · 2'), findsOneWidget);
+    expect(find.text('Comments'), findsOneWidget);
   });
 
   testWidgets('a story ring opens the designer C9 profile and consumes '
