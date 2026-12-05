@@ -44,7 +44,7 @@ void main() {
       );
       final root = tester.getRect(find.byType(StateMessage));
       final disc = tester.getRect(_disc(AppIcons.users));
-      final glyph = tester.getRect(find.byIcon(AppIcons.users));
+      final glyph = tester.widget<Icon>(find.byIcon(AppIcons.users));
       final title = tester.getRect(
         find.text('Follow designers to fill your feed'),
       );
@@ -57,7 +57,7 @@ void main() {
 
       expect(root.width, _figmaWidth);
       expect(disc.size, const Size(64, 64));
-      expect(glyph.size, const Size(28, 28));
+      expect(glyph.size, 28);
       expect(disc.top - root.top, 32, reason: 'top padding');
       expect(disc.center.dx - root.left, _figmaWidth / 2, reason: 'centred');
       expect(title.top - disc.bottom, 12, reason: 'disc to title');
@@ -122,6 +122,48 @@ void main() {
       expect(empty.$2, isNot(error.$2), reason: 'raised against accent');
     });
 
+    for (final platform in <TargetPlatform>[
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    ]) {
+      testWidgets('the button draws the ${platform.name} shape', (
+        tester,
+      ) async {
+        await _pumpState(
+          tester,
+          Builder(
+            builder: (context) => Theme(
+              data: Theme.of(context).copyWith(platform: platform),
+              child: StateMessage(
+                kind: StateMessageKind.empty,
+                icon: AppIcons.bell,
+                title: 'T',
+                body: 'B',
+                actionLabel: 'Go',
+                onAction: () {},
+              ),
+            ),
+          ),
+        );
+        final button = tester.widget<Container>(_button);
+        final radius = (button.decoration! as BoxDecoration).borderRadius!;
+        final label = tester.widget<Text>(find.text('Go'));
+
+        expect(
+          radius,
+          BorderRadius.circular(platform == TargetPlatform.iOS ? 12 : 100),
+        );
+        expect(label.style!.fontSize, platform == TargetPlatform.iOS ? 15 : 14);
+        expect(
+          button.padding,
+          EdgeInsets.symmetric(
+            horizontal: platform == TargetPlatform.iOS ? 20 : 24,
+          ),
+        );
+        expect(tester.getRect(_button).height, 44);
+      });
+    }
+
     testWidgets('a long label widens the button instead of clipping', (
       tester,
     ) async {
@@ -182,6 +224,57 @@ void main() {
         'This post is not available',
         'It may have been removed or made private.',
         'Back to Home',
+      ),
+      EmptyStateKind.profileUnavailable: (
+        'This profile is not available',
+        'It may have been removed or made private.',
+        'Back',
+      ),
+      EmptyStateKind.liked: (
+        'No liked looks yet',
+        'Outfits you like will collect here.',
+        null,
+      ),
+      EmptyStateKind.saved: (
+        'No saved looks yet',
+        'Save outfits you love and they’ll collect here.',
+        null,
+      ),
+      EmptyStateKind.followers: (
+        'No followers yet',
+        'People who follow this account will show up here.',
+        null,
+      ),
+      EmptyStateKind.following: (
+        'Not following anyone yet',
+        'Accounts this person follows will show up here.',
+        null,
+      ),
+      EmptyStateKind.vault: (
+        'No measurements yet',
+        'Take your first scan and your measurements will show up here.',
+        'Take Measurements',
+      ),
+      EmptyStateKind.earningsDesigner: (
+        'Earnings are for designers',
+        'Become a designer to start earning from your outfits.',
+        'Become a Designer',
+      ),
+      EmptyStateKind.earningsLedger: (
+        'No activity yet',
+        'Payouts and escrow holds will show up here once you are '
+            'commissioned.',
+        null,
+      ),
+      EmptyStateKind.yourBody: (
+        'No 3D body yet',
+        'Take your measurements to build one.',
+        'Take Measurements',
+      ),
+      EmptyStateKind.tryOnBody: (
+        'No 3D body yet',
+        'Build your 3D body first, then try looks on it.',
+        'Take Measurements',
       ),
     };
 
@@ -266,10 +359,13 @@ void main() {
   group('EmptyStateBody', () {
     testWidgets('centres the state in the body it is given', (tester) async {
       await tester.pumpApp(
-        const SizedBox(
-          width: 393,
-          height: 600,
-          child: EmptyStateBody(kind: EmptyStateKind.notifications),
+        const Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 393,
+            height: 600,
+            child: EmptyStateBody(kind: EmptyStateKind.notifications),
+          ),
         ),
       );
       final state = tester.getRect(find.byType(StateMessage));
@@ -281,10 +377,13 @@ void main() {
       tester,
     ) async {
       await tester.pumpApp(
-        const SizedBox(
-          width: 393,
-          height: 120,
-          child: EmptyStateBody(kind: EmptyStateKind.orders),
+        const Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 393,
+            height: 120,
+            child: EmptyStateBody(kind: EmptyStateKind.orders),
+          ),
         ),
       );
       expect(tester.takeException(), isNull);
