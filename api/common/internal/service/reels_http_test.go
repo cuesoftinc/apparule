@@ -263,7 +263,8 @@ func TestForYouAndFollowingReels(t *testing.T) {
 		t.Fatalf("an original Reel carries no reposted_by: %v", page[1])
 	}
 	// A reposter the viewer blocked is not named.
-	e.block(t, viewer, bo)
+	// A block row with the follow left in place: the query itself must skip the reposter.
+	e.exec(t, `INSERT INTO block (blocker_id, blocked_id) VALUES ($1, $2)`, viewer.AccountID, bo.AccountID)
 	page = e.call(t, viewer, "GET", "/api/v1/reels/following", nil).items(t)
 	by = page[0]["reposted_by"].(map[string]any)
 	if by["account"].(map[string]any)["username"] != ada.Username || by["others"].(float64) != 0 {
