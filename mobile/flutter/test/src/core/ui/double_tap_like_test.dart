@@ -14,14 +14,12 @@ const _tap = Offset(120, 180);
 class _Host extends StatefulWidget {
   const _Host({
     required this.onLike,
-    this.liked = false,
     this.kind = FeedPostKind.organic,
     this.onMediaTap,
     this.setLiked = false,
   });
 
   final VoidCallback onLike;
-  final bool liked;
   final FeedPostKind kind;
   final VoidCallback? onMediaTap;
 
@@ -33,7 +31,7 @@ class _Host extends StatefulWidget {
 }
 
 class _HostState extends State<_Host> {
-  late bool _liked = widget.liked;
+  bool _liked = false;
 
   @override
   Widget build(BuildContext context) => SizedBox(
