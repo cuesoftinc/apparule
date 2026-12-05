@@ -48,6 +48,22 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.garmentRose,
     required this.garmentSage,
     required this.garmentIvory,
+    required this.violetSoft,
+    required this.stateLiveBadge,
+    required this.textOnMediaSoft,
+    required this.overlayScrim,
+    required this.overlayScrimMid,
+    required this.overlayScrimClear,
+    required this.overlayMediaTrack,
+    required this.glassBar,
+    required this.glassPill,
+    required this.glassRim,
+    required this.glassTint,
+    required this.glassEdge,
+    required this.bgImmersive,
+    required this.overlayShadow,
+    required this.bgSurfaceClear,
+    required this.mediaPill,
   });
 
   final Color bgGround;
@@ -81,6 +97,22 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color garmentRose;
   final Color garmentSage;
   final Color garmentIvory;
+  final Color violetSoft;
+  final Color stateLiveBadge;
+  final Color textOnMediaSoft;
+  final Color overlayScrim;
+  final Color overlayScrimMid;
+  final Color overlayScrimClear;
+  final Color overlayMediaTrack;
+  final Color glassBar;
+  final Color glassPill;
+  final Color glassRim;
+  final Color glassTint;
+  final Color glassEdge;
+  final Color bgImmersive;
+  final Color overlayShadow;
+  final Color bgSurfaceClear;
+  final Color mediaPill;
 
   static const AppColors light = AppColors(
     bgGround: AppColorTokensLight.bgGround,
@@ -114,6 +146,22 @@ class AppColors extends ThemeExtension<AppColors> {
     garmentRose: AppColorTokensLight.garmentRose,
     garmentSage: AppColorTokensLight.garmentSage,
     garmentIvory: AppColorTokensLight.garmentIvory,
+    violetSoft: AppColorTokensLight.violetSoft,
+    stateLiveBadge: AppColorTokensLight.stateLiveBadge,
+    textOnMediaSoft: AppColorTokensLight.textOnMediaSoft,
+    overlayScrim: AppColorTokensLight.overlayScrim,
+    overlayScrimMid: AppColorTokensLight.overlayScrimMid,
+    overlayScrimClear: AppColorTokensLight.overlayScrimClear,
+    overlayMediaTrack: AppColorTokensLight.overlayMediaTrack,
+    glassBar: AppColorTokensLight.glassBar,
+    glassPill: AppColorTokensLight.glassPill,
+    glassRim: AppColorTokensLight.glassRim,
+    glassTint: AppColorTokensLight.glassTint,
+    glassEdge: AppColorTokensLight.glassEdge,
+    bgImmersive: AppColorTokensLight.bgImmersive,
+    overlayShadow: AppColorTokensLight.overlayShadow,
+    bgSurfaceClear: AppColorTokensLight.bgSurfaceClear,
+    mediaPill: AppColorTokensLight.mediaPill,
   );
 
   static const AppColors dark = AppColors(
@@ -148,6 +196,22 @@ class AppColors extends ThemeExtension<AppColors> {
     garmentRose: AppColorTokensDark.garmentRose,
     garmentSage: AppColorTokensDark.garmentSage,
     garmentIvory: AppColorTokensDark.garmentIvory,
+    violetSoft: AppColorTokensDark.violetSoft,
+    stateLiveBadge: AppColorTokensDark.stateLiveBadge,
+    textOnMediaSoft: AppColorTokensDark.textOnMediaSoft,
+    overlayScrim: AppColorTokensDark.overlayScrim,
+    overlayScrimMid: AppColorTokensDark.overlayScrimMid,
+    overlayScrimClear: AppColorTokensDark.overlayScrimClear,
+    overlayMediaTrack: AppColorTokensDark.overlayMediaTrack,
+    glassBar: AppColorTokensDark.glassBar,
+    glassPill: AppColorTokensDark.glassPill,
+    glassRim: AppColorTokensDark.glassRim,
+    glassTint: AppColorTokensDark.glassTint,
+    glassEdge: AppColorTokensDark.glassEdge,
+    bgImmersive: AppColorTokensDark.bgImmersive,
+    overlayShadow: AppColorTokensDark.overlayShadow,
+    bgSurfaceClear: AppColorTokensDark.bgSurfaceClear,
+    mediaPill: AppColorTokensDark.mediaPill,
   );
 
   /// The token set for [brightness].
@@ -213,6 +277,22 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? garmentRose,
     Color? garmentSage,
     Color? garmentIvory,
+    Color? violetSoft,
+    Color? stateLiveBadge,
+    Color? textOnMediaSoft,
+    Color? overlayScrim,
+    Color? overlayScrimMid,
+    Color? overlayScrimClear,
+    Color? overlayMediaTrack,
+    Color? glassBar,
+    Color? glassPill,
+    Color? glassRim,
+    Color? glassTint,
+    Color? glassEdge,
+    Color? bgImmersive,
+    Color? overlayShadow,
+    Color? bgSurfaceClear,
+    Color? mediaPill,
   }) {
     return AppColors(
       bgGround: bgGround ?? this.bgGround,
@@ -246,6 +326,22 @@ class AppColors extends ThemeExtension<AppColors> {
       garmentRose: garmentRose ?? this.garmentRose,
       garmentSage: garmentSage ?? this.garmentSage,
       garmentIvory: garmentIvory ?? this.garmentIvory,
+      violetSoft: violetSoft ?? this.violetSoft,
+      stateLiveBadge: stateLiveBadge ?? this.stateLiveBadge,
+      textOnMediaSoft: textOnMediaSoft ?? this.textOnMediaSoft,
+      overlayScrim: overlayScrim ?? this.overlayScrim,
+      overlayScrimMid: overlayScrimMid ?? this.overlayScrimMid,
+      overlayScrimClear: overlayScrimClear ?? this.overlayScrimClear,
+      overlayMediaTrack: overlayMediaTrack ?? this.overlayMediaTrack,
+      glassBar: glassBar ?? this.glassBar,
+      glassPill: glassPill ?? this.glassPill,
+      glassRim: glassRim ?? this.glassRim,
+      glassTint: glassTint ?? this.glassTint,
+      glassEdge: glassEdge ?? this.glassEdge,
+      bgImmersive: bgImmersive ?? this.bgImmersive,
+      overlayShadow: overlayShadow ?? this.overlayShadow,
+      bgSurfaceClear: bgSurfaceClear ?? this.bgSurfaceClear,
+      mediaPill: mediaPill ?? this.mediaPill,
     );
   }
 
@@ -288,6 +384,30 @@ class AppColors extends ThemeExtension<AppColors> {
       garmentRose: Color.lerp(garmentRose, other.garmentRose, t)!,
       garmentSage: Color.lerp(garmentSage, other.garmentSage, t)!,
       garmentIvory: Color.lerp(garmentIvory, other.garmentIvory, t)!,
+      violetSoft: Color.lerp(violetSoft, other.violetSoft, t)!,
+      stateLiveBadge: Color.lerp(stateLiveBadge, other.stateLiveBadge, t)!,
+      textOnMediaSoft: Color.lerp(textOnMediaSoft, other.textOnMediaSoft, t)!,
+      overlayScrim: Color.lerp(overlayScrim, other.overlayScrim, t)!,
+      overlayScrimMid: Color.lerp(overlayScrimMid, other.overlayScrimMid, t)!,
+      overlayScrimClear: Color.lerp(
+        overlayScrimClear,
+        other.overlayScrimClear,
+        t,
+      )!,
+      overlayMediaTrack: Color.lerp(
+        overlayMediaTrack,
+        other.overlayMediaTrack,
+        t,
+      )!,
+      glassBar: Color.lerp(glassBar, other.glassBar, t)!,
+      glassPill: Color.lerp(glassPill, other.glassPill, t)!,
+      glassRim: Color.lerp(glassRim, other.glassRim, t)!,
+      glassTint: Color.lerp(glassTint, other.glassTint, t)!,
+      glassEdge: Color.lerp(glassEdge, other.glassEdge, t)!,
+      bgImmersive: Color.lerp(bgImmersive, other.bgImmersive, t)!,
+      overlayShadow: Color.lerp(overlayShadow, other.overlayShadow, t)!,
+      bgSurfaceClear: Color.lerp(bgSurfaceClear, other.bgSurfaceClear, t)!,
+      mediaPill: Color.lerp(mediaPill, other.mediaPill, t)!,
     );
   }
 }
@@ -465,6 +585,10 @@ class AppTypography extends ThemeExtension<AppTypography> {
     required this.caption,
     required this.measureFigure,
     required this.button,
+    required this.name,
+    required this.count,
+    required this.countLarge,
+    required this.price,
   });
 
   final TextStyle display;
@@ -477,6 +601,10 @@ class AppTypography extends ThemeExtension<AppTypography> {
   final TextStyle caption;
   final TextStyle measureFigure;
   final TextStyle button;
+  final TextStyle name;
+  final TextStyle count;
+  final TextStyle countLarge;
+  final TextStyle price;
 
   static const String displayFamily = 'Space Grotesk';
   static const String bodyFamily = 'Plus Jakarta Sans';
@@ -492,6 +620,10 @@ class AppTypography extends ThemeExtension<AppTypography> {
     caption: AppTypeTokens.caption,
     measureFigure: AppTypeTokens.measureFigure,
     button: AppTypeTokens.button,
+    name: AppTypeTokens.name,
+    count: AppTypeTokens.count,
+    countLarge: AppTypeTokens.countLarge,
+    price: AppTypeTokens.price,
   );
 
   // Compatibility names of the previous design.
@@ -516,6 +648,10 @@ class AppTypography extends ThemeExtension<AppTypography> {
     TextStyle? caption,
     TextStyle? measureFigure,
     TextStyle? button,
+    TextStyle? name,
+    TextStyle? count,
+    TextStyle? countLarge,
+    TextStyle? price,
   }) {
     return AppTypography(
       display: display ?? this.display,
@@ -528,6 +664,10 @@ class AppTypography extends ThemeExtension<AppTypography> {
       caption: caption ?? this.caption,
       measureFigure: measureFigure ?? this.measureFigure,
       button: button ?? this.button,
+      name: name ?? this.name,
+      count: count ?? this.count,
+      countLarge: countLarge ?? this.countLarge,
+      price: price ?? this.price,
     );
   }
 
@@ -545,6 +685,10 @@ class AppTypography extends ThemeExtension<AppTypography> {
       caption: TextStyle.lerp(caption, other.caption, t)!,
       measureFigure: TextStyle.lerp(measureFigure, other.measureFigure, t)!,
       button: TextStyle.lerp(button, other.button, t)!,
+      name: TextStyle.lerp(name, other.name, t)!,
+      count: TextStyle.lerp(count, other.count, t)!,
+      countLarge: TextStyle.lerp(countLarge, other.countLarge, t)!,
+      price: TextStyle.lerp(price, other.price, t)!,
     );
   }
 }

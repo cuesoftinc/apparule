@@ -1,0 +1,12 @@
+import 'package:apparule/src/core/ui/coming_soon_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Placeholder for this route until the owning area builds the screen; the
+/// route, its path and its typed parameters are already final.
+class MessagesScreen extends StatelessWidget {
+  const MessagesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const ComingSoonScreen(title: 'Messages', showHeader: false);
+}

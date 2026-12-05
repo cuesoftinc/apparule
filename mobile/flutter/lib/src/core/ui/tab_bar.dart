@@ -1,38 +1,44 @@
-import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'dart:ui' show ImageFilter;
+
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/pressable.dart';
-import 'package:apparule/src/core/ui/spring_badge.dart';
+import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:cupertino_native_better/cupertino_native_better.dart'
+    show LiquidGlassConfig, LiquidGlassContainer, PlatformVersion;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
-/// The Figma `Tab Bar` active axis (17:179 iOS, 36:496 Android): Feed,
-/// Discover, Try On, Orders, Profile.
+/// The Figma `Tab Bar` Active axis (17:269): Home, Reels, Messages,
+/// Discover, You (C43). Orders is no longer a tab.
 enum AppTab {
-  feed(AppIcons.home, 'Feed'),
-  discover(AppIcons.search, 'Discover'),
-  tryOn(AppIcons.shirt, 'Try On'),
-  orders(AppIcons.bag, 'Orders'),
-  profile(AppIcons.user, 'Profile');
+  home(AppIcons.home, 'Home'),
+  reels(AppIcons.reels, 'Reels'),
+  messages(AppIcons.messages, 'Messages'),
+  discover(AppIcons.discover, 'Discover'),
+  you(AppIcons.user, 'You');
 
   const AppTab(this.icon, this.label);
 
-  /// The Android glyph (iOS tabs are text only).
   final IconData icon;
 
-  /// The visible and accessible name, exactly as Figma draws it.
+  /// The accessible name; the bar draws icons only.
   final String label;
 }
 
-/// AppTabBar — the Figma `Tab Bar` set. iOS: five text tabs with a 20 x 2
-/// accent indicator above the active label. Android: five icon tabs in a
-/// 64 x 32 pill (accent tint when active) over the label. [ordersBadge]
-/// keeps the Orders count (spring pop) the app already had.
+/// AppTabBar — the Figma `Tab Bar` set (17:269). iOS: a floating glass pill
+/// over the content, which shows through and around it (C61), the active tab
+/// in a 64 x 42 accent-tint capsule; native Liquid Glass on iOS 26 and
+/// later (C62). Android: a flat docked bar with a 56 x 32 accent-tint
+/// indicator. The Messages icon carries a violet
+/// dot when [messagesUnread]; the You tab shows the viewer's avatar.
 class AppTabBar extends StatelessWidget {
   const AppTabBar({
     required this.active,
     required this.onSelect,
-    this.ordersBadge,
+    this.messagesUnread = false,
+    this.youImage,
+    this.youName = 'You',
     this.platform,
     super.key,
   });
@@ -42,41 +48,105 @@ class AppTabBar extends StatelessWidget {
   /// Tab tap handler (re-tapping the active tab is the consumer's
   /// pop-to-root concern).
   final ValueChanged<AppTab> onSelect;
-
-  /// Orders count; none when null or 0.
-  final int? ordersBadge;
+  final bool messagesUnread;
+  final ImageProvider<Object>? youImage;
+  final String youName;
   final AppPlatform? platform;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppColors>()!;
     final ios = AppPlatform.resolve(context, platform).isIos;
+    return ios ? _IosBar(bar: this) : _AndroidBar(bar: this);
+  }
+}
 
-    final tabs = Row(
-      mainAxisAlignment: ios
-          ? MainAxisAlignment.spaceBetween
-          : MainAxisAlignment.start,
-      children: <Widget>[
-        for (final tab in AppTab.values)
-          if (ios)
-            _IosTab(
-              tab: tab,
-              active: tab == active,
-              badge: tab == AppTab.orders ? ordersBadge : null,
-              onTap: () => onSelect(tab),
-            )
-          else
+class _IosBar extends StatelessWidget {
+  const _IosBar({required this.bar});
+
+  final AppTabBar bar;
+
+  /// The Figma pill: 58 high, five 68 x 50 tabs inside a 9 and 4 inset, 19
+  /// above the screen's bottom edge.
+  static const double _pillWidth = 358;
+  static const double _pillHeight = 58;
+  static const double _bottomGap = 19;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final radius = BorderRadius.circular(context.appRadii.full);
+    final native =
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        PlatformVersion.isIOS26OrLater;
+    final items = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      child: Row(
+        children: <Widget>[
+          for (final tab in AppTab.values)
             Expanded(
-              child: _AndroidTab(
-                tab: tab,
-                active: tab == active,
-                badge: tab == AppTab.orders ? ordersBadge : null,
-                onTap: () => onSelect(tab),
+              child: _TabItem(bar: bar, tab: tab, ios: true),
+            ),
+        ],
+      ),
+    );
+    final pill = native
+        // iOS 26: the system's Liquid Glass behind Apparule's own tab items
+        // (C62); nothing is drawn under it, so the feed shows through and
+        // around it (C61).
+        ? LiquidGlassContainer(
+            autoHideOnModal: false,
+            config: const LiquidGlassConfig(interactive: true),
+            child: SizedBox(
+              width: _pillWidth,
+              height: _pillHeight,
+              child: items,
+            ),
+          )
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: colors.overlayShadow,
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.glassTint,
+                    borderRadius: radius,
+                    border: Border.all(color: colors.glassEdge),
+                  ),
+                  child: SizedBox(
+                    width: _pillWidth,
+                    height: _pillHeight,
+                    child: items,
+                  ),
+                ),
               ),
             ),
-      ],
+          );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: _bottomGap),
+      child: Center(heightFactor: 1, child: pill),
     );
+  }
+}
 
+class _AndroidBar extends StatelessWidget {
+  const _AndroidBar({required this.bar});
+
+  final AppTabBar bar;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.bgSurface,
@@ -84,108 +154,18 @@ class AppTabBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: ios
-              ? const EdgeInsets.all(AppSpaceTokens.s8)
-              : EdgeInsets.zero,
-          child: tabs,
-        ),
-      ),
-    );
-  }
-}
-
-Semantics _tabSemantics({
-  required AppTab tab,
-  required bool active,
-  required int? badge,
-  required Widget child,
-}) => Semantics(
-  label: tab.label,
-  // The count rides `value`, never the label.
-  value: badge != null && badge > 0 ? '$badge new' : null,
-  selected: active,
-  button: true,
-  excludeSemantics: true,
-  child: child,
-);
-
-class _IosTab extends StatelessWidget {
-  const _IosTab({
-    required this.tab,
-    required this.active,
-    required this.badge,
-    required this.onTap,
-  });
-
-  final AppTab tab;
-  final bool active;
-  final int? badge;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
-    final radius = BorderRadius.circular(radii.md);
-
-    return _tabSemantics(
-      tab: tab,
-      active: active,
-      badge: badge,
-      child: AppPressable(
-        onPressed: onTap,
-        isButton: false,
-        builder: (context, state) => SizedBox(
-          width: 72,
-          height: 48,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s4,
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Container(
-                      width: 20,
-                      height: 2,
-                      decoration: BoxDecoration(
-                        color: active ? colors.accentDefault : null,
-                        borderRadius: BorderRadius.circular(radii.full),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpaceTokens.s4),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Flexible(
-                          child: Text(
-                            tab.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: typography.label.copyWith(
-                              color: active
-                                  ? colors.accentPressed
-                                  : colors.textSecondary,
-                            ),
-                          ),
-                        ),
-                        if (badge != null && badge! > 0) ...<Widget>[
-                          const SizedBox(width: AppSpaceTokens.s4),
-                          ExcludeSemantics(child: SpringBadge(count: badge!)),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              ...appControlOverlays(context, state, radius: radius),
-            ],
+        child: SizedBox(
+          height: 64,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              children: <Widget>[
+                for (final tab in AppTab.values)
+                  Expanded(
+                    child: _TabItem(bar: bar, tab: tab, ios: false),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -193,90 +173,85 @@ class _IosTab extends StatelessWidget {
   }
 }
 
-class _AndroidTab extends StatelessWidget {
-  const _AndroidTab({
-    required this.tab,
-    required this.active,
-    required this.badge,
-    required this.onTap,
-  });
+class _TabItem extends StatelessWidget {
+  const _TabItem({required this.bar, required this.tab, required this.ios});
 
+  final AppTabBar bar;
   final AppTab tab;
-  final bool active;
-  final int? badge;
-  final VoidCallback onTap;
+  final bool ios;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
-    final radius = BorderRadius.circular(radii.lg);
-
-    return _tabSemantics(
-      tab: tab,
-      active: active,
-      badge: badge,
-      child: AppPressable(
-        onPressed: onTap,
-        isButton: false,
-        builder: (context, state) => Stack(
-          clipBehavior: Clip.none,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.only(
-                top: AppSpaceTokens.s12,
-                bottom: AppSpaceTokens.s16,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.center,
-                    children: <Widget>[
-                      Container(
-                        width: 64,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: active ? colors.accentTint : null,
-                          borderRadius: BorderRadius.circular(radii.full),
-                        ),
-                        child: Icon(
-                          tab.icon,
-                          size: 24,
-                          color: active
-                              ? colors.accentPressed
-                              : colors.textSecondary,
-                        ),
-                      ),
-                      if (badge != null && badge! > 0)
-                        Positioned(
-                          top: -6,
-                          right: 4,
-                          child: ExcludeSemantics(
-                            child: SpringBadge(count: badge!),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpaceTokens.s4),
-                  Text(
-                    tab.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: typography.label.copyWith(
-                      color: active
-                          ? colors.accentPressed
-                          : colors.textSecondary,
-                    ),
-                  ),
-                ],
+    final colors = context.appColors;
+    final active = tab == bar.active;
+    final capsule = ios ? const Size(64, 42) : const Size(56, 32);
+    final radius = BorderRadius.circular(context.appRadii.full);
+    final ink = active ? colors.accentPressed : colors.textPrimary;
+    final glyph = tab == AppTab.you
+        ? Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: active ? colors.accentDefault : colors.lineHairline,
               ),
             ),
-            ...appControlOverlays(context, state, radius: radius),
-          ],
+            child: Avatar(
+              name: bar.youName,
+              size: AvatarSize.xs,
+              image: bar.youImage,
+            ),
+          )
+        : Icon(tab.icon, size: 24, color: ink);
+    return Semantics(
+      label: tab.label,
+      value: tab == AppTab.messages && bar.messagesUnread ? 'unread' : null,
+      selected: active,
+      button: true,
+      excludeSemantics: true,
+      child: AppTapArea(
+        onPressed: () => bar.onSelect(tab),
+        radius: radius,
+        isButton: false,
+        excludeSemantics: false,
+        dim: false,
+        builder: (context, state) => SizedBox(
+          height: ios ? 50 : 64,
+          child: Center(
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: <Widget>[
+                Container(
+                  width: capsule.width,
+                  height: capsule.height,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: active ? colors.accentTint : null,
+                    borderRadius: radius,
+                  ),
+                  child: glyph,
+                ),
+                if (tab == AppTab.messages && bar.messagesUnread)
+                  Transform.translate(
+                    offset: const Offset(8, -9),
+                    child: ExcludeSemantics(
+                      child: Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: colors.accentDefault,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: ios ? colors.glassBar : colors.bgSurface,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );

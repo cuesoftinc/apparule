@@ -9,17 +9,28 @@ import 'package:material_ui/material_ui.dart';
 /// AppSectionLabel — the Body Strong label above a group of rows (the
 /// "What Gets Deleted" label, 68:894).
 class AppSectionLabel extends StatelessWidget {
-  const AppSectionLabel(this.text, {this.color, super.key});
+  const AppSectionLabel(
+    this.text, {
+    this.color,
+    this.actionLabel,
+    this.onAction,
+    super.key,
+  });
 
   final String text;
   final Color? color;
+
+  /// The Figma `Section Head` Action On axis (527:3551): an accent link at
+  /// the right, such as See All.
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
-    return Semantics(
+    final label = Semantics(
       header: true,
       child: Text(
         text,
@@ -27,6 +38,31 @@ class AppSectionLabel extends StatelessWidget {
           color: color ?? colors.textPrimary,
         ),
       ),
+    );
+    if (actionLabel == null) return label;
+    return Row(
+      children: <Widget>[
+        Expanded(child: label),
+        AppPressable(
+          onPressed: onAction,
+          semanticLabel: actionLabel,
+          excludeSemantics: true,
+          builder: (context, state) => appDim(
+            state,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+              child: Align(
+                alignment: Alignment.centerRight,
+                widthFactor: 1,
+                child: Text(
+                  actionLabel!,
+                  style: typography.label.copyWith(color: colors.accentPressed),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

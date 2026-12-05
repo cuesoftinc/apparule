@@ -88,4 +88,36 @@ abstract final class AppTypeTokens {
     letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
+  static const TextStyle name = TextStyle(
+    fontFamily: 'Space Grotesk',
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+    height: 20 / 14,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle count = TextStyle(
+    fontFamily: 'Space Grotesk',
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    height: 16 / 12,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle countLarge = TextStyle(
+    fontFamily: 'Space Grotesk',
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+    height: 20 / 14,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle price = TextStyle(
+    fontFamily: 'Space Grotesk',
+    fontSize: 16,
+    fontWeight: FontWeight.w700,
+    height: 20 / 16,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
 }

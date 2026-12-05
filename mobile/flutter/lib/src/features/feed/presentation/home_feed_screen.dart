@@ -114,16 +114,15 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                           const NotificationsRoute().push<void>(context),
                     ),
                   ),
-                  // Order threads are the only messaging surface in v1
-                  // (SOC-010: full DMs are Later) — the send affordance lands
-                  // on the Orders tab.
+                  // The send affordance lands on the Messages tab, where the
+                  // order threads live beside the chats.
                   Positioned(
                     right: AppSpaceTokens.s8,
                     child: AppIconButton(
                       icon: LucideIcons.send,
                       plain: true,
                       semanticLabel: l10n.feedMessagesLabel,
-                      onPressed: () => const OrdersRoute().go(context),
+                      onPressed: () => const MessagesRoute().go(context),
                     ),
                   ),
                 ],

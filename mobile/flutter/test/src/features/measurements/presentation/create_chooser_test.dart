@@ -8,6 +8,7 @@ import 'package:apparule/src/features/measurements/presentation/guide_screen.dar
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/open_create_chooser.dart';
 
 /// The ➕ create chooser (M-11, canvas 548:2725): the centre tab opens a
 /// two-option sheet — "Take Measurements" preserves the guide-first-run
@@ -31,11 +32,10 @@ void main() {
       ),
       preferences: preferences,
     );
-    await tester.tap(find.bySemanticsLabel('Try On'));
-    await tester.pumpAndSettle();
+    await openCreateChooser(tester);
   }
 
-  testWidgets('the ➕ tab opens the two-option chooser sheet (never a '
+  testWidgets('the chooser sheet shows the two options (never a '
       'direct camera push)', (tester) async {
     await bootAndOpenChooser(tester);
 

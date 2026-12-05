@@ -1,0 +1,150 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/chat_composer.dart';
+import 'package:apparule/src/core/ui/date_divider.dart';
+import 'package:apparule/src/core/ui/message_bubble.dart';
+import 'package:apparule/src/core/ui/typing_bubble.dart';
+import 'package:apparule/src/core/utils/formats.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// One message of a thread as the view draws it: plain values, so a
+/// direct chat, a group chat and an order thread share one view.
+@immutable
+class ChatThreadItem {
+  const ChatThreadItem({
+    required this.id,
+    required this.side,
+    required this.kind,
+    required this.at,
+    this.text,
+    this.delivery = MessageDelivery.sent,
+    this.card,
+    this.storyImage,
+    this.authorName,
+    this.authorImage,
+  });
+
+  final String id;
+  final MessageSide side;
+  final MessageKind kind;
+  final DateTime at;
+  final String? text;
+  final MessageDelivery delivery;
+  final Widget? card;
+  final ImageProvider<Object>? storyImage;
+  final String? authorName;
+  final ImageProvider<Object>? authorImage;
+}
+
+/// ChatThreadView — the message list and composer shared by the Chat and
+/// Order Thread screens. Oldest first in [items]; the view draws newest at
+/// the bottom, a Date Divider per day, the avatar on the last received
+/// bubble of a run, the typing bubble while [typing], and the composer.
+/// Sending is optimistic at the owner: it adds an item with
+/// [MessageDelivery.sending], then moves it to sent or failed; Retry calls
+/// [onRetry]. [now] pins "Today" and "Yesterday".
+class ChatThreadView extends StatelessWidget {
+  const ChatThreadView({
+    required this.items,
+    required this.now,
+    required this.controller,
+    required this.onSend,
+    required this.onCamera,
+    this.onRetry,
+    this.typing = false,
+    this.composerState = ChatComposerState.empty,
+    this.banner,
+    this.todayLabel = 'Today',
+    this.yesterdayLabel = 'Yesterday',
+    this.platform,
+    super.key,
+  });
+
+  final List<ChatThreadItem> items;
+  final DateTime now;
+  final TextEditingController controller;
+  final ValueChanged<String> onSend;
+  final VoidCallback? onCamera;
+  final ValueChanged<String>? onRetry;
+  final bool typing;
+  final ChatComposerState composerState;
+
+  /// A strip over the list, such as a Request Banner.
+  final Widget? banner;
+  final String todayLabel;
+  final String yesterdayLabel;
+  final AppPlatform? platform;
+
+  String _day(DateTime at) {
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(at.year, at.month, at.day);
+    final diff = today.difference(day).inDays;
+    if (diff == 0) return todayLabel;
+    if (diff == 1) return yesterdayLabel;
+    return formatMonthDay(at);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    for (var i = 0; i < items.length; i++) {
+      final item = items[i];
+      final previous = i == 0 ? null : items[i - 1];
+      final next = i == items.length - 1 ? null : items[i + 1];
+      if (previous == null ||
+          previous.at.year != item.at.year ||
+          previous.at.month != item.at.month ||
+          previous.at.day != item.at.day) {
+        rows.add(DateDivider(label: _day(item.at)));
+      }
+      final lastOfRun =
+          item.side == MessageSide.received &&
+          (next == null || next.side != MessageSide.received);
+      rows.add(
+        MessageBubble(
+          key: ValueKey<String>(item.id),
+          side: item.side,
+          kind: item.kind,
+          text: item.text,
+          delivery: item.delivery,
+          card: item.card,
+          storyImage: item.storyImage,
+          showAvatar: lastOfRun,
+          avatarName: item.authorName,
+          avatarImage: item.authorImage,
+          onRetry: onRetry == null ? null : () => onRetry!(item.id),
+        ),
+      );
+    }
+    if (typing) {
+      rows.add(
+        const Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpaceTokens.s16 + 32,
+            vertical: AppSpaceTokens.s4,
+          ),
+          child: Align(alignment: Alignment.centerLeft, child: TypingBubble()),
+        ),
+      );
+    }
+    return Column(
+      children: <Widget>[
+        ?banner,
+        Expanded(
+          child: ListView(
+            reverse: true,
+            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+            children: rows.reversed.toList(),
+          ),
+        ),
+        ChatComposer(
+          controller: controller,
+          onSend: onSend,
+          onCamera: onCamera,
+          state: composerState,
+          platform: platform,
+        ),
+      ],
+    );
+  }
+}

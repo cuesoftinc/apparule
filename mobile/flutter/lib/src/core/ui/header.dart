@@ -2,13 +2,32 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Header` style axis (18:223): a large title with eyebrow,
 /// heading and subtitle, or an inline title between back and action.
-enum AppHeaderStyle { largeTitle, inline }
+enum AppHeaderStyle {
+  largeTitle,
+  inline,
+
+  /// Home: a plus, the wordmark centred, the bell with its unread dot.
+  home,
+
+  /// Reels: a plus, the Reels / Following tabs, a filter; on media.
+  reels,
+
+  /// Profile: back, the @handle, more.
+  profile,
+
+  /// Chat: back, avatar with name and status, more.
+  chat,
+
+  /// Chat Group: back, stacked avatars with name and member count, more.
+  chatGroup,
+}
 
 /// AppHeader — the Figma `Header` set (18:223), Platform iOS and Android.
 /// iOS draws a bordered round back button and a centred inline title; Android
@@ -26,6 +45,9 @@ class AppHeader extends StatelessWidget {
     this.backLabel,
     this.trailing,
     this.platform,
+    this.leading,
+    this.center,
+    this.bottom,
     super.key,
   }) : assert(onBack == null || backLabel != null, 'backLabel is required');
 
@@ -52,6 +74,82 @@ class AppHeader extends StatelessWidget {
   final Widget? trailing;
   final AppPlatform? platform;
 
+  /// Home and Reels: the left control (the create plus).
+  final Widget? leading;
+
+  /// Home, Reels, Chat and Chat Group: the centre content (wordmark,
+  /// tabs, or a [ChatHeaderIdentity]).
+  final Widget? center;
+
+  /// A row under the bar (Home draws its Following / For You tabs here).
+  final Widget? bottom;
+
+  bool get _social =>
+      style != AppHeaderStyle.largeTitle && style != AppHeaderStyle.inline;
+
+  Widget _buildSocial(BuildContext context) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+    final typography = Theme.of(context).extension<AppTypography>()!;
+    final ios = AppPlatform.resolve(context, platform).isIos;
+    final onMedia = style == AppHeaderStyle.reels;
+    final ink = onMedia ? colors.textOnMedia : colors.textPrimary;
+    final back = onBack == null
+        ? null
+        : AppIconButton(
+            icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
+            plain: true,
+            iconColor: ink,
+            onPressed: onBack,
+            semanticLabel: backLabel!,
+          );
+    final lead = leading ?? back;
+    final mid =
+        center ??
+        (title == null
+            ? null
+            : Text(
+                title!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    (style == AppHeaderStyle.profile
+                            ? typography.barTitle
+                            : typography.bodyStrong)
+                        .copyWith(color: ink),
+              ));
+    final centred =
+        ios || style == AppHeaderStyle.home || style == AppHeaderStyle.reels;
+    final bar = SizedBox(
+      height: 44,
+      child: Row(
+        children: <Widget>[
+          SizedBox(width: centred ? 44 : null, child: lead),
+          if (centred)
+            Expanded(child: Center(child: mid))
+          else
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(left: AppSpaceTokens.s4),
+                child: Align(alignment: Alignment.centerLeft, child: mid),
+              ),
+            ),
+          SizedBox(
+            width: centred ? 44 : null,
+            child: Align(alignment: Alignment.centerRight, child: trailing),
+          ),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[bar, ?bottom],
+      ),
+    );
+  }
+
   /// The header never grows past 1.5x text, so a pinned header leaves room
   /// for the page under it at the largest text sizes.
   @override
@@ -61,6 +159,7 @@ class AppHeader extends StatelessWidget {
   );
 
   Widget _content(BuildContext context) {
+    if (_social) return _buildSocial(context);
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
@@ -281,6 +380,99 @@ class AppHeaderAction extends StatelessWidget {
               ...appControlOverlays(context, state, radius: radius),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// ChatHeaderIdentity — the centre of the Chat and Chat Group headers: an
+/// avatar (or two stacked for a group), the name in Body Strong and a
+/// status line such as "Active now" or "4 members".
+class ChatHeaderIdentity extends StatelessWidget {
+  const ChatHeaderIdentity({
+    required this.name,
+    required this.status,
+    required this.image,
+    this.secondImage,
+    this.group = false,
+    this.onPressed,
+    super.key,
+  });
+
+  final String name;
+  final String status;
+  final ImageProvider<Object>? image;
+  final ImageProvider<Object>? secondImage;
+  final bool group;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+    final typography = Theme.of(context).extension<AppTypography>()!;
+    return AppPressable(
+      onPressed: onPressed,
+      semanticLabel: '$name, $status',
+      excludeSemantics: true,
+      builder: (context, state) => appDim(
+        state,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (group)
+              SizedBox(
+                width: 44,
+                height: 36,
+                child: Stack(
+                  children: <Widget>[
+                    Positioned(
+                      left: 0,
+                      child: Avatar(
+                        name: name,
+                        size: AvatarSize.s32,
+                        image: image,
+                      ),
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: Avatar(
+                        name: name,
+                        size: AvatarSize.xs,
+                        image: secondImage,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Avatar(name: name, size: AvatarSize.s32, image: image),
+            const SizedBox(width: AppSpaceTokens.s8),
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: typography.bodyStrong.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    status,
+                    maxLines: 1,
+                    style: typography.caption.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

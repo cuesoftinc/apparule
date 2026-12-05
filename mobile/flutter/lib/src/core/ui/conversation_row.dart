@@ -1,0 +1,203 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The Figma `Conversation Row` Kind axis (278:2451).
+enum ConversationKind { direct, group, order, request }
+
+/// ConversationRow — the Figma `Conversation Row` set (278:2451): a 72 px
+/// inbox row. Direct shows one avatar, Group two overlapped, Order the
+/// look with a bag mark and an "Order" tag (the thread stays in the
+/// order), Request a direct row in the Requests folder. Unread shows the
+/// violet dot and the bold preview. The time arrives formatted.
+class ConversationRow extends StatelessWidget {
+  const ConversationRow({
+    required this.kind,
+    required this.name,
+    required this.preview,
+    required this.time,
+    required this.onPressed,
+    this.image,
+    this.secondImage,
+    this.unread = false,
+    this.orderTag = 'Order',
+    this.onLongPress,
+    super.key,
+  });
+
+  final ConversationKind kind;
+  final String name;
+  final String preview;
+  final String time;
+  final ImageProvider<Object>? image;
+
+  /// The second member avatar of a group.
+  final ImageProvider<Object>? secondImage;
+  final bool unread;
+  final String orderTag;
+  final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    return AppTapArea(
+      onPressed: onPressed,
+      onLongPress: onLongPress,
+      radius: BorderRadius.circular(context.appRadii.md),
+      semanticLabel: '$name, $preview, $time${unread ? ', unread' : ''}',
+      builder: (context, state) => SizedBox(
+        height: 72,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpaceTokens.s16,
+            vertical: AppSpaceTokens.s8,
+          ),
+          child: Row(
+            children: <Widget>[
+              _lead(context),
+              const SizedBox(width: AppSpaceTokens.s12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.bodyStrong.copyWith(
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (kind == ConversationKind.order) ...<Widget>[
+                          const SizedBox(width: AppSpaceTokens.s6),
+                          Text(
+                            orderTag,
+                            style: type.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            preview,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: (unread ? type.bodyStrong : type.body)
+                                .copyWith(
+                                  color: unread
+                                      ? colors.textPrimary
+                                      : colors.textSecondary,
+                                ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpaceTokens.s6),
+                        Text(
+                          time,
+                          style: type.caption.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (unread) ...<Widget>[
+                const SizedBox(width: AppSpaceTokens.s8),
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: colors.accentDefault,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _lead(BuildContext context) {
+    final colors = context.appColors;
+    switch (kind) {
+      case ConversationKind.order:
+        return SizedBox.square(
+          dimension: 56,
+          child: Stack(
+            children: <Widget>[
+              AppPhoto(
+                image: image,
+                width: 56,
+                height: 56,
+                radius: context.appRadii.md,
+              ),
+              Positioned(
+                left: 34,
+                top: 34,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: colors.accentDefault,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.bgSurface, width: 2),
+                  ),
+                  child: Icon(
+                    AppIcons.bag,
+                    size: 12,
+                    color: colors.textOnAccent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      case ConversationKind.group:
+        return SizedBox.square(
+          dimension: 56,
+          child: Stack(
+            children: <Widget>[
+              Positioned(
+                left: 0,
+                top: 0,
+                child: Avatar(name: name, image: image),
+              ),
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.bgSurface, width: 2),
+                  ),
+                  child: Avatar(
+                    name: name,
+                    size: AvatarSize.s32,
+                    image: secondImage,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      case ConversationKind.direct || ConversationKind.request:
+        return Avatar(name: name, size: AvatarSize.s56, image: image);
+    }
+  }
+}

@@ -1,5 +1,9 @@
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
+import 'package:apparule/src/features/ads/presentation/ad_receipts_screen.dart';
+import 'package:apparule/src/features/ads/presentation/ads_campaign_screen.dart';
+import 'package:apparule/src/features/ads/presentation/ads_create_screen.dart';
+import 'package:apparule/src/features/ads/presentation/ads_manager_screen.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
@@ -7,16 +11,36 @@ import 'package:apparule/src/features/auth/presentation/first_action_screen.dart
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
+import 'package:apparule/src/features/feed/presentation/home_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/event_create_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/event_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/fashion_weeks_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/go_live_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
+import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
+import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
+import 'package:apparule/src/features/messaging/presentation/new_message_screen.dart';
+import 'package:apparule/src/features/orders/presentation/order_thread_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
+import 'package:apparule/src/features/reels/presentation/reel_details_screen.dart';
+import 'package:apparule/src/features/reels/presentation/reel_posting_screen.dart';
+import 'package:apparule/src/features/reels/presentation/reel_record_screen.dart';
+import 'package:apparule/src/features/stories/presentation/own_story_screen.dart';
+import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
+import 'package:apparule/src/features/stories/presentation/story_viewer_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../helpers/boot_app.dart';
+import '../../helpers/open_create_chooser.dart';
 
 AuthRepositoryFake _signedIn() =>
     AuthRepositoryFake(initialSession: AuthRepositoryFake.seedSession);
@@ -90,14 +114,14 @@ void main() {
       await tester.tap(find.text('Continue with Google'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(HomeFeedScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(SignInScreen), findsNothing);
     });
 
     testWidgets('an authenticated boot lands on the home feed', (tester) async {
       await pumpBootedApp(tester, authRepository: _signedIn());
 
-      expect(find.byType(HomeFeedScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(SignInScreen), findsNothing);
     });
 
@@ -111,7 +135,7 @@ void main() {
       routerOf(tester).go(const SignInRoute().location);
       await tester.pumpAndSettle();
 
-      expect(find.byType(HomeFeedScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(SignInScreen), findsNothing);
     });
 
@@ -120,7 +144,7 @@ void main() {
     ) async {
       final repository = _signedIn();
       await pumpBootedApp(tester, authRepository: repository);
-      expect(find.byType(HomeFeedScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
 
       await repository.signOut();
       await tester.pumpAndSettle();
@@ -134,50 +158,89 @@ void main() {
     await pumpBootedApp(
       tester,
       authRepository: _signedIn(),
-      // Past the guide's first completion — ➕ goes straight to capture.
       preferences: <String, Object>{'capture_guide_seen': true},
     );
 
     // Home is the initial branch.
-    expect(find.byType(HomeFeedScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
 
-    // Tap each remaining tab via its semantics label — the AppTabBar's
-    // tabs are icon-only controls named per the named-control canon.
+    // Tap each tab via its semantics label: the bar's tabs are icon-only
+    // controls named per the named-control canon.
     Finder tab(String label) => find.descendant(
       of: find.byType(AppTabBar),
       matching: find.bySemanticsLabel(label),
     );
 
+    await tester.tap(tab('Reels'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeFeedScreen), findsOneWidget);
+
+    await tester.tap(tab('Messages'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MessagesScreen), findsOneWidget);
+
     await tester.tap(tab('Discover'));
     await tester.pumpAndSettle();
     expect(find.byType(ExploreScreen), findsOneWidget);
 
-    // ➕ is an entry gesture, not a branch switch (M-11): it opens the
-    // create chooser sheet; "Take Measurements" pushes the full-screen
-    // capture flow over the shell.
-    await tester.tap(tab('Try On'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Take Measurements'));
-    // Bounded pumps: the viewfinder silhouette pulses (MI-12), so
-    // pumpAndSettle would never settle on the capture screen.
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(CaptureScreen), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Back'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ExploreScreen), findsOneWidget);
-
-    await tester.tap(tab('Orders'));
-    await tester.pumpAndSettle();
-    expect(find.byType(OrdersScreen), findsOneWidget);
-
-    await tester.tap(tab('Profile'));
+    await tester.tap(tab('You'));
     await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
 
-    await tester.tap(tab('Feed'));
+    // Orders is a route inside the You branch, reached from You.
+    routerOf(tester).go(const OrdersRoute().location);
     await tester.pumpAndSettle();
-    expect(find.byType(HomeFeedScreen), findsOneWidget);
+    expect(find.byType(OrdersScreen), findsOneWidget);
+    expect(find.byType(AppTabBar), findsOneWidget);
+
+    await tester.tap(tab('Home'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+  });
+
+  testWidgets('the old explore path lands on Discover', (tester) async {
+    await pumpBootedApp(tester, authRepository: _signedIn());
+    routerOf(tester).go(const LegacyExploreRoute().location);
+    await tester.pumpAndSettle();
+    expect(find.byType(ExploreScreen), findsOneWidget);
+  });
+
+  testWidgets('every pre-declared social route builds its screen', (
+    tester,
+  ) async {
+    await pumpBootedApp(tester, authRepository: _signedIn());
+    final routes = <(GoRouteData, Type)>[
+      (const NewMessageRoute(), NewMessageScreen),
+      (const ChatRoute(id: 'conv-nneka'), ChatScreen),
+      (const OrderThreadRoute(orderId: 'req-apr-1042'), OrderThreadScreen),
+      (const OwnStoryRoute(), OwnStoryScreen),
+      (const StoryViewerRoute(username: 'kola.studio'), StoryViewerScreen),
+      (const StoryCreatorRoute(), StoryCreatorScreen),
+      (const ReelRecordRoute(), ReelRecordScreen),
+      (const ReelDetailsRoute(), ReelDetailsScreen),
+      (const ReelPostingRoute(), ReelPostingScreen),
+      (const RunwaysRoute(), RunwaysScreen),
+      (const GoLiveRoute(), GoLiveScreen),
+      (const LiveViewerRoute(id: 'live-zainab-fittings'), LiveViewerScreen),
+      (const EventCreateRoute(), EventCreateScreen),
+      (const EventRoute(id: 'evt-aso-oke-runway'), EventScreen),
+      (const FashionWeeksRoute(), FashionWeeksScreen),
+      (const FashionWeekRoute(id: 'fw-afw-nigeria'), FashionWeekScreen),
+      (const AdsManagerRoute(), AdsManagerScreen),
+      (const AdsCreateRoute(), AdsCreateScreen),
+      (const AdReceiptsRoute(), AdReceiptsScreen),
+      (const AdsCampaignRoute(id: 'cmp-amara-suit'), AdsCampaignScreen),
+    ];
+    final router = routerOf(tester);
+    for (final (route, screen) in routes) {
+      router.go(route.location);
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(screen),
+        findsOneWidget,
+        reason: '${route.location} builds $screen',
+      );
+    }
   });
 
   group('C6 capture routing (mobile-implementation.md §10)', () {
@@ -185,13 +248,7 @@ void main() {
         'first run (no persisted flag)', (tester) async {
       await pumpBootedApp(tester, authRepository: _signedIn());
 
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AppTabBar),
-          matching: find.bySemanticsLabel('Try On'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await openCreateChooser(tester);
       await tester.tap(find.text('Take Measurements'));
       await tester.pumpAndSettle();
 

@@ -1,54 +1,47 @@
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The persistent five-tab shell — Feed · Discover · Try On · Orders ·
-/// Profile (Figma `Tab Bar`) — hosting the StatefulShellRoute's branch
-/// navigators over [AppTabBar].
+/// The persistent five-tab shell: Home, Reels, Messages, Discover, You
+/// (Figma `Tab Bar`, C43), hosting the StatefulShellRoute's branch
+/// navigators over [AppTabBar]. Branch order equals [AppTab] order. On iOS
+/// the body extends behind the floating glass pill (C42).
 class AppShell extends StatelessWidget {
   const AppShell({
     required this.navigationShell,
-    required this.onCreate,
-    this.ordersBadge,
+    this.messagesUnread = false,
+    this.youImage,
+    this.youName = 'You',
+    this.platform,
     super.key,
   });
 
-  /// Branch order ↔ tab mapping: Try On is an entry GESTURE with no branch
-  /// behind it, so the four shell branches skip [AppTab.tryOn] while the
-  /// bar keeps its five slots.
-  static const List<AppTab> _branchTabs = <AppTab>[
-    AppTab.feed,
-    AppTab.discover,
-    AppTab.orders,
-    AppTab.profile,
-  ];
-
   final StatefulNavigationShell navigationShell;
 
-  /// Try On tab gesture (the customer branch pushes the full-screen capture
-  /// flow over the shell; the designer composer arrives with its own frames).
-  final VoidCallback onCreate;
-
-  /// MI-16 Orders-tab badge count (pass-through to the AppTabBar axis).
-  final int? ordersBadge;
+  /// Unread messages and unread order notifications dot the Messages tab.
+  final bool messagesUnread;
+  final ImageProvider<Object>? youImage;
+  final String youName;
+  final AppPlatform? platform;
 
   @override
   Widget build(BuildContext context) {
+    final ios = AppPlatform.resolve(context, platform).isIos;
     return Scaffold(
+      extendBody: ios,
       body: navigationShell,
       bottomNavigationBar: AppTabBar(
-        active: _branchTabs[navigationShell.currentIndex],
-        ordersBadge: ordersBadge,
+        active: AppTab.values[navigationShell.currentIndex],
+        messagesUnread: messagesUnread,
+        youImage: youImage,
+        youName: youName,
+        platform: platform,
         onSelect: (tab) {
-          if (tab == AppTab.tryOn) {
-            onCreate();
-            return;
-          }
-          final branch = _branchTabs.indexOf(tab);
+          final branch = tab.index;
           navigationShell.goBranch(
             branch,
-            // Re-tapping the active tab pops that branch back to its root
-            // — the fix for the legacy back-at-root re-push chains (CV-7).
+            // Re-tapping the active tab pops that branch back to its root.
             initialLocation: branch == navigationShell.currentIndex,
           );
         },

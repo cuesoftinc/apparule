@@ -4,7 +4,11 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Skeleton` set's `kind` axis (54:464).
-enum SkeletonKind { line, avatar, media, card }
+enum SkeletonKind { line, avatar, media, card, tile, photo, block }
+
+/// The Figma `Skeleton` Tone axis (274:874): Default on the page, On Media
+/// over a dark picture.
+enum SkeletonTone { defaultTone, onMedia }
 
 /// Skeleton — the Figma `Skeleton` set (54:464); web sibling
 /// `Skeleton.tsx`. MI-19: 1.2s linear shimmer, an 8% white overlay sweep;
@@ -12,9 +16,29 @@ enum SkeletonKind { line, avatar, media, card }
 /// placeholder anatomy (52:288): header, square media, action circles,
 /// caption lines.
 class Skeleton extends StatelessWidget {
-  const Skeleton({this.kind = SkeletonKind.line, super.key});
+  const Skeleton({
+    this.kind = SkeletonKind.line,
+    this.tone = SkeletonTone.defaultTone,
+    super.key,
+  }) : width = null,
+       height = null,
+       round = false;
+
+  /// A block of an exact size, 4 px corners (Figma Line) or round (Avatar
+  /// at a size other than 44).
+  const Skeleton.block({
+    required double this.width,
+    required double this.height,
+    this.round = false,
+    super.key,
+  }) : kind = SkeletonKind.block,
+       tone = SkeletonTone.defaultTone;
 
   final SkeletonKind kind;
+  final SkeletonTone tone;
+  final double? width;
+  final double? height;
+  final bool round;
 
   @override
   Widget build(BuildContext context) {
@@ -22,18 +46,27 @@ class Skeleton extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
 
     switch (kind) {
-      case SkeletonKind.line:
+      case SkeletonKind.block:
         return _Shimmer(
-          height: 16,
-          width: double.infinity,
-          radius: radii.card,
+          height: height,
+          width: width,
+          radius: round ? radii.pill : 4,
         );
+      case SkeletonKind.line:
+        return _Shimmer(height: 16, width: double.infinity, radius: radii.card);
       case SkeletonKind.avatar:
         return _Shimmer(height: 44, width: 44, radius: radii.pill);
       case SkeletonKind.media:
-        return const AspectRatio(
-          aspectRatio: 1,
-          child: _Shimmer(radius: 0),
+        return const AspectRatio(aspectRatio: 1, child: _Shimmer(radius: 0));
+      case SkeletonKind.tile:
+        return AspectRatio(
+          aspectRatio: 118 / 148,
+          child: _Shimmer(radius: radii.sm),
+        );
+      case SkeletonKind.photo:
+        return AspectRatio(
+          aspectRatio: 393 / 491.25,
+          child: _Shimmer(radius: 0, onMedia: tone == SkeletonTone.onMedia),
         );
       case SkeletonKind.card:
         return Column(
@@ -96,8 +129,14 @@ class Skeleton extends StatelessWidget {
 }
 
 class _Shimmer extends StatefulWidget {
-  const _Shimmer({required this.radius, this.height, this.width});
+  const _Shimmer({
+    required this.radius,
+    this.height,
+    this.width,
+    this.onMedia = false,
+  });
 
+  final bool onMedia;
   final double radius;
   final double? height;
   final double? width;
@@ -141,6 +180,9 @@ class _ShimmerState extends State<_Shimmer>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
+    final base = widget.onMedia
+        ? colors.overlayMediaTrack
+        : colors.lineHairline;
 
     return ExcludeSemantics(
       child: ClipRRect(
@@ -157,12 +199,9 @@ class _ShimmerState extends State<_Shimmer>
                   begin: Alignment(2 * _controller.value - 2, 0),
                   end: Alignment(2 * _controller.value, 0),
                   colors: <Color>[
-                    colors.border.withValues(alpha: 0.5),
-                    Color.alphaBlend(
-                      const Color(0x14FFFFFF),
-                      colors.border.withValues(alpha: 0.5),
-                    ),
-                    colors.border.withValues(alpha: 0.5),
+                    base,
+                    Color.alphaBlend(const Color(0x14FFFFFF), base),
+                    base,
                   ],
                 ),
               ),
