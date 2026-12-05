@@ -478,6 +478,67 @@ void main() {
       }
     });
 
+    for (final platform in <AppPlatform>[
+      AppPlatform.ios,
+      AppPlatform.android,
+    ]) {
+      for (final size in <Size>[
+        const Size(360, 800),
+        const Size(360, 640),
+        const Size(320, 568),
+        _iosPhone,
+        _androidPhone,
+      ]) {
+        for (final scale in <double>[1, 1.3, 2]) {
+          testWidgets('${platform.name} ${size.width.toInt()}x'
+              '${size.height.toInt()} at ${scale}x text: the copy never '
+              'sits under the pager', (tester) async {
+            _useView(tester, size);
+            await tester.pumpApp(
+              Builder(
+                builder: (context) => MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: TextScaler.linear(scale)),
+                  child: OnboardingScreen(platform: platform),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            for (var i = 0; i < _pages.length; i++) {
+              final body = find.text(_pages[i].body);
+              final dots = find.byType(AppPageDots);
+              expect(tester.takeException(), isNull, reason: 'page $i');
+              if (scale == 1 && size.height >= 640) {
+                // A normal phone shows the whole copy with no scrolling.
+                expect(
+                  tester.getRect(body).bottom,
+                  lessThanOrEqualTo(tester.getRect(dots).top),
+                  reason: 'page $i body under the pager',
+                );
+              }
+              // Wherever the copy is long, the page scrolls and the last
+              // line ends above the pager.
+              await tester.ensureVisible(body);
+              await tester.pumpAndSettle();
+              expect(
+                tester.getRect(body).bottom,
+                lessThanOrEqualTo(tester.getRect(dots).top),
+                reason: 'page $i body under the pager after scrolling',
+              );
+              expect(
+                tester.getRect(find.text(_pages[i].title)).bottom,
+                lessThanOrEqualTo(tester.getRect(body).top),
+                reason: 'page $i title overlaps the body',
+              );
+              if (i < _pages.length - 1) await next(tester);
+            }
+          });
+        }
+      }
+    }
+
     testWidgets('keeps content clear of display-cutout insets', (tester) async {
       applyNotchedView(tester);
       await tester.pumpApp(const OnboardingScreen());

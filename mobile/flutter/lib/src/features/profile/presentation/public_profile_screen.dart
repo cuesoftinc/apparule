@@ -58,7 +58,8 @@ class PublicProfileScreen extends ConsumerWidget {
         AsyncError() => AppLoadFailed(
           message: l10n.screenLoadFailed,
           retryLabel: l10n.screenRetry,
-          onRetry: () => ref.invalidate(publicProfileViewModelProvider(username)),
+          onRetry: () =>
+              ref.invalidate(publicProfileViewModelProvider(username)),
         ),
         _ => const ProfileHeaderSkeleton(),
       },
