@@ -221,3 +221,22 @@ The ads domain is built on `feature/api/social-ads` (migrations `0050` to `0053`
 | The ads counters job | `ads_flush` (every minute) and `ads_schedule` (every 5 minutes); `Services.FlushAdCounters` is the ads half of `counters_flush` for the stories-reels flush to call |
 | The glue seams | `Services.Slot` (the `ads.Slotter`), `Services.PauseAdForSafety(ctx, tx, creativeID, reason)` for `pause_ad`, and `ad_review`, `ad_budget_used`, `ad_ended` added to the visible notification kinds |
 
+
+## 10. Built: safety-feed-glue (5 Dec 2026)
+
+Routes: the 12 of §2. Migration `0017` backfills `report.due_at`; `0012` to `0016` are as contracted. Dated defaults where the contract was silent, each changed by saying so:
+
+| Gap | Settled as |
+| --- | --- |
+| `tab` absent on `GET /feed` | `for_you`, as the OpenAPI says; the web's old call now gets For You, a superset of its followed posts |
+| For You ranking | `(1 + likes + 2 comments + 3 reposts) / (hours + 2)^1.5`, followed designers times 3, never your own looks, never a repost, never a Reel that is not `ready`; frozen per cursor |
+| Sponsored slots | `service.Slotter.Slot(ctx, viewer, "feed", organicCount)`; the feed places a card after the 3rd organic card and every 5th, calls the slotter only for an `18_plus` viewer, and serves organic cards alone on any error |
+| An ad is reported by | the campaign id, the creative id, or the serve id resolved by `Services.ServeCampaign` (the ads domain sets it) |
+| A second report from one account | the same open report; five distinct reporters count once each |
+| Report rate | 20 an hour per account (`429 rate_limited`) |
+| Queue rows | one per subject (the oldest target), `report_count` is distinct reporters; a system report counts one |
+| `restrict_messaging` target | the account that owns the subject (a message's sender); a conversation, an event and an ad name none |
+| Evidence hold | one per subject, 30 days, copies under `evidence/<report>/`, dropped with a dismissal, ended by the `social_retention` job; message and conversation rows show only the hold |
+| `cut_live` | `Services.CutLiveStream`: stream `cut`, strike, 7 day hosting suspension, `live.requested end` (reason `staff`), a system report on the host at the second strike inside 90 days; the live-events cut route calls it |
+| Suggested designers | leaves out an account that answered `13_17`; an account with no answer stays, so the live list does not empty before the screen ships |
+| Reel playback on a feed card | state and poster only; the signed manifest is the stories-reels domain's |

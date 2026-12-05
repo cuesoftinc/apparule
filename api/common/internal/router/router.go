@@ -165,6 +165,9 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"POST /api/v1/moderation/ads/{creative_id}/decision": h.DecideAd,
 	}
 	maps.Copy(routes, messagingRoutes(h))
+	for pattern, fn := range glueRoutes(h) {
+		routes[pattern] = fn
+	}
 	for pattern, fn := range routes {
 		api.Handle(pattern, fn)
 	}

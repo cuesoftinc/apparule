@@ -316,6 +316,8 @@ func TestRunIsIdempotent(t *testing.T) {
 		Likes: w.likes + walkers*len(walkerLikes), Saves: w.saves + walkers*len(walkerSaves), Follows: w.follows + walkers*len(walkerFollows),
 		Orders: w.orders + walkers*len(walkerOrderStatuses), Sessions: len(spec.Measurements) + 1,
 		Measurements: w.measurements + len(walkerMeasures),
+		// The safety and feed glue: every account has a band, the named blocks, reposts and reports exist.
+		AgeBands: len(spec.Accounts) + 1 + 1, Blocks: len(glueBlocks), Reposts: len(glueReposts), Reports: len(glueReports) + 1,
 	}
 	if c.Notifications == 0 || c.Messages == 0 {
 		t.Fatalf("first run wrote no notifications or order messages: %+v", c)

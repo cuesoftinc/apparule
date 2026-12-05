@@ -1,0 +1,18 @@
+package router
+
+import (
+	"net/http"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/handler"
+)
+
+// glueRoutes are the safety-feed-glue routes that are new (docs/social-contract.md §2).
+func glueRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
+	return map[string]http.HandlerFunc{
+		"PUT /api/v1/me/age-band":                 h.SetAgeBand,
+		"GET /api/v1/blocks":                      h.Blocks,
+		"POST /api/v1/posts/{id}/repost":          h.Repost(true),
+		"DELETE /api/v1/posts/{id}/repost":        h.Repost(false),
+		"GET /api/v1/profiles/{username}/reposts": h.Reposts,
+	}
+}

@@ -209,7 +209,8 @@ func (h *Handlers) ExportSession(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) Feed(w http.ResponseWriter, r *http.Request) {
 	pg := paging(r)
-	out, err := h.S.Feed(r.Context(), principal(r), r.URL.Query().Get("cursor"), pg.Limit)
+	q := r.URL.Query()
+	out, err := h.S.Feed(r.Context(), principal(r), q.Get("tab"), q.Get("cursor"), pg.Limit)
 	respond(w, r, http.StatusOK, out, err)
 }
 
@@ -551,16 +552,19 @@ func (h *Handlers) FileReport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ModerationQueue(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.ModerationQueue(r.Context(), principal(r), paging(r))
+	out, err := h.S.ModerationQueueOf(r.Context(), principal(r), r.URL.Query().Get("subject_kind"), paging(r))
 	respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) ActOnReport(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Action string }
+	var in struct {
+		Action string `json:"action"`
+		Days   int    `json:"days"`
+	}
 	if !decode(w, r, &in) {
 		return
 	}
-	out, err := h.S.ActOnReport(r.Context(), principal(r), r.PathValue("id"), in.Action)
+	out, err := h.S.ActOnReportDays(r.Context(), principal(r), r.PathValue("id"), in.Action, in.Days)
 	respond(w, r, http.StatusOK, out, err)
 }
 

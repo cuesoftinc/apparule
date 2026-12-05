@@ -23,7 +23,32 @@ type Principal struct {
 	SelfCustomerID  string
 	DesignerID      *string
 	KYCVerified     bool
+	// AgeBand is "13_17", "18_plus" or "" until the account answers (D72, FX-9).
+	AgeBand string
+	// MessagingRestrictedUntil and LiveSuspendedUntil are the staff and strike
+	// limits of flows/trust-safety.md; nil when none is running.
+	MessagingRestrictedUntil *time.Time
+	LiveSuspendedUntil       *time.Time
 }
+
+// Minor reports whether the 13_17 rules apply: a declared minor and an account
+// that has not answered are held to them (D72).
+func (p *Principal) Minor() bool { return p.AgeBand != AgeBand18Plus }
+
+// MessagingRestricted reports a running restrict_messaging action at now.
+func (p *Principal) MessagingRestricted(now time.Time) bool {
+	return p.MessagingRestrictedUntil != nil && p.MessagingRestrictedUntil.After(now)
+}
+
+// LiveSuspended reports a running hosting suspension at now.
+func (p *Principal) LiveSuspended(now time.Time) bool {
+	return p.LiveSuspendedUntil != nil && p.LiveSuspendedUntil.After(now)
+}
+
+const (
+	AgeBand13to17 = "13_17"
+	AgeBand18Plus = "18_plus"
+)
 
 // FindAccountBySub returns the account id for a Google subject.
 func FindAccountBySub(ctx context.Context, tx pgx.Tx, sub string) (string, error) {
@@ -154,12 +179,14 @@ func LoadPrincipal(ctx context.Context, tx pgx.Tx, accountID string) (*Principal
 	var suspended *time.Time
 	var deletion string
 	err := tx.QueryRow(ctx, `SELECT coalesce(a.email, ''), a.username, a.is_staff, a.suspended_at, a.deletion_state,
-			c.workspace_id, c.id, d.id, coalesce(d.kyc_state = 'verified', false)
+			c.workspace_id, c.id, d.id, coalesce(d.kyc_state = 'verified', false),
+			coalesce(a.age_band, ''), a.messaging_restricted_until, a.live_suspended_until
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE a.id = $1`, accountID).
-		Scan(&p.Email, &p.Username, &p.IsStaff, &suspended, &deletion, &p.WorkspaceID, &p.SelfCustomerID, &p.DesignerID, &p.KYCVerified)
+		Scan(&p.Email, &p.Username, &p.IsStaff, &suspended, &deletion, &p.WorkspaceID, &p.SelfCustomerID, &p.DesignerID, &p.KYCVerified,
+			&p.AgeBand, &p.MessagingRestrictedUntil, &p.LiveSuspendedUntil)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -177,13 +204,13 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	var hasApple bool
 	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, a.display_name, a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
-			d.id, d.kyc_state, a.apple_sub IS NOT NULL
+			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE a.id = $1`, accountID).
 		Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple)
+			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -320,6 +347,13 @@ func LoadAccountNotify(ctx context.Context, tx pgx.Tx, accountID string) (*Accou
 func AccountByUsername(ctx context.Context, tx pgx.Tx, username string) (string, error) {
 	var id string
 	err := tx.QueryRow(ctx, `SELECT id FROM account WHERE lower(username) = lower($1)`, username).Scan(&id)
+	return id, translate(err)
+}
+
+// AccountByRef finds an account by username or by id.
+func AccountByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
+	var id string
+	err := tx.QueryRow(ctx, `SELECT id FROM account WHERE lower(username) = lower($1) OR id::text = lower($1) ORDER BY (lower(username) = lower($1)) DESC LIMIT 1`, ref).Scan(&id)
 	return id, translate(err)
 }
 

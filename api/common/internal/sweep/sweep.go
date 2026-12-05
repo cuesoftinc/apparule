@@ -52,6 +52,9 @@ func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 		// The ads domain (docs/social-contract.md): counters_flush's ad half and ads_schedule.
 		"ads_flush":    s.AdsFlush,
 		"ads_schedule": s.AdsSchedule,
+		// Evidence holds past 30 days; messaging and live add their parts in
+		// social_retention.go.
+		"social_retention": s.SocialRetention,
 	}
 }
 

@@ -75,7 +75,12 @@ type Services struct {
 	// Presence counts live viewers and carries pings to api/realtime; nil uses a
 	// process-local one (no Redis).
 	Presence Presence
-	Now      func() time.Time
+	// Slotter is the ads domain's feed seam; nil serves no sponsored cards.
+	Slotter Slotter
+	// ServeCampaign turns an ad's serve id into its campaign id for a report;
+	// nil accepts campaign and creative ids only.
+	ServeCampaign func(ctx context.Context, viewerID, serveID string) (string, error)
+	Now           func() time.Time
 	// PaystackHTTPClient and PaystackBaseURL allow deterministic provider
 	// tests; production uses the bounded default client and official API URL.
 	PaystackHTTPClient *http.Client

@@ -110,7 +110,8 @@ func ReferencedKeys(ctx context.Context, tx pgx.Tx, keys []string) (map[string]b
 		UNION SELECT poster_object_key FROM post_media WHERE poster_object_key = ANY($1)
 		UNION SELECT object_key FROM story_item WHERE object_key = ANY($1)
 		UNION SELECT poster_object_key FROM story_item WHERE poster_object_key = ANY($1)
-		UNION SELECT source_object_key FROM media_job WHERE source_object_key = ANY($1)`, keys)
+		UNION SELECT source_object_key FROM media_job WHERE source_object_key = ANY($1)
+		UNION SELECT k FROM evidence_hold, unnest(object_keys) k WHERE object_keys && $1`, keys)
 	out := make(map[string]bool, len(held))
 	for _, k := range held {
 		out[k] = true

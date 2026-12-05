@@ -48,6 +48,11 @@ type Counts struct {
 	Notifications int `json:"notifications"`
 	Sessions      int `json:"vault_sessions"`
 	Measurements  int `json:"measurements"`
+	// The safety and feed glue (social_glue.go).
+	AgeBands int `json:"age_bands"`
+	Blocks   int `json:"blocks"`
+	Reposts  int `json:"reposts"`
+	Reports  int `json:"reports"`
 }
 
 type Options struct {
@@ -203,6 +208,12 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 			return err
 		}
 		if err := r.socialTotals(tx); err != nil {
+			return err
+		}
+		if err := r.socialGlue(tx); err != nil {
+			return err
+		}
+		if err := r.glueWalkers(tx, walkers); err != nil {
 			return err
 		}
 		return r.totals(tx)
