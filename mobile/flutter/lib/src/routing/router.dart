@@ -3,7 +3,10 @@ import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/first_action_flag.dart';
 import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:cupertino_native_better/cupertino_native_better.dart'
+    show CNTabBarRouteObserver;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show NavigatorObserver;
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -53,6 +56,7 @@ GoRouter router(Ref ref) {
   final onboardingLocation = const OnboardingRoute().location;
   return GoRouter(
     routes: $appRoutes,
+    observers: <NavigatorObserver>[CNTabBarRouteObserver()],
     initialLocation: homeLocation,
     refreshListenable: sessionRefresh,
     redirect: (context, state) {

@@ -10,6 +10,8 @@ import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:cupertino_native_better/cupertino_native_better.dart'
+    show CNTabBarRouteObserver;
 import 'package:material_ui/material_ui.dart';
 
 /// What the viewer chose in the message actions overlay.
@@ -62,29 +64,32 @@ Future<MessageActionResult?> showMessageActionsOverlay(
   List<ChatThreadItem> following = const <ChatThreadItem>[],
 }) {
   final l10n = context.l10n;
-  return Navigator.of(context, rootNavigator: true).push<MessageActionResult>(
-    PageRouteBuilder<MessageActionResult>(
-      opaque: false,
-      barrierDismissible: true,
-      barrierColor: kModalDim,
-      barrierLabel: l10n.chatActionsTitle,
-      transitionDuration: context.reduceMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 180),
-      reverseTransitionDuration: context.reduceMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 140),
-      pageBuilder: (context, animation, secondary) => FadeTransition(
-        opacity: animation,
-        child: _Overlay(
-          message: message,
-          mine: mine,
-          canCopy: canCopy,
-          following: following,
+  CNTabBarRouteObserver.markAnyModalActive();
+  return Navigator.of(context, rootNavigator: true)
+      .push<MessageActionResult>(
+        PageRouteBuilder<MessageActionResult>(
+          opaque: false,
+          barrierDismissible: true,
+          barrierColor: kModalDim,
+          barrierLabel: l10n.chatActionsTitle,
+          transitionDuration: context.reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          reverseTransitionDuration: context.reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 140),
+          pageBuilder: (context, animation, secondary) => FadeTransition(
+            opacity: animation,
+            child: _Overlay(
+              message: message,
+              mine: mine,
+              canCopy: canCopy,
+              following: following,
+            ),
+          ),
         ),
-      ),
-    ),
-  );
+      )
+      .whenComplete(CNTabBarRouteObserver.markAnyModalInactive);
 }
 
 class _Overlay extends StatelessWidget {
