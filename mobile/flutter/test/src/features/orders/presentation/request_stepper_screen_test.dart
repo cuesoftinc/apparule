@@ -55,8 +55,10 @@ void main() {
     return orders;
   }
 
-  Finder pillText(String label) =>
-      find.descendant(of: find.byType(StatusPill), matching: find.text(label));
+  Finder pillText(String label) => find.descendant(
+    of: find.byType(StatusPill),
+    matching: find.text(label),
+  );
 
   testWidgets('step 1 lists the vault sessions across the freshness '
       'ladder with the newest PRESELECTED (D63); stale selections warn', (
@@ -82,7 +84,10 @@ void main() {
     await tester.tap(pillText('Stale'));
     await tester.pumpAndSettle();
     expect(find.byType(AppBanner), findsOneWidget);
-    expect(find.textContaining('over 90 days old'), findsOneWidget);
+    expect(
+      find.textContaining('over 90 days old'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the full journey: pick → details (pre-filled §6.3) → '
@@ -109,7 +114,9 @@ void main() {
     // Step 3 — review.
     expect(find.text('Review Your Request'), findsOneWidget);
     expect(
-      find.text('Ankara maxi skirt with structured waistband — amara.designs'),
+      find.text(
+        'Ankara maxi skirt with structured waistband — amara.designs',
+      ),
       findsOneWidget,
     );
     expect(find.textContaining('scan · 17 measurements'), findsOneWidget);
@@ -207,7 +214,10 @@ void main() {
     // post-ankara-gown's base price is ₦45,000 — 40,000 undercuts it.
     await tester.enterText(find.byType(TextField).at(1), '40,000');
     await tester.pumpAndSettle();
-    expect(find.textContaining('below the designer'), findsOneWidget);
+    expect(
+      find.textContaining('below the designer'),
+      findsOneWidget,
+    );
     expect(buttonEnabled(tester, 'Continue'), isTrue); // soft — not a gate
 
     await tester.enterText(find.byType(TextField).at(1), '50,000');

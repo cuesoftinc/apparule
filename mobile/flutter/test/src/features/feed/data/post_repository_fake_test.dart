@@ -26,10 +26,10 @@ void main() {
 
         // kiki follows amara.designs + maisonbisi → 7 of the 11 posts.
         expect(feed, hasLength(7));
-        expect(feed.map((post) => post.designer.username).toSet(), <String>{
-          'amara.designs',
-          'maisonbisi',
-        });
+        expect(
+          feed.map((post) => post.designer.username).toSet(),
+          <String>{'amara.designs', 'maisonbisi'},
+        );
         expect(feed.first.id, 'post-print-couple'); // 1d — newest followed
         expect(feed.last.id, 'post-evening-gown'); // 20d — oldest followed
       },
@@ -252,10 +252,10 @@ void main() {
       final repository = fake();
       final following = await repository.followingOf('kiki.adeyemi');
 
-      expect(following.map((row) => row.username), <String>[
-        'amara.designs',
-        'maisonbisi',
-      ]);
+      expect(
+        following.map((row) => row.username),
+        <String>['amara.designs', 'maisonbisi'],
+      );
       expect(following.every((row) => row.isDesigner), isTrue);
       expect(following.every((row) => row.viewerFollows), isTrue);
 
@@ -294,7 +294,10 @@ void main() {
         posts.every((post) => post.designer.username == 'amara.designs'),
         isTrue,
       );
-      expect(posts.first.createdAt.isAfter(posts.last.createdAt), isTrue);
+      expect(
+        posts.first.createdAt.isAfter(posts.last.createdAt),
+        isTrue,
+      );
     });
 
     test('likedPosts/savedPosts project the viewer sets and track '
@@ -310,7 +313,10 @@ void main() {
     });
 
     test('unknown usernames throw (the C9 not-found state)', () async {
-      expect(() => fake().publicProfile('nobody.here'), throwsStateError);
+      expect(
+        () => fake().publicProfile('nobody.here'),
+        throwsStateError,
+      );
     });
   });
 

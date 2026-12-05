@@ -251,7 +251,11 @@ void main() {
     test('front table runs first: both poses failing reports the FRONT '
         'failure (per-pose reporting, front first)', () async {
       await expectLater(
-        submit(repository(), front: 'qc_blurry', side: 'qc_not_side_profile'),
+        submit(
+          repository(),
+          front: 'qc_blurry',
+          side: 'qc_not_side_profile',
+        ),
         throwsA(
           isA<CaptureQcException>()
               .having((e) => e.code, 'code', 'blurry')
@@ -330,7 +334,10 @@ void main() {
       // reaches every one.
       expect(QcFailCode.values, hasLength(13));
       expect(wires, hasLength(QcFailCode.values.length));
-      expect(wires, QcFailCode.values.map((code) => code.wireName).toSet());
+      expect(
+        wires,
+        QcFailCode.values.map((code) => code.wireName).toSet(),
+      );
       // And every catalog scenario belongs to a pose group the dev
       // selector lists.
       expect(
@@ -447,7 +454,10 @@ void main() {
       '(CLASS 4 seam)', () async {
     final repo = repository()..failNext = Exception('server 500');
 
-    await expectLater(repo.deleteSession('sess-scan-fresh'), throwsException);
+    await expectLater(
+      repo.deleteSession('sess-scan-fresh'),
+      throwsException,
+    );
 
     // Disarmed: the vault still holds three sessions and the retry lands.
     expect(await repo.vaultSessions(), hasLength(3));

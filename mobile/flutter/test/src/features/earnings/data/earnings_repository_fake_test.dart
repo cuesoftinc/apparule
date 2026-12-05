@@ -166,7 +166,10 @@ void main() {
         username: 'kiki.adeyemi',
         displayName: 'Kiki Adeyemi',
       );
-      final status = await repository.attachPayoutAccount('058', '9999999999');
+      final status = await repository.attachPayoutAccount(
+        '058',
+        '9999999999',
+      );
 
       expect(status.payoutAccount?.kycState, KycState.lapsed);
 
@@ -201,7 +204,10 @@ void main() {
 
       expect(after.availableCents, 0);
       // Pending grew by exactly the moved balance.
-      expect(after.pendingCents, before.pendingCents + before.availableCents);
+      expect(
+        after.pendingCents,
+        before.pendingCents + before.availableCents,
+      );
       final requested = after.transactions.first;
       expect(requested.kind, EarningsEntryKind.payout);
       expect(requested.amountCents, -before.availableCents);

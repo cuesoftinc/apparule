@@ -77,7 +77,10 @@ void main() {
     adapter = _Adapter(reply);
     final dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'))
       ..httpClientAdapter = adapter;
-    repository = PostRepositoryApi(dio: dio, fallback: PostRepositoryFake());
+    repository = PostRepositoryApi(
+      dio: dio,
+      fallback: PostRepositoryFake(),
+    );
   }
 
   test('homeFeed reads GET /feed and maps the post JSON', () async {
@@ -154,7 +157,12 @@ void main() {
   });
 
   test('an empty query skips the designer search', () async {
-    arrange((_, _) => _json(200, {'items': <Object?>[], 'next_cursor': null}));
+    arrange(
+      (_, _) => _json(200, {
+        'items': <Object?>[],
+        'next_cursor': null,
+      }),
+    );
 
     final results = await repository.explore();
 
