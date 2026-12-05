@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -180,15 +178,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   }
 }
 
-/// The hero (Figma `Hero`, 544:16243): the photo across the full width at
-/// 1.3486 times the width, centred and top-aligned, with the media pill 16 px
-/// from the left and bottom edges.
+/// The hero (Figma `Hero`, 544:16243): the photo across the full width,
+/// cover-fitted from the top, with the media pill 16 px from the left and
+/// bottom edges.
 class _Hero extends StatelessWidget {
   const _Hero({required this.label, required this.pill});
 
   static const String _asset = 'assets/images/welcome_hero.jpg';
-  static const double _zoom = 1.3486;
-  static const double _aspect = 2409 / 1600;
 
   final String label;
   final String pill;
@@ -198,30 +194,16 @@ class _Hero extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        LayoutBuilder(
-          builder: (context, box) {
-            // Never shorter than the slot, however tall the screen.
-            final width = math.max(
-              box.maxWidth * _zoom,
-              box.maxHeight / _aspect,
-            );
-            return ClipRect(
-              child: OverflowBox(
-                alignment: Alignment.topCenter,
-                minWidth: width,
-                maxWidth: width,
-                minHeight: 0,
-                maxHeight: double.infinity,
-                child: Semantics(
-                  image: true,
-                  label: label,
-                  child: ExcludeSemantics(
-                    child: Image.asset(_asset, width: width),
-                  ),
-                ),
-              ),
-            );
-          },
+        Semantics(
+          image: true,
+          label: label,
+          child: ExcludeSemantics(
+            child: Image.asset(
+              _asset,
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+            ),
+          ),
         ),
         Positioned(
           left: AppSpaceTokens.s16,
