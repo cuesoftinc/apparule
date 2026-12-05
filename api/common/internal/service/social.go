@@ -282,6 +282,7 @@ func mediaIDFromURL(u string) string {
 
 func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) error {
 	var keys []string
+	var hls string
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		designerID, k, err := repository.PostOwner(ctx, tx, id)
 		if err != nil {
@@ -291,12 +292,18 @@ func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) erro
 			return newErr(403, "forbidden", "Only the author can delete")
 		}
 		keys = k
+		prefix, sources, err := repository.ReelObjects(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		hls, keys = prefix, append(keys, sources...)
 		return repository.DeletePost(ctx, tx, id)
 	})
 	if err == nil {
 		for _, k := range keys {
 			_ = s.Store.Delete(ctx, k)
 		}
+		s.deleteLadder(ctx, hls)
 	}
 	return err
 }

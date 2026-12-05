@@ -551,3 +551,18 @@ func (s *Services) inTmp(v *videoRef) bool {
 	}
 	return v.Poster == nil || ok(v.Poster.Bucket, v.Poster.Key)
 }
+
+// deleteLadder removes a deleted Reel's HLS files; a prefix is never empty or shared.
+func (s *Services) deleteLadder(ctx context.Context, prefix string) {
+	if prefix == "" || !strings.HasSuffix(prefix, "/") {
+		return
+	}
+	objects, err := s.Store.List(ctx, prefix)
+	if err != nil {
+		slog.WarnContext(ctx, "reel files not listed", "step", "delete", "error", err)
+		return
+	}
+	for _, o := range objects {
+		_ = s.Store.Delete(ctx, o.Key)
+	}
+}

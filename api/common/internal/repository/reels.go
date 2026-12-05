@@ -369,3 +369,20 @@ func ReelForView(ctx context.Context, tx pgx.Tx, viewerID, postID string) (durat
 		viewerID, postID).Scan(&durationMS, &authorAccount)
 	return durationMS, authorAccount, translate(err)
 }
+
+// ReelObjects are the objects a Reel owns besides its poster: the ladder's
+// prefix (empty until ready) and the source video of its job.
+func ReelObjects(ctx context.Context, tx pgx.Tx, postID string) (hlsPrefix string, sources []string, err error) {
+	var prefix *string
+	if err = tx.QueryRow(ctx, `SELECT hls_prefix FROM post_media WHERE post_id = $1 AND position = 0`, postID).Scan(&prefix); err != nil && err != pgx.ErrNoRows {
+		return "", nil, err
+	}
+	if prefix != nil {
+		hlsPrefix = *prefix
+	}
+	err = Bypass(ctx, tx, func() (err error) {
+		sources, err = ids(ctx, tx, `SELECT source_object_key FROM media_job WHERE post_id = $1 AND source_deleted_at IS NULL`, postID)
+		return err
+	})
+	return hlsPrefix, sources, err
+}

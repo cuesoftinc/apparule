@@ -463,3 +463,30 @@ func TestTranscodeJobsAreResentThenFail(t *testing.T) {
 		t.Fatal("the deletion is recorded")
 	}
 }
+
+func TestDeletingAReelRemovesItsFiles(t *testing.T) {
+	e := srSetup(t)
+	ada := e.designer(t, "ada")
+	kiki := e.user(t, "kiki")
+	id := e.reel(t, ada, "r", 10_000)
+	e.transcoded(t, id, "ready", "d-"+id)
+	e.store.objects["apparule/test/media/video/"+id+"/master.m3u8"] = []byte("m")
+	e.store.objects["apparule/test/media/video/"+id+"/seg00.ts"] = []byte("s")
+	if got := e.call(t, kiki, "DELETE", "/api/v1/posts/"+id, nil); got.Status != 403 {
+		t.Fatalf("a stranger deletes: %d", got.Status)
+	}
+	if got := e.call(t, ada, "DELETE", "/api/v1/posts/"+id, nil); got.Status != 204 {
+		t.Fatalf("delete: %d %s", got.Status, got.Raw)
+	}
+	for k := range e.store.objects {
+		if strings.Contains(k, id) {
+			t.Fatalf("%s survived the delete", k)
+		}
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM media_job WHERE post_id = $1`, id); n != 0 {
+		t.Fatal("the job goes with the Reel")
+	}
+	if got := e.call(t, kiki, "GET", "/api/v1/posts/"+id, nil); got.Status != 404 {
+		t.Fatalf("gone: %d", got.Status)
+	}
+}
