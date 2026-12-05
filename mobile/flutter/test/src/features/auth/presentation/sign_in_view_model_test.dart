@@ -86,5 +86,94 @@ void main() {
         );
       },
     );
+
+    test('continueWithApple lands the seeded session', () async {
+      final container = ProviderContainer(
+        overrides: fakeRepositoryOverrides(
+          authRepository: AuthRepositoryFake(),
+        ),
+      );
+      addTearDown(container.dispose);
+      final session = container.listen(authSessionProvider, (_, _) {});
+      expect(await container.read(authSessionProvider.future), isNull);
+
+      await container
+          .read(signInViewModelProvider.notifier)
+          .continueWithApple();
+      await pumpEventQueue();
+
+      expect(container.read(signInViewModelProvider).hasError, isFalse);
+      expect(session.read().value, AuthRepositoryFake.seedSession);
+    });
+
+    test(
+      'requestEmailCode returns the timings, or null with the error',
+      () async {
+        final ok = ProviderContainer(
+          overrides: fakeRepositoryOverrides(
+            authRepository: AuthRepositoryFake(),
+          ),
+        );
+        addTearDown(ok.dispose);
+        final sent = await ok
+            .read(signInViewModelProvider.notifier)
+            .requestEmailCode('a@b.co');
+        expect(sent?.resendAfter, const Duration(seconds: 30));
+        expect(ok.read(signInViewModelProvider).hasError, isFalse);
+
+        final limited = ProviderContainer(
+          overrides: fakeRepositoryOverrides(
+            authRepository: ThrowingAuthRepository(
+              const AuthException(AuthErrorCode.rateLimited),
+            ),
+          ),
+        );
+        addTearDown(limited.dispose);
+        expect(
+          await limited
+              .read(signInViewModelProvider.notifier)
+              .requestEmailCode('a@b.co'),
+          isNull,
+        );
+        expect(
+          limited.read(signInViewModelProvider).error,
+          isA<AuthException>().having(
+            (e) => e.code,
+            'code',
+            AuthErrorCode.rateLimited,
+          ),
+        );
+      },
+    );
+
+    test(
+      'verifyEmailCode signs in on the known code and errors on a wrong one',
+      () async {
+        final container = ProviderContainer(
+          overrides: fakeRepositoryOverrides(
+            authRepository: AuthRepositoryFake(),
+          ),
+        );
+        addTearDown(container.dispose);
+        final session = container.listen(authSessionProvider, (_, _) {});
+        expect(await container.read(authSessionProvider.future), isNull);
+        final model = container.read(signInViewModelProvider.notifier);
+
+        await model.verifyEmailCode('a@b.co', '000000');
+        expect(
+          container.read(signInViewModelProvider).error,
+          isA<AuthException>().having(
+            (e) => e.code,
+            'code',
+            AuthErrorCode.codeInvalid,
+          ),
+        );
+
+        await model.verifyEmailCode('a@b.co', AuthRepositoryFake.fakeEmailCode);
+        await pumpEventQueue();
+        expect(container.read(signInViewModelProvider).hasError, isFalse);
+        expect(session.read().value, AuthRepositoryFake.seedSession);
+      },
+    );
   });
 }

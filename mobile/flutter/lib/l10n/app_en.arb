@@ -18,6 +18,92 @@
   "@signInContinueWithGoogle": {
     "description": "The single auth CTA (X-1, flows/auth.md §1)."
   },
+  "signInContinueWithApple": "Continue with Apple",
+  "@signInContinueWithApple": {
+    "description": "Apple CTA on C1 (iOS and web); web /signin copy parity."
+  },
+  "signInOr": "or",
+  "@signInOr": {
+    "description": "C1 divider between the provider CTAs and the emailed code."
+  },
+  "signInEmailLabel": "Email address",
+  "@signInEmailLabel": {
+    "description": "C1 emailed-code address field label and semantics."
+  },
+  "signInEmailHint": "you@example.com",
+  "@signInEmailHint": {
+    "description": "C1 emailed-code address field placeholder."
+  },
+  "signInContinueWithEmail": "Continue with Email",
+  "@signInContinueWithEmail": {
+    "description": "C1 emailed-code step one: send the code."
+  },
+  "signInCodeSentTo": "We sent a six-digit code to {email}.",
+  "@signInCodeSentTo": {
+    "description": "C1 emailed-code step two intro; the API answers the same for any address.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "signInCodeLabel": "Six-digit code",
+  "@signInCodeLabel": {
+    "description": "C1 emailed-code field label and semantics."
+  },
+  "signInCodeHint": "123456",
+  "@signInCodeHint": {
+    "description": "C1 emailed-code field placeholder."
+  },
+  "signInVerifyCode": "Sign In",
+  "@signInVerifyCode": {
+    "description": "C1 emailed-code step two: redeem the code."
+  },
+  "signInUseDifferentEmail": "Use a Different Email",
+  "@signInUseDifferentEmail": {
+    "description": "C1 emailed-code step two: back to the address field."
+  },
+  "signInSendNewCode": "Send a New Code",
+  "@signInSendNewCode": {
+    "description": "C1 emailed-code step two: ask for another code."
+  },
+  "signInSendNewCodeIn": "Send a New Code ({seconds}s)",
+  "@signInSendNewCodeIn": {
+    "description": "C1 emailed-code resend control while the wait runs.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "signInErrorEmailFormat": "Enter a valid email address.",
+  "@signInErrorEmailFormat": {
+    "description": "C1 emailed-code address failed the shape check."
+  },
+  "signInErrorCodeFormat": "Enter the six-digit code from the email.",
+  "@signInErrorCodeFormat": {
+    "description": "C1 emailed-code failed the shape check."
+  },
+  "signInErrorCodeInvalid": "That code is wrong or has expired. Request a new one.",
+  "@signInErrorCodeInvalid": {
+    "description": "API 401 on the emailed-code verify."
+  },
+  "signInErrorRateLimited": "Too many tries. Wait a little and try again.",
+  "@signInErrorRateLimited": {
+    "description": "API 429 on the emailed-code request or verify."
+  },
+  "signInErrorProofRequired": "We couldn't confirm this is the Apparule app. Update the app and try again.",
+  "@signInErrorProofRequired": {
+    "description": "API 403 human_proof_required on the emailed-code request."
+  },
+  "signInErrorProofUnavailable": "We can't check this right now. Try again in a few minutes.",
+  "@signInErrorProofUnavailable": {
+    "description": "API 503 human_proof_unavailable on the emailed-code request."
+  },
+  "signInErrorAccountConflict": "This email already belongs to an Apparule account linked to a different Apple ID. Contact support to merge them.",
+  "@signInErrorAccountConflict": {
+    "description": "API account_conflict on Apple sign-in."
+  },
   "signInErrorNetwork": "You're offline — check your connection and try again.",
   "@signInErrorNetwork": {
     "description": "Firebase network-request-failed (flows/auth.md §4)."
@@ -1048,6 +1134,7 @@
   "accountDataDelete": "Delete account & all data",
   "accountDataDeleteHelper": "Removes your measurements, photos, posts and order history. Open orders must finish or cancel first.",
   "accountDataDeletionRequested": "Deletion requested",
+  "accountDataDeletionFailed": "Couldn't request deletion",
   "accountDataLogOut": "Log out",
   "deleteSheetTitle": "Delete your account?",
   "deleteSheetBody": "This permanently removes your measurements, capture photos, posts, comments and order history. There is no undo. Type DELETE to confirm.",

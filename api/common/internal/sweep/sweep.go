@@ -220,7 +220,11 @@ func (s *Sweeper) Orders(ctx context.Context) error {
 func (s *Sweeper) Retention(ctx context.Context) error {
 	var keys []string
 	counts := map[string]int64{}
-	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+	appleHeld, err := s.revokeAppleBeforePurge(ctx, counts)
+	if err != nil {
+		return err
+	}
+	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		// Unsaved results (24 h) and abandoned failures go with their images.
 		k, err := idList(ctx, tx, `SELECT a.object_key FROM capture_asset a JOIN measurement_session s ON s.id = a.session_id
 			WHERE s.status IN ('pending_save', 'failed_qc', 'failed') AND s.created_at < now() - interval '24 hours'`)
@@ -275,16 +279,12 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 			}
 			counts[name] = n
 		}
-		// Accounts in deletion_pending with nothing in flight are purged
-		// (flows/auth.md §4). Without order history the account and its
-		// vault go entirely; with it, the vault and social data go and the
-		// account row is anonymized, because the other party's orders still
-		// reference it.
-		settled := `a.deletion_state = 'deletion_pending' AND NOT EXISTS (SELECT 1 FROM request r
-			WHERE (r.customer_account_id = a.id OR r.designer_account_id = a.id)
-				AND r.status NOT IN ('delivered', 'refunded', 'declined', 'cancelled'))
-			AND NOT EXISTS (SELECT 1 FROM payout p JOIN designer_profile d ON d.id = p.designer_id
-				WHERE d.account_id = a.id AND p.state = 'pending')`
+		// Accounts in deletion_pending past their grace, with nothing in flight
+		// and Apple already told, are purged (flows/auth.md §4). Without order
+		// history the account and its vault go entirely; with it, the vault and
+		// social data go and the account row is anonymized, because the other
+		// party's orders still reference it.
+		settled := settledDeletion + ` AND a.apple_refresh_ciphertext IS NULL`
 		hasOrders := `EXISTS (SELECT 1 FROM request r WHERE r.customer_account_id = a.id OR r.designer_account_id = a.id)`
 		k, err = idList(ctx, tx, `SELECT ca.object_key FROM capture_asset ca JOIN measurement_session s ON s.id = ca.session_id
 			JOIN customer c ON c.id = s.customer_id JOIN account a ON a.id = c.account_id WHERE `+settled)
@@ -306,6 +306,7 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 			return err
 		}
 		tag, err = tx.Exec(ctx, `UPDATE account a SET email = 'deleted+' || a.id || '@invalid', google_sub = 'deleted:' || a.id,
+				apple_sub = NULL, apple_refresh_ciphertext = NULL,
 				username = 'deleted_' || substr(replace(a.id::text, '-', ''), 1, 12), display_name = 'Deleted user',
 				avatar_url = NULL, profile_location = NULL, deletion_state = 'active', suspended_at = coalesce(suspended_at, now())
 			WHERE `+settled+` AND `+hasOrders)
@@ -318,7 +319,61 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return s.sweepStore(ctx, keys, counts)
+	storeErr := s.sweepStore(ctx, keys, counts)
+	if appleHeld > 0 {
+		return errors.Join(storeErr, fmt.Errorf("retention sweep partial: %d accounts wait on Apple revocation", appleHeld))
+	}
+	return storeErr
+}
+
+// settledDeletion matches accounts whose deletion is due: flagged longer ago
+// than the grace and with no order or payout in flight.
+var settledDeletion = `a.deletion_state = 'deletion_pending'
+	AND a.deletion_requested_at <= now() - make_interval(secs => ` + fmt.Sprint(int64(service.DeletionGrace/time.Second)) + `)
+	AND NOT EXISTS (SELECT 1 FROM request r
+		WHERE (r.customer_account_id = a.id OR r.designer_account_id = a.id)
+			AND r.status NOT IN ('delivered', 'refunded', 'declined', 'cancelled'))
+	AND NOT EXISTS (SELECT 1 FROM payout p JOIN designer_profile d ON d.id = p.designer_id
+		WHERE d.account_id = a.id AND p.state = 'pending')`
+
+// revokeAppleBeforePurge ends the Apple authorization of every account due for
+// purge that signed in with Apple, one at a time and outside the purge
+// transaction. An account Apple could not be told about keeps its token and
+// stays pending; the count of those is returned so the sweep reports partial.
+func (s *Sweeper) revokeAppleBeforePurge(ctx context.Context, counts map[string]int64) (int64, error) {
+	type due struct {
+		id     string
+		sealed []byte
+	}
+	var list []due
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT a.id, a.apple_refresh_ciphertext FROM account a
+			WHERE `+settledDeletion+` AND a.apple_refresh_ciphertext IS NOT NULL`)
+		if err != nil {
+			return err
+		}
+		list, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (due, error) {
+			var d due
+			err := r.Scan(&d.id, &d.sealed)
+			return d, err
+		})
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	var revoked, held int64
+	for _, d := range list {
+		if err := s.Services.RevokeAppleOnPurge(ctx, d.id, d.sealed); err != nil {
+			slog.ErrorContext(ctx, "apple revoke before purge failed", "step", "sweep", "account", d.id, "error", err)
+			held++
+			continue
+		}
+		revoked++
+	}
+	counts["apple_revoked"] = revoked
+	counts["apple_held"] = held
+	return held, nil
 }
 
 // sweepStore removes the objects of the rows the retention pass deleted, then

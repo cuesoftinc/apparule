@@ -5,7 +5,7 @@
 DEPS   ?= postgres kafka kafka-init redis seaweedfs
 KEY_ID ?= $(shell date +%Y-%m)
 JOB    ?= captures
-.PHONY: help up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
+.PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         deps-up ticketkey run-common jobs run-uploads run-segmentation run-commerce run-web run-mobile \
         test-common-short check-dd-version verify verify-common verify-uploads verify-segmentation verify-commerce verify-web
 
@@ -63,6 +63,9 @@ ticketkey: ## Generate an upload-ticket key pair: make ticketkey KEY_ID=2026-10
 
 run-common: api/common/.env ## Run api/common natively on :8080
 	cd api/common && go run ./cmd/server
+
+apple-issuer: ## Run the test-only local Apple on :9099 and print the APPLE_* settings to point api/common at it
+	cd api/common && go run ./cmd/appleissuer
 
 jobs: api/common/.env ## Run one api/common sweep: make jobs JOB=captures|orders|payments|retention|reconcile|migrate
 	cd api/common && go run ./cmd/jobs "$(JOB)"

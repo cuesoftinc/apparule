@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
+import 'package:apparule/src/features/auth/domain/auth_exception.dart';
 import 'package:apparule/src/features/auth/domain/auth_session.dart';
+import 'package:apparule/src/features/auth/domain/email_code_sent.dart';
 
 /// TEST_MODE-parity fake (mobile-implementation.md §6/§9): instant
 /// sign-in as the seeded §6 test user, so every screen downstream of
@@ -39,6 +41,9 @@ class AuthRepositoryFake implements AuthRepository {
   /// for a real credential.
   static const String fakeSessionToken = 'fake-session:kiki.adeyemi';
 
+  /// The code the fake accepts for any address.
+  static const String fakeEmailCode = '123456';
+
   final PersistenceService? _persistence;
   AuthSession? _session;
   final StreamController<AuthSession?> _changes =
@@ -62,6 +67,24 @@ class AuthRepositoryFake implements AuthRepository {
     await _persistence?.writeSessionToken(fakeSessionToken);
     _changes.add(session);
     return session;
+  }
+
+  @override
+  Future<AuthSession> signInWithApple() => signInWithGoogle();
+
+  @override
+  Future<EmailCodeSent> requestEmailCode(String email) async =>
+      const EmailCodeSent(
+        expiresIn: Duration(minutes: 10),
+        resendAfter: Duration(seconds: 30),
+      );
+
+  @override
+  Future<AuthSession> verifyEmailCode(String email, String code) async {
+    if (code != fakeEmailCode) {
+      throw const AuthException(AuthErrorCode.codeInvalid);
+    }
+    return signInWithGoogle();
   }
 
   @override

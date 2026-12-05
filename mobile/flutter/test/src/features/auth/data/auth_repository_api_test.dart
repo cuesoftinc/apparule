@@ -269,6 +269,229 @@ void main() {
     });
   });
 
+  group('signInWithApple', () {
+    test('runs the same handoff against the Apple start path', () async {
+      final session = await build().signInWithApple();
+
+      expect(session, _expectedSession);
+      final start = Uri.parse(authenticatedUrls.single);
+      expect(start.path, '/api/v1/auth/sso/apple');
+      expect(start.queryParameters['return_to'], 'apparule://app');
+      expect(start.queryParameters['cv'], isNotEmpty);
+      verify(() => persistence.writeSessionToken('tok-1')).called(1);
+    });
+
+    test('a cancelled Apple sheet comes back as canceled', () async {
+      onAuthenticate = () async => 'apparule://app/signin?error=access_denied';
+      await expectLater(
+        build().signInWithApple(),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.code,
+            'code',
+            AuthErrorCode.canceled,
+          ),
+        ),
+      );
+    });
+
+    for (final (error, code) in <(String, AuthErrorCode)>[
+      ('account_disabled', AuthErrorCode.userDisabled),
+      ('account_conflict', AuthErrorCode.accountConflict),
+    ]) {
+      test('callback error $error maps to ${code.name}', () async {
+        onAuthenticate = () async => 'apparule://app/signin?error=$error';
+        await expectLater(
+          build().signInWithApple(),
+          throwsA(isA<AuthException>().having((e) => e.code, 'code', code)),
+        );
+        expect(adapter.requests, isEmpty);
+        verifyNever(() => persistence.writeSessionToken(any()));
+      });
+    }
+  });
+
+  group('emailed code', () {
+    Map<String, dynamic> posted(String path) =>
+        jsonDecode(
+              adapter.requests.firstWhere((r) => r.options.path == path).body,
+            )
+            as Map<String, dynamic>;
+
+    test('requests a code and reports its timings', () async {
+      useReply(
+        (options, body) => _json(202, {'expires_in': 600, 'resend_after': 45}),
+      );
+
+      final sent = await build().requestEmailCode('grace@example.com');
+
+      expect(sent.expiresIn, const Duration(minutes: 10));
+      expect(sent.resendAfter, const Duration(seconds: 45));
+      expect(posted('/api/v1/auth/email/code'), {
+        'email': 'grace@example.com',
+        'binding': matches(RegExp(r'^[A-Za-z0-9_-]{43}$')),
+      });
+      verifyNever(() => persistence.writeSessionToken(any()));
+    });
+
+    test('keeps one binding per address through a resend', () async {
+      useReply(
+        (options, body) => _json(202, {'expires_in': 600, 'resend_after': 45}),
+      );
+      final repository = build();
+
+      await repository.requestEmailCode('grace@example.com');
+      await repository.requestEmailCode(' Grace@Example.com ');
+      await repository.requestEmailCode('ada@example.com');
+
+      final bindings = [
+        for (final r in adapter.requests)
+          (jsonDecode(r.body) as Map<String, dynamic>)['binding'],
+      ];
+      expect(bindings[1], bindings[0]);
+      expect(bindings[2], isNot(bindings[0]));
+    });
+
+    test('verifies a code, keeps the token and emits the session', () async {
+      useReply((options, body) {
+        return switch (options.path) {
+          '/api/v1/auth/email/code' => _json(202, {
+            'expires_in': 600,
+            'resend_after': 30,
+          }),
+          '/api/v1/auth/email/verify' => _json(200, {
+            'access_token': 'tok-email',
+            'expires_in': 900,
+          }),
+          '/api/v1/me' => _json(200, _account),
+          _ => _json(404, {}),
+        };
+      });
+      final repository = build();
+      final changes = <AuthSession?>[];
+      final sub = repository.sessionChanges().listen(changes.add);
+      addTearDown(sub.cancel);
+
+      await repository.requestEmailCode('grace@example.com');
+      final binding = posted('/api/v1/auth/email/code')['binding'];
+      final session = await repository.verifyEmailCode(
+        'grace@example.com',
+        '123456',
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(session, _expectedSession);
+      expect(changes, [_expectedSession]);
+      expect(posted('/api/v1/auth/email/verify'), {
+        'email': 'grace@example.com',
+        'code': '123456',
+        'binding': binding,
+      });
+      verify(() => persistence.writeSessionToken('tok-email')).called(1);
+    });
+
+    for (final (status, body, code)
+        in <(int, Map<String, Object>, AuthErrorCode)>[
+          (
+            429,
+            {
+              'error': {'code': 'rate_limited'},
+            },
+            AuthErrorCode.rateLimited,
+          ),
+          (
+            422,
+            {
+              'error': {'code': 'validation_failed'},
+            },
+            AuthErrorCode.invalidEmail,
+          ),
+          (
+            401,
+            {
+              'error': {'code': 'code_invalid'},
+            },
+            AuthErrorCode.codeInvalid,
+          ),
+          (
+            403,
+            {
+              'error': {'code': 'account_disabled'},
+            },
+            AuthErrorCode.userDisabled,
+          ),
+          (
+            500,
+            {
+              'error': {'code': 'internal'},
+            },
+            AuthErrorCode.unknown,
+          ),
+        ]) {
+      test('verify answered $status ${(body['error']! as Map)['code']} is '
+          '${code.name} and stores nothing', () async {
+        useReply((options, _) => _json(status, body));
+        await expectLater(
+          build().verifyEmailCode('grace@example.com', '123456'),
+          throwsA(isA<AuthException>().having((e) => e.code, 'code', code)),
+        );
+        verifyNever(() => persistence.writeSessionToken(any()));
+      });
+    }
+
+    test('a rate-limited request is rateLimited', () async {
+      useReply(
+        (options, _) => _json(429, {
+          'error': {'code': 'rate_limited'},
+        }),
+      );
+      await expectLater(
+        build().requestEmailCode('grace@example.com'),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.code,
+            'code',
+            AuthErrorCode.rateLimited,
+          ),
+        ),
+      );
+    });
+
+    test('a connection failure maps to network', () async {
+      useReply((options, _) {
+        throw DioException.connectionError(
+          requestOptions: options,
+          reason: 'offline',
+        );
+      });
+      await expectLater(
+        build().requestEmailCode('grace@example.com'),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.code,
+            'code',
+            AuthErrorCode.network,
+          ),
+        ),
+      );
+    });
+
+    test('a verify answer with no token is unknown', () async {
+      useReply((options, _) => _json(200, {}));
+      await expectLater(
+        build().verifyEmailCode('grace@example.com', '123456'),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.code,
+            'code',
+            AuthErrorCode.unknown,
+          ),
+        ),
+      );
+      verifyNever(() => persistence.writeSessionToken(any()));
+    });
+  });
+
   group('restoreSession', () {
     test('a valid token restores the session', () async {
       when(

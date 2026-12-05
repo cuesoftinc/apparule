@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/domain/auth_session.dart';
+import 'package:apparule/src/features/auth/domain/email_code_sent.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -170,6 +171,20 @@ class _PendingRestoreAuthRepository implements AuthRepository {
 
   @override
   Future<AuthSession> signInWithGoogle() async =>
+      AuthRepositoryFake.seedSession;
+
+  @override
+  Future<AuthSession> signInWithApple() async => AuthRepositoryFake.seedSession;
+
+  @override
+  Future<EmailCodeSent> requestEmailCode(String email) async =>
+      const EmailCodeSent(
+        expiresIn: Duration(minutes: 10),
+        resendAfter: Duration(seconds: 30),
+      );
+
+  @override
+  Future<AuthSession> verifyEmailCode(String email, String code) async =>
       AuthRepositoryFake.seedSession;
 
   @override

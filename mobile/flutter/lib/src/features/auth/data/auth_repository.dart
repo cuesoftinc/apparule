@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:apparule/src/features/auth/domain/auth_session.dart';
+import 'package:apparule/src/features/auth/domain/email_code_sent.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'auth_repository.g.dart';
 
 /// Abstract auth repository (mobile-implementation.md §6/§9) —
-/// `AuthRepositoryApi` is the real Google-only flow over the API's SSO handoff,
+/// `AuthRepositoryApi` is the real Google, Apple and emailed-code flows
+/// over the API,
 /// `AuthRepositoryFake` serves dev and tests over the same interface.
 ///
 /// Failures cross this boundary only as `AuthException` — SDK exception
@@ -22,6 +24,19 @@ abstract class AuthRepository {
   /// `AuthErrorCode.canceled` when the sheet is dismissed, which callers
   /// treat as a silent return (flows/auth.md §4).
   Future<AuthSession> signInWithGoogle();
+
+  /// The interactive "Continue with Apple" flow: the same browser handoff as
+  /// Google, shown on iOS and web. Throws `AuthException` like
+  /// [signInWithGoogle].
+  Future<AuthSession> signInWithApple();
+
+  /// Emails a six-digit code to [email]; the API answers the same for any
+  /// address. Throws `AuthException` (`rateLimited`, `invalidEmail`, ...).
+  Future<EmailCodeSent> requestEmailCode(String email);
+
+  /// Redeems the emailed [code] for a session. Throws `AuthException`
+  /// (`codeInvalid`, `userDisabled`, `rateLimited`, ...).
+  Future<AuthSession> verifyEmailCode(String email, String code);
 
   /// SDK sign-out + purge of locally persisted tokens (flows/auth.md §2).
   Future<void> signOut();

@@ -32,6 +32,8 @@ type Config struct {
 	// AppReturnURLs are the exact mobile return URLs sign-in may hand back to.
 	AppReturnURLs []string
 	Auth          Auth
+	HumanProof    HumanProof
+	Mail          Mail
 
 	Ticket Ticket
 	// UploadsURL is the public URL of POST /api/v1/uploads, returned with
@@ -75,7 +77,75 @@ type Auth struct {
 	StartSourcePending int
 	StartGlobalPending int
 	TrustedProxyHops   int
+
+	// Sign in with Apple. The web flow authorizes as the Services ID
+	// (AppleClientID); AppleAudiences adds native bundle ids. All of
+	// ClientID, TeamID, KeyID, PrivateKey and RedirectURI are set together
+	// or Apple sign-in is off. AppleAuthBaseURL points at the local test
+	// issuer; it defaults to Apple.
+	AppleClientID    string
+	AppleTeamID      string
+	AppleKeyID       string
+	ApplePrivateKey  string
+	AppleRedirectURI string
+	AppleAuthBaseURL string
+	AppleAudiences   []string
+
+	// Email one-time codes: a code lives EmailCodeTTL and is spent by one
+	// correct submission; a new request leaves the newest earlier codes valid.
+	EmailCodeTTL time.Duration
+	// Request limits per hour: per address, per requester (one source asking
+	// for one address), per source, overall; per address over a day, and per
+	// requester over a day (so one source cannot fill the address's daily cap
+	// alone); and the wait before the same requester may ask again.
+	EmailCodePerEmailHour     int
+	EmailCodePerEmailDay      int
+	EmailCodePerRequesterHour int
+	EmailCodePerRequesterDay  int
+	EmailCodePerSourceHour    int
+	EmailCodeGlobalHour       int
+	EmailCodeResendGap        time.Duration
+	// Wrong guesses: a code is spent after EmailCodeMaxAttempts of them, and a
+	// client binding whose codes have taken EmailCodeDailyFailures wrong guesses
+	// in a day stops trying any code that already took one (a code with no wrong
+	// guess yet still gets its first). Another client's guesses never count.
+	EmailCodeMaxAttempts   int
+	EmailCodeDailyFailures int
+	// Verify calls per hour: a source with EmailVerifySourceHour calls that did
+	// not redeem a code (counted when each call arrives) is refused until the
+	// hour ends (a right code from any other source still redeems), and every
+	// call counts toward EmailVerifyGlobalHour, a high circuit breaker.
+	EmailVerifySourceHour int
+	EmailVerifyGlobalHour int
+	// ClientAddressSecret authenticates the client address the web app's /api/v1
+	// proxy forwards in X-Apparule-Client; a caller that cannot sign it is read
+	// from X-Forwarded-For as TrustedProxyHops says. Required on Cloud Run.
+	ClientAddressSecret string
+	// TrustedProxyHopsSet is whether TRUSTED_PROXY_HOPS was set at all, so a
+	// deployment that never decided can be warned.
+	TrustedProxyHopsSet bool
 }
+
+// MinClientAddressSecret is the shortest CLIENT_ADDRESS_SECRET accepted on Cloud Run.
+const MinClientAddressSecret = 32
+
+// MinSessionSecret is the shortest JWT_SECRET and SESSION_SECRET accepted on Cloud Run.
+const MinSessionSecret = 32
+
+// Mail is the transactional email sender: Brevo's REST API, or a logging stub
+// a local run opts into with MAIL_LOG_ONLY and that never runs on Cloud Run.
+type Mail struct {
+	BrevoAPIKey    string
+	BrevoFromEmail string
+	BrevoFromName  string
+	// BrevoURL overrides Brevo's endpoint (tests).
+	BrevoURL string
+	// LogOnly logs messages, sign-in codes included, instead of sending them.
+	LogOnly bool
+}
+
+// AppleEnabled reports whether Sign in with Apple is configured.
+func (a Auth) AppleEnabled() bool { return a.AppleClientID != "" }
 
 type Kafka struct {
 	Brokers  []string
@@ -233,11 +303,43 @@ func Load() (*Config, error) {
 		SessionCookieName:  or(os.Getenv("SESSION_COOKIE_NAME"), "apparule_session"),
 		OAuthStateCookie:   or(os.Getenv("OAUTH_STATE_COOKIE"), "apparule_oauth_state"),
 
-		StartSourceRate:    atoi(os.Getenv("SSO_START_SOURCE_RATE_LIMIT"), 10),
-		StartGlobalRate:    atoi(os.Getenv("SSO_START_GLOBAL_RATE_LIMIT"), 300),
-		StartSourcePending: atoi(os.Getenv("SSO_STATE_SOURCE_LIMIT"), 20),
-		StartGlobalPending: atoi(os.Getenv("SSO_STATE_GLOBAL_LIMIT"), 2000),
-		TrustedProxyHops:   atoi(os.Getenv("TRUSTED_PROXY_HOPS"), 0),
+		StartSourceRate:     atoi(os.Getenv("SSO_START_SOURCE_RATE_LIMIT"), 10),
+		StartGlobalRate:     atoi(os.Getenv("SSO_START_GLOBAL_RATE_LIMIT"), 300),
+		StartSourcePending:  atoi(os.Getenv("SSO_STATE_SOURCE_LIMIT"), 20),
+		StartGlobalPending:  atoi(os.Getenv("SSO_STATE_GLOBAL_LIMIT"), 2000),
+		TrustedProxyHops:    atoi(os.Getenv("TRUSTED_PROXY_HOPS"), 0),
+		TrustedProxyHopsSet: trustedProxyHopsSet(),
+
+		AppleClientID:    strings.TrimSpace(os.Getenv("APPLE_CLIENT_ID")),
+		AppleTeamID:      strings.TrimSpace(os.Getenv("APPLE_TEAM_ID")),
+		AppleKeyID:       strings.TrimSpace(os.Getenv("APPLE_KEY_ID")),
+		ApplePrivateKey:  os.Getenv("APPLE_PRIVATE_KEY"),
+		AppleRedirectURI: strings.TrimSpace(os.Getenv("APPLE_REDIRECT_URI")),
+		AppleAuthBaseURL: strings.TrimRight(strings.TrimSpace(os.Getenv("APPLE_AUTH_BASE_URL")), "/"),
+		AppleAudiences:   split(os.Getenv("APPLE_BUNDLE_IDS")),
+
+		EmailCodeTTL:              10 * time.Minute,
+		EmailCodePerEmailHour:     atoi(os.Getenv("EMAIL_CODE_EMAIL_HOURLY_LIMIT"), 10),
+		EmailCodePerEmailDay:      atoi(os.Getenv("EMAIL_CODE_EMAIL_DAILY_LIMIT"), 30),
+		EmailCodePerRequesterHour: atoi(os.Getenv("EMAIL_CODE_REQUESTER_HOURLY_LIMIT"), 3),
+		EmailCodePerRequesterDay:  atoi(os.Getenv("EMAIL_CODE_REQUESTER_DAILY_LIMIT"), 4),
+		EmailCodePerSourceHour:    atoi(os.Getenv("EMAIL_CODE_SOURCE_HOURLY_LIMIT"), 20),
+		EmailCodeGlobalHour:       atoi(os.Getenv("EMAIL_CODE_GLOBAL_HOURLY_LIMIT"), 1000),
+		EmailCodeResendGap:        time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,
+		EmailCodeMaxAttempts:      atoi(os.Getenv("EMAIL_CODE_MAX_ATTEMPTS"), 5),
+		EmailCodeDailyFailures:    atoi(os.Getenv("EMAIL_CODE_DAILY_FAILURE_LIMIT"), 20),
+		EmailVerifySourceHour:     atoi(os.Getenv("EMAIL_VERIFY_SOURCE_HOURLY_LIMIT"), 60),
+		EmailVerifyGlobalHour:     atoi(os.Getenv("EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT"), 30000),
+		ClientAddressSecret:       strings.TrimSpace(os.Getenv("CLIENT_ADDRESS_SECRET")),
+	}
+	cfg.HumanProof = loadHumanProof(cfg.WebURL)
+	cfg.HumanProof.settle(cfg.OnCloudRun)
+	cfg.Mail = Mail{
+		BrevoAPIKey:    strings.TrimSpace(os.Getenv("BREVO_API_KEY")),
+		BrevoFromEmail: strings.TrimSpace(os.Getenv("BREVO_FROM_EMAIL")),
+		BrevoFromName:  or(os.Getenv("BREVO_FROM_NAME"), "Apparule"),
+		BrevoURL:       strings.TrimSpace(os.Getenv("BREVO_API_URL")),
+		LogOnly:        os.Getenv("MAIL_LOG_ONLY") == "true",
 	}
 
 	if cfg.Storage.Driver != "gcs" && cfg.Storage.Driver != "s3" {
@@ -298,6 +400,53 @@ func (c *Config) RequireAuth() error {
 	if a := c.Auth; a.JWTAccessTTL <= 0 {
 		missing = append(missing, "JWT_ACCESS_TTL (positive duration)")
 	}
+	if a := c.Auth; a.EmailCodePerEmailHour < 1 || a.EmailCodePerEmailDay < 1 || a.EmailCodePerRequesterHour < 1 ||
+		a.EmailCodePerSourceHour < 1 || a.EmailCodeGlobalHour < 1 || a.EmailCodeResendGap < 0 || a.EmailCodeTTL <= 0 ||
+		a.EmailCodeMaxAttempts < 1 || a.EmailCodeDailyFailures < 1 || a.EmailCodePerRequesterDay < 1 {
+		missing = append(missing, "EMAIL_CODE_* limits (positive)")
+	}
+	if a := c.Auth; a.EmailCodePerEmailDay < a.EmailCodePerEmailHour {
+		missing = append(missing, "EMAIL_CODE_EMAIL_DAILY_LIMIT (at least EMAIL_CODE_EMAIL_HOURLY_LIMIT)")
+	}
+	if a := c.Auth; a.EmailCodePerRequesterDay < a.EmailCodePerRequesterHour || a.EmailCodePerRequesterDay > a.EmailCodePerEmailDay {
+		missing = append(missing, "EMAIL_CODE_REQUESTER_DAILY_LIMIT (from EMAIL_CODE_REQUESTER_HOURLY_LIMIT up to EMAIL_CODE_EMAIL_DAILY_LIMIT)")
+	}
+	if a := c.Auth; a.EmailVerifySourceHour < 1 || a.EmailVerifyGlobalHour < a.EmailVerifySourceHour {
+		missing = append(missing, "EMAIL_VERIFY_* limits (positive, source at most global)")
+	}
+	if a := c.Auth; a.EmailCodePerRequesterHour >= a.EmailCodePerEmailHour {
+		missing = append(missing, "EMAIL_CODE_REQUESTER_HOURLY_LIMIT (below EMAIL_CODE_EMAIL_HOURLY_LIMIT, so one requester cannot use up an address)")
+	}
+	if c.OnCloudRun && c.Auth.TrustedProxyHops < 1 {
+		missing = append(missing, "TRUSTED_PROXY_HOPS (at least 1 on Cloud Run: without it every caller shares one source and the per-source sign-in limits cannot tell callers apart)")
+	}
+	if c.OnCloudRun {
+		for _, s := range []struct{ name, value string }{{"JWT_SECRET", c.Auth.JWTSecret}, {"SESSION_SECRET", c.Auth.SessionSecret}} {
+			if s.value != "" && len(s.value) < MinSessionSecret {
+				missing = append(missing, fmt.Sprintf("%s (at least %d characters on Cloud Run: it signs or seals every session)", s.name, MinSessionSecret))
+			}
+		}
+		if c.Auth.JWTSecret != "" && c.Auth.JWTSecret == c.Auth.SessionSecret {
+			missing = append(missing, "JWT_SECRET and SESSION_SECRET (must differ on Cloud Run: one leaked key would then open both the session token and the sealed cookie)")
+		}
+	}
+	if c.OnCloudRun && len(c.Auth.ClientAddressSecret) < MinClientAddressSecret {
+		missing = append(missing, fmt.Sprintf("CLIENT_ADDRESS_SECRET (at least %d characters on Cloud Run: the web app signs the client address it forwards with it, and without it every web caller would share the web app's own source)", MinClientAddressSecret))
+	}
+	if a := c.Auth; a.AppleClientID != "" || a.AppleTeamID != "" || a.AppleKeyID != "" || a.ApplePrivateKey != "" || a.AppleRedirectURI != "" {
+		for name, v := range map[string]string{
+			"APPLE_CLIENT_ID": a.AppleClientID, "APPLE_TEAM_ID": a.AppleTeamID, "APPLE_KEY_ID": a.AppleKeyID,
+			"APPLE_PRIVATE_KEY": a.ApplePrivateKey, "APPLE_REDIRECT_URI": a.AppleRedirectURI,
+		} {
+			if v == "" {
+				missing = append(missing, name+" (Apple sign-in needs all five Apple settings)")
+			}
+		}
+	}
+	if c.Mail.BrevoAPIKey != "" && c.Mail.BrevoFromEmail == "" {
+		missing = append(missing, "BREVO_FROM_EMAIL (needed with BREVO_API_KEY)")
+	}
+	missing = append(missing, c.HumanProof.validate(c.OnCloudRun, c.Redis.Host != "")...)
 	if len(missing) > 0 {
 		return fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))
 	}
@@ -377,6 +526,23 @@ func split(v string) []string {
 		}
 	}
 	return out
+}
+
+// AuthWarnings are sign-in settings that start but are probably not what the
+// deployment meant. Off Cloud Run, where an unset TRUSTED_PROXY_HOPS is 0, a
+// deployment behind a proxy or ingress would see every caller as the proxy.
+func (c *Config) AuthWarnings() []string {
+	var out []string
+	if !c.OnCloudRun && !c.Auth.TrustedProxyHopsSet {
+		out = append(out, "TRUSTED_PROXY_HOPS is not set, so it is 0 and the peer address is the caller: behind a proxy or ingress "+
+			"every caller shares one source (one limit for all of them); set it to the number of proxies in front, or to 0 to say there are none")
+	}
+	return append(out, c.HumanProof.warnings()...)
+}
+
+func trustedProxyHopsSet() bool {
+	v, ok := os.LookupEnv("TRUSTED_PROXY_HOPS")
+	return ok && strings.TrimSpace(v) != ""
 }
 
 func atoi(v string, fallback int) int {

@@ -305,6 +305,13 @@ is the source of truth).
 
 ### 6.6 Operational notes
 
+- Image rollback is one-way once an account with no Google subject or no email
+  exists (an Apple-only or email-code sign-up). Migrations 0008 and 0009 drop
+  `NOT NULL` on `account.google_sub` and `account.email`, and an image from
+  before them scans those columns into plain strings, so `/me` answers `500`
+  for such a row. Migrations are forward-only and never undone: restore a
+  database backup or ship a forward fix instead of redeploying an older image.
+
 - Postgres reliability: the provider's point-in-time recovery and daily backups.
   Social counters update in the same transaction as their row (S-10), so
   there is no reconciliation job.

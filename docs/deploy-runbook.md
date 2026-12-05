@@ -138,6 +138,40 @@ the keys `apparule:*` only: `REDIS_HOST`, `REDIS_PORT`, `REDIS_USERNAME`,
 default). Only `common` uses it, for rate
 limits and the upload quota; if it is unreachable the limits fail open.
 
+Without `REDIS_HOST` (compose, a local run) the per-source emailed-code verify
+limit (`EMAIL_VERIFY_SOURCE_HOURLY_LIMIT`, 60 an hour) is counted in each
+instance's own memory, so it is per instance: N instances admit up to N times
+the limit from one source. Cloud Run needs Redis for it to be one limit.
+
+### 3.4 Human proof for the emailed code
+
+The code request carries a proof that the caller is a person or our own app
+([flows/auth.md](flows/auth.md#proof-of-a-person-emailed-code-request)). Each
+platform has a mode and its own release gate; the stack sets all three modes
+(an unset mode stops common from starting on Cloud Run).
+
+| Platform | Account side | Where it lives | Mode set in the stack |
+| --- | --- | --- | --- |
+| Web | a Cloudflare Turnstile widget for `apparule.cuesoft.io` | created by the cloudflare stack; its secret key and site key are written to the Doppler `apparule` stg config by the doppler stack as `TURNSTILE_SECRET_KEY` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`; the web build inlines the site key at build time (a Docker build argument, or the App Hosting build environment) | `TURNSTILE_MODE` |
+| Android | the app `io.cuesoft.apparule` linked to the Google Cloud project `cuesoft-website` (the Play-linked project Cueprise already uses) in the Play Console | common impersonates `play-integrity-verifier@cuesoft-website.iam.gserviceaccount.com` as `apparule-common@sandbox-e306a.iam.gserviceaccount.com`; the app is built with `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER=761227574628` in `env/prod.json` | `PLAY_INTEGRITY_MODE` |
+| iPhone | the App Attest capability on the App ID `io.cuesoft.apparule` | `APP_ATTEST_APP_ID` (`<team id>.io.cuesoft.apparule`) declared in the doppler stack's `apparule` stg config; the prod target signs with `ios/Runner/Runner.entitlements` | `APP_ATTEST_MODE` |
+
+Release order (each step is a deploy of the stack or a client release; none needs a code change to roll back, set the mode to `monitor` or `off` in the stack):
+
+1. Apply the cloudflare stack, then the doppler stack, then deploy common with all three modes at `monitor`. The doppler stack writes `APP_ATTEST_APP_ID` (`<team id>.io.cuesoft.apparule`, declared in the doppler stack's apparule stg config) and the Turnstile keys. Monitor checks and logs and refuses nothing, so clients that send no proof still sign in.
+2. Ship the clients, only once the API from step 1 is live: the web build with the site key (the Turnstile site key reaches web only after this API rollout; start no web build or release between the doppler apply and the API going live), the Android build with `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER` in `env/prod.json`, and the iOS build with App Attest.
+3. Read `event:human_proof.checked` in Datadog by `platform`, `outcome` and `reason`: a platform's real traffic should be passing before it enforces; every `failed` and `unverified` has a reason (`token_missing` is a client that sends no proof, an old build).
+4. Move all three platforms to `enforce` together, only after the client version that sends each proof is the one in users' hands (the email code flow has never shipped, so there is no older client; a build that sends no proof is refused `403 human_proof_required`, with Google and Apple sign-in still available to it). The platform is the caller's own claim, so enforcing one platform alone protects nothing; common warns at start while the modes differ. Until launch every mode stays at `monitor`. A platform in `enforce` on Cloud Run needs `REDIS_HOST`; common refuses to start without it.
+
+Facts to know before enforcing:
+
+- Google's Play Integrity decode quota belongs to the project, which is `cuesoft-website`, shared with Cueprise's apps; `HUMAN_PROOF_SOURCE_HOURLY_LIMIT` caps what one source can spend of it.
+- Turnstile tokens, Play tokens and App Attest challenges are single use and remembered in Redis (in process without it, capped at 10,000 entries, and common refuses to start on Cloud Run with any platform in `enforce` and no `REDIS_HOST`); if Redis is configured but unreachable, a check cannot be recorded and answers `503 human_proof_unavailable` instead of passing (this guard fails closed, unlike the rate limits above).
+- Google or Cloudflare being unreachable is `503 human_proof_unavailable` under `enforce` and a logged pass under `monitor`.
+- Apple's attestation root is embedded in the image (valid until 15 Mar 2045).
+- A person on a rooted phone, or with no Play services, is refused under `enforce` on Android and can use Google or Apple sign-in instead.
+- Steps no API can do (a person must do them in the account): linking the app to the Cloud project in the Play Console, enabling App Attest on the App ID in the Apple Developer account, and giving the Cloudflare deploy token the Account Turnstile Edit permission.
+
 ## 4. Cloud Storage
 
 1. Use the shared bucket your storage bucket with
@@ -188,7 +222,7 @@ make ticketkey KEY_ID=2026-10
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` 🔒                                                     | ✓                      |         |              |               |
 | `GOOGLE_REDIRECT_URI` (the web origin plus `/api/v1/auth/sso/google/callback`)                    | ✓                      |         |              |               |
 | `WEB_URL` (the website origin)                                                                    | ✓                      |         |              |               |
-| `JWT_SECRET` 🔒, `SESSION_SECRET` 🔒                                                              | ✓                      |         |              |               |
+| `JWT_SECRET` 🔒, `SESSION_SECRET` 🔒 (each 32+ characters and different from each other; common refuses to start on Cloud Run otherwise) | ✓                      |         |              |               |
 | `JWT_ACCESS_TTL`, `SESSION_COOKIE_NAME`, `OAUTH_STATE_COOKIE` (optional)                          | ✓                      |         |              |               |
 | `UPLOAD_TICKET_PRIVATE_KEY` 🔒                                                                    | ✓                      |         |              |               |
 | `UPLOAD_TICKET_PUBLIC_KEYS`                                                                       |                        | ✓       |              |               |
@@ -204,10 +238,87 @@ make ticketkey KEY_ID=2026-10
 | `STORAGE_DRIVER=gcs`, `STORAGE_BUCKET`, `STORAGE_PREFIX=apparule/stg`                             | ✓                      | ✓       | ✓            | ✓             |
 | `PAYSTACK_SECRET_KEY` 🔒                                                                          | ✓ (webhook signatures) |         |              | ✓ (API calls) |
 | `PAYSTACK_PUBLIC_KEY`                                                                             | ✓ (checkout)           |         |              |               |
-| `BREVO_API_KEY` 🔒, `BREVO_FROM_EMAIL`, `BREVO_FROM_NAME`                                         |                        |         |              | ✓             |
+| `BREVO_API_KEY` 🔒, `BREVO_FROM_EMAIL`, `BREVO_FROM_NAME`                                         | ✓ (sign-in codes)      |         |              | ✓             |
+| `TRUSTED_PROXY_HOPS` (common: `1`, Cloud Run's own front end; web app: read first, below), `CLIENT_ADDRESS_SECRET` 🔒 (32+ characters)  | ✓                      |         |              |               |
+| `TURNSTILE_MODE`, `PLAY_INTEGRITY_MODE`, `APP_ATTEST_MODE` (`off`, `monitor` or `enforce`; none may be unset on Cloud Run; all three `monitor` until launch, then `enforce` together, which needs `REDIS_HOST`; §3.4) | ✓ | | | |
+| `TURNSTILE_SECRET_KEY` 🔒, `TURNSTILE_HOSTNAMES` | ✓ | | | |
+| `PLAY_INTEGRITY_SERVICE_ACCOUNT`, `PLAY_INTEGRITY_PACKAGE_NAME` | ✓ | | | |
+| `APP_ATTEST_APP_ID` (`<team id>.<bundle id>`), `APP_ATTEST_ENVIRONMENT` (`production`) | ✓ | | | |
+| `HUMAN_PROOF_SOURCE_HOURLY_LIMIT` (optional, 120) | ✓ | | | |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (a web build setting, public, inlined at build time) | web app | | | |
 | `CORS_ORIGINS` (the website origin)                                                               | ✓                      | ✓       |              |               |
 | `WAKE_COMMON_URL` (the common URL)                                                                |                        | ✓       |              |               |
 | `WAKE_SEGMENTATION_URL`, `WAKE_COMMERCE_URL`                                                      | ✓                      |         |              |               |
+
+`TRUSTED_PROXY_HOPS` and `CLIENT_ADDRESS_SECRET` are release gates for common
+and for the web app, and their IaC change must land before either release. On
+Cloud Run each service refuses to start without them (the web app also refuses
+when common does not accept its secret), and nothing in this repo sets them. The
+cuesoft-iac stack that deploys `apparule-api-common` must carry, in every
+environment, `TRUSTED_PROXY_HOPS: "1"` (Cloud Run's front end is the one proxy;
+there is no load balancer, §1) and `CLIENT_ADDRESS_SECRET` (a Secret Manager
+secret of 32 or more random characters, `openssl rand -base64 48`). The same
+secret goes to the web app's App Hosting backend, next to its own
+`TRUSTED_PROXY_HOPS`, whose value is not known yet (see "Reading the web app's
+hop count" below: `1` is not supported by any document). Both land before the
+releases merge. If a release rolls first, the new revision fails to
+start and the deploy fails (the running revision keeps serving), so the release
+cannot ship email sign-in until the apply lands. The web app asks common at
+start (`GET /api/v1/auth/client-address`) whether it accepts the signature, so a
+secret that differs between the two stops the web rollout; a common that does not
+answer (an older release) only draws a warning.
+
+A wrong `TRUSTED_PROXY_HOPS` on the web app turns every web caller into one
+source (too low), so one flood of wrong codes, 60 an hour, answers every web
+person's email verify `429` until the hour ends (a lockout, not a bypass). Read
+the value as described below before setting it, and check it after each change.
+
+The two services read a caller differently. A direct caller (an app) is read
+from `X-Forwarded-For`: too low a hop count makes every caller share one limit,
+too high lets a caller write the address it is counted under. The web app
+reaches common through its own egress, so common alone would see every web
+person as the web server; the web proxy sends the person's address in a header
+signed with `CLIENT_ADDRESS_SECRET`, and common believes it only when the
+signature is valid, so a direct caller cannot spoof it (flows/auth.md). A
+secret or hop count missing from the web app stops its start; a hop count that
+is wrong but at least 1 is not detected at start. Too low (it reads one of
+Google's own addresses) and every web caller is one source: that source gets 20
+code requests an hour and 4 per address a day for the whole web audience, so one
+attacker's 4 requests shut an address to every web user for the day, and 60
+wrong codes an hour from anyone answer email verify `429` for every web user
+until the hour ends. Too high and a web caller picks its own source, which
+removes the per-source limits for the web path. The guess caps (5 a code, 20 a
+day a binding) are in the database and do not depend on the source either way.
+The web proxy logs an error (at most one a minute, "TRUSTED_PROXY_HOPS=N looks
+wrong") when the address it read is internal, is in Google's 130.211.0.0/22 or
+35.191.0.0/16, or differs from `x-fah-client-ip`; search the web app's logs for
+it after every deploy. It cannot see a hop count that is too high.
+
+Reading the web app's hop count (a release gate for the web app, owner question
+R11). The documents do not give it: App Hosting serves through Google's load
+balancer with Cloud CDN, and the external Application Load Balancer appends the
+client's address and then its own forwarding rule's address, which would make
+the client second from the right (value `2`), but nothing says what App Hosting
+adds or removes. Steps, on a deployed backend that is not yet the live site's
+traffic (a preview or the staging backend): (1) deploy the web app with
+`TRUSTED_PROXY_HOPS` set to `2` and a temporary diagnostic that logs the
+request's `X-Forwarded-For` and `x-fah-client-ip` (removed straight after);
+(2) request `/api/v1/health` from a network whose public address is known, and
+once more with a forged `X-Forwarded-For: 198.51.100.77` sent by the caller;
+(3) read both log lines: the entry counted from the right that equals the known
+address, in both requests, is the value, and the forged request must not change
+the entry read; (4) if the web app's run.app URL answers a call that skips the
+load balancer, repeat (2) against it, and if the forged value is then read, say
+so to the owner, since the count is then spoofable on that path. After the apply
+with the read value, request a code for one address three times from one network,
+then once from a second network (mobile data): the fourth must be accepted, not
+`429`; and there must be no "looks wrong" line in the web app's logs. If it is
+refused, the web shares one source: check `CLIENT_ADDRESS_SECRET` on both
+services and the web's `TRUSTED_PROXY_HOPS`. The same read confirms common's
+`1` from its own `X-Forwarded-For`. Outside Cloud Run the server logs a warning when `TRUSTED_PROXY_HOPS` is
+unset, compose sets it to 0, and the Helm chart
+(`services.common.env.TRUSTED_PROXY_HOPS`, default 1) refuses to render without
+it; the chart and compose need no secret.
 
 The `WAKE_*` values are the services' own `https://…run.app` URLs, without a
 path: common settles segmentation and commerce, uploads settles common.
@@ -317,7 +428,7 @@ On `cuesoftinc/apparule`:
 
 | Task                            | How                                                                                                                                                                                                                                                       |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Roll back                       | Redeploy the previous image digest (it is in the earlier release run) with `gcloud run services update <name> --image docker.io/cuesoft/apparule-api-<svc>@sha256:…`                                                                                      |
+| Roll back                       | Redeploy the previous image digest (it is in the earlier release run) with `gcloud run services update <name> --image docker.io/cuesoft/apparule-api-<svc>@sha256:…`. **Not once an Apple-only or email-code account exists**: migrations 0008 and 0009 drop `NOT NULL` on `account.google_sub` and `account.email`, and a common image from before them fails to scan those rows (`500` on `/me`). From then on restore a database backup (losing every sign-up and write since it) or ship a forward fix |
 | Rotate the ticket key           | Generate a new pair with a new kid; **add** its public key to `UPLOAD_TICKET_PUBLIC_KEYS` (comma-separated) and deploy uploads; switch `UPLOAD_TICKET_PRIVATE_KEY` and deploy common; after 5 minutes, drop the old public key                            |
 | Run migrations alone            | `make jobs JOB=migrate` by hand (common also runs them on start); the HTTP sweeps exclude it                                                                                                                                                              |
 | A capture stuck in "processing" | The `captures` sweep re-sends it after 60 s and fails it with `pipeline_busy` after 180 s; check segmentation's logs and the `settle` lines for `settle failed`                                                                                               |

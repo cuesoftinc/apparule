@@ -13,10 +13,12 @@ the Python services send.
 cmd/server/            API + Kafka consumers + outbox publisher
 cmd/jobs/              one sweep by hand: captures | orders | payments | retention | reconcile | migrate
 cmd/ticketkey/         generates an upload-ticket key pair
+cmd/appleissuer/       test-only local Apple for sign-in (make apple-issuer); not in the image
 contract/              JSON Schemas for every Kafka message (all services validate against them)
 migrations/            forward-only SQL; Postgres with FORCE row-level security
 internal/config        typed env config (fails fast)
-internal/auth          Google OAuth code flow, session JWTs (X-1)
+internal/auth          Google and Apple OAuth flows, emailed codes, session JWTs (X-1)
+internal/mail          Brevo REST sender and a logging stub for the emailed code
 internal/middleware    request id, logs, CORS, auth → principal
 internal/router        the /api/v1 surface (the web mock's contract)
 internal/handler       thin HTTP handlers

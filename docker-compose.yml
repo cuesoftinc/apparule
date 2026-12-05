@@ -97,7 +97,34 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?set GOOGLE_CLIENT_ID in .env}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?set GOOGLE_CLIENT_SECRET in .env}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:3000/api/v1/auth/sso/google/callback}
+      APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      APPLE_KEY_ID: ${APPLE_KEY_ID:-}
+      APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY:-}
+      APPLE_REDIRECT_URI: ${APPLE_REDIRECT_URI:-http://localhost:3000/api/v1/auth/sso/apple/callback}
+      APPLE_BUNDLE_IDS: ${APPLE_BUNDLE_IDS:-}
+      APPLE_AUTH_BASE_URL: ${APPLE_AUTH_BASE_URL:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL:-}
+      BREVO_FROM_NAME: ${BREVO_FROM_NAME:-Apparule}
+      # Off unless .env sets it: a stack that logs sign-in codes is local only.
+      MAIL_LOG_ONLY: ${MAIL_LOG_ONLY:-}
       WEB_URL: ${WEB_URL:-http://localhost:3000}
+      # Proxies in front of common, so the sign-in limits read the real caller.
+      # 0 here: this stack has no proxy and its callers are one machine (every
+      # web caller reaches common as the web container; an app on the API port
+      # is read by its own address). Behind a proxy or ingress set the real count
+      # in .env, or every caller shares one limit (the server warns at start when
+      # it is unset). CLIENT_ADDRESS_SECRET is for Cloud Run and not set here.
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-0}
+      # Proof that a sign-in code request is from a person or the genuine app, off
+      # for this local stack (docs/setup.md has the modes).
+      TURNSTILE_MODE: ${TURNSTILE_MODE:-off}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      PLAY_INTEGRITY_MODE: ${PLAY_INTEGRITY_MODE:-off}
+      PLAY_INTEGRITY_SERVICE_ACCOUNT: ${PLAY_INTEGRITY_SERVICE_ACCOUNT:-}
+      APP_ATTEST_MODE: ${APP_ATTEST_MODE:-off}
+      APP_ATTEST_APP_ID: ${APP_ATTEST_APP_ID:-}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-24h}
@@ -249,6 +276,8 @@ services:
       # /docs/api); pruned by web/Dockerfile.dockerignore.
       context: .
       dockerfile: web/Dockerfile
+      args:
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
     ports:
       - "3000:3000"
     environment:

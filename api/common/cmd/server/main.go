@@ -54,6 +54,9 @@ func run() error {
 	if err := cfg.RequireAuth(); err != nil {
 		return err
 	}
+	for _, w := range cfg.AuthWarnings() {
+		slog.Warn(w)
+	}
 	a, err := app.New(ctx, cfg)
 	if err != nil {
 		return err
@@ -116,7 +119,14 @@ func run() error {
 		running = append(running, c)
 	}
 
-	sso := handler.NewAuthHandler(cfg, s, ratelimit.NewSSOStore(a.Limiter), auth.NewGoogleSSO(cfg.Auth.GoogleClientID, cfg.Auth.GoogleClientSecret))
+	ssoStore := ratelimit.NewSSOStore(a.Limiter)
+	sso, err := newAuthHandler(cfg, s, ssoStore, auth.NewGoogleSSO(cfg.Auth.GoogleClientID, cfg.Auth.GoogleClientSecret), a.DB, a.Limiter)
+	if err != nil {
+		return err
+	}
+	if a.Apple != nil {
+		sso.WithApple(a.Apple)
+	}
 	ready := func(ctx context.Context) error {
 		if err := a.DB.Ping(ctx); err != nil {
 			return err

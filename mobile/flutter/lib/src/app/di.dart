@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
+import 'package:apparule/src/features/auth/data/app_integrity_platform.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -63,7 +64,8 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 /// processing delay);
 /// [postRepository]/[orderRepository]/[notificationRepository] let tests
 /// pin the fake's clock, empty its bundle, or switch the seeded viewer
-/// role (the feed/orders wave's seams).
+/// role (the feed/orders wave's seams). [fakeAuth] false leaves
+/// [authRepositoryProvider] to the caller (prod's real auth override).
 List<Override> fakeRepositoryOverrides({
   AuthRepository? authRepository,
   PersistenceService? persistenceService,
@@ -75,17 +77,19 @@ List<Override> fakeRepositoryOverrides({
   NotificationRepository? notificationRepository,
   ProfileRepository? profileRepository,
   EarningsRepository? earningsRepository,
+  bool fakeAuth = true,
 }) => <Override>[
   persistenceServiceProvider.overrideWith(
     (ref) => persistenceService ?? PersistenceService(),
   ),
-  authRepositoryProvider.overrideWith(
-    (ref) =>
-        authRepository ??
-        AuthRepositoryFake(
-          persistenceService: ref.watch(persistenceServiceProvider),
-        ),
-  ),
+  if (fakeAuth)
+    authRepositoryProvider.overrideWith(
+      (ref) =>
+          authRepository ??
+          AuthRepositoryFake(
+            persistenceService: ref.watch(persistenceServiceProvider),
+          ),
+    ),
   cameraServiceProvider.overrideWith(
     (ref) => cameraService ?? CameraServiceFake(),
   ),
@@ -124,12 +128,34 @@ List<Override> fakeRepositoryOverrides({
 
 /// The real auth override (§9): the API's Google SSO handoff in a
 /// browser tab, the session token at rest via the persistence seam and
-/// sent as a Bearer by the shared [apiClientProvider]. No entrypoint
-/// wires it until the flavors' `API_URL` and the API wave land; both
-/// flavors stay on the fake set.
+/// sent as a Bearer by the shared [apiClientProvider]. The emailed-code
+/// request carries the device check ([platformAppIntegrity]: Play
+/// Integrity on Android, App Attest on iPhone); the fake set sends none,
+/// like web's TEST_MODE. The prod entrypoint wires it through
+/// [prodOverrides]; dev stays on the fake set.
 Override apiAuthRepositoryOverride() => authRepositoryProvider.overrideWith(
-  (ref) => AuthRepositoryApi(
-    dio: ref.watch(apiClientProvider),
-    persistenceService: ref.watch(persistenceServiceProvider),
-  ),
+  (ref) {
+    final dio = ref.watch(apiClientProvider);
+    return AuthRepositoryApi(
+      dio: dio,
+      persistenceService: ref.watch(persistenceServiceProvider),
+      integrity: platformAppIntegrity(dio),
+    );
+  },
 );
+
+/// What the prod entrypoint runs on: the fake set with the real camera
+/// and photo picker passed in, and the real auth repository in place of
+/// the fake one (a provider is overridden once per container).
+/// `*Remote` repositories follow with the API wave the same way.
+List<Override> prodOverrides({
+  CameraService? cameraService,
+  MediaPickerService? mediaPickerService,
+}) => <Override>[
+  ...fakeRepositoryOverrides(
+    cameraService: cameraService,
+    mediaPickerService: mediaPickerService,
+    fakeAuth: false,
+  ),
+  apiAuthRepositoryOverride(),
+];

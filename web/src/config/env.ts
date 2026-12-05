@@ -14,6 +14,14 @@ const testMode = process.env.NEXT_PUBLIC_TEST_MODE === "true";
 
 export const env = {
   /**
+   * Cloudflare Turnstile site key (public). Set, the email code form runs the
+   * human check and sends its token; unset, it shows none and the API decides
+   * (TURNSTILE_MODE). Never set in TEST_MODE.
+   */
+  turnstileSiteKey: testMode
+    ? ""
+    : (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "").trim(),
+  /**
    * TEST_MODE (web-standard): NEXT_PUBLIC_TEST_MODE=true →
    * - GoogleAuthButton navigates straight to /dashboard (no Google redirect), and
    * - the API client targets the in-app mock server (/api/mock).
@@ -32,4 +40,37 @@ const localDefault = (url: string) =>
 export const serverEnv = () => ({
   apiUrl: process.env.API_URL ?? localDefault("http://localhost:8080"),
   uploadsUrl: process.env.UPLOADS_URL ?? localDefault("http://localhost:8082"),
+  /**
+   * How many proxies sit in front of this server, so the caller's address is
+   * read that many entries from the right of X-Forwarded-For. 0 (unset) reads
+   * none and the proxy forwards no address.
+   */
+  trustedProxyHops:
+    Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "", 10) || 0,
+  /** Shared with api/common (CLIENT_ADDRESS_SECRET): signs the address forwarded. */
+  clientAddressSecret: process.env.CLIENT_ADDRESS_SECRET?.trim() ?? "",
 });
+
+/** Shortest CLIENT_ADDRESS_SECRET common accepts on Cloud Run. */
+const MIN_CLIENT_ADDRESS_SECRET = 32;
+
+/**
+ * What is wrong with the settings that let common tell web callers apart. With
+ * either wrong, every caller shares this server's own source and the
+ * per-source sign-in limits become one limit for the whole site. Common
+ * refuses to start on Cloud Run without its half of these; this is the web half.
+ */
+export const addressSigningProblems = (
+  settings: ReturnType<typeof serverEnv> = serverEnv(),
+): string[] => {
+  const problems: string[] = [];
+  if (settings.trustedProxyHops < 1)
+    problems.push(
+      "TRUSTED_PROXY_HOPS is unset or 0: the caller's address cannot be read, so every web caller shares one sign-in source",
+    );
+  if (settings.clientAddressSecret.length < MIN_CLIENT_ADDRESS_SECRET)
+    problems.push(
+      `CLIENT_ADDRESS_SECRET is unset or shorter than ${MIN_CLIENT_ADDRESS_SECRET} characters: the address is not forwarded, so every web caller shares one sign-in source`,
+    );
+  return problems;
+};

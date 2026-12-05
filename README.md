@@ -26,7 +26,7 @@ flowchart LR
         WEB[web + dashboard<br/>Next.js, App Hosting]
         MOB[Flutter mobile]
     end
-    GS[Google sign-in<br/>OAuth, Google only]
+    GS[Google and Apple sign-in<br/>OAuth, plus emailed code]
     subgraph server["GCP Cloud Run (scale to zero)"]
         AC[api/common, Go<br/>CRUD]
         UP[api/uploads, Node<br/>upload gateway]
@@ -65,7 +65,7 @@ flowchart LR
 | Messaging      | Kafka (a shared managed Kafka service)            |
 | Web            | Next.js, React, TypeScript                          |
 | Mobile         | Flutter (primary), native Android/iOS               |
-| Auth & data    | Google-only sign-in (session JWTs from `common`); managed Postgres (system of record) & Cloud Storage; shared managed Redis |
+| Auth & data    | Google, Apple and emailed-code sign-in (session JWTs from `common`); managed Postgres (system of record) & Cloud Storage; shared managed Redis |
 | Infrastructure | Docker, Helm, Terraform, GCP Cloud Run              |
 
 ## Repository structure
