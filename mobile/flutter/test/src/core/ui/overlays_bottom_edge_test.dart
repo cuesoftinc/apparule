@@ -43,55 +43,44 @@ Future<void> _expectToBottom(
 }
 
 void main() {
-  for (final platform in <TargetPlatform>[
-    TargetPlatform.iOS,
-    TargetPlatform.android,
-  ]) {
-    testWidgets('share sheet reaches the bottom edge on $platform', (
+  testWidgets(
+    'share sheet reaches the bottom edge',
+    (tester) => _expectToBottom(
       tester,
-    ) async {
-      debugDefaultTargetPlatformOverride = platform;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      await _expectToBottom(
-        tester,
-        (context, ref) => sharePostLink(context, ref, 'p1'),
-        find.byType(BottomSheet),
-      );
-    });
+      (context, ref) => sharePostLink(context, ref, 'p1'),
+      find.byType(BottomSheet),
+    ),
+    variant: TargetPlatformVariant.all(),
+  );
 
-    testWidgets('reel comments sheet reaches the bottom edge on $platform', (
+  testWidgets(
+    'reel comments sheet reaches the bottom edge',
+    (tester) => _expectToBottom(
       tester,
-    ) async {
-      debugDefaultTargetPlatformOverride = platform;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      await _expectToBottom(
-        tester,
-        (context, ref) => showReelCommentsSheet(
-          context,
-          reelId: 'r1',
-          now: DateTime(2026, 12, 5),
-        ),
-        find.descendant(
-          of: find.byType(ReelCommentsSheet),
-          matching: find.byType(ClipRRect),
-        ),
-      );
-    });
+      (context, ref) => showReelCommentsSheet(
+        context,
+        reelId: 'r1',
+        now: DateTime(2026, 12, 5),
+      ),
+      find.descendant(
+        of: find.byType(ReelCommentsSheet),
+        matching: find.byType(ClipRRect),
+      ),
+    ),
+    variant: TargetPlatformVariant.all(),
+  );
 
-    testWidgets('actions sheet reaches the bottom edge on $platform', (
+  testWidgets(
+    'actions sheet reaches the bottom edge',
+    (tester) => _expectToBottom(
       tester,
-    ) async {
-      debugDefaultTargetPlatformOverride = platform;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      await _expectToBottom(
-        tester,
-        (context, ref) => showMessageActions<int>(
-          context,
-          title: 'More',
-          actions: const <MessageActionItem<int>>[],
-        ),
-        find.byType(BottomSheet),
-      );
-    });
-  }
+      (context, ref) => showMessageActions<int>(
+        context,
+        title: 'More',
+        actions: const <MessageActionItem<int>>[],
+      ),
+      find.byType(BottomSheet),
+    ),
+    variant: TargetPlatformVariant.all(),
+  );
 }

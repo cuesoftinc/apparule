@@ -701,14 +701,10 @@ Future<void> sharePostLink(
   final colors = theme.extension<AppColors>()!;
   final radii = theme.extension<AppRadii>()!;
   final typography = theme.extension<AppTypography>()!;
+  final ios = AppPlatform.resolve(context).isIos;
   await showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
-    showDragHandle: true,
-    dragHandleSize: AppPlatform.resolve(context).isIos
-        ? const Size(36, 5)
-        : const Size(32, 4),
-    dragHandleColor: colors.border,
     barrierColor: kModalDim,
     backgroundColor: colors.bgSurface,
     shape: RoundedRectangleBorder(
@@ -726,6 +722,21 @@ Future<void> sharePostLink(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            // Figma Sheet handle row: iOS 28 high with a 36 x 5 grabber,
+            // Android 48 high with a 32 x 4 drag handle.
+            SizedBox(
+              height: ios ? 28 : 48,
+              child: Center(
+                child: Container(
+                  width: ios ? 36 : 32,
+                  height: ios ? 5 : 4,
+                  decoration: BoxDecoration(
+                    color: colors.border,
+                    borderRadius: BorderRadius.circular(radii.full),
+                  ),
+                ),
+              ),
+            ),
             Button(
               label: l10n.shareLinkOnly,
               kind: ButtonKind.secondary,
