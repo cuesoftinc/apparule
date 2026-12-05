@@ -879,6 +879,14 @@ func TestRunWritesEveryProfile(t *testing.T) {
 		if bio != a.Bio || bio == "" || avatar == nil || city == nil || *city != a.Location.City {
 			t.Fatalf("%s: bio %q avatar %v city %v, want bio %q, an avatar and %s", a.Username, bio, avatar, city, a.Bio, a.Location.City)
 		}
+		if a.Kind == "designer" {
+			var dbio string
+			if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+				return tx.QueryRow(ctx, `SELECT d.bio FROM designer_profile d JOIN account a ON a.id = d.account_id WHERE a.username = $1`, a.Username).Scan(&dbio)
+			}); err != nil || dbio != a.Bio {
+				t.Fatalf("%s: designer bio %q (%v), want the account bio %q", a.Username, dbio, err, a.Bio)
+			}
+		}
 	}
 	face := ""
 	for _, a := range spec.Accounts {

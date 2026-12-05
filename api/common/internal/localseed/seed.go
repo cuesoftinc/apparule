@@ -423,7 +423,7 @@ func (r *run) designer(tx pgx.Tx, a SpecAccount) error {
 	if err := tx.QueryRow(r.ctx, `SELECT EXISTS (SELECT 1 FROM designer_profile WHERE account_id = $1)`, acc).Scan(&had); err != nil {
 		return err
 	}
-	id, err := repository.EnableDesigner(r.ctx, tx, acc, a.DisplayName, a.Bio+" "+SyntheticLabel)
+	id, err := repository.EnableDesigner(r.ctx, tx, acc, a.DisplayName, a.Bio)
 	if err != nil {
 		return err
 	}

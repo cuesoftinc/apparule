@@ -4,9 +4,6 @@ package localseed
 // are in spec.json (see spec.go). Everything here is synthetic test data for
 // the local stack; the names are fictional.
 
-// SyntheticLabel ends every seeded designer bio.
-const SyntheticLabel = "Synthetic test data."
-
 // EmailDomain marks every seeded account; the seed never touches an account
 // outside it except to follow designers and add orders for the accounts a phone
 // is signed in as.
