@@ -240,6 +240,7 @@ class _PageBody extends StatelessWidget {
                       Image(
                         image: AssetImage(page.imageAsset),
                         fit: BoxFit.cover,
+                        alignment: page.imageAlignment,
                         excludeFromSemantics: true,
                       ),
                       if (pill != null)
