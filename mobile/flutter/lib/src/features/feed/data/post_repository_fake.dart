@@ -662,6 +662,18 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }
 
   @override
+  Future<List<Post>> repostsOf(String username) async {
+    await _ensureLoaded();
+    return const <Post>[];
+  }
+
+  @override
+  Future<List<Post>> taggedIn(String username) async {
+    await _ensureLoaded();
+    return const <Post>[];
+  }
+
+  @override
   Future<List<UserSummary>> followersOf(String username) async {
     await _ensureLoaded();
     return <UserSummary>[
