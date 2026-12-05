@@ -145,7 +145,8 @@ class AppFlatRow extends StatelessWidget {
               ),
             ),
             if (value != null)
-              Flexible(
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 140),
                 child: Text(
                   value!,
                   maxLines: 1,

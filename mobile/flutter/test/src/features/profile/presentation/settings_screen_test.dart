@@ -258,15 +258,13 @@ class _PendingProfile extends ProfileRepositoryFake {
   Future<Profile?> me() => Completer<Profile?>().future;
 }
 
-/// The seeded profile with its template and sign-in method replaced.
+/// The seeded profile with its measurement template replaced.
 class _TemplateProfile extends ProfileRepositoryFake {
   _TemplateProfile(this.template);
 
   final MeasurementTemplate? template;
 
   @override
-  Future<Profile?> me() async => (await super.me())?.copyWith(
-    measurementTemplate: template,
-    signInMethod: SignInMethod.google,
-  );
+  Future<Profile?> me() async =>
+      (await super.me())?.copyWith(measurementTemplate: template);
 }

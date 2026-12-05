@@ -79,13 +79,13 @@ class _PrefsList extends ConsumerWidget {
 
     Widget row(
       IconData icon,
-      String label,
-      NotificationPrefs flipped, {
-      required bool value,
+      String label, {
+      required bool on,
+      required NotificationPrefs flipped,
     }) => AppFlatRow.toggle(
       icon: icon,
       title: label,
-      value: value,
+      value: on,
       onChanged: (_) => set(flipped),
     );
 
@@ -96,46 +96,48 @@ class _PrefsList extends ConsumerWidget {
         row(
           AppIcons.heart,
           l10n.notifPrefLikesComments,
-          prefs.copyWith(likesComments: !prefs.likesComments),
-          value: prefs.likesComments,
+          on: prefs.likesComments,
+          flipped: prefs.copyWith(likesComments: !prefs.likesComments),
         ),
         row(
           AppIcons.users,
           l10n.notifPrefNewFollowers,
-          prefs.copyWith(newFollowers: !prefs.newFollowers),
-          value: prefs.newFollowers,
+          on: prefs.newFollowers,
+          flipped: prefs.copyWith(newFollowers: !prefs.newFollowers),
         ),
         row(
           AppIcons.bag,
           l10n.notifPrefQuotesOrderStatus,
-          prefs.copyWith(quotesOrderStatus: !prefs.quotesOrderStatus),
-          value: prefs.quotesOrderStatus,
+          on: prefs.quotesOrderStatus,
+          flipped: prefs.copyWith(quotesOrderStatus: !prefs.quotesOrderStatus),
         ),
         row(
           AppIcons.messages,
           l10n.notifPrefNewRequests,
-          prefs.copyWith(newRequests: !prefs.newRequests),
-          value: prefs.newRequests,
+          on: prefs.newRequests,
+          flipped: prefs.copyWith(newRequests: !prefs.newRequests),
         ),
         AppSectionHead(l10n.notifSectionUpdates),
         row(
           AppIcons.sparkles,
           l10n.notifPrefFreshOutfits,
-          prefs.copyWith(freshOutfits: !prefs.freshOutfits),
-          value: prefs.freshOutfits,
+          on: prefs.freshOutfits,
+          flipped: prefs.copyWith(freshOutfits: !prefs.freshOutfits),
         ),
         row(
           AppIcons.ruler,
           l10n.notifPrefFreshnessReminders,
-          prefs.copyWith(freshnessReminders: !prefs.freshnessReminders),
-          value: prefs.freshnessReminders,
+          on: prefs.freshnessReminders,
+          flipped: prefs.copyWith(
+            freshnessReminders: !prefs.freshnessReminders,
+          ),
         ),
         AppSectionHead(l10n.notifSectionEmail),
         row(
           AppIcons.mail,
           l10n.notifPrefEmailDigest,
-          prefs.copyWith(emailDigest: !prefs.emailDigest),
-          value: prefs.emailDigest,
+          on: prefs.emailDigest,
+          flipped: prefs.copyWith(emailDigest: !prefs.emailDigest),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(

@@ -99,7 +99,7 @@ class _AppearanceBody extends ConsumerWidget {
           selected: true,
           onSelect: () {},
         ),
-        AppSectionHead(l10n.settingsMeasurementSetSection),
+        AppSectionHead(l10n.settingsMeasurementSet),
         for (final (value, label) in <(MeasurementTemplate, String)>[
           (MeasurementTemplate.women, l10n.manualTemplateWomenShort),
           (MeasurementTemplate.men, l10n.manualTemplateMenShort),
