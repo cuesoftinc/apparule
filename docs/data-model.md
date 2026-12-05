@@ -313,10 +313,10 @@ is the source of truth).
 
 ---
 
-## 7. The social set: stories, Reels, messages, live, events, ads (2026-12-04) **[Specified, not built]**
+## 7. The social set: stories, Reels, messages, live, events, ads (2026-12-04) **[Contracted 2026-12-05, not built]**
 
 > Ruling C38; defaults D64 to D86 in the handoff rulings. The code has none of
-> these tables (migrations stop at `0009`). Every table is owned by `api/common`
+> these tables in the running code; the schema is contracted as migrations `0012` to `0052` in `api/common/migrations/` (docs/social-contract.md §2). Every table is owned by `api/common`
 > (D3); `api/media` and `api/realtime` own no store (system-design.md §4). Money
 > is an integer in minor units with an ISO 4217 `currency` on every amount
 > (ruling C37); today's commerce tables are NGN-only until L22 lands.
@@ -351,6 +351,8 @@ erDiagram
 | --- | --- |
 | `ACCOUNT.age_band` | `13_17` \| `18_plus`, set from the Age and Parent Consent screen; the date of birth itself is not stored. Null until answered, and a null account is held to the `13_17` rules (D72). No such column exists in the code yet |
 | `ACCOUNT.age_checked_at` | when the band was last set |
+| `ACCOUNT.messaging_restricted_until` | set by the staff action `restrict_messaging` (7 or 30 days): no new conversations, no sends to non-followers; every attempt answers `messaging_unavailable` |
+| `ACCOUNT.live_suspended_until` | set by a stream cut for 7 days (D85); with `ACCOUNT_STRIKE` `{account_id, kind live_cut, reason, subject_id, created_at}`, which a second cut within 90 days sends to staff review |
 
 ### 7.1 Stories
 
@@ -392,8 +394,9 @@ job older than 10 minutes. The source file is deleted 24 hours after `ready`.
 | Table | Columns |
 | --- | --- |
 | `CONVERSATION` | `id`, `kind` (`direct` \| `group`), `title` (groups, at most 60 characters), `created_by`, `direct_key` (the two account ids sorted and joined; unique, null for groups; makes a direct conversation idempotent by pair), `last_message_id`, `last_message_at`, `created_at` |
+| `MESSAGE_MUTE` | `account_id`, `muted_id`, `until`: a declined request mutes that sender for 30 days (D71) |
 | `CONVERSATION_MEMBER` | `conversation_id`, `account_id`, `role` (`owner` \| `member`), `state` (`active` \| `requested` \| `left` \| `removed`), `muted_until`, `last_read_message_id`, `joined_at`; composite primary key. `requested` is the recipient's Requests folder (D71) |
-| `MESSAGE` | `id`, `conversation_id`, `sender_id`, `kind` (`text` \| `image` \| `shared_post` \| `shared_story` \| `story_reply` \| `system`), `body` (at most 1000 characters), `media_id` (one image), `shared_ref` (`{type: post \| reel \| story, id}`), `reply_to_id`, `idempotency_key` (unique per sender), `created_at`, `deleted_at` (a tombstone: the body and media are erased, the row stays so replies and read markers keep their place) |
+| `MESSAGE` | `id`, `conversation_id`, `sender_id`, `kind` (`text` \| `image` \| `shared_post` \| `shared_reel` \| `shared_story` \| `story_reply` \| `system`; `sender_id` is null for `system`), `body` (at most 1000 characters), `media_id` (one image), `shared_ref` (`{type: post \| reel \| story, id}`), `reaction` (`love \| fire \| clap \| laugh \| wow \| sad`, a story_reply with no text; the six names are a dated default), `reply_to_id`, `client_key` (the client's `Idempotency-Key`, unique per sender), `created_at`, `deleted_at` (a tombstone: the body and media are erased, the row stays so replies and read markers keep their place) |
 
 Row-level security: a member reads a conversation and its messages (including
 `requested` and `left` members for what they saw before leaving); a non-member
@@ -409,7 +412,7 @@ groups; a direct conversation with no active member left is purged after 30 days
 
 | Table | Columns |
 | --- | --- |
-| `LIVE_STREAM` | `id`, `host_id`, `event_id` (nullable), `title` (at most 80 characters), `cover_media_id`, `status` (`scheduled` \| `preparing` \| `live` \| `ended` \| `cut`), `provider_channel` (the Live Stream API channel or the MediaMTX path), `stream_key_hash` (SHA-256; the key itself is shown once), `playback_manifest` (object or URL prefix, signed on read), `scheduled_at`, `started_at`, `ended_at`, `peak_viewers`, `unique_viewers` (flushed), `cut_reason` (nullable, internal), `recording_media_id` (nullable), `replay_post_id` (nullable) |
+| `LIVE_STREAM` | `id`, `host_id`, `event_id` (nullable), `title` (at most 80 characters), `cover_media_id`, `status` (`scheduled` \| `preparing` \| `live` \| `ended` \| `cut`), `provider_channel` (the Live Stream API channel or the MediaMTX path), `stream_key_hash` (SHA-256; the key itself is shown once), `playback_manifest` (object or URL prefix, signed on read), `ingest_url` and `ingest_sealed` (the encoder address and key from `live.state channel_ready`, sealed until the host reads them once, then cleared), `comments_slow_mode_s`, `ended_reason`, `comment_count`, `heart_count` (flushed at the end; the host's ended summary), `scheduled_at`, `started_at`, `ended_at`, `peak_viewers`, `unique_viewers` (flushed), `cut_reason` (nullable, internal), `recording_object_key` (nullable, under `live/<id>/`), `replay_post_id` (nullable) |
 | `LIVE_COMMENT` | `id`, `stream_id`, `author_id`, `body` (at most 200 characters), `pinned`, `hidden_by_moderation`, `created_at`; purged 7 days after `ended_at` unless on the evidence hold |
 
 One `live` or `preparing` stream per host (partial unique index). Current viewer
@@ -420,6 +423,7 @@ count lives in Redis only. Hearts are never stored.
 | Table | Columns |
 | --- | --- |
 | `EVENT` | `id`, `host_id` (a designer profile; null for staff events), `kind` (`runway_show` \| `fashion_week` \| `launch` \| `popup` \| `workshop`), `title`, `description`, `cover_media_id`, `starts_at`, `ends_at`, `timezone` (IANA), `venue` (`{name, city, country}` or `null`), `online` (bool), `fashion_week_id` (nullable), `live_stream_id` (nullable), `status` (`draft` \| `published` \| `cancelled`), `going_count`, `interested_count`, `created_at` |
+| `EVENT_REMINDER_SENT` | `event_id`, `account_id`, `moment` (`t_24h` \| `t_15m` \| `live`), `sent_at`; one reminder per person and moment |
 | `EVENT_RSVP` | `event_id`, `account_id`, `state` (`going` \| `interested`), `remind` (bool, default true), `created_at`; composite primary key |
 | `FASHION_WEEK` | `id`, `slug` (unique), `name`, `city`, `country`, `starts_on`, `ends_on`, `source_url`, `created_by` (staff) |
 
@@ -431,9 +435,11 @@ exists (D74).
 
 | Table | Columns |
 | --- | --- |
-| `AD_CAMPAIGN` | `id`, `designer_id`, `name`, `placements` (`feed`, `story`, one or both), `audience` (`{kind: everyone \| followers \| interests, regions: [{country, state?, city?}], style_tags: []}`), `currency` (ISO 4217), `budget_minor`, `spent_minor`, `daily_cap_minor` (nullable), `cpm_minor` (the rate-card price frozen at approval), `frequency_cap_per_day` (1 to 3 for feed, 1 to 2 for story), `starts_at`, `ends_at`, `status` (`draft` \| `in_review` \| `rejected` \| `approved` \| `scheduled` \| `active` \| `paused` \| `budget_used` \| `ended` \| `cancelled`), `idempotency_key` (unique per account), `created_at` |
+| `AD_CAMPAIGN` | `id`, `designer_id`, `name`, `placements` (`feed`, `story`, one or both), `audience` (`{kind: everyone \| followers \| interests, regions: [{country, state?, city?}], style_tags: []}`), `currency` (ISO 4217), `budget_minor`, `spent_minor`, `daily_cap_minor` (nullable), `cpm_feed_minor` and `cpm_story_minor` (the rate-card price of each chosen placement, frozen at approval), `account_id`, `commerce_state` (`none \| active \| budget_used`, the last `ads.campaign_state` commerce published; serving needs `active`), `paused_reason`, `paid_at`, `refund_requested_at`, `frequency_cap_per_day` (1 to 3 for feed, 1 to 2 for story), `starts_at`, `ends_at`, `status` (`draft` \| `in_review` \| `rejected` \| `approved` \| `scheduled` \| `active` \| `paused` \| `budget_used` \| `ended` \| `cancelled`), `idempotency_key` (unique per account), `created_at` |
 | `AD_CREATIVE` | `id`, `campaign_id` (one creative per campaign in the first release), `kind` (`promoted_post` \| `story_ad`), `post_id` (promoted post: an own post or Reel), `media_id` (story ad), `headline` (story ad, at most 40 characters), `cta` (`view_look` \| `request_look` \| `view_profile`), `review_state` (`pending` \| `approved` \| `rejected`), `rejection_reason` |
 | `AD_REVIEW` | `id`, `creative_id`, `outcome` (`approved` \| `rejected`), `reason`, `decided_by` (`system` or a staff id), `gate_decision_id`, `created_at` |
+| `AD_RECEIPT` | `id`, `number` (`APR-AD-yyyymm-sequence`), `campaign_id`, `charge_id`, `amount_minor`, `currency`, `issued_at`; no tax (D76) |
+| `AD_SPEND_BATCH` | `id` (the `request_id` of `ads.spend_batch`), `campaign_id`, `impressions_feed`, `impressions_story`, `created_at`; each batch carries the cumulative totals, so a replay recognises nothing twice |
 | `AD_RATE_CARD` | `placement`, `region_tier`, `currency`, `cpm_minor`, `effective_from`; the seed is in D75 |
 | `AD_CHARGE` | `id`, `campaign_id`, `provider` (`paystack` \| `stripe`), `provider_reference`, `amount_minor`, `currency`, `state` (`pending` \| `held` \| `refunded` \| `partly_refunded`), `refunded_minor`, `created_at`; settled through the same provider-event path as order payments (system-design.md §6.3) |
 | `AD_ROLLUP` | `campaign_id`, `day`, `placement`, `impressions`, `reach_est` (distinct viewers, estimated), `clicks`, `spend_minor`; composite primary key; written only by the one-minute flush |
@@ -461,7 +467,7 @@ in Redis only; an ad is never stored per impression (D80).
 
 ### 7.8 Reports and the evidence hold
 
-`REPORT.subject_kind` gains `story`, `reel` (a post of kind `reel`), `live`, `event`,
+`REPORT` also gains `source` (`user \| system`; a system report has no `reporter_id`, for a fan-out flag, an unsure ad text check or a live frame), `due_at` (the D86 review target, set when filed) and `action_days` (7 or 30 for `restrict_messaging`). `REPORT.subject_kind` gains `story`, `reel` (a post of kind `reel`), `live`, `event`,
 `message`, `conversation`, `ad` (the existing `post`, `comment`, `account`, `upload`
 stay) and `REPORT.reason` gains `minor_safety`, `scam`, `impersonation`,
 `misleading_ad`, `intellectual_property`. `EVIDENCE_HOLD` is `{id, report_id,

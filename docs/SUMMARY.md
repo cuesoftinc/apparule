@@ -18,6 +18,7 @@
 - [Architecture](architecture.md)
 - [Data Model](data-model.md)
 - [API Surface](api.md)
+- [Social Set Contract](social-contract.md)
 - [Order Lifecycle](order-lifecycle.md)
 - [Capture QC & Confidence](capture-qc.md)
 - [OpenAPI Draft](api/openapi.yaml)

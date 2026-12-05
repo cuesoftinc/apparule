@@ -4,7 +4,9 @@
 > server (`web/src/app/api/mock/v1`) defined the contract and `api/common`
 > implements it; the only changes are the asynchronous flows the design calls
 > for (§2.2), recorded in system-design.md §16. Markers: **[Built]**,
-> **[Planned]**.
+> **[Planned]**, **[Contracted 2026-12-05]** (the social set: routes in
+> [openapi.yaml](api/openapi.yaml), tables in migrations 0012 to 0052, events in
+> `api/common/contract/`, build split in [social-contract.md](social-contract.md); no handler exists yet).
 
 ## 1. Hosts and auth **[Built]**
 
@@ -16,7 +18,7 @@
 | `<common run.app URL>/internal/jobs/<name>` | `api/common` | a Cloud Scheduler OIDC token: audience `SCHEDULER_AUDIENCE`, email `SCHEDULER_INVOKER_EMAIL` (401, 403, or 503 when unset) |
 | `<common run.app URL>/internal/settle` | `api/common` | a Google ID token for `SCHEDULER_AUDIENCE` from `SCHEDULER_INVOKER_EMAIL` or `SETTLE_INVOKERS`; answers `{"caught_up","ms"}` (401, 403, or 503 when unset) |
 | `<segmentation or commerce run.app URL>/internal/settle` | `api/segmentation`, `api/commerce` | a Google ID token for `INTERNAL_AUDIENCE` from `INTERNAL_INVOKERS`; answers `{"caught_up","ms"}` (401, 403, or 503 when unset) |
-| `<realtime run.app URL>/v1/socket` | `api/realtime` **[Specified, not built]** | a single-use `ws_ticket` from `POST /realtime/ticket` (§2.5), never a user token; the browser and phone connect to it directly because the web proxy cannot carry sockets |
+| `<realtime run.app URL>/v1/socket` | `api/realtime` **[Contracted 2026-12-05]** | a single-use `ws_ticket` from `POST /realtime/ticket` (§2.5), never a user token; the browser and phone connect to it directly because the web proxy cannot carry sockets |
 | `apparule.cuesoft.io/api/v1/*` | the web's server-side proxy → the same | as above |
 
 `common` verifies the session JWT on every request (HS256, `JWT_SECRET`);
@@ -38,6 +40,7 @@ account-scoped with row-level security behind it; cross-account access is
 | `POST /auth/sso/exchange` · `POST /auth/logout` | public: trade `{handoff, verifier}` for the session (`{access_token, expires_in}` plus the session cookie); end the session |
 | `GET /me` · `PATCH /me` | the caller's account; `PATCH` takes `username` (unique, 1×/30 days → `409 name_taken` / `rename_too_soon`), `display_name`, `profile_location` (or `null`), `notification_prefs` (partial), `measurement_template` (`women` \| `men`, never cleared) |
 | `GET /me/export` · `POST /me/deletion` | data export; in-app account deletion (`409 account_has_active_orders` while money is in flight; signing in within 30 days cancels it; the final sweep revokes any Apple authorization) |
+| `PUT /me/age-band` **[Contracted 2026-12-05]** | `{band: 13_17 \| 18_plus, parent_consent?}` from the Age and Parent Consent screen (D72); `13_17` needs `parent_consent: true` (`422 parent_consent_required`); the date of birth is never sent or stored; `13_17` cannot be raised to `18_plus` by the account (`409 age_band_locked`); `GET /me` gains `age_band` (null until answered, held to the `13_17` rules) |
 | `GET /me/saved` | saved posts |
 | `POST /me/devices` · `DELETE /me/devices/{token}` | FCM device tokens `{token, platform}` |
 | `GET /consent` · `POST /consent` | consent records `{document: tos \| privacy, version}` |
@@ -61,14 +64,14 @@ account-scoped with row-level security behind it; cross-account access is
 
 | Method & path | Purpose |
 | --- | --- |
-| `GET /feed` | followed designers' posts, ranked; cursor = frozen rank snapshot (24 h). Following also carries posts and Reels reposted by followed accounts (once each, with `reposted_by {account, others}`, one followed name and how many other followed accounts did too; **[Specified 2026-12-04]**); For You never does |
+| `GET /feed` | followed designers' posts, ranked; cursor = frozen rank snapshot (24 h). Following also carries posts and Reels reposted by followed accounts (once each, with `reposted_by {account, others}`, one followed name and how many other followed accounts did too; **[Contracted 2026-12-05]**); For You never does |
 | `GET /explore?q&tags&price_band&max_turnaround_days&near_me` | filtered posts; bands `budget` < ₦25k, `mid` ₦25k–₦100k, `premium` > ₦100k match only posts priced in naira (no exchange rate until C37's daily rate lands); `near_me=1` ranks by proximity tier (city > state > country), never a gate |
 | `POST /media/tickets` · `GET /media/batches/{id}` | reserve a composer upload `{count}` (designers) and poll it; items carry a preview URL; a refused batch carries `moderation {outcome, message, appeal, can_appeal}` |
 | `POST /media/appeals` | Ask for Review `{appeal_token}`: send a photo the upload gate was unsure about to staff, once, by the account that was refused (`404 appeal_not_found` · `409 appeal_closed` · `410 appeal_expired`) |
 | `POST /posts` · `GET /posts/{id}` · `DELETE /posts/{id}` | create (`media: [{media_id \| url, alt_text}]`, 1–10 images; a designer profile is needed, KYC is not); read; delete (author) |
 | `POST/DELETE /posts/{id}/like` · `POST/DELETE /posts/{id}/save` | idempotent toggles |
-| `POST/DELETE /posts/{id}/repost` **[Specified 2026-12-04, not built]** | Repost after comment (C43): idempotent toggle, any signed-in account, on a post or a Reel that is `ready` and visible to the caller (`404 not_found` otherwise, as for a block); answers `{reposted, repost_count}`. A story, an ad serve, a message and a live have no repost route, and a sponsored card carries no control, so the app never calls it from one; a `serve_id` is never accepted here. No notification is sent (D82 has no repost kind) |
-| `GET /profiles/{username}/reposts?cursor` **[Specified 2026-12-04, not built]** | the account's Reposts tab: posts and Reels it reposted, newest repost first, as tiles |
+| `POST/DELETE /posts/{id}/repost` **[Contracted 2026-12-05]** | Repost after comment (C43): idempotent toggle, any signed-in account, on a post or a Reel that is `ready` and visible to the caller (`404 not_found` otherwise, as for a block); answers `{reposted, repost_count}`. A story, an ad serve, a message and a live have no repost route, and a sponsored card carries no control, so the app never calls it from one; a `serve_id` is never accepted here. No notification is sent (D82 has no repost kind) |
+| `GET /profiles/{username}/reposts?cursor` **[Contracted 2026-12-05]** | the account's Reposts tab: posts and Reels it reposted, newest repost first, as tiles |
 | `GET/POST /posts/{id}/comments` | comments (≤ 500 chars) |
 | `POST/DELETE /follows/{designer}` | follow a designer (idempotent) |
 | `GET /profiles/{username}` · `/posts` · `/followers` · `/following` | public profiles with derived counts; the profile, `/posts`, `/followers` and `/following` share one visibility rule: `404` for a missing, suspended or blocked profile, otherwise `200`, with an empty `items` for a profile with nothing to list (a regular user has no posts and no followers) |
@@ -96,7 +99,7 @@ The upload gate (ruling C25, [flows/upload-gate.md](flows/upload-gate.md)) sits 
 | `GET /notifications` · `POST /notifications/read` | activity list (90 days); mark read (`{ids}` or all) |
 | `POST /webhooks/payments` | Paystack events; `200` once stored |
 
-### 2.5 Realtime and the shared rules of the social set **[Specified 2026-12-04, not built]**
+### 2.5 Realtime and the shared rules of the social set **[Contracted 2026-12-05]**
 
 Rules: D70, D71, D72, D80, D81. Every endpoint below is a signed-in account unless it says otherwise.
 
@@ -134,8 +137,11 @@ New error codes of the social set (each is added to the catalog in the flow doc 
 | 422 | `event_in_past` | an event that starts or ends before now | §2.9 |
 | 422 | `budget_too_low` (`details.min_budget_minor`) · `currency_unsupported` · `audience_invalid` | campaign validation | flows/ads.md §7 |
 | 409 | `campaign_not_editable` · `campaign_not_approved` | an edit or a payment in the wrong status | flows/ads.md §7 |
+| 409 | `live_not_ended` · `recording_unavailable` · `event_not_draft` · `slug_taken` | a summary or replay before the end, a deleted recording, deleting a published event, a duplicate fashion-week slug | §2.9 |
+| 409 | `age_band_locked` | `13_17` raised to `18_plus` by the account | §2.1 |
+| 422 | `parent_consent_required` | `13_17` without `parent_consent` | §2.1 |
 
-### 2.6 Stories **[Specified, not built]**
+### 2.6 Stories **[Contracted 2026-12-05]**
 
 | Method & path | Purpose |
 | --- | --- |
@@ -148,26 +154,26 @@ New error codes of the social set (each is added to the catalog in the flow doc 
 | `DELETE /stories/{id}` | author; removes it at once and starts the purge |
 | `POST /stories/{id}/reply` | `{body? , reaction?}` (a reply or one of 6 quick reactions) → a message in the direct conversation with the author (`kind: story_reply`, `shared_ref.type: story`); the same `messaging_unavailable` and Requests rules as §2.8; `410 story_expired` |
 
-### 2.7 Reels **[Specified, not built]**
+### 2.7 Reels **[Contracted 2026-12-05]**
 
 | Method & path | Purpose |
 | --- | --- |
-| `POST /posts` (extended) | `kind: "reel"` with `media: [{media_id, alt_text}]`, exactly one video; the post is created `playback_state: processing` and answers `202` with the post; `403 forbidden` (`designer_required`); a Reel counts against the designer's 20 posts a day |
+| `POST /media/tickets` (extended) · `POST /posts` (extended) | a Reel's upload is a ticket of `kind: reel` through `api/uploads` (gate, re-encode, `media.uploaded`); then `POST /posts` with `kind: "reel"` and `media: [{media_id, alt_text}]`, exactly one video; the post is created `playback_state: processing` and answers `202` with the post; `403 forbidden` (`designer_required`); a Reel counts against the designer's 20 posts a day |
 | `GET /posts/{id}` (extended) | adds `repost_count`, `reposted` (the caller's own repost), `kind`, `duration_ms`, `view_count`, `playback {state: processing \| ready \| failed, manifest_url, poster_url, error_code}`; `manifest_url` is a short-lived signed CDN prefix URL, absent until `ready`; a post not `ready` is `404` to everyone but its author |
 | `GET /reels?cursor&limit` | For You: ranked Reels from the signed-in account's follows and affinity plus a recency floor, a frozen 24 h snapshot like `/feed`; items are posts with `playback` |
 | `GET /reels/following?cursor&limit` | Reels from followed designers, newest first, plus Reels reposted by followed accounts with `reposted_by` as in `GET /feed` (C43) |
 | `GET /profiles/{username}/reels?cursor` | a designer's Reels grid |
-| `POST /posts/{id}/views` | `{watched_ms, duration_ms}` batched by the client (at most 20 posts a call); counts a qualifying view once per account per 24 h; `204` always, so a client never learns the rule |
-| `POST /posts/{id}/replay` | host only, on a stream's `recording_media_id`: publishes a `replay` post after transcode and gate (§2.9) |
+| `POST /posts/{id}/views` | `{views: [{post_id, watched_ms, duration_ms}]}` batched by the client (at most 20 a call; the path id is the first post, kept for the one-post case); counts a qualifying view once per account per 24 h; `204` always, so a client never learns the rule |
 
 Likes, saves, comments, shares, requests ("Request this look") and reports are the existing post endpoints.
 
-### 2.8 Messages **[Specified, not built]**
+### 2.8 Messages **[Contracted 2026-12-05]**
 
 | Method & path | Purpose |
 | --- | --- |
-| `GET /inbox?folder=primary\|requests&cursor` | `{items, next_cursor}`: conversations and order threads together, newest first; each `{kind: direct \| group \| order, id, title, participants, last_message {preview, at}, unread, muted}`; `requests` lists `requested` conversations; an order thread's `id` is the request id and opens the order |
+| `GET /inbox?folder=primary\|requests&cursor` | `{items, next_cursor}`: conversations and order threads together, newest first; each `{kind: direct \| group \| order, id, title, participants, last_message {preview, at}, unread, muted}`; `requests` lists `requested` conversations; an order thread's `id` is the request id and opens the order; a row of kind `order` carries `order {request_id, order_number, thumb_url, status, status_label, price {amount_minor, currency}}`, the order card (garment thumbnail, status badge, price, View Order), which exists only on order rows and in the order thread and never in a direct conversation (D71) |
 | `GET /inbox/unread` | `{primary, requests}` counts, for the badge |
+| `GET /inbox/recipients?q&cursor` | people the caller may message (New Message, New Group): `q` empty lists people they follow; a blocked account, and for a minor an account the rules of D72 refuse, is never listed |
 | `POST /conversations` | `{members: [account_id,...], title?, message?}`: one other member is direct (idempotent by pair: the existing conversation is returned with `200`), two to thirty-one others is a group (`201`); `409 messaging_unavailable`; `409 conversation_full`; `429 rate_limited` |
 | `GET /conversations/{id}` | members, title, mute state, `request {from, state}` when the caller is the recipient of a request |
 | `PATCH /conversations/{id}` | `{title?, muted_until?}` (title: group owner) |
@@ -178,30 +184,33 @@ Likes, saves, comments, shares, requests ("Request this look") and reports are t
 | `POST /conversations/{id}/accept` · `POST /conversations/{id}/decline` | recipient of a request: accept moves it to Primary; decline hides it and mutes that sender for 30 days |
 | `POST /conversations/{id}/members` · `DELETE /conversations/{id}/members/{account}` | group: the owner adds (`409 messaging_unavailable` per rule) or removes; any member may remove themself (leave) |
 | `POST /conversations/{id}/attachments/tickets` | `{count: 1}` → a ticket for one image through the `attachment` gate kind; the message then carries `media_id` |
-| `GET /blocks` | the caller's blocked accounts (new; `POST/DELETE /blocks/{account}` exist) |
+| `GET /blocks?cursor` | the caller's blocked accounts (new; `POST/DELETE /blocks/{account}` exist); owned by the safety and feed glue domain |
 
-### 2.9 Live and events **[Specified, not built]**
+### 2.9 Live and events **[Contracted 2026-12-05]**
 
 | Method & path | Purpose |
 | --- | --- |
 | `GET /live?cursor` | `{now: [...], upcoming: [...], replays: [...]}` for the Live ring and the Discover Runways and events section (C43); live items carry `viewers`, `host`, `event`, `cover`, `followed` (the caller follows the host: the app puts those first in the story row as the Live ring) |
-| `POST /live` | host (a designer of 18 and over, no open strike: else `403 forbidden`): `{title, event_id?, scheduled_at?, cover_media_id?}` → `201` with `ingest {url, stream_key}` (the key is returned once); `409 live_already_active` |
+| `POST /live` | host (a designer of 18 and over, no open strike and no live suspension: else `403 forbidden`): `{title, event_id?, scheduled_at?, cover_media_id?}` → `201` with the stream, `status: preparing` (`scheduled` when `scheduled_at` is more than an hour away; the `live_reaper` sweep opens its channel 30 minutes before); `Idempotency-Key` honored; `409 live_already_active` |
+| `POST /live/{id}/ingest` | host: the encoder address and key `{url, stream_key}`: `202` with `Retry-After` while `api/media` opens the channel (`live.state: channel_ready`), then `200` once (the sealed key is read and cleared); a second call after a `200` issues a new key and the old one stops working; `410 live_ended` |
 | `POST /live/{id}/start` | host: `409 stream_not_ready` until the provider sees the encoder; then `status: live` |
 | `POST /live/{id}/end` | host; the same effect as 5 minutes without ingest or the 4-hour cap |
 | `GET /live/{id}` | `{status, host, title, playback {manifest_url}, viewers, event, comments_slow_mode_s}`; `410 live_ended` for a joiner of an ended or cut stream (the summary stays with the host) |
+| `GET /live/{id}/summary` | host only, once `ended` or `cut` (`409 live_not_ended` before): `{duration_s, peak_viewers, unique_viewers, comment_count, heart_count, replay {state, post_id}}`; a cut shows no reason (it is internal) |
+| `POST /live/{id}/replay` | host: publishes the stream's recording as a `replay` post (a Reel kind) after transcode and gate; `202` with the post, `playback_state: processing`; `409 recording_unavailable` (a cut stream's recording is deleted unless a report holds it) |
 | `POST /live/{id}/join` | counts the viewer once; any signed-in account may watch, a blocked one gets `404 not_found` |
 | `GET /live/{id}/comments?after=&limit` · `POST /live/{id}/comments` | `{body ≤ 200}`; slow mode default 3 s a person; `429 rate_limited` |
 | `POST /live/{id}/pin` · `POST /live/{id}/slow-mode` | host: `{comment_id}`; `{seconds: 0..30}` |
 | `GET /events?from&to&fashion_week&city&q&cursor` | published events, soonest first |
-| `POST /events` | host or staff: `{kind, title, description, starts_at, ends_at, timezone, venue?, online, fashion_week?, cover_media_id?}` → `201` draft; `PATCH /events/{id}` (`status: published \| cancelled` included); `DELETE /events/{id}` while a draft; `422 event_in_past` |
+| `POST /events` | host or staff: `{kind, title, description, starts_at, ends_at, timezone, venue?, online, fashion_week?, cover_media_id?}` → `201` draft; `PATCH /events/{id}` (`status: published \| cancelled` included); `DELETE /events/{id}` while a draft (`409 event_not_draft` after); `422 event_in_past`; `venue` is refused for a minor (D72) |
 | `GET /events/{id}` · `GET /events/{id}.ics` | the page (counts, the caller's RSVP, the stream if any); a calendar file. A draft is `404` to everyone but its host |
 | `POST /events/{id}/rsvp` · `DELETE /events/{id}/rsvp` | `{state: going \| interested, remind?}`; idempotent |
 | `GET /events/{id}/attendees?cursor` | host only: the going list |
 | `GET /fashion-weeks` · `GET /fashion-weeks/{slug}` | the hub and one week's events by day; an empty list until staff enter rows (D74) |
 | `POST /moderation/live/{id}/cut` | staff: end a stream now; the reason is internal |
-| `POST /staff/fashion-weeks` · `PATCH /staff/fashion-weeks/{id}` | staff entry from the research |
+| `POST /staff/fashion-weeks` · `PATCH /staff/fashion-weeks/{id}` | staff entry from the research (`409 slug_taken`) |
 
-### 2.10 Ads **[Specified, not built]**
+### 2.10 Ads **[Contracted 2026-12-05]**
 
 Flow, states and rules: [flows/ads.md](flows/ads.md). Advertisers are designer profiles (D65). Every amount is `{amount_minor, currency}`.
 
@@ -215,15 +224,28 @@ Flow, states and rules: [flows/ads.md](flows/ads.md). Advertisers are designer p
 | `POST /ads/campaigns/{id}/submit` | `draft` → `in_review`; answers with the review state |
 | `POST /ads/campaigns/{id}/pay` | after `approved` only (`409 campaign_not_approved`): the same shape as `/requests/{id}/pay`: the campaign with `checkout {provider, reference, amount_minor, currency, email, public_key}`; `Idempotency-Key`; `502 provider_unavailable` for a Stripe-only currency until Stripe keys exist |
 | `POST /ads/campaigns/{id}/verify-payment` | `{reference}`: as `/requests/{id}/verify-payment` |
-| `POST /ads/campaigns/{id}/pause` · `/resume` · `/end` | `end` and `cancel` refund the unspent remainder within 1 business day |
+| `POST /ads/campaigns/{id}/pause` · `/resume` · `/end` · `/cancel` | `end` stops now; `cancel` is for an approved campaign that has not run (a payment made is refunded); both refund the unspent remainder within 1 business day through `ads.refund_requested` |
 | `DELETE /ads/campaigns/{id}` | a draft only |
 | `GET /ads/campaigns/{id}/report?from&to&breakdown=day\|placement` | impressions, reach, clicks, CTR, spend, remaining, average frequency, from `AD_ROLLUP` |
 | `GET /ads/receipts` · `GET /ads/receipts/{id}` | receipts; a signed PDF URL (15 minutes) |
 | `POST /ads/events` | `{events: [{serve_id, kind: impression \| click, at}]}` (at most 50): a `serve_id` counts once; `204` |
-| `POST /ads/{serve_id}/hide` · `GET /ads/{serve_id}/why` · `POST /reports` (`subject_kind: ad`) | Hide this ad (`{reason}`), Why am I seeing this (`{reasons: [...]}` in plain words, region, interest or "you follow this designer"), and report |
+| `POST /ads/serves/{serve_id}/hide` · `GET /ads/serves/{serve_id}/why` · `POST /reports` (`subject_kind: ad`) | Hide this ad (`{reason}`), Why am I seeing this (`{reasons: [...]}` in plain words, region, interest or "you follow this designer"), and report |
 | `GET /moderation/queue` (extended) | gains the subject `ad`; `POST /moderation/ads/{creative_id}/decision` `{outcome: approve \| reject, reason}` |
 
 Sponsored items inside `GET /feed` and `GET /stories/tray` carry `sponsored {serve_id, label: "Sponsored", advertiser, cta, expires_at}` and are never sent to a `13_17` or unknown-age account. `POST /webhooks/payments` also takes Stripe events (the Stripe route is L22's, ads reuse it).
+
+### 2.11 Internal routes and seams of the social set **[Contracted 2026-12-05]**
+
+Services never call each other over HTTP except where a stateless check cannot wait on a queue (system-design.md §4.1). Bus events are in [social-contract.md](social-contract.md) §3.
+
+| Route | Caller → service | Purpose |
+| --- | --- | --- |
+| `POST /provider/events` | Google Pub/Sub push (OIDC) → `api/media` | the Transcoder's or Live Stream API's completion; `api/media` answers on the bus (`media.transcode_result`, `live.state`) |
+| `POST /v1/moderate` with `gate_kind: show` | `api/media` → `api/moderation` | one live frame every 10 seconds; `refused_unsafe` stops the channel at once; no answer for 60 seconds also cuts it (existing route, [moderation.verdict](../api/common/contract/moderation.verdict.schema.json)) |
+| `POST /v1/ad-policy` | `api/common` → `api/moderation` | the text policy of D79 on a creative's headline, the promoted post's caption and any text on the media; answers `{decision: allowed \| refused \| unsure, reason?, decision_id}` (`reason` one of `misleading`, `prohibited_product`, `text_policy`); `unsure` goes to the staff queue, subject `ad`; unreachable is `503 moderation_unavailable` on submit, never an approval |
+| `GET /v1/socket` (WebSocket) | app → `api/realtime` | frames of §2.5; a `ws_ticket` signed by `common` (the upload ticket's pattern) |
+| `ads.Slotter` (a Go interface inside `api/common`, no route) | feed and tray handlers → the ads domain | `Slot(ctx, viewer, placement, organicCount) → []Sponsored`: fails closed (empty) for a `13_17` or unknown-age viewer, an advertiser's own view, a blocked pair, an unknown campaign state, or a Redis that cannot count (D77); the feed and the tray only interleave what it returns |
+
 
 ## 3. Conventions **[Built]**
 
@@ -239,7 +261,7 @@ Sponsored items inside `GET /feed` and `GET /stories/tray` carry `sponsored {ser
 - Rate limits answer `429 rate_limited` with `Retry-After` (engineering.md §3).
 - Money is integer minor units (kobo) with an ISO 4217 currency (NGN in v1).
 - Display never shows the code: a price reads £85, ₦45,000, €120 or $85 (a dollar is `$` alone; `US$`, `CA$` or `A$` only where two dollar currencies share a screen or message, C60). Go services write it with `internal/currency`; a guard test fails on a code or a letter N beside a number.
-- **Social set rate limits** **[Specified]** (per account, 429 + `Retry-After`, enforced in `api/common` like engineering.md §3):
+- **Social set rate limits** **[Contracted 2026-12-05]** (per account, 429 + `Retry-After`, enforced in `api/common` like engineering.md §3):
 
 | Surface | Limit |
 | --- | --- |
