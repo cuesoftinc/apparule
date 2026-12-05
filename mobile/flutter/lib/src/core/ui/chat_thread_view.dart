@@ -117,7 +117,15 @@ class ChatThreadView extends StatelessWidget {
           previous.at.year != item.at.year ||
           previous.at.month != item.at.month ||
           previous.at.day != item.at.day) {
-        rows.add(DateDivider(label: _day(item.at)));
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.only(
+              top: AppSpaceTokens.s8,
+              bottom: AppSpaceTokens.s4,
+            ),
+            child: DateDivider(label: _day(item.at)),
+          ),
+        );
       }
       final lastOfRun =
           item.side == MessageSide.received &&
@@ -157,12 +165,21 @@ class ChatThreadView extends StatelessWidget {
         Expanded(
           child: items.isEmpty && empty != null
               ? empty!
-              : ListView(
-                  reverse: true,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: AppSpaceTokens.s8,
+              : LayoutBuilder(
+                  builder: (context, box) => SingleChildScrollView(
+                    reverse: true,
+                    padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: box.maxHeight - AppSpaceTokens.s8,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        spacing: AppSpaceTokens.s4,
+                        children: rows,
+                      ),
+                    ),
                   ),
-                  children: rows.reversed.toList(),
                 ),
         ),
         if (showComposer)
