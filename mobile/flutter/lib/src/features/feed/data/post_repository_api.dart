@@ -187,6 +187,16 @@ class PostRepositoryApi implements PostRepository {
   ];
 
   @override
+  Future<List<Post>> repostsOf(String username) async => <Post>[
+    for (final json in await _items('/api/v1/profiles/$username/reposts'))
+      if (json['kind'] != 'reel') _post(json),
+  ];
+
+  // No endpoint: nothing tags an account yet.
+  @override
+  Future<List<Post>> taggedIn(String username) async => const <Post>[];
+
+  @override
   Future<List<UserSummary>> followersOf(String username) async => <UserSummary>[
     for (final json in await _items('/api/v1/profiles/$username/followers'))
       _user(json),

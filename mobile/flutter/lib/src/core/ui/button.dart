@@ -37,8 +37,9 @@ enum ButtonKind {
 }
 
 /// The size axis: [md] is the Figma size (iOS 52, Android 44); [sm] is a
-/// compact 36 px design-silent size for dense rows.
-enum ButtonSize { md, sm }
+/// compact 36 px design-silent size for dense rows; [profile] is the 44 px
+/// Profile Header action on both platforms.
+enum ButtonSize { md, sm, profile }
 
 /// Button — the Figma `Button` set (14:88): Platform (iOS 12 px radius and
 /// Button type, Android pill and Body Strong) x Style x State. Hover,
@@ -92,7 +93,12 @@ class Button extends StatelessWidget {
     final ios = resolved.isIos;
 
     final compact = size == ButtonSize.sm;
-    final height = compact ? 36.0 : (ios ? 52.0 : 44.0);
+    final profile = size == ButtonSize.profile;
+    final height = compact
+        ? 36.0
+        : profile
+        ? 44.0
+        : (ios ? 52.0 : 44.0);
     final ghost = kind == ButtonKind.ghost;
     final horizontal = compact
         ? AppSpaceTokens.s12

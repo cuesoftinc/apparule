@@ -21,6 +21,8 @@ class ProcessingCard extends StatelessWidget {
     this.detail,
     this.retryLabel = 'Retry',
     this.onRetry,
+    this.onCancel,
+    this.cancelLabel = 'Cancel',
     super.key,
   });
 
@@ -31,6 +33,10 @@ class ProcessingCard extends StatelessWidget {
   final double? progress;
   final String retryLabel;
   final VoidCallback? onRetry;
+
+  /// A close control at the right while a stage is busy.
+  final VoidCallback? onCancel;
+  final String cancelLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -64,28 +70,20 @@ class ProcessingCard extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: type.bodyStrong.copyWith(
-                    color: failed ? colors.stateDanger : colors.textPrimary,
-                  ),
+                  style: type.bodyStrong.copyWith(color: colors.textPrimary),
                 ),
                 if (detail != null)
                   Text(
                     detail!,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: type.caption.copyWith(color: colors.textSecondary),
+                    style: type.caption.copyWith(
+                      color: failed ? colors.stateDanger : colors.textSecondary,
+                    ),
                   ),
                 const SizedBox(height: AppSpaceTokens.s8),
                 if (failed)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Button(
-                      label: retryLabel,
-                      onPressed: onRetry,
-                      kind: ButtonKind.secondary,
-                      size: ButtonSize.sm,
-                    ),
-                  )
+                  const SizedBox.shrink()
                 else if (ready)
                   Icon(AppIcons.circleCheck, size: 20, color: colors.stateFits)
                 else
@@ -105,6 +103,27 @@ class ProcessingCard extends StatelessWidget {
               ],
             ),
           ),
+          if (failed)
+            Button(
+              label: retryLabel,
+              onPressed: onRetry,
+              kind: ButtonKind.secondary,
+              size: ButtonSize.sm,
+            )
+          else if (onCancel != null && !ready)
+            AppTapArea(
+              onPressed: onCancel,
+              radius: BorderRadius.circular(context.appRadii.full),
+              semanticLabel: cancelLabel,
+              builder: (context, state) => SizedBox.square(
+                dimension: 44,
+                child: Icon(
+                  AppIcons.close,
+                  size: 20,
+                  color: colors.textPrimary,
+                ),
+              ),
+            ),
         ],
       ),
     );

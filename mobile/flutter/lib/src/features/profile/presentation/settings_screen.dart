@@ -121,7 +121,7 @@ class _SettingsBody extends ConsumerWidget {
           onPressed: () => const AppearanceRoute().push<void>(context),
         ),
         AppFlatRow(
-          icon: AppIcons.comment,
+          icon: AppIcons.help,
           title: l10n.settingsHelpRow,
           onPressed: () => const HelpSupportRoute().push<void>(context),
         ),

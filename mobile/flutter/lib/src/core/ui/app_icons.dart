@@ -10,6 +10,7 @@ abstract final class AppIcons {
   static const IconData alert = LucideIcons.triangleAlert;
   static const IconData heart = LucideIcons.heart;
   static const IconData comment = LucideIcons.messageCircle;
+  static const IconData help = LucideIcons.messageSquare;
   static const IconData bookmark = LucideIcons.bookmark;
   static const IconData share = LucideIcons.share2;
   static const IconData arrowBack = LucideIcons.arrowLeft;
@@ -67,6 +68,7 @@ abstract final class AppIcons {
   static const IconData scissors = LucideIcons.scissors;
   static const IconData music = LucideIcons.music;
   static const IconData chevronDown = LucideIcons.chevronDown;
+  static const IconData settings = LucideIcons.settings;
   static const IconData chevronUp = LucideIcons.chevronUp;
   static const IconData arrowUp = LucideIcons.arrowUp;
   static const IconData receipt = LucideIcons.receipt;

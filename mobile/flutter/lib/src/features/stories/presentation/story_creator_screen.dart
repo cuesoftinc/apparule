@@ -1,12 +1,857 @@
-import 'package:apparule/src/core/ui/coming_soon_screen.dart';
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+import 'dart:io';
 
-/// Placeholder for this route until the owning area builds the screen; the
-/// route, its path and its typed parameters are already final.
-class StoryCreatorScreen extends StatelessWidget {
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/camera_chrome.dart';
+import 'package:apparule/src/core/ui/loading_state.dart';
+import 'package:apparule/src/core/ui/look_tag_chip.dart';
+import 'package:apparule/src/core/ui/media_overlay.dart';
+import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/processing_card.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/shutter_button.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/feed/data/media_picker_service.dart';
+import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/measurements/data/camera_service.dart';
+import 'package:apparule/src/features/stories/data/story_repository.dart';
+import 'package:apparule/src/features/stories/domain/story.dart';
+import 'package:apparule/src/features/stories/presentation/story_providers.dart';
+import 'package:apparule/src/features/stories/presentation/story_states.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+enum _Stage { capture, edit, posting }
+
+enum _CameraState { starting, ready, denied, failed }
+
+enum _PostState { uploading, checking, failed, gone }
+
+/// The story creator: the Figma `Story Creator` Capture, Edit and Posting
+/// frames in one flow. Capture shows the camera (or the gallery pick), Edit
+/// holds the picture with its text line, tagged look and audience, and
+/// Posting follows the file up and through the gate while the person may
+/// already leave (the story lands with a toast). Loading, Error and No
+/// Access are the Figma states of each step.
+class StoryCreatorScreen extends ConsumerStatefulWidget {
   const StoryCreatorScreen({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      const ComingSoonScreen(title: 'New Story');
+  ConsumerState<StoryCreatorScreen> createState() => _StoryCreatorScreenState();
+}
+
+class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
+  static const int _maxText = 80;
+
+  _Stage _stage = _Stage.capture;
+  _CameraState _camera = _CameraState.starting;
+  bool _photoFailed = false;
+  String? _path;
+  String _text = '';
+  bool _editingText = false;
+  final TextEditingController _textController = TextEditingController();
+  final FocusNode _textFocus = FocusNode();
+  StoryAudience _audience = StoryAudience.followers;
+  String? _lookPostId;
+  String? _lookLabel;
+  _PostState _post = _PostState.uploading;
+  double _fraction = 0;
+  bool _left = false;
+  bool _cancelled = false;
+  late final CameraService _cameraService;
+
+  @override
+  void initState() {
+    super.initState();
+    _cameraService = ref.read(cameraServiceProvider);
+    unawaited(_startCamera());
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    _textFocus.dispose();
+    unawaited(_cameraService.release());
+    super.dispose();
+  }
+
+  Future<void> _startCamera() async {
+    setState(() => _camera = _CameraState.starting);
+    try {
+      await _cameraService.initialize();
+      if (mounted) setState(() => _camera = _CameraState.ready);
+    } on CameraPermissionDeniedException {
+      if (mounted) setState(() => _camera = _CameraState.denied);
+    } on Object {
+      if (mounted) setState(() => _camera = _CameraState.failed);
+    }
+  }
+
+  void _close() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      const HomeRoute().go(context);
+    }
+  }
+
+  Future<void> _shoot() async {
+    try {
+      final photo = await _cameraService.takePhoto();
+      final file = File(
+        '${Directory.systemTemp.path}/story-${DateTime.now().millisecondsSinceEpoch}.jpg',
+      );
+      await file.writeAsBytes(photo.bytes);
+      _open(file.path);
+    } on Object {
+      if (mounted) setState(() => _camera = _CameraState.failed);
+    }
+  }
+
+  Future<void> _pick() async {
+    final picked = await ref
+        .read(mediaPickerServiceProvider)
+        .pickImages(limit: 1);
+    if (picked.isNotEmpty) _open(picked.first.url);
+  }
+
+  void _open(String path) {
+    if (!mounted) return;
+    setState(() {
+      _path = path;
+      _photoFailed = false;
+      _stage = _Stage.edit;
+    });
+  }
+
+  Future<void> _pickLook() async {
+    final posts = await ref.read(postRepositoryProvider).homeFeed();
+    if (!mounted) return;
+    final l10n = context.l10n;
+    final chosen = await Sheet.show<Post>(
+      context,
+      title: l10n.storyLookTagLabel,
+      child: Builder(
+        builder: (context) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final post in posts.where((p) => p.basePriceCents != null))
+              MenuItem(
+                icon: AppIcons.shirt,
+                label: _labelOf(post),
+                onPressed: () => Navigator.of(context).pop(post),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (chosen != null && mounted) {
+      setState(() {
+        _lookPostId = chosen.id;
+        _lookLabel = _labelOf(chosen);
+      });
+    }
+  }
+
+  String _labelOf(Post post) {
+    final caption = post.caption.trim();
+    final name = caption.length > 24
+        ? '${caption.substring(0, 24).trim()}…'
+        : caption;
+    final price = post.basePriceCents;
+    final money = price == null
+        ? null
+        : formatMoney(price, currency: post.currency);
+    return <String>[if (name.isNotEmpty) name, ?money].join(' · ');
+  }
+
+  Future<void> _publish() async {
+    final path = _path;
+    if (path == null) return;
+    final repo = ref.read(storyRepositoryProvider);
+    final container = ProviderScope.containerOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    setState(() {
+      _stage = _Stage.posting;
+      _post = _PostState.uploading;
+      _fraction = 0;
+      _left = false;
+      _cancelled = false;
+    });
+    try {
+      final item = await repo.post(
+        mediaAsset: path,
+        caption: _text.isEmpty ? null : _text,
+        lookPostId: _lookPostId,
+        audience: _audience,
+        onStage: (stage, fraction) {
+          if (!mounted || _left) return;
+          setState(() {
+            _post = stage == StoryPostStage.uploading
+                ? _PostState.uploading
+                : _PostState.checking;
+            if (fraction != null) _fraction = fraction;
+          });
+        },
+      );
+      if (_cancelled) {
+        await repo.delete(item.id);
+        return;
+      }
+      container
+        ..invalidate(ownStoryGroupProvider)
+        ..invalidate(storyGroupProvider);
+      if (_left || !mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.storyPostingCardTitle)),
+        );
+      } else {
+        _close();
+      }
+    } on Object catch (error) {
+      if (_cancelled) return;
+      if (_left || !mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.storyPostFailedCard)),
+        );
+        return;
+      }
+      setState(
+        () => _post = isNoAccess(error) || isRateLimited(error)
+            ? _PostState.gone
+            : _PostState.failed,
+      );
+      _limitHit = isRateLimited(error);
+    }
+  }
+
+  bool _limitHit = false;
+
+  Future<void> _openSettings() async {
+    try {
+      await launchUrl(Uri.parse('app-settings:'));
+    } on Object {
+      return;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => switch (_stage) {
+    _Stage.capture => _capture(context),
+    _Stage.edit => _edit(context),
+    _Stage.posting => _posting(context),
+  };
+
+  // Capture ---------------------------------------------------------------
+
+  Widget _capture(BuildContext context) {
+    final l10n = context.l10n;
+    final m = StoryMetrics(context);
+    return Scaffold(
+      resizeToAvoidBottomInset: false,
+      backgroundColor: Colors.black,
+      body: StoryGround(
+        child: Builder(
+          builder: (context) {
+            if (_camera == _CameraState.failed ||
+                _camera == _CameraState.denied) {
+              final denied = _camera == _CameraState.denied;
+              return Stack(
+                children: <Widget>[
+                  Positioned(
+                    left: 8,
+                    top: m.top + 4,
+                    child: _CloseDisc(
+                      onPressed: _close,
+                      label: l10n.storyCloseLabel,
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: m.stateTop,
+                    child: Center(
+                      child: StateMessage(
+                        kind: denied
+                            ? StateMessageKind.empty
+                            : StateMessageKind.error,
+                        icon: denied
+                            ? LucideIcons.camera
+                            : LucideIcons.circleAlert,
+                        title: denied
+                            ? l10n.storyCameraDeniedTitle
+                            : l10n.storyCameraErrorTitle,
+                        body: denied
+                            ? l10n.storyCameraDeniedBody
+                            : l10n.storyCameraErrorBody,
+                        actionLabel: denied
+                            ? l10n.storyOpenSettings
+                            : l10n.homeTryAgain,
+                        onAction: denied
+                            ? () => unawaited(_openSettings())
+                            : () => unawaited(_startCamera()),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
+            final ready = _camera == _CameraState.ready;
+            final size = MediaQuery.sizeOf(context);
+            return Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                if (ready)
+                  ClipRect(
+                    child: FittedBox(
+                      fit: BoxFit.cover,
+                      child: SizedBox(
+                        width: size.width,
+                        child: _cameraService.buildPreview(),
+                      ),
+                    ),
+                  ),
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 140,
+                  child: MediaOverlay(kind: MediaOverlayKind.fadeTop),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: size.height - 372,
+                  child: const MediaOverlay(kind: MediaOverlayKind.fadeBottom),
+                ),
+                if (!ready)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: m.ios ? 366 : 398,
+                    child: LoadingState(
+                      label: l10n.storyCameraStarting,
+                      tone: LoadingTone.onMedia,
+                    ),
+                  ),
+                CameraChrome(
+                  kind: CameraChromeKind.story,
+                  topInset: m.top,
+                  bottomInset: m.ios ? 68 : 131,
+                  shutter: AppShutterButton(
+                    onMedia: true,
+                    onPressed: ready ? () => unawaited(_shoot()) : null,
+                    semanticLabel: l10n.storyPostLabel,
+                  ),
+                  tools: const <CreatorToolSpec>[
+                    CreatorToolSpec(
+                      icon: AppIcons.flash,
+                      label: 'Flash',
+                      onPressed: null,
+                    ),
+                    CreatorToolSpec(
+                      icon: AppIcons.timer,
+                      label: 'Timer',
+                      onPressed: null,
+                    ),
+                    CreatorToolSpec(
+                      icon: AppIcons.sparkles,
+                      label: 'Effects',
+                      onPressed: null,
+                    ),
+                  ],
+                  modes: <String>[l10n.storyModeStory, l10n.storyModeReel],
+                  selectedMode: 0,
+                  onMode: (i) {
+                    if (i == 1) {
+                      const ReelRecordRoute().pushReplacement(context);
+                    }
+                  },
+                  onClose: _close,
+                  onFlip: null,
+                  onGallery: () => unawaited(_pick()),
+                  elapsedLabel: '0:00',
+                  limitLabel: '0:15',
+                  hint: l10n.storyCaptureHint,
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  // Edit ------------------------------------------------------------------
+
+  Widget _edit(BuildContext context) {
+    final l10n = context.l10n;
+    final m = StoryMetrics(context);
+    final designer = ref.watch(viewerPersonaProvider).isDesigner;
+    return Scaffold(
+      resizeToAvoidBottomInset: false,
+      backgroundColor: Colors.black,
+      body: StoryGround(
+        child: Builder(
+          builder: (context) {
+            final colors = context.appColors;
+            final type = context.appType;
+            final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+            if (_photoFailed) {
+              return Stack(
+                children: <Widget>[
+                  Positioned(
+                    left: 8,
+                    top: m.top + 2,
+                    child: _CloseDisc(
+                      onPressed: _backToCapture,
+                      label: l10n.storyCloseLabel,
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: m.stateTop,
+                    child: Center(
+                      child: StateMessage(
+                        kind: StateMessageKind.error,
+                        icon: LucideIcons.circleAlert,
+                        title: l10n.storyPhotoErrorTitle,
+                        body: l10n.storyPhotoErrorBody,
+                        actionLabel: l10n.homeTryAgain,
+                        onAction: _backToCapture,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
+            final shadow = <Shadow>[
+              Shadow(
+                color: colors.overlayShadow,
+                offset: const Offset(0, 1),
+                blurRadius: 3,
+              ),
+            ];
+            final lift = keyboard > 0 ? keyboard + 16 - 190 : 0.0;
+            return Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                Image(
+                  image: seedMediaImage(_path!),
+                  fit: BoxFit.cover,
+                  frameBuilder: (context, child, frame, sync) =>
+                      frame == null && !sync
+                      ? Padding(
+                          padding: EdgeInsets.only(
+                            top: m.top + 60,
+                            bottom: 120,
+                          ),
+                          child: const Skeleton(
+                            kind: SkeletonKind.media,
+                            tone: SkeletonTone.onMedia,
+                          ),
+                        )
+                      : child,
+                  errorBuilder: (context, error, stack) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) setState(() => _photoFailed = true);
+                    });
+                    return const SizedBox.shrink();
+                  },
+                ),
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 140,
+                  child: MediaOverlay(kind: MediaOverlayKind.fadeTop),
+                ),
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 320,
+                  child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
+                ),
+                Positioned(
+                  left: 8,
+                  top: m.top + 2,
+                  child: _CloseDisc(
+                    onPressed: _backToCapture,
+                    label: l10n.storyCloseLabel,
+                  ),
+                ),
+                Positioned(
+                  right: 12,
+                  top: m.top + 8,
+                  child: Column(
+                    spacing: 28,
+                    children: <Widget>[
+                      CreatorTool(
+                        spec: CreatorToolSpec(
+                          icon: AppIcons.type,
+                          label: l10n.storyTextLabel,
+                          onPressed: _startText,
+                        ),
+                      ),
+                      CreatorTool(
+                        spec: CreatorToolSpec(
+                          icon: AppIcons.tryOn,
+                          label: l10n.storyLookTagLabel,
+                          active: _lookPostId != null,
+                          onPressed: () => unawaited(_pickLook()),
+                        ),
+                      ),
+                      const CreatorTool(
+                        spec: CreatorToolSpec(
+                          icon: AppIcons.sparkles,
+                          label: 'Effects',
+                          onPressed: null,
+                        ),
+                      ),
+                      CreatorTool(
+                        spec: CreatorToolSpec(
+                          icon: AppIcons.more,
+                          label: l10n.storyMenuLabel,
+                          onPressed: null,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 190 + (lift > 0 ? lift : 0),
+                  child: _editingText
+                      ? TextField(
+                          controller: _textController,
+                          focusNode: _textFocus,
+                          maxLength: _maxText,
+                          buildCounter:
+                              (
+                                context, {
+                                required currentLength,
+                                required isFocused,
+                                maxLength,
+                              }) => null,
+                          style: type.bodyStrong.copyWith(
+                            color: colors.textOnMedia,
+                            shadows: shadow,
+                          ),
+                          cursorColor: colors.textOnMedia,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _finishText(),
+                          decoration: InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                            hintText: l10n.storyAddText,
+                            hintStyle: type.bodyStrong.copyWith(
+                              color: colors.textOnMediaSoft,
+                            ),
+                          ),
+                        )
+                      : (_text.isEmpty
+                            ? const SizedBox.shrink()
+                            : Text(
+                                _text,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.bodyStrong.copyWith(
+                                  color: colors.textOnMedia,
+                                  shadows: shadow,
+                                ),
+                              )),
+                ),
+                if (_lookLabel != null)
+                  Positioned(
+                    left: 16,
+                    bottom: 132 + (lift > 0 ? lift : 0),
+                    child: LookTagChip(
+                      label: _lookLabel!,
+                      onPressed: () => unawaited(_pickLook()),
+                    ),
+                  ),
+                Positioned(
+                  left: 16,
+                  bottom: m.ios ? 68 : 60,
+                  child: _AudienceChip(
+                    label: _audience == StoryAudience.followers
+                        ? l10n.storyAudienceFollowers
+                        : l10n.storyAudienceEveryone,
+                    onPressed: designer
+                        ? () => setState(
+                            () =>
+                                _audience = _audience == StoryAudience.followers
+                                ? StoryAudience.everyone
+                                : StoryAudience.followers,
+                          )
+                        : null,
+                  ),
+                ),
+                Positioned(
+                  right: 28,
+                  bottom: m.ios ? 76 : 68,
+                  child: _NextDisc(
+                    label: l10n.storyPostLabel,
+                    onPressed: () => unawaited(_publish()),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _backToCapture() {
+    setState(() {
+      _stage = _Stage.capture;
+      _path = null;
+      _photoFailed = false;
+    });
+  }
+
+  void _startText() {
+    setState(() {
+      _editingText = true;
+      _textController.text = _text;
+    });
+    _textFocus.requestFocus();
+  }
+
+  void _finishText() {
+    setState(() {
+      _text = _textController.text.trim();
+      _editingText = false;
+    });
+    _textFocus.unfocus();
+  }
+
+  // Posting ---------------------------------------------------------------
+
+  Widget _posting(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final failed = _post == _PostState.failed;
+    if (_post == _PostState.gone) {
+      return AppScreen(
+        title: l10n.storyPostingTitle,
+        backLabel: l10n.storyBackLabel,
+        onBack: _close,
+        body: Padding(
+          padding: EdgeInsets.only(
+            top: AppPlatform.resolve(context).isIos ? 162 : 219.5,
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: StateMessage(
+              kind: StateMessageKind.empty,
+              icon: LucideIcons.lock,
+              title: l10n.storyPostingGoneTitle,
+              body: _limitHit
+                  ? l10n.storyPostingLimitBody
+                  : l10n.storyPostingGoneBody,
+              actionLabel: l10n.storyBackHome,
+              onAction: () => const HomeRoute().go(context),
+            ),
+          ),
+        ),
+      );
+    }
+    final image = seedMediaImage(_path!);
+    return AppScreen(
+      title: l10n.storyPostingTitle,
+      backLabel: l10n.storyBackLabel,
+      onBack: () => setState(_backToEdit),
+      actions: <Widget>[
+        Button(
+          label: failed ? l10n.homeTryAgain : l10n.storyPostDone,
+          kind: failed ? ButtonKind.primary : ButtonKind.secondary,
+          expand: true,
+          onPressed: failed
+              ? () => unawaited(_publish())
+              : () {
+                  _left = true;
+                  _close();
+                },
+        ),
+      ],
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 40, 16, 0),
+        child: Column(
+          children: <Widget>[
+            Center(
+              child: AppPhoto(
+                image: image,
+                width: 118,
+                height: 148,
+                radius: context.appRadii.sm,
+              ),
+            ),
+            const SizedBox(height: 24),
+            ProcessingCard(
+              stage: failed
+                  ? ProcessingStage.failed
+                  : (_post == _PostState.checking
+                        ? ProcessingStage.checking
+                        : ProcessingStage.uploading),
+              title: l10n.storyPostingCardTitle,
+              detail: failed
+                  ? l10n.storyPostFailedCard
+                  : (_post == _PostState.checking
+                        ? l10n.storyChecking
+                        : l10n.storyUploading((_fraction * 100).round())),
+              image: image,
+              progress: _post == _PostState.checking ? 1 : _fraction,
+              retryLabel: l10n.homeTryAgain,
+              onRetry: () => unawaited(_publish()),
+              onCancel: failed ? null : () => setState(_backToEdit),
+              cancelLabel: l10n.storyPostCancel,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              failed ? l10n.storyPostFailedNote : l10n.storyPostNote,
+              textAlign: TextAlign.center,
+              style: type.caption.copyWith(
+                color: failed ? colors.stateDanger : colors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _backToEdit() {
+    _cancelled = true;
+    _stage = _Stage.edit;
+  }
+}
+
+/// The 36 px glass disc inside a 44 px target (Figma `Icon Button` over
+/// media) with a close glyph.
+class _CloseDisc extends StatelessWidget {
+  const _CloseDisc({required this.onPressed, required this.label});
+
+  final VoidCallback onPressed;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return AppTapArea(
+      onPressed: onPressed,
+      radius: BorderRadius.circular(context.appRadii.full),
+      semanticLabel: label,
+      builder: (context, state) => SizedBox.square(
+        dimension: 44,
+        child: Center(
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: colors.glassPill,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(AppIcons.close, size: 20, color: colors.textOnMedia),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The 40 px raised disc with a chevron that posts the story.
+class _NextDisc extends StatelessWidget {
+  const _NextDisc({required this.onPressed, required this.label});
+
+  final VoidCallback onPressed;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return AppTapArea(
+      onPressed: onPressed,
+      radius: BorderRadius.circular(context.appRadii.full),
+      semanticLabel: label,
+      builder: (context, state) => SizedBox.square(
+        dimension: 44,
+        child: Center(
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: colors.bgRaised,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              AppIcons.chevronRight,
+              size: 22,
+              color: colors.textOnMedia,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The accent audience pill: Followers, or Everyone for a designer.
+class _AudienceChip extends StatelessWidget {
+  const _AudienceChip({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return AppTapArea(
+      onPressed: onPressed,
+      dim: false,
+      radius: BorderRadius.circular(context.appRadii.full),
+      semanticLabel: label,
+      builder: (context, state) => ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Container(
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.accentDefault,
+              borderRadius: BorderRadius.circular(context.appRadii.full),
+            ),
+            child: Text(
+              label,
+              style: context.appType.label.copyWith(color: colors.textOnAccent),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

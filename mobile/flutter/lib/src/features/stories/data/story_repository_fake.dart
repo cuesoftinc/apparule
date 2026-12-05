@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
@@ -5,8 +9,12 @@ import 'package:apparule/src/features/stories/domain/story.dart';
 /// The TEST_MODE story fake over the sample world. Its clock defaults to
 /// the fixed sample instant; items past `expiresAt` are never returned.
 class StoryRepositoryFake implements StoryRepository {
-  StoryRepositoryFake({DateTime Function()? now, this.viewer = 'temi.adeyemi'})
-    : _now = now ?? (() => sampleNow) {
+  StoryRepositoryFake({
+    DateTime Function()? now,
+    this.viewer = 'temi.adeyemi',
+    this.states = '',
+    this.stateOf,
+  }) : _now = now ?? (() => sampleNow) {
     for (final s in sampleStories) {
       final person = sampleOf(s.author);
       _items.add(
@@ -21,6 +29,10 @@ class StoryRepositoryFake implements StoryRepository {
           caption: s.caption,
           lookPostId: s.lookPostId,
           sponsoredCampaignId: s.sponsoredCampaignId,
+          lookLabel: _lookLabel(s.lookPostId),
+          viewCount: s.author == viewer ? s.viewers.length : null,
+          video: s.video,
+          duration: s.video ? const Duration(seconds: 8) : null,
           seen: s.seen,
           isOwn: s.author == viewer,
         ),
@@ -32,6 +44,27 @@ class StoryRepositoryFake implements StoryRepository {
 
   /// The signed-in username.
   final String viewer;
+
+  /// Phone pictures of the states, from the `SAMPLE_STORIES` define: `loading`
+  /// never answers a group, `error` fails it, `noaccess` is a story that is
+  /// gone; `viewers-loading`, `viewers-empty` and `viewers-error` do the same
+  /// for the viewers sheet; `post-uploading`, `post-checking`, `post-error`,
+  /// `post-noaccess` and `post-limit` hold or refuse a posting story.
+  final String states;
+
+  /// Reads the state on each call instead of [states] (the phone proof seam).
+  final String Function()? stateOf;
+
+  String get _state => stateOf?.call() ?? states;
+
+  /// "Ankara Suit · £85" for the look behind [postId].
+  static String? _lookLabel(String? postId) {
+    if (postId == null) return null;
+    final post = samplePosts.where((p) => p.id == postId).firstOrNull;
+    final name = post?.lookName;
+    return name == null ? null : '$name · ${post!.price.text}';
+  }
+
   final List<StoryItem> _items = <StoryItem>[];
   final Map<String, List<StoryViewer>> _viewers = <String, List<StoryViewer>>{};
 
@@ -77,6 +110,15 @@ class StoryRepositoryFake implements StoryRepository {
 
   @override
   Future<StoryGroup> group(String username) async {
+    final own = username == viewer;
+    final states = _state;
+    if (states == 'loading' && !own || states == 'own-loading' && own) {
+      return Completer<StoryGroup>().future;
+    }
+    if (states == 'error' && !own || states == 'own-error' && own) {
+      throw StateError('offline');
+    }
+    if (states == 'noaccess' && !own) throw NotFoundError('gone');
     final items = _live.where((i) => i.author == username).toList()
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     return StoryGroup(username: username, items: items);
@@ -90,6 +132,14 @@ class StoryRepositoryFake implements StoryRepository {
 
   @override
   Future<List<StoryViewer>> viewers(String itemId) async {
+    switch (_state) {
+      case 'viewers-loading':
+        return Completer<List<StoryViewer>>().future;
+      case 'viewers-empty':
+        return const <StoryViewer>[];
+      case 'viewers-error':
+        throw StateError('offline');
+    }
     final cached = _viewers[itemId];
     if (cached != null) return cached;
     final sample = sampleStories.firstWhere(
@@ -115,7 +165,34 @@ class StoryRepositoryFake implements StoryRepository {
   }
 
   @override
-  Future<StoryItem> post({required String mediaAsset, String? caption}) async {
+  Future<StoryItem> post({
+    required String mediaAsset,
+    String? caption,
+    String? lookPostId,
+    StoryAudience audience = StoryAudience.followers,
+    void Function(StoryPostStage stage, double? fraction)? onStage,
+  }) async {
+    switch (_state) {
+      case 'post-uploading':
+        onStage?.call(StoryPostStage.uploading, 0.42);
+        return Completer<StoryItem>().future;
+      case 'post-checking':
+        onStage?.call(StoryPostStage.checking, null);
+        return Completer<StoryItem>().future;
+      case 'post-error':
+        onStage?.call(StoryPostStage.checking, null);
+        throw ApiFailure('refused', status: 422, code: 'refused');
+      case 'post-noaccess':
+        throw NoAccessError('forbidden');
+      case 'post-limit':
+        throw RateLimitedError('limit');
+    }
+    for (final share in <double>[0.2, 0.55, 0.9]) {
+      onStage?.call(StoryPostStage.uploading, share);
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    onStage?.call(StoryPostStage.checking, null);
+    await Future<void>.delayed(const Duration(milliseconds: 600));
     final person = sampleOf(viewer);
     final now = _now();
     final item = StoryItem(
@@ -127,10 +204,20 @@ class StoryRepositoryFake implements StoryRepository {
       createdAt: now,
       expiresAt: now.add(const Duration(hours: 24)),
       caption: caption,
+      lookPostId: lookPostId,
+      lookLabel: _lookLabel(lookPostId),
+      viewCount: 0,
       isOwn: true,
     );
     _items.add(item);
     return item;
+  }
+
+  @override
+  Future<void> reply(String itemId, {String? body, String? reaction}) async {
+    if (!_items.any((i) => i.id == itemId && !i.expiredAt(_now()))) {
+      throw NotFoundError('story_expired');
+    }
   }
 
   @override

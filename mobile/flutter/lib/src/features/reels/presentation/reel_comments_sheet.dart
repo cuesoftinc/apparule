@@ -30,8 +30,8 @@ const List<String> _reactions = <String>[
 
 /// Opens the Figma `Comments Sheet` (Context Reels, 539:51744) over the Reel
 /// [reelId]: a 605 dp dark sheet with the handle, the title, the comment
-/// list, the eight quick reactions and the composer. iOS centres the title;
-/// Android sets it left under a taller handle row.
+/// list, the eight quick reactions and the composer. Both platforms centre
+/// the title; Android has the taller handle row.
 Future<void> showReelCommentsSheet(
   BuildContext context, {
   required String reelId,
@@ -145,7 +145,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                     width: double.infinity,
                     child: Text(
                       l10n.reelsCommentsTitle,
-                      textAlign: ios ? TextAlign.center : TextAlign.start,
+                      textAlign: TextAlign.center,
                       style: type.heading.copyWith(color: colors.textPrimary),
                     ),
                   ),

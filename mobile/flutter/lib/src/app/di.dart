@@ -40,6 +40,7 @@ import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_api.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
+import 'package:apparule/src/features/profile/data/notification_repository_states.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
@@ -50,6 +51,7 @@ import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_api.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
+import 'package:apparule/src/features/stories/data/story_proof.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository_api.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
@@ -75,6 +77,9 @@ AppFlavor appFlavor(Ref ref) => throw UnimplementedError(
 /// Empty states on a phone: Reels over the state fake, never the API.
 const bool _reelStates = String.fromEnvironment('SAMPLE_REELS') == 'states';
 
+/// Phone pictures of the story states (StoryRepositoryFake.states).
+const String _storyStates = String.fromEnvironment('SAMPLE_STORIES');
+
 /// `--dart-define=SAMPLE_MESSAGES=states` draws the Messages Loading, Error,
 /// Empty and No Access states on a phone: messaging over the state fake.
 const bool _messageStates =
@@ -90,6 +95,12 @@ const bool _settingsStates =
 /// states on a phone: the live read fails once, then waits.
 const bool _discoverStates =
     String.fromEnvironment('SAMPLE_DISCOVER') == 'states';
+
+/// `--dart-define=SAMPLE_NOTIFICATIONS=states` draws the Notifications
+/// Loading, Error, Empty and Order Load Error states on a phone, one per
+/// visit.
+const bool _notificationStates =
+    String.fromEnvironment('SAMPLE_NOTIFICATIONS') == 'states';
 
 /// The signed-in account for the social API repositories. It rebuilds when
 /// the session's account changes, so no repository keeps another account's
@@ -240,13 +251,14 @@ List<Override> fakeRepositoryOverrides({
             ? OrderRepositoryApi(dio: ref.watch(apiClientProvider))
             : OrderRepositoryFake()),
   ),
-  notificationRepositoryProvider.overrideWith(
-    (ref) =>
+  notificationRepositoryProvider.overrideWith((ref) {
+    final inner =
         notificationRepository ??
         (apiAuth
             ? NotificationRepositoryApi(dio: ref.watch(apiClientProvider))
-            : NotificationRepositoryFake()),
-  ),
+            : NotificationRepositoryFake());
+    return _notificationStates ? NotificationRepositoryStates() : inner;
+  }),
   // [profileRepository]/[earningsRepository] are the profile/earnings
   // wave's seams: tests pin the fake's clock or switch the seeded viewer
   // (`maisonadaora` renders the populated C14 canvas story).
@@ -256,8 +268,6 @@ List<Override> fakeRepositoryOverrides({
         (apiAuth
             ? ProfileRepositoryApi(dio: ref.watch(apiClientProvider))
             : ProfileRepositoryFake());
-    // The define is invisible to the analyzer.
-    // ignore: dead_code
     return _settingsStates ? ProfileRepositoryStates(inner) : inner;
   }),
   earningsRepositoryProvider.overrideWith(
@@ -280,13 +290,17 @@ List<Override> fakeRepositoryOverrides({
   storyRepositoryProvider.overrideWith(
     (ref) =>
         storyRepository ??
-        (apiSocial
+        (apiSocial && _storyStates.isEmpty
             ? StoryRepositoryApi(
                 dio: _socialDio(ref),
                 viewer: ref.watch(apiViewerProvider),
               )
             : StoryRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
+                // The define is invisible to the analyzer.
+                // ignore: avoid_redundant_argument_values
+                states: _storyStates == 'file' ? '' : _storyStates,
+                stateOf: _storyStates == 'file' ? storyProofState : null,
               )),
   ),
   reelRepositoryProvider.overrideWith(

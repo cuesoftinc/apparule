@@ -2,8 +2,10 @@ import 'package:apparule/src/app/bootstrap.dart';
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_live.dart';
+import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_files.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_live.dart';
+import 'package:apparule/src/features/stories/data/story_proof.dart';
 
 /// prod entrypoint (the default): bare applicationId
 /// `io.cuesoft.apparule`, env from your secrets manager.
@@ -45,9 +47,14 @@ Future<void> main() => bootstrap(
         const String.fromEnvironment('SOCIAL_FAKE') != 'true',
     // CAPTURE_PHOTOS=files reads each pose's frame from the app's storage
     // (dev proof on a phone), with no camera access asked.
-    cameraService: const String.fromEnvironment('CAPTURE_PHOTOS') == 'files'
-        ? CameraServiceFiles()
-        : CameraServiceLive(),
+    // CAPTURE_PHOTOS=sample serves the bundled sample frame, so a phone
+    // picture shows no room or person.
+    cameraService: switch (const String.fromEnvironment('CAPTURE_PHOTOS')) {
+      'files' => CameraServiceFiles(),
+      'sample' => CameraServiceFake(),
+      'proof' => CameraServiceProof(),
+      _ => CameraServiceLive(),
+    },
     mediaPickerService: MediaPickerServiceLive(),
   ),
 );

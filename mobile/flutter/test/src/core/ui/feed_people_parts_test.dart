@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
+import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/notification_row.dart';
 import 'package:apparule/src/core/ui/profile_header.dart';
@@ -240,30 +241,48 @@ void main() {
           expect(picked, ProfileTab.values);
         });
 
-        testWidgets('NotificationRow draws each kind with its sentence', (
+        testWidgets('NotificationRow draws name, sentence, dot and trailing', (
           tester,
         ) async {
           var taps = 0;
-          for (final kind in NotificationRowKind.values) {
-            await pump(
-              tester,
-              SizedBox(
-                width: 393,
-                child: NotificationRow(
-                  kind: kind,
-                  actor: 'Obiageli Nnamdi',
-                  message: 'liked your look.',
-                  age: '2m',
-                  image: null,
-                  unread: true,
-                  onPressed: () => taps++,
-                ),
+          await pump(
+            tester,
+            SizedBox(
+              width: 393,
+              child: NotificationRow(
+                name: 'Obiageli Nnamdi',
+                detail: 'liked your look · 2h',
+                unread: true,
+                trailing: const LiveBadge(),
+                onPressed: () => taps++,
               ),
-            );
-            expect(find.byIcon(kind.icon), findsOneWidget);
-            await tester.tap(find.byType(NotificationRow));
-          }
-          expect(taps, NotificationRowKind.values.length);
+            ),
+          );
+          expect(find.text('Obiageli Nnamdi'), findsOneWidget);
+          expect(find.text('liked your look · 2h'), findsOneWidget);
+          expect(find.text('LIVE'), findsOneWidget);
+          expect(tester.getSize(find.byType(NotificationRow)).height, 72);
+          await tester.tap(find.byType(NotificationRow));
+          expect(taps, 1);
+        });
+
+        testWidgets('NotificationRow leads an event with its date block', (
+          tester,
+        ) async {
+          await pump(
+            tester,
+            SizedBox(
+              width: 393,
+              child: NotificationRow(
+                name: 'Lagos Fashion Week',
+                detail: 'starts tomorrow at 6pm · 2d',
+                date: (month: 'Dec', day: '5'),
+                onPressed: () {},
+              ),
+            ),
+          );
+          expect(find.text('DEC'), findsOneWidget);
+          expect(find.text('5'), findsOneWidget);
         });
 
         testWidgets('UploadSlot adds and removes', (tester) async {

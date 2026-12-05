@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 
 /// One story payload as the domain item. A video story shows its poster (the
@@ -23,6 +24,12 @@ StoryItem storyFromJson(Map<String, dynamic> json, {required String viewer}) {
     caption: json['text_overlay'] as String?,
     lookPostId: look['post_id'] as String?,
     sponsoredCampaignId: sponsored['serve_id'] as String?,
+    lookLabel: _lookLabel(look),
+    viewCount: (json['view_count'] as num?)?.toInt(),
+    video: json['kind'] == 'video',
+    duration: (media['duration_ms'] as num?)?.toInt() == null
+        ? null
+        : Duration(milliseconds: (media['duration_ms'] as num).toInt()),
     seen: json['seen'] as bool? ?? false,
     isOwn: author.username == viewer,
   );
@@ -61,4 +68,18 @@ StoryViewer storyViewerFromJson(Map<String, dynamic> json) {
     reaction: json['reaction'] as String?,
     replied: json['replied'] as bool? ?? false,
   );
+}
+
+/// `Teal Kaftan · £72` for a tagged look: the look's caption and its price in
+/// its own currency, either alone when the other is missing.
+String? _lookLabel(Map<String, dynamic> look) {
+  if (look.isEmpty) return null;
+  final caption = (look['caption'] as String? ?? '').trim();
+  final price = mapOf(look['price']);
+  final amount = (price['amount_minor'] as num?)?.toInt();
+  final money = amount == null
+      ? null
+      : formatMoney(amount, currency: price['currency'] as String? ?? 'NGN');
+  final parts = <String>[if (caption.isNotEmpty) caption, ?money];
+  return parts.isEmpty ? null : parts.join(' · ');
 }

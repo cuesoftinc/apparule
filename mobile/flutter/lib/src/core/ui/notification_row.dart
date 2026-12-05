@@ -1,138 +1,110 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/date_block.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Figma `Notification Row` Kind axis (527:4787), plus the D82 kinds
-/// that draw with the same row.
-enum NotificationRowKind {
-  like(AppIcons.heart),
-  comment(AppIcons.comment),
-  follow(AppIcons.userPlus),
-  storyReply(AppIcons.messages),
-  eventReminder(AppIcons.calendar),
-  liveStarted(AppIcons.radio),
-  message(AppIcons.messages),
-  messageRequest(AppIcons.messages),
-  adReview(AppIcons.megaphone),
-  adBudgetUsed(AppIcons.wallet),
-  adEnded(AppIcons.megaphone),
-  order(AppIcons.bag);
-
-  const NotificationRowKind(this.icon);
-
-  final IconData icon;
-}
-
-/// NotificationRow — the Figma `Notification Row` set (527:4787): a 44 px
-/// avatar with the kind glyph badge, the sentence (the actor in Body
-/// Strong), the age, an optional trailing media thumb and the unread dot.
+/// NotificationRow — the Figma `Notification Row` set (527:4787): a 72 px row
+/// with a 44 px avatar (a [DateBlock] for an event), the name in Name over
+/// the sentence and age in Caption, an optional trailing part (a 44 px thumb
+/// of the look, a Follow chip or a Live badge) and the 8 px unread dot 4 px
+/// from the left edge.
 class NotificationRow extends StatelessWidget {
   const NotificationRow({
-    required this.kind,
-    required this.actor,
-    required this.message,
-    required this.age,
-    required this.image,
+    required this.name,
+    required this.detail,
     required this.onPressed,
+    this.image,
     this.unread = false,
     this.thumb,
+    this.date,
+    this.trailing,
     super.key,
   });
 
-  final NotificationRowKind kind;
-  final String actor;
-  final String message;
-  final String age;
+  final String name;
+
+  /// The sentence and the age, such as `liked your look · 2h`.
+  final String detail;
   final ImageProvider<Object>? image;
   final bool unread;
 
   /// The post, reel or look this is about.
   final ImageProvider<Object>? thumb;
+
+  /// An event reminder leads with the date instead of the avatar.
+  final ({String month, String day})? date;
+
+  /// A Follow chip or Live badge; wins over [thumb].
+  final Widget? trailing;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
+    final end =
+        trailing ??
+        (thumb == null
+            ? null
+            : AppPhoto(
+                image: thumb,
+                width: 44,
+                height: 44,
+                radius: context.appRadii.xs,
+              ));
     return AppTapArea(
       onPressed: onPressed,
-      radius: BorderRadius.circular(context.appRadii.md),
-      semanticLabel: '$actor $message, $age',
-      builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 72),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16,
-            vertical: AppSpaceTokens.s8,
-          ),
-          child: Row(
-            children: <Widget>[
-              SizedBox.square(
-                dimension: 48,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: <Widget>[
-                    Avatar(name: actor, image: image),
-                    Positioned(
-                      right: -2,
-                      bottom: -2,
-                      child: Container(
-                        width: 20,
-                        height: 20,
-                        decoration: BoxDecoration(
-                          color: colors.accentDefault,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: colors.bgSurface, width: 2),
+      radius: BorderRadius.circular(context.appRadii.xs),
+      semanticLabel: '$name $detail${unread ? ', unread' : ''}',
+      builder: (context, state) => SizedBox(
+        height: 72,
+        child: Stack(
+          alignment: Alignment.centerLeft,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
+                vertical: AppSpaceTokens.s8,
+              ),
+              child: Row(
+                spacing: AppSpaceTokens.s12,
+                children: <Widget>[
+                  if (date case final date?)
+                    DateBlock(month: date.month, day: date.day)
+                  else
+                    Avatar(name: name, image: image),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: AppSpaceTokens.s2,
+                      children: <Widget>[
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: type.name.copyWith(color: colors.textPrimary),
                         ),
-                        child: Icon(
-                          kind.icon,
-                          size: 10,
-                          color: colors.textOnAccent,
+                        Text(
+                          detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: type.caption.copyWith(
+                            color: colors.textSecondary,
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpaceTokens.s12),
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: <InlineSpan>[
-                      TextSpan(
-                        text: actor,
-                        style: type.bodyStrong.copyWith(
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                      TextSpan(text: ' $message '),
-                      TextSpan(
-                        text: age,
-                        style: type.caption.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ],
                   ),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.body.copyWith(color: colors.textPrimary),
-                ),
+                  ?end,
+                ],
               ),
-              if (thumb != null) ...<Widget>[
-                const SizedBox(width: AppSpaceTokens.s12),
-                AppPhoto(
-                  image: thumb,
-                  width: 44,
-                  height: 44,
-                  radius: context.appRadii.sm,
-                ),
-              ],
-              if (unread) ...<Widget>[
-                const SizedBox(width: AppSpaceTokens.s8),
-                Container(
+            ),
+            if (unread)
+              Padding(
+                padding: const EdgeInsets.only(left: AppSpaceTokens.s4),
+                child: Container(
                   width: 8,
                   height: 8,
                   decoration: BoxDecoration(
@@ -140,9 +112,8 @@ class NotificationRow extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                 ),
-              ],
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );

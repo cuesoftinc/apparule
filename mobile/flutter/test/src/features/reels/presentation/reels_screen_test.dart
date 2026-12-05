@@ -51,6 +51,8 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Comment').first);
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Comments'), findsOneWidget);
+    // The Figma title is centred on the sheet, 393 wide.
+    expect(tester.getCenter(find.text('Comments')).dx, closeTo(196.5, 0.5));
   });
 
   testWidgets('Loading, Error and Empty', (tester) async {

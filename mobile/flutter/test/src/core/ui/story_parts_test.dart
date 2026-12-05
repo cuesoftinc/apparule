@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/duration_chip.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
@@ -253,7 +254,9 @@ void main() {
           expect(tester.getSize(find.byType(LookTagChip)).height, 44);
         });
 
-        testWidgets('ViewerRow shows reaction and Replied tag', (tester) async {
+        testWidgets('ViewerRow shows the heart and Replied tag', (
+          tester,
+        ) async {
           await pump(
             tester,
             SizedBox(
@@ -269,7 +272,7 @@ void main() {
             ),
           );
           expect(find.text('Replied'), findsOneWidget);
-          expect(find.text('🔥'), findsOneWidget);
+          expect(find.byIcon(AppIcons.heart), findsOneWidget);
           expect(find.text('12m'), findsOneWidget);
         });
 
