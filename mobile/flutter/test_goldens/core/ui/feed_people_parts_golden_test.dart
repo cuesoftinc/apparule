@@ -1,8 +1,8 @@
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
-import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/follow_chip.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
+import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/notification_row.dart';
 import 'package:apparule/src/core/ui/profile_header.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
