@@ -51,8 +51,9 @@ void main() {
 
   test('a designer audience sees the designer-side rows (role-switch '
       'seam)', () async {
-    final notifications = await fake(audienceIds: <String>{'des-iyabo'})
-        .notifications();
+    final notifications = await fake(
+      audienceIds: <String>{'des-iyabo'},
+    ).notifications();
 
     expect(notifications.map((n) => n.id).toSet(), <String>{
       'ntf-request-iyabo',

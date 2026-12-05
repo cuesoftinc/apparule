@@ -27,8 +27,9 @@ void main() {
       ),
       postRepository: postRepository,
     );
-    routerOf(tester)
-        .go(const PostCommentsRoute(id: 'post-adaora-ivory-mermaid').location);
+    routerOf(
+      tester,
+    ).go(const PostCommentsRoute(id: 'post-adaora-ivory-mermaid').location);
     await tester.pumpAndSettle();
   }
 

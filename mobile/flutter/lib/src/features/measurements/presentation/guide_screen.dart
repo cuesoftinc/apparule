@@ -84,10 +84,9 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
     if (!mounted) return;
     // Opened from the viewfinder's Help: go back to it. From the launcher
     // there is no viewfinder yet, so the guide is replaced by one.
-    final open = GoRouter.of(context)
-        .routerDelegate
-        .currentConfiguration
-        .matches;
+    final open = GoRouter.of(
+      context,
+    ).routerDelegate.currentConfiguration.matches;
     if (open.any((m) => m.matchedLocation == const CaptureRoute().location)) {
       context.pop();
     } else {

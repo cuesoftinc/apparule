@@ -164,9 +164,11 @@ void main() {
   });
 
   test('one status per order across every projection', () {
-    final seed = jsonDecode(
-      File('assets/seed/dev/orders.json').readAsStringSync(),
-    ) as Map<String, dynamic>;
+    final seed =
+        jsonDecode(
+              File('assets/seed/dev/orders.json').readAsStringSync(),
+            )
+            as Map<String, dynamic>;
     final rows = (seed['orders'] as List<dynamic>).cast<Map<String, dynamic>>();
     expect(rows, hasLength(sampleOrders.length));
     for (final row in rows) {

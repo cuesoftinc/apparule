@@ -181,7 +181,8 @@ void main() {
     });
 
     test('any other callback error is unknown with its description', () async {
-      onAuthenticate = () async => 'apparule://app/signin?error=sso_failed&error_description=Try%20again';
+      onAuthenticate = () async =>
+          'apparule://app/signin?error=sso_failed&error_description=Try%20again';
 
       await expectLater(
         build().signInWithGoogle(),
@@ -311,9 +312,11 @@ void main() {
   });
 
   group('emailed code', () {
-    Map<String, dynamic> posted(String path) => jsonDecode(
-      adapter.requests.firstWhere((r) => r.options.path == path).body,
-    ) as Map<String, dynamic>;
+    Map<String, dynamic> posted(String path) =>
+        jsonDecode(
+              adapter.requests.firstWhere((r) => r.options.path == path).body,
+            )
+            as Map<String, dynamic>;
 
     test('requests a code and reports its timings', () async {
       useReply(
@@ -491,8 +494,9 @@ void main() {
 
   group('restoreSession', () {
     test('a valid token restores the session', () async {
-      when(() => persistence.readSessionToken())
-          .thenAnswer((_) async => 'tok-1');
+      when(
+        () => persistence.readSessionToken(),
+      ).thenAnswer((_) async => 'tok-1');
 
       expect(await build().restoreSession(), _expectedSession);
       expect(adapter.requests.single.options.path, '/api/v1/me');
@@ -505,8 +509,9 @@ void main() {
     });
 
     test('401 clears the token and returns null', () async {
-      when(() => persistence.readSessionToken())
-          .thenAnswer((_) async => 'stale');
+      when(
+        () => persistence.readSessionToken(),
+      ).thenAnswer((_) async => 'stale');
       useReply((options, body) => _json(401, {}));
 
       expect(await build().restoreSession(), isNull);
@@ -514,8 +519,9 @@ void main() {
     });
 
     test('an unreachable API returns null and keeps the token', () async {
-      when(() => persistence.readSessionToken())
-          .thenAnswer((_) async => 'tok-1');
+      when(
+        () => persistence.readSessionToken(),
+      ).thenAnswer((_) async => 'tok-1');
       useReply((options, body) {
         throw DioException.connectionError(
           requestOptions: options,

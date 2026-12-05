@@ -236,8 +236,9 @@ void main() {
     });
 
     test('decline records the required reason', () async {
-      final declined = await fake(viewer: 'iyabo.asooke')
-          .decline('req-apr-1031', DeclineReason.timelineTooTight);
+      final declined = await fake(
+        viewer: 'iyabo.asooke',
+      ).decline('req-apr-1031', DeclineReason.timelineTooTight);
       expect(declined.status, OrderStatus.declined);
       expect(declined.declineReason, DeclineReason.timelineTooTight);
     });

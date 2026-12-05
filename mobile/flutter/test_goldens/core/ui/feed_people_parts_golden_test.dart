@@ -30,7 +30,9 @@ Widget _post(FeedPostKind kind, {bool following = true}) => FeedPost(
   commentCount: '86',
   repostCount: '142',
   shareCount: '318',
-  repostedBy: kind == FeedPostKind.organic ? 'Reposted by Sartoria Marchetti' : null,
+  repostedBy: kind == FeedPostKind.organic
+      ? 'Reposted by Sartoria Marchetti'
+      : null,
   following: following,
   onFollow: () {},
   onLike: () {},

@@ -381,9 +381,9 @@ class _SummaryCard extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpaceTokens.s2),
                 AppPressable(
-                  onPressed: () =>
-                      PublicProfileRoute(username: counterpartyUsername)
-                          .push<void>(context),
+                  onPressed: () => PublicProfileRoute(
+                    username: counterpartyUsername,
+                  ).push<void>(context),
                   semanticLabel: 'View $counterpartyUsername profile',
                   excludeSemantics: true,
                   builder: (context, state) => Text(

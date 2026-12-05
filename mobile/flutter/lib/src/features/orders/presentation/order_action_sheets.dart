@@ -480,8 +480,9 @@ class _ShipFormState extends State<_ShipForm> {
           expand: true,
           onPressed: () {
             final tracking = _tracking.text.trim();
-            Navigator.of(context)
-                .pop((tracking: tracking.isEmpty ? null : tracking));
+            Navigator.of(
+              context,
+            ).pop((tracking: tracking.isEmpty ? null : tracking));
           },
         ),
         _footer(context, l10n.shipFooter),

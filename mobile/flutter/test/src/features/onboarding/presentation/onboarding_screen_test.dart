@@ -516,8 +516,9 @@ void main() {
             await tester.pumpApp(
               Builder(
                 builder: (context) => MediaQuery(
-                  data: MediaQuery.of(context)
-                      .copyWith(textScaler: TextScaler.linear(scale)),
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: TextScaler.linear(scale)),
                   child: OnboardingScreen(platform: platform),
                 ),
               ),

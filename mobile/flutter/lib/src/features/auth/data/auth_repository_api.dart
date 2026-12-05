@@ -14,10 +14,11 @@ import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 
 /// Opens [url] in the system browser tab and resolves with the app-link
 /// the browser lands on; the `flutter_web_auth_2` seam, swapped in tests.
-typedef WebAuthenticate = Future<String> Function({
-  required String url,
-  required String callbackUrlScheme,
-});
+typedef WebAuthenticate =
+    Future<String> Function({
+      required String url,
+      required String callbackUrlScheme,
+    });
 
 Future<String> _defaultWebAuthenticate({
   required String url,

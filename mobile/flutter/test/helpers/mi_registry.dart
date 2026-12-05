@@ -126,8 +126,9 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
           initialSession: AuthRepositoryFake.seedSession,
         ),
       );
-      routerOf(tester)
-          .go(const RequestRoute(postId: 'post-adaora-ivory-mermaid').location);
+      routerOf(
+        tester,
+      ).go(const RequestRoute(postId: 'post-adaora-ivory-mermaid').location);
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
@@ -259,8 +260,9 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
           initialSession: AuthRepositoryFake.seedSession,
         ),
       );
-      routerOf(tester)
-          .go(const RequestRoute(postId: 'post-adaora-ivory-mermaid').location);
+      routerOf(
+        tester,
+      ).go(const RequestRoute(postId: 'post-adaora-ivory-mermaid').location);
       await tester.pumpAndSettle();
     },
   ),

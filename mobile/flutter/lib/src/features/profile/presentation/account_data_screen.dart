@@ -62,8 +62,9 @@ class _AccountDataScreenState extends ConsumerState<AccountDataScreen> {
         message = l10n.accountDataDeletionFailed;
       }
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(message)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
       }
     }
   }

@@ -148,8 +148,9 @@ void main() {
 
       // Step 3 — review retells the request, then submit.
       await $('Review Your Request').waitUntilVisible();
-      await $('Ankara maxi skirt with structured waistband — maisonadaora')
-          .waitUntilVisible();
+      await $(
+        'Ankara maxi skirt with structured waistband — maisonadaora',
+      ).waitUntilVisible();
       await $('Submit Request').tap();
 
       // Success: the MI-10 confetti burst over "Request sent".

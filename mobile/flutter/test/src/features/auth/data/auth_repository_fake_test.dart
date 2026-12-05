@@ -140,8 +140,9 @@ void main() {
 
         expect(persistence.sessionToken, isNull);
         expect(
-          await AuthRepositoryFake(persistenceService: persistence)
-              .restoreSession(),
+          await AuthRepositoryFake(
+            persistenceService: persistence,
+          ).restoreSession(),
           isNull,
         );
       },

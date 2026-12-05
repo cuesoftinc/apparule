@@ -691,8 +691,9 @@ Future<void> _deleteSession(
     () => ref.read(vaultActionsProvider.notifier).deleteSession(sessionId),
   );
   if (ok && context.mounted) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(l10n.vaultSessionDeleted)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.vaultSessionDeleted)));
   }
 }
 
@@ -753,8 +754,9 @@ Future<void> _export(
         final csv = await repository.exportSessionCsv(session.id);
         await Clipboard.setData(ClipboardData(text: csv));
         if (context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(l10n.vaultExportedToast)));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l10n.vaultExportedToast)));
         }
       }
     }

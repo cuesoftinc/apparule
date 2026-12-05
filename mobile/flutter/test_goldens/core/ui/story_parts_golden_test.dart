@@ -41,10 +41,15 @@ void main() {
         ),
       ),
       'L loading': () => const Center(
-        child: StoryRing(name: 'Sartoria Marchetti', image: null, loading: true),
+        child: StoryRing(
+          name: 'Sartoria Marchetti',
+          image: null,
+          loading: true,
+        ),
       ),
-      'L disabled': () =>
-          const Center(child: StoryRing(name: 'Sartoria Marchetti', image: null)),
+      'L disabled': () => const Center(
+        child: StoryRing(name: 'Sartoria Marchetti', image: null),
+      ),
     },
   );
 

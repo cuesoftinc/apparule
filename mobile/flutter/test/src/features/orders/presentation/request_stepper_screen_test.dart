@@ -48,8 +48,9 @@ void main() {
       orderRepository: orders,
       measurementRepository: measurementRepository,
     );
-    routerOf(tester)
-        .go(const RequestRoute(postId: 'post-adaora-ivory-mermaid').location);
+    routerOf(
+      tester,
+    ).go(const RequestRoute(postId: 'post-adaora-ivory-mermaid').location);
     await tester.pumpAndSettle();
     return orders;
   }

@@ -50,8 +50,9 @@ void main() {
 
   test('lists every page and skips kinds the app has no row for', () async {
     final server = rig();
-    final list = await NotificationRepositoryApi(dio: server.dio)
-        .notifications();
+    final list = await NotificationRepositoryApi(
+      dio: server.dio,
+    ).notifications();
 
     expect(list.map((note) => note.id), <String>['n1', 'n2', 'n3']);
     expect(list.first.actorUsername, 'iyabo.asooke');

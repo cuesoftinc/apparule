@@ -18,18 +18,21 @@ void main() {
           value: any(named: 'value'),
         ),
       ).thenAnswer((_) async {});
-      when(() => storage.read(key: any(named: 'key')))
-          .thenAnswer((_) async => 'token-1');
-      when(() => storage.delete(key: any(named: 'key')))
-          .thenAnswer((_) async {});
+      when(
+        () => storage.read(key: any(named: 'key')),
+      ).thenAnswer((_) async => 'token-1');
+      when(
+        () => storage.delete(key: any(named: 'key')),
+      ).thenAnswer((_) async {});
 
       final service = PersistenceService(secureStorage: storage);
       await service.writeSessionToken('token-1');
       expect(await service.readSessionToken(), 'token-1');
       await service.clearSessionToken();
 
-      verify(() => storage.write(key: 'session_token', value: 'token-1'))
-          .called(1);
+      verify(
+        () => storage.write(key: 'session_token', value: 'token-1'),
+      ).called(1);
       verify(() => storage.delete(key: 'session_token')).called(1);
     });
 
