@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cuesoftinc/apparule/api/common/internal/outbox"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 )
@@ -86,18 +85,18 @@ func flushBeforeResponse(next http.Handler, flush func(context.Context)) http.Ha
 
 // wireDispatcher makes the publisher wake the consumers of what it publishes and returns the recheck every
 // settle pass ends with. Where CPU is always allocated the consumers run on their own: nothing to wake.
-func wireDispatcher(onRequestCPU bool, p *outbox.Publisher, d *wake.Dispatcher) (recheck func(context.Context)) {
+func wireDispatcher(onRequestCPU bool, setWake func(func(context.Context, []string)), d *wake.Dispatcher) (recheck func(context.Context)) {
 	if !onRequestCPU {
 		return func(context.Context) {}
 	}
-	p.Wake = d.Wake
+	setWake(d.Wake)
 	return d.Recheck
 }
 
 // wireSettle is the settle the server runs: the publisher wakes the consumers of what it publishes, and the
 // settle ends with the recheck (wireDispatcher). flush publishes the outbox; drain handles what is waiting.
-func wireSettle(onRequestCPU bool, p *outbox.Publisher, d *wake.Dispatcher, drain func(context.Context, time.Duration) bool, flush func(context.Context) (int, error)) settler {
-	return newSettler(drain, flush, wireDispatcher(onRequestCPU, p, d), settleBudget)
+func wireSettle(onRequestCPU bool, setWake func(func(context.Context, []string)), d *wake.Dispatcher, drain func(context.Context, time.Duration) bool, flush func(context.Context) (int, error)) settler {
+	return newSettler(drain, flush, wireDispatcher(onRequestCPU, setWake, d), settleBudget)
 }
 
 // settler is one settle (S-14): common's consumers handle what is waiting

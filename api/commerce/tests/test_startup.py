@@ -1,8 +1,11 @@
 import asyncio
+import errno
+import socket
 import time
 from types import SimpleNamespace
 
 import aiokafka.client
+import aiokafka.conn
 import pytest
 from aiokafka import AIOKafkaClient
 from aiokafka.errors import KafkaConnectionError
@@ -274,6 +277,67 @@ async def test_a_connect_that_fails_fast_is_not_probed_again():
         await create("b1", 9093, request_timeout_ms=5000)
     assert await create("b1", 9093, request_timeout_ms=5000) == "c1"
     assert net.dials == [("b1", 9093)]
+
+
+# What loop.create_connection raises through aiokafka's create_conn: a refused connect and an unresolvable host are
+# plain OSErrors that arrive at once; only a lost SYN is a TimeoutError (a subclass of OSError).
+FAST_OS_ERRORS = [
+    pytest.param(ConnectionRefusedError(errno.ECONNREFUSED, "Connect call failed"), id="refused"),
+    pytest.param(socket.gaierror(socket.EAI_NONAME, "Name or service not known"), id="unresolvable"),
+    pytest.param(OSError(errno.EHOSTUNREACH, "No route to host"), id="no-route"),
+]
+
+
+@pytest.mark.parametrize("fast", FAST_OS_ERRORS)
+@hard_timeout
+async def test_an_os_error_that_arrives_at_once_is_not_a_lost_syn(fast):
+    net = DroppedSyns(0)
+    real = Connects(fast, fast, "c1")
+    g = BrokerGate(net.dial, 0.05, (0.15,))
+    create = g.create_conn(real)
+    with pytest.raises(type(fast)):
+        await create("b1", 9093, request_timeout_ms=5000)
+    host = g._hosts[("b1", 9093)]
+    assert host.reached and host.failures == 1  # the network answered: it stays reached, and the failure backs off
+    with pytest.raises(type(fast)):
+        await create("b1", 9093, request_timeout_ms=5000)
+    assert real.started[1] - real.started[0] >= 0.15 - 0.005
+    assert await create("b1", 9093, request_timeout_ms=5000) == "c1"
+    assert net.dials == [("b1", 9093)]  # probed once: no failure of this kind costs another probe, or another port
+
+
+@hard_timeout
+async def test_a_connect_to_a_closed_port_through_aiokafka_is_not_a_lost_syn():
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    net = DroppedSyns(0)
+    g = BrokerGate(net.dial, 0.05, (0.01,))
+    create = g.create_conn(aiokafka.conn.create_conn)
+    with pytest.raises(ConnectionRefusedError):
+        await create("127.0.0.1", port, request_timeout_ms=2000)
+    host = g._hosts[("127.0.0.1", port)]
+    assert host.reached and host.failures == 1
+    with pytest.raises(ConnectionRefusedError):
+        await create("127.0.0.1", port, request_timeout_ms=2000)
+    assert net.dials == [("127.0.0.1", port)]
+
+
+@hard_timeout
+async def test_a_lost_syn_through_the_connect_resets_reached_but_a_fast_failure_after_it_does_not():
+    net = DroppedSyns(0)
+    real = Connects(TimeoutError(), ConnectionRefusedError(errno.ECONNREFUSED, "refused"), "c1")
+    g = BrokerGate(net.dial, 0.05, (0.01,))
+    create = g.create_conn(real)
+    with pytest.raises(TimeoutError):
+        await create("b1", 9093, request_timeout_ms=5000)
+    assert not g._hosts[("b1", 9093)].reached
+    with pytest.raises(ConnectionRefusedError):  # probed again, answered, then refused at once
+        await create("b1", 9093, request_timeout_ms=5000)
+    assert g._hosts[("b1", 9093)].reached
+    assert await create("b1", 9093, request_timeout_ms=5000) == "c1"
+    assert net.dials == [("b1", 9093), ("b1", 9093)]
 
 
 @hard_timeout

@@ -46,7 +46,8 @@ class _Host:
 class BrokerGate:
     """One probe or connect at a time per host:port, a backoff after every failed attempt (kept across calls), and
     a TCP probe before the first real connect to a host. Ports held per host: 8 in the first 30 s of unanswered
-    attempts (at 0, 1.5, 3.5, 6.5, 11.5, 16.5, 21.5, 26.5 s), 6 in each 30 s after, 10 if connects fail fast."""
+    attempts (at 0, 1.5, 3.5, 6.5, 11.5, 16.5, 21.5, 26.5 s), 6 in each 30 s after; a connect refused at once frees
+    its port, so it costs at most 10 attempts in 30 s."""
 
     def __init__(
         self,

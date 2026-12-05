@@ -3,6 +3,7 @@ package wake
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"maps"
 	"net/http"
@@ -317,5 +318,59 @@ func TestTheSettleIsRecordedEvenIfThePassEndedAfterTheAnswer(t *testing.T) {
 	}
 	if l.called != 1 || l.ctxErr != nil || !slices.Equal(l.done(), []int64{1}) {
 		t.Fatalf("recorded %d times with ctx error %v, settled %v; want the record written with a live context", l.called, l.ctxErr, l.done())
+	}
+}
+
+// errLedger cannot read: what is unconfirmed is unknown, which a pass says and carries on from.
+type errLedger struct {
+	memLedger
+	settledCalls int
+}
+
+func (l *errLedger) Unsettled(context.Context, time.Duration) ([]Row, error) {
+	return nil, errors.New("ledger away")
+}
+
+func (l *errLedger) Settled(ctx context.Context, ids []int64) error {
+	l.settledCalls++
+	return l.memLedger.Settled(ctx, ids)
+}
+
+func TestWakeWithAnUnreadableLedgerWarnsAndStillWakesTheTarget(t *testing.T) {
+	out := logs(t)
+	commerce, segmentation := serve(t, 0, "true"), serve(t, 0, "true")
+	l := &errLedger{}
+	dispatcher(l, commerce, segmentation, time.Second).Wake(context.Background(), []string{evCommerce})
+	if commerce.count() != 1 {
+		t.Fatalf("commerce hit %d times; an unreadable ledger must not stop the wake", commerce.count())
+	}
+	if !strings.Contains(out.String(), "unconfirmed settles not read") || !strings.Contains(out.String(), "ledger away") || !strings.Contains(out.String(), "level=WARN") {
+		t.Fatalf("log %q; want a warning that the ledger was not read", out)
+	}
+	if l.settledCalls != 1 {
+		t.Fatalf("settle recorded %d times; want the answer recorded, with no rows to cover", l.settledCalls)
+	}
+}
+
+func TestRecheckWithAnUnreadableLedgerWarnsAndCallsNobody(t *testing.T) {
+	out := logs(t)
+	commerce, segmentation := serve(t, 0, "true"), serve(t, 0, "true")
+	dispatcher(&errLedger{}, commerce, segmentation, time.Second).Recheck(context.Background())
+	if commerce.count()+segmentation.count() != 0 {
+		t.Fatal("a recheck that could not read the ledger woke a service")
+	}
+	if !strings.Contains(out.String(), "unconfirmed settles not read") || !strings.Contains(out.String(), "level=WARN") {
+		t.Fatalf("log %q; want a warning that the ledger was not read", out)
+	}
+}
+
+// A wake only dispatches: the report of rows nobody handled belongs to the recheck.
+func TestWakeNeverReportsUnhandledRows(t *testing.T) {
+	out := logs(t)
+	commerce, segmentation := serve(t, 0, "false"), serve(t, 0, "false")
+	l := &memLedger{rows: []Row{{1, evCommerce, UnhandledAfter + time.Hour}}}
+	dispatcher(l, commerce, segmentation, time.Second).Wake(context.Background(), []string{evCommerce})
+	if strings.Contains(out.String(), "published rows still unhandled") {
+		t.Fatalf("a wake reported unhandled rows: %s", out)
 	}
 }

@@ -296,3 +296,22 @@ func TestSettleTimeoutOutlastsTheTargetsBudget(t *testing.T) {
 		}
 	}
 }
+
+// New is what the server wakes through: a call waits SettleTimeout, signs only on Cloud Run, and asks the metadata server.
+func TestNewWaitsSettleTimeoutAndAsksTheMetadataServerForTokens(t *testing.T) {
+	t.Setenv("K_SERVICE", "")
+	t.Setenv("CLOUD_RUN_JOB", "")
+	w := New()
+	if w.timeout != 25*time.Second {
+		t.Fatalf("New().timeout = %s; want 25s", w.timeout)
+	}
+	if w.identity != "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity" {
+		t.Fatalf("New().identity = %q", w.identity)
+	}
+	if w.client == nil || w.client.Timeout != 0 {
+		t.Fatalf("New().client = %+v; want a client whose only bound is the call's context", w.client)
+	}
+	if w.idTokens {
+		t.Fatal("New() signs calls outside Cloud Run")
+	}
+}

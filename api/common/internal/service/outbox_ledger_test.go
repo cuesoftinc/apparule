@@ -71,6 +71,39 @@ func TestUnsettledRowsAreListedOldestFirstAndTheLimitKeepsTheOldest(t *testing.T
 	}
 }
 
+// One look at the unconfirmed rows is cut off at 1000, and what it keeps is the rows that have waited longest.
+func TestTheLedgerListsAtMostAThousandOfTheOldestUnconfirmedRows(t *testing.T) {
+	e := setup(t)
+	const rows = 1005
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO outbox (event, message_key, payload, published_at)
+			SELECT 'test.event', 'k' || g, '{}', now() - make_interval(secs => $1 - g) FROM generate_series(1, $1::int) g`, rows)
+		return err
+	})
+	var all []int64
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		listed, err := repository.UnsettledRows(ctx, tx, 0, rows+1)
+		for _, r := range listed {
+			all = append(all, r.ID)
+		}
+		return err
+	})
+	if len(all) != rows {
+		t.Fatalf("%d rows published; the unbounded look listed %d", rows, len(all))
+	}
+	got, err := outbox.Ledger{DB: e.db}.Unsettled(context.Background(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]int64, len(got))
+	for i, r := range got {
+		ids[i] = r.ID
+	}
+	if len(ids) != 1000 || !slices.Equal(ids, all[:1000]) {
+		t.Fatalf("the ledger listed %d rows (first %v); want the 1000 oldest of the %d", len(ids), ids[:min(3, len(ids))], rows)
+	}
+}
+
 // Rows published before 0011 were confirmed by the old wake: the migration marks them settled, and leaves
 // unpublished ones alone, so the first recheck after the upgrade does not settle the whole history again.
 func TestMigration0011SettlesTheRowsPublishedBeforeIt(t *testing.T) {

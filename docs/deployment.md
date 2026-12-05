@@ -148,12 +148,13 @@ runs after a response: no background publisher, consumer loop or timer
   through it, including the ones to the brokers the cluster advertises after
   the bootstrap. The bound is per host, and the gate probes every bootstrap
   host: N hosts hold N times it (staging has one). Worst case, 8 ports per
-  host are held in the first 30 s and 6 in each 30 s after, so at most 16 % of
-  the 64 per host; a refused connect that frees its port at once costs at most
-  10. A probe that answered holds one more port for 120 s
-  (`tcpTimeWaitTimeoutSec`) once per host, and so does every connect that
-  completes TCP and then fails (TLS, SASL or API version error): with the 4 s
-  backoff about 30 such ports are held at once per host. Startup gives up
+  host are held in the first 30 s and 6 in each 30 s after. A refused connect
+  frees its port at once, so it costs only its attempts: at most 10 attempts in
+  30 s (at 0, 0.5, 1.5, 3.5 and 7.5 s, then every 4 s), 16 % of the 64 per
+  host, each free again at once. A probe that answered holds one more port
+  for 120 s (`tcpTimeWaitTimeoutSec`) once per host, and so does every connect
+  that completes TCP and then fails (TLS, SASL or API version error): with the
+  4 s backoff about 30 such ports are held at once per host. Startup gives up
   after 150 s.
 - `commerce` sends the push summary of a closed social window inside a settle
   (or when the next social notification arrives), not on a timer.

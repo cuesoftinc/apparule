@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cuesoftinc/apparule/api/common/internal/outbox"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 )
@@ -240,6 +239,30 @@ func TestSettleDoesNotRecheckForACallerThatIsGone(t *testing.T) {
 	}
 }
 
+// A caller that goes away while the recheck runs ends it at once: the recheck is bound to the caller's context.
+func TestACallerThatGoesAwayDuringTheRecheckEndsIt(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	started := make(chan struct{})
+	st := newSettler(
+		func(context.Context, time.Duration) bool { return true },
+		func(context.Context) (int, error) { return 0, nil },
+		func(c context.Context) {
+			close(started)
+			<-c.Done()
+		}, 3*time.Second)
+	go func() {
+		<-started
+		time.Sleep(100 * time.Millisecond)
+		cancel()
+	}()
+	begun := time.Now()
+	st.run(ctx)
+	if took := time.Since(begun); took > time.Second {
+		t.Fatalf("the pass took %s after its caller left; want the recheck ended with the caller, well inside its 3s budget", took)
+	}
+}
+
 // A drain that uses its whole share of the budget leaves the recheck its reserve, and the recheck still warns
 // about a row no settle confirmed for longer than wake.UnhandledAfter.
 func TestTheRecheckAndItsWarningRunWhenTheDrainsUseTheWholeBudget(t *testing.T) {
@@ -266,7 +289,7 @@ func TestTheRecheckAndItsWarningRunWhenTheDrainsUseTheWholeBudget(t *testing.T) 
 	if st.run(context.Background()) {
 		t.Fatal("settle = true although the drain never caught up")
 	}
-	if left < 400*time.Millisecond {
+	if left < 450*time.Millisecond || left > 750*time.Millisecond {
 		t.Fatalf("the recheck had %s left; want its reserve of 500ms (a quarter of the 2s budget)", left)
 	}
 	if !strings.Contains(logged.String(), "published rows still unhandled") {
@@ -274,6 +297,49 @@ func TestTheRecheckAndItsWarningRunWhenTheDrainsUseTheWholeBudget(t *testing.T) 
 	}
 	if took := time.Since(started); took > 2*time.Second+200*time.Millisecond {
 		t.Fatalf("settle took %s; want it inside its 2s budget", took)
+	}
+}
+
+// The reserve is a quarter of a short budget and recheckReserve of a long one: the first drain gets half of the rest.
+func TestTheRecheckReserveIsTheSmallerOfItsConstantAndAQuarterOfTheBudget(t *testing.T) {
+	for budget, reserve := range map[time.Duration]time.Duration{
+		time.Minute:     recheckReserve,
+		3 * time.Minute: recheckReserve,
+		8 * time.Second: 2 * time.Second,
+	} {
+		s := &steps{rounds: []bool{true}, sent: []int{0}}
+		s.settler(budget).run(context.Background())
+		want := (budget - reserve) / 2
+		if len(s.budgets) != 1 || s.budgets[0] > want || s.budgets[0] < want-time.Second {
+			t.Fatalf("budget %s: first drain got %v; want about %s (half of %s, after a reserve of %s)", budget, s.budgets, want, budget-reserve, reserve)
+		}
+	}
+}
+
+// A target that answers after the budget is cut at started+budget, not waited for: one pass has to end inside
+// Cloud Scheduler's attempt deadline.
+func TestASlowRecheckTargetIsCutAtTheEndOfTheBudget(t *testing.T) {
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(8 * time.Second):
+			_, _ = w.Write([]byte(`{"caught_up":true}`))
+		case <-r.Context().Done():
+		}
+	}))
+	defer target.Close()
+	ledger := &rowsLedger{rows: []wake.Row{{ID: 1, Event: "apparule.capture.ready", Age: wake.RecheckAfter + time.Second}}}
+	d := &wake.Dispatcher{Waker: wake.New(), Ledger: ledger, BaseFor: func(string) string { return target.URL }}
+	const budget = 2 * time.Second
+	st := newSettler(
+		func(context.Context, time.Duration) bool { return true },
+		func(context.Context) (int, error) { return 0, nil },
+		d.Recheck, budget)
+	started := time.Now()
+	if !st.run(context.Background()) {
+		t.Fatal("settle = false although the lanes caught up; a slow recheck never changes that")
+	}
+	if took := time.Since(started); took < budget-50*time.Millisecond || took > budget+500*time.Millisecond {
+		t.Fatalf("the pass took %s; want it cut at its %s budget", took, budget)
 	}
 }
 
@@ -358,10 +424,10 @@ func (l *rowsLedger) Settled(context.Context, []int64) error { return nil }
 func TestTheDispatcherIsWiredIntoThePublisherAndTheSettlePassOnRequestCPU(t *testing.T) {
 	for _, onRequestCPU := range []bool{true, false} {
 		ledger := &countingLedger{}
-		p := &outbox.Publisher{}
-		recheck := wireDispatcher(onRequestCPU, p, &wake.Dispatcher{Waker: wake.New(), Ledger: ledger, BaseFor: func(string) string { return "" }})
+		var hook func(context.Context, []string)
+		recheck := wireDispatcher(onRequestCPU, func(f func(context.Context, []string)) { hook = f }, &wake.Dispatcher{Waker: wake.New(), Ledger: ledger, BaseFor: func(string) string { return "" }})
 		recheck(context.Background())
-		if woken := p.Wake != nil; woken != onRequestCPU {
+		if woken := hook != nil; woken != onRequestCPU {
 			t.Fatalf("onRequestCPU=%v: publisher wakes = %v", onRequestCPU, woken)
 		}
 		if rechecked := ledger.reads > 0; rechecked != onRequestCPU {
@@ -376,9 +442,9 @@ func TestTheDispatcherIsWiredIntoThePublisherAndTheSettlePassOnRequestCPU(t *tes
 func TestTheServersSettleIsWiredWithTheDispatcherAndTheBudget(t *testing.T) {
 	for _, onRequestCPU := range []bool{true, false} {
 		ledger := &countingLedger{}
-		p := &outbox.Publisher{}
+		var hook func(context.Context, []string)
 		var order []string
-		st := wireSettle(onRequestCPU, p, &wake.Dispatcher{Waker: wake.New(), Ledger: ledger, BaseFor: func(string) string { return "" }},
+		st := wireSettle(onRequestCPU, func(f func(context.Context, []string)) { hook = f }, &wake.Dispatcher{Waker: wake.New(), Ledger: ledger, BaseFor: func(string) string { return "" }},
 			func(context.Context, time.Duration) bool { order = append(order, "drain"); return true },
 			func(context.Context) (int, error) { order = append(order, "flush"); return 0, nil })
 		if st.budget != settleBudget {
@@ -391,11 +457,11 @@ func TestTheServersSettleIsWiredWithTheDispatcherAndTheBudget(t *testing.T) {
 			t.Fatalf("onRequestCPU=%v: the settle's recheck read the ledger = %v", onRequestCPU, rechecked)
 		}
 		if onRequestCPU {
-			p.Wake(context.Background(), []string{"apparule.capture.ready"})
+			hook(context.Background(), []string{"apparule.capture.ready"})
 			if ledger.records != 1 {
 				t.Fatalf("a publish's wake recorded %d settles; want 1: the publisher must wake through the dispatcher", ledger.records)
 			}
-		} else if p.Wake != nil {
+		} else if hook != nil {
 			t.Fatal("the publisher wakes consumers that run all the time")
 		}
 	}

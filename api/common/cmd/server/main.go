@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"slices"
 	"syscall"
 	"time"
 
@@ -28,7 +27,6 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/logging"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
-	"github.com/cuesoftinc/apparule/api/common/internal/router"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
 
@@ -85,7 +83,7 @@ func run() error {
 		kafka.EventCaptureMeasured: s.OnCaptureMeasuredFailed,
 		kafka.EventPaymentsOutcome: s.OnPaymentOutcomeFailed,
 	}
-	var running []*kafka.Consumer
+	var running []lane
 	for topic, handlers := range consumers {
 		c, err := kafka.NewConsumer(cfg.Kafka, "apparule-common", topic, handlers, failures, a.Contract, a.Store)
 		if err != nil {
@@ -102,58 +100,11 @@ func run() error {
 	if a.Apple != nil {
 		sso.WithApple(a.Apple)
 	}
-	parts := newSettleWiring(cfg, a.DB, producer, handler.NewGoogleVerifier(),
-		func(ctx context.Context, budget time.Duration) bool {
-			caughtUp := make([]bool, len(running))
-			var dg errgroup.Group
-			for i, c := range running {
-				dg.Go(func() error {
-					ok, err := c.Drain(ctx, budget)
-					if err != nil {
-						slog.WarnContext(ctx, "consumer not caught up; the next pass continues", "step", "settle", "error", err)
-					}
-					caughtUp[i] = ok
-					return nil
-				})
-			}
-			_ = dg.Wait()
-			return !slices.Contains(caughtUp, false)
-		},
-		func(settle func(context.Context)) map[string]func(context.Context) error {
-			return a.Jobs(false, settle)
-		})
-	settleOnRequest, publisher := parts.onRequest, parts.publisher
-	ready := func(ctx context.Context) error {
-		if err := a.DB.Ping(ctx); err != nil {
-			return err
-		}
-		if settleOnRequest {
-			return nil // consumers run inside a settle, not between requests
-		}
-		for _, c := range running {
-			if !c.Running() {
-				return errors.New("consumer stopped")
-			}
-		}
-		return nil
-	}
-	var api http.Handler = router.New(&handler.Handlers{S: s}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins, ready, parts.jobs, parts.settles)
-	if settleOnRequest {
-		api = flushBeforeResponse(api, func(ctx context.Context) {
-			if _, err := publisher.Flush(ctx); err != nil {
-				slog.WarnContext(ctx, "outbox flush failed; the next pass retries", "step", "outbox", "error", err)
-			}
-		})
-	}
-	srv := &http.Server{Addr: ":" + cfg.Port, Handler: api, ReadHeaderTimeout: 10 * time.Second}
+	parts := newSettleWiring(cfg, a.DB, producer, running, a)
+	srv := &http.Server{Addr: ":" + cfg.Port, Handler: parts.handler(&handler.Handlers{S: s}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins), ReadHeaderTimeout: 10 * time.Second}
 
 	g, gctx := errgroup.WithContext(ctx)
-	if !settleOnRequest {
-		g.Go(func() error { publisher.Run(gctx); return nil })
-		for _, c := range running {
-			g.Go(func() error { return c.Run(gctx) })
-		}
-	}
+	parts.start(gctx, g)
 	g.Go(func() error {
 		slog.Info("listening", "addr", srv.Addr)
 		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
