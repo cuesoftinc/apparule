@@ -211,14 +211,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     );
   }
 
+  /// The row the inbox already holds for this chat, so the header names it
+  /// while the thread loads.
+  ConversationSummary? _listed() {
+    for (final p in <FutureProvider<List<ConversationSummary>>>[
+      inboxProvider,
+      requestsProvider,
+    ]) {
+      for (final c in ref.read(p).value ?? const <ConversationSummary>[]) {
+        if (c.id == widget.id) return c;
+      }
+    }
+    return null;
+  }
+
   Widget _header(BuildContext context, ConversationThread? thread) {
     final l10n = context.l10n;
-    final summary = thread?.summary;
+    final summary = thread?.summary ?? _listed();
     final group = summary?.kind == ConversationKind.group;
     final status = switch (summary?.kind) {
-      ConversationKind.group => l10n.chatStatusMembers(
-        (thread?.members.length ?? 0) + 1,
-      ),
+      ConversationKind.group =>
+        thread == null ? '' : l10n.chatStatusMembers(thread.members.length + 1),
       ConversationKind.request => l10n.chatStatusRequest,
       ConversationKind.order => summary?.orderLine ?? l10n.chatStatusActive,
       _ =>
