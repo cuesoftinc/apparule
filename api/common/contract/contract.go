@@ -9,3 +9,9 @@ import "embed"
 //
 //go:embed *.schema.json examples/*.json
 var Schemas embed.FS
+
+// Currency holds the canonical currency table and the golden formatting
+// cases every platform's money formatter is tested against (ruling C60).
+//
+//go:embed currency/currencies.json currency/golden.json
+var Currency embed.FS
