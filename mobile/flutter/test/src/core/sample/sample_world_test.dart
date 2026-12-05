@@ -1,0 +1,298 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:apparule/src/core/sample/sample_world.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// The invariant test of the shared sample world (written in the shared
+/// phase, run by every area before merge). It reads the whole graph:
+/// references resolve, counts equal lists, nothing is later than the clock
+/// except future-dated kinds, one designer per item, one status per order,
+/// prices carry symbols, faces are distinct, stories expire at 24 hours.
+void main() {
+  final usernames = samplePeople.map((p) => p.username).toSet();
+  final postIds = samplePosts.map((p) => p.id).toSet();
+  final orderIds = sampleOrders.map((o) => o.id).toSet();
+  final isoCode = RegExp(r'\b[A-Z]{3}\b');
+
+  test('every person reference resolves', () {
+    final referenced = <String>{
+      for (final p in samplePosts) p.designer,
+      for (final r in sampleReels) r.designer,
+      for (final s in sampleStories) s.author,
+      for (final s in sampleStories) ...s.viewers,
+      for (final c in sampleConversations) ...c.members,
+      for (final c in sampleConversations)
+        for (final m in c.messages) m.author,
+      for (final o in sampleOrders) o.designer,
+      for (final l in sampleLiveStreams) l.host,
+      for (final e in sampleEvents) e.host,
+      for (final c in sampleCampaigns) c.owner,
+      for (final n in sampleNotifications)
+        if (n.actor != 'apparule') n.actor,
+    };
+    expect(usernames.containsAll(referenced), isTrue, reason: '$referenced');
+  });
+
+  test('every id reference resolves', () {
+    final ids = <String>{
+      ...postIds,
+      ...orderIds,
+      ...sampleReels.map((r) => r.id),
+      ...sampleStories.map((s) => s.id),
+      ...sampleConversations.map((c) => c.id),
+      ...sampleLiveStreams.map((l) => l.id),
+      ...sampleEvents.map((e) => e.id),
+      ...sampleCampaigns.map((c) => c.id),
+    };
+    for (final reel in sampleReels) {
+      if (reel.lookPostId != null) {
+        expect(postIds, contains(reel.lookPostId));
+      }
+    }
+    for (final story in sampleStories) {
+      if (story.lookPostId != null) expect(postIds, contains(story.lookPostId));
+    }
+    for (final convo in sampleConversations) {
+      if (convo.orderId != null) expect(orderIds, contains(convo.orderId));
+      for (final m in convo.messages) {
+        if (m.refId != null) expect(ids, contains(m.refId));
+      }
+    }
+    for (final n in sampleNotifications) {
+      if (n.refId != null) expect(ids, contains(n.refId), reason: n.id);
+    }
+    for (final live in sampleLiveStreams) {
+      if (live.eventId != null) {
+        expect(sampleEvents.map((e) => e.id), contains(live.eventId));
+      }
+      if (live.lookPostId != null) expect(postIds, contains(live.lookPostId));
+    }
+    for (final story in sampleStories) {
+      final campaign = story.sponsoredCampaignId;
+      if (campaign != null) {
+        expect(sampleCampaigns.map((c) => c.id), contains(campaign));
+      }
+    }
+    for (final slug in <String>[
+      ...samplePosts.expand((p) => p.stills),
+      ...sampleReels.map((r) => r.poster),
+      ...sampleStories.map((s) => s.still),
+      ...sampleOrders.map((o) => o.still),
+      ...sampleCampaigns.map((c) => c.still),
+      ...sampleLiveStreams.map((l) => l.still),
+      ...sampleEvents.map((e) => e.still),
+      ...sampleFashionWeeks.map((w) => w.still),
+    ]) {
+      expect(sampleLookStills, contains(slug));
+      expect(File(sampleLookAsset(slug)).existsSync(), isTrue, reason: slug);
+    }
+  });
+
+  test('counts equal list lengths', () {
+    for (final post in samplePosts) {
+      expect(sampleCommentsFor(post.id), hasLength(post.commentCount));
+    }
+    for (final reel in sampleReels) {
+      expect(sampleReelCommentsFor(reel.id), hasLength(reel.commentCount));
+    }
+    final hero = samplePosts.firstWhere((p) => p.id == sampleHeroPostId);
+    expect(hero.commentCount, 86);
+    expect(hero.likes, 4700);
+    expect(hero.reposts, 142);
+    expect(hero.shares, 318);
+  });
+
+  test('Reel comments differ from feed comments', () {
+    final feed = <String>{
+      for (final p in samplePosts)
+        for (final c in sampleCommentsFor(p.id)) c.text,
+    };
+    for (final reel in sampleReels) {
+      for (final c in sampleReelCommentsFor(reel.id)) {
+        expect(feed, isNot(contains(c.text)));
+      }
+    }
+  });
+
+  test('no timestamp is after the clock except future-dated kinds', () {
+    bool notLater(DateTime at) => !at.isAfter(sampleNow);
+    for (final p in samplePosts) {
+      expect(notLater(p.createdAt), isTrue, reason: p.id);
+    }
+    for (final r in sampleReels) {
+      expect(notLater(r.createdAt), isTrue, reason: r.id);
+    }
+    for (final s in sampleStories) {
+      expect(notLater(s.createdAt), isTrue, reason: s.id);
+    }
+    for (final o in sampleOrders) {
+      expect(notLater(o.requestedAt), isTrue, reason: o.id);
+    }
+    for (final c in sampleConversations) {
+      for (final m in c.messages) {
+        expect(notLater(m.at), isTrue, reason: m.id);
+      }
+    }
+    for (final c in sampleCampaigns) {
+      expect(notLater(c.paidAt), isTrue, reason: c.id);
+    }
+    for (final n in sampleNotifications) {
+      expect(n.minutesAgo, greaterThanOrEqualTo(0), reason: n.id);
+    }
+  });
+
+  test('a thread is chronological, oldest first', () {
+    for (final convo in sampleConversations) {
+      final times = convo.messages.map((m) => m.at).toList();
+      for (var i = 1; i < times.length; i++) {
+        expect(times[i].isBefore(times[i - 1]), isFalse, reason: convo.id);
+      }
+    }
+  });
+
+  test('one designer per item', () {
+    final byLook = <String, String>{};
+    for (final post in samplePosts) {
+      final look = post.lookName!;
+      expect(byLook.putIfAbsent(look, () => post.designer), post.designer);
+    }
+    expect(byLook['Ankara Suit'], 'kola.studio');
+    for (final p in samplePosts) {
+      expect(sampleOf(p.designer).isDesigner, isTrue, reason: p.id);
+    }
+  });
+
+  test('one status per order across every projection', () {
+    final seed =
+        jsonDecode(File('assets/seed/dev/orders.json').readAsStringSync())
+            as Map<String, dynamic>;
+    final rows = (seed['orders'] as List<dynamic>).cast<Map<String, dynamic>>();
+    expect(rows, hasLength(sampleOrders.length));
+    for (final row in rows) {
+      final order = sampleOrders.firstWhere((o) => o.id == row['id']);
+      expect(order.status, row['status'], reason: order.id);
+      expect(
+        order.designer,
+        (row['designer'] as Map<String, dynamic>)['username'],
+      );
+      expect(order.number, 'APR-${order.id.split('-').last}');
+      final quote = row['quote_cents'] as int?;
+      expect(order.quote?.minor, quote, reason: order.id);
+    }
+    expect(sampleOrders.map((o) => o.status).toSet(), hasLength(10));
+  });
+
+  test('every price formats with a symbol and no ISO code', () {
+    final prices = <SamplePrice>[
+      for (final p in samplePosts) p.price,
+      for (final o in sampleOrders)
+        if (o.quote != null) o.quote!,
+      for (final c in sampleCampaigns) ...<SamplePrice>[c.budget, c.spent],
+    ];
+    for (final price in prices) {
+      expect(price.text, isNot(matches(isoCode)), reason: price.text);
+      expect(price.text, matches(RegExp(r'^[^\dA-Za-z]+\s?\d')));
+    }
+    expect(const SamplePrice.usd(8500).text, r'$85');
+    expect(const SamplePrice.gbp(8500).text, '£85');
+    expect(const SamplePrice.ngn(4500000).text, '₦45,000');
+    expect(const SamplePrice.gbp(72000).approximateNaira, 'about ₦1.2m');
+  });
+
+  test('avatars are distinct per person and exist', () {
+    final assets = samplePeople.map((p) => p.avatarAsset).toList();
+    expect(assets.toSet(), hasLength(assets.length));
+    for (final asset in assets) {
+      expect(File(asset).existsSync(), isTrue, reason: asset);
+    }
+  });
+
+  test('the tray has six distinct faces', () {
+    final tray = <String>{
+      'house.of.ade',
+      ...sampleStories
+          .where((s) => s.sponsoredCampaignId == null)
+          .map((s) => s.author),
+    };
+    expect(tray.length, greaterThanOrEqualTo(6));
+    final faces = tray.map((u) => sampleOf(u).avatarAsset).toSet();
+    expect(faces, hasLength(tray.length));
+  });
+
+  test('stories expire exactly 24 hours after they were posted', () {
+    for (final story in sampleStories) {
+      expect(
+        story.expiresAt.difference(story.createdAt),
+        const Duration(hours: 24),
+        reason: story.id,
+      );
+      expect(story.expiresAt.isAfter(sampleNow), isTrue, reason: story.id);
+    }
+  });
+
+  test('no duplicate caption among neighbours in one list', () {
+    for (var i = 1; i < samplePosts.length; i++) {
+      expect(samplePosts[i].caption, isNot(samplePosts[i - 1].caption));
+    }
+    for (var i = 1; i < sampleReels.length; i++) {
+      expect(sampleReels[i].caption, isNot(sampleReels[i - 1].caption));
+    }
+  });
+
+  test('live, events and fashion weeks agree', () {
+    for (final live in sampleLiveStreams) {
+      expect(live.peak, greaterThanOrEqualTo(live.watching), reason: live.id);
+    }
+    expect(
+      sampleLiveStreams.where((l) => l.state == 'live').map((l) => l.watching),
+      everyElement(greaterThan(0)),
+    );
+    for (final event in sampleEvents) {
+      final id = event.fashionWeekId;
+      if (id == null) continue;
+      final week = sampleFashionWeeks.firstWhere((w) => w.id == id);
+      expect(event.startsAt.isBefore(week.first), isFalse, reason: event.id);
+      expect(event.startsAt.isAfter(week.last), isFalse, reason: event.id);
+    }
+    expect(
+      sampleEvents.map((e) => e.going).toSet(),
+      hasLength(sampleEvents.length),
+    );
+    final runway = sampleEvents.firstWhere((e) => e.id == 'evt-aso-oke-runway');
+    expect(runway.startsAt.hour, 19);
+    expect(runway.startsAt.day, 5);
+  });
+
+  test('campaign receipts equal the budget and the reach rows', () {
+    for (final c in sampleCampaigns) {
+      expect(c.spent.minor, lessThanOrEqualTo(c.budget.minor), reason: c.id);
+      expect(c.dailyReach, hasLength(7));
+      expect(
+        c.dailyReach.fold<int>(0, (a, b) => a + b),
+        greaterThanOrEqualTo(0),
+      );
+    }
+    final active = sampleCampaigns.firstWhere((c) => c.id == 'cmp-amara-suit');
+    expect((active.spendFraction * 100).round(), 67);
+  });
+
+  test('notifications carry one row per kind and the unread ones', () {
+    final kinds = sampleNotifications.map((n) => n.kind).toSet();
+    expect(kinds, hasLength(sampleNotifications.length));
+    expect(sampleNotifications.where((n) => n.unread), isNotEmpty);
+  });
+
+  test('the sample clock is Saturday 5 Dec 2026 09:41', () {
+    expect(sampleNow, DateTime(2026, 12, 5, 9, 41));
+    expect(sampleNow.weekday, DateTime.saturday);
+  });
+
+  test('the viewer personas are the seeded accounts', () {
+    expect(ViewerPersona.shopper.username, 'kiki.adeyemi');
+    expect(ViewerPersona.designer.username, 'amara.designs');
+    expect(ViewerPersona.parse('designer'), ViewerPersona.designer);
+    expect(ViewerPersona.parse(''), ViewerPersona.shopper);
+    expect(ViewerPersona.designer.person.isDesigner, isTrue);
+  });
+}

@@ -1,6 +1,12 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/sample/sample_media.dart';
+import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
+import 'package:apparule/src/features/ads/presentation/ad_receipts_screen.dart';
+import 'package:apparule/src/features/ads/presentation/ads_campaign_screen.dart';
+import 'package:apparule/src/features/ads/presentation/ads_create_screen.dart';
+import 'package:apparule/src/features/ads/presentation/ads_manager_screen.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
@@ -13,14 +19,26 @@ import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/feed/presentation/composer_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
+import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/event_create_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/event_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/fashion_weeks_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/go_live_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
-import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
+import 'package:apparule/src/features/messaging/data/messages_unread.dart';
+import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
+import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
+import 'package:apparule/src/features/messaging/presentation/new_message_screen.dart';
 import 'package:apparule/src/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
+import 'package:apparule/src/features/orders/presentation/order_thread_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
@@ -35,6 +53,12 @@ import 'package:apparule/src/features/profile/presentation/privacy_settings_scre
 import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_screen.dart';
+import 'package:apparule/src/features/reels/presentation/reel_details_screen.dart';
+import 'package:apparule/src/features/reels/presentation/reel_posting_screen.dart';
+import 'package:apparule/src/features/reels/presentation/reel_record_screen.dart';
+import 'package:apparule/src/features/stories/presentation/own_story_screen.dart';
+import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
+import 'package:apparule/src/features/stories/presentation/story_viewer_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,38 +71,37 @@ part 'routes.g.dart';
 // orders/{id}, notifications) as full-screen top-level routes — their
 // canvases render without the tab bar (C4/C5/C8-detail/C10/C11).
 
-/// The persistent tab shell — Home · Explore · ➕ · Orders · Profile
-/// (pages.md Part C). Four branches behind the five slots: ➕ is an
-/// entry gesture, not a branch (the `/create`
-/// placeholder had no pages.md spec and no canvas frame; the
-/// designer composer arrives designed-first with its own frames).
+/// The persistent tab shell: Home, Reels, Messages, Discover, You (C43).
+/// Orders is a route inside the You branch (its frames carry the tab bar).
+/// Create is no longer a tab: the plus lives in the Home and Reels headers.
 @TypedStatefulShellRoute<AppShellRoute>(
   branches: <TypedStatefulShellBranch<StatefulShellBranchData>>[
     TypedStatefulShellBranch<HomeBranch>(
       routes: <TypedRoute<RouteData>>[TypedGoRoute<HomeRoute>(path: '/')],
     ),
-    TypedStatefulShellBranch<ExploreBranch>(
+    TypedStatefulShellBranch<ReelsBranch>(
+      routes: <TypedRoute<RouteData>>[TypedGoRoute<ReelsRoute>(path: '/reels')],
+    ),
+    TypedStatefulShellBranch<MessagesBranch>(
       routes: <TypedRoute<RouteData>>[
-        TypedGoRoute<ExploreRoute>(path: '/explore'),
+        TypedGoRoute<MessagesRoute>(path: '/messages'),
       ],
     ),
-    TypedStatefulShellBranch<OrdersBranch>(
+    TypedStatefulShellBranch<DiscoverBranch>(
       routes: <TypedRoute<RouteData>>[
-        TypedGoRoute<OrdersRoute>(path: '/orders'),
+        TypedGoRoute<ExploreRoute>(path: '/discover'),
       ],
     ),
-    TypedStatefulShellBranch<ProfileBranch>(
+    TypedStatefulShellBranch<YouBranch>(
       routes: <TypedRoute<RouteData>>[
         TypedGoRoute<ProfileRoute>(path: '/profile'),
+        TypedGoRoute<OrdersRoute>(path: '/orders'),
       ],
     ),
   ],
 )
 class AppShellRoute extends StatefulShellRouteData {
   const AppShellRoute();
-
-  /// The Orders branch's position in the shell's branch list.
-  static const int _ordersBranchIndex = 2;
 
   @override
   Widget builder(
@@ -88,27 +111,24 @@ class AppShellRoute extends StatefulShellRouteData {
   ) {
     return Consumer(
       builder: (context, ref, _) {
-        // MI-16: unread order-kind notifications badge the Orders tab;
-        // opening C10 marks them read and clears it.
-        final ordersBadge = ref.watch(ordersTabBadgeProvider).value;
-        // MI-16 (D22): the badge ALSO clears on Orders tab visit — the
-        // web DashboardShell effect, mirrored: whenever the Orders
-        // branch is active with a non-zero badge, mark order kinds read
-        // post-frame (mutating providers inside build is off-limits).
-        if (navigationShell.currentIndex == _ordersBranchIndex &&
-            (ordersBadge ?? 0) > 0) {
+        // Unread order notifications and unread conversations dot the
+        // Messages tab (Orders live in the Inbox).
+        final ordersBadge = ref.watch(ordersTabBadgeProvider).value ?? 0;
+        final unreadChats = ref.watch(messagesUnreadCountProvider).value ?? 0;
+        // MI-16 (D22): the badge clears on an Orders visit, which now lives
+        // inside the You branch: mark order kinds read post-frame.
+        if (state.uri.path.startsWith('/orders') && ordersBadge > 0) {
           final sync = ref.read(ordersBadgeSyncProvider.notifier);
           WidgetsBinding.instance.addPostFrameCallback((_) {
             unawaited(sync.markVisited());
           });
         }
+        final persona = ref.watch(viewerPersonaProvider);
         return AppShell(
           navigationShell: navigationShell,
-          ordersBadge: ordersBadge,
-          // ➕ = the unified create chooser (M-11, canvas 548:2725):
-          // "Take measurements" (guide on first run, §10) · "Post an
-          // outfit" (designer-gated → C13 until the C15 composer ships).
-          onCreate: () => unawaited(showCreateChooser(context)),
+          messagesUnread: ordersBadge > 0 || unreadChats > 0,
+          youImage: sampleAvatar(persona.username),
+          youName: persona.person.displayName,
         );
       },
     );
@@ -123,14 +143,38 @@ class HomeRoute extends GoRouteData with $HomeRoute {
   const HomeRoute();
 
   @override
+  Widget build(BuildContext context, GoRouterState state) => const HomeScreen();
+}
+
+class ReelsBranch extends StatefulShellBranchData {
+  const ReelsBranch();
+}
+
+class ReelsRoute extends GoRouteData with $ReelsRoute {
+  const ReelsRoute();
+
+  @override
   Widget build(BuildContext context, GoRouterState state) =>
       const HomeFeedScreen();
 }
 
-class ExploreBranch extends StatefulShellBranchData {
-  const ExploreBranch();
+class MessagesBranch extends StatefulShellBranchData {
+  const MessagesBranch();
 }
 
+class MessagesRoute extends GoRouteData with $MessagesRoute {
+  const MessagesRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const MessagesScreen();
+}
+
+class DiscoverBranch extends StatefulShellBranchData {
+  const DiscoverBranch();
+}
+
+/// Discover (the old Explore). The class keeps its name for its callers.
 class ExploreRoute extends GoRouteData with $ExploreRoute {
   const ExploreRoute();
 
@@ -139,8 +183,18 @@ class ExploreRoute extends GoRouteData with $ExploreRoute {
       const ExploreScreen();
 }
 
-class OrdersBranch extends StatefulShellBranchData {
-  const OrdersBranch();
+/// The old `/explore` path, kept so a saved link still lands on Discover.
+@TypedGoRoute<LegacyExploreRoute>(path: '/explore')
+class LegacyExploreRoute extends GoRouteData with $LegacyExploreRoute {
+  const LegacyExploreRoute();
+
+  @override
+  String? redirect(BuildContext context, GoRouterState state) =>
+      const ExploreRoute().location;
+}
+
+class YouBranch extends StatefulShellBranchData {
+  const YouBranch();
 }
 
 class OrdersRoute extends GoRouteData with $OrdersRoute {
@@ -149,10 +203,6 @@ class OrdersRoute extends GoRouteData with $OrdersRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const OrdersScreen();
-}
-
-class ProfileBranch extends StatefulShellBranchData {
-  const ProfileBranch();
 }
 
 class ProfileRoute extends GoRouteData with $ProfileRoute {
@@ -504,4 +554,210 @@ class PayoutAccountRoute extends GoRouteData with $PayoutAccountRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const PayoutAccountScreen();
+}
+
+// Pre-declared social routes: each builds the placeholder screen of its
+// area, which the owning area replaces inside that screen file. The paths
+// with a fixed word come before the `:id` ones so they match first.
+
+/// Message routes (outside the shell: the chat draws no tab bar).
+@TypedGoRoute<NewMessageRoute>(path: '/messages/new')
+class NewMessageRoute extends GoRouteData with $NewMessageRoute {
+  const NewMessageRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const NewMessageScreen();
+}
+
+@TypedGoRoute<OrderThreadRoute>(path: '/messages/order/:orderId')
+class OrderThreadRoute extends GoRouteData with $OrderThreadRoute {
+  const OrderThreadRoute({required this.orderId});
+
+  final String orderId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      OrderThreadScreen(orderId: orderId);
+}
+
+@TypedGoRoute<ChatRoute>(path: '/messages/:id')
+class ChatRoute extends GoRouteData with $ChatRoute {
+  const ChatRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => ChatScreen(id: id);
+}
+
+/// Story routes.
+@TypedGoRoute<OwnStoryRoute>(path: '/stories/own')
+class OwnStoryRoute extends GoRouteData with $OwnStoryRoute {
+  const OwnStoryRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const OwnStoryScreen();
+}
+
+@TypedGoRoute<StoryViewerRoute>(path: '/stories/:username')
+class StoryViewerRoute extends GoRouteData with $StoryViewerRoute {
+  const StoryViewerRoute({required this.username});
+
+  final String username;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      StoryViewerScreen(username: username);
+}
+
+@TypedGoRoute<StoryCreatorRoute>(path: '/create/story')
+class StoryCreatorRoute extends GoRouteData with $StoryCreatorRoute {
+  const StoryCreatorRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const StoryCreatorScreen();
+}
+
+/// Reel creation routes.
+@TypedGoRoute<ReelRecordRoute>(
+  path: '/create/reel',
+  routes: <TypedRoute<RouteData>>[
+    TypedGoRoute<ReelDetailsRoute>(path: 'details'),
+    TypedGoRoute<ReelPostingRoute>(path: 'posting'),
+  ],
+)
+class ReelRecordRoute extends GoRouteData with $ReelRecordRoute {
+  const ReelRecordRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ReelRecordScreen();
+}
+
+class ReelDetailsRoute extends GoRouteData with $ReelDetailsRoute {
+  const ReelDetailsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ReelDetailsScreen();
+}
+
+class ReelPostingRoute extends GoRouteData with $ReelPostingRoute {
+  const ReelPostingRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ReelPostingScreen();
+}
+
+/// Live, event and fashion week routes.
+@TypedGoRoute<RunwaysRoute>(path: '/runways')
+class RunwaysRoute extends GoRouteData with $RunwaysRoute {
+  const RunwaysRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const RunwaysScreen();
+}
+
+@TypedGoRoute<GoLiveRoute>(path: '/live/go')
+class GoLiveRoute extends GoRouteData with $GoLiveRoute {
+  const GoLiveRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const GoLiveScreen();
+}
+
+@TypedGoRoute<LiveViewerRoute>(path: '/live/:id')
+class LiveViewerRoute extends GoRouteData with $LiveViewerRoute {
+  const LiveViewerRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      LiveViewerScreen(id: id);
+}
+
+@TypedGoRoute<EventCreateRoute>(path: '/events/new')
+class EventCreateRoute extends GoRouteData with $EventCreateRoute {
+  const EventCreateRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const EventCreateScreen();
+}
+
+@TypedGoRoute<EventRoute>(path: '/events/:id')
+class EventRoute extends GoRouteData with $EventRoute {
+  const EventRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      EventScreen(id: id);
+}
+
+@TypedGoRoute<FashionWeeksRoute>(path: '/fashion-weeks')
+class FashionWeeksRoute extends GoRouteData with $FashionWeeksRoute {
+  const FashionWeeksRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const FashionWeeksScreen();
+}
+
+@TypedGoRoute<FashionWeekRoute>(path: '/fashion-weeks/:id')
+class FashionWeekRoute extends GoRouteData with $FashionWeekRoute {
+  const FashionWeekRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      FashionWeekScreen(id: id);
+}
+
+/// Ads Manager routes.
+@TypedGoRoute<AdsManagerRoute>(path: '/ads')
+class AdsManagerRoute extends GoRouteData with $AdsManagerRoute {
+  const AdsManagerRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const AdsManagerScreen();
+}
+
+@TypedGoRoute<AdsCreateRoute>(path: '/ads/new')
+class AdsCreateRoute extends GoRouteData with $AdsCreateRoute {
+  const AdsCreateRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const AdsCreateScreen();
+}
+
+@TypedGoRoute<AdReceiptsRoute>(path: '/ads/receipts')
+class AdReceiptsRoute extends GoRouteData with $AdReceiptsRoute {
+  const AdReceiptsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const AdReceiptsScreen();
+}
+
+@TypedGoRoute<AdsCampaignRoute>(path: '/ads/:id')
+class AdsCampaignRoute extends GoRouteData with $AdsCampaignRoute {
+  const AdsCampaignRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      AdsCampaignScreen(id: id);
 }

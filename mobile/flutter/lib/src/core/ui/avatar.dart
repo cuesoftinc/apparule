@@ -2,11 +2,14 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Figma `Avatar` set's `size` axis (42:189): 32/44/56/96. `s64` is
+/// The Figma `Avatar` size axis (274:860): XS 24, S 32, M 44, L 64, XL 96
+/// (s56 is the old story rail geometry, kept for existing callers). `s64` is
 /// the StoryRailItem frame geometry ([Decided 2026-07-19]: 64px ring
 /// wrapping a 56px photo) — mastered inside that set, carried here so both
 /// modules share one ring implementation (web sibling parity).
 enum AvatarSize {
+  /// The Figma `XS` size (24), the You tab and Look Tag glyph.
+  xs(24),
   s32(32),
   s44(44),
   s56(56),
@@ -88,6 +91,10 @@ class Avatar extends StatelessWidget {
       AvatarSize.s64 || AvatarSize.s56 => typography.bodyStrong,
       AvatarSize.s44 => typography.bodyStrong,
       AvatarSize.s32 => typography.caption.copyWith(
+        fontWeight: FontWeight.w600,
+      ),
+      AvatarSize.xs => typography.caption.copyWith(
+        fontSize: 9,
         fontWeight: FontWeight.w600,
       ),
     };

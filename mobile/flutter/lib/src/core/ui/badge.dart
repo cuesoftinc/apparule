@@ -16,6 +16,30 @@ enum AppBadgeKind {
 
   /// Raised fill, secondary text (the 3D Preview tag).
   preview3d,
+
+  /// Campaign Draft: ground fill, primary text.
+  draft,
+
+  /// Campaign In Review: accent tint, clock.
+  inReview,
+
+  /// Campaign Rejected: orange tint, alert (Danger red is not used, D91).
+  rejected,
+
+  /// Campaign Scheduled: accent tint, calendar.
+  scheduled,
+
+  /// Campaign Active: green tint, play.
+  active,
+
+  /// Campaign Paused: raised fill, pause.
+  paused,
+
+  /// Campaign Budget Used: orange tint, alert.
+  budgetUsed,
+
+  /// Campaign Ended: raised fill, secondary text.
+  ended,
 }
 
 /// AppBadge — the Figma `Badge` set (14:18): a 28 px status or tag pill.
@@ -51,6 +75,38 @@ class AppBadge extends StatelessWidget {
       ),
       AppBadgeKind.neutral => (colors.bgGround, colors.textPrimary, null),
       AppBadgeKind.preview3d => (colors.bgRaised, colors.textSecondary, null),
+      AppBadgeKind.draft => (colors.bgGround, colors.textPrimary, null),
+      AppBadgeKind.inReview => (
+        colors.accentTint,
+        colors.accentPressed,
+        AppIcons.clock,
+      ),
+      AppBadgeKind.rejected => (
+        colors.stateTightTint,
+        colors.stateTight,
+        AppIcons.alert,
+      ),
+      AppBadgeKind.scheduled => (
+        colors.accentTint,
+        colors.accentPressed,
+        AppIcons.calendar,
+      ),
+      AppBadgeKind.active => (
+        colors.stateFitsTint,
+        colors.stateFits,
+        AppIcons.play,
+      ),
+      AppBadgeKind.paused => (
+        colors.bgRaised,
+        colors.textSecondary,
+        AppIcons.pause,
+      ),
+      AppBadgeKind.budgetUsed => (
+        colors.stateTightTint,
+        colors.stateTight,
+        AppIcons.alert,
+      ),
+      AppBadgeKind.ended => (colors.bgRaised, colors.textSecondary, null),
     };
 
     return DecoratedBox(

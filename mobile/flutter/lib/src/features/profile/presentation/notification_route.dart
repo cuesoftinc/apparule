@@ -10,10 +10,8 @@ import 'package:go_router/go_router.dart';
 GoRouteData notificationRoute(AppNotification notification) =>
     switch (notification.kind) {
       // Order kinds deep-link into the C8 detail the payload names.
-      NotificationKind.quote ||
-      NotificationKind.statusChange => OrderDetailRoute(
-        id: notification.payloadRef,
-      ),
+      NotificationKind.quote || NotificationKind.statusChange =>
+        OrderDetailRoute(id: notification.payloadRef),
       // Payouts land on C14 earnings — never OrderDetail (D21).
       NotificationKind.payout => const EarningsRoute(),
       // Social kinds: the follower's C9 profile / the post's C4 detail.
@@ -22,4 +20,16 @@ GoRouteData notificationRoute(AppNotification notification) =>
       ),
       NotificationKind.comment ||
       NotificationKind.like => PostDetailRoute(id: notification.payloadRef),
+      // Messages open the chat the payload names.
+      NotificationKind.storyReply ||
+      NotificationKind.message ||
+      NotificationKind.messageRequest => ChatRoute(id: notification.payloadRef),
+      NotificationKind.eventReminder => EventRoute(id: notification.payloadRef),
+      NotificationKind.liveStarted => LiveViewerRoute(
+        id: notification.payloadRef,
+      ),
+      // Ad kinds open the campaign the payload names.
+      NotificationKind.adReview ||
+      NotificationKind.adBudgetUsed ||
+      NotificationKind.adEnded => AdsCampaignRoute(id: notification.payloadRef),
     };

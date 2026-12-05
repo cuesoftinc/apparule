@@ -1,0 +1,466 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/badge.dart';
+import 'package:apparule/src/core/ui/media_action.dart';
+import 'package:apparule/src/core/ui/page_dots.dart';
+import 'package:apparule/src/core/ui/sponsored_chip.dart';
+import 'package:apparule/src/core/ui/story_ring.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The Figma `Feed Post` Kind axis (290:2491).
+enum FeedPostKind { organic, sponsored }
+
+/// FeedPost — the Figma `Feed Post` set (290:2491), edge to edge. Header
+/// (small ring, name, "City · Made to Measure" or "Sponsored", optional
+/// Follow chip, menu), a 4:5 media slot with carousel dots, then the action
+/// row (like, comment, repost, share, try-on), the price line with symbol
+/// (C60) and a Fits You badge, a two line caption, the comments link and
+/// the age. Sponsored shows the chip over the media, the CTA row, and no
+/// repost or follow. Values are plain strings: counts and prices arrive
+/// formatted (`formatCount`, `formatMoney`).
+class FeedPost extends StatefulWidget {
+  const FeedPost({
+    required this.authorName,
+    required this.media,
+    required this.caption,
+    required this.age,
+    this.kind = FeedPostKind.organic,
+    this.authorSubtitle,
+    this.authorImage,
+    this.ring = StoryRingKind.seen,
+    this.repostedBy,
+    this.following = true,
+    this.mediaCount = 1,
+    this.mediaIndex = 0,
+    this.price,
+    this.convertedLine,
+    this.fitsYouLabel,
+    this.commentsLabel,
+    this.ctaLabel,
+    this.liked = false,
+    this.saved = false,
+    this.reposted = false,
+    this.likeCount,
+    this.commentCount,
+    this.repostCount,
+    this.shareCount,
+    this.moreLabel = 'more',
+    this.onAuthor,
+    this.onFollow,
+    this.onMenu,
+    this.onLike,
+    this.onComment,
+    this.onRepost,
+    this.onShare,
+    this.onSave,
+    this.onTryOn,
+    this.onCta,
+    this.onSponsored,
+    this.onOpenComments,
+    super.key,
+  });
+
+  final FeedPostKind kind;
+  final String authorName;
+
+  /// Second header line; "Sponsored" is used when [kind] is sponsored.
+  final String? authorSubtitle;
+  final ImageProvider<Object>? authorImage;
+  final StoryRingKind ring;
+
+  /// "Reposted by Kola Studio" row (RP2).
+  final String? repostedBy;
+
+  /// A followed author shows no Follow chip.
+  final bool following;
+
+  /// The media: an image, a carousel or a Reel Card's player.
+  final Widget media;
+  final int mediaCount;
+  final int mediaIndex;
+  final String caption;
+  final String age;
+  final String? price;
+  final String? convertedLine;
+  final String? fitsYouLabel;
+  final String? commentsLabel;
+  final String? ctaLabel;
+  final bool liked;
+  final bool saved;
+  final bool reposted;
+  final String? likeCount;
+  final String? commentCount;
+  final String? repostCount;
+  final String? shareCount;
+  final String moreLabel;
+  final VoidCallback? onAuthor;
+  final VoidCallback? onFollow;
+  final VoidCallback? onMenu;
+  final VoidCallback? onLike;
+  final VoidCallback? onComment;
+  final VoidCallback? onRepost;
+  final VoidCallback? onShare;
+  final VoidCallback? onSave;
+  final VoidCallback? onTryOn;
+  final VoidCallback? onCta;
+  final VoidCallback? onSponsored;
+  final VoidCallback? onOpenComments;
+
+  @override
+  State<FeedPost> createState() => _FeedPostState();
+}
+
+class _FeedPostState extends State<FeedPost> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final sponsored = widget.kind == FeedPostKind.sponsored;
+    final subtitle = sponsored ? 'Sponsored' : (widget.authorSubtitle ?? '');
+    return ColoredBox(
+      color: colors.bgSurface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (widget.repostedBy != null)
+            Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(AppIcons.repost, size: 14, color: colors.textSecondary),
+                  const SizedBox(width: AppSpaceTokens.s6),
+                  Flexible(
+                    child: Text(
+                      widget.repostedBy!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: type.caption.copyWith(color: colors.textSecondary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          _header(context, subtitle, sponsored),
+          Stack(
+            children: <Widget>[
+              AspectRatio(aspectRatio: 393 / 491.25, child: widget.media),
+              if (widget.mediaCount > 1)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: AppSpaceTokens.s12,
+                  child: Center(
+                    child: AppPageDots(
+                      page: widget.mediaIndex + 1,
+                      count: widget.mediaCount,
+                    ),
+                  ),
+                ),
+              if (sponsored)
+                Positioned(
+                  left: AppSpaceTokens.s12,
+                  bottom: 0,
+                  child: SponsoredChip(onPressed: widget.onSponsored),
+                ),
+            ],
+          ),
+          if (sponsored && widget.ctaLabel != null) _cta(context),
+          _actions(context, sponsored),
+          if (widget.price != null) _priceRow(context),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+            child: _caption(context),
+          ),
+          if (widget.commentsLabel != null)
+            AppTapArea(
+              onPressed: widget.onOpenComments,
+              radius: BorderRadius.zero,
+              semanticLabel: widget.commentsLabel,
+              builder: (context, state) => Container(
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s16,
+                ),
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  widget.commentsLabel!,
+                  style: type.caption.copyWith(color: colors.textSecondary),
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              0,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s16,
+            ),
+            child: Text(
+              widget.age,
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, String subtitle, bool sponsored) {
+    final colors = context.appColors;
+    final type = context.appType;
+    return Padding(
+      padding: const EdgeInsets.only(
+        left: AppSpaceTokens.s12,
+        right: AppSpaceTokens.s4,
+        top: 2,
+        bottom: 2,
+      ),
+      child: Row(
+        children: <Widget>[
+          StoryRing(
+            name: widget.authorName,
+            image: widget.authorImage,
+            kind: widget.ring,
+            size: StoryRingSize.s,
+            onPressed: widget.onAuthor,
+          ),
+          const SizedBox(width: AppSpaceTokens.s8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  widget.authorName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.name.copyWith(color: colors.textPrimary),
+                ),
+                if (subtitle.isNotEmpty)
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.caption.copyWith(color: colors.textSecondary),
+                  ),
+              ],
+            ),
+          ),
+          if (!widget.following && !sponsored && widget.onFollow != null)
+            AppTapArea(
+              onPressed: widget.onFollow,
+              radius: BorderRadius.circular(context.appRadii.full),
+              semanticLabel: 'Follow ${widget.authorName}',
+              builder: (context, state) => SizedBox(
+                height: 44,
+                child: Center(
+                  child: Container(
+                    height: 32,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(
+                        context.appRadii.full,
+                      ),
+                      border: Border.all(color: colors.lineHairline),
+                    ),
+                    child: Text(
+                      'Follow',
+                      style: type.label.copyWith(color: colors.textPrimary),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          MediaAction(
+            kind: MediaActionKind.menu,
+            onPressed: widget.onMenu,
+            semanticLabel: 'More options',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cta(BuildContext context) {
+    final colors = context.appColors;
+    return AppTapArea(
+      onPressed: widget.onCta,
+      radius: BorderRadius.zero,
+      semanticLabel: widget.ctaLabel,
+      builder: (context, state) => Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: colors.lineHairline)),
+        ),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                widget.ctaLabel!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.appType.button.copyWith(
+                  color: colors.textPrimary,
+                ),
+              ),
+            ),
+            Icon(AppIcons.chevronRight, size: 16, color: colors.accentPressed),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _actions(BuildContext context, bool sponsored) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: Wrap(
+              children: <Widget>[
+                MediaAction(
+                  kind: MediaActionKind.like,
+                  active: widget.liked,
+                  count: widget.likeCount,
+                  onPressed: widget.onLike,
+                  semanticLabel: widget.liked ? 'Unlike' : 'Like',
+                ),
+                MediaAction(
+                  kind: MediaActionKind.comment,
+                  count: widget.commentCount,
+                  onPressed: widget.onComment,
+                  semanticLabel: 'Comment',
+                ),
+                if (!sponsored && widget.onRepost != null)
+                  MediaAction(
+                    kind: MediaActionKind.repost,
+                    active: widget.reposted,
+                    count: widget.repostCount,
+                    onPressed: widget.onRepost,
+                    semanticLabel: widget.reposted ? 'Remove repost' : 'Repost',
+                  ),
+                MediaAction(
+                  kind: MediaActionKind.share,
+                  count: widget.shareCount,
+                  onPressed: widget.onShare,
+                  semanticLabel: 'Share',
+                ),
+              ],
+            ),
+          ),
+          if (widget.onTryOn != null)
+            AppTapArea(
+              onPressed: widget.onTryOn,
+              radius: BorderRadius.circular(context.appRadii.full),
+              semanticLabel: 'Try on',
+              builder: (context, state) => SizedBox.square(
+                dimension: 44,
+                child: Icon(
+                  AppIcons.tryOn,
+                  size: 24,
+                  color: context.appColors.textPrimary,
+                ),
+              ),
+            ),
+          if (widget.onSave != null)
+            MediaAction(
+              kind: MediaActionKind.save,
+              active: widget.saved,
+              onPressed: widget.onSave,
+              semanticLabel: widget.saved ? 'Unsave' : 'Save',
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _priceRow(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s4,
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s8,
+      ),
+      child: Wrap(
+        spacing: AppSpaceTokens.s8,
+        runSpacing: AppSpaceTokens.s4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: <Widget>[
+          Text(
+            widget.price!,
+            style: type.price.copyWith(
+              color: colors.textPrimary,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+          if (widget.convertedLine != null)
+            Text(
+              widget.convertedLine!,
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          if (widget.fitsYouLabel != null)
+            AppBadge(label: widget.fitsYouLabel!, kind: AppBadgeKind.fitsYou),
+        ],
+      ),
+    );
+  }
+
+  Widget _caption(BuildContext context) {
+    final colors = context.appColors;
+    final style = context.appType.bodyStrong.copyWith(
+      color: colors.textPrimary,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: widget.caption, style: style),
+          maxLines: 2,
+          textDirection: Directionality.of(context),
+        )..layout(maxWidth: constraints.maxWidth);
+        final overflows = painter.didExceedMaxLines;
+        if (!overflows || _expanded) {
+          return Text(widget.caption, style: style);
+        }
+        final cut = painter
+            .getPositionForOffset(
+              Offset(constraints.maxWidth - 56, painter.height - 4),
+            )
+            .offset;
+        return GestureDetector(
+          onTap: () => setState(() => _expanded = true),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: Text.rich(
+              TextSpan(
+                children: <InlineSpan>[
+                  TextSpan(
+                    text: '${widget.caption.substring(0, cut).trimRight()}… ',
+                  ),
+                  TextSpan(
+                    text: widget.moreLabel,
+                    style: style.copyWith(color: colors.textSecondary),
+                  ),
+                ],
+              ),
+              style: style,
+              maxLines: 2,
+              overflow: TextOverflow.clip,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

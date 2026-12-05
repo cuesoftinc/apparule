@@ -2,8 +2,13 @@
   "$description": "Apparule design tokens — the reviewed in-repo artifact (mobile-implementation.md §7). Read from Figma file A (yerUzEUIbqEFVCuFBTkFcH) Foundations frames: Light 19:2, Dark 19:123, Type 19:244, Spacing 19:273. Token changes happen in Figma first, then sync here.",
   "$source": {
     "figmaFileKey": "yerUzEUIbqEFVCuFBTkFcH",
-    "frames": { "light": "19:2", "dark": "19:123", "type": "19:244", "spacing": "19:273" },
-    "pulledAt": "2026-12-04"
+    "frames": {
+      "light": "19:2",
+      "dark": "19:123",
+      "type": "19:244",
+      "spacing": "19:273"
+    },
+    "pulledAt": "2026-12-05"
   },
   "$codegen": "mobile/flutter/lib/src/core/theme/tokens/ is generated from this file — never hand-edited. Regenerate from mobile/flutter/ with: dart tool/gen_tokens.dart",
   "color": {
@@ -37,7 +42,21 @@
     "garment-indigo": { "light": "#8E9AB5", "dark": "#8E9AB5" },
     "garment-rose": { "light": "#D9A7A8", "dark": "#D9A7A8" },
     "garment-sage": { "light": "#9DB1A0", "dark": "#9DB1A0" },
-    "garment-ivory": { "light": "#EDE3D3", "dark": "#EDE3D3" }
+    "garment-ivory": { "light": "#EDE3D3", "dark": "#EDE3D3" },
+    "violet-soft": { "light": "#8F80F0", "dark": "#C9C2FA" },
+    "state-live-badge": { "light": "#B3382F", "dark": "#B3382F" },
+    "text-on-media-soft": { "light": "#FFFFFFCC", "dark": "#FFFFFFCC" },
+    "overlay-scrim": { "light": "#1E2433", "dark": "#0E1220" },
+    "overlay-scrim-mid": { "light": "#1E243380", "dark": "#0E122080" },
+    "overlay-scrim-clear": { "light": "#1E243300", "dark": "#0E122000" },
+    "overlay-media-track": { "light": "#FFFFFF59", "dark": "#FFFFFF59" },
+    "glass-bar": { "light": "#FFFFFF", "dark": "#242B3B" },
+    "glass-pill": { "light": "#0E1220A6", "dark": "#0E1220A6" },
+    "glass-rim": { "light": "#FFFFFF33", "dark": "#FFFFFF33" },
+    "bg-immersive": { "light": "#0E1220", "dark": "#242B3B" },
+    "overlay-shadow": { "light": "#0E122024", "dark": "#0E122024" },
+    "bg-surface-clear": { "light": "#FFFFFF00", "dark": "#242B3B00" },
+    "media-pill": { "light": "#0E1220A6", "dark": "#0E1220A6" }
   },
   "type": {
     "display": { "family": "Space Grotesk", "weight": 700, "size": 36, "line": 42 },
@@ -48,7 +67,12 @@
     "label": { "family": "Plus Jakarta Sans", "weight": 600, "size": 12, "line": 16 },
     "caption": { "family": "Plus Jakarta Sans", "weight": 400, "size": 12, "line": 16 },
     "measure-figure": { "family": "Space Grotesk", "weight": 500, "size": 20, "line": 24 },
-    "button": { "family": "Plus Jakarta Sans", "weight": 700, "size": 15, "line": 20 }
+    "button": { "family": "Plus Jakarta Sans", "weight": 700, "size": 15, "line": 20 },
+    "name": { "family": "Space Grotesk", "weight": 700, "size": 14, "line": 20 },
+    "count": { "family": "Space Grotesk", "weight": 500, "size": 12, "line": 16 },
+    "count-large": { "family": "Space Grotesk", "weight": 500, "size": 14, "line": 20 },
+    "price": { "family": "Space Grotesk", "weight": 700, "size": 16, "line": 20 },
+    "bar-title": { "family": "Space Grotesk", "weight": 700, "size": 17, "line": 22 }
   },
   "space": {
     "2": 2,

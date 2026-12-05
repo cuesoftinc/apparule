@@ -77,10 +77,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Caption'), findsOneWidget);
-    expect(
-      find.text('Attach measurement snapshot'),
-      findsOneWidget,
-    );
+    expect(find.text('Attach measurement snapshot'), findsOneWidget);
     // The differentiator toggle is ON by default.
     expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).value, isTrue);
     expect(buttonEnabled(tester, 'Post'), isFalse);
@@ -140,19 +137,13 @@ void main() {
     await tester.pump();
     expect(find.text('Photos (3/10)'), findsOneWidget);
     // …and the snapshot switch renders disabled.
-    expect(
-      tester.widget<AppSwitch>(find.byType(AppSwitch)).onChanged,
-      isNull,
-    );
+    expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).onChanged, isNull);
 
     await tester.pumpAndSettle();
 
     // Success → the author lands on the feed the post now leads.
     expect(find.byType(HomeFeedScreen), findsOneWidget);
-    expect(
-      find.textContaining('Agbada set', findRichText: true),
-      findsWidgets,
-    );
+    expect(find.textContaining('Agbada set', findRichText: true), findsWidgets);
   });
 
   testWidgets('a failed publish toasts and KEEPS the draft — media, '

@@ -153,6 +153,12 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
       ReportReason.counterfeit => l10n.reportReasonCounterfeit,
       ReportReason.harassment => l10n.reportReasonHarassment,
       ReportReason.other => l10n.reportReasonOther,
+      ReportReason.minorSafety => l10n.reportReasonMinorSafety,
+      ReportReason.scam => l10n.reportReasonScam,
+      ReportReason.impersonation => l10n.reportReasonImpersonation,
+      ReportReason.misleadingAd => l10n.reportReasonMisleadingAd,
+      ReportReason.intellectualProperty =>
+        l10n.reportReasonIntellectualProperty,
     };
   }
 
@@ -203,7 +209,7 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
           ),
         ),
         const SizedBox(height: 8),
-        for (final reason in ReportReason.values)
+        for (final reason in ReportReason.postReasons)
           Semantics(
             button: true,
             selected: _reason == reason,

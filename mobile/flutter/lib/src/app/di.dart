@@ -1,6 +1,10 @@
 import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
+import 'package:apparule/src/core/sample/sample_viewer.dart';
+import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
+import 'package:apparule/src/features/ads/data/ads_repository.dart';
+import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_providers.dart';
@@ -10,15 +14,21 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_api.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/feed/data/feed_repository.dart';
+import 'package:apparule/src/features/feed/data/feed_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository_api.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/live_events/data/live_repository.dart';
+import 'package:apparule/src/features/live_events/data/live_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
+import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
+import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository_api.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
@@ -28,6 +38,12 @@ import 'package:apparule/src/features/profile/data/notification_repository_fake.
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
+import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
+import 'package:apparule/src/features/safety/data/safety_repository.dart';
+import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
+import 'package:apparule/src/features/stories/data/story_repository.dart';
+import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'di.g.dart';
@@ -97,6 +113,15 @@ List<Override> fakeRepositoryOverrides({
   NotificationRepository? notificationRepository,
   ProfileRepository? profileRepository,
   EarningsRepository? earningsRepository,
+  StoryRepository? storyRepository,
+  ReelRepository? reelRepository,
+  FeedRepository? feedRepository,
+  ConversationRepository? conversationRepository,
+  LiveRepository? liveRepository,
+  EventRepository? eventRepository,
+  AdsRepository? adsRepository,
+  SafetyRepository? safetyRepository,
+  ViewerPersona? viewerPersona,
 }) => <Override>[
   persistenceServiceProvider.overrideWith(
     (ref) => persistenceService ?? PersistenceService(),
@@ -179,6 +204,60 @@ List<Override> fakeRepositoryOverrides({
         (apiEarnings
             ? EarningsRepositoryApi(dio: ref.watch(apiClientProvider))
             : EarningsRepositoryFake()),
+  ),
+  // The social set (D84: specified, not built on the API yet): TEST_MODE
+  // fakes over the shared sample world, each behind its repository
+  // interface so the real API slots in later. [viewerPersona] switches the
+  // phone to the designer (`--dart-define=SAMPLE_VIEWER=designer`), so
+  // designer-only screens open on a device.
+  viewerPersonaProvider.overrideWith(
+    (ref) =>
+        viewerPersona ??
+        ViewerPersona.parse(const String.fromEnvironment('SAMPLE_VIEWER')),
+  ),
+  storyRepositoryProvider.overrideWith(
+    (ref) =>
+        storyRepository ??
+        StoryRepositoryFake(viewer: ref.watch(viewerPersonaProvider).username),
+  ),
+  reelRepositoryProvider.overrideWith(
+    (ref) =>
+        reelRepository ??
+        ReelRepositoryFake(viewer: ref.watch(viewerPersonaProvider).username),
+  ),
+  adsRepositoryProvider.overrideWith(
+    (ref) =>
+        adsRepository ??
+        AdsRepositoryFake(viewer: ref.watch(viewerPersonaProvider).username),
+  ),
+  feedRepositoryProvider.overrideWith(
+    (ref) =>
+        feedRepository ??
+        FeedRepositoryFake(
+          posts: ref.watch(postRepositoryProvider),
+          reels: ref.watch(reelRepositoryProvider),
+          ads: ref.watch(adsRepositoryProvider),
+        ),
+  ),
+  conversationRepositoryProvider.overrideWith(
+    (ref) =>
+        conversationRepository ??
+        ConversationRepositoryFake(
+          viewer: ref.watch(viewerPersonaProvider).username,
+        ),
+  ),
+  liveRepositoryProvider.overrideWith(
+    (ref) =>
+        liveRepository ??
+        LiveRepositoryFake(viewer: ref.watch(viewerPersonaProvider).username),
+  ),
+  eventRepositoryProvider.overrideWith(
+    (ref) =>
+        eventRepository ??
+        EventRepositoryFake(viewer: ref.watch(viewerPersonaProvider).username),
+  ),
+  safetyRepositoryProvider.overrideWith(
+    (ref) => safetyRepository ?? SafetyRepositoryFake(),
   ),
 ];
 

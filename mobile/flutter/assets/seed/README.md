@@ -30,3 +30,11 @@ Fakes must apply the same invariants the web mock store unit-gates
 (comment counts match comment lists, follower counts mirror the follow
 graph, snapshots are frozen copies) and, where practical, parse the
 identical JSON shapes the web mock server seeds from.
+
+## Social sample world
+
+The social set (feed, Reels, Stories, messaging, live, events, ads) has no
+API yet (D84). Its fakes read one Dart sample world in `lib/src/core/sample/`,
+with stills under `social/avatars/` (one face per person) and `social/looks/`
+(`ATTRIBUTIONS.md` inside). The one clock is Saturday 5 Dec 2026, 09:41
+Lagos; `test/src/core/sample/sample_world_test.dart` walks the graph.

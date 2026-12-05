@@ -21,7 +21,14 @@ enum ButtonKind {
   destructive,
 
   /// Secondary chrome, danger label (design-silent in Figma).
-  quietDanger;
+  quietDanger,
+
+  /// Accent tint fill, accent-pressed label (Figma Tonal).
+  tonal,
+
+  /// Glass pill with the on-media label and a rim, over media (Figma On
+  /// Media).
+  onMedia;
 
   // Names of the previous design, kept so existing screens compile.
   static const ButtonKind gradientPrimary = primary;
@@ -112,6 +119,12 @@ class Button extends StatelessWidget {
         fill = null;
         foreground = colors.stateDanger;
         bordered = true;
+      case ButtonKind.tonal:
+        fill = colors.accentTint;
+        foreground = colors.accentPressed;
+      case ButtonKind.onMedia:
+        fill = colors.glassPill;
+        foreground = colors.textOnMedia;
     }
     final labelStyle =
         (ios && !compact ? typography.button : typography.bodyStrong).copyWith(
@@ -162,7 +175,11 @@ class Button extends StatelessWidget {
               decoration: BoxDecoration(
                 color: fill,
                 borderRadius: radius,
-                border: bordered ? Border.all(color: colors.lineStrong) : null,
+                border: bordered
+                    ? Border.all(color: colors.lineStrong)
+                    : kind == ButtonKind.onMedia
+                    ? Border.all(color: colors.glassRim)
+                    : null,
               ),
               child: content,
             ),

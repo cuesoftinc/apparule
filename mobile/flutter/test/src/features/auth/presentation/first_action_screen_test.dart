@@ -1,7 +1,7 @@
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/presentation/first_action_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
+import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,13 +71,13 @@ void main() {
 
     await tester.tap(find.text('Skip for now'));
     await tester.pumpAndSettle();
-    expect(find.byType(HomeFeedScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
 
     // The persisted flag now short-circuits the C1b redirect.
     routerOf(tester).go(const SignInRoute().location);
     await tester.pumpAndSettle();
     expect(find.byType(FirstActionScreen), findsNothing);
-    expect(find.byType(HomeFeedScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (
