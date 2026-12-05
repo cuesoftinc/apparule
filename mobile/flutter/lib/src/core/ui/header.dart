@@ -341,30 +341,29 @@ class AppHeaderAction extends StatelessWidget {
 
     return AppPressable(
       onPressed: onPressed,
-      builder: (context, state) => SizedBox(
-        height: 40,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s8,
-              ),
-              child: Center(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: (ios ? typography.button : typography.bodyStrong)
-                      .copyWith(
-                        color: onPressed == null
-                            ? colors.textSecondary
-                            : colors.accentPressed,
-                      ),
+      builder: (context, state) => appDim(
+        state,
+        SizedBox(
+          height: 40,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s8,
+                ),
+                child: Center(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: (ios ? typography.button : typography.bodyStrong)
+                        .copyWith(color: colors.accentPressed),
+                  ),
                 ),
               ),
-            ),
-            ...appControlOverlays(context, state, radius: radius),
-          ],
+              ...appControlOverlays(context, state, radius: radius),
+            ],
+          ),
         ),
       ),
     );
