@@ -133,7 +133,7 @@ const List<SamplePost> samplePosts = <SamplePost>[
     designer: 'sartoria.marchetti',
     caption:
         'Una collaborazione con un cliente di Lagos: giacca da cerimonia '
-        'ispirata all\u0027agbada, in lana e seta.',
+        'ispirata all’agbada, in lana e seta.',
     stills: <String>['marchetti-agbada-suit'],
     price: SamplePrice.eur(320000),
     likes: 1800,
