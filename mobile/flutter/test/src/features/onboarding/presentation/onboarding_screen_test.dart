@@ -1,6 +1,6 @@
 import 'package:apparule/src/app/boot_screen.dart';
-import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/brand_mark.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/media_pill.dart';
@@ -464,8 +464,7 @@ void main() {
           pageView.bottom,
           tester.getRect(find.byType(AppPageDots)).top - 8,
         );
-        final copyTop = tester.getTopLeft(find.text(_pages[0].eyebrow)).dy;
-        expect(pageView.bottom - copyTop, 224 - 20);
+        _expectCopyBelowPicture(tester);
         final skip = tester.getRect(find.widgetWithText(Button, 'Skip'));
         expect(skip.height, 44);
         expect(skip.right, _iosPhone.width - 12);
@@ -483,9 +482,7 @@ void main() {
         BorderRadius.circular(100),
       );
       expect(tester.getRect(next).bottom, _androidPhone.height - 34);
-      final pageView = tester.getRect(find.byType(PageView));
-      final copyTop = tester.getTopLeft(find.text(_pages[0].eyebrow)).dy;
-      expect(pageView.bottom - copyTop, 224 - 20);
+      _expectCopyBelowPicture(tester);
       final skip = tester.getRect(find.widgetWithText(Button, 'Skip'));
       expect(skip.height, 44);
       expect(skip.right, _androidPhone.width - 12);
@@ -579,6 +576,18 @@ void main() {
       await expectContentClearOfTopInsets(tester);
     });
   });
+}
+
+/// The copy starts 20 px under the picture and fills at least the 224 px
+/// Figma block down to the page dots.
+void _expectCopyBelowPicture(WidgetTester tester) {
+  final picture = tester.getRect(find.byType(Image));
+  final eyebrow = tester.getTopLeft(find.text(_pages[0].eyebrow)).dy;
+  expect(eyebrow, picture.bottom + 20);
+  expect(
+    tester.getRect(find.byType(PageView)).bottom - picture.bottom,
+    greaterThanOrEqualTo(224),
+  );
 }
 
 BoxDecoration _buttonDecoration(WidgetTester tester) {

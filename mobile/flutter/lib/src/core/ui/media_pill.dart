@@ -24,34 +24,32 @@ class AppMediaPill extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
-    return DecoratedBox(
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s10,
+        AppSpaceTokens.s6,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s6,
+      ),
       decoration: BoxDecoration(
         color: fill,
         borderRadius: BorderRadius.circular(radii.full),
         border: Border.all(color: rim),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s10,
-          AppSpaceTokens.s6,
-          AppSpaceTokens.s12,
-          AppSpaceTokens.s6,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: AppSpaceTokens.s6,
-          children: <Widget>[
-            if (icon != null) Icon(icon, size: 14, color: colors.textOnMedia),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: typography.label.copyWith(color: colors.textOnMedia),
-              ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpaceTokens.s6,
+        children: <Widget>[
+          if (icon != null) Icon(icon, size: 14, color: colors.textOnMedia),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: typography.label.copyWith(color: colors.textOnMedia),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
