@@ -1641,7 +1641,7 @@
   "@homeFindDesigners": {
     "description": "Home Empty State button: opens Discover."
   },
-  "homeErrorTitle": "Couldn't load your feed",
+  "homeErrorTitle": "Couldn’t load your feed",
   "@homeErrorTitle": {
     "description": "Home Error State title (Figma Error State)."
   },

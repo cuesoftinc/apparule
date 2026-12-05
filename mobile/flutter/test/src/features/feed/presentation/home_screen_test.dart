@@ -88,7 +88,7 @@ void main() {
     tester,
   ) async {
     await boot(tester, feed: _Feed(fail: true));
-    expect(find.text("Couldn't load your feed"), findsOneWidget);
+    expect(find.text('Couldn’t load your feed'), findsOneWidget);
     expect(find.text('Check your connection and try again.'), findsOneWidget);
     expect(find.byType(StateMessage), findsOneWidget);
     expect(find.text('Try Again'), findsOneWidget);
