@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/utils/money.dart';
+
 /// One money parser for every amount field (the interaction audit's
 /// CLASS 8 lock — hand-rolled per-surface parsing let the quote sheet's
 /// own "45,000" hint disable its CTA, D05).
@@ -11,9 +13,15 @@ double? parseAmount(String input) {
   return double.tryParse(cleaned);
 }
 
-/// [parseAmount] in minor units (kobo/cents) — what the repositories
-/// speak. Null propagates; fractions round to the nearest minor unit.
-int? parseAmountMinor(String input) {
+/// [parseAmount] in the [currency]'s minor units (kobo, cents, whole yen) —
+/// what the repositories speak. Null propagates; fractions round to the
+/// nearest minor unit.
+int? parseAmountMinor(String input, {required String currency}) {
   final amount = parseAmount(input);
-  return amount == null ? null : (amount * 100).round();
+  if (amount == null) return null;
+  var scale = 1;
+  for (var i = 0; i < currencyExponent(currency); i++) {
+    scale *= 10;
+  }
+  return (amount * scale).round();
 }
