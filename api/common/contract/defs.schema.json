@@ -26,6 +26,19 @@
         "currency": { "$ref": "#/$defs/currency" }
       }
     },
+    "currency_code": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "ISO 4217 code of any currency (C37). `currency` above stays NGN-only until L22 widens the order and payout events; the social set's money uses this." },
+    "money_any": {
+      "type": "object",
+      "description": "An amount in minor units of any ISO 4217 currency (C37). Social-set events use this; order events keep `money`.",
+      "required": ["amount", "currency"],
+      "additionalProperties": false,
+      "properties": {
+        "amount": { "type": "integer", "minimum": 0 },
+        "currency": { "$ref": "#/$defs/currency_code" }
+      }
+    },
+    "ad_placement": { "enum": ["feed", "story"] },
+    "upload_target_kind": { "enum": ["post_media", "attachment", "story", "reel", "ad_creative", "event_cover", "live_cover"], "description": "What an upload batch is for (media_batch.kind). Added in 1.1: story, reel, ad_creative, event_cover, live_cover." },
     "object_ref": {
       "type": "object",
       "description": "A Cloud Storage (or MinIO) object. `key` is relative to the bucket and starts with the env prefix, e.g. apparule/stg/tmp/...",
@@ -48,6 +61,19 @@
         "object": { "$ref": "#/$defs/object_ref" },
         "width": { "type": "integer", "minimum": 1 },
         "height": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "video_ref": {
+      "type": "object",
+      "description": "A video after the gateway's re-encode: metadata stripped, duration and size read, poster frame taken.",
+      "required": ["object", "width", "height", "duration_ms"],
+      "additionalProperties": false,
+      "properties": {
+        "object": { "$ref": "#/$defs/object_ref" },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "duration_ms": { "type": "integer", "minimum": 1 },
+        "poster": { "$ref": "#/$defs/object_ref" }
       }
     },
     "gate_kind": {
@@ -117,7 +143,7 @@
       "required": ["account", "amount"],
       "additionalProperties": false,
       "properties": {
-        "account": { "enum": ["customer_funds", "escrow", "platform_fee", "designer_payable", "refund"] },
+        "account": { "enum": ["customer_funds", "escrow", "platform_fee", "designer_payable", "refund", "ad_escrow", "ad_revenue", "ad_refund"], "description": "ad_escrow, ad_revenue and ad_refund are the ad accounts (D76)." },
         "amount": { "type": "integer", "description": "Minor units; debit positive, credit negative." }
       }
     }

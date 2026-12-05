@@ -1,0 +1,20 @@
+{
+  "type": "apparule.media.transcode_result",
+  "version": "1.0",
+  "id": "00000000-0000-4000-8000-0000000a0002",
+  "request_id": "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+  "produced_at": "2026-12-05T10:02:10Z",
+  "data": {
+    "job_id": "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    "post_id": "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6",
+    "state": "ready",
+    "provider_job": "projects/apparule/locations/europe-west1/jobs/7a1b2c3d",
+    "hls_prefix": "apparule/local/media/video/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/",
+    "poster": {
+      "bucket": "apparule-local",
+      "key": "apparule/local/media/video/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/poster.jpg",
+      "content_type": "image/jpeg"
+    },
+    "duration_ms": 42000
+  }
+}

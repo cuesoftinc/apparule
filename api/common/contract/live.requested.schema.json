@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apparule.cuesoft.io/contract/live.requested.schema.json",
+  "title": "apparule.live.requested",
+  "description": "common (outbox) -> api/media, on cuelabs.requests. Open, start, end or re-key a live channel at the provider (LIVE_PROVIDER gcp | mediamtx). `create` answers with live.state channel_ready (the ingest address and key come back on that event, never on this one). Key: stream id.",
+  "type": "object",
+  "required": ["stream_id", "action"],
+  "additionalProperties": false,
+  "properties": {
+    "stream_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "action": { "enum": ["create", "start", "end", "rotate_key"] },
+    "host_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "max_seconds": { "type": "integer", "minimum": 60, "description": "The 4-hour cap, LIVE_MAX_SECONDS (14400)." },
+    "idle_end_seconds": { "type": "integer", "minimum": 30, "description": "No ingest for this long ends the stream, LIVE_IDLE_END_SECONDS (300)." },
+    "frame_seconds": { "type": "integer", "minimum": 1, "description": "One frame to api/moderation this often, LIVE_FRAME_SECONDS (10)." },
+    "reason": { "enum": ["host", "idle", "cap", "staff", "reaper"], "description": "Why an end was asked for." }
+  },
+  "allOf": [
+    { "if": { "properties": { "action": { "const": "create" } } }, "then": { "required": ["host_id", "max_seconds", "idle_end_seconds", "frame_seconds"] } },
+    { "if": { "properties": { "action": { "const": "end" } } }, "then": { "required": ["reason"] } }
+  ]
+}
