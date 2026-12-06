@@ -4,7 +4,7 @@
 // the KYC-lapse banner and the Transactions list. Render-only over useEarnings.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BarChart3, Bell, ChevronRight } from "lucide-react";
+import { BarChart3, Bell, ChevronRight, CircleAlert } from "lucide-react";
 import type { EarningsEntry } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useEarnings } from "@/controllers/use-earnings";
@@ -166,7 +166,7 @@ export function EarningsPane() {
               data-testid="kyc-lapse-banner"
               className="flex items-start gap-3 border-b border-border py-3 text-body text-text"
             >
-              <AlertTriangle
+              <CircleAlert
                 size={20}
                 aria-hidden
                 className="mt-0.5 shrink-0 text-warn"
