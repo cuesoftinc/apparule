@@ -55,6 +55,21 @@ class AppSegmentedControl<T> extends StatelessWidget {
       ],
     ];
 
+    // A segmented control keeps its segments on one line: the label scale
+    // stops at 1.3.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: _frame(context, children: children, ios: ios),
+    );
+  }
+
+  Widget _frame(
+    BuildContext context, {
+    required List<Widget> children,
+    required bool ios,
+  }) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+    final radii = Theme.of(context).extension<AppRadii>()!;
     if (ios) {
       return Row(mainAxisSize: MainAxisSize.min, children: children);
     }

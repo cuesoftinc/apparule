@@ -51,8 +51,8 @@ class ConversationRow extends StatelessWidget {
       onLongPress: onLongPress,
       radius: BorderRadius.circular(context.appRadii.md),
       semanticLabel: '$name, $preview, $time${unread ? ', unread' : ''}',
-      builder: (context, state) => SizedBox(
-        height: 72,
+      builder: (context, state) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 72),
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpaceTokens.s16,
