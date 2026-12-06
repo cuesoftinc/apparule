@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show Size;
 
 import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/app/boot_screen.dart';
