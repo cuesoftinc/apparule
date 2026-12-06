@@ -1,18 +1,20 @@
 "use client";
 
-// Moderation controllers: the B7a staff queue (open reports + actions) and
-// the user-side report flow (SOC-009 — PostCard ⋯ overflow).
+// Moderation controllers: the B7a staff queue (open reports, the audit trail
+// and the actions), the user-side report and block calls (SOC-009) and the
+// Under Review read of an owner's held post.
 import { useCallback, useEffect, useState } from "react";
 import type {
   ModerationAction,
   Report,
   ReportReason,
   ReportSubjectKind,
+  ReviewStatus,
 } from "@/models";
 import { ApiError } from "@/lib/api";
 import { moderationRepo } from "@/models/repositories/moderation-repo";
 
-/** User-side report submission (report post/comment, SOC-009). */
+/** User-side report submission (report post/comment/story, SOC-009). */
 export function useReport() {
   const [submitting, setSubmitting] = useState(false);
 
@@ -39,6 +41,22 @@ export function useReport() {
   );
 
   return { submitting, fileReport };
+}
+
+/** Silent block of an account (data-model §6.2). */
+export function useBlock() {
+  const [working, setWorking] = useState(false);
+
+  const block = useCallback(async (account: string) => {
+    setWorking(true);
+    try {
+      await moderationRepo.block(account);
+    } finally {
+      setWorking(false);
+    }
+  }, []);
+
+  return { working, block };
 }
 
 export function useModeration() {
@@ -75,23 +93,64 @@ export function useModeration() {
   const reload = useCallback(() => {
     setLoading(true);
     setError(null);
+    setForbidden(false);
     return load();
   }, [load]);
 
   const act = useCallback(
     async (reportId: string, action: ModerationAction) => {
       const actioned = await moderationRepo.act(reportId, action);
-      // Dismissed rows leave the queue; hide/suspend rows morph in place
-      // into the audit-trail state (the queue keeps what moderation did).
-      setReports((prev) =>
-        action === "dismiss"
-          ? prev.filter((r) => r.id !== reportId)
-          : prev.map((r) => (r.id === reportId ? actioned : r)),
-      );
+      // The row stays in the list and moves to the answered side (the audit
+      // trail keeps what moderation did, dismissals included).
+      setReports((prev) => prev.map((r) => (r.id === reportId ? actioned : r)));
       return actioned;
     },
     [],
   );
 
   return { reports, loading, error, forbidden, reload, act };
+}
+
+/** Where an owner's held post stands (the Under Review screen). */
+export function useReviewStatus(postId: string) {
+  const [review, setReview] = useState<ReviewStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [forbidden, setForbidden] = useState(false);
+
+  const load = useCallback(
+    () =>
+      moderationRepo.reviewStatus(postId).then(
+        (value) => {
+          setReview(value);
+          setError(false);
+          setForbidden(false);
+          setLoading(false);
+        },
+        (e: unknown) => {
+          if (
+            e instanceof ApiError &&
+            (e.code === "forbidden" || e.code === "not_found")
+          ) {
+            setForbidden(true);
+          } else {
+            setError(true);
+          }
+          setLoading(false);
+        },
+      ),
+    [postId],
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    setError(false);
+    return load();
+  }, [load]);
+
+  return { review, loading, error, forbidden, reload };
 }

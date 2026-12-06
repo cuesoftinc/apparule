@@ -11,6 +11,7 @@ import {
   formatCm,
   formatDateTimeUtc,
   formatDateUtc,
+  formatStampUtc,
   formatMoney,
   formatTimeUtc,
   inputToMinor,
@@ -181,6 +182,10 @@ describe("format utilities", () => {
     expect(formatDateTimeUtc("2026-03-04T23:30:00Z")).toBe("Mar 4, 23:30");
     // Single-digit hour/minute pad ("09:05", not "9:5").
     expect(formatTimeUtc("2026-07-14T09:05:00Z")).toBe("09:05");
+  });
+
+  it("formatStampUtc writes the UTC date with year and time", () => {
+    expect(formatStampUtc("2026-12-04T14:02:00Z")).toBe("4 Dec 2026, 14:02");
   });
 
   it("formatAgo's ≥30d fallback reads the UTC calendar day", () => {
