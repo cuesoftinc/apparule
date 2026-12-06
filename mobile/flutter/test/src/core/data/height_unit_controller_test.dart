@@ -60,8 +60,7 @@ void main() {
       'ftIn',
     );
 
-    final second = _container('FR');
-    second.read(heightUnitControllerProvider);
+    final second = _container('FR')..read(heightUnitControllerProvider);
     await _settle();
     await _settle();
     expect(second.read(heightUnitControllerProvider), HeightUnit.ftIn);
@@ -71,8 +70,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'height_unit': 'cm',
     });
-    final container = _container('US');
-    container.read(heightUnitControllerProvider);
+    final container = _container('US')..read(heightUnitControllerProvider);
     await container
         .read(heightUnitControllerProvider.notifier)
         .set(HeightUnit.ftIn);
@@ -85,8 +83,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'height_unit': 'cubits',
     });
-    final container = _container('FR');
-    container.read(heightUnitControllerProvider);
+    final container = _container('FR')..read(heightUnitControllerProvider);
     await _settle();
     await _settle();
     expect(container.read(heightUnitControllerProvider), HeightUnit.cm);

@@ -71,7 +71,6 @@ void main() {
   group('formatHeight', () {
     test('feet and inches', () {
       expect(formatHeight(172.7), '5 ft 8 in');
-      expect(formatHeight(172.7, HeightUnit.ftIn), '5 ft 8 in');
       expect(formatHeight(174), '5 ft 8.5 in');
     });
 
