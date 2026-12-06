@@ -3,6 +3,7 @@
 // "not-fashion", "unsure" and "unsafe" anywhere in the name; any other name
 // is allowed. Messages match api/moderation's copy for a photo.
 import { MockApiError } from "./http";
+import { uuid } from "@/lib/uuid";
 
 const MESSAGES = {
   refused_not_fashion:
@@ -32,10 +33,10 @@ export function enforceGate(fileName: string): void {
   const details: Record<string, unknown> = {
     outcome,
     index: 0,
-    decision_id: crypto.randomUUID(),
+    decision_id: uuid(),
   };
   if (outcome === "refused_unsure") {
-    const token = `mock-appeal-${crypto.randomUUID()}`;
+    const token = `mock-appeal-${uuid()}`;
     appeals.set(token, "available");
     details.appeal_token = token;
   }
@@ -57,7 +58,7 @@ export function fileAppeal(token: string): {
   }
   appeals.set(token, "in_review");
   return {
-    batch_id: crypto.randomUUID(),
+    batch_id: uuid(),
     status: "in_review",
     message: "Thanks. Our team will take a look.",
   };

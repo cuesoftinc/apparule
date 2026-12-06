@@ -9,6 +9,7 @@ import {
   latestMeasurements,
   vaultRepo,
 } from "@/models/repositories/vault-repo";
+import { uuid } from "@/lib/uuid";
 
 export function useVault() {
   const [sessions, setSessions] = useState<MeasurementSession[]>([]);
@@ -71,7 +72,7 @@ export function useVault() {
       // method: manual (flows/vault.md §2, data-model.md §2).
       const session = await vaultRepo.createManualSession(
         { method: "manual", measurements },
-        crypto.randomUUID(),
+        uuid(),
       );
       setSessions((prev) => [session, ...prev]);
       return session;

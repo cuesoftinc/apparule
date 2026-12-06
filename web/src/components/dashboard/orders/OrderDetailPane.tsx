@@ -35,6 +35,7 @@ import {
   statusLabel,
   type OrderActionKey,
 } from "./orders-copy";
+import { uuid } from "@/lib/uuid";
 
 const TERMINAL: OrderStatus[] = [
   "delivered",
@@ -116,7 +117,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
   const pay = async () => {
     setPaying(true);
     try {
-      await detail.pay(crypto.randomUUID());
+      await detail.pay(uuid());
     } catch {
       showToast({ kind: "error", message: "Payment failed — try again." });
     } finally {

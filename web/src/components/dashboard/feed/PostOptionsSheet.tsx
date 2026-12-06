@@ -10,6 +10,7 @@ import { MenuItem } from "@/components/ui/Popover";
 import { Sheet } from "@/components/ui/Sheet";
 import { ReportDialog } from "../safety/ReportDialog";
 import { useToasts } from "../toast-context";
+import { copyText } from "@/lib/copy-text";
 
 export interface PostOptionsSheetProps {
   post: Post | null;
@@ -31,7 +32,7 @@ export function PostOptionsSheet({
     if (!post) return;
     const url = `${window.location.origin}/p/${post.id}`;
     try {
-      await navigator.clipboard.writeText(url);
+      await copyText(url);
     } catch {
       // clipboard unavailable — still surface the link via toast
     }

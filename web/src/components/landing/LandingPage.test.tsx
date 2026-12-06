@@ -117,6 +117,39 @@ describe("LandingPage", () => {
     expect(container.querySelectorAll("button")).toHaveLength(0);
   });
 
+  it("draws every icon from the Figma set: no library icon, Save is the hanger, rings are solid", () => {
+    const { container } = render(<LandingPage today="2026-12-06" />);
+    expect(container.querySelectorAll("svg.lucide")).toHaveLength(0);
+    expect(
+      container.querySelectorAll("svg[data-glyph]").length,
+    ).toBeGreaterThan(12);
+    expect(
+      container.querySelectorAll("svg[data-glyph='hanger']").length,
+    ).toBeGreaterThan(0);
+    for (const ring of container.querySelectorAll("[data-story-ring]")) {
+      expect(ring.className).toContain("border-solid");
+      expect(ring.className).not.toContain("dashed");
+    }
+    expect(container.textContent).toContain(MARKET_POST.reposts);
+    expect(container.textContent).toContain(MARKET_POST.shares);
+  });
+
+  it("no element carries two text colours: the role's own colour is the one drawn", () => {
+    const { container } = render(<LandingPage today="2026-12-06" />);
+    const clashes: string[] = [];
+    let read = 0;
+    for (const el of container.querySelectorAll("[class]")) {
+      const colours = el.className
+        .toString()
+        .split(/\s+/)
+        .filter((name) => /^text-ln-/.test(name));
+      if (colours.length > 0) read += 1;
+      if (colours.length > 1) clashes.push(colours.join(" + "));
+    }
+    expect(read).toBeGreaterThan(40);
+    expect(clashes).toEqual([]);
+  });
+
   it("renders the storyboards and the Reduce Motion stills from the same content", () => {
     render(<LandingPage today="2026-12-06" />);
     expect(SCENES).toHaveLength(3);

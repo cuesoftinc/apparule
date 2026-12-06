@@ -11,7 +11,7 @@ import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useCameraPreview } from "@/controllers/use-camera";
 import { useBroadcast } from "@/controllers/use-live";
 import { LiveBadge, LiveColumn, ViewerCount } from "./live-parts";
@@ -54,9 +54,10 @@ export function BroadcastScreen({ id }: { id: string }) {
           backLabel="Back to runways"
         />
         <AdsStateMessage
+          bodyClassName="max-w-[280px]"
           kind="denied"
           icon={Lock}
-          className="mt-24"
+          className="my-auto"
           title="Live is for designers"
           body="Designer accounts aged 18 and over can go live. You can still watch and comment."
           actionLabel="Browse Runways"
@@ -70,21 +71,15 @@ export function BroadcastScreen({ id }: { id: string }) {
 
   return (
     <RoomDialog label="Your live" onClose={() => setConfirming(true)}>
-      <RoomCard>
+      <RoomCard loading={state.phase === "loading" || !stream}>
         {state.phase === "loading" || !stream ? (
           <div data-testid="broadcast-connecting" aria-busy="true">
             <div
               className="absolute inset-x-4 top-4 flex items-center gap-2"
               aria-hidden
             >
-              <Skeleton
-                kind="line"
-                className="h-6 w-[52px] rounded-pill bg-media-track"
-              />
-              <Skeleton
-                kind="line"
-                className="h-6 w-[52px] rounded-pill bg-media-track"
-              />
+              <SkeletonBlock className="h-6 w-[52px] rounded-pill bg-media-track" />
+              <SkeletonBlock className="h-6 w-[52px] rounded-pill bg-media-track" />
             </div>
             {state.phase === "error" ? (
               <div className="absolute inset-x-4 top-[88px] flex flex-col gap-3">
@@ -114,7 +109,7 @@ export function BroadcastScreen({ id }: { id: string }) {
                 )}
               />
             </RoomMedia>
-            <div className="absolute inset-x-4 top-4 z-20 flex items-center gap-3">
+            <div className="absolute inset-x-4 top-4 z-20 flex items-center gap-3 md:top-[27px]">
               <LiveBadge />
               <ViewerCount
                 count={stream.viewers}
@@ -126,7 +121,7 @@ export function BroadcastScreen({ id }: { id: string }) {
             ) : null}
             <ul
               aria-label="Reactions"
-              className="absolute right-4 top-[190px] z-20 flex flex-col gap-2"
+              className="absolute right-4 top-[168px] z-20 flex flex-col gap-2"
             >
               {REACTIONS.map((r) => (
                 <li
@@ -143,7 +138,7 @@ export function BroadcastScreen({ id }: { id: string }) {
             {state.comments.length === 0 ? (
               <p
                 data-testid="broadcast-empty"
-                className="absolute inset-x-4 bottom-[100px] z-10 text-caption text-on-media"
+                className="absolute inset-x-4 bottom-[100px] z-10 text-caption text-on-media md:bottom-[198px]"
               >
                 Comments from viewers appear here. Share your live to get people
                 watching.
@@ -152,13 +147,13 @@ export function BroadcastScreen({ id }: { id: string }) {
               <RoomComments
                 comments={state.comments}
                 hostUsername={stream.host.username}
-                className="bottom-[96px]"
+                className="bottom-[96px] md:bottom-[194px]"
               />
             )}
             <div
               role="toolbar"
               aria-label="Broadcast controls"
-              className="absolute inset-x-4 bottom-6 z-20 flex items-center gap-3"
+              className="absolute inset-x-4 bottom-6 z-20 flex items-center gap-3 md:inset-x-8 md:bottom-[134px] md:gap-[27px]"
             >
               <button
                 type="button"
@@ -202,7 +197,7 @@ export function BroadcastScreen({ id }: { id: string }) {
               <button
                 type="button"
                 onClick={() => setConfirming(true)}
-                className="h-[42px] w-[85px] cursor-pointer rounded-xl border border-on-media-soft text-body font-bold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+                className="h-[42px] w-[85px] cursor-pointer rounded-xl border border-on-media-soft bg-immersive text-body font-bold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
               >
                 End
               </button>

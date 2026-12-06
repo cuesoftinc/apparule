@@ -276,7 +276,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
 
       <form
         onSubmit={send}
-        className="flex shrink-0 items-center gap-2 px-4 pt-2"
+        className="sticky bottom-[76px] z-10 flex shrink-0 items-center gap-2 bg-bg px-4 pb-2 pt-2 min-[880px]:static min-[880px]:pb-0"
       >
         <label htmlFor="thread-draft" className="sr-only">
           Message {counterparty}

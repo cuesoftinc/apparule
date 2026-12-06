@@ -25,6 +25,7 @@ import { ReelSideActions } from "./ReelSideActions";
 import { ReelsEmpty, ReelsError, ReelsLoading } from "./ReelStateMessage";
 import { useMediaQuery } from "./use-media-query";
 import styles from "./reels.module.css";
+import { copyText } from "@/lib/copy-text";
 
 const WHEEL_THRESHOLD = 30;
 const WHEEL_COOLDOWN_MS = 480;
@@ -148,7 +149,7 @@ export function ReelsScreen() {
       const url = `${window.location.origin}/p/${id}`;
       try {
         if (navigator.share) await navigator.share({ url });
-        else await navigator.clipboard.writeText(url);
+        else await copyText(url);
         reels.share(id);
         if (!navigator.share) {
           setNotice({ kind: "success", message: "Link copied" });

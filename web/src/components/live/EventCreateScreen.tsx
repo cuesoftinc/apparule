@@ -14,7 +14,7 @@ import { DialogField, LineInput } from "@/components/ads/AdsFields";
 import { addDaysYmd, labelYmd, ymd } from "@/components/ads/calendar-days";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { Button } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/auth/AuthContext";
 import { useCreateEvent, useFashionWeeks } from "@/controllers/use-events";
@@ -54,12 +54,12 @@ function FormSkeleton() {
       <Skeleton kind="media" className="h-12 rounded-card" />
       {[0, 1, 2].map((i) => (
         <div key={i} className="mt-4">
-          <Skeleton kind="line" className="h-2 w-[50px] rounded-pill" />
-          <Skeleton kind="line" className="mt-3 h-6 rounded-card" />
+          <SkeletonBlock className="h-2 w-[50px] rounded-pill" />
+          <SkeletonBlock className="mt-3 h-6 rounded-card" />
         </div>
       ))}
-      <Skeleton kind="line" className="mt-4 h-2 w-[50px] rounded-pill" />
-      <Skeleton kind="line" className="mt-3 h-6 rounded-card" />
+      <SkeletonBlock className="mt-4 h-2 w-[50px] rounded-pill" />
+      <SkeletonBlock className="mt-3 h-6 rounded-card" />
     </div>
   );
 }
@@ -104,9 +104,10 @@ export function EventCreateScreen() {
           backLabel="Back to events"
         />
         <AdsStateMessage
+          bodyClassName="max-w-[280px]"
           kind="denied"
           icon={Lock}
-          className="mt-24"
+          className="my-auto"
           title="Events are for designers"
           body="Designer accounts and staff can host events. You can still go to them."
           actionLabel="Browse Events"
@@ -240,7 +241,7 @@ export function EventCreateScreen() {
           <button
             type="button"
             onClick={() => picker.current?.click()}
-            className="mt-6 flex h-[60px] w-full cursor-pointer items-center gap-3 border-b border-border text-left text-body-lg text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+            className="mt-6 flex h-[60px] w-full cursor-pointer items-center gap-3 border-b border-border text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
           >
             {cover ? (
               <span className="relative size-10 shrink-0 overflow-hidden rounded-card bg-raised">
@@ -268,6 +269,7 @@ export function EventCreateScreen() {
             </p>
           ) : null}
           <LineInput
+            valueSize="md"
             className="mt-4"
             label="Event Name"
             value={name}
@@ -280,41 +282,43 @@ export function EventCreateScreen() {
           />
           <div className="mt-2 grid grid-cols-2 gap-4">
             <DialogField
+              valueSize="md"
               label="Date"
               value={dayLabel(day)}
               onOpen={() => setOpen("date")}
               error={whenError}
             />
             <DialogField
+              valueSize="md"
               label="Time"
               value={timeLabel(time)}
               onOpen={() => setOpen("time")}
             />
           </div>
           <DialogField
+            valueSize="md"
             className="mt-2"
             label="Location"
             value={placeLabel(place) || "Choose"}
             onOpen={() => setOpen("place")}
           />
           <DialogField
+            valueSize="md"
             className="mt-2"
             label="Fashion Week (Optional)"
             value={week?.name ?? "Choose"}
             onOpen={() => setOpen("week")}
           />
-          <div className="mt-4 flex items-center gap-3 px-4 py-2">
+          <div className="mt-4 flex items-center gap-3 px-4 py-3">
             <Users size={22} className="shrink-0 text-text" aria-hidden />
-            <span className="flex-1 text-body-lg text-text">
-              Show guest list
-            </span>
+            <span className="flex-1 text-body text-text">Show guest list</span>
             <Switch
               aria-label="Show guest list"
               checked={guestList}
               onCheckedChange={setGuestList}
             />
           </div>
-          <Button type="submit" className="mt-4 w-full">
+          <Button type="submit" className="mt-6 w-full">
             Publish Event
           </Button>
         </form>

@@ -12,7 +12,7 @@ import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { useLiveSummary } from "@/controllers/use-live";
 import { formatCount } from "@/lib/format";
 import type { LiveStream, LiveSummary } from "@/models/entities/live";
@@ -45,15 +45,15 @@ function SummarySkeleton() {
       <div className="flex items-center gap-3">
         <Skeleton kind="avatar" />
         <div className="flex flex-col gap-2">
-          <Skeleton kind="line" className="h-2.5 w-[110px] rounded-pill" />
-          <Skeleton kind="line" className="h-2 w-[180px] rounded-pill" />
+          <SkeletonBlock className="h-2.5 w-[110px] rounded-pill" />
+          <SkeletonBlock className="h-2 w-[180px] rounded-pill" />
         </div>
       </div>
       <div className="mt-8 grid grid-cols-3 gap-y-8">
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="px-3">
-            <Skeleton kind="line" className="h-2 w-[56px] rounded-pill" />
-            <Skeleton kind="line" className="mt-3 h-4 w-[48px] rounded-pill" />
+            <SkeletonBlock className="h-2 w-[56px] rounded-pill" />
+            <SkeletonBlock className="mt-3 h-4 w-[48px] rounded-pill" />
           </div>
         ))}
       </div>
@@ -85,7 +85,7 @@ function Loaded({
         </p>
       ) : null}
       {stream ? (
-        <div className="mt-4 flex items-center gap-3 px-1">
+        <div className="mt-[21px] flex items-center gap-3 px-1">
           <Avatar
             size={44}
             name={stream.host.display_name}
@@ -150,7 +150,7 @@ function Loaded({
           <CircleAlert size={22} className="shrink-0 text-error" aria-hidden />
         ) : null}
       </div>
-      <div className="mt-6 flex flex-col gap-3">
+      <div className="mt-10 flex flex-col gap-3">
         {!cut &&
         summary.replay.state !== "published" &&
         summary.replay.state !== "none" ? (
@@ -180,7 +180,7 @@ export function LiveSummaryScreen({ id }: { id: string }) {
       {state.status === "loading" ? (
         <>
           <SummarySkeleton />
-          <div className="mt-6 flex flex-col gap-3">
+          <div className="mt-10 flex flex-col gap-3">
             <Button kind="tonal" disabled>
               Post as Reel
             </Button>
@@ -192,8 +192,9 @@ export function LiveSummaryScreen({ id }: { id: string }) {
       ) : null}
       {state.status === "error" || state.status === "denied" ? (
         <AdsStateMessage
+          bodyClassName="max-w-[280px]"
           kind={state.status === "error" && state.offline ? "offline" : "error"}
-          className="mt-24"
+          className="my-auto"
           title="Couldn't load your summary"
           body="Check your connection and try again."
           actionLabel="Try Again"

@@ -92,7 +92,8 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
           <button
             type="button"
             aria-label="Create"
-            onClick={openCreate}
+            aria-haspopup="menu"
+            onClick={(event) => openCreate(event.currentTarget)}
             className="grid size-11 place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-white/15 active:bg-white/25"
           >
             <Plus size={24} />

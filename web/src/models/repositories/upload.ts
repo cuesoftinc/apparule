@@ -18,6 +18,7 @@ export interface UploadTicket {
 export function uploadWithTicket(
   upload: UploadTicket,
   files: [field: string, file: File][],
+  onUploadProgress?: (fraction: number) => void,
 ): Promise<unknown> {
   const form = new FormData();
   for (const [field, file] of files) form.append(field, file);
@@ -25,6 +26,7 @@ export function uploadWithTicket(
     method: "POST",
     body: form,
     headers: { "Upload-Ticket": upload.ticket },
+    onUploadProgress,
   });
 }
 

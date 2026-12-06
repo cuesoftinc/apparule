@@ -10,7 +10,7 @@ import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { Avatar } from "@/components/ui/Avatar";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { useAttendees, useEvent } from "@/controllers/use-events";
 import { formatCount } from "@/lib/format";
 import type { Attendee, RsvpState } from "@/models/entities/live";
@@ -31,8 +31,8 @@ function Skeletons() {
         <li key={i} className="flex items-center gap-3 py-2.5">
           <Skeleton kind="avatar" />
           <div className="flex flex-1 flex-col gap-2">
-            <Skeleton kind="line" className="h-2.5 rounded-pill" />
-            <Skeleton kind="line" className="h-2 w-[56px] rounded-pill" />
+            <SkeletonBlock className="h-2.5 rounded-pill" />
+            <SkeletonBlock className="h-2 w-[56px] rounded-pill" />
           </div>
         </li>
       ))}
@@ -118,9 +118,10 @@ export function AttendeesScreen({ id }: { id: string }) {
       />
       {state.status === "denied" ? (
         <AdsStateMessage
+          bodyClassName="max-w-[280px]"
           kind="denied"
           icon={Lock}
-          className="mt-24"
+          className="my-auto"
           title="This event isn't available"
           body="Only the host reads the guest list."
           actionLabel="Browse Events"
@@ -180,8 +181,9 @@ export function AttendeesScreen({ id }: { id: string }) {
           {state.status === "loading" ? <Skeletons /> : null}
           {state.status === "error" ? (
             <AdsStateMessage
+              bodyClassName="max-w-[280px]"
               kind={state.offline ? "offline" : "error"}
-              className="mt-24"
+              className="my-auto"
               title="Couldn't load attendees"
               body="Check your connection and try again."
               actionLabel="Try Again"
@@ -190,9 +192,10 @@ export function AttendeesScreen({ id }: { id: string }) {
           ) : null}
           {empty ? (
             <AdsStateMessage
+              bodyClassName="max-w-[280px]"
               kind="empty"
               icon={Users}
-              className="mt-24"
+              className="my-auto"
               title={
                 tab === "going"
                   ? "No one has said Going yet"

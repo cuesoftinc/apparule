@@ -1,7 +1,7 @@
-import { Check } from "lucide-react";
 import clsx from "clsx";
 import type { CSSProperties } from "react";
 import { PhoneScreen } from "./PhoneScreen";
+import { CheckMark } from "./landing-glyphs";
 import { Reveal } from "./motion/Reveal";
 import { SECTION_COPY, TRUST_CHECKS, TRUST_PHONES } from "./landing-content";
 import { TYPE } from "./landing-type";
@@ -13,8 +13,8 @@ import { Section, SectionHeader } from "./parts";
 export function Trust() {
   return (
     <Section id="trust" tone="ground" labelledBy="trust-heading">
-      <div className="grid gap-8 min-[744px]:grid-cols-2 min-[744px]:gap-10 lg:grid-cols-[400px_342px_minmax(0,1fr)]">
-        <div className="min-[744px]:col-span-2 lg:col-span-1">
+      <div className="grid gap-8 min-[744px]:grid-cols-2 min-[744px]:gap-10 xl:grid-cols-[400px_342px_minmax(0,1fr)]">
+        <div className="min-[744px]:col-span-2 xl:col-span-1">
           <SectionHeader {...SECTION_COPY.trust} titleId="trust-heading" />
         </div>
         <ul
@@ -33,7 +33,7 @@ export function Trust() {
             >
               <PhoneScreen
                 {...phone}
-                sizes="(min-width: 1024px) 163px, (min-width: 744px) 152px, 140px"
+                sizes="(min-width: 1280px) 163px, (min-width: 744px) 200px, 140px"
               />
             </Reveal>
           ))}
@@ -58,11 +58,7 @@ export function Trust() {
                 data-pop=""
                 className="grid size-6 shrink-0 place-items-center rounded-full bg-ln-fits-tint"
               >
-                <Check
-                  aria-hidden="true"
-                  strokeWidth={2}
-                  className="size-3.5 text-ln-fits"
-                />
+                <CheckMark className="text-ln-fits" />
               </span>
               <span className={clsx(TYPE.bodyStrong, "min-w-0 flex-1")}>
                 {check.title}

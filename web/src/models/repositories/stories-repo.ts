@@ -2,6 +2,7 @@
 // viewers (author only), delete, reply.
 import { apiFetch, type Page } from "@/lib/api";
 import type { Story, StoryTrayItem, StoryViewers } from "../entities/story";
+import { uuid } from "@/lib/uuid";
 
 export const storiesRepo = {
   /** GET /v1/stories/tray — own ring first, then unseen and live. */
@@ -12,6 +13,19 @@ export const storiesRepo = {
     apiFetch<Page<Story>>(
       `/v1/profiles/${encodeURIComponent(username)}/stories`,
     ),
+
+  /** POST /v1/stories — one story from an uploaded item (api.md §2.6). */
+  create: (input: {
+    media_id: string;
+    audience: "followers" | "everyone";
+    text_overlay?: string;
+    look_post_id?: string;
+  }) =>
+    apiFetch<Story>("/v1/stories", {
+      method: "POST",
+      json: input,
+      headers: { "Idempotency-Key": uuid() },
+    }),
 
   /** POST /v1/stories/views — marks seen, idempotent. */
   markSeen: (ids: string[]) =>

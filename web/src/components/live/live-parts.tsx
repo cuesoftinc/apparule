@@ -6,7 +6,7 @@
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, Eye } from "lucide-react";
+import { CalendarDays, ChevronRight, Eye } from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { formatCount } from "@/lib/format";
@@ -71,7 +71,7 @@ export function SectionHead({
   const classes =
     "cursor-pointer rounded-card px-1 py-0.5 text-caption font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
   return (
-    <div className="mt-6 flex items-center justify-between">
+    <div className="mt-5 flex items-center justify-between">
       <h2 className="text-body font-medium text-text">{title}</h2>
       {href && action ? (
         <Link href={href} className={classes}>
@@ -162,6 +162,7 @@ export function LiveTile({ source }: { source: TileSource }) {
         {source.kind === "live" ? <LiveBadge /> : null}
         {source.kind === "upcoming" ? (
           <span className={clsx(PILL, "bg-media-pill font-semibold")}>
+            <CalendarDays size={13} aria-hidden />
             {formatStamp(
               source.stream.scheduled_at ?? new Date().toISOString(),
             )}
@@ -182,7 +183,7 @@ export function LiveTile({ source }: { source: TileSource }) {
       <div className="absolute inset-x-2.5 bottom-2.5 flex items-center gap-2">
         <Avatar
           size={32}
-          ring="gradient"
+          className="rounded-pill ring-2 ring-white/80"
           name={host.display_name}
           src={host.avatar_url}
         />

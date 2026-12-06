@@ -17,7 +17,7 @@
   "@welcomeHeading": {
     "description": "Welcome screen: the Display heading under the hero."
   },
-  "welcomePromise": "Share two photos and get your measurements. Order from Nigerian designers who sew to them, priced in any currency.",
+  "welcomePromise": "Share two photos and get your measurements. Order from designers who sew to them, priced in any currency.",
   "@welcomePromise": {
     "description": "Welcome screen: the promise paragraph under the heading."
   },
@@ -1418,7 +1418,7 @@
   "onboardingRunwayBadge": "Runway Walk",
   "onboardingFeedEyebrow": "Shop the Feed",
   "onboardingFeedTitle": "Looks from Designers You Follow",
-  "onboardingFeedBody": "Scroll looks from Nigerian designers, see how each one fits you and order it made to measure.",
+  "onboardingFeedBody": "Scroll looks from designers, see how each one fits you and order it made to measure.",
   "onboardingFeedBadge": "Fits You",
   "onboardingBodyEyebrow": "How It Works",
   "onboardingBodyTitle": "From Two Photos to Made to Measure",

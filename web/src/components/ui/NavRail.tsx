@@ -39,11 +39,11 @@ export interface NavRailItemSpec {
   /** Unread dot (Messages, Notifications). */
   dot?: boolean;
   /**
-   * Action items (M-11: Create opens the two-option chooser) render as a
-   * button firing this instead of a Link — the href stays as the fallback
-   * for decorative rails (marketing thumbs) that pass no handler.
+   * Action items (Create opens its menu) render as a button firing this
+   * with the pressed element instead of a Link — the href stays as the
+   * fallback for decorative rails (marketing thumbs) that pass no handler.
    */
-  onSelect?: () => void;
+  onSelect?: (anchor: HTMLElement) => void;
 }
 
 export const DEFAULT_NAV_ITEMS: NavRailItemSpec[] = [
@@ -246,12 +246,12 @@ export function NavRailItem({
     </>
   );
   if (item.onSelect) {
-    // Action pillar (M-11: Create → chooser dialog), not navigation.
+    // Action pillar (Create → its menu), not navigation.
     return (
       <button
         type="button"
-        onClick={item.onSelect}
-        aria-haspopup="dialog"
+        onClick={(event) => item.onSelect?.(event.currentTarget)}
+        aria-haspopup="menu"
         aria-label={expanded ? undefined : item.label}
         data-state={active ? "active" : "default"}
         className={clsx("w-full", itemClasses(active, expanded))}

@@ -22,7 +22,7 @@ import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { Avatar } from "@/components/ui/Avatar";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useLiveViewer } from "@/controllers/use-live";
 import { ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
@@ -62,10 +62,9 @@ function HostHeader({
   onClose: () => void;
 }) {
   return (
-    <header className="absolute inset-x-4 top-4 z-20 flex items-center gap-2">
+    <header className="absolute inset-x-4 top-5 z-20 flex items-center gap-2">
       <Avatar
         size={32}
-        ring="gradient"
         name={stream.host.display_name}
         src={stream.host.avatar_url}
       />
@@ -113,68 +112,44 @@ function HostHeader({
 function ConnectingRoom({ onClose }: { onClose: () => void }) {
   return (
     <RoomDialog label="Live" onClose={onClose}>
-      <RoomCard>
+      <RoomCard loading>
         <div data-testid="live-connecting" aria-busy="true">
           <div
             className="absolute inset-x-4 top-4 flex items-center gap-2"
             aria-hidden
           >
-            <Skeleton kind="avatar" className="size-8 bg-media-track" />
+            <SkeletonBlock className="rounded-pill size-8 bg-media-track" />
             <div className="flex flex-1 flex-col gap-2">
-              <Skeleton
-                kind="line"
-                className="h-2 w-[72px] rounded-pill bg-media-track"
-              />
-              <Skeleton
-                kind="line"
-                className="h-2 w-[110px] rounded-pill bg-media-track"
-              />
+              <SkeletonBlock className="h-2 w-[72px] rounded-pill bg-media-track" />
+              <SkeletonBlock className="h-2 w-[110px] rounded-pill bg-media-track" />
             </div>
-            <Skeleton
-              kind="line"
-              className="h-6 w-[52px] rounded-pill bg-media-track"
-            />
-            <Skeleton
-              kind="line"
-              className="h-6 w-[52px] rounded-pill bg-media-track"
-            />
-            <Skeleton kind="avatar" className="size-6 bg-media-track" />
+            <SkeletonBlock className="h-6 w-[52px] rounded-pill bg-media-track" />
+            <SkeletonBlock className="h-6 w-[52px] rounded-pill bg-media-track" />
+            <SkeletonBlock className="rounded-pill size-6 bg-media-track" />
           </div>
           <RoomBanner>Connecting to the live…</RoomBanner>
           <div
-            className="absolute inset-x-4 bottom-[88px] flex flex-col gap-3"
+            className="absolute inset-x-4 bottom-[88px] flex flex-col gap-3 md:bottom-[190px]"
             aria-hidden
           >
-            <Skeleton
-              kind="line"
-              className="h-7 w-[136px] rounded-pill bg-media-track"
-            />
+            <SkeletonBlock className="h-7 w-[136px] rounded-pill bg-media-track" />
             {[0, 1, 2].map((i) => (
               <div key={i} className="flex items-center gap-3">
-                <Skeleton kind="avatar" className="size-6 bg-media-track" />
+                <SkeletonBlock className="rounded-pill size-6 bg-media-track" />
                 <div className="flex flex-col gap-2">
-                  <Skeleton
-                    kind="line"
-                    className="h-2 w-[56px] rounded-pill bg-media-track"
-                  />
-                  <Skeleton
-                    kind="line"
-                    className="h-2 w-[150px] rounded-pill bg-media-track"
-                  />
+                  <SkeletonBlock className="h-2 w-[56px] rounded-pill bg-media-track" />
+                  <SkeletonBlock className="h-2 w-[150px] rounded-pill bg-media-track" />
                 </div>
               </div>
             ))}
           </div>
           <div
-            className="absolute inset-x-4 bottom-6 flex items-center gap-3"
+            className="absolute inset-x-4 bottom-6 flex items-center gap-3 md:inset-x-7 md:bottom-[132px]"
             aria-hidden
           >
-            <Skeleton
-              kind="line"
-              className="h-10 flex-1 rounded-pill bg-media-track"
-            />
-            <Skeleton kind="avatar" className="size-6 bg-media-track" />
-            <Skeleton kind="avatar" className="size-6 bg-media-track" />
+            <SkeletonBlock className="h-10 flex-1 rounded-pill bg-media-track" />
+            <SkeletonBlock className="rounded-pill size-6 bg-media-track" />
+            <SkeletonBlock className="rounded-pill size-6 bg-media-track" />
           </div>
         </div>
       </RoomCard>
@@ -283,7 +258,7 @@ function LiveRoom({
           onClose={onClose}
         />
         {reconnecting ? <RoomBanner>Reconnecting…</RoomBanner> : null}
-        <div className="absolute right-4 top-[96px] z-20 flex flex-col gap-2">
+        <div className="absolute right-4 top-[76px] z-20 flex flex-col gap-2">
           {REACTIONS.map((r) => (
             <button
               key={r.kind}
@@ -303,7 +278,7 @@ function LiveRoom({
           <Link
             href={`/p/${look.post_id}`}
             data-testid="live-look"
-            className="absolute bottom-[258px] left-4 z-20 inline-flex h-9 max-w-[calc(100%-32px)] cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
+            className="absolute bottom-[258px] left-4 z-20 md:bottom-[360px] inline-flex h-9 max-w-[calc(100%-32px)] cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
           >
             <Shirt size={16} aria-hidden />
             <span className="truncate">
@@ -318,7 +293,7 @@ function LiveRoom({
         {comments.length === 0 ? (
           <p
             data-testid="live-empty"
-            className="absolute inset-x-4 bottom-[100px] z-10 text-body text-on-media"
+            className="absolute inset-x-4 bottom-[100px] z-10 text-body text-on-media md:bottom-[208px]"
           >
             Be the first to say hi
           </p>
@@ -326,11 +301,11 @@ function LiveRoom({
           <RoomComments
             comments={comments}
             hostUsername={stream.host.username}
-            className="bottom-[96px]"
+            className="bottom-[96px] md:bottom-[196px]"
           />
         )}
         <form
-          className="absolute inset-x-4 bottom-6 z-20"
+          className="absolute inset-x-4 bottom-6 z-20 md:inset-x-7 md:bottom-[132px]"
           onSubmit={(e) => {
             e.preventDefault();
             void send();
@@ -413,9 +388,10 @@ function Upcoming({ stream }: { stream: LiveStream }) {
     <LiveColumn testId="live-upcoming" state="upcoming">
       <AdsHeader title="Live" backHref={RUNWAYS} backLabel="Back to runways" />
       <AdsStateMessage
+        bodyClassName="max-w-[280px]"
         kind="empty"
         icon={Radio}
-        className="mt-24"
+        className="my-auto"
         title={`${stream.host.display_name} is not live yet`}
         body={
           when
@@ -478,9 +454,10 @@ export function LiveViewerScreen({ id }: { id: string }) {
           backLabel="Back to runways"
         />
         <AdsStateMessage
+          bodyClassName="max-w-[280px]"
           kind="empty"
           icon={Check}
-          className="mt-24"
+          className="my-auto"
           title="This live has ended"
           body="You can watch the replay once the host posts it."
           actionLabel="Back to Runways"
@@ -498,9 +475,10 @@ export function LiveViewerScreen({ id }: { id: string }) {
           backLabel="Back to runways"
         />
         <AdsStateMessage
+          bodyClassName="max-w-[280px]"
           kind="denied"
           icon={Lock}
-          className="mt-24"
+          className="my-auto"
           title="This stream isn't available"
           body="It may have ended, or the host has stopped sharing it with you."
           actionLabel="Browse Runways"
@@ -513,8 +491,9 @@ export function LiveViewerScreen({ id }: { id: string }) {
     <LiveColumn testId="live-error" state="error">
       <AdsHeader title="Live" backHref={RUNWAYS} backLabel="Back to runways" />
       <AdsStateMessage
+        bodyClassName="max-w-[280px]"
         kind={state.offline ? "offline" : "error"}
-        className="mt-24"
+        className="my-auto"
         title="Couldn't load this live"
         body="Check your connection and try again."
         actionLabel="Try Again"

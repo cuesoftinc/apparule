@@ -31,6 +31,10 @@ export function RoomDialog({
       <RadixDialog.Portal>
         <RadixDialog.Content
           aria-describedby={undefined}
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).focus();
+          }}
           data-testid="live-room"
           className="fixed inset-0 z-40 flex items-center justify-center bg-immersive text-on-media outline-none"
         >
@@ -46,15 +50,19 @@ export function RoomDialog({
 export function RoomCard({
   children,
   className,
+  loading = false,
 }: {
   children: ReactNode;
   className?: string;
+  /** The card has no fill while the room connects. */
+  loading?: boolean;
 }) {
   return (
     <div
       data-testid="live-card"
       className={clsx(
-        "relative isolate overflow-hidden bg-immersive-card",
+        "relative isolate overflow-hidden",
+        loading ? "bg-immersive" : "bg-immersive-card",
         "max-md:h-dvh max-md:w-full",
         "md:h-[calc(100dvh-80px)] md:w-[462px] md:rounded-3xl",
         className,
@@ -155,7 +163,7 @@ export function RoomComments({
       aria-live="polite"
       data-testid="live-comments"
       className={clsx(
-        "absolute inset-x-4 z-10 flex max-h-[190px] flex-col gap-3 overflow-y-auto [scrollbar-width:none]",
+        "absolute inset-x-4 z-10 flex max-h-[190px] flex-col gap-3 overflow-y-auto md:right-auto md:w-[284px] [scrollbar-width:none]",
         className,
       )}
     >

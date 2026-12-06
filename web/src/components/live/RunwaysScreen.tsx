@@ -8,7 +8,7 @@ import { useState, type ReactNode } from "react";
 import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { useRunways, type RunwaysData } from "@/controllers/use-live";
 import {
   FashionWeekCard,
@@ -46,14 +46,16 @@ function Chips({
     <div
       role="group"
       aria-label="Filter runways"
-      className="mt-1 flex gap-2 overflow-x-auto [scrollbar-width:none]"
+      className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none]"
     >
       {FILTERS.map((f) => (
         <ChoiceChip
           key={f.key}
           label={f.label}
           selected={filter === f.key}
-          disabled={disabled}
+          aria-disabled={disabled || undefined}
+          tabIndex={disabled ? -1 : undefined}
+          className={disabled ? "pointer-events-none" : undefined}
           onClick={() => onChange(f.key)}
         />
       ))}
@@ -64,12 +66,12 @@ function Chips({
 function RunwaysSkeleton() {
   return (
     <div aria-hidden data-testid="runways-skeleton" className="mt-6">
-      <Skeleton kind="line" className="h-2.5 w-[68px] rounded-pill" />
+      <SkeletonBlock className="h-2.5 w-[68px] rounded-pill" />
       <div className="mt-4 grid grid-cols-2 gap-3">
         <Skeleton kind="media" className="h-[260px] rounded-2xl" />
         <Skeleton kind="media" className="h-[260px] rounded-2xl" />
       </div>
-      <Skeleton kind="line" className="mt-6 h-2.5 w-[86px] rounded-pill" />
+      <SkeletonBlock className="mt-6 h-2.5 w-[86px] rounded-pill" />
       <Skeleton kind="media" className="mt-4 h-[140px] rounded-2xl" />
     </div>
   );
@@ -192,8 +194,9 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
       ) : null}
       {state.status === "error" ? (
         <AdsStateMessage
+          bodyClassName="max-w-[280px]"
           kind={state.offline ? "offline" : "error"}
-          className="mt-24"
+          className="my-auto"
           title="Couldn't load runways"
           body="Check your connection and try again."
           actionLabel="Try Again"
@@ -202,9 +205,10 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
       ) : null}
       {noRunways ? (
         <AdsStateMessage
+          bodyClassName="max-w-[280px]"
           kind="empty"
           icon={Radio}
-          className="mt-24"
+          className="my-auto"
           title="No runways right now"
           body="Live shows and events from designers you follow appear here."
           actionLabel="Browse Fashion Weeks"

@@ -30,6 +30,7 @@ import { MessageActionsDialog } from "./MessageActionsDialog";
 import { PeopleDialog } from "./PeopleDialog";
 import { RoundButton, dayKey, dayLabel } from "./parts";
 import { RequestBar } from "./RequestBar";
+import { copyText } from "@/lib/copy-text";
 
 export function ChatPane({ id }: { id: string }) {
   const router = useRouter();
@@ -116,7 +117,7 @@ export function ChatPane({ id }: { id: string }) {
         ? `${window.location.origin}/p/${entry.message.shared_ref.id}`
         : "");
     try {
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
     } catch {
       // clipboard unavailable: the toast still confirms the action
     }

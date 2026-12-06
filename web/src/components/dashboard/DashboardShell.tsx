@@ -3,19 +3,27 @@
 // Dashboard shell (pages.md Part B chrome): left NavRail (collapsed 72 from
 // 768px, expanded 244 at ≥1264px), the floating phone tab bar below 768px,
 // auth guard, the Messages unread dot (MI-16 — unread order notifications,
-// clears on tab visit), the Create chooser (M-11: the rail's Create pillar
-// opens the two-option chooser, not a route), and the single <main>
-// landmark every screen renders into.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+// clears on tab visit), the creators (the rail's Create pillar opens the
+// Create menu: Story, Look, Reel), and the single <main> landmark every
+// screen renders into.
+import { useEffect, useMemo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { useNotifications } from "@/controllers/use-notifications";
 import { NavRail, DEFAULT_NAV_ITEMS } from "@/components/ui/NavRail";
 import { Spinner } from "@/components/ui/Spinner";
-import { CreateChooserSheet } from "./CreateChooserSheet";
+import { CreatorsProvider } from "@/components/create/CreatorsProvider";
 import { PhoneTabBar } from "./PhoneChrome";
 import { ToastProvider } from "./toast-context";
 import { ShellChromeProvider } from "./shell-chrome";
+import { useCreators } from "@/components/create/CreatorsProvider";
+
+/** The pressed control: an element, or the click event a plain onClick passes. */
+function anchorOf(pressed: unknown): HTMLElement | null {
+  if (pressed instanceof HTMLElement) return pressed;
+  const target = (pressed as { currentTarget?: unknown } | null)?.currentTarget;
+  return target instanceof HTMLElement ? target : null;
+}
 
 function activeKeyFor(pathname: string, ownUsername: string | null): string {
   if (pathname === "/dashboard") return "home";
@@ -68,11 +76,21 @@ function activeKeyFor(pathname: string, ownUsername: string | null): string {
 }
 
 export function DashboardShell({ children }: { children: ReactNode }) {
+  return (
+    <ToastProvider>
+      <CreatorsProvider>
+        <ShellFrame>{children}</ShellFrame>
+      </CreatorsProvider>
+    </ToastProvider>
+  );
+}
+
+function ShellFrame({ children }: { children: ReactNode }) {
   const { status, account } = useAuth();
+  const creators = useCreators();
   const router = useRouter();
   const pathname = usePathname();
   const { ordersBadge, unreadCount, markOrderKindsRead } = useNotifications();
-  const [chooserOpen, setChooserOpen] = useState(false);
 
   // Auth guard: the dashboard is the authenticated app (web-implementation
   // §4) — signed-out visitors land on /signin.
@@ -106,15 +124,20 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           return { ...item, href: `/dashboard/${account.username}` };
         }
         if (item.key === "create") {
-          // M-11: Create opens the two-option chooser (capture / post).
-          return { ...item, onSelect: () => setChooserOpen(true) };
+          // Create opens its menu beside the pressed control.
+          return {
+            ...item,
+            onSelect: (anchor: HTMLElement) => creators.openMenu(anchor),
+          };
         }
         return item;
       }),
-    [ordersBadge, unreadCount, account],
+    [ordersBadge, unreadCount, account, creators],
   );
 
-  const activeKey = activeKeyFor(pathname, account?.username ?? null);
+  const activeKey = creators.menuOpen
+    ? "create"
+    : activeKeyFor(pathname, account?.username ?? null);
   // An open chat owns the whole phone screen: no floating tab bar over the
   // composer (pages.md D-7, Chat frames at 390).
   const phoneChat = /^\/dashboard\/messages\/[^/]+/.test(pathname);
@@ -132,54 +155,51 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <ToastProvider>
-      <div className="flex min-h-screen bg-bg">
-        {/* Only one rail is displayed per breakpoint, but both are in the
+    <div className="flex min-h-screen bg-bg">
+      {/* Only one rail is displayed per breakpoint, but both are in the
             DOM — landmark labels stay distinct (landmark rules,
             2026-07-21 audit: 2× "Primary"). */}
-        <div className="sticky top-0 hidden h-screen shrink-0 md:max-[1263px]:block">
-          <NavRail
-            activeKey={activeKey}
-            items={items}
-            ariaLabel="Primary, compact"
-          />
-        </div>
-        <div className="sticky top-0 hidden h-screen shrink-0 min-[1264px]:block">
-          <NavRail activeKey={activeKey} items={items} expanded />
-        </div>
-        {/* id + tabIndex: the SkipLink (root layout) targets #main and
-            focus must land programmatically. */}
-        <ShellChromeProvider
-          value={{
-            openCreate: () => setChooserOpen(true),
-            unread: unreadCount > 0,
-          }}
-        >
-          <main
-            id="main"
-            tabIndex={-1}
-            className={
-              phoneChat ? "min-w-0 flex-1" : "min-w-0 flex-1 pb-24 md:pb-0"
-            }
-          >
-            {children}
-          </main>
-        </ShellChromeProvider>
-        {phoneChat ? null : (
-          <PhoneTabBar
-            activeKey={
-              pathname.startsWith("/dashboard/admin") ? "profile" : activeKey
-            }
-            messagesDot={ordersBadge > 0}
-            profileHref={
-              account ? `/dashboard/${account.username}` : "/dashboard/profile"
-            }
-            avatarUrl={account?.avatar_url ?? null}
-            name={account?.display_name ?? "You"}
-          />
-        )}
-        <CreateChooserSheet open={chooserOpen} onOpenChange={setChooserOpen} />
+      <div className="sticky top-0 hidden h-screen shrink-0 md:max-[1263px]:block">
+        <NavRail
+          activeKey={activeKey}
+          items={items}
+          ariaLabel="Primary, compact"
+        />
       </div>
-    </ToastProvider>
+      <div className="sticky top-0 hidden h-screen shrink-0 min-[1264px]:block">
+        <NavRail activeKey={activeKey} items={items} expanded />
+      </div>
+      {/* id + tabIndex: the SkipLink (root layout) targets #main and
+            focus must land programmatically. */}
+      <ShellChromeProvider
+        value={{
+          openCreate: (anchor) => creators.openMenu(anchorOf(anchor)),
+          unread: unreadCount > 0,
+        }}
+      >
+        <main
+          id="main"
+          tabIndex={-1}
+          className={
+            phoneChat ? "min-w-0 flex-1" : "min-w-0 flex-1 pb-24 md:pb-0"
+          }
+        >
+          {children}
+        </main>
+      </ShellChromeProvider>
+      {phoneChat ? null : (
+        <PhoneTabBar
+          activeKey={
+            pathname.startsWith("/dashboard/admin") ? "profile" : activeKey
+          }
+          messagesDot={ordersBadge > 0}
+          profileHref={
+            account ? `/dashboard/${account.username}` : "/dashboard/profile"
+          }
+          avatarUrl={account?.avatar_url ?? null}
+          name={account?.display_name ?? "You"}
+        />
+      )}
+    </div>
   );
 }

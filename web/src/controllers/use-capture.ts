@@ -16,6 +16,7 @@ import type { MeasurementSession } from "@/models";
 import { ApiError } from "@/lib/api";
 import { vaultRepo } from "@/models/repositories/vault-repo";
 import { isQcCode } from "@/components/dashboard/vault/qc-rows";
+import { uuid } from "@/lib/uuid";
 
 /** Processing beat so the constellation reads as "AI working" (MI-12). */
 const PROCESSING_MS = 1800;
@@ -63,7 +64,7 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
     ): Promise<CaptureOutcome> => {
       // New idempotency key per capture attempt (flows/vault.md upload row:
       // both images ride one request with one key).
-      keyRef.current = crypto.randomUUID();
+      keyRef.current = uuid();
       setQcFailure(null);
       setUploadFailed(false);
       setPhase("processing");
