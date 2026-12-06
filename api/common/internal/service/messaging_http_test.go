@@ -764,11 +764,12 @@ func TestGroupsAreAnOwnersToManage(t *testing.T) {
 
 func TestGroupsHoldThirtyTwoAndAnUntitledOneIsNamedByItsPeople(t *testing.T) {
 	c := newChat(t)
-	owner := c.user(t, "owner")
+	owner := c.designer(t, "owner")
 	var ids []string
 	for i := 0; i < 32; i++ {
 		u := c.user(t, fmt.Sprintf("p%02d", i))
 		c.adult(t, u)
+		c.sql(t, `INSERT INTO follow (follower_id, designer_id) SELECT $1, d.id FROM designer_profile d WHERE d.account_id = $2 ON CONFLICT DO NOTHING`, u.AccountID, owner.AccountID)
 		ids = append(ids, u.AccountID)
 	}
 	if status, out := c.do(t, owner, "POST", "/conversations", map[string]any{"members": ids}); status != 409 || errCode(out) != "conversation_full" {

@@ -75,8 +75,14 @@ func TestProfileHeaderCarriesBioCityAndCountsOverHTTP(t *testing.T) {
 	account, _ := profile["account"].(map[string]any)
 	loc, _ := account["location"].(map[string]any)
 	if code != http.StatusOK || profile["kind"] != "user" || account["bio"] != "Lekki, weekends on the rooftop." ||
-		loc["city"] != "Lagos" || account["following_count"] != float64(1) || account["followers_count"] != float64(0) || account["posts_count"] != float64(0) {
-		t.Fatalf("a regular account's header read %d %+v", code, profile)
+		loc != nil || account["following_count"] != float64(1) || account["followers_count"] != float64(0) || account["posts_count"] != float64(0) {
+		t.Fatalf("a regular account's header read %d %+v (a stranger sees no location)", code, profile)
+	}
+	code, profile = do(plain, http.MethodGet, "/api/v1/profiles/"+plain.Username, nil)
+	account, _ = profile["account"].(map[string]any)
+	loc, _ = account["location"].(map[string]any)
+	if code != http.StatusOK || loc["city"] != "Lagos" || loc["country"] != "NG" {
+		t.Fatalf("the owner's own header read %d %+v", code, profile)
 	}
 	code, profile = do(viewer, http.MethodGet, "/api/v1/profiles/"+designer.Username, nil)
 	d, _ := profile["designer"].(map[string]any)
