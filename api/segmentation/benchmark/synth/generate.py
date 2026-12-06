@@ -37,7 +37,7 @@ SIDE_DEG = (5.0, 12.0)
 
 @dataclass(frozen=True)
 class Profile:
-    """How bodies are drawn. Stature is (mean, sd, low, high) in cm by sex; the rest are (low, high) ranges."""
+    """How bodies are drawn. Stature is (mean, sd, low, high) in cm by template; the rest are (low, high) ranges."""
 
     stature: dict[str, tuple[float, float, float, float]]
     age: tuple[float, float]
@@ -101,10 +101,10 @@ TRAIN = Profile(
 PROFILES = {"standard": STANDARD, "heldout": HELDOUT, "train": TRAIN}
 
 
-def sample_params(rng: np.random.Generator, sex: str, profile: Profile) -> tuple[dict[str, float], float]:
-    gender = rng.uniform(0.9, 1.0) if sex == "women" else rng.uniform(0.0, 0.1)
+def sample_params(rng: np.random.Generator, template: str, profile: Profile) -> tuple[dict[str, float], float]:
+    feminine = rng.uniform(0.9, 1.0) if template == "women" else rng.uniform(0.0, 0.1)
     params = dict(
-        gender=float(gender),
+        gender=float(feminine),
         age=float(rng.uniform(*profile.age)),
         muscle=float(rng.uniform(*profile.muscle)),
         weight=float(rng.uniform(*profile.weight)),
@@ -114,7 +114,7 @@ def sample_params(rng: np.random.Generator, sex: str, profile: Profile) -> tuple
     if profile.extras:
         african, asian, caucasian = (float(x) for x in rng.dirichlet([0.7, 0.7, 0.7]))
         params |= dict(cupsize=float(rng.uniform(0.0, 1.0)), firmness=float(rng.uniform(0.0, 1.0)), african=african, asian=asian, caucasian=caucasian)
-    mean, sd, lo, hi = profile.stature[sex]
+    mean, sd, lo, hi = profile.stature[template]
     return params, float(np.clip(rng.normal(mean, sd), lo, hi))
 
 
@@ -122,7 +122,7 @@ def make_subject(
     bodies: AnnyBodies,
     anthro,
     rng: np.random.Generator,
-    sex: str,
+    template: str,
     size: tuple[int, int],
     profile: Profile = STANDARD,
     front_deg_range: tuple[float, float] = FRONT_DEG,
@@ -130,7 +130,7 @@ def make_subject(
 ) -> tuple[dict, np.ndarray, np.ndarray]:
     """One subject: its truth.json content and the two photos. Resamples until every field can be taped and reads inside the vault's advisory range."""
     for _ in range(40):
-        params, stature = sample_params(rng, sex, profile)
+        params, stature = sample_params(rng, template, profile)
         params = bodies.fit_height(params, stature)
         rest = bodies.build(params)
         with torch.no_grad():
@@ -141,7 +141,7 @@ def make_subject(
         front = bodies.build(params, arm_pose(bodies, params, front_deg, profile.pose_steps))
         try:
             tape = bodies.tape(front)  # the truth is taped on the mesh the front photo shows
-            truth = tape.measure(sex)
+            truth = tape.measure(template)
         except MeasureError as e:
             print(f"  resampling: {e}", file=sys.stderr)
             continue
@@ -172,7 +172,7 @@ def make_subject(
             "schema": 1,
             "source": "synthetic-anny",
             "label": "SYNTHETIC: an Anny mesh, taped on the front-pose mesh, rendered; not a real person",
-            "sex": sex,
+            "sex": template,
             "height_cm": round(tape.stature * 100, 1),
             "measures": truth.cm,
             "meta": {
@@ -187,7 +187,7 @@ def make_subject(
             },
         }
         return data, img_front, img_side
-    raise RuntimeError(f"no valid {sex} body after 40 draws")
+    raise RuntimeError(f"no valid {template} body after 40 draws")
 
 
 _WORKER: dict = {}
@@ -201,18 +201,18 @@ def _init_worker(phenotypes: str, args: dict) -> None:
 
 def write_subject(bodies: AnnyBodies, i: int, args: dict) -> str:
     """Subject number `i` (0-based) of a set: the same folder whatever process draws it, because its rng is seeded by (seed, i)."""
-    sex = "women" if i % 2 == 0 else "men"
-    folder = Path(args["out"]) / f"subject_{i + 1:0{args['digits']}d}_{sex}"
+    template = "women" if i % 2 == 0 else "men"
+    folder = Path(args["out"]) / f"subject_{i + 1:0{args['digits']}d}_{template}"
     if args.get("skip_existing") and (folder / "truth.json").exists():
         return folder.name
     rng = np.random.default_rng([args["seed"], i])
     profile = PROFILES[args["profile"]]
-    data, front, side = make_subject(bodies, bodies.anthro, rng, sex, tuple(args["size"]), profile, tuple(args["front_deg"]), tuple(args["side_deg"]))
+    data, front, side = make_subject(bodies, bodies.anthro, rng, template, tuple(args["size"]), profile, tuple(args["front_deg"]), tuple(args["side_deg"]))
     folder.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(folder / "front.jpg"), front, [cv2.IMWRITE_JPEG_QUALITY, 92])
     cv2.imwrite(str(folder / "side.jpg"), side, [cv2.IMWRITE_JPEG_QUALITY, 92])
     (folder / "truth.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    print(f"{folder.name}: {data['height_cm']} cm, bmi {data['meta']['bmi_anny']}", file=sys.stderr, flush=True)
+    print(f"wrote {folder.name}", file=sys.stderr, flush=True)
     return folder.name
 
 

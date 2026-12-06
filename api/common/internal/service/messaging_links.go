@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -129,4 +130,13 @@ func stripLinks(s string) string {
 	}
 	b.WriteString(string(in[last:]))
 	return b.String()
+}
+
+// foldedText is the text as a reader sees it, in lower case: invisible characters
+// dropped, compatibility and full-width forms composed, other scripts' dots as '.',
+// then case-folded and composed once more. stripLinks and the live room's payment
+// filter share this normaliser.
+func foldedText(s string) string {
+	folded, _, _ := foldLinkText([]rune(s))
+	return norm.NFKC.String(cases.Fold().String(string(folded)))
 }

@@ -212,9 +212,16 @@ try {
   const denied = (result) =>
     result.status !== 0 && /not permitted/i.test(result.stderr);
   const userNs = ["--user", "true"];
+  // A control's own outcome is printed, pass or fail, so a runner that cannot make or mount a namespace says which call it refused.
+  const outcome = (result) =>
+    `exit ${result.status}${result.stderr.trim() ? `: ${result.stderr.trim()}` : ""}`;
+  const userNsControl = inside("/usr/bin/unshare", userNs, {
+    withFilter: false,
+  });
   check(
     "control: without the filter a process in the sandbox can make a user namespace",
-    inside("/usr/bin/unshare", userNs, { withFilter: false }).status === 0,
+    userNsControl.status === 0,
+    outcome(userNsControl),
   );
   const userDenied = inside("/usr/bin/unshare", userNs);
   check(
@@ -238,9 +245,13 @@ try {
   const remount = perl(
     `if (syscall(${UNSHARE}, ${NEWUSER | NEWNS}) != 0) { print STDERR "unshare: $!"; exit 3 } if (syscall(${MOUNT}, $a, $b, $c, 0, $d) != 0) { print STDERR "mount: $!"; exit 4 } exit 0`,
   );
+  const remountControl = inside("/usr/bin/perl", remount, {
+    withFilter: false,
+  });
   check(
     "control: without the filter it can make user and mount namespaces and mount a filesystem",
-    inside("/usr/bin/perl", remount, { withFilter: false }).status === 0,
+    remountControl.status === 0,
+    outcome(remountControl),
   );
   const remounted = inside("/usr/bin/perl", remount);
   check(
@@ -285,10 +296,13 @@ try {
     `my $r = syscall(${CLONE}, ${flags}, 0, 0, 0, 0); if ($r == 0) { exit 0 } if ($r < 0) { print STDERR "clone: $!"; exit 3 } waitpid($r, 0); exit 0`,
   ];
   const NEWUSER_CHILD = 0x10000000 | 17;
+  const cloneControl = inside("/usr/bin/perl", cloneProbe(NEWUSER_CHILD), {
+    withFilter: false,
+  });
   check(
     "control: without the filter a clone with CLONE_NEWUSER succeeds",
-    inside("/usr/bin/perl", cloneProbe(NEWUSER_CHILD), { withFilter: false })
-      .status === 0,
+    cloneControl.status === 0,
+    outcome(cloneControl),
   );
   const cloneDenied = inside("/usr/bin/perl", cloneProbe(NEWUSER_CHILD));
   check(

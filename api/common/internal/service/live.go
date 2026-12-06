@@ -694,10 +694,28 @@ func (s *Services) LiveComments(ctx context.Context, p *Principal, id, after str
 	return out, err
 }
 
-var paymentLinkRe = regexp.MustCompile(`(?i)(paypal\.me|paypal\.com/paypalme|cash\.app|venmo\.com|wise\.com/pay|flutterwave\.com/pay|paystack\.com/pay|pay\.link|buy\.stripe\.com|bit\.ly|wa\.me|t\.me)`)
+// paymentHosts are the off-platform payment and messaging links a live room refuses, matched anywhere in the folded, lower-case text of a comment.
+var paymentHosts = []string{
+	"paypal.me", "paypal.com/paypalme", "cash.app", "venmo.com", "wise.com/pay", "flutterwave.com/pay",
+	"paystack.com/pay", "pay.link", "buy.stripe.com", "bit.ly", "wa.me", "t.me",
+}
 
-// commentRefused applies the room's text filter: off-platform payment links are refused.
-func commentRefused(body string) bool { return paymentLinkRe.MatchString(body) }
+// commentRefused applies the room's text filter: off-platform payment links are refused. Every host is looked for in
+// the whole folded text (foldedText, the normaliser messages use), so look-alike letters, invisible characters,
+// other scripts' dots, a host that is not first in a link, a trailing dot, a backslash or a confused scheme cannot hide
+// one. A host inside a longer word is refused too: a miss costs more than a refused comment.
+func commentRefused(body string) bool {
+	text := foldedText(body)
+	for _, host := range paymentHosts {
+		if strings.Contains(text, host) || strings.Contains(hostTail.ReplaceAllString(strings.ReplaceAll(text, `\`, "/"), "$1"), host) {
+			return true
+		}
+	}
+	return false
+}
+
+// hostTail is the trailing dots of a host (paystack.com./pay), which a browser resolves as the host without them.
+var hostTail = regexp.MustCompile(`\.+([/?#:\s]|$)`)
 
 // PostLiveComment is POST /live/{id}/comments.
 func (s *Services) PostLiveComment(ctx context.Context, p *Principal, id, body string) (*model.LiveComment, error) {
