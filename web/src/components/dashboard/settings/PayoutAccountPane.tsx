@@ -8,7 +8,6 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Check } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import {
-  NAME_MISMATCH_COPY,
   SUPPORT_URL,
   usePayoutAccount,
 } from "@/controllers/use-payout-account";
@@ -124,11 +123,7 @@ export function PayoutAccountPane() {
                 value={digits}
                 disabled={busy}
                 onChange={(e) => edit(() => setAccountNumber(e.target.value))}
-                className={lineInputClass(
-                  resolution.phase === "failed" &&
-                    payout.failedCopy === null &&
-                    resolution.message === NAME_MISMATCH_COPY,
-                )}
+                className={lineInputClass()}
               />
             )}
           </LineField>

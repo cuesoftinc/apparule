@@ -18,8 +18,6 @@ export const SUPPORT_URL = "https://clients.cuesoft.io";
 /** Retry plus a support link after 3 resolution fails (pages.md B8). */
 export const MAX_RESOLUTION_FAILS = 3;
 
-export const NAME_MISMATCH_COPY =
-  "This account name doesn't match your verified name. Check the number and try again.";
 const FAILED_AFTER_TRIES = "We couldn't verify this account after 3 tries.";
 
 export function usePayoutAccount() {
