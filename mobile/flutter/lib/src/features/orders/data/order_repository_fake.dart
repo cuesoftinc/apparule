@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/fail_next_seam.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
@@ -202,7 +203,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   Order _orderById(String id) => _orders.firstWhere(
     (order) => order.id == id,
     orElse: () {
-      throw StateError('Order not found: $id');
+      throw NotFoundError('Order not found: $id');
     },
   );
 

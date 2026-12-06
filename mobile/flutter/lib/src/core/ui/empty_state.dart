@@ -140,6 +140,12 @@ enum EmptyStateKind {
     'This profile is not available',
     'It may have been removed or made private.',
     cta: 'Back',
+  ),
+  orderUnavailable(
+    AppIcons.lock,
+    'You can’t view this order',
+    'Only the buyer and the designer can see an order.',
+    cta: 'Back to Orders',
   );
 
   const EmptyStateKind(

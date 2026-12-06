@@ -40,6 +40,7 @@ const _Figma _requests = (ios: 425, android: 406, height: 216);
 const _Figma _newMessage = (ios: 388, android: 408, height: 195);
 const _Figma _reels = (ios: 256, android: 288, height: 272);
 const _Figma _postGone = (ios: 260, android: 296, height: 272);
+const _Figma _orderGone = (ios: 319, android: 340, height: 272);
 const _Figma _comments = (ios: 442, android: 514, height: 195);
 
 class _EmptyAssetBundle extends CachingAssetBundle {
@@ -262,6 +263,17 @@ void main() {
       );
       await tester.pumpAndSettle();
       _expectAt(tester, ios, _postGone);
+    });
+
+    _screen('$tag Order not available', (tester) async {
+      await boot(tester);
+      unawaited(
+        routerOf(tester).push(const OrderDetailRoute(id: 'missing').location),
+      );
+      await tester.pumpAndSettle();
+      _expectAt(tester, ios, _orderGone);
+      expect(find.text('You can’t view this order'), findsOneWidget);
+      expect(find.text('Back to Orders'), findsOneWidget);
     });
 
     _screen('$tag Comments sheet', (tester) async {
