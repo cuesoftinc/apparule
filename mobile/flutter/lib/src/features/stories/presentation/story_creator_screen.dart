@@ -26,6 +26,8 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/core/video/clip_preview.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -138,9 +140,22 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     }
   }
 
+  /// False where the deployment takes no clips: a story is a photo.
+  bool get _videoOn =>
+      ref.read(capabilitiesProvider).value?.uploadsVideo ?? true;
+
+  Future<void> _shootIfReady() async {
+    if (_camera == _CameraState.ready) await _shoot();
+  }
+
   Future<void> _hold() async {
     final camera = _cameraService.recorder;
-    if (_camera != _CameraState.ready || _recording || camera == null) return;
+    if (!_videoOn ||
+        _camera != _CameraState.ready ||
+        _recording ||
+        camera == null) {
+      return;
+    }
     try {
       await camera.startVideo();
     } on Object {
@@ -198,6 +213,12 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     final picked = await ref.read(mediaPickerServiceProvider).pickMedia();
     if (picked == null || !mounted) return;
     if (isVideoPath(picked.url)) {
+      if (!_videoOn) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(Capability.uploadsVideo.unavailableTitle)),
+        );
+        return;
+      }
       final length = await clipLength(picked.url);
       if (!mounted) return;
       if (length == null) {
@@ -509,8 +530,10 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
           topInset: topInset,
           bottomInset: m.ios ? 68 : 131,
           shutter: GestureDetector(
+            // Without video a long press records nothing and its release takes the photo.
             onLongPressStart: (_) => unawaited(_hold()),
-            onLongPressEnd: (_) => unawaited(_letGo()),
+            onLongPressEnd: (_) =>
+                unawaited(_videoOn ? _letGo() : _shootIfReady()),
             onLongPressCancel: () => unawaited(_letGo()),
             child: AppShutterButton(
               onMedia: true,

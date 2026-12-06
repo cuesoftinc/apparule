@@ -160,6 +160,12 @@ services:
       STRIPE_API_BASE: ${STRIPE_API_BASE:-}
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-https://apparule.cuesoft.io}
       MODERATION_URL: ${MODERATION_URL:-http://moderation:8084}
+      # Which optional parts this stack runs (GET /api/v1/capabilities): clips
+      # (the same value on uploads), the api/media adapter and the live provider
+      # below. Empty TRANSCODER or LIVE_PROVIDER turns Reels or live off.
+      VIDEO_UPLOADS_ENABLED: ${VIDEO_UPLOADS_ENABLED:-true}
+      TRANSCODER: ${TRANSCODER:-ffmpeg}
+      LIVE_PROVIDER: ${LIVE_PROVIDER:-mediamtx}
       # No WAKE_* here: everything always runs, so the publisher and the
       # consumers loop; settles exist only for request-based CPU (S-14).
     depends_on:
@@ -257,6 +263,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       UPLOAD_TICKET_PUBLIC_KEYS: ${UPLOAD_TICKET_PUBLIC_KEYS:?set UPLOAD_TICKET_PUBLIC_KEYS in .env}
       MODERATION_URL: ${MODERATION_URL:-http://moderation:8084}
+      VIDEO_UPLOADS_ENABLED: ${VIDEO_UPLOADS_ENABLED:-true}
       MODERATION_TIMEOUT_MS: ${MODERATION_TIMEOUT_MS:-10000}
       MODERATION_VIDEO_TIMEOUT_MS: ${MODERATION_VIDEO_TIMEOUT_MS:-105000}
       REVIEW_RETENTION_HOURS: ${REVIEW_RETENTION_HOURS:-168}

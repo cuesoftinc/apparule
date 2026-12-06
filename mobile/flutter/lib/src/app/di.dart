@@ -14,6 +14,7 @@ import 'package:apparule/src/features/auth/data/auth_providers.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_api.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
@@ -213,6 +214,10 @@ List<Override> fakeRepositoryOverrides({
                 persistenceService: ref.watch(persistenceServiceProvider),
               )),
   ),
+  if (apiAuth)
+    capabilitiesProvider.overrideWith(
+      (ref) => fetchCapabilities(ref.watch(apiClientProvider)),
+    ),
   if (apiAuth)
     authProvidersProvider.overrideWith(
       (ref) => fetchAuthProviders(

@@ -1,21 +1,33 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { CapabilitiesProvider } from "@/controllers/use-capabilities";
+import {
+  ALL_CAPABILITIES,
+  type Capabilities,
+} from "@/models/entities/capabilities";
 import { CreateMenu } from "./CreateMenu";
 
-function setup(designer: boolean) {
+function setup(designer: boolean, capabilities?: Capabilities) {
   const anchor = document.createElement("button");
   document.body.append(anchor);
   const onChoose = vi.fn();
   const onClose = vi.fn();
-  render(
+  const menu = (
     <CreateMenu
       anchor={anchor}
       open
       designer={designer}
       onChoose={onChoose}
       onClose={onClose}
-    />,
+    />
+  );
+  render(
+    capabilities ? (
+      <CapabilitiesProvider initial={capabilities}>{menu}</CapabilitiesProvider>
+    ) : (
+      menu
+    ),
   );
   return { onChoose, onClose };
 }
@@ -32,6 +44,33 @@ describe("CreateMenu", () => {
     setup(false);
     expect(screen.getAllByRole("menuitem")).toHaveLength(1);
     expect(screen.getByRole("menuitem", { name: "Story" })).toBeInTheDocument();
+  });
+
+  it("leaves out Reel where the deployment runs no transcoder", () => {
+    setup(true, { ...ALL_CAPABILITIES, reels: false, uploads_video: false });
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Story", "Look"]);
+  });
+
+  it("says so, with no rows, where nothing can be uploaded", () => {
+    setup(true, {
+      ...ALL_CAPABILITIES,
+      uploads_images: false,
+      uploads_video: false,
+      reels: false,
+      ads_media: false,
+    });
+    expect(screen.queryAllByRole("menuitem")).toHaveLength(0);
+    expect(screen.getByTestId("create-unavailable")).toHaveTextContent(
+      "Photo uploads aren’t available on this site yet",
+    );
+  });
+
+  it("shows a buyer no row where nothing can be uploaded", () => {
+    setup(false, { ...ALL_CAPABILITIES, uploads_images: false });
+    expect(screen.queryAllByRole("menuitem")).toHaveLength(0);
+    expect(screen.getByTestId("create-unavailable")).toBeInTheDocument();
   });
 
   it("a choice is reported", async () => {

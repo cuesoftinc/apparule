@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
@@ -90,6 +91,9 @@ type Services struct {
 	StripeHTTPClient *http.Client
 	// Ads is the ads domain's outside parts (counters, serve tokens, text policy).
 	Ads AdsDeps
+	// Capabilities says which optional parts this deployment runs; nil means
+	// every part is on (tests, fakes), and app.New always sets it.
+	Capabilities *capability.Report
 }
 
 // mediaTTL is how long a signed image URL stays valid.

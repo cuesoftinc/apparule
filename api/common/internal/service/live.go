@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -249,6 +250,9 @@ func askProvider(ctx context.Context, tx pgx.Tx, row *repository.LiveRow, action
 }
 
 func (s *Services) CreateLive(ctx context.Context, p *Principal, key string, in LiveInput) (*model.LiveStream, error) {
+	if err := s.require(capability.Live); err != nil {
+		return nil, err
+	}
 	return Idempotent(ctx, s, p, "live.create", key, in, func() (*model.LiveStream, error) { return s.createLive(ctx, p, in) })
 }
 
@@ -423,6 +427,9 @@ func (s *Services) LiveIngest(ctx context.Context, p *Principal, id string) (*mo
 	if err := active(p); err != nil {
 		return nil, err
 	}
+	if err := s.require(capability.Live); err != nil {
+		return nil, err
+	}
 	var out *model.LiveIngest
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		row, err := s.liveHost(ctx, tx, p, id, true)
@@ -463,6 +470,9 @@ func (s *Services) LiveIngest(ctx context.Context, p *Principal, id string) (*mo
 // StartLive is POST /live/{id}/start.
 func (s *Services) StartLive(ctx context.Context, p *Principal, id string) (*model.LiveStream, error) {
 	if err := active(p); err != nil {
+		return nil, err
+	}
+	if err := s.require(capability.Live); err != nil {
 		return nil, err
 	}
 	var row *repository.LiveRow
@@ -881,6 +891,9 @@ func (s *Services) PublishReplay(ctx context.Context, p *Principal, id, caption 
 		return nil, invalid("Caption is at most 500 characters")
 	}
 	if err := active(p); err != nil {
+		return nil, err
+	}
+	if err := s.require(capability.Reels); err != nil {
 		return nil, err
 	}
 	var postID string

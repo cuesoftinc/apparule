@@ -19,6 +19,9 @@ nothing without an upload ticket from `api/common`:
    `refused_not_fashion`, `refused_unsure` (with an `appeal_token`; the cleaned
    copies wait in `review/` for staff) or `refused_unsafe`, and nothing reaches
    `tmp/`. If the gate is slow or away the answer is `503`: it never fails open.
+   With no `MODERATION_URL` the service still starts but takes only the two
+   measurement photos: every other upload answers `503 capability_unavailable`
+   before the body is read (`VIDEO_UPLOADS_ENABLED=false` does the same for clips alone).
    Every decision is published as `apparule.moderation.decided`.
    A story, Reel or ad creative ticket also takes one video (MP4, MOV or WebM,
    at most 20 s, a story 15 s): it is stored in `tmp/` with its poster and handed

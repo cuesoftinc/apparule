@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import sharp from "sharp";
+import { assertVideoAvailable } from "../capability/capability";
 import { CONFIG, type Config } from "../config/config";
 import { ApiError } from "../errors/api-error";
 import { detect } from "../filetype/filetype";
@@ -66,7 +67,8 @@ export class UploadService {
     private readonly kafka: KafkaProducerService,
     private readonly wake: WakeService,
     private readonly gate: GateService,
-    @Inject(CONFIG) private readonly config: Pick<Config, "video">,
+    @Inject(CONFIG)
+    private readonly config: Pick<Config, "video" | "capabilities">,
   ) {}
 
   async accept(
@@ -76,7 +78,10 @@ export class UploadService {
     cover?: Express.Multer.File,
   ): Promise<UploadAccepted> {
     const clip = this.clipOf(ticket, images);
-    if (clip) return this.acceptVideo(ticket, clip, edit, cover);
+    if (clip) {
+      assertVideoAvailable(this.config, ticket.target.kind);
+      return this.acceptVideo(ticket, clip, edit, cover);
+    }
     if (cover)
       throw new ApiError(
         422,

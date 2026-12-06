@@ -40,8 +40,8 @@ type Camera = ReturnType<typeof useCamera>;
 
 const HOLD_MS = 250;
 const SELF_TIMER_SECONDS = 3;
-const GALLERY_ACCEPT =
-  "image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm";
+const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
+const GALLERY_ACCEPT = `${IMAGE_ACCEPT},video/mp4,video/quicktime,video/webm`;
 
 export function formatClock(ms: number): string {
   const total = Math.floor(ms / 1000);
@@ -90,6 +90,8 @@ export function CameraScreen({
   camera,
   starting,
   designer,
+  videoAvailable = true,
+  reelAvailable = true,
   limitNote,
   onClose,
   onKind,
@@ -103,6 +105,10 @@ export function CameraScreen({
   /** The camera is starting: the Loading frame. */
   starting: boolean;
   designer: boolean;
+  /** False where the deployment takes no clips: a story is a photo, nothing is held or picked as video. */
+  videoAvailable?: boolean;
+  /** False where the deployment runs no transcoder: the Reel mode is not offered. */
+  reelAvailable?: boolean;
   /** A line about the last pick (a clip over the limit). */
   limitNote: string | null;
   onClose: () => void;
@@ -116,6 +122,7 @@ export function CameraScreen({
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = useRef(false);
   const locked = useRef(false);
+  const photoOnly = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [selfTimer, setSelfTimer] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -184,6 +191,10 @@ export function CameraScreen({
       return;
     }
     held.current = false;
+    if (kind === "story" && !videoAvailable) {
+      photoOnly.current = true;
+      return;
+    }
     holdTimer.current = setTimeout(() => {
       holdTimer.current = null;
       held.current = true;
@@ -193,6 +204,11 @@ export function CameraScreen({
   };
 
   const release = () => {
+    if (photoOnly.current) {
+      photoOnly.current = false;
+      trigger();
+      return;
+    }
     if (holdTimer.current) {
       // A tap: a photo for a story, the start of a locked recording for a Reel.
       clearTimeout(holdTimer.current);
@@ -236,6 +252,10 @@ export function CameraScreen({
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
+    if (!videoAvailable && !file.type.startsWith("image/")) {
+      onGalleryError("photo");
+      return;
+    }
     if (file.type.startsWith("image/")) {
       const url = URL.createObjectURL(file);
       onCaptured({
@@ -264,7 +284,9 @@ export function CameraScreen({
   const hint =
     limitNote ??
     (kind === "story"
-      ? `Tap for photo, hold for video · up to ${limit.maxSeconds} s`
+      ? videoAvailable
+        ? `Tap for photo, hold for video · up to ${limit.maxSeconds} s`
+        : "Tap for photo"
       : `Hold to record · up to ${limit.maxSeconds} s`);
 
   const photoShutter = kind === "story";
@@ -409,7 +431,10 @@ export function CameraScreen({
                 aria-label="Capture mode"
                 className="flex h-9 items-center gap-1 rounded-pill bg-media-pill px-1"
               >
-                {(["story", "reel"] as const).map((mode) => (
+                {(reelAvailable
+                  ? (["story", "reel"] as const)
+                  : (["story"] as const)
+                ).map((mode) => (
                   <ModeChip
                     key={mode}
                     selected={mode === kind}
@@ -486,7 +511,7 @@ export function CameraScreen({
             <input
               ref={fileInput}
               type="file"
-              accept={GALLERY_ACCEPT}
+              accept={videoAvailable ? GALLERY_ACCEPT : IMAGE_ACCEPT}
               hidden
               data-testid="creator-gallery-input"
               onChange={(event) => {

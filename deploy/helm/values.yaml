@@ -34,6 +34,12 @@ services:
       PORT: "8080"
       CORS_ORIGINS: https://apparule.example.com
       UPLOADS_URL: https://api.apparule.example.com/api/v1/uploads
+      # The capability report (GET /api/v1/capabilities) reads these: the gate
+      # and clips (the same values on uploads). The chart deploys no api/media and
+      # no live provider, so TRANSCODER and LIVE_PROVIDER stay unset and Reels and
+      # live report off; values-video-sandbox.yaml turns clips on.
+      MODERATION_URL: http://moderation:8084
+      VIDEO_UPLOADS_ENABLED: "false"
       GOOGLE_CLOUD_PROJECT: ""
       REDIS_HOST: redis
       REDIS_PORT: "6379"
@@ -96,6 +102,8 @@ services:
     readyPath: /ready
     env:
       MODERATION_URL: http://moderation:8084
+      # Clips need the sandbox overlay (values-video-sandbox.yaml turns this on).
+      VIDEO_UPLOADS_ENABLED: "false"
       # Longer than the gate's CLASSIFY_QUEUE_SECONDS plus REQUEST_DEADLINE_SECONDS (8 + 90 s) so a long clip is never cut off.
       MODERATION_VIDEO_TIMEOUT_MS: "105000"
       STORAGE_DRIVER: s3

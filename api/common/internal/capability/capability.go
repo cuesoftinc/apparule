@@ -1,0 +1,115 @@
+// Package capability says which optional parts of the platform this
+// deployment runs, derived once from configuration and never from a client
+// claim. A part that is not deployed answers with the typed error from
+// service.CapabilityUnavailable instead of hanging or failing with a 500.
+package capability
+
+import "strings"
+
+// Name is a capability's stable wire name.
+type Name string
+
+const (
+	UploadsImages Name = "uploads_images"
+	UploadsVideo  Name = "uploads_video"
+	Reels         Name = "reels"
+	Live          Name = "live"
+	AdsMedia      Name = "ads_media"
+	Realtime      Name = "realtime"
+)
+
+// Report is GET /api/v1/capabilities: booleans only, no settings.
+type Report struct {
+	UploadsImages bool `json:"uploads_images"`
+	UploadsVideo  bool `json:"uploads_video"`
+	Reels         bool `json:"reels"`
+	Live          bool `json:"live"`
+	AdsMedia      bool `json:"ads_media"`
+	Realtime      bool `json:"realtime"`
+}
+
+// All is every capability on: tests, fakes and a stack that runs everything.
+func All() Report {
+	return Report{UploadsImages: true, UploadsVideo: true, Reels: true, Live: true, AdsMedia: true, Realtime: true}
+}
+
+// Has reports whether n is on.
+func (r Report) Has(n Name) bool {
+	switch n {
+	case UploadsImages:
+		return r.UploadsImages
+	case UploadsVideo:
+		return r.UploadsVideo
+	case Reels:
+		return r.Reels
+	case Live:
+		return r.Live
+	case AdsMedia:
+		return r.AdsMedia
+	case Realtime:
+		return r.Realtime
+	}
+	return false
+}
+
+// Message is the plain sentence a client may show when n is off.
+func (n Name) Message() string {
+	switch n {
+	case UploadsImages:
+		return "Photo uploads aren't available on this site yet"
+	case UploadsVideo:
+		return "Video uploads aren't available on this site yet"
+	case Reels:
+		return "Reels aren't available on this site yet"
+	case Live:
+		return "Live isn't available on this site yet"
+	case AdsMedia:
+		return "Ad creatives aren't available on this site yet"
+	case Realtime:
+		return "Live updates aren't available on this site yet"
+	}
+	return "This isn't available on this site yet"
+}
+
+// Settings are the deployment switches a Report derives from.
+type Settings struct {
+	// ModerationURL is api/moderation. Every upload except a measurement photo
+	// passes its gate (ruling C25) and an ad is never approved unchecked, so
+	// without it nothing is stored and nothing is submitted: the gate never
+	// fails open.
+	ModerationURL string
+	// VideoUploads is false where the uploads service cannot re-encode clips.
+	VideoUploads bool
+	// Transcoder names the adapter api/media runs (ffmpeg or gcp); empty means
+	// api/media is not deployed and a Reel would wait for a transcode that
+	// never comes.
+	Transcoder string
+	// LiveProvider names the live channel provider (mediamtx or gcp); empty
+	// means no provider answers live.requested.
+	LiveProvider string
+	// RealtimeURL is the public wss URL of api/realtime.
+	RealtimeURL string
+}
+
+// From derives the report.
+func From(s Settings) Report {
+	images := strings.TrimSpace(s.ModerationURL) != ""
+	video := images && s.VideoUploads
+	return Report{
+		UploadsImages: images,
+		UploadsVideo:  video,
+		Reels:         video && Switched(s.Transcoder),
+		Live:          Switched(s.LiveProvider),
+		AdsMedia:      images,
+		Realtime:      strings.TrimSpace(s.RealtimeURL) != "",
+	}
+}
+
+// Switched reads an adapter setting: empty, none, off and false mean off.
+func Switched(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "", "none", "off", "false":
+		return false
+	}
+	return true
+}

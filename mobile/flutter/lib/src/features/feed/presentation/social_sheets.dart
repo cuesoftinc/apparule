@@ -8,6 +8,8 @@ import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/presentation/look_sheet.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -27,6 +29,10 @@ Future<void> showCreateMenu(BuildContext context) {
   Widget rows(BuildContext sheet, WidgetRef ref) {
     final designer =
         ref.watch(profileViewModelProvider).value?.designerEnabled ?? false;
+    // A row is drawn only where the deployment can take what it makes.
+    final photos = ref.capabilityOn(Capability.uploadsImages);
+    final reels = ref.capabilityOn(Capability.reels);
+    final live = ref.capabilityOn(Capability.live);
     void go(GoRouteData route) {
       Navigator.of(sheet).pop();
       if (context.mounted) unawaited(route.push<void>(context));
@@ -35,36 +41,46 @@ Future<void> showCreateMenu(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        MenuItem(
-          icon: AppIcons.camera,
-          label: 'Story',
-          detail: card ? null : 'Shared for 24 hours',
-          dense: card,
-          onPressed: () => go(const StoryCreatorRoute()),
-        ),
+        if (photos)
+          MenuItem(
+            icon: AppIcons.camera,
+            label: 'Story',
+            detail: card ? null : 'Shared for 24 hours',
+            dense: card,
+            onPressed: () => go(const StoryCreatorRoute()),
+          ),
         if (designer) ...<Widget>[
-          MenuItem(
-            icon: AppIcons.tryOn,
-            label: 'Look',
-            detail: card ? null : 'Post a look for sale',
-            dense: card,
-            onPressed: () => go(const ComposerRoute()),
-          ),
-          MenuItem(
-            icon: AppIcons.reels,
-            label: 'Reel',
-            detail: card ? null : 'Up to 20 seconds',
-            dense: card,
-            onPressed: () => go(const ReelRecordRoute()),
-          ),
-          MenuItem(
-            icon: AppIcons.radio,
-            label: 'Go Live',
-            detail: card ? null : 'Broadcast to your followers',
-            dense: card,
-            onPressed: () => go(const GoLiveRoute()),
-          ),
+          if (photos)
+            MenuItem(
+              icon: AppIcons.tryOn,
+              label: 'Look',
+              detail: card ? null : 'Post a look for sale',
+              dense: card,
+              onPressed: () => go(const ComposerRoute()),
+            ),
+          if (reels)
+            MenuItem(
+              icon: AppIcons.reels,
+              label: 'Reel',
+              detail: card ? null : 'Up to 20 seconds',
+              dense: card,
+              onPressed: () => go(const ReelRecordRoute()),
+            ),
+          if (live)
+            MenuItem(
+              icon: AppIcons.radio,
+              label: 'Go Live',
+              detail: card ? null : 'Broadcast to your followers',
+              dense: card,
+              onPressed: () => go(const GoLiveRoute()),
+            ),
         ],
+        // Nothing here can be made on this deployment: say so, not an empty sheet.
+        if (!photos && (!designer || (!reels && !live)))
+          const CapabilityUnavailable(
+            capability: Capability.uploadsImages,
+            surface: CapabilitySurface.sheet,
+          ),
       ],
     );
   }

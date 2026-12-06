@@ -34,8 +34,20 @@ export interface Config {
   wakeCommonUrl: string;
   /** True on Cloud Run: calls to common and moderation carry this service's ID token. */
   onCloudRun: boolean;
+  /**
+   * Which parts of uploading this deployment runs (the same switches api/common
+   * reports at GET /api/v1/capabilities). Without api/moderation nothing but a
+   * measurement photo is stored: the gate never fails open.
+   */
+  capabilities: {
+    /** Photos for posts, thread attachments, stories, ads and covers (needs the gate). */
+    uploadsImages: boolean;
+    /** Clips: the gate and the sandbox that re-encodes them. */
+    uploadsVideo: boolean;
+  };
   /** The upload gate (ruling C25): api/moderation, asked before anything is stored. */
   moderation: {
+    /** Empty where api/moderation is not deployed: see capabilities. */
     url: string;
     /** Past this a photo check fails closed (503); never an allow. */
     timeoutMs: number;
@@ -106,7 +118,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
   const bucket = required(env, "STORAGE_BUCKET", missing);
   const prefix = required(env, "STORAGE_PREFIX", missing);
   const keys = required(env, "UPLOAD_TICKET_PUBLIC_KEYS", missing);
-  const moderationUrl = required(env, "MODERATION_URL", missing);
+  const moderationUrl = (env.MODERATION_URL ?? "").trim();
   const driver = (
     env.STORAGE_DRIVER ?? "gcs"
   ).trim() as Config["storage"]["driver"];
@@ -151,6 +163,12 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
     contractDir: env.CONTRACT_DIR ?? "contract",
     wakeCommonUrl: (env.WAKE_COMMON_URL ?? "").trim(),
     onCloudRun: (env.K_SERVICE ?? "") !== "",
+    capabilities: {
+      uploadsImages: moderationUrl !== "",
+      uploadsVideo:
+        moderationUrl !== "" &&
+        (env.VIDEO_UPLOADS_ENABLED ?? "").trim().toLowerCase() !== "false",
+    },
     moderation: {
       url: moderationUrl.replace(/\/+$/, ""),
       timeoutMs,

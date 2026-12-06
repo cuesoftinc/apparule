@@ -47,12 +47,15 @@ const TABS: PhoneTab[] = [
 export function PhoneTabBar({
   activeKey,
   messagesDot,
+  hiddenKeys = [],
   profileHref,
   avatarUrl,
   name,
 }: {
   activeKey: string;
   messagesDot: boolean;
+  /** Tabs this deployment does not offer (Reels where it runs no transcoder). */
+  hiddenKeys?: string[];
   profileHref: string;
   avatarUrl: string | null;
   name: string;
@@ -62,7 +65,7 @@ export function PhoneTabBar({
       aria-label="Tabs"
       className="fixed inset-x-4 bottom-3 z-20 flex h-16 items-center justify-between rounded-pill border border-border bg-bg/80 px-2 shadow-[0_4px_20px_rgba(14,18,32,0.14)] backdrop-blur-xl md:hidden"
     >
-      {TABS.map((tab) => {
+      {TABS.filter((tab) => !hiddenKeys.includes(tab.key)).map((tab) => {
         const active = tab.key === activeKey;
         const Icon = tab.icon;
         return (

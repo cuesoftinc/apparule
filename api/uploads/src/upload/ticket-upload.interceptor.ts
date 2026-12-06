@@ -1,6 +1,7 @@
 import {
   type CallHandler,
   type ExecutionContext,
+  Inject,
   Injectable,
   type NestInterceptor,
 } from "@nestjs/common";
@@ -12,6 +13,8 @@ import {
   type TicketClaims,
   TicketService,
 } from "../ticket/ticket.service";
+import { assertKindAvailable } from "../capability/capability";
+import { CONFIG, type Config } from "../config/config";
 import { ApiError } from "../errors/api-error";
 import { VIDEO_TARGETS } from "../moderation/gate-kind";
 import type { ClipEdit } from "../video/normalise-video";
@@ -50,7 +53,10 @@ const poseField = (pose: Pose) => `image_${pose}`;
  */
 @Injectable()
 export class TicketUploadInterceptor implements NestInterceptor {
-  constructor(private readonly tickets: TicketService) {}
+  constructor(
+    private readonly tickets: TicketService,
+    @Inject(CONFIG) private readonly config: Pick<Config, "capabilities">,
+  ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const http = context.switchToHttp();
@@ -58,6 +64,7 @@ export class TicketUploadInterceptor implements NestInterceptor {
     const response = http.getResponse<Response>();
 
     const ticket = this.tickets.verify(request.header("upload-ticket"));
+    assertKindAvailable(this.config, ticket.target.kind);
     const declared = Number(request.header("content-length") ?? 0);
     const clips = VIDEO_TARGETS.has(ticket.target.kind);
     if (

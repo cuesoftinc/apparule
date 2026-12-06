@@ -6,6 +6,8 @@
 import * as RadixPopover from "@radix-ui/react-popover";
 import { Camera, Shirt, Video, type LucideIcon } from "lucide-react";
 import { useMemo, useRef, type KeyboardEvent } from "react";
+import { useCapabilities } from "@/controllers/use-capabilities";
+import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 
 export type CreateChoice = "story" | "look" | "reel";
 
@@ -32,7 +34,15 @@ export function CreateMenu({
   const list = useRef<HTMLDivElement>(null);
   const anchorRef = useMemo(() => ({ current: anchor }), [anchor]);
   const header = anchor?.closest("header") != null;
-  const rows = designer ? ROWS : ROWS.slice(0, 1);
+  const capabilities = useCapabilities();
+  // Every row stores something: a Story or a Look needs the upload gate, a Reel
+  // the transcoder behind it. A row the deployment cannot take is not drawn.
+  const offered = ROWS.filter(({ key }) =>
+    key === "reel" ? capabilities.reels : capabilities.uploads_images,
+  );
+  const rows = designer
+    ? offered
+    : offered.filter(({ key }) => key === "story");
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -74,6 +84,15 @@ export function CreateMenu({
             onKeyDown={onKeyDown}
             data-testid="create-menu"
           >
+            {rows.length === 0 ? (
+              <p
+                role="status"
+                data-testid="create-unavailable"
+                className="px-4 py-3 text-body text-text-2"
+              >
+                {CAPABILITY_COPY.uploads_images.title}
+              </p>
+            ) : null}
             {rows.map(({ key, label, icon: Icon }) => (
               <button
                 key={key}
