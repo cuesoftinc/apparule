@@ -249,15 +249,26 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     );
   }
 
+  /// One more share, counted once per account; the rail shows the total the
+  /// server answers with. A failed count leaves the old number.
+  Future<void> _countShare(Reel reel) async {
+    try {
+      await _apply((r) => r.countShare(reel.id));
+    } on Object {
+      return;
+    }
+  }
+
   Future<void> _share(Reel reel) async {
     final messenger = ScaffoldMessenger.of(context);
     final copied = context.l10n.feedShareCopied;
     final link = 'https://apparule.cuesoft.io/reels/${reel.id}';
+    unawaited(_countShare(reel));
     try {
       await SharePlus.instance.share(ShareParams(text: link));
     } on Object {
       await Clipboard.setData(ClipboardData(text: link));
-      messenger.showSnackBar(SnackBar(content: Text(copied)));
+      showAppToastOn(messenger, copied, kind: ToastKind.success);
     }
   }
 

@@ -192,7 +192,7 @@ void main() {
 
       expect(
         find.text(
-          "We couldn't confirm this is the Apparule app. "
+          'We couldn’t confirm this is the Apparule app. '
           'Update the app and try again.',
         ),
         findsOneWidget,
@@ -213,7 +213,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.text("We can't check this right now. Try again in a few minutes."),
+        find.text('We can’t check this right now. Try again in a few minutes.'),
         findsOneWidget,
       );
     });

@@ -102,7 +102,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
     };
     final overlay = ref.watch(followGraphControllerProvider);
     final follows = overlay[event.host] ?? event.hostFollowed;
-    final Widget banner = switch (status) {
+    final banner = switch (status) {
       EventStatus.live => AppBannerRow(
         icon: AppIcons.bell,
         title: l10n.eventLiveBannerTitle,

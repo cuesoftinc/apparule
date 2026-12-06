@@ -536,6 +536,20 @@ describe("profiles & social lists", () => {
     ).toEqual(["tunde.o", "eniola.stitches"]);
   });
 
+  it("a save moves the post's save_count once each way", () => {
+    const before = store.post("post-agbada", "kiki.adeyemi");
+    const baseline = before.saved
+      ? (before.save_count ?? 0) - 1
+      : (before.save_count ?? 0);
+    store.setEngagement("post-agbada", "kiki.adeyemi", "save", true);
+    store.setEngagement("post-agbada", "kiki.adeyemi", "save", true);
+    expect(store.post("post-agbada", "kiki.adeyemi").save_count).toBe(
+      baseline + 1,
+    );
+    store.setEngagement("post-agbada", "kiki.adeyemi", "save", false);
+    expect(store.post("post-agbada", "kiki.adeyemi").save_count).toBe(baseline);
+  });
+
   it("saved posts round-trip through engagement", () => {
     store.setEngagement("post-agbada", "kiki.adeyemi", "save", true);
     expect(store.savedPosts("kiki.adeyemi").map((p) => p.id)).toContain(

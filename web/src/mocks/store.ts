@@ -317,6 +317,9 @@ export class MockStore {
       ...deepClone(post),
       liked: this.likes.has(`${viewerId}:${post.id}`),
       saved: this.saves.has(`${viewerId}:${post.id}`),
+      save_count:
+        (post.save_count ?? 0) +
+        [...this.saves].filter((k) => k.endsWith(`:${post.id}`)).length,
       reposted: this.reposts.has(`${viewerId}:${post.id}`),
       repost_count:
         (post.repost_count ?? 0) +

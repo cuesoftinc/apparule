@@ -317,7 +317,6 @@ List<Override> fakeRepositoryOverrides({
                 // The define is invisible to the analyzer.
                 // ignore: avoid_redundant_argument_values
                 states: _storyStates == 'file' ? '' : _storyStates,
-                stateOf: _storyStates == 'file' ? storyProofState : null,
               )),
   ),
   reelRepositoryProvider.overrideWith(
@@ -327,8 +326,6 @@ List<Override> fakeRepositoryOverrides({
             ? ReelRepositoryApi(dio: _socialDio(ref))
             : ReelRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
-                // The define is invisible to the analyzer.
-                states: _reelStates,
                 // ignore: avoid_redundant_argument_values, an unset define hides nothing.
                 postStateOf: _storyStates == 'file' ? storyProofState : null,
               )),
@@ -404,7 +401,7 @@ List<Override> fakeRepositoryOverrides({
 /// request carries the device check ([platformAppIntegrity]: Play
 /// Integrity on Android, App Attest on iPhone); the fake set sends none,
 /// like web's TEST_MODE. [fakeRepositoryOverrides] builds the same
-/// repository when [apiAuth] is set.
+/// repository when `apiAuth` is set.
 Override apiAuthRepositoryOverride() => authRepositoryProvider.overrideWith(
   (ref) {
     final dio = ref.watch(apiClientProvider);

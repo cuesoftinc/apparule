@@ -3,7 +3,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = join(__dirname, "..");
-const ALLOWED = new Set(["lib/uuid.ts", "lib/copy-text.ts", "controllers/use-conversation.ts"]);
+const ALLOWED = new Set([
+  "lib/uuid.ts",
+  "lib/copy-text.ts",
+  "controllers/use-conversation.ts",
+]);
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -22,7 +26,11 @@ describe("secure-context-only APIs", () => {
   it("uses uuid() and copyText(), never the raw secure-context calls", () => {
     const bad = files
       .filter((f) => !ALLOWED.has(f.slice(ROOT.length + 1)))
-      .filter((f) => /crypto\.randomUUID\(|navigator\.clipboard\.writeText\(/.test(readFileSync(f, "utf8")));
+      .filter((f) =>
+        /crypto\.randomUUID\(|navigator\.clipboard\.writeText\(/.test(
+          readFileSync(f, "utf8"),
+        ),
+      );
     expect(bad).toEqual([]);
   });
 });

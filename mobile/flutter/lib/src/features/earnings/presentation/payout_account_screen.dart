@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/info_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -62,9 +63,11 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
         .read(payoutAccountViewModelProvider.notifier)
         .save();
     if (saved && mounted) {
-      ScaffoldMessenger.of(
+      showAppToast(
         context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.payoutSavedToast)));
+        context.l10n.payoutSavedToast,
+        kind: ToastKind.success,
+      );
       if (context.canPop()) {
         context.pop();
       } else {

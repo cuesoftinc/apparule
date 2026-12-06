@@ -17,6 +17,7 @@ import 'package:apparule/src/core/ui/message_bubble.dart' as ui;
 import 'package:apparule/src/core/ui/request_banner.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -459,9 +460,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       controller: _controller,
       onSend: _send,
       composerFocus: _focus,
-      onCamera: () => ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.chatPhotosLater))),
+      onCamera: () => showAppToast(context, l10n.chatPhotosLater),
       onRetry: (id) => unawaited(_retry(id)),
       deliveryLabels: <ui.MessageDelivery, String>{
         ui.MessageDelivery.sending: l10n.chatSending,
@@ -577,9 +576,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       case MessageAction.copy:
         await Clipboard.setData(ClipboardData(text: message.text ?? ''));
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          this.context,
-        ).showSnackBar(SnackBar(content: Text(l10n.chatCopied)));
+        showAppToast(this.context, l10n.chatCopied, kind: ToastKind.success);
       case MessageAction.report:
         final direct = thread.summary.kind == ConversationKind.direct;
         final other = direct && !message.mine ? _other(thread) : null;

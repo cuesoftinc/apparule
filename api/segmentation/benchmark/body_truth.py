@@ -210,7 +210,7 @@ class BodyTape:
 
     # -- the measures -------------------------------------------------------
 
-    def measure(self, sex: str) -> Truth:
+    def measure(self, template: str) -> Truth:
         j = self.j
         h = self.stature
         lm: dict[str, float] = {}
@@ -238,14 +238,14 @@ class BodyTape:
         apex_l, apex_r = left[np.argmin(left[:, 1])], right[np.argmin(right[:, 1])]
 
         # The vertical section through the left bust apex (women) or the centre front (men) carries the front lengths and the fold.
-        plane_x = float(apex_l[0]) if sex == "women" else 0.0
+        plane_x = float(apex_l[0]) if template == "women" else 0.0
         sect = self.mesh.section([plane_x, 0.0, 0.0], np.array([1.0, 0.0, 0.0]))
         front = loop_around(sect, np.array([1.0, 0.0, 0.0]), np.array([plane_x, self.trunk_point[1], bust_z - 0.10]))
         if front is None:
             raise MeasureError("no vertical section down the front")
 
         # Under the bust: the girth at the inframammary fold.
-        under_z = self.inframammary_fold(front, float(apex_l[2])) if sex == "women" else bust_z - 0.06 * h
+        under_z = self.inframammary_fold(front, float(apex_l[2])) if template == "women" else bust_z - 0.06 * h
         lm["under_bust"] = under_z
 
         # Hip: the fullest part of the buttocks, with no floor under the search.
@@ -264,7 +264,7 @@ class BodyTape:
                 raise MeasureError("no waist: the narrowest girth is at the edge of the search band")
             waist_z = float(wz[k])
         lm["waist"] = waist_z
-        if not hip_z < waist_z < (under_z if sex == "women" else bust_z):
+        if not hip_z < waist_z < (under_z if template == "women" else bust_z):
             raise MeasureError("the waist is not between the hip and the bust")
         waist_girth = self.trunk_girth(waist_z)
         if self.waist_ring is not None and abs(waist_girth - self.waist_ring[1]) * 100 > RING_TOLERANCE_CM:
@@ -326,5 +326,5 @@ class BodyTape:
         cm["gown_length"] = cm["shoulder_to_bust_point"] + (float(apex_l[2]) - ankle_z) * 100
         cm["trouser_inseam"] = self.outline(crotch - 0.005, ankle_z, "inner") * 100
 
-        wanted = TEMPLATES[sex]
+        wanted = TEMPLATES[template]
         return Truth({n: round(float(cm[n]), 2) for n in wanted}, lm)

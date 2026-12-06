@@ -55,9 +55,9 @@ describe("CapabilitiesProvider", () => {
         <Probe />
       </CapabilitiesProvider>,
     );
-    await waitFor(() =>
-      expect(screen.getByText("reels false, images true")).toBeInTheDocument(),
-    );
+    expect(
+      await screen.findByText("reels false, images true"),
+    ).toBeInTheDocument();
   });
 
   it("keeps every part on when the API cannot be read", async () => {

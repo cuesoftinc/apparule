@@ -136,6 +136,7 @@ export function ReelSideActions({
         tone={tone}
         label={reel.saved ? "Remove from saved" : "Save"}
         pressed={reel.saved}
+        count={reel.save_count ?? 0}
         onClick={onSave}
       >
         {tone === "media" ? (

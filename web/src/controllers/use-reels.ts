@@ -198,10 +198,20 @@ export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
   }
 
   function setSaved(id: string, on: boolean) {
-    patch(id, (r) => ({ ...r, saved: on }));
+    const apply = (value: boolean) =>
+      patch(id, (r) =>
+        r.saved === value
+          ? r
+          : {
+              ...r,
+              saved: value,
+              save_count: Math.max(0, (r.save_count ?? 0) + (value ? 1 : -1)),
+            },
+      );
+    apply(on);
     const call = on ? reelsRepo.save(id) : reelsRepo.unsave(id);
     void call.catch(() => {
-      patch(id, (r) => ({ ...r, saved: !on }));
+      apply(!on);
       fail("save", () => setSaved(id, on));
     });
   }

@@ -1061,12 +1061,12 @@ describe("FashionCalendar layout spec", () => {
     expect(box.style.getPropertyValue("--sole")).toBe(String(WALKER_SOLE_Y));
     expect(WALKER_SOLE_Y).toBeGreaterThan(94);
     expect(WALKER_SOLE_Y).toBeLessThan(97);
-    const heights = classes
-      .filter((c) => /^(lg:)?\[--walker-h:[\d.]+%\]$/.test(c))
-      .map((c) => ({
-        lg: c.startsWith("lg:"),
-        h: parseFloat(c.split(":").at(-1)!.replace("]", "")),
-      }));
+    const heights = classes.flatMap((c) => {
+      const found = /^(lg:)?\[--walker-h:([\d.]+)%\]$/.exec(c);
+      return found
+        ? [{ lg: found[1] !== undefined, h: parseFloat(found[2]) }]
+        : [];
+    });
     expect(heights).toHaveLength(2);
     const phoneHeight = heights.find((x) => !x.lg)!.h;
     const deskHeight = heights.find((x) => x.lg)!.h;

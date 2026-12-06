@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/try_on_stage.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -174,9 +175,7 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
           ),
     );
     if (saved && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.tryOnSaved)));
+      showAppToast(context, context.l10n.tryOnSaved, kind: ToastKind.success);
     }
   }
 

@@ -141,7 +141,6 @@ class LiveRepositoryFake implements LiveRepository {
       comments: (_comments[id] ?? const <LiveComment>[]).length,
       hearts: _hearts[id] ?? 0,
       newFollowers: 86,
-      replay: ReplayState.none,
     );
   }
 

@@ -21,6 +21,7 @@ export const fixtureReel: Reel = {
   comment_count: 214,
   repost_count: 96,
   view_count: 41_200,
+  save_count: 52,
   share_count: 471,
   liked: false,
   saved: false,

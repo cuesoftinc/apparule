@@ -490,7 +490,7 @@ const replayCols = `p.id, p.kind, a.id, a.username, a.display_name, a.avatar_url
 	coalesce(p.duration_ms, 0), p.playback_state, p.playback_error_code,
 	(SELECT m.hls_prefix FROM post_media m WHERE m.post_id = p.id AND m.kind = 'video' LIMIT 1),
 	(SELECT m.poster_object_key FROM post_media m WHERE m.post_id = p.id AND m.kind = 'video' LIMIT 1),
-	p.like_count, p.comment_count, p.repost_count, p.view_count,
+	p.like_count, p.comment_count, p.repost_count, p.save_count, p.share_count, p.view_count,
 	EXISTS (SELECT 1 FROM post_like l WHERE l.post_id = p.id AND l.account_id = $1),
 	EXISTS (SELECT 1 FROM post_save s WHERE s.post_id = p.id AND s.account_id = $1),
 	EXISTS (SELECT 1 FROM repost rp WHERE rp.post_id = p.id AND rp.account_id = $1), p.created_at`
@@ -501,7 +501,7 @@ func scanReplay(r pgx.Row) (*model.ReplayReel, error) {
 	var p model.ReplayReel
 	err := r.Scan(&p.ID, &p.Kind, &p.Designer.ID, &p.Designer.Username, &p.Designer.DisplayName, &p.Designer.AvatarURL, &p.Designer.Verified,
 		&p.Caption, &p.StyleTags, &p.DurationMS, &p.Playback.State, &p.Playback.ErrorCode, &p.Playback.HLSPrefix, &p.Playback.PosterKey,
-		&p.LikeCount, &p.CommentCount, &p.RepostCount, &p.ViewCount, &p.Liked, &p.Saved, &p.Reposted, &p.CreatedAt)
+		&p.LikeCount, &p.CommentCount, &p.RepostCount, &p.SaveCount, &p.ShareCount, &p.ViewCount, &p.Liked, &p.Saved, &p.Reposted, &p.CreatedAt)
 	p.Designer.IsDesigner = true
 	if p.StyleTags == nil {
 		p.StyleTags = []string{}
