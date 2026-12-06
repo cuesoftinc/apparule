@@ -1,0 +1,90 @@
+import clsx from "clsx";
+import { BrandWordmark } from "@/components/ui/BrandWordmark";
+import { FOOTER } from "./landing-content";
+import { FOCUS, MOTION, TYPE } from "./landing-type";
+import { Container } from "./parts";
+
+// Landing Footer (Figma): brand block and three link columns (Explore, Legal,
+// Help), a hairline, then the legal line (ruling C39) and the price note.
+export function LandingFooter() {
+  const { legal } = FOOTER;
+  return (
+    <footer className="border-t border-ln-line bg-ln-surface py-10">
+      <Container className="flex flex-col gap-8">
+        <div className="flex flex-col justify-between gap-8 lg:flex-row">
+          <div className="flex flex-col items-start gap-2">
+            <a
+              href="#top"
+              aria-label="Apparule, back to the top"
+              className={clsx("rounded-lg", FOCUS)}
+            >
+              <BrandWordmark className="block h-7 w-auto" />
+            </a>
+            <p className={clsx(TYPE.body, "max-w-[320px]")}>{FOOTER.tagline}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:grid-cols-3 lg:flex lg:gap-0">
+            {FOOTER.columns.map((column) => (
+              <nav
+                key={column.heading}
+                aria-label={column.heading}
+                className="flex flex-col gap-1"
+              >
+                <p className={clsx(TYPE.label, "py-1 pl-2")}>
+                  {column.heading}
+                </p>
+                <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                  {column.links.map((link) => (
+                    <li key={link.label}>
+                      <a
+                        href={link.href}
+                        className={clsx(
+                          TYPE.body,
+                          "block rounded-lg px-2 py-[11.5px]",
+                          MOTION,
+                          FOCUS,
+                          "hover:bg-ln-accent-tint hover:text-ln-accent-pressed",
+                        )}
+                      >
+                        {link.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
+          </div>
+        </div>
+        <hr className="m-0 h-px border-0 bg-ln-line" />
+        <div
+          className={clsx(
+            TYPE.caption,
+            "flex flex-col justify-between gap-2 min-[744px]:flex-row",
+          )}
+        >
+          <p className="m-0">
+            {legal.before}
+            <a
+              href={legal.href}
+              target="_blank"
+              rel="noreferrer"
+              className={clsx("rounded-sm hover:text-ln-text", FOCUS)}
+            >
+              {legal.company}
+            </a>
+            {legal.middle}
+            <a
+              href={legal.href}
+              target="_blank"
+              rel="noreferrer"
+              className={clsx("rounded-sm hover:text-ln-text", FOCUS)}
+            >
+              {legal.company}
+            </a>
+            {legal.after}
+          </p>
+          <p className="m-0 whitespace-nowrap">{FOOTER.prices}</p>
+        </div>
+      </Container>
+    </footer>
+  );
+}

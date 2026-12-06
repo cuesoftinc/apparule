@@ -18,6 +18,7 @@ import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/routing/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,6 +64,7 @@ Future<void> pumpBootedApp(
   ConversationRepository? conversationRepository,
   ReelRepository? reelRepository,
   StoryRepository? storyRepository,
+  SafetyRepository? safetyRepository,
   ViewerPersona? viewerPersona,
   List<Override> overrides = const <Override>[],
   Map<String, Object> preferences = const <String, Object>{},
@@ -94,6 +96,7 @@ Future<void> pumpBootedApp(
           conversationRepository: conversationRepository,
           reelRepository: reelRepository,
           storyRepository: storyRepository,
+          safetyRepository: safetyRepository,
           viewerPersona: viewerPersona,
         ),
         ...overrides,

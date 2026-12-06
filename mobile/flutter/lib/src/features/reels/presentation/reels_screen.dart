@@ -14,6 +14,7 @@ import 'package:apparule/src/core/ui/feed_tabs.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/reel_player.dart';
+import 'package:apparule/src/core/ui/reel_video.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -21,6 +22,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/core/video/reel_video_pool.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
@@ -85,6 +87,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   bool _muted = true;
   bool _held = false;
   bool _commentsOpen = true;
+
+  /// How far the playing clip is, 0 to 1; null while no clip runs.
+  final ValueNotifier<double?> _videoProgress = ValueNotifier<double?>(null);
   final Map<String, Reel> _changed = <String, Reel>{};
   final Set<String> _followed = <String>{};
   Timer? _toastTimer;
@@ -101,6 +106,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     _toastTimer?.cancel();
     _pages.dispose();
     _play.dispose();
+    _videoProgress.dispose();
     super.dispose();
   }
 
@@ -111,6 +117,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       _index = 0;
       _held = false;
     });
+    _videoProgress.value = null;
     unawaited(_play.repeat());
   }
 
@@ -119,6 +126,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       _index = index;
       _held = false;
     });
+    _videoProgress.value = null;
     _play
       ..duration = reels[index].duration
       ..value = 0;
@@ -414,6 +422,17 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     );
   }
 
+  /// The next Reel's clip starts loading, paused, so the swipe lands on it.
+  void _warmNext(List<Reel> reels) {
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    final next = _index + 1;
+    if (next >= reels.length) return;
+    final url = _of(reels[next]).videoAsset;
+    if (url != null && url.isNotEmpty) {
+      ref.read(reelVideoPoolProvider).warm(url);
+    }
+  }
+
   void _syncDuration(List<Reel> reels) {
     final d = reels[_index.clamp(0, reels.length - 1)].duration;
     if (_play.duration == d) return;
@@ -424,7 +443,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   Widget _pager(BuildContext context, List<Reel> reels) {
     final l10n = context.l10n;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _syncDuration(reels);
+      if (!mounted) return;
+      _syncDuration(reels);
+      _warmNext(reels);
     });
     final now = ref.read(clockProvider)();
     return PageView.builder(
@@ -436,13 +457,21 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       itemBuilder: (context, i) {
         final reel = _of(reels[i]);
         final current = i == _index;
+        final playing = current && reel.videoAsset != null;
         return AnimatedBuilder(
-          animation: _play,
+          animation: playing ? _videoProgress : _play,
           builder: (context, _) => ReelPlayer(
-            video: Image(
-              image: seedMediaImage(reel.posterAsset),
-              fit: BoxFit.cover,
-              excludeFromSemantics: true,
+            video: ReelVideo(
+              key: ValueKey<String>('reel-video-${reel.id}'),
+              poster: seedMediaImage(reel.posterAsset),
+              url: reel.videoAsset,
+              play: current,
+              paused: _held,
+              muted: _muted,
+              priority: 2,
+              onProgress: current ? (p) => _videoProgress.value = p : null,
+              playLabel: l10n.reelsVideoPlay,
+              retryLabel: l10n.reelsVideoRetry,
             ),
             authorName: reel.displayName,
             authorImage: seedMediaImageOrNull(reel.avatarAsset),
@@ -461,7 +490,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             saved: reel.saved,
             muted: _muted,
             paused: current && _held,
-            progress: current ? _play.value : 0,
+            progress: !current
+                ? 0
+                : (playing ? _videoProgress.value : null) ?? _play.value,
+            smoothProgress: playing,
             moreLabel: l10n.homeCaptionMore,
             followLabel: l10n.reelsFollow,
             soundOffLabel: l10n.reelsSoundOff,
@@ -515,6 +547,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               showReportSheet(
                 context,
                 ReportSubject(ReportSubjectKind.reel, reel.id),
+                blockUsername: reel.designer,
               ),
             ),
             onToggleSound: () => setState(() => _muted = !_muted),

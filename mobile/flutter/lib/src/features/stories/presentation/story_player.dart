@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
+import 'package:apparule/src/core/ui/reel_video.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
@@ -72,6 +73,7 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
   bool _held = false;
   bool _sheetOpen = false;
   bool _muted = true;
+  bool _buffering = false;
   bool _liked = false;
   bool _sent = false;
 
@@ -79,7 +81,12 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
   StoryItem get _item => _items[_index.clamp(0, _items.length - 1)];
   bool get _replying => _focus.hasFocus;
   bool get _paused =>
-      !widget.active || _held || _replying || _sheetOpen || _items.isEmpty;
+      !widget.active ||
+      _held ||
+      _replying ||
+      _sheetOpen ||
+      _buffering ||
+      _items.isEmpty;
 
   @override
   void initState() {
@@ -116,6 +123,7 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
     _play
       ..duration = _item.playFor
       ..value = 0;
+    _buffering = false;
     _markSeen();
     _sync();
     setState(() => _sent = false);
@@ -194,6 +202,7 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
         showReportSheet(
           context,
           ReportSubject(ReportSubjectKind.story, _item.id),
+          blockUsername: widget.group.username,
         ),
       );
     }
@@ -257,11 +266,30 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
               child: Stack(
                 fit: StackFit.expand,
                 children: <Widget>[
-                  SkeletonImage(
-                    image: seedMediaImage(item.mediaAsset),
-                    tone: SkeletonTone.onMedia,
-                    gapless: true,
-                  ),
+                  if (item.video && item.videoUrl != null)
+                    ReelVideo(
+                      key: ValueKey<String>('story-video-${item.id}'),
+                      poster: seedMediaImage(item.mediaAsset),
+                      url: item.videoUrl,
+                      play: widget.active,
+                      paused: _held || _replying || _sheetOpen,
+                      muted: _muted,
+                      loop: false,
+                      priority: 3,
+                      onBuffering: (on) {
+                        if (_buffering == on || !mounted) return;
+                        _buffering = on;
+                        _sync();
+                      },
+                      playLabel: l10n.reelsVideoPlay,
+                      retryLabel: l10n.reelsVideoRetry,
+                    )
+                  else
+                    SkeletonImage(
+                      image: seedMediaImage(item.mediaAsset),
+                      tone: SkeletonTone.onMedia,
+                      gapless: true,
+                    ),
                   const Positioned(
                     left: 0,
                     right: 0,

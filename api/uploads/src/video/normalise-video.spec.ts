@@ -37,7 +37,7 @@ const ok = (over: Partial<FfmpegResult> = {}): FfmpegResult => ({
   ...over,
 });
 
-/** Plays ffmpeg: the encode writes the output file, the decode only reports. */
+/** Plays ffmpeg: the encode writes the output file, the poster pass writes the still, the decode only reports. */
 const fake = (
   encode: FfmpegResult,
   decode: FfmpegResult,
@@ -49,6 +49,10 @@ const fake = (
     if (out.endsWith("out.mp4")) {
       await writeFile(out, Buffer.from("normalised"));
       return encode;
+    }
+    if (out.endsWith("poster.jpg")) {
+      await writeFile(out, Buffer.from("still"));
+      return ok();
     }
     return decode;
   };
@@ -86,10 +90,18 @@ describe("normaliseVideo", () => {
     );
     expect(out).toEqual({
       data: Buffer.from("normalised"),
+      poster: Buffer.from("still"),
       seconds: 5.9,
       frames: 177,
     });
-    const [encode, decode] = calls;
+    const [encode, decode, still] = calls;
+    expect(encode.join(" ")).toContain("-c:v libx264");
+    expect(still.join(" ")).toContain("-frames:v 1");
+    expect(still.slice(-3)).toEqual([
+      "-f",
+      "mjpeg",
+      expect.stringMatching(/poster\.jpg$/),
+    ]);
     // Video only, constant rate, metadata and extra streams dropped.
     expect(encode).toEqual(
       expect.arrayContaining(["-an", "-sn", "-dn", "-map", "0:v:0"]),
@@ -281,12 +293,12 @@ describe("normaliseVideo", () => {
       const spy: RunFfmpeg = async (binary, args, opts) => {
         seen.push({ binary, args, cwd: opts.cwd, seccomp: opts.seccomp });
         const out = args[args.length - 1];
-        if (out.endsWith("out.mp4"))
+        if (out.endsWith("out.mp4") || out.endsWith("poster.jpg"))
           await writeFile(out, Buffer.from("normalised"));
         return ok();
       };
       await normaliseVideo(CLIP, DEFAULT_VIDEO_LIMITS, spy);
-      expect(seen).toHaveLength(2);
+      expect(seen).toHaveLength(3);
       for (const { binary, args, cwd, seccomp } of seen) {
         expect(binary).toBe("/usr/bin/bwrap");
         expect(args).toContain("--unshare-all");
@@ -345,7 +357,8 @@ describe("normaliseVideo", () => {
       const spy: RunFfmpeg = async (_b, args) => {
         seen.push(args);
         const out = args[args.length - 1];
-        if (out.endsWith("out.mp4")) await writeFile(out, Buffer.from("x"));
+        if (out.endsWith("out.mp4") || out.endsWith("poster.jpg"))
+          await writeFile(out, Buffer.from("x"));
         return ok();
       };
       await normaliseVideo(
@@ -393,7 +406,8 @@ describe("normaliseVideo", () => {
       const spy: RunFfmpeg = async (binary, args) => {
         seen.push({ binary, args });
         const out = args[args.length - 1];
-        if (out.endsWith("out.mp4")) await writeFile(out, Buffer.from("x"));
+        if (out.endsWith("out.mp4") || out.endsWith("poster.jpg"))
+          await writeFile(out, Buffer.from("x"));
         return ok();
       };
       const caps = { memoryBytes: 1_000_000_000, cpuSeconds: 7 };
@@ -404,7 +418,7 @@ describe("normaliseVideo", () => {
         );
       seen.length = 0;
       await normaliseVideo(CLIP, { ...BARE, caps }, spy);
-      expect(seen.map((s) => s.binary)).toEqual(["ffmpeg", "ffmpeg"]);
+      expect(seen.map((s) => s.binary)).toEqual(["ffmpeg", "ffmpeg", "ffmpeg"]);
       expect(seen[0].args.join(" ")).not.toContain("prlimit");
     });
 
@@ -415,12 +429,13 @@ describe("normaliseVideo", () => {
         binaries.push(binary);
         filters.push(opts.seccomp);
         const out = args[args.length - 1];
-        if (out.endsWith("out.mp4")) await writeFile(out, Buffer.from("x"));
+        if (out.endsWith("out.mp4") || out.endsWith("poster.jpg"))
+          await writeFile(out, Buffer.from("x"));
         return ok();
       };
       await normaliseVideo(CLIP, BARE, spy);
-      expect(binaries).toEqual(["ffmpeg", "ffmpeg"]);
-      expect(filters).toEqual([undefined, undefined]);
+      expect(binaries).toEqual(["ffmpeg", "ffmpeg", "ffmpeg"]);
+      expect(filters).toEqual([undefined, undefined, undefined]);
     });
 
     it("answers 503 and runs nothing when this machine's architecture has no seccomp filter", async () => {

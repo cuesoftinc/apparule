@@ -133,7 +133,7 @@ New error codes of the social set (each is added to the catalog in the flow doc 
 | 409 | `request_pending` | the sender already has a message waiting in a Requests folder | flows/trust-safety.md §4 |
 | 409 | `conversation_full` | a group past 32 members | §2.8 |
 | 410 | `story_expired` | the story's 24 hours are over | §2.6 |
-| 422 | `video_too_short` · `video_too_long` | a Reel under 3 s or over 90 s, a story video over 15 s (`details.max_seconds`) | flows/upload-gate.md §6 |
+| 422 | `video_too_short` · `video_too_long` | a Reel under 3 s or over 20 s, a story video over 15 s (`details.max_seconds`) | flows/upload-gate.md §6 |
 | 409 | `live_already_active` · `stream_not_ready` | the host has a live stream open; start before the encoder connected | §2.9 |
 | 410 | `live_ended` | joining an ended or cut stream | §2.9 |
 | 422 | `event_in_past` | an event that starts or ends before now | §2.9 |

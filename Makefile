@@ -6,6 +6,9 @@ DEPS   ?= postgres kafka kafka-init redis seaweedfs
 KEY_ID ?= $(shell date +%Y-%m)
 JOB    ?= captures
 
+# LIVE_PUBLIC_HOST is where a phone reaches MediaMTX (RTMP 1935, HLS 8888) on this machine; compose reads it from the environment.
+export LIVE_PUBLIC_HOST ?= $(shell ipconfig getifaddr en0 2>/dev/null || echo localhost)
+
 # seed-local reaches the compose stack through its published ports; SEED_HOST is where phones reach this machine.
 SEED_HOST         ?= $(shell ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | cut -d' ' -f1)
 SEED_DATABASE_URL ?= postgres://apparule_app:apparule_app@localhost:5432/apparule?sslmode=disable
@@ -17,8 +20,8 @@ SEED_IMAGES_SRC   ?= $(HOME)/work/apparule-seed-intl/images
 SEED_REELS_DIR    ?= $(CURDIR)/dev/seed/reels
 SEED_REELS_SRC    ?= $(HOME)/work/apparule-seed-intl/reels
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model up-measure run-segmentation run-commerce run-web run-mobile \
-        test-common-short verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-web \
+        test-ads-redis seed-images seed-reels seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model up-measure run-segmentation run-commerce run-web run-mobile caption-boxes web-glyph \
+        test-common-short verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
 
@@ -124,10 +127,16 @@ run-commerce: api/commerce/.env ## Run api/commerce natively on :8083
 run-web: ## Run the web app natively on :3000
 	cd web && npm install && npm run dev
 
+caption-boxes: ## Re-measure the landing caption boxes (web app on BASE, default :3311), then record their hash
+	cd web && node scripts/measure-caption-boxes.mjs && UPDATE_CAPTION_BOXES=1 npx vitest run src/data/caption-boxes.test.ts
+
+web-glyph: ## Pixel measurements of the landing slideshow (caption glyph contrast, walker grain and light) in Chromium and WebKit, once per integration batch (web app on PW_PORT, default :3311)
+	cd web && GLYPH=1 npx playwright test --workers=6
+
 run-mobile: ## Run the Flutter app
 	cd mobile/flutter && flutter pub get && flutter run
 
-verify: verify-common verify-uploads verify-moderation verify-segmentation verify-commerce verify-web ## Run every service's tests and checks
+verify: verify-common verify-uploads verify-moderation verify-segmentation verify-commerce verify-media verify-web ## Run every service's tests and checks
 
 verify-common: ## Test api/common (includes the RLS suite on an embedded Postgres)
 	cd api/common && go test ./...
@@ -229,6 +238,9 @@ verify-body3d: ## Test the 3D body exporter against real Anny (needs requirement
 
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .
+
+verify-media: ## Test and lint api/media (needs ffmpeg)
+	cd api/media && pytest && ruff check .
 
 verify-web: ## Test the web app
 	cd web && npm test

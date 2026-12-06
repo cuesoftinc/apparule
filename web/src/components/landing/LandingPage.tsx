@@ -1,0 +1,42 @@
+import clsx from "clsx";
+import { FashionCalendar } from "@/components/home/FashionCalendar";
+import { ForDesigners } from "./ForDesigners";
+import { GetTheApp } from "./GetTheApp";
+import { Hero } from "./Hero";
+import { HowItWorks } from "./HowItWorks";
+import { LandingFooter } from "./LandingFooter";
+import { LandingNav } from "./LandingNav";
+import { Marketplace } from "./Marketplace";
+import { ScrollScenes } from "./ScrollScenes";
+import { Trust } from "./Trust";
+import { landingBody, landingDisplay } from "./landing-fonts";
+
+// apparule.com, Figma file A, page Landing · apparule.com: nav, hero, the
+// marketplace feed, how it works, scroll scenes (or their Reduced Motion
+// stills), for designers, the fashion weeks slideshow, trust, get the app and
+// the footer. Scoped by `.landing` (design/landing-tokens.css): the page's own
+// colours, in Light and Dark.
+export function LandingPage({ today }: { today: string }) {
+  return (
+    <div
+      className={clsx(
+        "landing flex min-h-screen flex-col bg-ln-ground font-ln-body text-ln-text",
+        landingDisplay.variable,
+        landingBody.variable,
+      )}
+    >
+      <LandingNav />
+      <main id="main" tabIndex={-1} className="flex-1 outline-none">
+        <Hero />
+        <Marketplace />
+        <HowItWorks />
+        <ScrollScenes />
+        <ForDesigners />
+        <FashionCalendar today={today} />
+        <Trust />
+        <GetTheApp />
+      </main>
+      <LandingFooter />
+    </div>
+  );
+}

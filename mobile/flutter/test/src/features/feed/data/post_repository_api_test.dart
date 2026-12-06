@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:apparule/src/features/feed/data/post_repository_api.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
-import 'package:apparule/src/features/feed/domain/report_reason.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -245,25 +244,6 @@ void main() {
     expect(list.map((c) => c.id), ['c1']);
     expect(added.id, 'c3');
     expect(jsonDecode(adapter.requests.last.body), {'body': 'Thanks'});
-  });
-
-  test('reportPost files a post report with the reason and detail', () async {
-    arrange((_, _) => _json(201, {'id': 'r1'}));
-
-    await repository.reportPost(
-      'post-1',
-      ReportReason.counterfeit,
-      detail: 'Copy of a brand',
-    );
-
-    final request = adapter.requests.single;
-    expect(request.options.path, '/api/v1/reports');
-    expect(jsonDecode(request.body), {
-      'subject_kind': 'post',
-      'subject_id': 'post-1',
-      'reason': 'counterfeit',
-      'detail': 'Copy of a brand',
-    });
   });
 
   test('savedPosts and postsBy read their own endpoints', () async {

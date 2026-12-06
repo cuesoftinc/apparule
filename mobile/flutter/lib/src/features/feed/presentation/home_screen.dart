@@ -12,11 +12,13 @@ import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/reel_card.dart';
+import 'package:apparule/src/core/ui/reel_video.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/story_tray.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/visible_fraction.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
@@ -274,8 +276,12 @@ class _ReelFeedCard extends ConsumerStatefulWidget {
   ConsumerState<_ReelFeedCard> createState() => _ReelFeedCardState();
 }
 
+/// A feed Reel plays once this share of its card shows.
+const double _playsFrom = 0.6;
+
 class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
   late Reel _reel = widget.reel;
+  bool _muted = true;
 
   @override
   void didUpdateWidget(_ReelFeedCard old) {
@@ -306,14 +312,24 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
           ? null
           : l10n.homeRepostedBy(widget.repostedBy!),
       doubleTapToLike: false,
-      media: ReelCard(
-        video: Image(
-          image: seedMediaImage(reel.posterAsset),
-          fit: BoxFit.cover,
-          excludeFromSemantics: true,
+      media: VisibleFraction(
+        builder: (context, fraction) => ReelCard(
+          video: ReelVideo(
+            poster: seedMediaImage(reel.posterAsset),
+            url: reel.videoAsset,
+            play: fraction >= _playsFrom,
+            muted: _muted,
+            priority: fraction,
+            playLabel: l10n.reelsVideoPlay,
+            retryLabel: l10n.reelsVideoRetry,
+          ),
+          duration: Duration(milliseconds: reel.durationMs),
+          state: _muted ? ReelCardState.muted : ReelCardState.playing,
+          onToggleSound: reel.videoAsset == null
+              ? null
+              : () => setState(() => _muted = !_muted),
+          onTap: () => const ReelsRoute().go(context),
         ),
-        duration: Duration(milliseconds: reel.durationMs),
-        onTap: () => const ReelsRoute().go(context),
       ),
       caption: reel.caption,
       age: postAgeLabel(context, ref, reel.createdAt),

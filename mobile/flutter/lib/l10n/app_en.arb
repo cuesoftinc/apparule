@@ -587,26 +587,7 @@
   "postOptionsTitle": "Post Options",
   "postOptionsCopyLink": "Copy Link",
   "postOptionsReport": "Report Post",
-  "reportTitle": "Report Post",
-  "reportReasonLabel": "Why are you reporting this?",
-  "reportReasonSpam": "Spam",
-  "reportReasonInappropriate": "Inappropriate content",
-  "reportReasonCounterfeit": "Counterfeit item",
-  "reportReasonHarassment": "Harassment",
-  "reportReasonOther": "Other",
-  "reportReasonMinorSafety": "Minor safety",
-  "reportReasonScam": "Scam",
-  "reportReasonImpersonation": "Impersonation",
   "reportReasonMisleadingAd": "Misleading ad",
-  "reportReasonIntellectualProperty": "Intellectual property",
-  "reportDetailHint": "Anything the moderators should know (optional)",
-  "reportBack": "Back",
-  "reportSubmit": "Report",
-  "reportSentToast": "Report sent — thank you",
-  "@reportSentToast": {
-    "description": "SOC-009 report confirmation (web PostOptionsSheet copy parity)."
-  },
-  "reportFailedToast": "Couldn’t send the report",
   "discoverSearchHint": "Search designers, looks and events",
   "@discoverSearchHint": {
     "description": "Discover search field placeholder."
@@ -1758,6 +1739,14 @@
   "@reelsErrorBody": {
     "description": "Reels error state body."
   },
+  "reelsVideoPlay": "Play",
+  "@reelsVideoPlay": {
+    "description": "Reels play button over the poster when motion is reduced."
+  },
+  "reelsVideoRetry": "Tap to retry",
+  "@reelsVideoRetry": {
+    "description": "Reels, feed Reel card and story video retry button when a clip fails."
+  },
   "reelsSoundOff": "Sound off",
   "@reelsSoundOff": {
     "description": "Reels sound toggle while muted."
@@ -2896,5 +2885,53 @@
   "groupGoneAction": "Back to Messages",
   "@groupGoneAction": {
     "description": "Group Info no access button."
-  }
+  },
+  "reportSheetTitlePost": "Report Post",
+  "reportNounPost": "post",
+  "reportSheetTitleComment": "Report Comment",
+  "reportNounComment": "comment",
+  "reportSheetTitleReel": "Report Reel",
+  "reportNounReel": "Reel",
+  "reportSheetTitleStory": "Report Story",
+  "reportNounStory": "story",
+  "reportSheetTitleProfile": "Report Profile",
+  "reportNounProfile": "profile",
+  "reportSheetTitleMessage": "Report Message",
+  "reportNounMessage": "message",
+  "reportSheetTitleLive": "Report Live Stream",
+  "reportNounLive": "live stream",
+  "reportSheetTitleEvent": "Report Event",
+  "reportNounEvent": "event",
+  "reportSheetTitleConversation": "Report Conversation",
+  "reportNounConversation": "conversation",
+  "reportSheetTitleAd": "Report Ad",
+  "reportNounAd": "ad",
+  "reportSheetIntro": "Why are you reporting this {noun}? Your report is private.",
+  "@reportSheetIntro": {"description": "Report Sheet lead line (Figma 530:16120).", "placeholders": {"noun": {"type": "String"}}},
+  "reportReasonNotFashion": "Not fashion",
+  "reportReasonSpamScam": "Spam or scam",
+  "reportReasonNudity": "Nudity or sexual content",
+  "reportReasonHate": "Hate or harassment",
+  "reportReasonCopied": "Copied or stolen design",
+  "reportReasonSomethingElse": "Something else",
+  "reportSheetSubmit": "Submit Report",
+  "reportSheetSentTitle": "Report sent",
+  "reportSheetSentBody": "Thanks for helping keep Apparule safe. We will review this {noun} and let you know what we decide.",
+  "@reportSheetSentBody": {"description": "Report Sheet · Sent body.", "placeholders": {"noun": {"type": "String"}}},
+  "reportSheetDone": "Done",
+  "reportSheetBlock": "Block {name}",
+  "@reportSheetBlock": {"description": "Report Sheet · Sent secondary action.", "placeholders": {"name": {"type": "String"}}},
+  "reportSheetErrorTitle": "Couldn’t send your report",
+  "reportSheetErrorBody": "Check your connection and try again.",
+  "reportSheetTryAgain": "Try Again",
+  "blockSheetTitle": "Block {name}?",
+  "@blockSheetTitle": {"description": "Block Confirm title (Figma 532:15371).", "placeholders": {"name": {"type": "String"}}},
+  "blockSheetBody": "They will not be able to message you, see your stories or find your profile. They will not be told that you blocked them.",
+  "blockSheetAction": "Block {name}",
+  "@blockSheetAction": {"placeholders": {"name": {"type": "String"}}},
+  "blockSheetBlocking": "Blocking…",
+  "blockSheetCancel": "Cancel",
+  "blockSheetErrorTitle": "Couldn’t block this account",
+  "chatReportAction": "Report",
+  "chatBlockAction": "Block"
 }

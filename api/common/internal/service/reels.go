@@ -26,7 +26,7 @@ import (
 
 const (
 	reelMinMS = 3_000
-	reelMaxMS = 90_000
+	reelMaxMS = 20_000
 	// transcodeResend is how long a job waits before it is sent again, and
 	// transcodeAttempts how many times it is sent before it fails.
 	transcodeResend   = 10 * time.Minute
@@ -325,8 +325,8 @@ func (s *Services) CreateReel(ctx context.Context, p *Principal, in PostInput) (
 			return nil, "", e
 		}
 		if *m.DurationMS > reelMaxMS {
-			e := newErr(http.StatusUnprocessableEntity, "video_too_long", "Reels can be up to 90 seconds")
-			e.Details = map[string]any{"max_seconds": 90}
+			e := newErr(http.StatusUnprocessableEntity, "video_too_long", "Reels can be up to 20 seconds")
+			e.Details = map[string]any{"max_seconds": 20}
 			return nil, "", e
 		}
 		display, err := repository.DesignerByID(ctx, tx, designerID)

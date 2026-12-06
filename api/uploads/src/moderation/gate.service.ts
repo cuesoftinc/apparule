@@ -77,13 +77,16 @@ export class GateService {
     ticket: TicketClaims,
     images: CleanedImage[],
   ): Promise<DecidedEvent | null> {
-    const kind = gateKindFor(ticket.target.kind);
+    const media = images.some((image) => image.media === "video")
+      ? "video"
+      : "image";
+    const kind = gateKindFor(ticket.target.kind, media);
     if (!kind) return null;
 
     const verdict = await this.client.check(
       kind,
       images.map((image) => image.data),
-      images.some((image) => image.media === "video") ? "video" : "image",
+      media,
     );
     const event = this.event(ticket, verdict);
     if (verdict.outcome === "allowed") return event;
@@ -153,9 +156,10 @@ export class GateService {
             ticket.target.id,
             verdict.decision_id,
             index,
+            image.media === "video" ? "mp4" : "jpg",
           ),
           image.data,
-          "image/jpeg",
+          image.media === "video" ? "video/mp4" : "image/jpeg",
           createHash("sha256").update(image.data).digest("hex"),
         );
         held.push({ object, width: image.width, height: image.height });

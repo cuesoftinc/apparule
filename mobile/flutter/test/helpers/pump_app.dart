@@ -14,6 +14,7 @@ import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +52,7 @@ extension PumpApp on WidgetTester {
     ConversationRepository? conversationRepository,
     ReelRepository? reelRepository,
     StoryRepository? storyRepository,
+    SafetyRepository? safetyRepository,
     PersistenceService? persistenceService,
     ThemeMode themeMode = ThemeMode.light,
     bool reducedMotion = false,
@@ -77,6 +79,7 @@ extension PumpApp on WidgetTester {
             conversationRepository: conversationRepository,
             reelRepository: reelRepository,
             storyRepository: storyRepository,
+            safetyRepository: safetyRepository,
           ),
           ...overrides,
         ],
