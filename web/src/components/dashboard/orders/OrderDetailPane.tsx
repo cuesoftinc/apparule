@@ -174,7 +174,12 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
       }
     >
       <div className="px-4 py-2">
-        <RequestCard order={order} role={role} href={`${base}/details`} />
+        <RequestCard
+          order={order}
+          role={role}
+          href={`${base}/details`}
+          className="max-w-[361px]"
+        />
       </div>
       <NoticeRow {...banner} testId="order-banner" />
       <SectionHead>Progress</SectionHead>

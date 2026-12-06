@@ -39,7 +39,7 @@ export function OrderPane({
         onBack={onBack}
         backLabel={backLabel}
       />
-      <div className="flex min-h-0 flex-1 flex-col pt-2 min-[880px]:overflow-y-auto">
+      <div className="flex min-h-0 flex-col pt-2 min-[880px]:flex-1 min-[880px]:overflow-y-auto">
         {children}
       </div>
       {footer ? (
