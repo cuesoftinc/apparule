@@ -935,6 +935,10 @@ export class MockStore {
         username: account.username,
         display_name: account.display_name,
         avatar_url: account.avatar_url,
+        bio: account.bio ?? "",
+        followers_count: 0,
+        following_count: this.followingAccountsOf(account.id).length,
+        posts_count: 0,
       },
       viewer_is_self: viewer.username === username,
     };
@@ -958,10 +962,19 @@ export class MockStore {
       .map((p) => this.viewPost(p, viewer.id));
   }
 
+  /** The posts an account reposted (the profile Reposts tab), newest first. */
+  repostedPostsBy(username: string, viewerUsername: string): Post[] {
+    const viewer = this.accountByUsername(viewerUsername);
+    const subject = this.accountByUsername(username);
+    return this.posts
+      .filter((p) => this.reposts.has(`${subject.id}:${p.id}`))
+      .map((p) => this.viewPost(p, viewer.id));
+  }
+
   followersOf(designerUsername: string, viewerUsername: string): UserSummary[] {
-    if (!this.designerByUsername(designerUsername)) {
-      throw new MockApiError("not_found", "Designer not found", 404);
-    }
+    this.accountByUsername(designerUsername);
+    // Only designers can be followed: a shopper's list is empty (api.md §5).
+    if (!this.designerByUsername(designerUsername)) return [];
     const viewer = this.accountByUsername(viewerUsername);
     return this.followerAccountsOf(designerUsername).map((a) =>
       this.summaryOf(a, viewer),

@@ -27,6 +27,8 @@ export type PublicProfile =
       designer: DesignerProfile;
       viewer_follows: boolean;
       viewer_is_self: boolean;
+      /** A private account the viewer does not follow lists nothing. */
+      is_private?: boolean;
     }
   | {
       kind: "user";
@@ -34,9 +36,31 @@ export type PublicProfile =
         username: string;
         display_name: string;
         avatar_url: string | null;
+        bio?: string;
+        followers_count?: number;
+        following_count?: number;
+        posts_count?: number;
       };
       viewer_is_self: boolean;
+      is_private?: boolean;
     };
+
+/** The four profile tabs (Figma Profile Tabs): Looks, Reels, Reposts, Tagged. */
+export type ProfileTab = "looks" | "reels" | "reposts" | "tagged";
+
+/** One tile of a profile grid: a look, a Reel, or a repost of either. */
+export interface ProfileTileData {
+  id: string;
+  kind: "post" | "reel";
+  src: string | null;
+  alt: string;
+  /** A Reel's view count (the Views chip, bottom left). */
+  views?: number;
+  reposted?: boolean;
+  carousel?: boolean;
+  likeCount?: number;
+  commentCount?: number;
+}
 
 /** Paystack account-resolution result (pages.md B8 resolution states). */
 export interface BankResolution {

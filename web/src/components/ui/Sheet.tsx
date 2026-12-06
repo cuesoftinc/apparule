@@ -17,7 +17,7 @@ export interface SheetStepper {
   current: number;
 }
 
-export type SheetSize = "default" | "wide" | "narrow" | "filters";
+export type SheetSize = "default" | "wide" | "narrow" | "compact" | "filters";
 
 export interface SheetProps {
   open: boolean;
@@ -34,7 +34,9 @@ export interface SheetProps {
    * the two-column post-detail modal (B2's IG desktop pattern) — a real
    * width, not a max-width, because same-property Tailwind utilities
    * resolve by stylesheet order (layout canon), so callers must never
-   * try to out-class the base `md:w-*`. `filters` is the 520 Filters card.
+   * try to out-class the base `md:w-*`. `compact` is a centred 408px card
+   * with 16px edges (the followers and following dialog); it centres at
+   * every width. `filters` is the 520px Filters card with 16px edges.
    */
   size?: SheetSize;
   children: ReactNode;
@@ -47,15 +49,8 @@ const SIZE_CLASSES: Record<SheetSize, string> = {
   default: "md:w-[480px]",
   narrow: "md:w-[480px]",
   wide: "md:w-[min(56rem,calc(100vw-4rem))]",
+  compact: "md:w-[408px]",
   filters: "md:w-[520px]",
-};
-
-/** Centred cards: the 560 request dialog, or the 520 Filters dialog. */
-const CENTERED_WIDTH: Record<SheetSize, string> = {
-  default: "w-[calc(100vw-48px)] md:w-[560px]",
-  wide: "w-[calc(100vw-48px)] md:w-[560px]",
-  narrow: "w-[calc(100vw-48px)] md:w-[480px]",
-  filters: "w-[calc(100vw-32px)] md:w-[520px]",
 };
 
 export function Sheet({
@@ -75,6 +70,8 @@ export function Sheet({
   // onOpenAutoFocus fires before Radix moves focus into the panel — and
   // send focus back on close.
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const compact = size === "compact";
+  const card = centered || compact;
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
@@ -97,10 +94,17 @@ export function Sheet({
           className={clsx(
             // z-40 sheet/modal layer; bottom sheet <md, centered modal ≥md
             "fixed z-40 flex max-h-[85vh] flex-col overflow-hidden bg-bg-elev",
-            centered
+            card
               ? [
                   "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-card shadow-lg",
-                  CENTERED_WIDTH[size],
+                  compact
+                    ? "w-[calc(100vw-32px)] md:w-[408px]"
+                    : size === "filters"
+                      ? "w-[calc(100vw-32px)] md:w-[520px]"
+                      : "w-[calc(100vw-48px)]",
+                  size === "narrow"
+                    ? "md:w-[480px]"
+                    : !compact && size !== "filters" && "md:w-[560px]",
                 ]
               : [
                   "w-full inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",
@@ -111,7 +115,7 @@ export function Sheet({
           )}
         >
           {/* Figma master (50:296): mobile grabber, centered 16px title */}
-          {centered ? null : (
+          {card ? null : (
             <div className="flex justify-center pt-2 md:hidden" aria-hidden>
               <span className="h-1 w-9 rounded-[2px] bg-border" />
             </div>
@@ -119,7 +123,8 @@ export function Sheet({
           <header
             className={clsx(
               "flex items-center gap-3 py-3",
-              centered ? "border-b border-border px-5" : "px-4",
+              card ? "border-b border-border" : "px-4",
+              card && (compact ? "px-4" : "px-5"),
             )}
           >
             {onBack ? (
@@ -131,13 +136,13 @@ export function Sheet({
               >
                 <ChevronLeft size={24} />
               </button>
-            ) : centered ? null : (
+            ) : card ? null : (
               <span className="size-9 shrink-0" aria-hidden />
             )}
             <RadixDialog.Title
               className={clsx(
                 "flex-1 font-display text-body-lg font-bold text-text",
-                centered ? "text-left" : "text-center",
+                card ? "text-left" : "text-center",
               )}
             >
               {title}
@@ -153,7 +158,7 @@ export function Sheet({
           <div
             className={clsx(
               "overflow-y-auto",
-              centered ? "px-5 pb-5 pt-1" : "p-4",
+              card ? (compact ? "px-4 pb-4" : "px-5 pb-5 pt-1") : "p-4",
             )}
           >
             {children}

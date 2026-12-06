@@ -244,7 +244,7 @@ void main() {
     );
 
     Map<String, dynamic> checkout({String? url = 'https://pay.test/cs_1'}) => {
-      ..._order(status: 'quoted', customer: 'u-customer'),
+      ..._order(status: 'quoted'),
       'checkout': {
         'provider': 'stripe',
         'reference': 'apr_1_1',
