@@ -74,6 +74,8 @@ export interface FeedPostContent {
   alt: string;
   likes: string;
   comments: string;
+  reposts: string;
+  shares: string;
   price: string;
   aboutPrice: string;
   caption: string;
@@ -90,6 +92,8 @@ export const HERO_POST: FeedPostContent = {
   alt: "A woman with braided hair in a strapless Ankara dress",
   likes: "2.4k",
   comments: "86",
+  reposts: "318",
+  shares: "142",
   price: "£720",
   aboutPrice: "about ₦1.2m",
   caption:
@@ -100,16 +104,21 @@ export const HERO_POST: FeedPostContent = {
 
 export const MARKET_POST: FeedPostContent = {
   designer: "Atelier Zainab",
-  place: "Abuja",
+  place: "Abuja · Made to Measure",
   handle: "@atelierzainab",
   picture: "couple-agbada",
   position: "50% 30%",
   alt: "A couple in matching olive agbada and gele",
   likes: "1.9k",
   comments: "52",
+  reposts: "37",
+  shares: "141",
   price: "£720",
   aboutPrice: "about ₦1.2m",
-  caption: "Agbada and gele set for two, made to your measurements.",
+  caption:
+    "Atelier Zainab Agbada and gele set for two, made to your measurements.",
+  commentsLink: "View all 52 comments",
+  age: "2 days ago",
 };
 
 export interface LookContent {
@@ -187,6 +196,7 @@ export const SPONSORED: Record<string, LookContent> = {
 export interface DesignerContent {
   name: string;
   city: string;
+  speciality: string;
   followers: string;
   picture: LandingPicture;
   position?: string;
@@ -196,6 +206,7 @@ export interface DesignerContent {
 export const HERO_DESIGNER: DesignerContent = {
   name: "Kola Studio",
   city: "Lagos",
+  speciality: "Occasion wear",
   followers: "12.4k followers",
   picture: "look-ankara-suit",
   alt: "A man in a bright Ankara two-piece suit",
@@ -204,6 +215,7 @@ export const HERO_DESIGNER: DesignerContent = {
 export const MARKET_DESIGNER: DesignerContent = {
   name: "Atelier Zainab",
   city: "Abuja",
+  speciality: "Ankara and aso oke",
   followers: "8.1k followers",
   picture: "designer-atelier",
   position: "50% 40%",

@@ -1,6 +1,6 @@
 import clsx from "clsx";
-import { Play } from "lucide-react";
 import { LandingImage } from "./LandingImage";
+import { PlayMark } from "./landing-glyphs";
 import { StoreBadges } from "./StoreBadge";
 import { HERO, HERO_DESIGNER, HERO_POST } from "./landing-content";
 import { TYPE } from "./landing-type";
@@ -30,7 +30,7 @@ function RunwayTile() {
           TYPE.label,
         )}
       >
-        <Play className="size-4 text-ln-text" strokeWidth={1.5} />
+        <PlayMark className="text-ln-text" />
         <span className="h-1 w-14 overflow-hidden rounded-full bg-ln-line">
           <span className="block h-1 w-[34px] bg-ln-accent" />
         </span>

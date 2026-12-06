@@ -12,12 +12,19 @@ export const TYPE = {
   heading:
     "font-ln-display font-medium text-[18px] leading-[22px] text-ln-text",
   body: "font-ln-body font-normal text-[14px] leading-[21px] text-ln-text-2",
+  bodyPrimary:
+    "font-ln-body font-normal text-[14px] leading-[21px] text-ln-text",
   bodyStrong: "font-ln-body font-semibold text-[14px] leading-5 text-ln-text",
   caption: "font-ln-body font-normal text-[12px] leading-4 text-ln-text-2",
+  captionPrimary: "font-ln-body font-normal text-[12px] leading-4 text-ln-text",
   label: "font-ln-body font-semibold text-[12px] leading-4 text-ln-text",
+  labelFits: "font-ln-body font-semibold text-[12px] leading-4 text-ln-fits",
   button: "font-ln-body font-bold text-[15px] leading-5",
   name: "font-ln-display font-bold text-[14px] leading-5 text-ln-text",
-  price: "font-ln-display font-bold text-base leading-5 text-ln-text",
+  price:
+    "font-ln-display font-bold text-base leading-5 text-ln-text [font-variant-numeric:tabular-nums]",
+  count:
+    "font-ln-display font-medium text-[14px] leading-5 text-center text-ln-text [font-variant-numeric:tabular-nums]",
   money: "font-ln-display font-medium text-[18px] leading-[22px] text-ln-text",
 } as const;
 

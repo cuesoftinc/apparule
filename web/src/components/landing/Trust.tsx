@@ -1,6 +1,6 @@
-import { Check } from "lucide-react";
 import clsx from "clsx";
 import { PhoneScreen } from "./PhoneScreen";
+import { CheckMark } from "./landing-glyphs";
 import { SECTION_COPY, TRUST_CHECKS, TRUST_PHONES } from "./landing-content";
 import { TYPE } from "./landing-type";
 import { Section, SectionHeader } from "./parts";
@@ -38,11 +38,7 @@ export function Trust() {
               )}
             >
               <span className="grid size-6 shrink-0 place-items-center rounded-full bg-ln-fits-tint">
-                <Check
-                  aria-hidden="true"
-                  strokeWidth={2}
-                  className="size-3.5 text-ln-fits"
-                />
+                <CheckMark className="text-ln-fits" />
               </span>
               <span className={clsx(TYPE.bodyStrong, "min-w-0 flex-1")}>
                 {check.title}

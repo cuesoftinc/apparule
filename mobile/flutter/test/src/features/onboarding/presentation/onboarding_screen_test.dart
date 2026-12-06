@@ -39,7 +39,7 @@ _pages = <({String eyebrow, String title, String body, String? badge})>[
     eyebrow: 'Shop the Feed',
     title: 'Looks from Designers You Follow',
     body:
-        'Scroll looks from Nigerian designers, see how each one fits you and '
+        'Scroll looks from designers, see how each one fits you and '
         'order it made to measure.',
     badge: 'Fits You',
   ),
