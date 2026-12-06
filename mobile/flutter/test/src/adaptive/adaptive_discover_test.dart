@@ -4,6 +4,7 @@ import 'package:apparule/src/core/ui/search_field.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart' show AppPhoto;
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
@@ -64,6 +65,16 @@ void main() {
         final tile = tester.getRect(find.byType(ReelGridTile).first);
         expect(tile.width, closeTo(frame.tileW, 0.5));
         expect(tile.height, closeTo(frame.tileH, 0.5));
+        final photo = tester.getSize(
+          find
+              .descendant(
+                of: find.byType(ReelGridTile).first,
+                matching: find.byType(AppPhoto),
+              )
+              .first,
+        );
+        expect(photo.width, closeTo(frame.tileW, 0.5));
+        expect(photo.height, closeTo(frame.tileH, 0.5));
         expect(tester.takeException(), isNull);
       });
 
