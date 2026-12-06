@@ -252,6 +252,8 @@ describe("AppearancePane", () => {
     await userEvent.keyboard("{ArrowDown}");
     expect(setPreference).toHaveBeenLastCalledWith("light");
     await userEvent.keyboard("{ArrowUp}");
+    expect(setPreference).toHaveBeenLastCalledWith("system");
+    await userEvent.keyboard("{ArrowUp}");
     expect(setPreference).toHaveBeenLastCalledWith("dark");
   });
 });

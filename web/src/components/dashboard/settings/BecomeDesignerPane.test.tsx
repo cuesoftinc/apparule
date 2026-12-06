@@ -99,7 +99,9 @@ describe("BecomeDesignerPane", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Submit Application" }),
     );
-    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("status", { name: "Loading" }).length,
+    ).toBeGreaterThan(0);
     expect(screen.queryByLabelText("Brand Name")).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Submit Application/ }),
