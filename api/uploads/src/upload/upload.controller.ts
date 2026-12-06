@@ -28,6 +28,7 @@ export class UploadController {
       request.ticket,
       request.images,
       request.clipEdit,
+      request.cover,
     );
   }
 }
