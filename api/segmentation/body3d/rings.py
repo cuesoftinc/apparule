@@ -273,8 +273,8 @@ def measure_rings(vertices: np.ndarray, faces: np.ndarray, bone_heads: dict[str,
     return rings
 
 
-def ribbon_mesh(ring: Ring, offset: float = 0.0035, half_width: float = 0.0032) -> tuple[np.ndarray, np.ndarray]:
-    """A thin band hugging the ring, slightly outside the skin so it never z-fights; returns (vertices, triangle indices)."""
+def ribbon_mesh(ring: Ring, offset: float | np.ndarray = 0.0035, half_width: float = 0.0032) -> tuple[np.ndarray, np.ndarray]:
+    """A thin band hugging the ring, slightly outside the skin (or the cloth, with one offset per loop point) so it never z-fights; returns (vertices, triangle indices)."""
     loop = ring.loop
     n = len(loop)
     centre = loop.mean(axis=0)
@@ -284,7 +284,7 @@ def ribbon_mesh(ring: Ring, offset: float = 0.0035, half_width: float = 0.0032) 
     out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
     flip = np.sum(out * (loop - centre), axis=1) < 0
     out[flip] *= -1.0
-    inner = loop + out * offset
+    inner = loop + out * np.reshape(offset, (-1, 1))
     top = inner + nrm * half_width
     bottom = inner - nrm * half_width
     verts = np.concatenate([top, bottom], axis=0)

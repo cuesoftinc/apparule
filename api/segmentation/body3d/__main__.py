@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> None:
     export.add_argument("--rings", action="store_true", help="include the measurement-ring overlay")
     export.add_argument("--texture-size", type=int, default=2048)
     export.add_argument("--no-hair", action="store_true")
-    export.add_argument("--no-garments", action="store_true", help="leave the body bare (no underwear meshes)")
+    export.add_argument("--no-garments", action="store_true", help="leave the body bare (no t-shirt or shorts meshes)")
     export.add_argument("--ao", default=None, help="ambient-occlusion PNG baked in UV space (tools/bake_ao.py) for the occlusion channel")
     export.add_argument("--hair-npz", default=None, help="also write the hair strands (for the Cycles renderer) to this .npz")
     args = parser.parse_args(argv)

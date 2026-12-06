@@ -189,13 +189,12 @@ def test_glb_structure_is_consistent(exported):
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_underwear_is_a_knit_garment_that_hugs_the_body(exported, name):
+def test_clothes_are_knit_garments_that_follow_the_body(exported, name):
     from scipy.spatial import cKDTree
 
     doc, binary = exported[name]["doc"], exported[name]["bin"]
     meshes = {m["name"] for m in doc["meshes"]}
-    assert "briefs" in meshes
-    assert ("bandeau" in meshes) == (exported[name]["info"]["params"]["gender"] >= 0.5)
+    assert {"tee", "shorts"} <= meshes and not {"briefs", "bandeau"} & meshes  # every body, men included, wears both
     cloth = next(m for m in doc["materials"] if m["name"] == "cloth")
     assert "KHR_materials_sheen" in cloth["extensions"] and cloth["doubleSided"]
     assert {"fabric_albedo", "fabric_normal", "fabric_occlusion_roughness"} <= {i["name"] for i in doc["images"]}
@@ -204,14 +203,15 @@ def test_underwear_is_a_knit_garment_that_hugs_the_body(exported, name):
     tri = body[accessor_array(doc, binary, body_prim["indices"]).reshape(-1, 3)]
     # vertices, face centres and edge midpoints: a point cloud dense enough to stand in for the surface
     tree = cKDTree(np.concatenate([body, tri.mean(axis=1), tri[:, [0, 1]].mean(axis=1), tri[:, [1, 2]].mean(axis=1), tri[:, [2, 0]].mean(axis=1)]))
-    for garment in ("briefs", "bandeau"):
-        if garment not in meshes:
-            continue
+    distance_to_body = {}
+    for garment in ("tee", "shorts"):
         pts = accessor_array(doc, binary, mesh_named(doc, garment)["primitives"][0]["attributes"]["POSITION"])
         distance, _ = tree.query(pts)
-        assert np.percentile(distance, 95) < 0.012  # lifted a few millimetres, never floating
-        assert distance.max() < 0.03
-        assert distance.mean() > 0.0008  # and never buried in the skin
+        assert np.percentile(distance, 95) < 0.02  # a fitted cut that bridges hollows by a centimetre, never floating
+        assert distance.max() < 0.04
+        assert distance.mean() > 0.003  # and never buried in the skin
+        distance_to_body[garment] = distance.mean()
+    assert distance_to_body["tee"] > distance_to_body["shorts"] + 0.001  # the tee rides above the shorts where they overlap
 
 
 @pytest.mark.parametrize(("name", "kind"), [("amara", "afro"), ("chidi", "crop"), ("mei", "bob"), ("tom", "side")])
@@ -242,20 +242,20 @@ def test_strand_hair_grows_from_the_scalp_in_each_style(tmp_path, name, kind):
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_underwear_stays_at_the_pelvis_and_leaves_the_hands_bare(exported, name):
+def test_clothes_cover_the_trunk_and_thighs_and_leave_the_limbs_bare(exported, name):
     doc, binary = exported[name]["doc"], exported[name]["bin"]
     body = accessor_array(doc, binary, mesh_named(doc, "body")["primitives"][0]["attributes"]["POSITION"])
+    stature = float(body[:, 1].max())
     reach = float(np.abs(body[:, 0]).max())  # the A-pose hands are the widest part of the body
     hip_half_width = exported[name]["info"]["measurements"]["hip_cm"] / 100 / 4  # a loose bound on the pelvis half width
-    for garment in ("briefs", "bandeau"):
-        pieces = [m for m in doc["meshes"] if m["name"] == garment]
-        if not pieces:
-            continue
-        pts = accessor_array(doc, binary, pieces[0]["primitives"][0]["attributes"]["POSITION"])
-        assert np.abs(pts[:, 0]).max() < 0.6 * reach  # nothing reaches out to the hands
-        if garment == "briefs":
-            assert np.abs(pts[:, 0]).max() < hip_half_width + 0.08
-            assert pts[:, 1].max() < body[:, 1].max() * 0.62  # and nothing climbs above the waist
+    tee = accessor_array(doc, binary, mesh_named(doc, "tee")["primitives"][0]["attributes"]["POSITION"])
+    shorts = accessor_array(doc, binary, mesh_named(doc, "shorts")["primitives"][0]["attributes"]["POSITION"])
+    assert np.abs(tee[:, 0]).max() < 0.6 * reach  # short sleeves: the forearms and hands stay bare
+    assert tee[:, 1].max() < 0.9 * stature  # the head and neck stay bare
+    assert 0.38 * stature < tee[:, 1].min() < 0.56 * stature  # the hem sits at the hips
+    assert np.abs(shorts[:, 0]).max() < hip_half_width + 0.08
+    assert shorts[:, 1].max() < 0.62 * stature  # and nothing climbs above the waist
+    assert 0.3 * stature < shorts[:, 1].min() < 0.42 * stature  # mid-thigh: the knees and shins stay bare
 
 
 @pytest.mark.parametrize("name", NAMES)

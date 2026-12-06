@@ -1,7 +1,7 @@
-"""Underwear as real garment meshes: the body surface clipped along smooth boundaries, lifted off the skin, with a knit fabric tile.
+"""Clothes as real garment meshes: the body surface clipped along smooth boundaries, lifted off the skin, with a jersey fabric tile.
 
-Briefs for everyone (a high-cut brief on female bodies, trunks on male bodies) and a bandeau top on female bodies. The meshes
-follow the body exactly, so they fit any shape; the clip line is where a smooth function of position crosses zero.
+Every body wears a fitted short-sleeve t-shirt and mid-thigh shorts. The meshes follow the body, so they fit any shape; the clip
+line is where a smooth function of position crosses zero, and the cloth bridges small hollows instead of clinging to them.
 """
 
 from __future__ import annotations
@@ -12,9 +12,9 @@ import numpy as np
 
 from .body import BodyGeometry, vertex_normals
 from .noise import smoothstep
-from .params import UNDERWEAR_COLOURS, BodyParams
+from .params import CLOTHING_COLOURS, BodyParams
 
-FABRIC_SRGB = UNDERWEAR_COLOURS["ivory"]
+FABRIC_SRGB = CLOTHING_COLOURS["grey"]
 TILE_METRES = 0.02  # one knit tile covers 2 cm square
 
 
@@ -100,15 +100,39 @@ def _compact(verts: np.ndarray, faces: np.ndarray, *arrays: np.ndarray):
     return (verts[used], remap[faces], *[a[used] for a in arrays])
 
 
-def _corner_mesh(p: np.ndarray, n: np.ndarray, faces: np.ndarray, centre_z: float, edge: np.ndarray) -> Garment:
-    """One vertex per face corner with cylindrical knit UVs that stay continuous across the angle seam."""
-    ang = np.arctan2(p[:, 0], p[:, 2] - centre_z)
-    a = ang[faces]
+def _axis_mapping(p: np.ndarray, origin: np.ndarray, axis: np.ndarray, mirror: bool) -> tuple[np.ndarray, np.ndarray]:
+    """Angle round an axis and distance along it, for knit UVs that follow a limb; mirror folds the left and right limbs together."""
+    q = p.copy()
+    if mirror:
+        q[:, 0] = np.abs(q[:, 0])
+    rel = q - origin
+    along = rel @ axis
+    perp = rel - along[:, None] * axis
+    e1 = np.array([0.0, 0.0, 1.0]) - axis * axis[2]
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(axis, e1)
+    return np.arctan2(perp @ e2, perp @ e1), along
+
+
+def _corner_mesh(
+    p: np.ndarray, n: np.ndarray, faces: np.ndarray, centre_z: float, edge: np.ndarray, limbs: list[tuple[np.ndarray, np.ndarray, np.ndarray, float]] | None = None
+) -> Garment:
+    """One vertex per face corner with cylindrical knit UVs that stay continuous across the angle seam.
+
+    The trunk is mapped round the vertical axis; each limb (a face mask, an origin, an axis and a radius) is mapped round its own
+    axis so the weave keeps its size on sleeves and legs. Faces on a mapping border keep their own corners, so that border is a seam.
+    """
+    a = np.arctan2(p[:, 0], p[:, 2] - centre_z)[faces]
+    v = p[faces][..., 1] / TILE_METRES
+    radius = np.full(len(faces), 0.16)
+    for mask, origin, axis, limb_radius in limbs or []:
+        limb_ang, limb_along = _axis_mapping(p, origin, axis, mirror=True)
+        a = np.where(mask[:, None], limb_ang[faces], a)
+        v = np.where(mask[:, None], limb_along[faces] / TILE_METRES, v)
+        radius = np.where(mask, limb_radius, radius)
     ref = a[:, :1]
     a = np.where(a - ref > np.pi, a - 2 * np.pi, np.where(a - ref < -np.pi, a + 2 * np.pi, a))
-    radius = 0.16
-    u = a * radius / TILE_METRES
-    v = p[faces][..., 1] / TILE_METRES
+    u = a * radius[:, None] / TILE_METRES
     pos = p[faces].reshape(-1, 3)
     nrm = n[faces].reshape(-1, 3)
     uv = np.stack([u.reshape(-1), v.reshape(-1)], axis=1)
@@ -172,7 +196,30 @@ def conform(vertices: np.ndarray, normals: np.ndarray, coarse: np.ndarray, refin
     return vertices, faces, normals
 
 
+def _smooth(vertices: np.ndarray, faces: np.ndarray, rounds: int = 16, weight: float = 0.5) -> np.ndarray:
+    """Umbrella Laplacian smoothing of a mesh (a tailor's pattern ignores small hollows)."""
+    from scipy import sparse
+
+    n = len(vertices)
+    edges = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
+    adj = sparse.coo_matrix((np.ones(len(edges)), (edges[:, 0], edges[:, 1])), shape=(n, n)).tocsr()
+    adj = ((adj + adj.T) > 0).astype(np.float64)
+    deg = np.asarray(adj.sum(axis=1)).reshape(-1)
+    out = vertices.copy()
+    for _ in range(rounds):
+        mean = (adj @ out) / np.maximum(deg, 1.0)[:, None]
+        out = np.where((deg > 0)[:, None], out + weight * (mean - out), out)
+    return out
+
+
+def _hollow_fill(vertices: np.ndarray, faces: np.ndarray, normals: np.ndarray, cap: float = 0.010) -> np.ndarray:
+    """How far cloth stretched flat bridges each hollow of the body (under the bust, the waist, the armpit), in metres."""
+    smooth = _smooth(vertices, faces)
+    return np.clip(np.einsum("ij,ij->i", smooth - vertices, normals), 0.0, cap)
+
+
 def build_garments(geom: BodyGeometry, rings: dict, params: BodyParams) -> list[Garment]:
+    """A fitted short-sleeve t-shirt and mid-thigh shorts for every body; head, hands, forearms, shins and feet stay bare."""
     from .rings import _crotch_height
 
     faces = geom.faces[geom.part != 1]
@@ -180,55 +227,81 @@ def build_garments(geom: BodyGeometry, rings: dict, params: BodyParams) -> list[
     normals = vertex_normals(verts, faces)
     height = float(verts[:, 1].max())
     crotch_y = _crotch_height(verts, faces, height)
-    female = params.gender >= 0.5
-    centre_z = float(geom.bone_heads["pelvis.L"][2])
+    heads = geom.bone_heads
+    centre_z = float(heads["pelvis.L"][2])
     reach = float(np.abs(rings["hip"].loop[:, 0]).max()) + 0.05  # the hands hang at hip height in the A-pose and stay bare
-    chest = rings["chest"]
-    c_y = float(chest.loop[:, 1].mean())
-    torso_half = float(np.abs(chest.loop[:, 0]).max()) + 0.004
+    fill = _hollow_fill(verts, faces, normals)
 
-    def briefs_field(v: np.ndarray) -> np.ndarray:
+    # torso half width by height, from the chest, waist and hip girths (the arms are not part of those loops)
+    levels = sorted((float(rings[k].loop[:, 1].mean()), float(np.abs(rings[k].loop[:, 0]).max())) for k in ("chest", "waist", "hip"))
+    level_y, level_x = (np.array(a) for a in zip(*levels, strict=True))
+
+    # short sleeve: a plane across the upper arm, 45% of the way to the elbow
+    shoulder, elbow = heads["upperarm01.L"], heads["lowerarm01.L"]
+    arm_axis = (elbow - shoulder) / np.linalg.norm(elbow - shoulder)
+    sleeve_end = 0.45 * float(np.linalg.norm(elbow - shoulder))
+    # mid-thigh shorts: a plane across the thigh, midway between the crotch and the knee
+    hip_joint, knee = heads["upperleg01.L"], heads["lowerleg01.L"]
+    leg_axis = (knee - hip_joint) / np.linalg.norm(knee - hip_joint)
+    leg_end = float(np.dot(np.array([hip_joint[0], 0.5 * (crotch_y + knee[1]), hip_joint[2]]) - hip_joint, leg_axis))
+    neck_loop = rings["neck"].loop
+    neck_c = neck_loop.mean(axis=0)
+    neck_r = float(np.hypot(neck_loop[:, 0] - neck_c[0], neck_loop[:, 2] - neck_c[2]).max()) + 0.03  # the crew neck clears the throat
+    neck_rim = float(heads["neck01"][1]) - 0.01
+    tee_hem = crotch_y + 0.04 * height
+    shorts_top = crotch_y + 0.085 * height
+
+    def tee_field(v: np.ndarray) -> np.ndarray:
         x, y, z = v[:, 0], v[:, 1], v[:, 2]
-        front = smoothstep(-0.01, 0.04, z - centre_z)
         ax = np.abs(x)
-        if female:
-            top = crotch_y + 0.078 * height - 0.026 * front * np.exp(-((x / 0.10) ** 2))
-            leg_line = crotch_y - 0.012 + 1.22 * np.clip(ax - 0.018, 0.0, None) - 0.032 * (1.0 - front)
-            f_leg = y - leg_line
-        else:
-            top = crotch_y + 0.088 * height - 0.022 * front * np.exp(-((x / 0.10) ** 2))
-            hem = crotch_y - 0.088 + 0.010 * np.exp(-((ax / 0.06) ** 2)) - 0.012 * (1.0 - front)
-            f_leg = y - hem
-        return np.minimum.reduce([f_leg, top - y, reach - ax])
+        radius = np.hypot(x - neck_c[0], z - neck_c[2])
+        front = smoothstep(0.15, 0.9, (z - neck_c[2]) / np.maximum(radius, 1e-6))
+        along = (np.stack([ax, y, z], axis=1) - shoulder) @ arm_axis
+        side = np.interp(y, level_y, level_x) + 0.02
+        body_or_sleeve = np.maximum(side - ax, sleeve_end - along)
+        # crew neck: a round bowl round the neck, 4.5 cm deep at the front and 1 cm at the back
+        depth = 0.012 + 0.033 * front
+        collar = neck_rim - depth * np.sqrt(np.clip(1.0 - (radius / neck_r) ** 2, 0.0, 1.0)) - y
+        return np.minimum.reduce([body_or_sleeve, y - tee_hem, collar])
 
-    def band_field(v: np.ndarray) -> np.ndarray:
+    def shorts_field(v: np.ndarray) -> np.ndarray:
         x, y, z = v[:, 0], v[:, 1], v[:, 2]
-        front = smoothstep(-0.01, 0.04, z - centre_z)
-        lo = c_y - 0.056 * height + 0.012 * front * np.exp(-((x / 0.07) ** 2))
-        return np.minimum.reduce([y - lo, c_y + 0.038 * height - y, torso_half - np.abs(x)])
+        ax = np.abs(x)
+        along = (np.stack([ax, y, z], axis=1) - hip_joint) @ leg_axis
+        return np.minimum.reduce([leg_end - along, shorts_top - y, reach - ax])
 
     band = 0.012
-    pieces = [("briefs", briefs_field)]
-    if female:
-        pieces.append(("bandeau", band_field))
+
+    # shorts a shade deeper than the tee, so the two read apart; the tee rides 3 mm above the shorts wherever they overlap
+    def sleeve_uv(c: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+        return np.abs(c[:, 0]) > np.interp(c[:, 1], level_y, level_x) + 0.02, shoulder, arm_axis, 0.05
+
+    def leg_uv(c: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+        return c[:, 1] < crotch_y, hip_joint, leg_axis, 0.08
+
+    pieces = [("shorts", shorts_field, 0.0045, 0.5, 0.78, leg_uv), ("tee", tee_field, 0.0075, 1.0, 1.0, sleeve_uv)]
     garments: list[Garment] = []
-    for name, field in pieces:
+    for name, field, base_lift, fill_scale, shade, limb in pieces:
         # only the faces near the clip line are refined; edge midpoints lie on the old edges, so no cracks open
         f0 = field(verts)[faces]
         near = (f0.min(axis=1) < band) & (f0.max(axis=1) > -band)
-        sv, sf_near, sn = subdivide(verts, faces[near], normals, rounds=2)
+        carried = np.concatenate([normals, (fill * fill_scale)[:, None]], axis=1)  # normal and hollow fill ride together
+        sv, sf_near, sn = subdivide(verts, faces[near], carried, rounds=2)
         sv, sf, sn = conform(sv, sn, faces[~near], sf_near, rounds=2)
         cv, cf, attrs, ff = clip_mesh(sv, sf, field(sv), {"normal": sn})
-        cv, cf, n, ff = _compact(cv, cf, attrs["normal"], ff)
+        cv, cf, carried_out, ff = _compact(cv, cf, attrs["normal"], ff)
+        n, stretch = carried_out[:, :3], carried_out[:, 3]
         n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
         tri = cv[cf]
         fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
         flip = np.einsum("ij,ij->i", fn, n[cf].mean(axis=1)) < 0
         cf[flip] = cf[flip][:, ::-1]
         edge = 1.0 - smoothstep(0.0, 0.012, ff)
-        lift = 0.0024 + 0.0008 * edge
+        lift = base_lift + stretch + 0.0008 * edge
         cv = cv + n * lift[:, None]
-        g = _corner_mesh(cv, n, cf, centre_z, ff)
+        centroid = cv[cf].mean(axis=1)
+        g = _corner_mesh(cv, n, cf, centre_z, ff, [limb(centroid)])
+        g.hem = (g.hem * shade).astype(np.float32)
         g.name = name
         garments.append(g)
     return garments

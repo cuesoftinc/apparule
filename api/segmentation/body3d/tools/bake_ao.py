@@ -2,7 +2,7 @@
 
     python bake_ao.py BODY.glb OUT.png [--size 2048] [--samples 96]
 
-Runs under `bpy`. The body, its underwear and its eyes occlude each other; hair and rings are left out. The exporter reads the
+Runs under `bpy`. The body, its clothes and its eyes occlude each other; hair and rings are left out. The exporter reads the
 PNG with `python -m body3d export --ao OUT.png`.
 """
 
