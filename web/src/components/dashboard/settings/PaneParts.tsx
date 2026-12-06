@@ -175,7 +175,7 @@ export function LineField({
 
 export const lineInputClass = (error?: boolean) =>
   clsx(
-    "h-12 w-full border-0 border-b bg-transparent px-0 text-body-lg text-text outline-none",
+    "h-14 w-full border-0 border-b bg-transparent px-0 text-body-lg text-text outline-none",
     "placeholder:text-text-2 transition-colors duration-120 ease-standard motion-reduce:transition-none",
     "focus-visible:border-b-2 focus-visible:border-accent-start",
     error ? "border-error" : "border-border",
