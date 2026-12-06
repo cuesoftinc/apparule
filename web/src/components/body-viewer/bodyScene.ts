@@ -124,7 +124,7 @@ const DISPOSABLE_MAP_KEYS = [
   "sheenColorMap",
 ] as const;
 
-function toPhysical(material: Material): MeshPhysicalMaterial {
+export function toPhysical(material: Material): MeshPhysicalMaterial {
   if (material instanceof MeshPhysicalMaterial) return material;
   const source = material as MeshStandardMaterial;
   const physical = new MeshPhysicalMaterial();
@@ -136,7 +136,7 @@ function toPhysical(material: Material): MeshPhysicalMaterial {
 
 // Skin: subsurface-like warm sheen on top of the baked albedo and pore
 // normals; thin clearcoat gives the oily highlight on forehead and nose.
-function tuneSkin(material: MeshPhysicalMaterial): void {
+export function tuneSkin(material: MeshPhysicalMaterial): void {
   material.envMapIntensity = 1.0;
   material.sheen = Math.max(material.sheen, 0.35);
   material.sheenRoughness = 0.55;
@@ -157,7 +157,7 @@ function tuneSkin(material: MeshPhysicalMaterial): void {
 }
 
 // Hair is alpha-cut shells: coverage from the multisampled edge, so the cut is soft instead of a staircase of pixels.
-function tuneHair(material: MeshPhysicalMaterial): void {
+export function tuneHair(material: MeshPhysicalMaterial): void {
   material.alphaToCoverage = material.alphaTest > 0;
   material.envMapIntensity = 0.9;
 }
@@ -205,7 +205,7 @@ export function sceneTheme(element: Element): SceneTheme {
 }
 
 // A soft radial blob (alpha only) for the contact shadow under the feet.
-function contactTexture(): DataTexture {
+export function contactTexture(): DataTexture {
   const n = 64;
   const data = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++) {
@@ -220,7 +220,7 @@ function contactTexture(): DataTexture {
   return texture;
 }
 
-function disposeMaterial(material: Material): void {
+export function disposeMaterial(material: Material): void {
   const record = material as unknown as Record<string, unknown>;
   for (const key of DISPOSABLE_MAP_KEYS) {
     const texture = record[key];
@@ -248,7 +248,10 @@ async function fetchObjectUrl(
   }
 }
 
-async function loadHdri(url: string, signal?: AbortSignal): Promise<Texture> {
+export async function loadHdri(
+  url: string,
+  signal?: AbortSignal,
+): Promise<Texture> {
   const objectUrl = await fetchObjectUrl(url, "HDRI", signal);
   try {
     return await new Promise<Texture>((resolve, reject) => {
@@ -261,7 +264,10 @@ async function loadHdri(url: string, signal?: AbortSignal): Promise<Texture> {
   }
 }
 
-async function loadGltf(url: string, signal?: AbortSignal): Promise<Object3D> {
+export async function loadGltf(
+  url: string,
+  signal?: AbortSignal,
+): Promise<Object3D> {
   const objectUrl = await fetchObjectUrl(url, "Model", signal);
   try {
     return await new Promise<Object3D>((resolve, reject) => {

@@ -1,8 +1,8 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { LandingImage } from "./LandingImage";
 import {
-  PHONE_FALLBACK,
-  REDUCED_STILLS,
   SCENE_RULES,
   SCENES,
   SECTION_COPY,
@@ -10,47 +10,81 @@ import {
 } from "./landing-content";
 import { TYPE } from "./landing-type";
 import { IconWrap, Pill, Section, SectionHeader } from "./parts";
+import { registerSurface, type SurfaceStatus } from "./scenes/sceneManager";
 
-const KEYFRAME_SIZES =
-  "(min-width: 1024px) 288px, (min-width: 744px) 162px, 172px";
+// One scene: a tall track whose scroll position plays a three.js scene in a
+// sticky canvas. Only the title and the caption of the moment show.
+function SceneStage({ scene }: { scene: Scene }) {
+  const track = useRef<HTMLElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [caption, setCaption] = useState(0);
+  const [status, setStatus] = useState<SurfaceStatus>("loading");
 
-function Storyboard({ scene }: { scene: Scene }) {
+  useEffect(() => {
+    const trackEl = track.current;
+    const canvasEl = canvas.current;
+    if (!trackEl || !canvasEl) return;
+    return registerSurface({
+      id: scene.id,
+      track: trackEl,
+      canvas: canvasEl,
+      steps: scene.steps,
+      onCaption: setCaption,
+      onStatus: setStatus,
+    });
+  }, [scene]);
+
   return (
     <section
+      ref={track}
+      data-scene={scene.id}
       aria-label={`${scene.badge}: ${scene.title}`}
-      className="flex flex-col gap-4"
+      className="relative h-[300svh] max-[743px]:h-[240svh] motion-reduce:h-auto"
     >
-      <div className="flex items-center gap-3">
-        <Pill>{scene.badge}</Pill>
-        <h3 className={TYPE.heading}>{scene.title}</h3>
-      </div>
-      <p className={TYPE.body}>{scene.description}</p>
-      <ol
-        data-grid="keyframes"
-        className="m-0 grid list-none grid-cols-2 gap-4 p-0 min-[744px]:grid-cols-4"
-      >
-        {scene.keyframes.map((frame) => (
-          <li key={frame.scroll} className="flex flex-col items-start gap-2">
-            <div className="aspect-[172/200] w-full overflow-hidden rounded-2xl min-[744px]:aspect-[24/25]">
-              <LandingImage
-                picture={frame.picture}
-                sizes={KEYFRAME_SIZES}
-                className="size-full object-cover"
-                position={frame.position ?? "50% 50%"}
-              />
-            </div>
-            <Pill>{frame.scroll}</Pill>
+      <div className="sticky top-(--landing-nav-h) flex h-[calc(100svh-var(--landing-nav-h))] max-h-[860px] flex-col gap-3 py-3 motion-reduce:static motion-reduce:h-auto motion-reduce:max-h-none min-[744px]:gap-4 min-[744px]:py-4">
+        <div className="flex items-center gap-3">
+          <Pill>{scene.badge}</Pill>
+          <h3 className={TYPE.heading}>{scene.title}</h3>
+        </div>
+        <div className="relative min-h-0 flex-1 overflow-hidden rounded-[20px] border border-ln-line bg-ln-ground motion-reduce:flex-none motion-reduce:aspect-[3/4] motion-reduce:min-[744px]:aspect-[16/10]">
+          <canvas
+            ref={canvas}
+            role="img"
+            aria-label={scene.description}
+            className="absolute inset-0 block size-full"
+          />
+          {status === "loading" ? (
             <p
               className={clsx(
-                TYPE.body,
-                "w-full max-[743px]:text-[12px] max-[743px]:leading-4",
+                TYPE.caption,
+                "pointer-events-none absolute inset-0 grid place-items-center",
               )}
             >
-              {frame.caption}
+              Loading the 3D scene
             </p>
-          </li>
-        ))}
-      </ol>
+          ) : null}
+          {status === "unavailable" ? (
+            <div className="absolute inset-0 flex flex-col items-start justify-center gap-3 overflow-auto bg-ln-surface p-6">
+              <p className={TYPE.bodyStrong}>
+                This device cannot draw the 3D scene. Here is what it shows.
+              </p>
+              <ol className="m-0 flex list-decimal flex-col gap-1 pl-5">
+                {scene.steps.map((step) => (
+                  <li key={step.caption} className={TYPE.body}>
+                    {step.caption}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : null}
+        </div>
+        <p
+          data-caption={caption}
+          className={clsx(TYPE.body, "min-h-[42px] text-ln-text")}
+        >
+          {scene.steps[Math.min(caption, scene.steps.length - 1)].caption}
+        </p>
+      </div>
     </section>
   );
 }
@@ -82,105 +116,24 @@ function RuleList({
   );
 }
 
-// Scroll Scenes: three storyboards of four keyframes each, and the scene
-// rules. A person who asks for less motion gets the Reduced Motion section
-// instead (one still frame per scene and the phone fallback); a media query
-// picks one, so the first paint is already right.
+// Scroll Scenes: three real three.js scenes, each driven by its own scroll
+// track. A person who asks for less motion gets each scene frozen on its
+// final frame (the same render, drawn once); a media query picks the layout,
+// so the first paint is already right.
 export function ScrollScenes() {
   const copy = SECTION_COPY.scenes;
-  const reduced = SECTION_COPY.reduced;
   return (
-    <>
-      <Section
-        id="scenes"
-        tone="surface"
-        labelledBy="scenes-heading"
-        className="motion-reduce:hidden"
-      >
-        <div className="flex flex-col gap-10">
-          <SectionHeader {...copy} titleId="scenes-heading" />
-          {SCENES.map((scene) => (
-            <Storyboard key={scene.badge} scene={scene} />
-          ))}
-          <div className="flex flex-col gap-4 rounded-[20px] border border-ln-line bg-ln-raised p-6">
-            <h3 className={TYPE.heading}>{SCENE_RULES.title}</h3>
-            <RuleList rules={SCENE_RULES.rules} />
-          </div>
+    <Section id="scenes" tone="surface" labelledBy="scenes-heading">
+      <div className="flex flex-col gap-10">
+        <SectionHeader {...copy} titleId="scenes-heading" />
+        {SCENES.map((scene) => (
+          <SceneStage key={scene.id} scene={scene} />
+        ))}
+        <div className="flex flex-col gap-4 rounded-[20px] border border-ln-line bg-ln-raised p-6">
+          <h3 className={TYPE.heading}>{SCENE_RULES.title}</h3>
+          <RuleList rules={SCENE_RULES.rules} />
         </div>
-      </Section>
-      <Section
-        id="scenes-still"
-        tone="ground"
-        labelledBy="scenes-still-heading"
-        className="hidden motion-reduce:block"
-      >
-        <div className="flex flex-col gap-10">
-          <SectionHeader {...reduced} titleId="scenes-still-heading" />
-          <ul
-            data-grid="stills"
-            className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[744px]:grid-cols-3"
-          >
-            {REDUCED_STILLS.map((still) => (
-              <li
-                key={still.heading}
-                className="flex min-w-0 flex-col items-start gap-3"
-              >
-                <h3 className={clsx(TYPE.heading, "w-full")}>
-                  {still.heading}
-                </h3>
-                <div className="aspect-[13/10] w-full overflow-hidden rounded-2xl min-[744px]:aspect-auto min-[744px]:h-[300px]">
-                  <LandingImage
-                    picture={still.picture}
-                    sizes="(min-width: 1024px) 389px, (min-width: 744px) 213px, 361px"
-                    className="size-full object-cover"
-                    position="50% 20%"
-                  />
-                </div>
-                <Pill className="p-0">Still Frame</Pill>
-                <p className={clsx(TYPE.body, "w-full")}>{still.caption}</p>
-              </li>
-            ))}
-          </ul>
-          <div className="flex flex-col gap-6 rounded-[20px] border border-ln-line bg-ln-surface p-6">
-            <h3 className={TYPE.heading}>{PHONE_FALLBACK.title}</h3>
-            <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
-              <ul className="m-0 flex list-none flex-col gap-4 p-0">
-                {PHONE_FALLBACK.rules.map((rule) => (
-                  <li key={rule.title} className="flex items-start gap-3">
-                    <IconWrap name={rule.icon} size={36} />
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <p className={TYPE.bodyStrong}>{rule.title}</p>
-                      <p className={TYPE.caption}>{rule.body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <ul
-                data-grid="phone-stills"
-                className="m-0 grid list-none grid-cols-3 gap-4 p-0"
-              >
-                {PHONE_FALLBACK.stills.map((still) => (
-                  <li
-                    key={still.badge}
-                    className="flex min-w-0 flex-col items-start gap-2"
-                  >
-                    <div className="aspect-[172/200] w-full overflow-hidden rounded-2xl">
-                      <LandingImage
-                        picture={still.picture}
-                        sizes="172px"
-                        className="size-full object-cover"
-                        position="50% 20%"
-                      />
-                    </div>
-                    <Pill>{still.badge}</Pill>
-                    <p className={TYPE.caption}>{PHONE_FALLBACK.caption}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-      </Section>
-    </>
+      </div>
+    </Section>
   );
 }
