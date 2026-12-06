@@ -12,6 +12,7 @@ export type DialogActionKind = "primary" | "secondary" | "danger";
 export interface DialogActionProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   kind?: DialogActionKind;
   loading?: boolean;
+  size?: "md" | "lg";
 }
 
 export const DialogAction = forwardRef<HTMLButtonElement, DialogActionProps>(
@@ -34,7 +35,8 @@ export const DialogAction = forwardRef<HTMLButtonElement, DialogActionProps>(
         disabled={off}
         aria-busy={loading || undefined}
         className={clsx(
-          "inline-flex h-12 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-card px-5 text-body font-semibold",
+          "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-card px-5 text-body font-semibold",
+          size === "lg" ? "h-[50px]" : "h-11",
           "transition-[background-color,transform] duration-120 ease-standard motion-reduce:transition-none",
           "enabled:active:scale-[0.98] motion-reduce:enabled:active:scale-100",
           "disabled:cursor-not-allowed disabled:bg-border/30 disabled:text-text-2",

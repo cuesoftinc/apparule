@@ -15,9 +15,9 @@ export const ICON_BUTTON =
 export type VaultDialogSize = "sm" | "md" | "lg";
 
 const WIDTH: Record<VaultDialogSize, string> = {
-  sm: "w-[min(456px,calc(100vw-32px))]",
-  md: "w-[min(532px,calc(100vw-32px))]",
-  lg: "w-[min(608px,calc(100vw-32px))]",
+  sm: "w-[min(480px,calc(100vw-32px))]",
+  md: "w-[min(560px,calc(100vw-32px))]",
+  lg: "w-[min(640px,calc(100vw-32px))]",
 };
 
 export interface VaultDialogProps {
