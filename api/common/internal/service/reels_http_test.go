@@ -145,6 +145,23 @@ func TestReelRules(t *testing.T) {
 			t.Fatalf("%s: %d", name, got.Status)
 		}
 	}
+	// Covers: one image, designers only; an event cover takes staff too.
+	for _, kind := range []string{"event_cover", "live_cover"} {
+		got := e.call(t, ada, "POST", "/api/v1/media/tickets", map[string]any{"kind": kind, "count": 1})
+		if got.Status != 201 {
+			t.Fatalf("%s ticket: %d %s", kind, got.Status, got.Raw)
+		}
+		upload := got.json(t)["upload"].(map[string]any)
+		if claims := claimsOf(t, upload["ticket"].(string)); claims.Target.Kind != kind || claims.MaxFiles != 1 {
+			t.Fatalf("%s ticket claims: %+v", kind, claims)
+		}
+		if got := e.call(t, kiki, "POST", "/api/v1/media/tickets", map[string]any{"kind": kind, "count": 1}); got.Status != 403 {
+			t.Fatalf("%s ticket for a non-designer: %d", kind, got.Status)
+		}
+		if got := e.call(t, ada, "POST", "/api/v1/media/tickets", map[string]any{"kind": kind, "count": 2}); got.Status != 422 {
+			t.Fatalf("two %s items: %d", kind, got.Status)
+		}
+	}
 	if got := e.call(t, kiki, "POST", "/api/v1/media/tickets", map[string]any{"count": 1}); got.Status != 403 {
 		t.Fatalf("a post ticket still needs a designer profile: %d", got.Status)
 	}
