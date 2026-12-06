@@ -1,0 +1,126 @@
+"use client";
+
+// Privacy and Consent (B7, data-model.md §4): the two opt-in switches, the
+// consent history and the capture-data retention note.
+import { useRouter } from "next/navigation";
+import { User } from "lucide-react";
+import type { ConsentRecord } from "@/models";
+import { Switch } from "@/components/ui/Switch";
+import { useToasts } from "../toast-context";
+import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
+import { SectionHead, SettingsRow } from "./SettingsRow";
+import { SETTINGS_HOME } from "./settings-nav";
+import { useSettingsData } from "./settings-context";
+
+const DAY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** Terms and privacy are one line; capture consent is its own. */
+export function historyRows(
+  consent: ConsentRecord[],
+): { title: string; accepted_at: string }[] {
+  const latest = (docs: ConsentRecord["document"][]) =>
+    consent
+      .filter((c) => docs.includes(c.document))
+      .map((c) => c.accepted_at)
+      .sort()
+      .at(-1);
+  const terms = latest(["tos", "privacy"]);
+  const capture = latest(["capture"]);
+  return [
+    ...(terms
+      ? [{ title: "Terms and Privacy Policy", accepted_at: terms }]
+      : []),
+    ...(capture
+      ? [{ title: "Measurement Capture", accepted_at: capture }]
+      : []),
+  ];
+}
+
+export function PrivacyPane() {
+  const { account, consent, loading, error, reload, setPrivacyPref } =
+    useSettingsData();
+  const router = useRouter();
+  const { showToast } = useToasts();
+  const toggle = (key: "model_training" | "share_links", value: boolean) =>
+    setPrivacyPref(key, value).catch(() =>
+      showToast({ kind: "error", message: "Couldn't save the preference" }),
+    );
+  const history = historyRows(consent);
+
+  return (
+    <section
+      aria-label="Privacy and Consent"
+      className="flex min-w-0 flex-1 flex-col"
+      data-testid="privacy-pane"
+    >
+      <PaneHeader
+        title="Privacy and Consent"
+        onBack={() => router.push(SETTINGS_HOME)}
+        hideBackOnWide
+      />
+      {loading ? (
+        <ListSkeleton />
+      ) : error || !account ? (
+        <PaneError
+          title="Couldn't load privacy settings"
+          onRetry={() => void reload()}
+        />
+      ) : (
+        <div className="flex flex-col">
+          <SectionHead>Consent</SectionHead>
+          <SettingsRow
+            icon={User}
+            title="Help Improve Measurements"
+            subtitle="Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time."
+            trailing={
+              <Switch
+                aria-label="Help Improve Measurements"
+                checked={account.privacy_prefs.model_training}
+                onCheckedChange={(v) => toggle("model_training", v)}
+              />
+            }
+          />
+          <SettingsRow
+            icon={User}
+            title="Share Links"
+            subtitle="Let people open looks you share by link"
+            trailing={
+              <Switch
+                aria-label="Share Links"
+                checked={account.privacy_prefs.share_links}
+                onCheckedChange={(v) => toggle("share_links", v)}
+              />
+            }
+          />
+          <SectionHead>Consent History</SectionHead>
+          {history.length === 0 ? (
+            <p className="px-4 py-2 text-body text-text-2">
+              No consent records yet.
+            </p>
+          ) : (
+            <ul data-testid="consent-history">
+              {history.map((row) => (
+                <li key={row.title}>
+                  <SettingsRow
+                    icon={User}
+                    title={row.title}
+                    subtitle={`Accepted ${DAY.format(new Date(row.accepted_at))}`}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="px-4 pt-3 text-caption text-text-2">
+            Capture photos are deleted after processing. Measurements stay in
+            your vault until you delete them.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
