@@ -12,6 +12,7 @@ import 'package:apparule/src/features/feed/presentation/home_feed_list_view_mode
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,32 +26,69 @@ String adaptivePathOf(GoRouter router) {
 
 /// Wraps the router in the adaptive frame: the side rail and the content
 /// column or region for medium and expanded windows, nothing for compact.
-class AdaptiveHost extends ConsumerWidget {
+class AdaptiveHost extends ConsumerStatefulWidget {
   const AdaptiveHost({required this.router, required this.child, super.key});
 
   final GoRouter router;
   final Widget? child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final depth = ref.watch(modalDepthProvider);
-    return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable>[router.routerDelegate, depth]),
-      builder: (context, _) {
-        final size = MediaQuery.sizeOf(context);
-        final spec = adaptiveSpecFor(
-          adaptivePathOf(router),
-          WindowClass.of(size),
-        );
-        return AdaptiveFrame(
-          spec: spec,
-          dim: depth.value > 0,
-          rail: spec.rail
-              ? _RailHost(router: router, spec: spec)
-              : const SizedBox.shrink(),
-          child: child ?? const SizedBox.shrink(),
-        );
-      },
+  ConsumerState<AdaptiveHost> createState() => _AdaptiveHostState();
+}
+
+class _AdaptiveHostState extends ConsumerState<AdaptiveHost> {
+  late ValueNotifier<int> _depth;
+  String _path = '/';
+
+  @override
+  void initState() {
+    super.initState();
+    _depth = ref.read(modalDepthProvider);
+    _path = adaptivePathOf(widget.router);
+    widget.router.routerDelegate.addListener(_onRoute);
+    _depth.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    widget.router.routerDelegate.removeListener(_onRoute);
+    _depth.removeListener(_refresh);
+    super.dispose();
+  }
+
+  /// The delegate notifies while it builds, so the new frame is scheduled
+  /// after it.
+  void _onRoute() {
+    final path = adaptivePathOf(widget.router);
+    if (path == _path) return;
+    _path = path;
+    _refresh();
+  }
+
+  void _refresh() {
+    if (!mounted) return;
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.idle ||
+        phase == SchedulerPhase.postFrameCallbacks) {
+      setState(() {});
+    } else {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final spec = adaptiveSpecFor(_path, WindowClass.of(size));
+    return AdaptiveFrame(
+      spec: spec,
+      dim: _depth.value > 0,
+      rail: spec.rail
+          ? _RailHost(router: widget.router, spec: spec)
+          : const SizedBox.shrink(),
+      child: widget.child ?? const SizedBox.shrink(),
     );
   }
 }
