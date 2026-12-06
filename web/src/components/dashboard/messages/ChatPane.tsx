@@ -10,15 +10,16 @@ import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
-import type { ReportReason } from "@/models";
+import type { ReportSubjectKind } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { useBlockAccount, useReport } from "@/controllers/use-moderation";
 import {
   useConversation,
   type ChatEntry,
   type SendResult,
 } from "@/controllers/use-conversation";
+import { BlockDialog, type BlockTarget } from "../safety/BlockDialog";
+import { ReportDialog } from "../safety/ReportDialog";
 import { useToasts } from "../toast-context";
 import { ChatBubble, DateDivider, TypingBubble } from "./ChatBubble";
 import { ChatHeader } from "./ChatHeader";
@@ -28,7 +29,6 @@ import { GroupInfoPanel } from "./GroupInfoPanel";
 import { MessageActionsDialog } from "./MessageActionsDialog";
 import { PeopleDialog } from "./PeopleDialog";
 import { RoundButton, dayKey, dayLabel } from "./parts";
-import { ReportDialog, type ReportTarget } from "./ReportDialog";
 import { RequestBar } from "./RequestBar";
 
 export function ChatPane({ id }: { id: string }) {
@@ -37,8 +37,6 @@ export function ChatPane({ id }: { id: string }) {
   const { showToast } = useToasts();
   const viewerId = account?.id ?? null;
   const chat = useConversation(id, viewerId);
-  const { submitting, fileReport } = useReport();
-  const blocker = useBlockAccount();
   const [infoOpen, setInfoOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [working, setWorking] = useState(false);
@@ -47,7 +45,12 @@ export function ChatPane({ id }: { id: string }) {
     entry: ChatEntry;
     anchor: DOMRect;
   } | null>(null);
-  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [report, setReport] = useState<{
+    kind: ReportSubjectKind;
+    id: string;
+    blocks?: BlockTarget;
+  } | null>(null);
+  const [blockOpen, setBlockOpen] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   const { conversation, entries } = chat;
@@ -120,26 +123,13 @@ export function ChatPane({ id }: { id: string }) {
     toast("Copied");
   };
 
-  const submitReport = async (target: ReportTarget, reason: ReportReason) => {
-    try {
-      await fileReport(target.kind, target.id, reason);
-      toast("Thanks, we’ll review it");
-    } catch {
-      toast("Couldn’t send the report. Try again.", "error");
-    }
-    setReportTarget(null);
-  };
-
-  const onBlock = async () => {
-    if (!other) return;
-    try {
-      await blocker.block(other.id);
-      toast("Blocked");
-      router.replace("/dashboard/messages");
-    } catch {
-      toast("Couldn’t block. Try again.", "error");
-    }
-  };
+  const blockTarget: BlockTarget | undefined = other
+    ? {
+        username: other.username,
+        name: other.display_name,
+        avatarUrl: other.avatar_url,
+      }
+    : undefined;
 
   const replyOf = (entry: ChatEntry) =>
     entry.message.reply_to_id
@@ -156,13 +146,9 @@ export function ChatPane({ id }: { id: string }) {
       onBack={back}
       onInfo={() => setInfoOpen(true)}
       onReport={() =>
-        setReportTarget({
-          kind: "conversation",
-          id,
-          title: "Report Conversation",
-        })
+        setReport({ kind: "conversation", id, blocks: blockTarget })
       }
-      onBlock={() => void onBlock()}
+      onBlock={() => setBlockOpen(true)}
     />
   );
 
@@ -366,13 +352,7 @@ export function ChatPane({ id }: { id: string }) {
                 () => toast("Removed from the group"),
               )
             }
-            onReport={() =>
-              setReportTarget({
-                kind: "conversation",
-                id,
-                title: "Report Group",
-              })
-            }
+            onReport={() => setReport({ kind: "conversation", id })}
           />
         </aside>
       ) : null}
@@ -393,19 +373,38 @@ export function ChatPane({ id }: { id: string }) {
         }
         onReact={(e, emoji) => chat.react(e.message.id, emoji)}
         onReport={(e) =>
-          setReportTarget({
+          setReport({
             kind: "message",
             id: e.message.id,
-            title: "Report Message",
+            blocks: e.message.sender
+              ? {
+                  username: e.message.sender.username,
+                  name: e.message.sender.display_name,
+                  avatarUrl: e.message.sender.avatar_url,
+                }
+              : undefined,
           })
         }
       />
-      <ReportDialog
-        target={reportTarget}
-        submitting={submitting}
-        onSubmit={(t, r) => void submitReport(t, r)}
-        onClose={() => setReportTarget(null)}
-      />
+      {report ? (
+        <ReportDialog
+          open
+          onOpenChange={(o) => !o && setReport(null)}
+          subject={{ kind: report.kind, id: report.id }}
+          blockTarget={report.blocks}
+        />
+      ) : null}
+      {blockTarget ? (
+        <BlockDialog
+          open={blockOpen}
+          onOpenChange={setBlockOpen}
+          target={blockTarget}
+          onBlocked={() => {
+            toast("Blocked");
+            router.replace("/dashboard/messages");
+          }}
+        />
+      ) : null}
       <PeopleDialog
         open={addOpen}
         onOpenChange={setAddOpen}
