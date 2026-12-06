@@ -351,31 +351,53 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string) (*model.Earning
 		return nil, err
 	}
 	defer rows.Close()
+	type line struct {
+		id, number, state, currency string
+		net, fee                    int64
+		transferRef                 *string
+		paidAt, releasedAt          time.Time
+	}
+	var lines []line
 	for rows.Next() {
-		var id, number, state, currency string
-		var amount, fee int64
-		var transferRef, payoutState *string
-		var paidAt, releasedAt time.Time
-		if err := rows.Scan(&id, &number, &state, &currency, &amount, &fee, &transferRef, &payoutState, &paidAt, &releasedAt); err != nil {
+		var l line
+		var amount int64
+		var payoutState *string
+		if err := rows.Scan(&l.id, &l.number, &l.state, &l.currency, &amount, &l.fee, &l.transferRef, &payoutState, &l.paidAt, &l.releasedAt); err != nil {
 			return nil, err
 		}
-		net := amount - fee
-		ref := "#" + number
-		if state == "held" {
-			e.PendingCents += net
-			e.Transactions = append(e.Transactions, model.EarningsEntry{ID: "txn-held-" + id, Kind: "escrow_held", AmountCents: net,
-				Currency: currency, OrderNumber: ref, CreatedAt: paidAt})
-			continue
-		}
-		e.BalanceCents += net
-		e.Transactions = append(e.Transactions,
-			model.EarningsEntry{ID: "txn-payout-" + id, Kind: "payout", AmountCents: net, Currency: currency, OrderNumber: ref,
-				ProviderRef: transferRef, CreatedAt: releasedAt},
-			model.EarningsEntry{ID: "txn-fee-" + id, Kind: "fee_line", AmountCents: -fee, Currency: currency, OrderNumber: ref,
-				CreatedAt: releasedAt})
+		l.net = amount - l.fee
+		lines = append(lines, l)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	// The headline totals are in the currency of the designer's newest
+	// payment; a ledger row in another currency keeps its own currency and
+	// joins no total.
+	var newest time.Time
+	for _, l := range lines {
+		if l.paidAt.After(newest) {
+			newest, e.Currency = l.paidAt, l.currency
+		}
+	}
+	for _, l := range lines {
+		ref := "#" + l.number
+		if l.state == "held" {
+			if l.currency == e.Currency {
+				e.PendingCents += l.net
+			}
+			e.Transactions = append(e.Transactions, model.EarningsEntry{ID: "txn-held-" + l.id, Kind: "escrow_held", AmountCents: l.net,
+				Currency: l.currency, OrderNumber: ref, CreatedAt: l.paidAt})
+			continue
+		}
+		if l.currency == e.Currency {
+			e.BalanceCents += l.net
+		}
+		e.Transactions = append(e.Transactions,
+			model.EarningsEntry{ID: "txn-payout-" + l.id, Kind: "payout", AmountCents: l.net, Currency: l.currency, OrderNumber: ref,
+				ProviderRef: l.transferRef, CreatedAt: l.releasedAt},
+			model.EarningsEntry{ID: "txn-fee-" + l.id, Kind: "fee_line", AmountCents: -l.fee, Currency: l.currency, OrderNumber: ref,
+				CreatedAt: l.releasedAt})
 	}
 	sortEntries(e.Transactions)
 	return e, nil

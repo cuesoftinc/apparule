@@ -16,6 +16,7 @@ import 'package:apparule/src/core/ui/transaction_row.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/domain/earnings.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
@@ -67,12 +68,15 @@ class EarningsScreen extends ConsumerWidget {
       },
       backLabel: l10n.screenBackLabel,
       headerAction: switch (state) {
-        AsyncData(:final value?) when value.availableCents > 0 => AppIconButton(
-          icon: LucideIcons.ellipsis,
-          plain: true,
-          semanticLabel: l10n.earningsRequestPayoutTitle,
-          onPressed: requestPayout,
-        ),
+        AsyncData(:final value?)
+            when value.availableCents > 0 &&
+                ref.watch(earningsRepositoryProvider).canRequestPayout =>
+          AppIconButton(
+            icon: LucideIcons.ellipsis,
+            plain: true,
+            semanticLabel: l10n.earningsRequestPayoutTitle,
+            onPressed: requestPayout,
+          ),
         _ => null,
       },
       body: switch (state) {

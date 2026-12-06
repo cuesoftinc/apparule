@@ -163,3 +163,39 @@ func TestOrderStripeIsNotConfiguredAnswers503(t *testing.T) {
 		t.Fatalf("pay with no provider: %v", err)
 	}
 }
+
+func TestEarningsTotalsAreInTheNewestPaymentsCurrency(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	designer := e.signIn(t, "uid-earn-designer", "earn-designer@example.com")
+	if _, err := e.s.EnableDesigner(ctx, designer, "Earnings Designer", ""); err != nil {
+		t.Fatal(err)
+	}
+	designer = e.refresh(t, designer)
+	customer := e.signIn(t, "uid-earn-customer", "earn-customer@example.com")
+	ghs := insertPaymentOrder(t, e, customer, designer, "apr_earn_ghs", "released", "delivered")
+	ngn := insertPaymentOrder(t, e, customer, designer, "apr_earn_ngn", "released", "delivered")
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE payment SET currency = 'GHS', amount_cents = 65000, platform_fee_cents = 6500, created_at = now() - interval '2 days' WHERE request_id = $1`, ghs); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE payment SET amount_cents = 4000000, platform_fee_cents = 400000 WHERE request_id = $1`, ngn)
+		return err
+	})
+	earn, err := e.s.Earnings(ctx, designer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if earn.Currency != "NGN" || earn.BalanceCents != 3_600_000 || len(earn.Transactions) != 4 {
+		t.Fatalf("a naira headline holds only naira: %+v", earn)
+	}
+	var other int
+	for _, tx := range earn.Transactions {
+		if tx.Currency == "GHS" {
+			other++
+		}
+	}
+	if other != 2 {
+		t.Fatalf("the cedi rows keep their own currency: %+v", earn.Transactions)
+	}
+}
