@@ -1,0 +1,293 @@
+"use client";
+
+// Media side of the composer (Figma "Media Dropzone", "Media Grid", "Photo",
+// "Add Photos"): the empty drop target, the grid of photos with remove and
+// drag-reorder, the Add Photos tile (it lights while a file is dragged over
+// it) and the count line. Click or Enter opens the file picker; a photo moves
+// with the mouse, or with Alt and the arrow keys.
+import clsx from "clsx";
+import { Upload, X } from "lucide-react";
+import {
+  forwardRef,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { Button } from "@/components/ui/Button";
+import { MAX_PHOTOS, type ComposerPhoto } from "@/controllers/use-composer";
+
+const ACCEPT = "image/jpeg,image/png,image/webp";
+
+function carriesFiles(event: DragEvent): boolean {
+  return [...event.dataTransfer.types].includes("Files");
+}
+
+function Badge() {
+  return (
+    <span
+      aria-hidden
+      className="grid size-12 place-items-center rounded-pill bg-accent-tint text-accent"
+    >
+      <Upload size={24} />
+    </span>
+  );
+}
+
+function DropTarget({
+  className,
+  dragging,
+  onDragging,
+  onFiles,
+  onPick,
+  children,
+  label,
+  testId,
+}: {
+  className: string;
+  dragging: boolean;
+  onDragging: (on: boolean) => void;
+  onFiles: (files: File[]) => void;
+  onPick: () => void;
+  children: ReactNode;
+  label: string;
+  testId: string;
+}) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={label}
+      data-testid={testId}
+      data-state={dragging ? "dragging" : "idle"}
+      onClick={onPick}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onPick();
+        }
+      }}
+      onDragEnter={(event) => {
+        if (carriesFiles(event)) {
+          event.preventDefault();
+          onDragging(true);
+        }
+      }}
+      onDragOver={(event) => {
+        if (carriesFiles(event)) event.preventDefault();
+      }}
+      onDragLeave={() => onDragging(false)}
+      onDrop={(event) => {
+        if (!carriesFiles(event)) return;
+        event.preventDefault();
+        onDragging(false);
+        onFiles([...event.dataTransfer.files]);
+      }}
+      className={clsx(
+        "flex cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-[16px] border-[1.5px] border-dashed px-4 text-center",
+        "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+        dragging
+          ? "border-accent bg-accent-tint"
+          : "border-line-strong bg-bg-elev hover:bg-hover active:bg-pressed",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+export interface ComposerMediaHandle {
+  /** Opens the file picker (Replace Photo). */
+  open: () => void;
+}
+
+export const ComposerMedia = forwardRef<
+  ComposerMediaHandle,
+  {
+    photos: ComposerPhoto[];
+    dropError: string | null;
+    onFiles: (files: File[]) => void;
+    onRemove: (localId: string) => void;
+    onMove: (from: number, to: number) => void;
+    disabled?: boolean;
+  }
+>(function ComposerMedia(
+  { photos, dropError, onFiles, onRemove, onMove, disabled },
+  ref,
+) {
+  const input = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => ({ open: () => input.current?.click() }), []);
+  const [dragging, setDragging] = useState(false);
+  const reorder = useRef<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  const [note, setNote] = useState("");
+  const pick = () => {
+    if (!disabled) input.current?.click();
+  };
+  const full = photos.length >= MAX_PHOTOS;
+
+  return (
+    <div className="flex flex-col gap-2">
+      {photos.length === 0 ? (
+        <>
+          <DropTarget
+            className="aspect-[408/350] w-full max-md:min-h-[240px] max-md:aspect-auto"
+            dragging={dragging}
+            onDragging={setDragging}
+            onFiles={onFiles}
+            onPick={pick}
+            label="Add up to 10 photos"
+            testId="composer-dropzone"
+          >
+            <Badge />
+            <span className="text-body font-semibold text-text">
+              Add Up to 10 Photos
+            </span>
+            <span className="text-micro text-text-2">
+              Drop a photo or choose a file
+            </span>
+            <Button
+              kind="tonal"
+              size="sm"
+              tabIndex={-1}
+              aria-hidden
+              className="pointer-events-none w-[140px]"
+            >
+              Choose File
+            </Button>
+          </DropTarget>
+          <p className="text-micro text-text-2">
+            Drop photos here or choose files
+          </p>
+        </>
+      ) : (
+        <>
+          <ul
+            data-testid="composer-tiles"
+            className="grid grid-cols-[repeat(auto-fill,var(--tile))] gap-2 max-md:[--tile:110px] md:max-[1263px]:[--tile:108px] min-[1264px]:[--tile:134px]"
+          >
+            {photos.map((photo, index) => (
+              <li
+                key={photo.localId}
+                draggable={!disabled}
+                data-testid="composer-tile"
+                data-over={over === index || undefined}
+                onDragStart={(event) => {
+                  reorder.current = index;
+                  event.dataTransfer.effectAllowed = "move";
+                  event.dataTransfer.setData("text/plain", String(index));
+                }}
+                onDragOver={(event) => {
+                  if (reorder.current !== null) {
+                    event.preventDefault();
+                    setOver(index);
+                  }
+                }}
+                onDragLeave={() => setOver(null)}
+                onDrop={(event) => {
+                  if (reorder.current === null) return;
+                  event.preventDefault();
+                  onMove(reorder.current, index);
+                  reorder.current = null;
+                  setOver(null);
+                }}
+                onDragEnd={() => {
+                  reorder.current = null;
+                  setOver(null);
+                }}
+                className={clsx(
+                  "relative aspect-[3/4] overflow-hidden rounded-[16px] bg-raised",
+                  over === index && "ring-2 ring-accent",
+                )}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- local blob URLs */}
+                <img
+                  src={photo.previewUrl}
+                  alt={`Photo ${index + 1} of ${photos.length}`}
+                  draggable={false}
+                  className="size-full cursor-grab object-cover"
+                />
+                <button
+                  type="button"
+                  aria-label={`Photo ${index + 1}: press Alt and an arrow key to move it`}
+                  disabled={disabled}
+                  onKeyDown={(event) => {
+                    if (!event.altKey) return;
+                    const to =
+                      event.key === "ArrowLeft" || event.key === "ArrowUp"
+                        ? index - 1
+                        : event.key === "ArrowRight" ||
+                            event.key === "ArrowDown"
+                          ? index + 1
+                          : null;
+                    if (to === null || to < 0 || to >= photos.length) return;
+                    event.preventDefault();
+                    onMove(index, to);
+                    setNote(`Photo moved to position ${to + 1}`);
+                  }}
+                  className="absolute inset-0 cursor-grab rounded-[16px] outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                />
+                <button
+                  type="button"
+                  aria-label={`Remove photo ${index + 1}`}
+                  disabled={disabled}
+                  onClick={() => onRemove(photo.localId)}
+                  className="absolute right-1 top-1 grid size-11 cursor-pointer place-items-center"
+                >
+                  <span className="grid size-7 place-items-center rounded-pill bg-scrim/70 text-on-media transition-colors duration-120 ease-standard hover:bg-scrim motion-reduce:transition-none">
+                    <X size={16} strokeWidth={2} aria-hidden />
+                  </span>
+                </button>
+              </li>
+            ))}
+            {!full ? (
+              <li className="aspect-[3/4]">
+                <DropTarget
+                  className="size-full"
+                  dragging={dragging}
+                  onDragging={setDragging}
+                  onFiles={onFiles}
+                  onPick={pick}
+                  label="Add photos"
+                  testId="composer-add"
+                >
+                  <Badge />
+                  <span className="text-body font-semibold text-text">
+                    Add Photos
+                  </span>
+                </DropTarget>
+              </li>
+            ) : null}
+          </ul>
+          <p className="text-micro text-text-2">
+            {photos.length} of {MAX_PHOTOS} · drag to reorder, the first photo
+            is the cover
+          </p>
+        </>
+      )}
+      {dropError ? (
+        <p role="alert" className="text-micro text-error">
+          {dropError}
+        </p>
+      ) : null}
+      <p role="status" aria-live="polite" className="sr-only">
+        {note}
+      </p>
+      <input
+        ref={input}
+        type="file"
+        accept={ACCEPT}
+        multiple
+        hidden
+        data-testid="media-input"
+        onChange={(event) => {
+          onFiles([...(event.target.files ?? [])]);
+          event.target.value = "";
+        }}
+      />
+    </div>
+  );
+});

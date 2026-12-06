@@ -1,0 +1,182 @@
+"use client";
+
+// Posting dialog of the story and Reel creators (Figma "Posting", "Posting ·
+// Loading", "Posting · Error", "Posting · No Access"): the picture, the
+// progress row, the note and Done. A refusal is "Not Accepted"; a closed door
+// or a limit is the lock message.
+import { Button } from "@/components/ui/Button";
+import type { PostJob } from "@/controllers/use-posting-job";
+import { CreatorDialog } from "./CreatorDialog";
+import { CreatorState } from "./CreatorState";
+import { NotAcceptedBody, PostingRow } from "./PostingParts";
+
+const SUBJECT = {
+  story: {
+    noun: "story",
+    title: "Your story",
+    media: "photo",
+    gone: "Stories",
+  },
+  reel: { noun: "Reel", title: "Your Reel", media: "video", gone: "Reels" },
+} as const;
+
+export function PostingDialog({
+  job,
+  preview,
+  thumb,
+  mediaKind,
+  onDone,
+  onDismiss,
+  onCancel,
+  onTryAgain,
+  onReview,
+  onReplace,
+  onHome,
+}: {
+  job: PostJob;
+  /** The big picture over the progress row. */
+  preview: string | null;
+  thumb: string | null;
+  mediaKind: "photo" | "video";
+  /** Leave the screen; the post carries on. */
+  onDone: () => void;
+  /** Close a refusal or a failure: back to the form it came from. */
+  onDismiss: () => void;
+  onCancel: () => void;
+  onTryAgain: () => void;
+  onReview: () => void;
+  onReplace: () => void;
+  onHome: () => void;
+}) {
+  const subject = SUBJECT[job.kind];
+  const media =
+    job.kind === "story"
+      ? mediaKind === "video"
+        ? "video"
+        : "photo"
+      : "video";
+
+  if (job.phase === "refused") {
+    return (
+      <CreatorDialog
+        open
+        onOpenChange={(open) => {
+          if (!open) onDismiss();
+        }}
+        title="Not Accepted"
+        testId="posting-dialog"
+      >
+        <NotAcceptedBody
+          thumb={thumb}
+          subject={subject.noun}
+          media={media}
+          message={job.message ?? ""}
+          canAppeal={job.appealToken !== null}
+          review={job.review}
+          replaceLabel={
+            job.kind === "story" ? "Choose Another" : "Choose Another"
+          }
+          onReview={onReview}
+          onReplace={onReplace}
+          onTryAgain={onTryAgain}
+        />
+      </CreatorDialog>
+    );
+  }
+
+  if (job.phase === "gone") {
+    return (
+      <CreatorDialog
+        open
+        onOpenChange={(open) => {
+          if (!open) onDone();
+        }}
+        title="Posting"
+        testId="posting-dialog"
+      >
+        <CreatorState
+          kind="locked"
+          state="posting-gone"
+          title={`${subject.gone} are not available`}
+          body={
+            job.limitHit
+              ? job.kind === "story"
+                ? "You’ve reached today’s limit of 30 stories."
+                : "You’ve reached today’s limit of posts."
+              : "Try again in a moment, or check your account."
+          }
+          actionLabel="Back to Home"
+          onAction={onHome}
+        />
+      </CreatorDialog>
+    );
+  }
+
+  const failed = job.phase === "failed";
+  return (
+    <CreatorDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) (failed ? onDismiss : onDone)();
+      }}
+      title="Posting"
+      testId="posting-dialog"
+      busy={!failed}
+    >
+      <div
+        data-state={failed ? "failed" : job.phase}
+        className="flex flex-col pb-4"
+      >
+        <div className="flex justify-center px-4 pt-4">
+          <span
+            aria-hidden
+            className="h-[146px] w-[116px] overflow-hidden rounded-[4px] bg-raised"
+          >
+            {preview ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a local blob URL
+              <img src={preview} alt="" className="size-full object-cover" />
+            ) : null}
+          </span>
+        </div>
+        <PostingRow
+          thumb={thumb}
+          title={subject.title}
+          phase={
+            job.phase === "failed"
+              ? "failed"
+              : job.phase === "checking"
+                ? "checking"
+                : "uploading"
+          }
+          fraction={job.fraction}
+          error={`Couldn’t process this ${media}`}
+          cancelLabel="Cancel upload"
+          onCancel={onCancel}
+          onTryAgain={onTryAgain}
+        />
+        {failed ? (
+          <p role="alert" className="px-4 text-center text-micro text-error">
+            {job.message && job.message !== ""
+              ? job.message
+              : `Your ${subject.noun} was saved as a draft. Try again when you are back online.`}
+          </p>
+        ) : (
+          <p className="px-4 text-center text-micro text-text-2">
+            You can leave this screen. We will tell you when it is live.
+          </p>
+        )}
+        <div className="px-4 pt-4">
+          {failed ? (
+            <Button className="h-[50px] w-full" onClick={onTryAgain}>
+              Try Again
+            </Button>
+          ) : (
+            <Button kind="tonal" className="h-[50px] w-full" onClick={onDone}>
+              Done
+            </Button>
+          )}
+        </div>
+      </div>
+    </CreatorDialog>
+  );
+}

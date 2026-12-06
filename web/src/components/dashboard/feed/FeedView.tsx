@@ -28,6 +28,7 @@ import { PhoneHomeHeader } from "../PhoneChrome";
 import { useShellChrome } from "../shell-chrome";
 import { FeedSidebar } from "./FeedSidebar";
 import { PostList } from "./PostList";
+import { useCreators } from "@/components/create/CreatorsProvider";
 import { StoryTray } from "./StoryTray";
 import { StoryViewerDialog } from "./StoryViewerDialog";
 import { measurementsShareText } from "../vault/measurements-share";
@@ -59,6 +60,7 @@ export function FeedView() {
   const { account } = useAuth();
   const router = useRouter();
   const chrome = useShellChrome();
+  const creators = useCreators();
   const { showToast } = useToasts();
   const [requestPost, setRequestPost] = useState<Post | null>(null);
   const [optionsPost, setOptionsPost] = useState<Post | null>(null);
@@ -186,7 +188,7 @@ export function FeedView() {
           onOpen={openStory}
           onOpenOwn={(hasStory) => {
             if (hasStory && account) setStoryUser(account.username);
-            else chrome.openCreate();
+            else creators.openStory();
           }}
         />
 

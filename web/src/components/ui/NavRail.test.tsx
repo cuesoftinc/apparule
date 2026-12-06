@@ -123,7 +123,7 @@ describe("NavRail (§8.2b)", () => {
     expect(screen.getByTestId("nav-badge")).toHaveTextContent("3");
   });
 
-  it("an onSelect item renders as a dialog-opening button, not a link (M-11 Create)", async () => {
+  it("an onSelect item renders as a menu-opening button, not a link (Create)", async () => {
     const onSelect = vi.fn();
     renderRail({
       expanded: true,
@@ -132,11 +132,12 @@ describe("NavRail (§8.2b)", () => {
       ),
     });
     const create = screen.getByRole("button", { name: "Create" });
-    expect(create).toHaveAttribute("aria-haspopup", "dialog");
+    expect(create).toHaveAttribute("aria-haspopup", "menu");
     expect(
       screen.queryByRole("link", { name: "Create" }),
     ).not.toBeInTheDocument();
     await userEvent.click(create);
     expect(onSelect).toHaveBeenCalledOnce();
+    expect(onSelect).toHaveBeenCalledWith(create);
   });
 });

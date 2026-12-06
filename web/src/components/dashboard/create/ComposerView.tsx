@@ -1,319 +1,348 @@
 "use client";
 
-// B5 — Post an outfit: dropzone (≤10 images, reorder, alt text) → details
-// (caption · style tags · base price or quote-on-request · turnaround ·
-// fabric notes in caption) → publish → feed. Non-creators see the
-// become-a-designer upsell; pre-KYC creators can post but see the A-2
-// requests gate (flows/designer.md §1). Render-only over useComposer.
-import { useState, type FormEvent } from "react";
-import Link from "next/link";
+// B5 — Post an Outfit (Figma "Post an Outfit", 1440 / 1024 / 390): the media
+// on the left (the dropzone, then the grid), the details on the right (caption,
+// style tags, base price or quote on request, turnaround, fabric notes, alt
+// text), Save Draft and Publish. Publish opens the Publishing dialog; a
+// refusal of the upload gate opens Not Accepted; a failure shows a banner and
+// keeps the form. Non-designers see the Become a Designer upsell. Render-only
+// over useComposer.
+import clsx from "clsx";
+import { useRef } from "react";
+import { CircleAlert, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
-import { POST_CURRENCY, useComposer } from "@/controllers/use-composer";
-import { inputToMinor, minorToInput } from "@/lib/format";
+import { AppBar } from "@/components/ui/AppBar";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
-import { Chip } from "@/components/ui/Chip";
-import { FormRow } from "@/components/ui/FormRow";
-import { Input } from "@/components/ui/Input";
-import { MediaDropzone, MediaUploadTile } from "@/components/ui/MediaDropzone";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Switch } from "@/components/ui/Switch";
+import {
+  ComposerMedia,
+  type ComposerMediaHandle,
+} from "@/components/create/ComposerMedia";
+import { CreatorDialog } from "@/components/create/CreatorDialog";
+import { CreatorState } from "@/components/create/CreatorState";
+import { Hanger } from "@/components/create/icons";
+import { LineArea, LineInput } from "@/components/create/fields";
+import { NotAcceptedBody, PostingRow } from "@/components/create/PostingParts";
+import {
+  CAPTION_MAX,
+  FABRIC_MAX,
+  POST_CURRENCY,
+  STYLE_TAGS,
+  useComposer,
+} from "@/controllers/use-composer";
+import { currencySymbol } from "@/lib/format";
 import { useToasts } from "../toast-context";
 
-export function ComposerView() {
-  const { account } = useAuth();
-  const router = useRouter();
-  const composer = useComposer();
-  const { showToast } = useToasts();
-  const [tagDraft, setTagDraft] = useState("");
+function PageHeader() {
+  return (
+    <header className="hidden flex-col gap-1.5 py-2 md:flex">
+      <h1 className="font-display text-title-lg font-bold text-text">
+        Post an Outfit
+      </h1>
+      <p className="text-body text-text-2">
+        Up to 10 photos, JPEG, PNG or WebP under 10 MB each. Videos are posted
+        as Reels.
+      </p>
+    </header>
+  );
+}
 
-  // Creator-profile upsell for non-designers (pages.md B5).
-  if (account && !account.designer.enabled) {
+function PhoneHeader() {
+  const router = useRouter();
+  return (
+    <AppBar
+      kind="sub"
+      title="Post an Outfit"
+      onBack={() => router.back()}
+      className="h-11! md:hidden"
+    />
+  );
+}
+
+export function ComposerView() {
+  const { account, status } = useAuth();
+  const router = useRouter();
+  const { showToast } = useToasts();
+  const composer = useComposer({
+    username: account?.username ?? "",
+    designerName: account?.display_name ?? "designer",
+    onPublished: () =>
+      showToast({ kind: "success", message: "Outfit published" }),
+  });
+  const { details, update } = composer;
+  const media = useRef<ComposerMediaHandle>(null);
+
+  if (status === "loading" || !account) {
     return (
-      <div className="mx-auto flex max-w-xl flex-col gap-4 px-4 py-16 text-center">
-        <h1 className="text-title-lg font-bold text-text">
-          Post outfits, get commissioned, get paid
-        </h1>
-        <p className="text-body text-text-2">
-          Turn your work into a storefront: publish looks, receive requests with
-          exact measurements attached, and get paid through escrow.
-        </p>
-        <div>
-          <Link
-            href="/dashboard/designer/onboarding"
-            data-testid="become-designer"
-            className="inline-flex h-11 items-center justify-center rounded-card bg-accent-gradient px-6 text-body font-semibold text-on-accent"
-          >
-            Become a designer
-          </Link>
+      <div className="mx-auto w-full max-w-[760px] px-4 py-6 min-[1264px]:max-w-[935px]">
+        <PhoneHeader />
+        <div
+          aria-busy="true"
+          data-testid="composer-loading"
+          className="flex flex-col gap-4 pt-2"
+        >
+          <Skeleton kind="line" className="h-8! w-56! rounded-card!" />
+          <Skeleton kind="line" className="h-[300px]! rounded-[16px]!" />
         </div>
       </div>
     );
   }
 
-  const kycPending =
-    account?.designer.enabled && !account.designer.kyc_complete;
+  // Creator-profile upsell for non-designers (pages.md B5).
+  if (!account.designer.enabled) {
+    return (
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-4 pb-6 md:pt-6 min-[1264px]:max-w-[935px] min-[1264px]:px-0 md:max-[1263px]:px-6">
+        <PhoneHeader />
+        <PageHeader />
+        <CreatorState
+          kind="locked"
+          icon={Hanger}
+          state="designer-upsell"
+          title="Become a designer"
+          body="Post outfits, take requests made to measure and get paid in Apparule."
+          actionLabel="Become a Designer"
+          actionHref="/dashboard/designer/onboarding"
+          actionTestId="become-designer"
+          className="py-[100px]"
+        />
+      </div>
+    );
+  }
 
-  const addTag = (e: FormEvent) => {
-    e.preventDefault();
-    const tag = tagDraft.trim().toLowerCase().replace(/^#/, "");
-    if (tag && !composer.details.styleTags.includes(tag)) {
-      composer.setDetails({
-        ...composer.details,
-        styleTags: [...composer.details.styleTags, tag],
-      });
-    }
-    setTagDraft("");
-  };
-
-  const publish = async () => {
-    const post = await composer.publish(account?.display_name ?? "designer");
-    if (post) {
-      showToast({ kind: "success", message: "Outfit published" });
-    }
-  };
+  const kycPending = !account.designer.kyc_complete;
+  const first = composer.photos[0];
+  const uploading = composer.phase === "uploading";
+  const refused = composer.refused;
+  const count = composer.photos.length;
 
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-6">
-      <header>
-        <h1 className="text-title-lg font-bold text-text">Post an outfit</h1>
-      </header>
+    <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 min-[1264px]:max-w-[935px] max-md:gap-0">
+      <PhoneHeader />
+      <div className="flex flex-col gap-4 px-4 pb-6 md:pt-6 md:max-[1263px]:px-6 min-[1264px]:px-0">
+        <PageHeader />
 
-      {kycPending ? (
-        <Banner
-          tone="warn"
-          actionLabel="Finish verification"
-          onAction={() => router.push("/dashboard/designer/onboarding")}
+        {kycPending ? (
+          <Banner
+            tone="warn"
+            actionLabel="Finish verification"
+            onAction={() => router.push("/dashboard/designer/onboarding")}
+          >
+            You can publish now, but posts won&apos;t accept requests until your
+            payout account is verified.
+          </Banner>
+        ) : null}
+
+        {composer.phase === "failed" && composer.failure ? (
+          <div
+            role="alert"
+            data-testid="composer-error"
+            className="-mt-4 flex h-[72px] items-center gap-3 border-b border-border"
+          >
+            <CircleAlert
+              size={22}
+              className="shrink-0 text-error"
+              aria-hidden
+            />
+            <p className="text-body font-semibold text-text">
+              {composer.failure}
+            </p>
+          </div>
+        ) : null}
+
+        <form
+          className="grid gap-8 min-[900px]:grid-cols-[340px_minmax(0,1fr)] min-[1264px]:grid-cols-[420px_minmax(0,1fr)]"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void composer.publish();
+          }}
         >
-          You can publish now, but posts won&apos;t accept requests until your
-          payout account is verified.
-        </Banner>
-      ) : null}
+          <ComposerMedia
+            ref={media}
+            photos={composer.photos}
+            dropError={composer.dropError}
+            onFiles={composer.addFiles}
+            onRemove={composer.removePhoto}
+            onMove={composer.movePhoto}
+            disabled={uploading}
+          />
 
-      {composer.publishError ? (
-        <Banner tone="error">{composer.publishError}</Banner>
-      ) : null}
+          <div className="flex min-w-0 flex-col gap-3">
+            <LineArea
+              label="Caption"
+              value={details.caption}
+              maxLength={CAPTION_MAX}
+              onChange={(event) => update({ caption: event.target.value })}
+              helper={
+                details.caption === ""
+                  ? "Tell customers about the outfit."
+                  : undefined
+              }
+              aria-required
+            />
 
-      <section
-        aria-labelledby="composer-media-h"
-        className="flex flex-col gap-3"
+            <h2 className="flex h-12 items-center px-4 text-body font-semibold text-text">
+              Style Tags
+            </h2>
+            <ul className="flex flex-wrap gap-2" aria-label="Style tags">
+              {STYLE_TAGS.map((tag) => {
+                const selected = details.styleTags.includes(tag);
+                return (
+                  <li key={tag} className="flex h-11 items-center">
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => composer.toggleTag(tag)}
+                      className={clsx(
+                        "inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-pill border px-3 text-micro font-semibold",
+                        "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                        selected
+                          ? "border-transparent bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed"
+                          : "border-border bg-bg text-text hover:bg-hover active:bg-pressed",
+                      )}
+                    >
+                      {tag}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <LineInput
+              label="Base Price"
+              prefix={currencySymbol(POST_CURRENCY)}
+              inputMode="decimal"
+              placeholder="0"
+              value={details.quote ? "" : details.price}
+              disabled={details.quote}
+              onChange={(event) => update({ price: event.target.value })}
+              helper="Customers see this as the starting price."
+            />
+
+            <div className="flex h-14 items-center gap-3.5 rounded-[4px] px-4">
+              <User size={24} className="shrink-0 text-text" aria-hidden />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span id="quote-title" className="text-body text-text">
+                  Quote on Request
+                </span>
+                <span className="text-micro text-text-2">
+                  Hide the price and quote each request
+                </span>
+              </div>
+              <Switch
+                aria-label="Quote on Request"
+                checked={details.quote}
+                onCheckedChange={(quote) => update({ quote })}
+                className="cursor-pointer"
+              />
+            </div>
+
+            <LineInput
+              label="Turnaround"
+              suffix="days"
+              inputMode="numeric"
+              value={details.turnaround}
+              onChange={(event) =>
+                update({ turnaround: event.target.value.replace(/\D/g, "") })
+              }
+              maxLength={3}
+            />
+            <LineInput
+              label="Fabric Notes"
+              value={details.fabricNotes}
+              maxLength={FABRIC_MAX}
+              onChange={(event) => update({ fabricNotes: event.target.value })}
+            />
+            <LineInput
+              label="Alt Text"
+              value={details.altText}
+              onChange={(event) => update({ altText: event.target.value })}
+              helper="Describes the photos for people using screen readers."
+            />
+
+            <div className="flex gap-3 pb-6 pt-1">
+              <Button
+                kind="tonal"
+                size="sm"
+                className="h-11 flex-1"
+                onClick={() => {
+                  if (composer.saveDraft()) {
+                    showToast({ kind: "success", message: "Draft saved" });
+                  } else {
+                    showToast({
+                      kind: "error",
+                      message: "Couldn’t save the draft",
+                    });
+                  }
+                }}
+              >
+                Save Draft
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-11 flex-1"
+                disabled={!composer.canPublish || uploading}
+                data-testid="composer-publish"
+              >
+                Publish
+              </Button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <CreatorDialog
+        open={uploading}
+        onOpenChange={(open) => {
+          if (!open) composer.cancelPublish();
+        }}
+        title="Publishing"
+        width="sm"
+        testId="publish-dialog"
+        busy
       >
-        <h2
-          id="composer-media-h"
-          className="text-body font-semibold text-text-2"
-        >
-          Photos ({composer.media.length}/10)
-        </h2>
-        {composer.media.length < 10 ? (
-          <MediaDropzone
-            onFiles={(files) => composer.addFiles(files)}
-            state={composer.dropError ? "error" : "empty"}
-            errorMessage={composer.dropError ?? undefined}
+        <PostingRow
+          thumb={first?.previewUrl ?? null}
+          title={`Uploading ${count} ${count === 1 ? "photo" : "photos"}`}
+          phase="uploading"
+          fraction={composer.fraction}
+          cancelLabel="Cancel upload"
+          onCancel={composer.cancelPublish}
+          onTryAgain={() => void composer.publish()}
+        />
+      </CreatorDialog>
+
+      <CreatorDialog
+        open={composer.phase === "refused" && refused !== null}
+        onOpenChange={(open) => {
+          if (!open) composer.closeRefusal();
+        }}
+        title="Not Accepted"
+        width="sm"
+        testId="not-accepted-dialog"
+      >
+        {refused?.refusal ? (
+          <NotAcceptedBody
+            thumb={refused.previewUrl}
+            subject="post"
+            media="photo"
+            message={refused.refusal.message}
+            canAppeal={refused.refusal.appealToken !== null}
+            review={refused.refusal.review}
+            replaceLabel="Replace Photo"
+            onReview={() => void composer.askForReview(refused.localId)}
+            onReplace={() => {
+              composer.removePhoto(refused.localId);
+              composer.closeRefusal();
+              media.current?.open();
+            }}
+            onTryAgain={() => void composer.publish()}
           />
         ) : null}
-        {composer.media.length > 0 ? (
-          <ul className="flex flex-wrap gap-2" data-testid="composer-tiles">
-            {composer.media.map((item, index) => (
-              <li key={item.localId} className="flex w-40 flex-col gap-1">
-                <div className="relative">
-                  <MediaUploadTile
-                    src={item.previewUrl}
-                    altText={item.altText || undefined}
-                    onRemove={() => composer.removeItem(item.localId)}
-                    className="w-40"
-                  />
-                  {item.url === null && item.error === null ? (
-                    <span className="absolute inset-x-0 bottom-0 bg-black/50 py-0.5 text-center text-micro text-white">
-                      Uploading…
-                    </span>
-                  ) : null}
-                  {item.error ? (
-                    <span
-                      role="alert"
-                      className="absolute inset-x-0 bottom-0 bg-error py-0.5 text-center text-micro text-on-accent"
-                    >
-                      {item.error}
-                    </span>
-                  ) : null}
-                </div>
-                {item.refusal ? (
-                  <div
-                    className="flex flex-col items-start gap-1"
-                    data-testid="composer-refusal"
-                  >
-                    <p role="alert" className="text-micro text-error">
-                      {item.refusal.message}
-                    </p>
-                    {item.refusal.appealToken &&
-                    item.refusal.review !== "sent" ? (
-                      <Button
-                        kind="quiet"
-                        size="sm"
-                        loading={item.refusal.review === "asking"}
-                        onClick={() => composer.askForReview(item.localId)}
-                      >
-                        Ask for Review
-                      </Button>
-                    ) : null}
-                    {item.refusal.review === "sent" ? (
-                      <p className="text-micro text-text-2">
-                        Sent for review. Remove this photo to carry on.
-                      </p>
-                    ) : null}
-                    {item.refusal.review === "failed" ? (
-                      <p role="alert" className="text-micro text-error">
-                        Couldn&apos;t send it. Try again.
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
-                <div className="flex items-center justify-between">
-                  <Button
-                    kind="quiet"
-                    size="sm"
-                    aria-label={`Move image ${index + 1} earlier`}
-                    disabled={index === 0}
-                    onClick={() => composer.moveItem(item.localId, -1)}
-                  >
-                    ←
-                  </Button>
-                  <span className="text-micro text-text-2">{index + 1}</span>
-                  <Button
-                    kind="quiet"
-                    size="sm"
-                    aria-label={`Move image ${index + 1} later`}
-                    disabled={index === composer.media.length - 1}
-                    onClick={() => composer.moveItem(item.localId, 1)}
-                  >
-                    →
-                  </Button>
-                </div>
-                <label className="sr-only" htmlFor={`alt-${item.localId}`}>
-                  Alt text for image {index + 1}
-                </label>
-                <Input
-                  id={`alt-${item.localId}`}
-                  placeholder="Describe this image"
-                  value={item.altText}
-                  onChange={(e) =>
-                    composer.setAltText(item.localId, e.target.value)
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          /* B5 frame (180:827): the media area carries no EmptyState — the
-             explore-context EmptyState rendered a search icon + "Clear
-             search" CTA on the create screen (wrong-context bug, audit §3). */
-          <p className="text-caption text-text-2">
-            Add up to 10 photos — JPEG, PNG, or WebP, 10 MB max.
-          </p>
-        )}
-      </section>
-
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void publish();
-        }}
-      >
-        <FormRow label="Caption" required>
-          <Input
-            kind="textarea"
-            aria-label="Caption"
-            placeholder="Tell customers about the piece — fabric, fit, occasion…"
-            maxLength={500}
-            value={composer.details.caption}
-            onChange={(e) =>
-              composer.setDetails({
-                ...composer.details,
-                caption: e.target.value,
-              })
-            }
-          />
-        </FormRow>
-
-        <FormRow label="Style tags" helper="Press Enter to add">
-          <div className="flex flex-col gap-2">
-            <Input
-              aria-label="Add a style tag"
-              placeholder="ankara, agbada, wedding…"
-              value={tagDraft}
-              onChange={(e) => setTagDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") addTag(e);
-              }}
-            />
-            {composer.details.styleTags.length > 0 ? (
-              <ul className="flex flex-wrap gap-2">
-                {composer.details.styleTags.map((tag) => (
-                  <li key={tag}>
-                    <Chip
-                      kind="removable"
-                      label={tag}
-                      onRemove={() =>
-                        composer.setDetails({
-                          ...composer.details,
-                          styleTags: composer.details.styleTags.filter(
-                            (t) => t !== tag,
-                          ),
-                        })
-                      }
-                    />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        </FormRow>
-
-        <FormRow label="Base price" helper="Leave empty for “quote on request”">
-          <Input
-            kind="currency"
-            currency={POST_CURRENCY}
-            aria-label="Base price"
-            placeholder="45,000"
-            value={minorToInput(composer.details.basePriceCents, POST_CURRENCY)}
-            onChange={(e) =>
-              composer.setDetails({
-                ...composer.details,
-                basePriceCents: inputToMinor(e.target.value, POST_CURRENCY),
-              })
-            }
-          />
-        </FormRow>
-
-        <FormRow label="Turnaround (days)" required>
-          <Input
-            kind="numeric"
-            aria-label="Turnaround days"
-            value={String(composer.details.turnaroundDays)}
-            onChange={(e) => {
-              const parsed = Number(e.target.value);
-              composer.setDetails({
-                ...composer.details,
-                turnaroundDays:
-                  Number.isFinite(parsed) && parsed > 0
-                    ? Math.floor(parsed)
-                    : composer.details.turnaroundDays,
-              });
-            }}
-          />
-        </FormRow>
-
-        <footer className="flex justify-end">
-          <Button
-            kind="gradient-primary"
-            type="submit"
-            disabled={!composer.canPublish}
-            loading={composer.publishing}
-            data-testid="composer-publish"
-          >
-            {composer.uploading ? "Uploading…" : "Publish"}
-          </Button>
-        </footer>
-      </form>
+      </CreatorDialog>
     </div>
   );
 }
