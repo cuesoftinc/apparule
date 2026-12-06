@@ -10,15 +10,12 @@
 // axe aria-hidden-focus — keyboard focus landed inside invisible mock UI).
 // `fluid` previews
 // downscale further to their container below the natural clip width
-// (375-wide adaptation — Figma is a fixed 1440 canvas).
+// (375-wide adaptation — Figma is a fixed 1440 canvas), in CSS alone: the
+// height follows the clip's aspect ratio and the scale follows the container
+// width (a container query unit), so the first paint is the final layout and
+// nothing below a preview moves when scripts arrive.
 import clsx from "clsx";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 export interface MiniScreenProps {
   /** Natural design size the children are composed at. */
@@ -44,31 +41,17 @@ export function MiniScreen({
   className,
   children,
 }: MiniScreenProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [factor, setFactor] = useState(1);
   const clipW = clipWidth ?? Math.round(width * scale);
   const clipH = clipHeight ?? Math.round(height * scale);
 
-  useEffect(() => {
-    if (!fluid) return;
-    const node = ref.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width ?? clipW;
-      setFactor(Math.min(1, w / clipW));
-    });
-    // Observe the parent so our own fixed height never feeds back.
-    observer.observe(node.parentElement ?? node);
-    return () => observer.disconnect();
-  }, [fluid, clipW]);
-
   const outer: CSSProperties = fluid
-    ? { width: "100%", maxWidth: clipW, height: clipH * factor }
+    ? { width: "100%", aspectRatio: `${clipW} / ${clipH}` }
     : { width: clipW, height: clipH };
+  // tan(atan2(a, b)) is the unitless ratio a / b of two lengths.
+  const factor = `min(1, tan(atan2(100cqw, ${clipW}px)))`;
 
-  return (
+  const screen = (
     <div
-      ref={ref}
       aria-hidden
       inert
       data-testid="mini-screen"
@@ -82,12 +65,23 @@ export function MiniScreen({
         style={{
           width,
           height,
-          transform: `scale(${scale * factor})`,
+          transform: fluid
+            ? `scale(calc(${scale} * ${factor}))`
+            : `scale(${scale})`,
           transformOrigin: "top left",
         }}
       >
         {children}
       </div>
+    </div>
+  );
+  if (!fluid) return screen;
+  return (
+    <div
+      data-testid="mini-screen-frame"
+      style={{ width: "100%", maxWidth: clipW, containerType: "inline-size" }}
+    >
+      {screen}
     </div>
   );
 }
