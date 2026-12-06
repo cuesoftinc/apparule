@@ -20,10 +20,10 @@ nothing without an upload ticket from `api/common`:
    copies wait in `review/` for staff) or `refused_unsafe`, and nothing reaches
    `tmp/`. If the gate is slow or away the answer is `503`: it never fails open.
    Every decision is published as `apparule.moderation.decided`.
-   Video is not accepted here yet (`415`: no video upload path or storage
-   exists), and nothing in the gateway calls `src/video/normalise-video.ts` or
-   its sandbox: both are built and tested ahead of the route, and are not live.
-   When a route lands, a clip goes through `normalise-video.ts`
+   A story, Reel or ad creative ticket also takes one video (MP4, MOV or WebM,
+   at most 20 s, a story 15 s): it is stored in `tmp/` with its poster and handed
+   to `api/media` through common for the HLS ladder.
+   A clip goes through `normalise-video.ts`
    first and only its output may be sent to the gate: re-encoded by ffmpeg to
    one video stream at 30 fps and at most 1280 px, with audio, subtitles,
    chapters and metadata dropped, its length counted by decoding the output
@@ -43,9 +43,8 @@ nothing without an upload ticket from `api/common`:
    `ffmpeg` and `bubblewrap` (user namespaces); where the sandbox cannot start
    the answer is `503`, never a bare ffmpeg. bubblewrap needs user namespaces and
    five calls Docker's default seccomp profile blocks (`clone`, `unshare`,
-   `mount`, `pivot_root`, `umount2`). Because no route uses it, the service
-   runs without them: `deploy/helm/values-video-sandbox.yaml` and
-   `docker-compose.video-sandbox.yml` add them when a route is added, as a
+   `mount`, `pivot_root`, `umount2`). The compose service and
+   `deploy/helm/values-video-sandbox.yaml` add them, as a
    Localhost seccomp profile that is Docker's default plus those five calls
    (`make seccomp-profile`), `hostUsers: false` (Kubernetes 1.30 or later), every
    capability dropped, no privilege gain and `/proc` still masked; the chart

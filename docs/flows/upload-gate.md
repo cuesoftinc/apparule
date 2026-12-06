@@ -12,10 +12,10 @@
 | Upload | Gate kind | Checks |
 | --- | --- | --- |
 | Post photos (`POST /media/tickets`) | `post` | fashion and safety |
-| Post videos (not live: the gateway has no video route yet and answers `415`) | `video` | fashion and safety, on frames sampled by time and at every cut |
+| Story, Reel and ad-creative videos | `video` | fashion and safety, on frames sampled by time and at every cut |
 | Show or product media | `show`, `product` | fashion and safety |
 | Story photo or video (`kind: story`, **[Specified 2026-12-04]**) | `story` | fashion and safety (video on sampled frames), a video of at most 15 s |
-| Reel (`kind: reel`, **[Specified]**) | `video` | fashion and safety, 3 to 90 s |
+| Reel (`kind: reel`, **[Specified]**) | `video` | fashion and safety, 3 to 20 s |
 | Ad creative (`kind: ad_creative`, **[Specified]**) | `ad` | fashion and safety, then the text policy of [ads.md](ads.md) §4 |
 | A live frame (sampled every 10 s by `api/media`, not an upload, **[Specified]**) | `live_frame` | safety only; an unsafe frame cuts the stream (the gate unreachable for 60 s cuts it too) |
 | Avatar | `avatar` | safety only |
@@ -142,12 +142,12 @@ says is believed:
 | A body over `MAX_REQUEST_BYTES` (refused before it is read), or the videos of one request decoding past `REQUEST_DEADLINE_SECONDS` together | `413 file_too_large`; `422 video_too_large` (`details.reason` `deadline`) |
 
 Per-kind length limits are checked at the gateway before the gate (**[Specified 2026-12-04]**, D67, D68): a story video over 15 seconds is
-`422 video_too_long`, a Reel over 90 seconds is `422 video_too_long`, a Reel under 3 seconds is `422 video_too_short` (all with
+`422 video_too_long`, a Reel over 20 seconds is `422 video_too_long`, a Reel under 3 seconds is `422 video_too_short` (all with
 `details.max_seconds` or `min_seconds`); the gate's own `VIDEO_MAX_SECONDS` (120) stays the outer limit for every other video.
 
-Not live yet: the gateway has no video route and answers `415`, and nothing in it calls
-the re-encoder below. The gate's video side is built and tested ahead of that route.
-When it lands, `api/uploads` re-encodes every clip (MP4, MOV, Matroska or WebM) to
+A story, Reel or ad-creative ticket takes one clip. `api/uploads` re-encodes it (H.264, 20 s at most, a story 15 s), takes a
+poster from the output, judges the clip as `video`, stores both in `tmp/` and publishes `media.uploaded`
+with `video`; `api/media` then makes the HLS ladder. It re-encodes every clip (MP4, MOV, Matroska or WebM) to
 MP4 with ffmpeg run confined, its output capped at the gate's byte limit
 (`MAX_VIDEO_BYTES`; a clip that cannot be re-encoded under it is
 `413 file_too_large`): the container is chosen from the magic bytes (MP4/MOV, Matroska/WebM
@@ -259,7 +259,7 @@ a decoder exploit cannot make a namespace or mount a filesystem. The filter
 exists for x86-64 and arm64; any other architecture answers `503`.
 `--disable-userns` is not used because the container keeps
 `/proc/sys/user/max_user_namespaces` read-only. Compose is for
-development: `docker-compose.video-sandbox.yml` adds the profile with `-f`. On
+development: the compose `uploads` service carries the profile. On
 a Linux host with AppArmor, Docker's default AppArmor profile denies `mount`
 inside a user namespace: start it with `UPLOADS_APPARMOR=unconfined`. The Helm
 chart takes `values-video-sandbox.yaml` (`seccompProfile: Localhost` with that

@@ -18,7 +18,7 @@ SEED_REELS_DIR    ?= $(CURDIR)/dev/seed/reels
 SEED_REELS_SRC    ?= $(HOME)/work/apparule-seed-intl/reels
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         test-ads-redis seed-images seed-reels seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model up-measure run-segmentation run-commerce run-web run-mobile \
-        test-common-short verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-web \
+        test-common-short verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
 
@@ -127,7 +127,7 @@ run-web: ## Run the web app natively on :3000
 run-mobile: ## Run the Flutter app
 	cd mobile/flutter && flutter pub get && flutter run
 
-verify: verify-common verify-uploads verify-moderation verify-segmentation verify-commerce verify-web ## Run every service's tests and checks
+verify: verify-common verify-uploads verify-moderation verify-segmentation verify-commerce verify-media verify-web ## Run every service's tests and checks
 
 verify-common: ## Test api/common (includes the RLS suite on an embedded Postgres)
 	cd api/common && go test ./...
@@ -229,6 +229,9 @@ verify-body3d: ## Test the 3D body exporter against real Anny (needs requirement
 
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .
+
+verify-media: ## Test and lint api/media (needs ffmpeg)
+	cd api/media && pytest && ruff check .
 
 verify-web: ## Test the web app
 	cd web && npm test

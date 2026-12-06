@@ -169,20 +169,20 @@ func TestReelRules(t *testing.T) {
 		t.Fatalf("a post ticket: %d", got.Status)
 	}
 
-	// Length: 3 to 90 seconds.
+	// Length: 3 to 20 seconds (ruling C64).
 	short := e.postReel(t, ada, e.upload(t, ada, "reel", 2_999), "short")
 	if short.Status != 422 || short.errCode(t) != "video_too_short" {
 		t.Fatalf("2.999 s: %d %s", short.Status, short.Raw)
 	}
-	long := e.postReel(t, ada, e.upload(t, ada, "reel", 90_001), "long")
+	long := e.postReel(t, ada, e.upload(t, ada, "reel", 20_001), "long")
 	if long.Status != 422 || long.errCode(t) != "video_too_long" {
-		t.Fatalf("90.001 s: %d %s", long.Status, long.Raw)
+		t.Fatalf("20.001 s: %d %s", long.Status, long.Raw)
 	}
 	if got := e.postReel(t, ada, e.upload(t, ada, "reel", 3_000), "edge"); got.Status != 202 {
 		t.Fatalf("3 s: %d %s", got.Status, got.Raw)
 	}
-	if got := e.postReel(t, ada, e.upload(t, ada, "reel", 90_000), "edge"); got.Status != 202 {
-		t.Fatalf("90 s: %d %s", got.Status, got.Raw)
+	if got := e.postReel(t, ada, e.upload(t, ada, "reel", 20_000), "edge"); got.Status != 202 {
+		t.Fatalf("20 s: %d %s", got.Status, got.Raw)
 	}
 	// Media: a Reel's own, unused, one video, a caption, a known currency.
 	m := e.upload(t, ada, "reel", 10_000)
