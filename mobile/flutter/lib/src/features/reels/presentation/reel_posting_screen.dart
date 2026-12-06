@@ -41,15 +41,17 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
   @override
   void initState() {
     super.initState();
-    final draft = ref.read(reelDraftProvider);
-    if (draft.poster == null) {
-      ref.read(reelDraftProvider.notifier).draft = ReelDraft.sample();
-    }
-    if (ref.read(reelPostProvider).phase == ReelPostPhase.idle) {
-      unawaited(
-        Future<void>.microtask(ref.read(reelPostProvider.notifier).start),
-      );
-    }
+    final draft = ref.read(reelDraftProvider.notifier);
+    final post = ref.read(reelPostProvider.notifier);
+    unawaited(
+      Future<void>.microtask(() async {
+        if (!mounted) return;
+        if (draft.draft.poster == null) draft.draft = ReelDraft.sample();
+        if (ref.read(reelPostProvider).phase == ReelPostPhase.idle) {
+          await post.start();
+        }
+      }),
+    );
   }
 
   void _back() {

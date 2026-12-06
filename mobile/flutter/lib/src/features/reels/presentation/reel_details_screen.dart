@@ -59,9 +59,16 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
   void initState() {
     super.initState();
     final notifier = ref.read(reelDraftProvider.notifier);
-    if (notifier.draft.poster == null) notifier.draft = ReelDraft.sample();
     _caption.text = notifier.draft.caption;
     _syncPrice(notifier.draft.look);
+    // A screen opened without a recording works on the sample Reel.
+    unawaited(
+      Future<void>.microtask(() {
+        if (mounted && notifier.draft.poster == null) {
+          notifier.draft = ReelDraft.sample();
+        }
+      }),
+    );
   }
 
   @override
