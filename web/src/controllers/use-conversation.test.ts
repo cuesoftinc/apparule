@@ -5,7 +5,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { ApiError } from "@/lib/api";
 import type { ChatMessage, Conversation } from "@/models";
 
-const repo = {
+const repo = vi.hoisted(() => ({
   get: vi.fn(),
   messages: vi.fn(),
   send: vi.fn(),
@@ -16,7 +16,7 @@ const repo = {
   patch: vi.fn(),
   addMembers: vi.fn(),
   removeMember: vi.fn(),
-};
+}));
 vi.mock("@/models/repositories/messages-repo", () => ({ messagesRepo: repo }));
 
 import { useConversation } from "./use-conversation";
