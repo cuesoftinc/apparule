@@ -115,10 +115,19 @@ void main() {
           expect(first.top, lessThan(size.height / 2));
           expect(find.text('Post'), findsOneWidget);
           expect(find.bySemanticsLabel('Back').evaluate().length, 1);
-          final other = find.ancestor(
-            of: find.textContaining('liked your comment on Night set'),
-            matching: find.byType(NotificationRow),
-          );
+          final posts = <Finder>[
+            for (final text in <String>[
+              'replied to your comment on Ankara bomber',
+              'liked your comment on Night set',
+            ])
+              find.ancestor(
+                of: find.textContaining(text),
+                matching: find.byType(NotificationRow),
+              ),
+          ];
+          final other = tester.widget<NotificationRow>(posts[0]).selected
+              ? posts[1]
+              : posts[0];
           await tester.ensureVisible(other);
           await tester.pumpAndSettle();
           expect(tester.widget<NotificationRow>(other).selected, isFalse);
