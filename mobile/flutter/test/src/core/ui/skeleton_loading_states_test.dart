@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/body_viewer.dart';
-import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart' show AppBone;
 import 'package:apparule/src/core/ui/app_select.dart';
+import 'package:apparule/src/core/ui/body_viewer.dart';
+import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/photo_slot.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
@@ -15,7 +15,6 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
-import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_screen.dart';
@@ -143,7 +142,6 @@ final Map<String, _Pump> _screens = <String, _Pump>{
       onBack: () {},
       onRetake: () {},
       onTryLooks: () {},
-      surfaceBuilder: modelViewerSurface,
     ),
     brightness: Brightness.light,
     platform: TargetPlatform.iOS,
@@ -255,7 +253,6 @@ void main() {
         _host(
           BodyViewer3D(
             modelSource: 'https://example.test/body.glb',
-            previewLabel: '3D Preview',
             surfaceBuilder: (context, spec) => const SizedBox.expand(),
           ),
         ),

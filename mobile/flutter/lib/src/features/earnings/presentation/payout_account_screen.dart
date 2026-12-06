@@ -87,8 +87,8 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
         child: Semantics(
           liveRegion: true,
           label: l10n.payoutResolving,
-          child: ExcludeSemantics(
-            child: const Row(
+          child: const ExcludeSemantics(
+            child: Row(
               spacing: AppSpaceTokens.s12,
               children: <Widget>[
                 Skeleton.block(width: 36, height: 36, round: true),

@@ -28,7 +28,6 @@ const _loadingStateFiles = <String, String>{
 
 Map<String, String> _libSources() {
   final root = Directory('lib/src');
-  expect(root.existsSync(), isTrue, reason: 'run from mobile/flutter');
   final sources = <String, String>{};
   for (final file in root.listSync(recursive: true)) {
     if (file is! File || !file.path.endsWith('.dart')) continue;
@@ -41,7 +40,9 @@ Map<String, String> _libSources() {
 }
 
 void main() {
-  final sources = _libSources();
+  late final Map<String, String> sources;
+
+  setUpAll(() => sources = _libSources());
 
   test('the scan reads the whole source tree', () {
     expect(sources.length, greaterThan(200));

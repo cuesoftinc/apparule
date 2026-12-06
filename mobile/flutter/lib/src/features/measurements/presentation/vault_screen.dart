@@ -46,7 +46,6 @@ class VaultScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = Theme.of(context).extension<AppColors>()!;
     final state = ref.watch(vaultViewModelProvider);
 
     final scaffold = Scaffold(

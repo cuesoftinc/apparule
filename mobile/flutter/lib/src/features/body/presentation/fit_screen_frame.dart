@@ -24,7 +24,6 @@ class FitScreenFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppColors>()!;
     return Scaffold(
       backgroundColor: context.pageGround,
       body: SafeArea(
