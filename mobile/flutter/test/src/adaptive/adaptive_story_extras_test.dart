@@ -42,7 +42,15 @@ Future<void> _open(
     preferences: <String, Object>{'capture_guide_seen': true},
   );
   routerOf(tester).go(path);
-  await tester.pumpAndSettle();
+  await _settle(tester);
+}
+
+/// Pumps a second in 200 ms frames: the story timers never go idle, so
+/// `pumpAndSettle` would return early or time out.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
 }
 
 Future<void> _shoot(WidgetTester tester) async {
@@ -86,7 +94,7 @@ void main() {
       ) async {
         await _open(tester, window, '/stories/own');
         await tester.tap(find.text('Seen by 3'));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('Viewers'), findsOneWidget);
         expect(find.text('Delete This Story'), findsOneWidget);
         final card = tester.getRect(
@@ -106,16 +114,16 @@ void main() {
         expect(find.byType(ModalHost), findsOneWidget);
 
         await tester.drag(find.text('Viewers'), const Offset(0, 300));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('Viewers'), findsNothing);
       });
 
       testWidgets('a tap on the scrim closes the Viewers card', (tester) async {
         await _open(tester, window, '/stories/own');
         await tester.tap(find.text('Seen by 3'));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         await tester.tapAt(const Offset(4, 4));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('Viewers'), findsNothing);
       });
 
@@ -126,7 +134,7 @@ void main() {
           const Offset(0, -300),
           2000,
         );
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('Viewers'), findsOneWidget);
       });
 
@@ -139,7 +147,7 @@ void main() {
           const Offset(-300, 0),
           1500,
         );
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('Seen by 3'), findsNothing);
       });
 
@@ -148,7 +156,7 @@ void main() {
       ) async {
         await _open(tester, window, '/stories/own');
         await tester.tap(find.text('Seen by 3'));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         final list = find.descendant(
           of: find.ancestor(
             of: find.text('Viewers'),
@@ -158,14 +166,14 @@ void main() {
         );
         expect(list, findsOneWidget);
         await tester.drag(list, const Offset(0, -200));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         await tester.drag(list, const Offset(0, 200));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         await tester.tap(find.text('Delete This Story'));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('Delete this story?'), findsOneWidget);
         await tester.tap(find.text('Cancel'));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('Viewers'), findsOneWidget);
       });
 
@@ -180,7 +188,7 @@ void main() {
         expect(card.center.dx, closeTo(centre.dx, 1));
         expect(card.center.dy, closeTo(centre.dy, 1));
         await tester.tap(find.text('Try Again'));
-        await tester.pumpAndSettle();
+        await _settle(tester);
       });
 
       testWidgets('Own Loading fills the card with skeleton', (tester) async {
@@ -202,7 +210,7 @@ void main() {
         ) async {
           await _open(tester, window, '/stories/own', states: states);
           await tester.tap(find.bySemanticsLabel(RegExp('Seen by')).first);
-          await tester.pumpAndSettle();
+          await _settle(tester);
           expect(find.text(title), findsOneWidget);
           final card = tester.getRect(
             find
@@ -220,7 +228,7 @@ void main() {
           );
           if (states == 'viewers-error') {
             await tester.tap(find.text('Try Again'));
-            await tester.pumpAndSettle();
+            await _settle(tester);
           }
         });
       }
@@ -269,7 +277,7 @@ void main() {
         await _open(tester, window, '/create/story');
         expect(find.text('Story'), findsWidgets);
         await tester.tap(find.bySemanticsLabel('Close'));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.byType(CameraChrome), findsNothing);
       });
 
@@ -291,7 +299,7 @@ void main() {
         await tester.tap(find.text('Open Settings'));
         await tester.pump();
         await tester.tap(find.bySemanticsLabel('Close'));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.byType(StoryStateCard), findsNothing);
       });
 
@@ -324,7 +332,7 @@ void main() {
         await tester.pump();
         await tester.enterText(find.byType(TextField), 'Ready in five days');
         await tester.testTextInput.receiveAction(TextInputAction.done);
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('Ready in five days'), findsOneWidget);
       });
 
@@ -351,7 +359,7 @@ void main() {
           final note = tester.getRect(find.textContaining('You can leave'));
           expect(done.top - note.bottom, closeTo(24, 6));
           await tester.tap(find.text('Done'));
-          await tester.pumpAndSettle();
+          await _settle(tester);
         },
       );
 
@@ -369,7 +377,7 @@ void main() {
         }
         expect(find.text('Stories are not available'), findsOneWidget);
         await tester.tap(find.text('Back to Home'));
-        await tester.pumpAndSettle();
+        await _settle(tester);
       });
     });
   }
