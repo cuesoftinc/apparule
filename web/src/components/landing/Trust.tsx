@@ -11,8 +11,8 @@ import { Section, SectionHeader } from "./parts";
 export function Trust() {
   return (
     <Section id="trust" tone="ground" labelledBy="trust-heading">
-      <div className="grid gap-8 min-[744px]:grid-cols-2 min-[744px]:gap-10 lg:grid-cols-[400px_342px_minmax(0,1fr)]">
-        <div className="min-[744px]:col-span-2 lg:col-span-1">
+      <div className="grid gap-8 min-[744px]:grid-cols-2 min-[744px]:gap-10 xl:grid-cols-[400px_342px_minmax(0,1fr)]">
+        <div className="min-[744px]:col-span-2 xl:col-span-1">
           <SectionHeader {...SECTION_COPY.trust} titleId="trust-heading" />
         </div>
         <ul
@@ -23,7 +23,7 @@ export function Trust() {
             <li key={phone.screen} className="min-w-0 flex-1">
               <PhoneScreen
                 {...phone}
-                sizes="(min-width: 1024px) 163px, (min-width: 744px) 152px, 140px"
+                sizes="(min-width: 1280px) 163px, (min-width: 744px) 200px, 140px"
               />
             </li>
           ))}
