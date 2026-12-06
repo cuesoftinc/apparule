@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
+import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -247,6 +248,49 @@ void main() {
       expect(uploads.requests.single.options.headers['Upload-Ticket'], 'v1.t');
     },
   );
+
+  test('a recorded clip goes up as the Reel, ahead of any still', () async {
+    final rig = RecordingDio((o, body) {
+      if (o.path == '/api/v1/media/tickets') {
+        return jsonReply(201, {
+          'id': 'b1',
+          'upload': {'ticket': 'v1.t', 'url': 'https://u.example.com/x'},
+        });
+      }
+      if (o.path.startsWith('/api/v1/media/batches/')) {
+        return jsonReply(200, {
+          'status': 'ready',
+          'items': [
+            {'id': 'media-9'},
+          ],
+        });
+      }
+      return jsonReply(202, _reel('r-clip'));
+    });
+    final uploads = RecordingDio((o, b) => jsonReply(202, {}));
+    final clip = File('${Directory.systemTemp.path}/reel_clip.mov')
+      ..writeAsBytesSync(<int>[0, 0, 0, 20]);
+    addTearDown(clip.deleteSync);
+    final stages = <ReelPostStage>[];
+    final repo = ReelRepositoryApi(
+      dio: rig.dio,
+      uploader: MediaUploader(
+        rig.dio,
+        pollEvery: Duration.zero,
+        uploadDio: uploads.dio,
+      ),
+    );
+    await repo.post(
+      videoPath: clip.path,
+      posterAsset: '/no/such/still.jpg',
+      duration: const Duration(seconds: 5),
+      onStage: (stage, _) => stages.add(stage),
+    );
+    final sent = uploads.requests.single.options;
+    expect(sent.headers['Upload-Ticket'], 'v1.t');
+    expect(stages, contains(ReelPostStage.checking));
+    expect(rig.requests.last.body, contains('"media_id":"media-9"'));
+  });
 
   test('a refused upload throws a refusal and creates nothing', () async {
     final rig = RecordingDio((o, body) {

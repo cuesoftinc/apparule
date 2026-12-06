@@ -2614,7 +2614,7 @@
   "@reelCreatorTitle": {
     "description": "Reel creator Details title."
   },
-  "reelCaptureHint": "Hold to record · up to 90 s",
+  "reelCaptureHint": "Hold to record · up to 20 s",
   "@reelCaptureHint": {
     "description": "Reel camera hint over the mode strip."
   },
