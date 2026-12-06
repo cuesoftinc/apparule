@@ -42,7 +42,7 @@ class AdaptiveSpec {
   /// The rail item drawn active (null when no item is).
   final AdaptiveDestination? active;
 
-  /// An explicit column width (post detail), else [AdaptiveMetrics.columnWidth].
+  /// An explicit column width (post detail), else the standard column.
   final double? columnWidth;
 
   /// The route sits on the dark immersive ground (Reels).

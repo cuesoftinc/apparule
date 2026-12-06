@@ -32,7 +32,7 @@ class AdaptiveFrame extends StatelessWidget {
   final bool dim;
 
   /// How far content starts from the left edge once the rail is drawn.
-  static double clearFor(AdaptiveSpec spec, bool ios) {
+  static double clearFor(AdaptiveSpec spec, {required bool ios}) {
     if (!spec.rail) return 0;
     return ios
         ? AdaptiveMetrics.railClearIos
@@ -47,7 +47,7 @@ class AdaptiveFrame extends StatelessWidget {
     final ios = AppPlatform.resolve(context, platform).isIos;
     final colors = context.appColors;
     final framed = !windowClass.isCompact;
-    final clear = clearFor(spec, ios);
+    final clear = clearFor(spec, ios: ios);
     final available = size.width - clear;
     final column = spec.kind == AdaptiveFrameKind.column && framed;
     final width = column
