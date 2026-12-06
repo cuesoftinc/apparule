@@ -12,11 +12,28 @@ abstract class LiveRepository {
 
   Future<LiveComment> sendComment(String id, String text);
 
-  /// Starts a stream by the viewer (designer accounts only).
+  /// Opens a stream for the viewer (designer accounts only); its channel
+  /// opens at the provider, then [ingest] gives the address to publish to.
   Future<LiveStream> goLive({required String title, String? lookPostId});
+
+  /// The address and key to publish to, handed out once; null while the
+  /// channel is still opening.
+  Future<LiveIngest?> ingest(String id);
+
+  /// Moves a stream whose encoder is connected to live.
+  Future<LiveStream> start(String id);
 
   /// Ends the viewer's stream; it becomes a replay.
   Future<LiveStream> end(String id);
+
+  /// How an ended stream went, for its host.
+  Future<LiveSummary> summary(String id);
+
+  /// Adds [count] reactions of [kind] (`heart`, `applause`, `fire`).
+  Future<void> react(String id, String kind, {int count = 1});
+
+  /// Posts the recording of an ended stream as a Reel.
+  Future<void> publishReplay(String id);
 }
 
 /// Events and fashion weeks.
@@ -33,10 +50,20 @@ abstract class EventRepository {
     required DateTime startsAt,
     required String venue,
     required String city,
+    DateTime? endsAt,
+    String description = '',
+    String? fashionWeekId,
+    String timezone = 'UTC',
   });
 
   /// Usernames going to an event.
   Future<List<String>> attendees(String id);
+
+  /// The guest list a host reads: people going, or interested.
+  Future<List<EventAttendee>> guests(String id, {required bool going});
+
+  /// The event as an iCalendar file's text.
+  Future<String> calendar(String id);
 
   Future<List<FashionWeek>> fashionWeeks();
 

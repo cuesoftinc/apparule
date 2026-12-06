@@ -167,7 +167,7 @@ void main() {
                         day: '12',
                         timeLine: 'Sat 12 Dec, 7 PM',
                         venueLine: 'Eko Hotel, Lagos',
-                        host: 'Kemi Aso-Ebi House',
+                        hostedBy: 'Hosted by Kemi Aso-Ebi House',
                         goingLabel: '1.2k going',
                       ),
                       EventCard(
@@ -202,7 +202,7 @@ void main() {
             await tester.tap(find.text('Going'));
             expect(picked, <Rsvp>[Rsvp.interested, Rsvp.going]);
             expect(find.text('DEC'), findsWidgets);
-            expect(find.text('12 to 13 Dec 2026'), findsOneWidget);
+            expect(find.text('Lagos · 12 to 13 Dec 2026'), findsOneWidget);
           });
 
           testWidgets('RSVP chosen again returns to Not Going', (tester) async {

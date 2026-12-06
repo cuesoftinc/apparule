@@ -1,0 +1,47 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { CaptureOptionsDialog } from "./CaptureOptionsDialog";
+
+describe("CaptureOptionsDialog", () => {
+  it("offers both ways in and the app hint", () => {
+    render(
+      <CaptureOptionsDialog open onOpenChange={vi.fn()} onPick={vi.fn()} />,
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Take Measurements" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Upload Two Photos")).toBeInTheDocument();
+    expect(
+      screen.getByText("A front and a side photo, checked before we measure"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Enter Manually")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "For the best fit, use guided capture in the Apparule app.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("picking a way hands its mode up", () => {
+    const onPick = vi.fn();
+    render(
+      <CaptureOptionsDialog open onOpenChange={vi.fn()} onPick={onPick} />,
+    );
+    fireEvent.click(screen.getByTestId("capture-option-photo-upload"));
+    fireEvent.click(screen.getByTestId("capture-option-manual-entry"));
+    expect(onPick.mock.calls).toEqual([["photo-upload"], ["manual-entry"]]);
+  });
+
+  it("the close control closes", () => {
+    const onOpenChange = vi.fn();
+    render(
+      <CaptureOptionsDialog
+        open
+        onOpenChange={onOpenChange}
+        onPick={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});

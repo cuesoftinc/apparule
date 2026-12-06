@@ -143,7 +143,7 @@ func (h *Handlers) ClearRsvp(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) Attendees(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.Attendees(r.Context(), principal(r), r.PathValue("id"), paging(r))
+	out, err := h.S.Attendees(r.Context(), principal(r), r.PathValue("id"), r.URL.Query().Get("state"), paging(r))
 	respond(w, r, http.StatusOK, out, err)
 }
 

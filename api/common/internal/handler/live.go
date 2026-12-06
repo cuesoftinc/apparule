@@ -75,6 +75,20 @@ func (h *Handlers) PostLiveComment(w http.ResponseWriter, r *http.Request) {
 	respond(w, r, http.StatusCreated, out, err)
 }
 
+func (h *Handlers) LiveReact(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Kind  string `json:"kind"`
+		Count int    `json:"count"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.Count == 0 {
+		in.Count = 1
+	}
+	noContent(w, r, h.S.LiveReact(r.Context(), principal(r), r.PathValue("id"), in.Kind, in.Count))
+}
+
 func (h *Handlers) PinLiveComment(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		CommentID string `json:"comment_id"`

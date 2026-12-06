@@ -1,41 +1,46 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/date_block.dart';
-import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// EventHeader — the Figma `Event Header` (282:2077): the event cover with
-/// a scrim, then the date block, title, the time and venue lines, the host
-/// and the going count. The RSVP control sits under it on the Event screen.
+/// EventHeader — the Figma `Event Header` (282:2077): the event cover (the
+/// back control sits on it), then the date block beside the title and who
+/// hosts it, and the date, venue and going lines.
 class EventHeader extends StatelessWidget {
   const EventHeader({
     required this.title,
     required this.month,
     required this.day,
+    required this.hostedBy,
     required this.timeLine,
     required this.venueLine,
-    required this.host,
     this.cover,
     this.goingLabel,
+    this.onBack,
+    this.backLabel = 'Back',
     super.key,
   });
 
   final String title;
   final String month;
   final String day;
+
+  /// `Hosted by Kola Studio`.
+  final String hostedBy;
   final String timeLine;
   final String venueLine;
-  final String host;
   final String? goingLabel;
   final ImageProvider<Object>? cover;
+  final VoidCallback? onBack;
+  final String backLabel;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
     Widget line(IconData icon, String text) => Padding(
-      padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
+      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
       child: Row(
         children: <Widget>[
           Icon(icon, size: 16, color: colors.textSecondary),
@@ -55,17 +60,48 @@ class EventHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         AspectRatio(
-          aspectRatio: 393 / 240,
+          aspectRatio: 393 / 220,
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
               AppPhoto(image: cover),
-              const MediaOverlay(kind: MediaOverlayKind.fadeBottom),
+              if (onBack != null)
+                Positioned(
+                  left: AppSpaceTokens.s8,
+                  top: 0,
+                  bottom: 0,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Semantics(
+                      button: true,
+                      label: backLabel,
+                      child: AppTapArea(
+                        onPressed: onBack,
+                        radius: BorderRadius.circular(context.appRadii.full),
+                        semanticLabel: backLabel,
+                        builder: (context, state) => SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Icon(
+                            AppIcons.chevronLeft,
+                            size: 22,
+                            color: colors.textOnMedia,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
         Padding(
-          padding: const EdgeInsets.all(AppSpaceTokens.s16),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16,
+            0,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -73,21 +109,34 @@ class EventHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   DateBlock(month: month, day: day),
-                  const SizedBox(width: AppSpaceTokens.s12),
+                  const SizedBox(width: AppSpaceTokens.s8),
                   Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.title.copyWith(color: colors.textPrimary),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          title,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: type.title.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          hostedBy,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: type.body.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpaceTokens.s12),
-              line(AppIcons.clock, timeLine),
+              line(AppIcons.calendar, timeLine),
               line(AppIcons.mapPin, venueLine),
-              line(AppIcons.user, host),
               if (goingLabel != null) line(AppIcons.users, goingLabel!),
             ],
           ),
