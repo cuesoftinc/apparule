@@ -237,7 +237,11 @@ func (s *Services) StoryTray(ctx context.Context, p *Principal, pg Paging) (any,
 		list, err = repository.StoryTray(ctx, tx, p.AccountID, pg.Offset, pg.Limit+1)
 		return err
 	})
-	return page(list, pg), err
+	out := page(list, pg)
+	if err == nil && pg.Offset == 0 {
+		out.Items = interleaveStoryAds(out.Items, s.storyAdGroups(ctx, p, len(out.Items)))
+	}
+	return out, err
 }
 
 // ProfileStories is GET /profiles/{username}/stories: not_found when the

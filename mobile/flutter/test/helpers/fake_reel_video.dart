@@ -1,7 +1,5 @@
 import 'package:apparule/src/core/video/reel_video_controller.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 /// A player that records what the video part asks of it.
@@ -71,11 +69,14 @@ class FakeReelVideoController extends ValueNotifier<ReelVideoValue>
 /// Every player the app opened, in order.
 class FakeReelVideos {
   final List<FakeReelVideoController> created = <FakeReelVideoController>[];
-  bool failNext = false;
+
+  /// Players whose URL holds one of these open with an error.
+  final List<String> failing = <String>[];
 
   ReelVideoController make(Uri url) {
-    final c = FakeReelVideoController(url, failInitialize: failNext);
-    failNext = false;
+    final failing = this.failing.any(url.toString().contains);
+    if (failing) this.failing.clear();
+    final c = FakeReelVideoController(url, failInitialize: failing);
     created.add(c);
     return c;
   }
@@ -83,8 +84,7 @@ class FakeReelVideos {
   Iterable<FakeReelVideoController> get live =>
       created.where((c) => !c.disposed);
 
-  Iterable<FakeReelVideoController> get playing =>
-      live.where((c) => c.playing);
+  Iterable<FakeReelVideoController> get playing => live.where((c) => c.playing);
 
   List<FakeReelVideoController> of(String path) =>
       created.where((c) => c.url.path.contains(path)).toList();

@@ -246,19 +246,29 @@ func eventCount(ctx context.Context, tx pgx.Tx, eventID string, prev, next *stri
 	return err
 }
 
-// EventAttendees is the going list for the host: not suspended, not blocked with the host.
-func EventAttendees(ctx context.Context, tx pgx.Tx, eventID, hostAccountID string, offset, limit int) ([]model.Attendee, error) {
-	rows, err := tx.Query(ctx, `SELECT a.id, a.username, a.display_name, a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false), r.state, r.created_at
+// EventAttendees is the going or interested list for the host: not suspended,
+// not blocked with the host; followed is whether the host follows that designer.
+func EventAttendees(ctx context.Context, tx pgx.Tx, eventID, hostAccountID, state string, offset, limit int) ([]model.Attendee, error) {
+	rows, err := tx.Query(ctx, `SELECT a.id, a.username, a.display_name, a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false), r.state, r.created_at,
+			d.id IS NOT NULL AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $2::uuid AND f.designer_id = d.id)
 		FROM event_rsvp r JOIN account a ON a.id = r.account_id LEFT JOIN designer_profile d ON d.account_id = a.id
-		WHERE r.event_id = $1 AND r.state = 'going' AND a.suspended_at IS NULL AND ($2::uuid IS NULL OR NOT app_blocked(a.id, $2))
-		ORDER BY r.created_at, a.id OFFSET $3 LIMIT $4`, eventID, nullIfEmpty(hostAccountID), offset, limit)
+		WHERE r.event_id = $1 AND r.state = $5 AND a.suspended_at IS NULL AND ($2::uuid IS NULL OR NOT app_blocked(a.id, $2))
+		ORDER BY r.created_at, a.id OFFSET $3 LIMIT $4`, eventID, nullIfEmpty(hostAccountID), offset, limit, state)
 	if err != nil {
 		return nil, err
 	}
 	return collect(rows, func(r pgx.Row) (*model.Attendee, error) {
 		var a model.Attendee
-		return &a, r.Scan(&a.Account.ID, &a.Account.Username, &a.Account.DisplayName, &a.Account.AvatarURL, &a.Account.IsDesigner, &a.Account.Verified, &a.State, &a.CreatedAt)
+		return &a, r.Scan(&a.Account.ID, &a.Account.Username, &a.Account.DisplayName, &a.Account.AvatarURL, &a.Account.IsDesigner, &a.Account.Verified, &a.State, &a.CreatedAt, &a.Followed)
 	})
+}
+
+// FollowsAccount is whether viewer follows the designer behind hostAccount.
+func FollowsAccount(ctx context.Context, tx pgx.Tx, viewer, hostAccount string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM follow f JOIN designer_profile d ON d.id = f.designer_id
+		WHERE f.follower_id = $1 AND d.account_id = $2)`, viewer, hostAccount).Scan(&ok)
+	return ok, err
 }
 
 // EventRsvpAccounts are the people with an RSVP who may still be reached

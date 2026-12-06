@@ -132,16 +132,61 @@ Future<void> _loadFonts() async {
 void main() {
   setUpAll(_loadFonts);
 
-  testWidgets('a phone keeps the placeholders', (tester) async {
+  testWidgets('a phone shows the same three screens, not placeholders', (
+    tester,
+  ) async {
     for (final path in <String>[
       '/create/reel',
       '/create/reel/details',
       '/create/reel/posting',
     ]) {
       await _open(tester, const Size(375, 812), path);
-      expect(find.byType(ComingSoonScreen), findsOneWidget, reason: path);
-      expect(find.byType(CameraChrome), findsNothing);
+      expect(find.byType(ComingSoonScreen), findsNothing, reason: path);
     }
+    await _open(tester, const Size(375, 812), '/create/reel');
+    expect(find.byType(CameraChrome), findsOneWidget);
+    expect(find.text('0:00 / 0:20'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('on a phone holding the shutter records and Post Reel posts', (
+    tester,
+  ) async {
+    const phone = Size(393, 852);
+    await _open(tester, phone, '/create/reel');
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.bySemanticsLabel('Hold to record')),
+    );
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('0:04 / 0:20'), findsOneWidget);
+    await gesture.up();
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 250)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('New Reel'), findsOneWidget);
+    expect(find.byType(TrimBar), findsOneWidget);
+    expect(find.text('Post Reel'), findsOneWidget);
+    final post = tester.getRect(find.text('Post Reel'));
+    expect(post.bottom, greaterThan(phone.height - 120));
+    await tester.tap(find.text('Post Reel'));
+    await _settle(tester);
+    expect(find.text('Posting'), findsOneWidget);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(seconds: 2)),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('on a phone a shopper sees the designers-only state', (
+    tester,
+  ) async {
+    await _open(tester, const Size(393, 852), '/create/reel', designer: false);
+    expect(find.byType(CameraChrome), findsNothing);
+    expect(find.text('Become a Designer'), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -166,8 +211,8 @@ void main() {
         expect(card.height, closeTo(portrait ? 852 : window.height - 48, 1));
         expect(card.center.dx, closeTo(centre.dx, 1));
         expect(card.center.dy, closeTo(centre.dy, 1));
-        expect(find.text('0:00 / 1:30'), findsOneWidget);
-        expect(find.text('Hold to record · up to 90 s'), findsOneWidget);
+        expect(find.text('0:00 / 0:20'), findsOneWidget);
+        expect(find.text('Hold to record · up to 20 s'), findsOneWidget);
       });
 
       _ipadTest('holding the shutter records and opens Details', (
@@ -178,7 +223,7 @@ void main() {
           tester.getCenter(find.bySemanticsLabel('Hold to record')),
         );
         await tester.pump(const Duration(seconds: 4));
-        expect(find.text('0:04 / 1:30'), findsOneWidget);
+        expect(find.text('0:04 / 0:20'), findsOneWidget);
         await gesture.up();
         for (var i = 0; i < 8; i++) {
           await tester.runAsync(

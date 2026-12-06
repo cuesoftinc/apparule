@@ -1,6 +1,6 @@
 // REPORT entity — data-model.md §6.2 (trust & safety, A-6).
 
-export type ReportSubjectKind = "post" | "comment" | "account";
+export type ReportSubjectKind = "post" | "comment" | "account" | "story";
 export type ReportReason =
   "spam" | "inappropriate" | "counterfeit" | "harassment" | "other";
 export type ModerationAction = "hide_post" | "suspend_account" | "dismiss";

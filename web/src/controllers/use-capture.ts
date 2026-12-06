@@ -15,11 +15,15 @@ import { useCallback, useRef, useState } from "react";
 import type { MeasurementSession } from "@/models";
 import { ApiError } from "@/lib/api";
 import { vaultRepo } from "@/models/repositories/vault-repo";
+import { isQcCode } from "@/components/dashboard/vault/qc-rows";
 
 /** Processing beat so the constellation reads as "AI working" (MI-12). */
 const PROCESSING_MS = 1800;
 
 export type CapturePose = "front" | "side";
+
+/** How an upload ended: measured, refused by quality check, or never read. */
+export type CaptureOutcome = "results" | "qc" | "error";
 
 export type CapturePhase = "idle" | "processing" | "results" | "saving";
 
@@ -48,14 +52,20 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
   const [pending, setPending] = useState<MeasurementSession | null>(null);
   const [qcFailure, setQcFailure] = useState<QcFailure | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [uploadFailed, setUploadFailed] = useState(false);
   const keyRef = useRef<string>("");
 
   const upload = useCallback(
-    async (imageFront: File, imageSide: File, heightCm: number) => {
+    async (
+      imageFront: File,
+      imageSide: File,
+      heightCm: number,
+    ): Promise<CaptureOutcome> => {
       // New idempotency key per capture attempt (flows/vault.md upload row:
       // both images ride one request with one key).
       keyRef.current = crypto.randomUUID();
       setQcFailure(null);
+      setUploadFailed(false);
       setPhase("processing");
       setPreviewUrl(URL.createObjectURL(imageFront));
       const [outcome] = await Promise.allSettled([
@@ -72,21 +82,22 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
       if (outcome.status === "fulfilled") {
         setPending(outcome.value);
         setPhase("results");
-        return;
+        return "results";
       }
       const e = outcome.reason;
-      const failure: Omit<QcFailure, "poses"> =
-        e instanceof ApiError
-          ? {
-              code: e.code,
-              guidance: (e.details?.guidance as string) ?? e.message,
-              pose: e.details?.pose === "side" ? "side" : "front",
-            }
-          : {
-              code: "pipeline_busy",
-              guidance: "Something went wrong — retry.",
-              pose: "front",
-            };
+      // Anything but a quality-check refusal is a failed upload: the photos
+      // were never read, so the person tries again with the same files.
+      if (!(e instanceof ApiError) || !isQcCode(e.code)) {
+        setUploadFailed(true);
+        setPhase("idle");
+        setPreviewUrl(null);
+        return "error";
+      }
+      const failure: Omit<QcFailure, "poses"> = {
+        code: e.code,
+        guidance: (e.details?.guidance as string) ?? e.message,
+        pose: e.details?.pose === "side" ? "side" : "front",
+      };
       setQcFailure({
         ...failure,
         poses: failedPoses(failure.code, failure.pose),
@@ -95,6 +106,7 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
       // the error state and the user re-picks that pose's file only.
       setPhase("idle");
       setPreviewUrl(null);
+      return "qc";
     },
     [],
   );
@@ -118,6 +130,7 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
     const stale = pending;
     setPending(null);
     setQcFailure(null);
+    setUploadFailed(false);
     setPhase("idle");
     setPreviewUrl(null);
     if (stale) {
@@ -126,6 +139,14 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
       });
     }
   }, [pending]);
+
+  /** The person closed the flow: the failure and its rows go away. */
+  const dismiss = useCallback(() => {
+    setQcFailure(null);
+    setUploadFailed(false);
+    setPhase("idle");
+    setPreviewUrl(null);
+  }, []);
 
   /** A failing pose was re-picked: its error clears, and the failure once no pose is left. */
   const repick = useCallback(
@@ -142,10 +163,12 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
     phase,
     pending,
     qcFailure,
+    uploadFailed,
     previewUrl,
     upload,
     save,
     retake,
     repick,
+    dismiss,
   };
 }

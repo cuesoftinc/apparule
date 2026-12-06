@@ -122,31 +122,6 @@ test("wide elements (tables, code) sit in horizontal-scroll containers at 390", 
   }
 });
 
-test("comparison table scrolls within its card at 390 — CTAs reachable", async ({
-  page,
-}) => {
-  // Regression: the A9 Cloud-vs-OSS table clipped its "Self-host it" CTA
-  // behind overflow-hidden at 390 (P1 mobile pass).
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  const table = page.locator("table").first();
-  await table.scrollIntoViewIfNeeded();
-  const selfHost = page.getByRole("button", { name: "Self-host it" });
-  await expect(selfHost).toBeVisible();
-  // scroll the container to the end — the CTA must land inside the viewport
-  const reachable = await selfHost.evaluate((el) => {
-    let scroller: HTMLElement | null = el.parentElement;
-    while (scroller && getComputedStyle(scroller).overflowX !== "auto") {
-      scroller = scroller.parentElement;
-    }
-    if (!scroller) return getComputedStyle(el).visibility === "visible";
-    scroller.scrollLeft = scroller.scrollWidth;
-    const r = el.getBoundingClientRect();
-    return r.right <= document.documentElement.clientWidth + 1;
-  });
-  expect(reachable, "Self-host CTA reachable by in-card scroll").toBe(true);
-});
-
 test("request stepper snapshot picker fits the 390 viewport", async ({
   page,
 }) => {

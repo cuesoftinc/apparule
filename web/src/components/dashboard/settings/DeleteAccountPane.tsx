@@ -1,0 +1,224 @@
+"use client";
+
+// Delete Account (B7): what gets deleted, then a typed DELETE confirmation.
+// The account is removed after 30 days; signing in before then cancels it.
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Heart, Image as ImageIcon, ShoppingBag, User } from "lucide-react";
+import { useAuth } from "@/auth/AuthContext";
+import { useSettingsData } from "./settings-context";
+import { Button } from "@/components/ui/Button";
+import { Spinner } from "@/components/ui/Spinner";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { LineField, lineInputClass, PaneError, PaneHeader } from "./PaneParts";
+
+const ACCOUNT_HREF = "/dashboard/settings/account";
+
+const GONE = [
+  {
+    icon: User,
+    title: "Profile and sign-in",
+    detail: "Your name, email and linked Apple or Google account.",
+  },
+  {
+    icon: ImageIcon,
+    title: "Photos and measurements",
+    detail: "Body photos, measurements and your 3D body model.",
+  },
+  {
+    icon: Heart,
+    title: "Saved looks and activity",
+    detail: "Likes, saves, comments and who you follow.",
+  },
+  {
+    icon: ShoppingBag,
+    title: "Wish list and cart",
+    detail: "Items you saved to order later.",
+  },
+];
+
+export function DeleteAccountPane() {
+  const settings = useSettingsData();
+  const auth = useAuth();
+  const router = useRouter();
+  const [step, setStep] = useState<"review" | "confirm">("review");
+  const [typed, setTyped] = useState("");
+  const [failed, setFailed] = useState(false);
+  const armed = typed.trim() === "DELETE";
+
+  const remove = async () => {
+    setFailed(false);
+    try {
+      await settings.requestDeletion();
+      await auth.signOut();
+      router.replace("/signin");
+    } catch {
+      setFailed(true);
+    }
+  };
+
+  const loading = settings.loading;
+  const loadFailed = !loading && (settings.error || !settings.account);
+
+  return (
+    <section
+      aria-label="Delete Account"
+      className="flex min-w-0 flex-1 flex-col"
+      data-testid="delete-pane"
+    >
+      <PaneHeader
+        title="Delete Account"
+        onBack={() =>
+          step === "confirm" ? setStep("review") : router.push(ACCOUNT_HREF)
+        }
+      />
+      {loadFailed ? (
+        <>
+          <PaneError
+            title="Couldn't load your account"
+            onRetry={() => void settings.reload()}
+          />
+          <div className="px-4 pb-8">
+            <Button
+              kind="quiet"
+              className="w-full"
+              onClick={() => router.push(ACCOUNT_HREF)}
+            >
+              Keep My Account
+            </Button>
+          </div>
+        </>
+      ) : step === "review" ? (
+        <div className="flex flex-1 flex-col gap-2 px-4 pb-8">
+          <p className="text-body-lg text-text-2">
+            Your account is deleted after 30 days, and signing in before then
+            cancels it.
+          </p>
+          <h2 className="pt-1 text-caption font-semibold text-text-2">
+            What Gets Deleted
+          </h2>
+          {loading ? (
+            <ul
+              role="status"
+              aria-busy="true"
+              aria-label="Loading"
+              className="flex flex-col gap-4 py-2"
+            >
+              {GONE.map((row) => (
+                <li key={row.title} className="flex items-center gap-3">
+                  <Skeleton kind="avatar" className="size-5" />
+                  <Skeleton kind="line" className="h-3 w-40 rounded-pill" />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {GONE.map(({ icon: Icon, title, detail }) => (
+                <li key={title} className="flex items-center gap-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-pill bg-accent-start/12 text-accent-start">
+                    <Icon size={18} aria-hidden />
+                  </span>
+                  <span className="flex flex-col">
+                    <span className="text-body-lg font-medium text-text">
+                      {title}
+                    </span>
+                    <span className="text-caption text-text-2">{detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-caption text-text-2">
+            Records of paid orders may be kept where the law requires it.
+          </p>
+          <div className="mt-auto flex flex-col gap-3 pt-10">
+            <Button
+              kind="destructive"
+              disabled={loading}
+              className="w-full"
+              onClick={() => setStep("confirm")}
+              data-testid="delete-my-account"
+            >
+              Delete My Account
+            </Button>
+            <Button
+              kind="quiet"
+              className="w-full"
+              onClick={() => router.push(ACCOUNT_HREF)}
+            >
+              Keep My Account
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <form
+          className="flex flex-1 flex-col gap-3 px-4 pb-8"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (armed && !settings.deleting) void remove();
+          }}
+        >
+          <p className="text-body-lg text-text-2">
+            Are you sure? Type DELETE below to confirm. You will be signed out
+            everywhere.
+          </p>
+          <LineField
+            label="Confirmation"
+            helper={
+              failed ? undefined : "You have 30 days to change your mind."
+            }
+            error={
+              failed ? "Couldn't delete your account. Try again." : undefined
+            }
+          >
+            {({ id, describedBy }) => (
+              <input
+                id={id}
+                aria-describedby={describedBy}
+                value={typed}
+                autoComplete="off"
+                autoCapitalize="characters"
+                disabled={settings.deleting}
+                onChange={(e) => {
+                  setTyped(e.target.value);
+                  setFailed(false);
+                }}
+                data-testid="delete-confirm-input"
+                className={lineInputClass(failed)}
+              />
+            )}
+          </LineField>
+          {settings.deleting ? (
+            <div
+              role="status"
+              className="flex flex-col items-center gap-2 py-4 text-body text-text-2"
+            >
+              <Spinner size={28} kind="gradient" />
+              Deleting your account
+            </div>
+          ) : null}
+          <div className="mt-auto flex flex-col gap-3 pt-10">
+            <Button
+              type="submit"
+              kind="destructive"
+              disabled={!armed}
+              loading={settings.deleting}
+              className="w-full"
+              data-testid="confirm-delete-all"
+            >
+              Delete My Account
+            </Button>
+            <Button
+              type="button"
+              kind="quiet"
+              className="w-full"
+              onClick={() => router.push(ACCOUNT_HREF)}
+            >
+              Keep My Account
+            </Button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

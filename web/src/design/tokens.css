@@ -19,19 +19,21 @@
   /* ---- Color (light) — design.md §2 ---- */
   --ap-bg: #ffffff; /* app background */
   --ap-bg-elev: #ffffff; /* sheets, cards, modals */
-  --ap-border: #dbdbdb; /* hairline dividers (1px) */
-  --ap-text: #111111; /* primary text */
-  --ap-text-2: #737373; /* secondary/meta */
-  --ap-accent-start: #e1306c; /* Apparule gradient start (two vars: gradient stops can't bind one variable) */
-  --ap-accent-end: #f77737; /* Apparule gradient end */
+  --ap-border: #dde2eb; /* hairline dividers (1px) */
+  --ap-text: #1e2433; /* primary text */
+  --ap-text-2: #5a6478; /* secondary/meta */
+  --ap-accent-start: #6d5be8; /* Apparule gradient start (two vars: gradient stops can't bind one variable) */
+  --ap-accent-end: #6d5be8; /* Apparule gradient end */
   --ap-on-accent: #ffffff; /* text/icons on accent-gradient and destructive fills */
-  --ap-link: #00376b; /* usernames, links */
-  --ap-like: #ed4956; /* heart active (same both modes) */
-  --ap-success: #2e7d32; /* order states, payment states */
-  --ap-warn: #b26a00;
-  --ap-error: #c62828;
+  --ap-link: #5b49d6; /* usernames, links */
+  --ap-like: #b3382f; /* heart active (same both modes) */
+  --ap-success: #1f7a4d; /* order states, payment states */
+  --ap-warn: #a34a14;
+  --ap-error: #b3382f;
   --ap-brand-mark: #6d5be8; /* Story logo: ring and a (Violet) */
   --ap-brand-ink: #1e2433; /* Story logo: lettering (Ink) */
+  --ap-ground: #eef1f6; /* landing ground (Mist) */
+  --ap-scrim: #1e2433; /* overlay on photographs (Ink) */
 
   /* ---- AA text variants (design.md §2) ----
      Readable text in a hue binds the `-text` variant; fills/borders/icons
@@ -40,10 +42,28 @@
      `bg` — the chip/pill recipe (`text-X` on `bg-X/14`) and plain text both
      clear WCAG AA with them. `error` needs no variant (base clears 4.5 on
      its tint in both themes). */
-  --ap-accent-text: #db2967; /* 4.64 on bg */
-  --ap-success-text: #27772c; /* 4.64 on success/14 tint */
-  --ap-warn-text: #985a02; /* 4.64 on warn/14 tint */
-  --ap-text-2-text: #696969; /* 4.61 on text-2/14 tint */
+  --ap-accent-text: #5b49d6; /* 4.64 on bg */
+  --ap-success-text: #1f7a4d; /* 4.64 on success/14 tint */
+  --ap-warn-text: #a34a14; /* 4.64 on warn/14 tint */
+  --ap-text-2-text: #5a6478; /* 4.61 on text-2/14 tint */
+
+  --ap-bg-ground: #eef1f6; /* page ground behind surfaces */
+
+  --ap-bg-raised: #f5f7fa;
+  --ap-line-strong: #b9c2d2;
+  --ap-accent-pressed: #5b49d6;
+  --ap-accent-tint: #ece9fd;
+  --ap-fits-tint: #e3f5ec;
+  --ap-tight-tint: #fff0e6;
+  --ap-live-badge: #b3382f;
+  --ap-overlay-hover: #1e24330f;
+  --ap-overlay-pressed: #1e24331f;
+  --ap-immersive: #0e1220; /* story and reel ground, both themes */
+  --ap-immersive-card: #1e2433; /* story card ground, both themes */
+  --ap-on-media: #ffffff;
+  --ap-on-media-soft: #ffffffcc;
+  --ap-media-track: #ffffff59;
+  --ap-media-pill: #0e1220a6;
 
   /* The "Apparule gradient" — story rings, primary CTAs, active states */
   --ap-accent-gradient: linear-gradient(
@@ -63,8 +83,8 @@
   --ap-space-64: 64px;
 
   /* ---- Radii: 8px cards/sheets, full-round avatars/pills ---- */
-  --ap-radius-card: 8px;
-  --ap-radius-pill: 9999px;
+  --ap-radius-card: 12px;
+  --ap-radius-pill: 100px;
 
   /* ---- Motion durations ---- */
   --ap-duration-fast: 120ms;
@@ -89,37 +109,60 @@
      the same family every Figma frame renders, so type weight/width match
      the canvas on every platform instead of drifting per-OS. ---- */
   --ap-font-sans:
-    var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     Helvetica, Arial, sans-serif;
+  --ap-font-display:
+    var(--font-grotesk), var(--font-jakarta), -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
   color-scheme: light;
 }
 
 /* Dark mode — manual override (theme provider sets data-theme on <html>) */
 [data-theme="dark"] {
-  --ap-bg: #000000; /* true black dark mode, IG-style */
-  --ap-bg-elev: #121212;
-  --ap-border: #262626;
-  --ap-text: #fafafa;
-  --ap-text-2: #a8a8a8;
-  --ap-accent-start: #e1306c; /* gradient identical both modes */
-  --ap-accent-end: #f77737;
-  --ap-on-accent: #ffffff;
-  --ap-link: #e0f1ff;
-  --ap-like: #ed4956;
-  --ap-success: #4ecb71; /* brightened equivalents — Figma Style Guide values */
-  --ap-warn: #ffb020;
-  --ap-error: #ff6b6e;
+  --ap-bg: #242b3b; /* true black dark mode, IG-style */
+  --ap-bg-elev: #242b3b;
+  --ap-border: #3a4358;
+  --ap-text: #eef1f6;
+  --ap-text-2: #aeb8cb;
+  --ap-accent-start: #a296f4; /* gradient identical both modes */
+  --ap-accent-end: #a296f4;
+  --ap-on-accent: #141824;
+  --ap-link: #b4aaf8;
+  --ap-like: #f2918a;
+  --ap-success: #72d3a3; /* brightened equivalents — Figma Style Guide values */
+  --ap-warn: #f4a877;
+  --ap-error: #f2918a;
   --ap-brand-mark: #a296f4; /* Violet Dark */
   --ap-brand-ink: #eef1f6; /* Mist */
+  --ap-ground: #1b2130; /* landing ground (Dark) */
+  --ap-scrim: #0e1220; /* overlay on photographs (Dark) */
 
   /* AA text variants — dark. success/warn/text-2 base values already clear
      4.5 on their /14 tints (7.10/7.90/6.28), so the variants alias them;
      accent lightens (OKLCH L 0.605→0.621) to clear bg-elev (was 4.32). */
-  --ap-accent-text: #e73771; /* 4.62 on bg-elev */
-  --ap-success-text: #4ecb71;
-  --ap-warn-text: #ffb020;
-  --ap-text-2-text: #a8a8a8;
+  --ap-accent-text: #b4aaf8; /* 4.62 on bg-elev */
+  --ap-success-text: #72d3a3;
+  --ap-warn-text: #f4a877;
+  --ap-text-2-text: #aeb8cb;
+
+  --ap-bg-ground: #1b2130;
+
+  --ap-bg-raised: #2c3447;
+  --ap-line-strong: #56627c;
+  --ap-accent-pressed: #b4aaf8;
+  --ap-accent-tint: #342f66;
+  --ap-fits-tint: #1f3b33;
+  --ap-tight-tint: #40302a;
+  --ap-live-badge: #b3382f;
+  --ap-overlay-hover: #eef1f614;
+  --ap-overlay-pressed: #eef1f624;
+  --ap-immersive: #0e1220;
+  --ap-immersive-card: #1e2433;
+  --ap-on-media: #ffffff;
+  --ap-on-media-soft: #ffffffcc;
+  --ap-media-track: #ffffff59;
+  --ap-media-pill: #0e1220a6;
 
   color-scheme: dark;
 }
@@ -132,23 +175,42 @@
 [data-theme="light"] {
   --ap-bg: #ffffff;
   --ap-bg-elev: #ffffff;
-  --ap-border: #dbdbdb;
-  --ap-text: #111111;
-  --ap-text-2: #737373;
-  --ap-accent-start: #e1306c;
-  --ap-accent-end: #f77737;
+  --ap-border: #dde2eb;
+  --ap-text: #1e2433;
+  --ap-text-2: #5a6478;
+  --ap-accent-start: #6d5be8;
+  --ap-accent-end: #6d5be8;
   --ap-on-accent: #ffffff;
-  --ap-link: #00376b;
-  --ap-like: #ed4956;
-  --ap-success: #2e7d32;
-  --ap-warn: #b26a00;
-  --ap-error: #c62828;
+  --ap-link: #5b49d6;
+  --ap-like: #b3382f;
+  --ap-success: #1f7a4d;
+  --ap-warn: #a34a14;
+  --ap-error: #b3382f;
   --ap-brand-mark: #6d5be8;
   --ap-brand-ink: #1e2433;
-  --ap-accent-text: #db2967;
-  --ap-success-text: #27772c;
-  --ap-warn-text: #985a02;
-  --ap-text-2-text: #696969;
+  --ap-accent-text: #5b49d6;
+  --ap-success-text: #1f7a4d;
+  --ap-warn-text: #a34a14;
+  --ap-text-2-text: #5a6478;
+
+  --ap-bg-ground: #eef1f6; /* page ground behind surfaces */
+
+  --ap-ground: #eef1f6;
+  --ap-bg-raised: #f5f7fa;
+  --ap-line-strong: #b9c2d2;
+  --ap-accent-pressed: #5b49d6;
+  --ap-accent-tint: #ece9fd;
+  --ap-fits-tint: #e3f5ec;
+  --ap-tight-tint: #fff0e6;
+  --ap-live-badge: #b3382f;
+  --ap-overlay-hover: #1e24330f;
+  --ap-overlay-pressed: #1e24331f;
+  --ap-immersive: #0e1220; /* story and reel ground, both themes */
+  --ap-scrim: #1e2433;
+  --ap-on-media: #ffffff;
+  --ap-on-media-soft: #ffffffcc;
+  --ap-media-track: #ffffff59;
+  --ap-media-pill: #0e1220a6;
 
   color-scheme: light;
 }
@@ -157,25 +219,45 @@
    Values must stay identical to the [data-theme="dark"] block above. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
-    --ap-bg: #000000;
-    --ap-bg-elev: #121212;
-    --ap-border: #262626;
-    --ap-text: #fafafa;
-    --ap-text-2: #a8a8a8;
-    --ap-accent-start: #e1306c;
-    --ap-accent-end: #f77737;
-    --ap-on-accent: #ffffff;
-    --ap-link: #e0f1ff;
-    --ap-like: #ed4956;
-    --ap-success: #4ecb71;
-    --ap-warn: #ffb020;
-    --ap-error: #ff6b6e;
+    --ap-bg: #242b3b;
+    --ap-bg-elev: #242b3b;
+    --ap-border: #3a4358;
+    --ap-text: #eef1f6;
+    --ap-text-2: #aeb8cb;
+    --ap-accent-start: #a296f4;
+    --ap-accent-end: #a296f4;
+    --ap-on-accent: #141824;
+    --ap-link: #b4aaf8;
+    --ap-like: #f2918a;
+    --ap-success: #72d3a3;
+    --ap-warn: #f4a877;
+    --ap-error: #f2918a;
     --ap-brand-mark: #a296f4;
     --ap-brand-ink: #eef1f6;
-    --ap-accent-text: #e73771;
-    --ap-success-text: #4ecb71;
-    --ap-warn-text: #ffb020;
-    --ap-text-2-text: #a8a8a8;
+    --ap-accent-text: #b4aaf8;
+    --ap-success-text: #72d3a3;
+    --ap-warn-text: #f4a877;
+    --ap-text-2-text: #aeb8cb;
+
+    --ap-bg-ground: #1b2130;
+
+    --ap-ground: #1b2130;
+    --ap-bg-raised: #2c3447;
+    --ap-line-strong: #56627c;
+    --ap-accent-pressed: #b4aaf8;
+    --ap-accent-tint: #342f66;
+    --ap-fits-tint: #1f3b33;
+    --ap-tight-tint: #40302a;
+    --ap-live-badge: #b3382f;
+    --ap-overlay-hover: #eef1f614;
+    --ap-overlay-pressed: #eef1f624;
+    --ap-immersive: #0e1220;
+  --ap-immersive-card: #1e2433;
+    --ap-scrim: #0e1220;
+    --ap-on-media: #ffffff;
+    --ap-on-media-soft: #ffffffcc;
+    --ap-media-track: #ffffff59;
+    --ap-media-pill: #0e1220a6;
 
     color-scheme: dark;
   }

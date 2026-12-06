@@ -1,0 +1,218 @@
+"use client";
+
+// Payout Account (B8, C13): bank Select and account number with the Paystack
+// resolution states (resolving, resolved name, mismatch, failed after 3
+// tries), then Confirm Account attaches it. Render-only over usePayoutAccount.
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, Check } from "lucide-react";
+import { useAuth } from "@/auth/AuthContext";
+import {
+  NAME_MISMATCH_COPY,
+  SUPPORT_URL,
+  usePayoutAccount,
+} from "@/controllers/use-payout-account";
+import { Button } from "@/components/ui/Button";
+import { Select } from "@/components/ui/Select";
+import { Spinner } from "@/components/ui/Spinner";
+import { useToasts } from "../toast-context";
+import { LineField, lineInputClass, PaneHeader } from "./PaneParts";
+import { SETTINGS_HOME } from "./settings-nav";
+
+export const BANKS = [
+  { value: "058", label: "Guaranty Trust Bank" },
+  { value: "044", label: "Access Bank" },
+  { value: "057", label: "Zenith Bank" },
+  { value: "011", label: "First Bank" },
+  { value: "033", label: "United Bank for Africa" },
+];
+
+export function PayoutAccountPane() {
+  const { account, refreshAccount } = useAuth();
+  const router = useRouter();
+  const { showToast } = useToasts();
+  const payout = usePayoutAccount();
+  const [bankCode, setBankCode] = useState<string>(BANKS[0].value);
+  const [accountNumber, setAccountNumber] = useState("");
+  const digits = accountNumber.replace(/\D/g, "").slice(0, 10);
+  const ready = digits.length === 10;
+  const { resolution } = payout;
+  const busy = resolution.phase === "resolving" || payout.attaching;
+  const designer = account?.designer.enabled ?? false;
+
+  const edit = (next: () => void) => {
+    if (resolution.phase !== "idle") payout.reset();
+    next();
+  };
+
+  const confirm = async () => {
+    const attached = await payout.attach();
+    if (!attached) return;
+    await refreshAccount();
+    showToast({ kind: "success", message: "Payout account saved" });
+    router.push("/dashboard/earnings");
+  };
+
+  const failedMessage =
+    resolution.phase === "failed"
+      ? payout.exhausted
+        ? "We couldn't verify this account after 3 tries."
+        : resolution.message
+      : null;
+
+  return (
+    <section
+      aria-label="Payout Account"
+      className="flex min-w-0 flex-1 flex-col"
+      data-testid="payout-pane"
+    >
+      <PaneHeader
+        title="Payout Account"
+        onBack={() => router.push(SETTINGS_HOME)}
+        hideBackOnWide
+      />
+      {!designer ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+          <p className="text-body text-text-2">
+            Payouts are for designer profiles. Become a designer to add a bank
+            account.
+          </p>
+          <Button
+            kind="gradient-primary"
+            onClick={() => router.push("/dashboard/settings/designer")}
+          >
+            Become a Designer
+          </Button>
+        </div>
+      ) : (
+        <form
+          className="flex flex-col gap-3 px-4 pb-8"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (resolution.phase === "resolved") void confirm();
+            else if (ready && !busy) {
+              void payout.resolve(bankCode, digits);
+            }
+          }}
+        >
+          <p className="text-body-lg text-text-2">
+            Payouts go to a Nigerian bank account in your verified name. We
+            check it with Paystack.
+          </p>
+          <LineField label="Bank">
+            {() => (
+              <Select
+                variant="line"
+                aria-label="Bank"
+                options={BANKS}
+                value={bankCode}
+                disabled={busy}
+                onValueChange={(v) => edit(() => setBankCode(v))}
+              />
+            )}
+          </LineField>
+          <LineField
+            label="Account Number"
+            helper={digits.length === 0 ? "10 digits" : undefined}
+          >
+            {({ id, describedBy }) => (
+              <input
+                id={id}
+                aria-describedby={describedBy}
+                inputMode="numeric"
+                autoComplete="off"
+                value={digits}
+                disabled={busy}
+                onChange={(e) => edit(() => setAccountNumber(e.target.value))}
+                className={lineInputClass(
+                  resolution.phase === "failed" &&
+                    payout.failedCopy === null &&
+                    resolution.message === NAME_MISMATCH_COPY,
+                )}
+              />
+            )}
+          </LineField>
+
+          {resolution.phase === "resolving" ? (
+            <div
+              role="status"
+              className="flex items-center gap-3 py-2 text-body text-text-2"
+            >
+              <Spinner size={20} kind="gradient" />
+              Checking this account with Paystack
+            </div>
+          ) : null}
+          {resolution.phase === "resolved" ? (
+            <div
+              role="status"
+              data-testid="resolved-name"
+              className="flex items-center gap-3 border-b border-border py-3 text-body-lg text-text"
+            >
+              <Check size={20} aria-hidden className="text-success" />
+              Account name: {resolution.resolution.account_name}
+            </div>
+          ) : null}
+          {failedMessage ? (
+            <div
+              role="alert"
+              data-testid="resolution-error"
+              className="flex items-start gap-3 border-b border-border py-3 text-body-lg text-text"
+            >
+              <AlertCircle
+                size={20}
+                aria-hidden
+                className="mt-0.5 shrink-0 text-error"
+              />
+              {failedMessage}
+            </div>
+          ) : null}
+          {payout.attachError ? (
+            <p role="alert" className="text-caption text-error">
+              {payout.attachError}
+            </p>
+          ) : null}
+
+          {resolution.phase === "failed" ? (
+            <Button
+              type="button"
+              kind="gradient-primary"
+              onClick={payout.reset}
+              className="w-full"
+            >
+              Try Again
+            </Button>
+          ) : resolution.phase === "resolved" ? (
+            <Button
+              type="submit"
+              kind="gradient-primary"
+              loading={payout.attaching}
+              className="w-full"
+            >
+              Confirm Account
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              kind={ready ? "gradient-primary" : "quiet"}
+              disabled={!ready}
+              loading={resolution.phase === "resolving"}
+              className="w-full"
+            >
+              Continue
+            </Button>
+          )}
+          {payout.exhausted && resolution.phase === "failed" ? (
+            <a
+              href={SUPPORT_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="cursor-pointer self-center text-body-lg font-semibold text-link hover:underline"
+            >
+              Contact Support
+            </a>
+          ) : null}
+        </form>
+      )}
+    </section>
+  );
+}

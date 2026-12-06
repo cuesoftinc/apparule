@@ -98,7 +98,7 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _tickers = TickerMode.of(context);
+    _tickers = TickerMode.valuesOf(context).enabled;
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
     _schedule();
   }
@@ -116,7 +116,8 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _resumed = state == AppLifecycleState.resumed;
-    _schedule();
+    // No frames run in the background, so the player is let go at once.
+    if (mounted) _reconcile();
   }
 
   @override
@@ -251,7 +252,7 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
     if (c == null) return;
     _controller = null;
     c.removeListener(_onValue);
-    unawaited(c.dispose());
+    unawaited(Future<void>.microtask(c.dispose));
     _spinnerTimer?.cancel();
     _spinner = false;
     if (_buffering) {

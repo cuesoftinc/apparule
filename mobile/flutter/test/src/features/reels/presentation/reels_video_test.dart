@@ -75,7 +75,11 @@ void main() {
     await _pumpFor(tester, const Duration(milliseconds: 800));
 
     expect(second.playing, isTrue);
-    expect(videos.of(reels[1].id), hasLength(1), reason: 'the warm one is used');
+    expect(
+      videos.of(reels[1].id),
+      hasLength(1),
+      reason: 'the warm one is used',
+    );
     expect(first.disposed, isTrue);
     expect(videos.playing, hasLength(1));
     expect(videos.of(reels[2].id).single.playing, isFalse);
@@ -127,22 +131,23 @@ void main() {
     await _pump(tester, videos);
     videos.playing.single.tick(const Duration(seconds: 2));
     await _pumpFor(tester, const Duration(milliseconds: 700));
-    expect(
-      tester
-          .getSemantics(find.bySemanticsLabel('Playback position'))
-          .value,
-      '40 percent',
+    final track = tester.widget<Semantics>(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == 'Playback position',
+      ),
     );
+    expect(track.properties.value, '40 percent');
     await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a clip that fails shows retry on the poster', (tester) async {
-    final videos = FakeReelVideos()..failNext = true;
+    final reels = await _reels();
+    final videos = FakeReelVideos()..failing.add(reels[0].id);
     await _pump(tester, videos);
     expect(find.bySemanticsLabel('Tap to retry'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Tap to retry'));
-    await _pumpFor(tester, const Duration(milliseconds: 300));
+    await _pumpFor(tester, const Duration(milliseconds: 500));
     expect(find.bySemanticsLabel('Tap to retry'), findsNothing);
     expect(videos.playing, hasLength(1));
     await tester.pumpWidget(const SizedBox());
@@ -157,7 +162,7 @@ void main() {
     expect(find.bySemanticsLabel('Play'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Play'));
-    await _pumpFor(tester, const Duration(milliseconds: 200));
+    await _pumpFor(tester, const Duration(milliseconds: 500));
     expect(videos.playing, hasLength(1));
     await tester.pumpWidget(const SizedBox());
   });

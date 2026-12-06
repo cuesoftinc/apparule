@@ -401,6 +401,19 @@ func TestEventRsvpAndAttendees(t *testing.T) {
 			t.Fatalf("attendee: %v", m)
 		}
 	}
+	interested := e.call(t, host, "GET", "/events/"+id+"/attendees?state=interested", nil).json(t)["items"].([]any)
+	if len(interested) != 1 || interested[0].(map[string]any)["state"] != "interested" {
+		t.Fatalf("interested attendees: %v", interested)
+	}
+	if r := e.call(t, host, "GET", "/events/"+id+"/attendees?state=maybe", nil); r.Status != 422 {
+		t.Fatalf("an unknown state: %d %s", r.Status, r.Body)
+	}
+	if m := e.call(t, host, "GET", "/events/"+id, nil).json(t); m["is_host"] != true {
+		t.Fatalf("the host reads is_host: %v", m)
+	}
+	if m := e.call(t, fans[0], "GET", "/events/"+id, nil).json(t); m["is_host"] != nil {
+		t.Fatalf("a guest is not the host: %v", m)
+	}
 	for name, who := range map[string]*service.Principal{"another designer": other, "an attendee": fans[0], "staff who is not the host": staff} {
 		if r := e.call(t, who, "GET", "/events/"+id+"/attendees", nil); r.Status != 404 {
 			t.Fatalf("%s reads the attendees: %d", name, r.Status)

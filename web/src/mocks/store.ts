@@ -17,6 +17,7 @@ import type {
   Notification,
   NotificationKind,
   NotificationPrefs,
+  PrivacyPrefs,
   OrderStatus,
   Post,
   PublicProfile,
@@ -30,6 +31,13 @@ import { canTransition } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { currencyExponent } from "@/lib/format";
 import { MockApiError } from "./http";
+import {
+  seedStories,
+  seedViews,
+  sponsoredPostId,
+  type StoryRow,
+  type ViewRow,
+} from "./stories";
 import {
   daysAgo,
   seedAccounts,
@@ -152,9 +160,9 @@ export const QC_ORDER_SIDE: [code: string, guidance: string][] = [
 const KIND_TO_PREF: Record<NotificationKind, keyof NotificationPrefs> = {
   quote: "quotes",
   status_change: "order_status",
-  like: "social",
-  follow: "social",
-  comment: "social",
+  like: "likes",
+  follow: "new_followers",
+  comment: "comments",
   payout: "payouts",
 };
 
@@ -252,6 +260,14 @@ export class MockStore {
   /** `${followerAccountId}:${designerUsername}` */
   follows = new Set<string>(seedFollows.map(([a, d]) => `${a}:${d}`));
   blocks = new Set<string>();
+  /** Stories (D67): rows, per-viewer seen keys `${accountId}:${storyId}`, views. */
+  stories: StoryRow[] = seedStories();
+  storySeen = new Set<string>();
+  storyViews: ViewRow[] = seedViews();
+  /** A followed designer is live now (the LIVE ring on the tray). */
+  liveNow = true;
+  /** Reposts `${accountId}:${postId}` (C43). */
+  reposts = new Set<string>();
   /** Idempotency replay cache: key → serialized response (api.md §4). */
   idempotency = new Map<string, { payloadHash: string; response: unknown }>();
   /** Current pending checkout reference by order; mock checkout usually settles immediately. */
@@ -292,6 +308,10 @@ export class MockStore {
       ...deepClone(post),
       liked: this.likes.has(`${viewerId}:${post.id}`),
       saved: this.saves.has(`${viewerId}:${post.id}`),
+      reposted: this.reposts.has(`${viewerId}:${post.id}`),
+      repost_count:
+        (post.repost_count ?? 0) +
+        [...this.reposts].filter((k) => k.endsWith(`:${post.id}`)).length,
     };
   }
 
@@ -345,12 +365,14 @@ export class MockStore {
         Account,
         | "username"
         | "display_name"
+        | "bio"
         | "profile_location"
         | "measurement_template"
       >
     > & {
       /** Partial per-event toggles — merged over the existing prefs. */
       notification_prefs?: Partial<NotificationPrefs>;
+      privacy_prefs?: Partial<PrivacyPrefs>;
     },
   ): Account {
     const account = this.accountByUsername(username);
@@ -373,6 +395,18 @@ export class MockStore {
     }
     if (patch.display_name !== undefined)
       account.display_name = patch.display_name;
+    if (patch.bio !== undefined) {
+      if (patch.bio.length > 300) {
+        throw new MockApiError(
+          "validation_failed",
+          "Bio is at most 300 characters",
+          422,
+        );
+      }
+      account.bio = patch.bio;
+      const designer = this.designerByUsername(account.username);
+      if (designer) designer.bio = patch.bio;
+    }
     if (patch.profile_location !== undefined) {
       account.profile_location = patch.profile_location;
       // The designer profile's cached location mirrors the account's —
@@ -385,6 +419,12 @@ export class MockStore {
       account.notification_prefs = {
         ...account.notification_prefs,
         ...patch.notification_prefs,
+      };
+    }
+    if (patch.privacy_prefs !== undefined) {
+      account.privacy_prefs = {
+        ...account.privacy_prefs,
+        ...patch.privacy_prefs,
       };
     }
     if (patch.measurement_template !== undefined) {
@@ -515,6 +555,40 @@ export class MockStore {
           new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
       )
       .map((p) => this.viewPost(p, viewer.id));
+  }
+
+  /** For You (api.md §2.3): every visible look of someone else, engagement over age, followed designers ahead. */
+  forYou(viewerUsername: string): Post[] {
+    const viewer = this.accountByUsername(viewerUsername);
+    const followed = (p: Post) =>
+      this.follows.has(`${viewer.id}:${p.designer.username}`);
+    const sponsoredId = sponsoredPostId(this, viewerUsername);
+    const ranked = this.posts
+      .filter(
+        (p) => p.designer.username !== viewerUsername && p.id !== sponsoredId,
+      )
+      .sort(
+        (a, b) =>
+          Number(followed(b)) - Number(followed(a)) ||
+          b.like_count - a.like_count,
+      );
+    // D77: one Sponsored card after the third organic one.
+    if (sponsoredId) {
+      const at = Math.min(3, ranked.length);
+      const sponsored = this.posts.find((p) => p.id === sponsoredId)!;
+      ranked.splice(at, 0, sponsored);
+    }
+    return ranked.map((p) => this.viewPost(p, viewer.id));
+  }
+
+  setRepost(postId: string, viewerUsername: string, on: boolean): number {
+    const viewer = this.accountByUsername(viewerUsername);
+    const post = this.posts.find((p) => p.id === postId);
+    if (!post) throw new MockApiError("not_found", "Post not found", 404);
+    const key = `${viewer.id}:${postId}`;
+    if (on) this.reposts.add(key);
+    else this.reposts.delete(key);
+    return this.viewPost(post, viewer.id).repost_count ?? 0;
   }
 
   explore(
@@ -1682,6 +1756,13 @@ export class MockStore {
     if (!bankCode) {
       throw new MockApiError("validation_failed", "Pick your bank", 422);
     }
+    if (accountNumber === "1111111111") {
+      throw new MockApiError(
+        "bank_name_mismatch",
+        "This account name doesn't match your verified name. Check the number and try again.",
+        422,
+      );
+    }
     if (!/^\d{10}$/.test(accountNumber) || accountNumber.startsWith("00")) {
       throw new MockApiError(
         "bank_resolution_failed",
@@ -1744,7 +1825,9 @@ export class MockStore {
         pending += net;
         transactions.push({
           id: `txn-held-${order.id}`,
+          request_id: order.id,
           kind: "escrow_held",
+          label: `${order.post.caption} · held in escrow`,
           amount_cents: net,
           currency: order.currency,
           order_number: `#${order.order_number}`,
@@ -1760,7 +1843,11 @@ export class MockStore {
           order.created_at;
         transactions.push({
           id: `txn-payout-${order.id}`,
+          request_id: order.id,
           kind: "payout",
+          label: designer.payout_account.bank_name
+            ? `Payout to ${designer.payout_account.bank_name} ••${designer.payout_account.account_last4}`
+            : `${order.post.caption} · released`,
           amount_cents: net,
           currency: order.currency,
           order_number: `#${order.order_number}`,
@@ -1769,7 +1856,9 @@ export class MockStore {
         });
         transactions.push({
           id: `txn-fee-${order.id}`,
+          request_id: order.id,
           kind: "fee_line",
+          label: "Apparule fee 10%",
           amount_cents: -order.payment.platform_fee_cents,
           currency: order.currency,
           order_number: `#${order.order_number}`,
@@ -1802,16 +1891,21 @@ export class MockStore {
     const reporter = this.accountByUsername(reporterUsername);
     const post = this.posts.find((p) => p.id === subjectId);
     const comment = this.comments.find((c) => c.id === subjectId);
+    const storyRow = this.stories.find((st) => st.id === subjectId);
     const report: Report = {
       id: id("rep"),
       reporter: { id: reporter.id, username: reporter.username },
       subject_kind: subjectKind,
       subject_id: subjectId,
       subject_preview: {
-        text: post?.caption ?? comment?.body ?? subjectId,
-        thumb_url: post?.media[0]?.url ?? null,
+        text:
+          post?.caption ?? comment?.body ?? storyRow?.text_overlay ?? subjectId,
+        thumb_url: post?.media[0]?.url ?? storyRow?.media_url ?? null,
         author_username:
-          post?.designer.username ?? comment?.author.username ?? null,
+          post?.designer.username ??
+          comment?.author.username ??
+          storyRow?.author ??
+          null,
       },
       reason,
       detail: detail ?? null,
