@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
@@ -27,7 +28,7 @@ typedef MeasurementEntry = ({
 class MeasurementsView extends StatefulWidget {
   const MeasurementsView({
     required this.title,
-    required this.eyebrow,
+    this.eyebrow,
     required this.heading,
     required this.entries,
     required this.onBack,
@@ -45,7 +46,10 @@ class MeasurementsView extends StatefulWidget {
   });
 
   final String title;
-  final String eyebrow;
+
+  /// The page lead under the header; the expanded frames carry it on the 3D
+  /// body pane beside the list, so the list's header stands alone.
+  final String? eyebrow;
   final String heading;
   final List<MeasurementEntry> entries;
   final VoidCallback onBack;
@@ -95,7 +99,7 @@ class _MeasurementsViewState extends State<MeasurementsView> {
         AppHeader(
           style: AppHeaderStyle.largeTitle,
           title: widget.title,
-          eyebrow: widget.eyebrow,
+          eyebrow: context.windowClass.isExpanded ? null : widget.eyebrow,
           heading: widget.heading,
           onBack: widget.onBack,
           backLabel: l10n.captureBack,

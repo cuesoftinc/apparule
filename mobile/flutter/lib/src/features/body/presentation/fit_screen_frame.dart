@@ -67,9 +67,17 @@ class FitScreenFrame extends StatelessWidget {
 /// The 12 px gap above the stage and the 20 px side padding; a canvas wider
 /// than the screen scales down to fit.
 class FitStageBlock extends StatelessWidget {
-  const FitStageBlock({required this.child, super.key});
+  const FitStageBlock({
+    required this.child,
+    this.alignment = Alignment.center,
+    super.key,
+  });
 
   final Widget child;
+
+  /// Where a canvas narrower than the room sits; the iPad panes draw it at
+  /// the left, 20 in.
+  final Alignment alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +88,11 @@ class FitStageBlock extends StatelessWidget {
         AppSpaceTokens.s20,
         0,
       ),
-      child: FittedBox(fit: BoxFit.scaleDown, child: child),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: alignment,
+        child: child,
+      ),
     );
   }
 }

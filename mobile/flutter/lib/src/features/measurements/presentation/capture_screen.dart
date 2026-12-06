@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/capture_results_signal.dart';
+import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -25,6 +27,9 @@ import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/tip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/body/data/body_repository.dart';
+import 'package:apparule/src/features/body/domain/body_profile.dart';
+import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
@@ -118,55 +123,98 @@ class CaptureScreen extends ConsumerWidget {
       if (context.mounted) viewModel.resumeCapture();
     }
 
-    return Scaffold(
-      backgroundColor: colors.bgGround,
-      body: SafeArea(
-        child: switch (state.step) {
-          CaptureStep.camera => _CameraStep(
-            state: state,
-            camera: camera,
-            viewModel: viewModel,
+    final framed = !context.windowClass.isCompact;
+    final results = state.step == CaptureStep.results;
+    final content = switch (state.step) {
+      CaptureStep.camera => _CameraStep(
+        state: state,
+        camera: camera,
+        viewModel: viewModel,
+        onBack: back,
+        onHelp: help,
+      ),
+      CaptureStep.height => _HeightStep(
+        state: state,
+        viewModel: viewModel,
+        onBack: back,
+      ),
+      CaptureStep.processing => _ProcessingStep(state: state),
+      CaptureStep.qcFail => _QcFailStep(
+        state: state,
+        viewModel: viewModel,
+        onBack: back,
+        onHelp: help,
+      ),
+      CaptureStep.results => _ResultsStep(
+        state: state,
+        viewModel: viewModel,
+        onBack: back,
+        onHelp: help,
+      ),
+      CaptureStep.permission => Column(
+        children: <Widget>[
+          AppHeader(
+            title: l10n.captureHeaderTitle,
             onBack: back,
-            onHelp: help,
+            backLabel: l10n.captureBack,
           ),
-          CaptureStep.height => _HeightStep(
-            state: state,
-            viewModel: viewModel,
-            onBack: back,
+          Expanded(
+            child: EmptyStateBody(
+              kind: EmptyStateKind.cameraPermission,
+              onCta: _openSystemSettings,
+              onSecondaryCta: () =>
+                  const ManualEntryRoute().pushReplacement(context),
+            ),
           ),
-          CaptureStep.processing => _ProcessingStep(state: state),
-          CaptureStep.qcFail => _QcFailStep(
-            state: state,
-            viewModel: viewModel,
-            onBack: back,
-            onHelp: help,
-          ),
-          CaptureStep.results => _ResultsStep(
-            state: state,
-            viewModel: viewModel,
-            onBack: back,
-            onHelp: help,
-          ),
-          CaptureStep.permission => Column(
-            children: <Widget>[
-              AppHeader(
-                title: l10n.captureHeaderTitle,
+        ],
+      ),
+    };
+    // The viewfinder lays itself out in the window; the pages that follow it
+    // are one centred column, as the other iPad pages are.
+    final columned = framed && state.step != CaptureStep.camera
+        ? _CaptureColumn(child: content)
+        : content;
+    final scaffold = Scaffold(
+      backgroundColor: results ? context.pageGround : colors.bgGround,
+      body: SafeArea(child: columned),
+    );
+    if (!results) return scaffold;
+    // The measurements are a page of the You tab on an iPad: the rail
+    // beside them and, in landscape, the 3D body beside the list.
+    final body = framed && context.windowClass.isExpanded
+        ? _pendingBody(state)
+        : null;
+    return _ResultsSignal(
+      child: body == null
+          ? scaffold
+          : SplitPanes(
+              primaryWidth: (width) => 429,
+              divider: false,
+              primary: YourBodyScreen(
+                profile: body,
+                showTryLooks: false,
                 onBack: back,
-                backLabel: l10n.captureBack,
+                onRetake: viewModel.retakeSession,
               ),
-              Expanded(
-                child: EmptyStateBody(
-                  kind: EmptyStateKind.cameraPermission,
-                  onCta: _openSystemSettings,
-                  onSecondaryCta: () =>
-                      const ManualEntryRoute().pushReplacement(context),
-                ),
-              ),
-            ],
-          ),
+              secondary: scaffold,
+            ),
+    );
+  }
+
+  /// The body the pending scan builds, for the landscape 3D pane.
+  static BodyProfile? _pendingBody(CaptureState state) {
+    final session = state.session;
+    if (session == null) return null;
+    return bodyFromSessions(<BodySource>[
+      (
+        method: session.method,
+        heightCm: state.heightCm ?? session.inputHeightCm,
+        measurementsCm: <String, double>{
+          for (final measurement in session.measurements)
+            measurement.name: measurement.valueCm,
         },
       ),
-    );
+    ]);
   }
 
   /// Settings deep-link (flows/vault.md §1 camera-permission edge case).
@@ -177,6 +225,58 @@ class CaptureScreen extends ConsumerWidget {
     if (await canLaunchUrl(uri)) await launchUrl(uri);
   }
 }
+
+/// Tells the adaptive frame the measurements are on screen, for as long as
+/// this is mounted.
+class _ResultsSignal extends ConsumerStatefulWidget {
+  const _ResultsSignal({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_ResultsSignal> createState() => _ResultsSignalState();
+}
+
+class _ResultsSignalState extends ConsumerState<_ResultsSignal> {
+  late final ValueNotifier<bool> _shown = ref.read(captureResultsProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _shown.value = true;
+  }
+
+  @override
+  void dispose() {
+    _shown.value = false;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// The pages after the viewfinder on a medium or expanded window: one column
+/// centred in the window, the header inside it.
+class _CaptureColumn extends StatelessWidget {
+  const _CaptureColumn({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = AdaptiveMetrics.columnWidth(context.windowSize.width, 0);
+    return Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(width: width, child: child),
+    );
+  }
+}
+
+/// The camera step's column on a medium window: 600 at 744 growing to 640 at
+/// 834 (Figma's iPad mini and 11 inch frames).
+double captureColumnWidth(double windowWidth) =>
+    (600 + (windowWidth - 744) * 4 / 9).clamp(600, 640).roundToDouble();
 
 /// "5 ft 8 in" of a canonical cm height.
 String _feetInches(double cm) {
@@ -209,6 +309,18 @@ class _CameraStep extends StatelessWidget {
   /// frame around a 260 px camera card (iOS, Android).
   static const double _minHeightIos = 566;
   static const double _minHeightAndroid = 590;
+
+  /// The camera card's width over its height on the iPad frames (560 by 727,
+  /// 478 by 620).
+  static const double _cardAspect = 0.77;
+  static const double _minCardHeight = 260;
+
+  /// Medium: the step block (36), the gap above the card (12), the tips (77)
+  /// and the controls (122) around the card.
+  static const double _mediumChrome = 36 + 12 + 77 + 122;
+
+  /// Expanded: 22 above and below the card block, 12 of it inside.
+  static const double _paneCardMargin = 22 + 22 + 12;
 
   @override
   Widget build(BuildContext context) {
@@ -284,8 +396,9 @@ class _CameraStep extends StatelessWidget {
     ];
     final windowClass = context.windowClass;
 
-    // Expanded windows: the preview card on the left, the guidance and the
-    // controls in a pane on the right (the iPad landscape frame).
+    // Expanded windows (the iPad landscape frame): the camera card centred in
+    // the pane that is left of a 340 guidance pane, the pane's contents
+    // centred top to bottom.
     if (windowClass.isExpanded) {
       return Column(
         children: <Widget>[
@@ -294,16 +407,30 @@ class _CameraStep extends StatelessWidget {
             child: Row(
               children: <Widget>[
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpaceTokens.s24),
-                    child: Center(
-                      child: AspectRatio(aspectRatio: 0.77, child: preview),
-                    ),
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final high = math.max<double>(
+                        box.maxHeight - _paneCardMargin,
+                        _minCardHeight,
+                      );
+                      final cardHeight = math.min<double>(
+                        high,
+                        (box.maxWidth - 2 * AppSpaceTokens.s20) / _cardAspect,
+                      );
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.only(
+                            top: AppSpaceTokens.s12,
+                          ),
+                          child: SizedBox(
+                            width: cardHeight * _cardAspect,
+                            height: cardHeight,
+                            child: preview,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                ),
-                ColoredBox(
-                  color: colors.lineHairline,
-                  child: const SizedBox(width: 1, height: double.infinity),
                 ),
                 SizedBox(
                   width: 340,
@@ -315,17 +442,51 @@ class _CameraStep extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: AppSpaceTokens.s12,
                         children: <Widget>[
-                          stepIndicator,
-                          Container(height: 1, color: colors.lineHairline),
-                          ...tips,
-                          const SizedBox(height: AppSpaceTokens.s8),
-                          Align(
-                            child: SizedBox(width: 128, child: heightField),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpaceTokens.s20,
+                              AppSpaceTokens.s4,
+                              AppSpaceTokens.s20,
+                              0,
+                            ),
+                            child: stepIndicator,
                           ),
-                          Align(child: shutter),
-                          Align(child: timer),
+                          const SizedBox(height: AppSpaceTokens.s16 + 14),
+                          Container(
+                            width: 259,
+                            height: 1,
+                            color: colors.lineHairline,
+                          ),
+                          const SizedBox(height: AppSpaceTokens.s10),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: AppSpaceTokens.s10,
+                            children: tips,
+                          ),
+                          const SizedBox(height: AppSpaceTokens.s16),
+                          SizedBox(
+                            width: 300,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: AppSpaceTokens.s8,
+                              ),
+                              child: Column(
+                                children: <Widget>[
+                                  SizedBox(width: 128, child: heightField),
+                                  shutter,
+                                  SizedBox(
+                                    width: 128,
+                                    height: 44,
+                                    child: Align(
+                                      alignment: Alignment.centerRight,
+                                      child: timer,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -429,15 +590,106 @@ class _CameraStep extends StatelessWidget {
     if (windowClass.isCompact) {
       return scrollBody(<Widget>[header, ...bodyChildren], minHeight);
     }
+    // Medium windows (iPad portrait): Figma's 600 column (640 at 834), the
+    // camera card at its 0.77 aspect, the rest in the order of the phone.
+    final column = captureColumnWidth(context.windowSize.width);
     return Column(
       children: <Widget>[
         header,
         Expanded(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: scrollBody(bodyChildren, minHeight - 56),
-            ),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final across = column - 2 * AppSpaceTokens.s20;
+              final room = box.maxHeight - _mediumChrome;
+              final cardHeight = math.min<double>(
+                across / _cardAspect,
+                math.max<double>(room, _minCardHeight),
+              );
+              return Align(
+                alignment: Alignment.topCenter,
+                child: SingleChildScrollView(
+                  child: SizedBox(
+                    width: column,
+                    child: Column(
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpaceTokens.s20,
+                            AppSpaceTokens.s4,
+                            AppSpaceTokens.s20,
+                            0,
+                          ),
+                          child: stepIndicator,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: AppSpaceTokens.s12,
+                          ),
+                          child: SizedBox(
+                            width: cardHeight * _cardAspect,
+                            height: cardHeight,
+                            child: preview,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpaceTokens.s20,
+                            AppSpaceTokens.s14,
+                            AppSpaceTokens.s20,
+                            0,
+                          ),
+                          child: Column(
+                            spacing: AppSpaceTokens.s10,
+                            children: <Widget>[
+                              Container(height: 1, color: colors.lineHairline),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: AppSpaceTokens.s12,
+                                children: <Widget>[
+                                  Expanded(child: tips[0]),
+                                  Expanded(child: tips[1]),
+                                ],
+                              ),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: AppSpaceTokens.s12,
+                                children: <Widget>[
+                                  Expanded(child: tips[2]),
+                                  Expanded(child: tips[3]),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpaceTokens.s20,
+                            40,
+                            AppSpaceTokens.s20,
+                            AppSpaceTokens.s8,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: <Widget>[
+                              SizedBox(width: 128, child: heightField),
+                              shutter,
+                              SizedBox(
+                                width: 128,
+                                height: 44,
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: timer,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ],
