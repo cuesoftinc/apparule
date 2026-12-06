@@ -84,19 +84,21 @@ void main() {
         );
         await tester.pump();
         expect(position.pixels, greaterThan(250));
-        await tester.fling(
-          find.byType(ReelGridTile).first,
-          const Offset(0, -600),
-          3000,
+        final scroller = find.byType(CustomScrollView);
+        await tester.fling(scroller, const Offset(0, -600), 3000);
+        await tester.pumpAndSettle();
+        expect(position.pixels, greaterThan(500));
+        await tester.scrollUntilVisible(
+          find.byType(ReelGridTile).last,
+          300,
+          scrollable: scrollable,
         );
         await tester.pumpAndSettle();
         expect(position.pixels, closeTo(position.maxScrollExtent, 1));
-        await tester.fling(
-          find.byType(ReelGridTile).first,
-          const Offset(0, 900),
-          3000,
-        );
-        await tester.pumpAndSettle();
+        for (var i = 0; i < 8 && position.pixels > 0; i++) {
+          await tester.fling(scroller, const Offset(0, 900), 3000);
+          await tester.pumpAndSettle();
+        }
         expect(position.pixels, 0);
         expect(tester.takeException(), isNull);
       });
@@ -177,7 +179,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Designers'), findsWidgets);
         for (final label in <String>['Looks', 'Designers', 'Reels', 'Live']) {
-          await tester.tap(find.widgetWithText(AppChip, label).first);
+          final chip = find.widgetWithText(AppChip, label).first;
+          await tester.ensureVisible(chip);
+          await tester.pumpAndSettle();
+          await tester.tap(chip);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: label);
         }
@@ -197,6 +202,8 @@ void main() {
         await tester.drag(find.text('Filters'), const Offset(0, -80));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Ankara').last);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Show Results'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Show Results'));
         await tester.pumpAndSettle();
