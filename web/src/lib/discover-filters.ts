@@ -7,11 +7,7 @@ import type { Post } from "@/models";
 export type ExploreCategory = "all" | "women" | "men" | "ankara" | "asoOke";
 export type PriceBand = "budget" | "mid" | "premium";
 export type ExploreSort =
-  | "bestMatch"
-  | "newest"
-  | "mostLiked"
-  | "priceLow"
-  | "priceHigh";
+  "bestMatch" | "newest" | "mostLiked" | "priceLow" | "priceHigh";
 
 /** Chip row order: Fits You, then the categories, then the city chip. */
 export const CHIP_ORDER = [
@@ -42,34 +38,36 @@ export function chipLabel(key: ChipKey, lit: boolean, city: string): string {
 }
 
 /** Style tags each category keeps; "all" keeps everything. */
-export const CATEGORY_TAGS: Record<ExploreCategory, ReadonlySet<string> | null> =
-  {
-    all: null,
-    women: new Set([
-      "bridal",
-      "bridesmaids",
-      "weddingdress",
-      "gown",
-      "eveningwear",
-      "evening",
-      "ballgown",
-      "mermaid",
-      "asoebi",
-      "silkslip",
-      "redgown",
-      "dress",
-      "skirt",
-    ]),
-    men: new Set([
-      "menswear",
-      "groom",
-      "groomsmen",
-      "weddingmenswear",
-      "senator",
-    ]),
-    ankara: new Set(["ankara"]),
-    asoOke: new Set(["asooke"]),
-  };
+export const CATEGORY_TAGS: Record<
+  ExploreCategory,
+  ReadonlySet<string> | null
+> = {
+  all: null,
+  women: new Set([
+    "bridal",
+    "bridesmaids",
+    "weddingdress",
+    "gown",
+    "eveningwear",
+    "evening",
+    "ballgown",
+    "mermaid",
+    "asoebi",
+    "silkslip",
+    "redgown",
+    "dress",
+    "skirt",
+  ]),
+  men: new Set([
+    "menswear",
+    "groom",
+    "groomsmen",
+    "weddingmenswear",
+    "senator",
+  ]),
+  ankara: new Set(["ankara"]),
+  asoOke: new Set(["asooke"]),
+};
 
 /** The currencies the price band offers, in the order the dialog draws them. */
 export const PRICE_CURRENCIES = ["NGN", "USD", "GBP", "EUR", "GHS"] as const;
@@ -186,7 +184,9 @@ export function applyFilters(
   const tags = f.category ? CATEGORY_TAGS[f.category] : null;
   const kept = posts.filter(
     (post) =>
-      (searching || tags === null || post.style_tags.some((t) => tags.has(t))) &&
+      (searching ||
+        tags === null ||
+        post.style_tags.some((t) => tags.has(t))) &&
       (f.city === null || post.designer.city === f.city) &&
       (f.band === null || inBand(post, f)),
   );

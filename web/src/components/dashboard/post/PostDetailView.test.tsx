@@ -43,7 +43,15 @@ const post: Post = {
   currency: "GBP",
   turnaround_days: 21,
   media: [
-    { id: "m1", post_id: "post-1", url: "/demo/outfit-w00.jpg", position: 0, alt_text: "Strapless dress", width: 1, height: 1 },
+    {
+      id: "m1",
+      post_id: "post-1",
+      url: "/demo/outfit-w00.jpg",
+      position: 0,
+      alt_text: "Strapless dress",
+      width: 1,
+      height: 1,
+    },
   ],
   like_count: 4700,
   comment_count: 86,
@@ -117,7 +125,9 @@ const thread = {
   toggleLike: vi.fn(),
 };
 
-function show(props: Partial<React.ComponentProps<typeof PostDetailView>> = {}) {
+function show(
+  props: Partial<React.ComponentProps<typeof PostDetailView>> = {},
+) {
   return render(
     <ToastProvider>
       <PostDetailView postId="post-1" {...props} />
@@ -139,7 +149,9 @@ beforeEach(() => {
 describe("loaded (tablet and desktop)", () => {
   it("draws the header, actions, price row, caption and age", () => {
     show();
-    expect(screen.getByText("Atelier Zainab", { selector: "span" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Atelier Zainab", { selector: "span" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Abuja · Made to Measure")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Like" })).toBeInTheDocument();
     expect(screen.getByText("4.7k")).toBeInTheDocument();
@@ -183,10 +195,16 @@ describe("loaded (tablet and desktop)", () => {
   it("a comment like goes to the thread; Reply seeds the composer with the mention", async () => {
     show();
     const row = screen.getAllByTestId("post-comment")[0];
-    await userEvent.click(within(row).getByRole("button", { name: "Like comment" }));
+    await userEvent.click(
+      within(row).getByRole("button", { name: "Like comment" }),
+    );
     expect(thread.toggleLike).toHaveBeenCalledWith("c1");
-    await userEvent.click(within(row).getByRole("button", { name: "Reply to chidi.okafor" }));
-    expect(screen.getByLabelText("Add a comment")).toHaveValue("@chidi.okafor ");
+    await userEvent.click(
+      within(row).getByRole("button", { name: "Reply to chidi.okafor" }),
+    );
+    expect(screen.getByLabelText("Add a comment")).toHaveValue(
+      "@chidi.okafor ",
+    );
     expect(screen.getByText("Replying to @chidi.okafor")).toBeInTheDocument();
   });
 
@@ -197,7 +215,9 @@ describe("loaded (tablet and desktop)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Post comment" }));
     expect(thread.send).toHaveBeenCalledWith("Love it", null);
     const row = screen.getAllByTestId("post-comment")[0];
-    await userEvent.click(within(row).getByRole("button", { name: /Reply to/ }));
+    await userEvent.click(
+      within(row).getByRole("button", { name: /Reply to/ }),
+    );
     await userEvent.type(screen.getByLabelText("Add a comment"), "yes");
     await userEvent.click(screen.getByRole("button", { name: "Post comment" }));
     expect(thread.send).toHaveBeenLastCalledWith("@chidi.okafor yes", "c1");
@@ -224,8 +244,13 @@ describe("states", () => {
   it("loading draws the skeleton anatomy with the Comments title", () => {
     postMock.mockReturnValue({ ...detail, post: null, loading: true });
     show();
-    expect(screen.getByTestId("post-detail-loading")).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("heading", { name: "Comments" })).toBeInTheDocument();
+    expect(screen.getByTestId("post-detail-loading")).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Comments" }),
+    ).toBeInTheDocument();
   });
 
   it("an error offers Try Again", async () => {
@@ -237,13 +262,15 @@ describe("states", () => {
 
   it("comments loading, empty and error each have their own copy", async () => {
     threadMock.mockReturnValue({ ...thread, status: "loading", threads: [] });
-    const a = show();
-    expect(screen.getByRole("status", { name: "Loading comments" })).toBeInTheDocument();
-    a.unmount();
+    const { unmount: unmountA } = show();
+    expect(
+      screen.getByRole("status", { name: "Loading comments" }),
+    ).toBeInTheDocument();
+    unmountA();
     threadMock.mockReturnValue({ ...thread, threads: [], empty: true });
-    const b = show();
+    const { unmount: unmountB } = show();
     expect(screen.getByText("No comments yet")).toBeInTheDocument();
-    b.unmount();
+    unmountB();
     threadMock.mockReturnValue({ ...thread, status: "error", threads: [] });
     show();
     await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
@@ -264,15 +291,18 @@ describe("page variant", () => {
     authMock.mockReturnValue({ status: "signed_out", account: null });
     show({ variant: "page", signedOut: true, onRequest: vi.fn() });
     expect(
-      screen.getByText("Sign in to request this outfit made to your measurements."),
+      screen.getByText(
+        "Sign in to request this outfit made to your measurements.",
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Sign In to Request" })).toHaveAttribute(
-      "href",
-      "/signin",
-    );
+    expect(
+      screen.getByRole("link", { name: "Sign In to Request" }),
+    ).toHaveAttribute("href", "/signin");
     expect(screen.queryByLabelText("Add a comment")).toBeNull();
     expect(screen.queryByTestId("detail-request-cta")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Comments" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Comments" }),
+    ).toBeInTheDocument();
   });
 });
 

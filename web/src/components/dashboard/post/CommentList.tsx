@@ -107,7 +107,10 @@ function Row({ comment, isAuthor, reply, posting, onLike, onReply }: RowProps) {
         disabled={posting}
         className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-pill p-2.5 text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
       >
-        <Heart size={24} className={clsx(comment.liked && "fill-like text-like")} />
+        <Heart
+          size={24}
+          className={clsx(comment.liked && "fill-like text-like")}
+        />
         <span className="tnum font-display text-body font-medium">
           {formatCount(comment.like_count)}
         </span>

@@ -74,7 +74,11 @@ describe("chip row", () => {
 
 describe("applyFilters", () => {
   const posts = [
-    post("a", { style_tags: ["ankara"], like_count: 5, base_price_cents: 2_000_000 }),
+    post("a", {
+      style_tags: ["ankara"],
+      like_count: 5,
+      base_price_cents: 2_000_000,
+    }),
     post("b", {
       style_tags: ["asooke"],
       like_count: 90,
@@ -82,12 +86,18 @@ describe("applyFilters", () => {
       designer: { ...post("x").designer, city: "Abuja" },
       created_at: "2026-12-05T10:00:00Z",
     }),
-    post("c", { style_tags: ["menswear"], like_count: 40, base_price_cents: null }),
+    post("c", {
+      style_tags: ["menswear"],
+      like_count: 40,
+      base_price_cents: null,
+    }),
   ];
 
   it("keeps a category's tags and drops the rest", () => {
     const f = { ...DEFAULT_FILTERS, category: "ankara" as const };
-    expect(applyFilters(posts, f, { searching: false }).map((p) => p.id)).toEqual(["a"]);
+    expect(
+      applyFilters(posts, f, { searching: false }).map((p) => p.id),
+    ).toEqual(["a"]);
   });
 
   it("a search skips the category tags", () => {
@@ -97,23 +107,35 @@ describe("applyFilters", () => {
 
   it("narrows by city and by price band in the chosen currency", () => {
     expect(
-      applyFilters(posts, { ...DEFAULT_FILTERS, city: "Abuja" }, { searching: false }).map(
-        (p) => p.id,
-      ),
+      applyFilters(
+        posts,
+        { ...DEFAULT_FILTERS, city: "Abuja" },
+        { searching: false },
+      ).map((p) => p.id),
     ).toEqual(["b"]);
     expect(
-      applyFilters(posts, { ...DEFAULT_FILTERS, band: "mid" }, { searching: false }).map(
-        (p) => p.id,
-      ),
+      applyFilters(
+        posts,
+        { ...DEFAULT_FILTERS, band: "mid" },
+        { searching: false },
+      ).map((p) => p.id),
     ).toEqual(["b"]);
     expect(
-      applyFilters(posts, { ...DEFAULT_FILTERS, band: "mid", currency: "USD" }, { searching: false }),
+      applyFilters(
+        posts,
+        { ...DEFAULT_FILTERS, band: "mid", currency: "USD" },
+        { searching: false },
+      ),
     ).toEqual([]);
   });
 
   it("sorts, with quote-on-request posts last for price", () => {
     const run = (sort: typeof DEFAULT_FILTERS.sort) =>
-      applyFilters(posts, { ...DEFAULT_FILTERS, sort }, { searching: false }).map((p) => p.id);
+      applyFilters(
+        posts,
+        { ...DEFAULT_FILTERS, sort },
+        { searching: false },
+      ).map((p) => p.id);
     expect(run("mostLiked")).toEqual(["b", "c", "a"]);
     expect(run("newest")[0]).toBe("b");
     expect(run("priceLow")).toEqual(["a", "b", "c"]);

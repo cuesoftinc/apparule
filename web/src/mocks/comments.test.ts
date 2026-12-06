@@ -36,24 +36,32 @@ describe("replies", () => {
 
 describe("comment likes", () => {
   it("is idempotent, per viewer, and answers the comment as the viewer sees it", () => {
-    const before = store.commentsFor(POST, "kiki.adeyemi").find((c) => c.id === "cmt-3")!;
+    const before = store
+      .commentsFor(POST, "kiki.adeyemi")
+      .find((c) => c.id === "cmt-3")!;
     const liked = store.setCommentLike("cmt-3", "kiki.adeyemi", true);
     expect(liked.liked).toBe(true);
     expect(liked.like_count).toBe(before.like_count + 1);
     expect(store.setCommentLike("cmt-3", "kiki.adeyemi", true).like_count).toBe(
       before.like_count + 1,
     );
-    const mine = store.commentsFor(POST, "kiki.adeyemi").find((c) => c.id === "cmt-3")!;
-    const theirs = store.commentsFor(POST, "amara.designs").find((c) => c.id === "cmt-3")!;
+    const mine = store
+      .commentsFor(POST, "kiki.adeyemi")
+      .find((c) => c.id === "cmt-3")!;
+    const theirs = store
+      .commentsFor(POST, "amara.designs")
+      .find((c) => c.id === "cmt-3")!;
     expect(mine.liked).toBe(true);
     expect(theirs.liked).toBe(false);
-    expect(store.setCommentLike("cmt-3", "kiki.adeyemi", false).like_count).toBe(
-      before.like_count,
-    );
+    expect(
+      store.setCommentLike("cmt-3", "kiki.adeyemi", false).like_count,
+    ).toBe(before.like_count);
   });
 
   it("an unknown comment is not found", () => {
-    expect(() => store.setCommentLike("nope", "kiki.adeyemi", true)).toThrow(MockApiError);
+    expect(() => store.setCommentLike("nope", "kiki.adeyemi", true)).toThrow(
+      MockApiError,
+    );
   });
 });
 

@@ -40,10 +40,18 @@ const CURRENCY_NAMES: Record<string, string> = {
 const BANDS: PriceBand[] = ["budget", "mid", "premium"];
 const SORTS = Object.keys(SORT_LABELS) as ExploreSort[];
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <section className="flex flex-col gap-3 pt-5">
-      <h3 className="font-display text-body-lg font-medium text-text">{title}</h3>
+      <h3 className="font-display text-body-lg font-medium text-text">
+        {title}
+      </h3>
       {children}
     </section>
   );
@@ -173,9 +181,7 @@ function FiltersBody({
               key={band}
               label={bandLabel(band, draft.currency, formatMoney)}
               kind={draft.band === band ? "selected" : "default"}
-              onClick={() =>
-                set({ band: draft.band === band ? null : band })
-              }
+              onClick={() => set({ band: draft.band === band ? null : band })}
             />
           ))}
         </div>
@@ -189,9 +195,7 @@ function FiltersBody({
                 key={city}
                 label={city}
                 kind={draft.city === city ? "selected" : "default"}
-                onClick={() =>
-                  set({ city: draft.city === city ? null : city })
-                }
+                onClick={() => set({ city: draft.city === city ? null : city })}
               />
             ))}
           </div>

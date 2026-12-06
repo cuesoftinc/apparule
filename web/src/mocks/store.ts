@@ -814,7 +814,11 @@ export class MockStore {
       this.commentLikes.delete(key);
       comment.like_count -= 1;
     }
-    return { ...deepClone(comment), parent_id: comment.parent_id ?? null, liked: on };
+    return {
+      ...deepClone(comment),
+      parent_id: comment.parent_id ?? null,
+      liked: on,
+    };
   }
 
   addComment(
@@ -839,7 +843,8 @@ export class MockStore {
       const parent = this.comments.find(
         (c) => c.id === parentId && c.post_id === postId,
       );
-      if (!parent) throw new MockApiError("not_found", "Comment not found", 404);
+      if (!parent)
+        throw new MockApiError("not_found", "Comment not found", 404);
       topLevel = parent.parent_id ?? parent.id;
     }
     const author = this.accountByUsername(authorUsername);

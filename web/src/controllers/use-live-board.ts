@@ -14,9 +14,10 @@ export type LiveTileItem =
 export function tilesOf(board: LiveBoard): LiveTileItem[] {
   return [
     ...board.now.map((stream): LiveTileItem => ({ kind: "live", stream })),
-    ...board.upcoming.map(
-      (stream): LiveTileItem => ({ kind: "upcoming", stream }),
-    ),
+    ...board.upcoming.map((stream): LiveTileItem => ({
+      kind: "upcoming",
+      stream,
+    })),
     ...board.replays.map((reel): LiveTileItem => ({ kind: "replay", reel })),
   ];
 }

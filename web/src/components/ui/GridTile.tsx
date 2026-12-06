@@ -119,8 +119,7 @@ export function GridTile({
         )}
       >
         <span className="tnum flex items-center gap-1.5 font-semibold">
-          <Heart size={18} className="fill-white" />{" "}
-          {formatCount(likeCount)}
+          <Heart size={18} className="fill-white" /> {formatCount(likeCount)}
         </span>
         <span className="tnum flex items-center gap-1.5 font-semibold">
           <MessageCircle size={18} className="fill-white" />{" "}

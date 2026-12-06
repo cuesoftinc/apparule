@@ -38,10 +38,9 @@ test.describe("desktop 1440", () => {
       "Aso Oke",
       "Lagos",
     ]);
-    await expect(chips.getByRole("button", { name: "Fits You" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await expect(
+      chips.getByRole("button", { name: "Fits You" }),
+    ).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("live-tile")).toHaveCount(3);
     await expect(page.getByTestId("live-tile").first()).toContainText("LIVE");
     await expect(
@@ -122,8 +121,12 @@ test.describe("desktop 1440", () => {
     await expect(list.getByRole("button")).toHaveCount(3);
     await list.getByRole("button", { name: "Ankara gowns" }).click();
     await expect(field).toHaveValue("Ankara gowns");
-    await expect(page.getByRole("heading", { name: "Designers" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Looks", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Designers" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Looks", exact: true }),
+    ).toBeVisible();
   });
 
   test("search results: Designers above Looks, Follow morphs, no match copy", async ({
@@ -134,8 +137,12 @@ test.describe("desktop 1440", () => {
     await field.fill("amara");
     await field.press("Enter");
     const rows = page.getByRole("button", { name: "Follow", exact: true });
-    await expect(page.getByRole("heading", { name: "Designers" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Looks", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Designers" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Looks", exact: true }),
+    ).toBeVisible();
     if ((await rows.count()) > 0) {
       await rows.first().click();
       await expect(
@@ -186,14 +193,15 @@ test.describe("desktop 1440", () => {
     const box = await dialog.boundingBox();
     expect(Math.round(box!.width)).toBe(1080);
     expect(Math.round(box!.height)).toBe(780);
-    await expect(dialog.getByRole("heading", { name: "Post", exact: true })).toBeVisible();
+    await expect(
+      dialog.getByRole("heading", { name: "Post", exact: true }),
+    ).toBeVisible();
     await expect(dialog.getByTestId("post-comment").first()).toBeVisible();
     const like = dialog.getByRole("button", { name: "Like", exact: true });
     await like.click();
-    await expect(dialog.getByRole("button", { name: "Unlike" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await expect(
+      dialog.getByRole("button", { name: "Unlike" }),
+    ).toHaveAttribute("aria-pressed", "true");
     await dialog.getByLabel("Add a comment").fill("Gorgeous work");
     await dialog.getByRole("button", { name: "Post comment" }).click();
     await expect(dialog.getByText("Gorgeous work")).toBeVisible();
@@ -201,7 +209,9 @@ test.describe("desktop 1440", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await page.getByTestId("looks-grid").getByRole("button").first().click();
-    await expect(page.getByTestId("post-dialog").getByText("Gorgeous work")).toBeVisible();
+    await expect(
+      page.getByTestId("post-dialog").getByText("Gorgeous work"),
+    ).toBeVisible();
   });
 
   test("reply under a comment and like a comment", async ({ page }) => {
@@ -216,10 +226,14 @@ test.describe("desktop 1440", () => {
     await expect(page.getByText("on its way")).toBeVisible();
     const like = first.getByRole("button", { name: "Like comment" });
     await like.click();
-    await expect(first.getByRole("button", { name: "Unlike comment" })).toBeVisible();
+    await expect(
+      first.getByRole("button", { name: "Unlike comment" }),
+    ).toBeVisible();
   });
 
-  test("the dialog traps focus and returns it to the tile", async ({ page }) => {
+  test("the dialog traps focus and returns it to the tile", async ({
+    page,
+  }) => {
     await openDiscover(page);
     const tile = page.getByTestId("looks-grid").getByRole("button").first();
     await tile.focus();
@@ -227,8 +241,10 @@ test.describe("desktop 1440", () => {
     await expect(page.getByTestId("post-dialog")).toBeVisible();
     for (let i = 0; i < 30; i++) await page.keyboard.press("Tab");
     expect(
-      await page.evaluate(() =>
-        document.activeElement?.closest('[data-testid="post-dialog"]') !== null,
+      await page.evaluate(
+        () =>
+          document.activeElement?.closest('[data-testid="post-dialog"]') !==
+          null,
       ),
     ).toBe(true);
     await page.keyboard.press("Escape");

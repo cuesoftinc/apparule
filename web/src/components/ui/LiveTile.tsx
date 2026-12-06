@@ -48,7 +48,10 @@ export function LiveTile({
     return (
       <Skeleton
         kind="media"
-        className={clsx("h-[260px] w-[170px] shrink-0 rounded-[16px]", className)}
+        className={clsx(
+          "h-[260px] w-[170px] shrink-0 rounded-[16px]",
+          className,
+        )}
       />
     );
   }

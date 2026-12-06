@@ -71,8 +71,6 @@ export function DiscoverSearch({
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Search designers, looks and events"
           aria-label="Search designers, looks and events"
-          aria-expanded={showRecent}
-          aria-controls={showRecent ? listId : undefined}
           autoComplete="off"
           enterKeyHint="search"
           className="h-full min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"

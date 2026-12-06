@@ -14,7 +14,10 @@ import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { PostDetailView } from "@/components/dashboard/post/PostDetailView";
 import { ToastProvider } from "@/components/dashboard/toast-context";
 import { LandingNav } from "@/components/landing/LandingNav";
-import { landingBody, landingDisplay } from "@/components/landing/landing-fonts";
+import {
+  landingBody,
+  landingDisplay,
+} from "@/components/landing/landing-fonts";
 import { Spinner } from "@/components/ui/Spinner";
 
 function PostBody({ postId, signedIn }: { postId: string; signedIn: boolean }) {

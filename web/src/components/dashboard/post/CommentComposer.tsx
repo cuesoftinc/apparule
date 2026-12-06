@@ -6,7 +6,10 @@
 import { type FormEvent, type RefObject } from "react";
 import { Send, User, X } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
-import { COMMENT_MAX, type CommentAuthorSeed } from "@/controllers/use-reel-comments";
+import {
+  COMMENT_MAX,
+  type CommentAuthorSeed,
+} from "@/controllers/use-reel-comments";
 
 export const QUICK_REACTIONS = ["❤️", "😂", "😮", "😍", "👏", "🔥", "😢", "🙌"];
 
@@ -80,7 +83,10 @@ export function CommentComposer({
           Couldn’t post your comment. Try again.
         </p>
       ) : null}
-      <form onSubmit={submit} className="flex h-16 items-center gap-2 pl-4 pr-2">
+      <form
+        onSubmit={submit}
+        className="flex h-16 items-center gap-2 pl-4 pr-2"
+      >
         {me?.avatar_url ? (
           <Avatar size={32} name={me.username} src={me.avatar_url} />
         ) : (

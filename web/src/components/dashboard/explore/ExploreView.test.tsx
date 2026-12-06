@@ -53,7 +53,15 @@ const post = (id: string, city = "Lagos"): Post => ({
   currency: "NGN",
   turnaround_days: 7,
   media: [
-    { id: "m", post_id: id, url: "/demo/outfit-w00.jpg", position: 0, alt_text: `Look ${id}`, width: 1, height: 1 },
+    {
+      id: "m",
+      post_id: id,
+      url: "/demo/outfit-w00.jpg",
+      position: 0,
+      alt_text: `Look ${id}`,
+      width: 1,
+      height: 1,
+    },
   ],
   like_count: 3800,
   comment_count: 214,
@@ -101,7 +109,12 @@ const tiles = [
     kind: "live",
     stream: {
       id: "l1",
-      host: { id: "h", username: "zainab", display_name: "Atelier Zainab", avatar_url: null },
+      host: {
+        id: "h",
+        username: "zainab",
+        display_name: "Atelier Zainab",
+        avatar_url: null,
+      },
       title: "Ankara Fittings Live",
       status: "live",
       viewers: 1200,
@@ -111,7 +124,12 @@ const tiles = [
     kind: "upcoming",
     stream: {
       id: "l2",
-      host: { id: "h2", username: "ade", display_name: "Ade Couture", avatar_url: null },
+      host: {
+        id: "h2",
+        username: "ade",
+        display_name: "Ade Couture",
+        avatar_url: null,
+      },
       title: "Lagos Runway Preview",
       status: "scheduled",
       scheduled_at: "2026-12-05T18:00:00Z",
@@ -141,15 +159,28 @@ describe("default", () => {
       within(chips)
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual(["Fits You", "All", "Women", "Men", "Ankara", "Aso Oke", "Lagos"]);
-    expect(within(chips).getByRole("button", { name: "Fits You" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(screen.getByRole("heading", { name: "Runways and Events" })).toBeInTheDocument();
+    ).toEqual([
+      "Fits You",
+      "All",
+      "Women",
+      "Men",
+      "Ankara",
+      "Aso Oke",
+      "Lagos",
+    ]);
+    expect(
+      within(chips).getByRole("button", { name: "Fits You" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("heading", { name: "Runways and Events" }),
+    ).toBeInTheDocument();
     expect(screen.getAllByTestId("live-tile")).toHaveLength(2);
-    expect(screen.getByRole("heading", { name: "Looks for You" })).toBeInTheDocument();
-    expect(screen.getByTestId("looks-grid").querySelectorAll("li")).toHaveLength(2);
+    expect(
+      screen.getByRole("heading", { name: "Looks for You" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId("looks-grid").querySelectorAll("li"),
+    ).toHaveLength(2);
   });
 
   it("a tile opens the post dialog and shows its counts on hover", async () => {
@@ -187,7 +218,9 @@ describe("default", () => {
   it("leaves the Runways section out when the board is empty", () => {
     liveMock.mockReturnValue({ tiles: [], loading: false });
     show();
-    expect(screen.queryByRole("heading", { name: "Runways and Events" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Runways and Events" }),
+    ).toBeNull();
   });
 });
 
@@ -196,26 +229,43 @@ describe("states", () => {
     exploreMock.mockReturnValue({ ...base, posts: [], loading: true });
     liveMock.mockReturnValue({ tiles: [], loading: true });
     show();
-    expect(screen.getByTestId("looks-loading")).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("heading", { name: "Runways and Events" })).toBeInTheDocument();
+    expect(screen.getByTestId("looks-loading")).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Runways and Events" }),
+    ).toBeInTheDocument();
   });
 
   it("offline error keeps the search field and offers Try Again", async () => {
-    Object.defineProperty(window.navigator, "onLine", { value: false, configurable: true });
+    Object.defineProperty(window.navigator, "onLine", {
+      value: false,
+      configurable: true,
+    });
     exploreMock.mockReturnValue({ ...base, posts: [], error: "network" });
     show();
-    expect(screen.getByRole("heading", { name: "You are offline" })).toBeInTheDocument();
-    expect(screen.getByText("Couldn't load this. Try again in a moment.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "You are offline" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Couldn't load this. Try again in a moment."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Filters" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(base.reload).toHaveBeenCalled();
-    Object.defineProperty(window.navigator, "onLine", { value: true, configurable: true });
+    Object.defineProperty(window.navigator, "onLine", {
+      value: true,
+      configurable: true,
+    });
   });
 
   it("an error while online names the screen instead", () => {
     exploreMock.mockReturnValue({ ...base, posts: [], error: "500" });
     show();
-    expect(screen.getByRole("heading", { name: "Couldn't load Discover" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Couldn't load Discover" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -228,9 +278,15 @@ describe("search results", () => {
       designers: [designer],
     });
     show();
-    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings.indexOf("Designers")).toBeLessThan(headings.indexOf("Looks"));
-    expect(screen.queryByRole("heading", { name: "Runways and Events" })).toBeNull();
+    const headings = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent);
+    expect(headings.indexOf("Designers")).toBeLessThan(
+      headings.indexOf("Looks"),
+    );
+    expect(
+      screen.queryByRole("heading", { name: "Runways and Events" }),
+    ).toBeNull();
     expect(screen.getByText("Abuja · Ankara and aso oke")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Follow" }));
     expect(base.toggleDesignerFollow).toHaveBeenCalledWith(designer);
@@ -242,7 +298,12 @@ describe("search results", () => {
       username: `d${i}`,
       display_name: `Designer ${i}`,
     }));
-    exploreMock.mockReturnValue({ ...base, query: "d", submitted: "d", designers: many });
+    exploreMock.mockReturnValue({
+      ...base,
+      query: "d",
+      submitted: "d",
+      designers: many,
+    });
     show();
     expect(screen.queryByText("Designer 4")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /See All/ }));
@@ -257,11 +318,17 @@ describe("search results", () => {
       submitted: "zebra lace",
     });
     show();
-    expect(screen.getByText("No designers match “zebra lace”.")).toBeInTheDocument();
     expect(
-      screen.getByText("No looks match “zebra lace”. Try a style, a fabric or a city."),
+      screen.getByText("No designers match “zebra lace”."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Clear search" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "No looks match “zebra lace”. Try a style, a fabric or a city.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Clear search" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -276,21 +343,34 @@ describe("search field", () => {
       ],
     });
     show();
-    expect(screen.queryByRole("navigation", { name: "Recent searches" })).toBeNull();
-    await userEvent.click(screen.getByRole("textbox", { name: /search designers/i }));
+    expect(
+      screen.queryByRole("navigation", { name: "Recent searches" }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("textbox", { name: /search designers/i }),
+    );
     const list = screen.getByRole("navigation", { name: "Recent searches" });
     expect(within(list).getByText("Recent Searches")).toBeInTheDocument();
     expect(within(list).getAllByRole("button")).toHaveLength(3);
-    await userEvent.click(within(list).getByRole("button", { name: "Kola Studio" }));
+    await userEvent.click(
+      within(list).getByRole("button", { name: "Kola Studio" }),
+    );
     expect(base.submit).toHaveBeenCalledWith("Kola Studio");
   });
 
   it("Escape closes the card", async () => {
-    exploreMock.mockReturnValue({ ...base, recent: [{ term: "Ankara gowns", kind: "search" }] });
+    exploreMock.mockReturnValue({
+      ...base,
+      recent: [{ term: "Ankara gowns", kind: "search" }],
+    });
     show();
-    await userEvent.click(screen.getByRole("textbox", { name: /search designers/i }));
+    await userEvent.click(
+      screen.getByRole("textbox", { name: /search designers/i }),
+    );
     await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("navigation", { name: "Recent searches" })).toBeNull();
+    expect(
+      screen.queryByRole("navigation", { name: "Recent searches" }),
+    ).toBeNull();
   });
 });
 
@@ -302,12 +382,28 @@ describe("Filters card", () => {
     for (const name of ["Category", "Price", "City", "Sort By"]) {
       expect(within(dialog).getByRole("heading", { name })).toBeInTheDocument();
     }
-    expect(within(dialog).getByRole("switch", { name: "Fits You" })).toBeChecked();
-    expect(within(dialog).getByRole("button", { name: "Under ₦25,000" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "₦25,000 to ₦100,000" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Over ₦100,000" })).toBeInTheDocument();
-    for (const sort of ["Best Match", "Newest", "Most Liked", "Price: Low to High", "Price: High to Low"]) {
-      expect(within(dialog).getByRole("button", { name: sort })).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("switch", { name: "Fits You" }),
+    ).toBeChecked();
+    expect(
+      within(dialog).getByRole("button", { name: "Under ₦25,000" }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "₦25,000 to ₦100,000" }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Over ₦100,000" }),
+    ).toBeInTheDocument();
+    for (const sort of [
+      "Best Match",
+      "Newest",
+      "Most Liked",
+      "Price: Low to High",
+      "Price: High to Low",
+    ]) {
+      expect(
+        within(dialog).getByRole("button", { name: sort }),
+      ).toBeInTheDocument();
     }
   });
 
@@ -315,13 +411,25 @@ describe("Filters card", () => {
     show();
     await userEvent.click(screen.getByRole("button", { name: "Filters" }));
     const dialog = screen.getByRole("dialog", { name: "Filters" });
-    await userEvent.click(within(dialog).getByRole("button", { name: "Newest" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Abuja" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Pound" }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Newest" }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Abuja" }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Pound" }),
+    );
     expect(base.setFilters).not.toHaveBeenCalled();
-    await userEvent.click(within(dialog).getByRole("button", { name: "Show Results" }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Show Results" }),
+    );
     expect(base.setFilters).toHaveBeenCalledWith(
-      expect.objectContaining({ sort: "newest", city: "Abuja", currency: "GBP" }),
+      expect.objectContaining({
+        sort: "newest",
+        city: "Abuja",
+        currency: "GBP",
+      }),
     );
     expect(screen.queryByRole("dialog", { name: "Filters" })).toBeNull();
   });
@@ -334,8 +442,12 @@ describe("Filters card", () => {
     show();
     await userEvent.click(screen.getByRole("button", { name: "Filters" }));
     const dialog = screen.getByRole("dialog", { name: "Filters" });
-    await userEvent.click(within(dialog).getByRole("button", { name: "Reset" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Show Results" }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Reset" }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Show Results" }),
+    );
     expect(base.setFilters).toHaveBeenCalledWith(DEFAULT_FILTERS);
   });
 

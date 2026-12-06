@@ -93,20 +93,19 @@ function DialogBar({
       <h2 className="flex-1 truncate font-display text-[17px] font-bold leading-[22px] text-text">
         Post
       </h2>
-      <button type="button" aria-label="Close" onClick={onClose} className={ICON_BTN}>
+      <button
+        type="button"
+        aria-label="Close"
+        onClick={onClose}
+        className={ICON_BTN}
+      >
         <X size={24} />
       </button>
     </div>
   );
 }
 
-function MediaPane({
-  post,
-  className,
-}: {
-  post: Post;
-  className?: string;
-}) {
+function MediaPane({ post, className }: { post: Post; className?: string }) {
   const [slide, setSlide] = useState(0);
   const media = post.media;
   const index = Math.min(slide, media.length - 1);
@@ -174,10 +173,16 @@ function PostSkeleton({
       {variant === "dialog" ? (
         <>
           <PageBar onBack={onClose} className="pt-6 md:hidden" />
-          <DialogBar onClose={onClose} className="hidden md:col-start-2 md:row-start-1 md:flex" />
+          <DialogBar
+            onClose={onClose}
+            className="hidden md:col-start-2 md:row-start-1 md:flex"
+          />
         </>
       ) : signedOut ? null : (
-        <PageBar onBack={onBack} className="pt-6 md:col-start-2 md:row-start-1" />
+        <PageBar
+          onBack={onBack}
+          className="pt-6 md:col-start-2 md:row-start-1"
+        />
       )}
       <div className="flex items-center gap-2 px-3 py-0.5 md:col-start-2 md:row-start-2">
         <Skeleton kind="avatar" className="size-11" />
@@ -240,9 +245,10 @@ export function PostDetailView({
     detail.bumpComments(delta),
   );
   const [draft, setDraft] = useState("");
-  const [replyTo, setReplyTo] = useState<{ id: string; username: string } | null>(
-    null,
-  );
+  const [replyTo, setReplyTo] = useState<{
+    id: string;
+    username: string;
+  } | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { post } = detail;
@@ -375,7 +381,10 @@ export function PostDetailView({
       ) : signedOut ? (
         signedOutBlock
       ) : (
-        <PageBar onBack={onBack} className="pt-6 md:col-start-2 md:row-start-1" />
+        <PageBar
+          onBack={onBack}
+          className="pt-6 md:col-start-2 md:row-start-1"
+        />
       )}
 
       <header className="flex items-center gap-2 py-0.5 pl-3 pr-1 md:col-start-2 md:row-start-2">
@@ -549,12 +558,7 @@ function CaptionBlock({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <p
-      className={clsx(
-        "px-4 text-body text-text",
-        !open && "line-clamp-2",
-      )}
-    >
+    <p className={clsx("px-4 text-body text-text", !open && "line-clamp-2")}>
       <Link href={href}>{name}</Link> {caption}
       {!open && caption.length > 80 ? (
         <>

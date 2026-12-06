@@ -141,7 +141,9 @@ export function ExploreView() {
             fill
             className={TILE}
             src={post.media[0]?.url ?? ""}
-            alt={post.media[0]?.alt_text ?? `Look by ${post.designer.display_name}`}
+            alt={
+              post.media[0]?.alt_text ?? `Look by ${post.designer.display_name}`
+            }
             likeCount={post.like_count}
             commentCount={post.comment_count}
             carousel={post.media.length > 1}
@@ -324,14 +326,19 @@ export function ExploreView() {
           {loading ? (
             <div aria-busy="true" className={GRID} data-testid="looks-loading">
               {[0, 1, 2, 3].map((i) => (
-                <GridTile key={i} skeleton fill className="h-[168px] md:h-[248px]" />
+                <GridTile
+                  key={i}
+                  skeleton
+                  fill
+                  className="h-[168px] md:h-[248px]"
+                />
               ))}
             </div>
           ) : explore.posts.length === 0 ? (
             searching ? (
               <p className={`text-body text-text-2 ${PAD}`}>
-                No looks match “{explore.submitted}”. Try a style, a fabric or
-                a city.
+                No looks match “{explore.submitted}”. Try a style, a fabric or a
+                city.
               </p>
             ) : (
               <EmptyState

@@ -66,7 +66,9 @@ export function LandingNav({
             </li>
           ))}
         </ul>
-        <LandingButton href={`${homeHref}#get-the-app`}>Get the App</LandingButton>
+        <LandingButton href={`${homeHref}#get-the-app`}>
+          Get the App
+        </LandingButton>
       </div>
     </nav>
   );
