@@ -43,8 +43,12 @@ Future<void> _open(
     ),
     storyRepository: StoryRepositoryFake(states: states),
     cameraService: camera,
+    settle: false,
     preferences: <String, Object>{'capture_guide_seen': true},
   );
+  for (var i = 0; i < 8; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
   routerOf(tester).go(path);
   await _settle(tester);
 }

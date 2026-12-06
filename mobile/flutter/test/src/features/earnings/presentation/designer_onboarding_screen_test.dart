@@ -23,6 +23,7 @@ void main() {
     final earnings = EarningsRepositoryFake();
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
@@ -84,6 +85,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       await tester.pumpApp(
+        reducedMotion: true,
         onPlatform(variant.platform, const DesignerOnboardingScreen()),
         themeMode: variant.mode,
         earningsRepository: EarningsRepositoryFake(),

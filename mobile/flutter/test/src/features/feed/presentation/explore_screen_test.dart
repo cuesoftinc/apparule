@@ -45,6 +45,7 @@ void main() {
     addTearDown(tester.view.reset);
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
@@ -108,7 +109,11 @@ void main() {
   testWidgets('Try Again shows Loading, not the old error, while the read '
       'waits', (tester) async {
     final posts = _WaitAfterFailPosts();
-    await tester.pumpApp(const ExploreScreen(), postRepository: posts);
+    await tester.pumpApp(
+      reducedMotion: true,
+      const ExploreScreen(),
+      postRepository: posts,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Couldn’t load Discover'), findsOneWidget);
 
@@ -263,6 +268,7 @@ void main() {
         addTearDown(tester.view.reset);
 
         await tester.pumpApp(
+          reducedMotion: true,
           Builder(
             builder: (context) => Theme(
               data: Theme.of(context).copyWith(platform: platform),

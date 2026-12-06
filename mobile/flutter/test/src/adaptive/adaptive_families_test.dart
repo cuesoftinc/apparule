@@ -34,6 +34,7 @@ void main() {
             useWindow(tester, size.size, textScale: scale);
             await pumpBootedApp(
               tester,
+              reducedMotion: true,
               authRepository: AuthRepositoryFake(
                 initialSession: AuthRepositoryFake.seedSession,
               ),

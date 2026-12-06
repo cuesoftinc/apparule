@@ -108,6 +108,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpApp(
+      reducedMotion: true,
       onPlatform(variant.platform, screen),
       conversationRepository: repo,
       themeMode: variant.mode,

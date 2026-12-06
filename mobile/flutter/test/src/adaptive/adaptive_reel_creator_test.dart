@@ -70,6 +70,7 @@ Future<void> _open(
   debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
   await pumpBootedApp(
     tester,
+    reducedMotion: true,
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),

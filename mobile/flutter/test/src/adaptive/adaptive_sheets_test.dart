@@ -53,6 +53,7 @@ Future<void> _open(
   _ignoreForeignOverflows(tester);
   await pumpBootedApp(
     tester,
+    reducedMotion: true,
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),
