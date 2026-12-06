@@ -357,7 +357,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   shutter: AppShutterButton(
                     onMedia: true,
                     onPressed: ready ? () => unawaited(_shoot()) : null,
-                    semanticLabel: l10n.storyPostLabel,
+                    semanticLabel: l10n.storyShutterLabel,
                   ),
                   tools: const <CreatorToolSpec>[
                     CreatorToolSpec(
