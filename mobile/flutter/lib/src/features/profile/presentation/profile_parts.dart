@@ -105,19 +105,21 @@ class ProfileMoreButton extends StatelessWidget {
     onPressed: () => Sheet.show<void>(
       context,
       title: title,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (final entry in entries)
-            MenuItem(
-              icon: entry.icon,
-              label: entry.label,
-              onPressed: () {
-                Navigator.of(context).pop();
-                entry.onPressed();
-              },
-            ),
-        ],
+      child: Builder(
+        builder: (sheetContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final entry in entries)
+              MenuItem(
+                icon: entry.icon,
+                label: entry.label,
+                onPressed: () {
+                  Navigator.of(sheetContext).pop();
+                  entry.onPressed();
+                },
+              ),
+          ],
+        ),
       ),
     ),
   );

@@ -87,6 +87,17 @@ void main() {
     expect(find.text('Settings'), findsOneWidget);
   });
 
+  testWidgets('choosing a more entry closes the sheet', (tester) async {
+    await pump(tester);
+
+    await tester.tap(find.bySemanticsLabel('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your Profile'), findsOneWidget);
+    await tester.tap(find.text('Orders'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your Profile'), findsNothing);
+  });
+
   testWidgets('four tabs: saved looks first, an empty Reels tab, an empty '
       'Tagged tab in the Figma words', (tester) async {
     await pump(tester);
