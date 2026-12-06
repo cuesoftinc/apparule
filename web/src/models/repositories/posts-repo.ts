@@ -27,6 +27,9 @@ export const GATE_REFUSALS = [
   "refused_unsafe",
 ] as const;
 
+/** What an upload is for: a post's photos, a story, or a Reel's video. */
+export type MediaKind = "post" | "story" | "reel";
+
 export interface PostCreate {
   caption: string;
   style_tags: string[];
@@ -63,13 +66,29 @@ export const postsRepo = {
    * stand-in). Real backend: reserve a media batch (ticket) → upload to
    * api/uploads → poll until stored; `url` is a short-lived preview.
    */
-  uploadMedia: async (image: File): Promise<{ id: string; url: string }> => {
+  uploadMedia: async (
+    image: File,
+    options: {
+      kind?: MediaKind;
+      durationMs?: number;
+      /** The share of the file sent, 0 to 1. */
+      onProgress?: (fraction: number) => void;
+      /** The file is up and the gate is judging it. */
+      onChecking?: () => void;
+    } = {},
+  ): Promise<{ id: string; url: string }> => {
+    const kind = options.kind ?? "post";
     if (!env.testMode) {
       const batch = await apiFetch<MediaBatch>("/v1/media/tickets", {
         method: "POST",
-        json: { count: 1 },
+        json: { kind, count: 1 },
       });
-      await uploadWithTicket(batch.upload!, [["images", image]]);
+      await uploadWithTicket(
+        batch.upload!,
+        [["images", image]],
+        options.onProgress,
+      );
+      options.onChecking?.();
       const ready = await pollUntil(
         () => apiFetch<MediaBatch>(`/v1/media/batches/${batch.id}`),
         (b) => b.status === "ready",
@@ -82,10 +101,15 @@ export const postsRepo = {
     }
     const form = new FormData();
     form.set("image", image);
-    return apiFetch<{ id: string; url: string }>("/v1/media", {
+    form.set("kind", kind);
+    if (options.durationMs) form.set("duration_ms", String(options.durationMs));
+    const uploaded = await apiFetch<{ id: string; url: string }>("/v1/media", {
       method: "POST",
       body: form,
+      onUploadProgress: options.onProgress,
     });
+    options.onChecking?.();
+    return uploaded;
   },
 
   /**

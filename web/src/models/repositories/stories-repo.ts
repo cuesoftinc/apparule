@@ -13,6 +13,19 @@ export const storiesRepo = {
       `/v1/profiles/${encodeURIComponent(username)}/stories`,
     ),
 
+  /** POST /v1/stories — one story from an uploaded item (api.md §2.6). */
+  create: (input: {
+    media_id: string;
+    audience: "followers" | "everyone";
+    text_overlay?: string;
+    look_post_id?: string;
+  }) =>
+    apiFetch<Story>("/v1/stories", {
+      method: "POST",
+      json: input,
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    }),
+
   /** POST /v1/stories/views — marks seen, idempotent. */
   markSeen: (ids: string[]) =>
     apiFetch<void>("/v1/stories/views", { method: "POST", json: { ids } }),

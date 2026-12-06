@@ -285,35 +285,22 @@ test("B2 explore: turnaround chip filters; near-me proximity-ranks without dropp
   await expect(tiles).toHaveCount(total);
 });
 
-test("M-11 create chooser: rail Create opens the two-option chooser → vault capture options", async ({
+test("create menu: rail Create opens a menu with Story for a buyer", async ({
   page,
 }) => {
   await signIn(page);
   const rail = page.locator('nav[aria-label="Primary"]:visible');
-  // The Create pillar is an action (chooser dialog), not a route (M-11).
   const create = rail.getByRole("button", { name: "Create" });
-  await expect(create).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(create).toHaveAttribute("aria-haspopup", "menu");
   await create.click();
 
-  const chooser = page.getByRole("dialog", { name: "Create" });
-  await expect(chooser).toBeVisible();
-  await expect(page.getByTestId("create-choice-measure")).toContainText(
-    "Two photos — about a minute",
-  );
-  // Non-designer arm: the post card routes to become-a-designer (B5 upsell).
-  await expect(page.getByTestId("create-choice-post")).toContainText(
-    "Become a designer to post",
-  );
+  const menu = page.getByRole("menu", { name: "Create" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem")).toHaveText(["Story"]);
 
-  // "Take measurements" hands off to B4 with the capture options open.
-  await page.getByTestId("create-choice-measure").click();
-  await page.waitForURL("**/dashboard/vault?capture=1");
-  await expect(
-    page.getByRole("dialog", { name: "Take Measurements" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /Upload Two Photos/ }),
-  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(create).toBeFocused();
 });
 
 test("B5/B8: creator upsell → Become a Designer → payout account with Paystack states → publish → profile grid", async ({
@@ -364,6 +351,7 @@ test("B5/B8: creator upsell → Become a Designer → payout account with Paysta
   });
   await expect(page.getByTestId("composer-tiles")).toBeVisible();
   await page.getByLabel("Caption").fill("First drop — ankara wrap dress.");
+  await page.getByLabel("Turnaround").fill("14");
   await expect(page.getByTestId("composer-publish")).toBeEnabled();
   await page.getByTestId("composer-publish").click();
   await expect(page.getByText("Outfit published")).toBeVisible();

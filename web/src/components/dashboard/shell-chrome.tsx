@@ -5,7 +5,8 @@
 import { createContext, useContext } from "react";
 
 export interface ShellChrome {
-  openCreate: () => void;
+  /** Opens the Create menu beside the control that was pressed. */
+  openCreate: (anchor?: HTMLElement | null) => void;
   unread: boolean;
 }
 

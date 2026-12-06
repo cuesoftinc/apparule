@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { StoryTrayItem } from "@/models";
 import { storiesRepo } from "@/models/repositories/stories-repo";
+import { onPosted } from "./creator-events";
 
 export interface StoryTrayState {
   items: StoryTrayItem[];
@@ -31,6 +32,15 @@ export function useStoryTray() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // A story just posted joins the own ring without the tray blinking.
+  useEffect(
+    () =>
+      onPosted((kind) => {
+        if (kind === "story") void load();
+      }),
+    [load],
+  );
 
   const reload = useCallback(() => {
     setState((s) => ({ ...s, loading: true, error: false }));
