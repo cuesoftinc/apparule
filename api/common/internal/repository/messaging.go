@@ -454,6 +454,16 @@ func RequestOpenFrom(ctx context.Context, tx pgx.Tx, from, account string) (bool
 	return open, err
 }
 
+// RemovedWithin reports that `from` put `account` into a conversation and the
+// account was removed from it, or left, within a window.
+func RemovedWithin(ctx context.Context, tx pgx.Tx, from, account string, window time.Duration) (bool, error) {
+	var gone bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM conversation_member
+		WHERE account_id = $2::uuid AND added_by = $1::uuid AND state IN ('removed', 'left')
+			AND left_at > now() - make_interval(secs => $3))`, from, account, window.Seconds()).Scan(&gone)
+	return gone, err
+}
+
 // SameBodyToStrangers counts the conversations a sender sent this text to
 // within a window where the other side does not follow them: a direct one, or
 // a group where that account is still in Requests.

@@ -88,6 +88,12 @@ void main() {
             'viewers': 13,
           });
         case 'POST /api/v1/live/l1/join':
+          return jsonReply(200, {
+            'playback': {
+              'manifest_url': 'https://cdn.example.com/live/l1.m3u8',
+            },
+          });
+        case 'POST /api/v1/live/l2/join':
           return _empty();
         case 'GET /api/v1/live/l1/comments':
           return jsonReply(200, {
@@ -123,6 +129,13 @@ void main() {
           });
         case 'POST /api/v1/live/l9/end':
           return jsonReply(200, {});
+        case 'GET /api/v1/live/l2':
+          return jsonReply(200, {
+            'id': 'l2',
+            'host': _host('iyabo'),
+            'title': 'Runway',
+            'status': 'live',
+          });
         case 'GET /api/v1/live/l9':
           return jsonReply(200, {
             'id': 'l9',
@@ -171,6 +184,25 @@ void main() {
       );
       expect(joins, hasLength(1));
     });
+
+    test(
+      'joining hands back the live manifest, kept for later reads',
+      () async {
+        final first = await repo.stream('l1');
+        final again = await repo.stream('l1');
+        expect(first.manifestUrl, 'https://cdn.example.com/live/l1.m3u8');
+        expect(again.manifestUrl, first.manifestUrl);
+      },
+    );
+
+    test(
+      'a join with no playback body leaves the stream without a manifest',
+      () async {
+        final stream = await repo.stream('l2');
+        expect(stream.state, LiveState.live);
+        expect(stream.manifestUrl, isNull);
+      },
+    );
 
     test('an ended stream is a gone failure', () async {
       await expectLater(repo.stream('gone'), throwsA(isA<ApiFailure>()));

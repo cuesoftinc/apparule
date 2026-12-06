@@ -142,6 +142,16 @@ func (s *Services) sendStoryReply(ctx context.Context, tx pgx.Tx, p *Principal, 
 		if !facts.RecipientFollowsSender && !facts.RecipientAdult && facts.SenderAdult {
 			return nil, messagingUnavailable()
 		}
+		state := conversationStateActive
+		if !facts.RecipientFollowsSender {
+			state = conversationStateRequest
+		}
+		if err := s.startLimits(ctx, tx, p.AccountID); err != nil {
+			return nil, err
+		}
+		if err := s.requestRules(ctx, tx, p.AccountID, recipientID, state, !facts.RecipientFollowsSender); err != nil {
+			return nil, err
+		}
 		id, err := repository.CreateDirectConversation(ctx, tx, p.AccountID, recipientID, !facts.RecipientFollowsSender)
 		if errors.Is(err, repository.ErrConflict) {
 			return nil, messagingUnavailable()

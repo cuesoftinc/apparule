@@ -749,6 +749,12 @@ func (s *Services) OnMediaUploaded(ctx context.Context, raw json.RawMessage) err
 				msg.Video.Width, msg.Video.Height, msg.Video.Object.Size, msg.Video.DurationMS, poster)
 			return err
 		}
+		for _, img := range msg.Images {
+			if !s.objectInTmp(img.Object.Bucket, img.Object.Key) {
+				slog.Warn("upload dropped", "step", "media", "reason", "foreign_key", "ticket", msg.TicketID)
+				return nil
+			}
+		}
 		rows := make([]repository.MediaRow, len(msg.Images))
 		for i, img := range msg.Images {
 			rows[i] = repository.MediaRow{AccountID: msg.AccountID, Kind: msg.Target.Kind, Key: img.Object.Key,

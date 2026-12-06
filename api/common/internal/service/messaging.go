@@ -33,6 +33,7 @@ const (
 	messagesPerMinute        = 30
 	conversationsPerDay      = 20
 	strangerChatsPerHour     = 10
+	readdCooldown            = time.Hour
 	sameTextToStrangersPerHr = 10
 	attachmentsPerMinute     = 30
 	socketTicketsPerMinute   = 10
@@ -332,6 +333,18 @@ func (s *Services) PatchConversation(ctx context.Context, p *Principal, id strin
 		return err
 	})
 	return out, err
+}
+
+// putMember writes a member row. Another account put straight into Active (a
+// follower or an order partner, checked by the caller) is written with row-level
+// security lifted: the database lets an owner write only a request for someone else.
+func (s *Services) putMember(ctx context.Context, tx pgx.Tx, conv, account, role, state, addedBy string) error {
+	if state == conversationStateActive && account != addedBy {
+		return repository.Bypass(ctx, tx, func() error {
+			return repository.PutMember(ctx, tx, conv, account, role, state, addedBy)
+		})
+	}
+	return repository.PutMember(ctx, tx, conv, account, role, state, addedBy)
 }
 
 // setMemberState moves a member row where the database lets no member move it
@@ -954,6 +967,13 @@ func (s *Services) openDirect(ctx context.Context, tx pgx.Tx, p *Principal, othe
 	case !errors.Is(err, repository.ErrNotFound):
 		return nil, false, err
 	}
+	// Someone who muted the sender (a declined request) takes no new conversation, and the
+	// sender is told what a request still waiting gets: nothing shows the mute.
+	if _, until, found, err := s.muteOf(ctx, tx, otherID, p.AccountID); err != nil {
+		return nil, false, err
+	} else if found && until.After(s.now()) {
+		return nil, false, errRequestPending()
+	}
 	followsMe, err := repository.FollowersAmong(ctx, tx, []string{otherID}, p.AccountID)
 	if err != nil {
 		return nil, false, err
@@ -966,26 +986,26 @@ func (s *Services) openDirect(ctx context.Context, tx pgx.Tx, p *Principal, othe
 	if err != nil {
 		return nil, false, err
 	}
-	if err := s.startLimits(ctx, tx, p.AccountID, !followsMe[otherID]); err != nil {
+	if err := s.requestRules(ctx, tx, p.AccountID, otherID, state, !followsMe[otherID]); err != nil {
 		return nil, false, err
 	}
 	id, err := repository.NewConversation(ctx, tx, conversationKindDirect, nil, p.AccountID, &key)
 	if err != nil {
 		return nil, false, err
 	}
-	if err := repository.PutMember(ctx, tx, id, p.AccountID, "member", conversationStateActive, p.AccountID); err != nil {
+	if err := s.putMember(ctx, tx, id, p.AccountID, "member", conversationStateActive, p.AccountID); err != nil {
 		return nil, false, err
 	}
-	if err := repository.PutMember(ctx, tx, id, otherID, "member", state, p.AccountID); err != nil {
+	if err := s.putMember(ctx, tx, id, otherID, "member", state, p.AccountID); err != nil {
 		return nil, false, err
 	}
 	c, err = repository.ConversationOf(ctx, tx, id, p.AccountID)
 	return c, true, err
 }
 
-// startLimits is the cap on new conversations: 20 a day, and 10 an hour to
-// accounts that do not follow the sender (api.md §3).
-func (s *Services) startLimits(ctx context.Context, tx pgx.Tx, me string, toStranger bool) error {
+// startLimits is the cap on new conversations: 20 a day (api.md §3). The hourly
+// cap on strangers is strangerLimit.
+func (s *Services) startLimits(ctx context.Context, tx pgx.Tx, me string) error {
 	day, err := repository.ConversationsStartedSince(ctx, tx, me, 24*time.Hour, false)
 	if err != nil {
 		return err
@@ -993,16 +1013,34 @@ func (s *Services) startLimits(ctx context.Context, tx pgx.Tx, me string, toStra
 	if day >= conversationsPerDay {
 		return rateLimited(time.Hour, "You've started the most conversations for today")
 	}
-	if toStranger {
-		hour, err := repository.ConversationsStartedSince(ctx, tx, me, time.Hour, true)
-		if err != nil {
+	return nil
+}
+
+// requestRules holds what putting one account into Requests takes in a direct
+// conversation: one request waiting per person across direct and group, and the
+// one hourly cap on strangers.
+func (s *Services) requestRules(ctx context.Context, tx pgx.Tx, from, to, state string, stranger bool) error {
+	if state == conversationStateRequest {
+		if open, err := s.requestOpen(ctx, tx, from, to); err != nil {
 			return err
-		}
-		if hour >= strangerChatsPerHour {
-			return rateLimited(time.Hour, "Too many new conversations with people who don't follow you; try again later")
+		} else if open {
+			return errRequestPending()
 		}
 	}
+	if stranger {
+		return s.strangerLimit(ctx, tx, from, 1)
+	}
 	return nil
+}
+
+// recentlyRemoved reports that `from` had `account` removed, or `account` left,
+// within the re-add cooldown, read with row-level security lifted.
+func (s *Services) recentlyRemoved(ctx context.Context, tx pgx.Tx, from, account string) (gone bool, err error) {
+	err = repository.Bypass(ctx, tx, func() (err error) {
+		gone, err = repository.RemovedWithin(ctx, tx, from, account, readdCooldown)
+		return err
+	})
+	return gone, err
 }
 
 func (s *Services) openGroup(ctx context.Context, tx pgx.Tx, p *Principal, members []string, title string, first *MessageInput, ping *pingList) (*model.Conversation, error) {
@@ -1015,7 +1053,7 @@ func (s *Services) openGroup(ctx context.Context, tx pgx.Tx, p *Principal, membe
 	if err != nil {
 		return nil, err
 	}
-	if err := s.startLimits(ctx, tx, p.AccountID, false); err != nil {
+	if err := s.startLimits(ctx, tx, p.AccountID); err != nil {
 		return nil, err
 	}
 	var t *string
@@ -1026,12 +1064,12 @@ func (s *Services) openGroup(ctx context.Context, tx pgx.Tx, p *Principal, membe
 	if err != nil {
 		return nil, err
 	}
-	if err := repository.PutMember(ctx, tx, id, p.AccountID, "owner", conversationStateActive, p.AccountID); err != nil {
+	if err := s.putMember(ctx, tx, id, p.AccountID, "owner", conversationStateActive, p.AccountID); err != nil {
 		return nil, err
 	}
 	names := make([]string, 0, len(members))
 	for _, m := range members {
-		if err := repository.PutMember(ctx, tx, id, m, "member", states[m], p.AccountID); err != nil {
+		if err := s.putMember(ctx, tx, id, m, "member", states[m], p.AccountID); err != nil {
 			return nil, err
 		}
 		names = append(names, peers[m].DisplayName)
@@ -1094,12 +1132,20 @@ func (s *Services) memberStates(ctx context.Context, tx pgx.Tx, p *Principal, pe
 		}
 		if state == conversationStateRequest {
 			// One request waiting per person: a stranger is not put into a second group or
-			// chat of the adder's while the first sits unanswered in their Requests.
+			// chat of the adder's while the first sits unanswered in their Requests, and one
+			// the adder had removed is not added again within the cooldown.
 			if open, err := s.requestOpen(ctx, tx, p.AccountID, m); err != nil {
 				return nil, err
 			} else if open {
 				return nil, errRequestPending()
 			}
+			if gone, err := s.recentlyRemoved(ctx, tx, p.AccountID, m); err != nil {
+				return nil, err
+			} else if gone {
+				return nil, rateLimited(readdCooldown, "Too soon to add them again; try again later")
+			}
+		}
+		if !followsMe[m] {
 			strangers++
 		}
 		out[m] = state
@@ -1117,9 +1163,9 @@ func (s *Services) requestOpen(ctx context.Context, tx pgx.Tx, from, account str
 	return open, err
 }
 
-// strangerLimit holds the hourly cap on people who do not follow the sender:
-// each one put into a group in Requests counts as a new conversation with a
-// stranger, alongside the direct ones.
+// strangerLimit holds the one hourly cap on people who do not follow the sender:
+// each one reached by a direct message or put into a group counts as a new
+// conversation with a stranger.
 func (s *Services) strangerLimit(ctx context.Context, tx pgx.Tx, me string, adding int) error {
 	if adding == 0 {
 		return nil
@@ -1206,7 +1252,7 @@ func (s *Services) AddMembers(ctx context.Context, p *Principal, id string, acco
 			}
 			names := make([]string, 0, len(fresh))
 			for _, m := range fresh {
-				if err := repository.PutMember(ctx, tx, c.ID, m, "member", states[m], p.AccountID); err != nil {
+				if err := s.putMember(ctx, tx, c.ID, m, "member", states[m], p.AccountID); err != nil {
 					return err
 				}
 				names = append(names, peers[m].DisplayName)
