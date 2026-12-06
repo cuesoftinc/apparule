@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -120,14 +121,7 @@ class ProfileTabSliver extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (isPrivate) {
-      return const _Centered(
-        StateMessage(
-          kind: StateMessageKind.empty,
-          icon: AppIcons.block,
-          title: 'This account is private',
-          body: 'Follow this designer to see their looks.',
-        ),
-      );
+      return const _Centered(EmptyState(kind: EmptyStateKind.privateAccount));
     }
     if (tab == ProfileTab.looks) {
       return _loaded(context, profileLookTiles(looks));
@@ -187,34 +181,19 @@ class ProfileTabSliver extends ConsumerWidget {
     );
   }
 
-  StateMessage _empty() => switch (tab) {
-    ProfileTab.looks when shopperLooksAreSaved => const StateMessage(
-      kind: StateMessageKind.empty,
-      icon: AppIcons.bookmark,
-      title: 'No saved looks yet',
-      body: 'Save outfits you love and they’ll collect here.',
+  EmptyState _empty() => switch (tab) {
+    ProfileTab.looks when shopperLooksAreSaved => const EmptyState(
+      kind: EmptyStateKind.saved,
     ),
-    ProfileTab.looks || ProfileTab.reels => const StateMessage(
-      kind: StateMessageKind.empty,
-      icon: AppIcons.play,
-      title: 'No looks yet',
-      body: 'Looks will appear here.',
+    ProfileTab.looks => const EmptyState(kind: EmptyStateKind.looks),
+    ProfileTab.reels => const EmptyState(kind: EmptyStateKind.profileReels),
+    ProfileTab.reposts => EmptyState(
+      kind: EmptyStateKind.reposts,
+      body: own ? null : 'Looks and Reels they repost show up here.',
     ),
-    ProfileTab.reposts => StateMessage(
-      kind: StateMessageKind.empty,
-      icon: AppIcons.repost,
-      title: 'No reposts yet',
-      body: own
-          ? 'Looks and Reels you repost show up here.'
-          : 'Looks and Reels they repost show up here.',
-    ),
-    ProfileTab.tagged => StateMessage(
-      kind: StateMessageKind.empty,
-      icon: AppIcons.user,
-      title: 'No tagged looks yet',
-      body: own
-          ? 'Looks designers tag you in show up here.'
-          : 'Looks that tag them show up here.',
+    ProfileTab.tagged => EmptyState(
+      kind: EmptyStateKind.tagged,
+      body: own ? null : 'Looks that tag them show up here.',
     ),
   };
 }
@@ -227,8 +206,12 @@ class _Centered extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SliverFillRemaining(
     hasScrollBody: false,
+    // The inset sits above and below alike: the state stays centred in the
+    // Figma State area while its last line still clears the bar.
     child: Padding(
-      padding: appScrollPadding(context, EdgeInsets.zero),
+      padding: EdgeInsets.symmetric(
+        vertical: MediaQuery.paddingOf(context).bottom,
+      ),
       child: Center(child: child),
     ),
   );

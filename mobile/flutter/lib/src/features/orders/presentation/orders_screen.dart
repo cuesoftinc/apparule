@@ -98,6 +98,9 @@ class _OrdersSkeleton extends StatelessWidget {
   }
 }
 
+/// The Figma `Filters` row above the order list.
+const double _filterRowHeight = 60;
+
 class _OrdersBody extends ConsumerWidget {
   const _OrdersBody({
     required this.orders,
@@ -178,6 +181,9 @@ class _OrdersBody extends ConsumerWidget {
               ? EmptyStateBody(
                   kind: EmptyStateKind.orders,
                   onCta: () => const ExploreRoute().go(context),
+                  // The Figma frame centres the state under its 60 dp row of
+                  // status chips.
+                  padding: const EdgeInsets.only(top: _filterRowHeight),
                 )
               : RefreshIndicator(
                   onRefresh: ref.read(ordersViewModelProvider.notifier).refresh,

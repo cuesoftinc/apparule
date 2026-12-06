@@ -2076,6 +2076,14 @@
   "@newMessageEmptyBody": {
     "description": "New Message empty body."
   },
+  "newGroupEmptyTitle": "No people to add yet",
+  "@newGroupEmptyTitle": {
+    "description": "New Group empty title."
+  },
+  "newGroupEmptyBody": "Follow people to add them to your group.",
+  "@newGroupEmptyBody": {
+    "description": "New Group empty body."
+  },
   "newMessageErrorTitle": "Couldn’t load results",
   "@newMessageErrorTitle": {
     "description": "New Message error title."

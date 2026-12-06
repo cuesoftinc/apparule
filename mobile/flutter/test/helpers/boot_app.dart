@@ -11,10 +11,13 @@ import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
+import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/routing/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +54,9 @@ Future<void> pumpBootedApp(
   NotificationRepository? notificationRepository,
   ProfileRepository? profileRepository,
   EarningsRepository? earningsRepository,
+  ConversationRepository? conversationRepository,
+  ReelRepository? reelRepository,
+  StoryRepository? storyRepository,
   List<Override> overrides = const <Override>[],
   Map<String, Object> preferences = const <String, Object>{},
 }) async {
@@ -77,6 +83,9 @@ Future<void> pumpBootedApp(
           notificationRepository: notificationRepository,
           profileRepository: profileRepository,
           earningsRepository: earningsRepository,
+          conversationRepository: conversationRepository,
+          reelRepository: reelRepository,
+          storyRepository: storyRepository,
         ),
         ...overrides,
       ],
