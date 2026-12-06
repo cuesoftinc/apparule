@@ -761,6 +761,8 @@ type outcomeMsg struct {
 	// The ad_* kinds name a campaign and carry the amount in its currency.
 	CampaignID *string `json:"campaign_id"`
 	AdAmount   *money  `json:"ad_amount"`
+	// AdVat is the VAT inside an ad charge or refund (C67), apart from AdAmount.
+	AdVat *money `json:"ad_vat"`
 }
 
 // OnPaymentOutcome stores a money decision as made (S-6), once.

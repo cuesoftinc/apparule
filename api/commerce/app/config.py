@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     # self-host mode for deployments without Paystack (§10.2).
     paystack_secret_key: str = ""
     paystack_base_url: str = "https://api.paystack.co"
+    # Stripe settles ad charges in the currencies Paystack does not take; the
+    # base URL is only ever set to the local emulator.
+    stripe_secret_key: str = ""
+    stripe_base_url: str = "https://api.stripe.com"
     # A-1: the platform fee, in basis points of the quote.
     platform_fee_bps: int = 1000
 
@@ -72,7 +76,7 @@ class Settings(BaseSettings):
 
     @property
     def payments_enabled(self) -> bool:
-        return bool(self.paystack_secret_key)
+        return bool(self.paystack_secret_key or self.stripe_secret_key)
 
 
 @lru_cache

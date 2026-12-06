@@ -20,7 +20,7 @@ SEED_IMAGES_SRC   ?= $(HOME)/work/apparule-seed-intl/images
 SEED_REELS_DIR    ?= $(CURDIR)/dev/seed/reels
 SEED_REELS_SRC    ?= $(HOME)/work/apparule-seed-intl/reels
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model up-measure run-segmentation run-commerce run-web run-mobile caption-boxes web-glyph \
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile caption-boxes web-glyph \
         test-common-short verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
@@ -185,6 +185,10 @@ up-moderation-model: ## Start the full stack with the real fashion classifier in
 
 up-measure: ## Start the full stack with the Anny fit measuring captures (weights from ANNY_FIT_MODELS_DIR)
 	SEGMENTATION_WITH_ANNY=true MEASURE_METHOD=anny_fit_v1 docker compose up --build -d
+
+up-stripe-emulator: ## Start the Anny stack with Stripe's hosted Checkout emulated, so ads in USD, GBP and EUR can be paid on a phone
+	STRIPE_SECRET_KEY=sk_test_local STRIPE_API_BASE=http://stripe-emulator:8091 STRIPE_EMULATOR_URL=http://$$(ipconfig getifaddr en0):8091 \
+	SEGMENTATION_WITH_ANNY=true MEASURE_METHOD=anny_fit_v1 docker compose --profile stripe-emulator up --build -d
 
 verify-moderation: ## Test and lint api/moderation
 	cd api/moderation && pytest && ruff check .

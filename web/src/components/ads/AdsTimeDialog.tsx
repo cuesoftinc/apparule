@@ -1,0 +1,162 @@
+"use client";
+
+// Start Time (Figma): hour, minute and AM or PM lists in a centred dialog.
+// A designed picker, no native time control.
+import clsx from "clsx";
+import { useState } from "react";
+import { Sheet } from "@/components/ui/Sheet";
+import { clockFrom, clockParts } from "./calendar-days";
+
+const HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const MINUTES = [0, 15, 30, 45];
+
+function Option({
+  label,
+  selected,
+  onClick,
+  ariaLabel,
+}: {
+  label: string;
+  selected: boolean;
+  onClick: () => void;
+  ariaLabel: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={selected}
+      aria-label={ariaLabel}
+      onClick={onClick}
+      className={clsx(
+        "tnum h-10 w-16 cursor-pointer rounded-card text-body transition-colors duration-120 ease-standard motion-reduce:transition-none",
+        selected
+          ? "bg-accent-tint font-semibold text-text"
+          : "text-text-2 hover:bg-hover active:bg-pressed",
+      )}
+    >
+      {label}
+    </button>
+  );
+}
+
+function TimeBody({
+  initial,
+  onCancel,
+  onApply,
+}: {
+  initial: string;
+  onCancel: () => void;
+  onApply: (hhmm: string) => void;
+}) {
+  const parts = clockParts(initial);
+  const [hour, setHour] = useState(parts.hour12);
+  const [minute, setMinute] = useState(
+    MINUTES.includes(parts.minute) ? parts.minute : 0,
+  );
+  const [pm, setPm] = useState(parts.pm);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return (
+    <div
+      data-testid="time-picker"
+      className="mx-auto w-[min(100%,300px)] rounded-card border border-border p-3"
+    >
+      <p className="mb-2 text-center text-body font-semibold text-text">
+        Start Time
+      </p>
+      <div className="flex justify-center gap-2">
+        <div
+          role="listbox"
+          aria-label="Hour"
+          className="flex h-[200px] flex-col gap-1 overflow-y-auto"
+        >
+          {HOURS.map((h) => (
+            <Option
+              key={h}
+              label={pad(h)}
+              ariaLabel={`${h} o’clock`}
+              selected={h === hour}
+              onClick={() => setHour(h)}
+            />
+          ))}
+        </div>
+        <div
+          role="listbox"
+          aria-label="Minute"
+          className="flex h-[200px] flex-col gap-1"
+        >
+          {MINUTES.map((m) => (
+            <Option
+              key={m}
+              label={pad(m)}
+              ariaLabel={`${m} minutes`}
+              selected={m === minute}
+              onClick={() => setMinute(m)}
+            />
+          ))}
+        </div>
+        <div
+          role="listbox"
+          aria-label="AM or PM"
+          className="flex h-[200px] flex-col gap-1"
+        >
+          <Option
+            label="AM"
+            ariaLabel="AM"
+            selected={!pm}
+            onClick={() => setPm(false)}
+          />
+          <Option
+            label="PM"
+            ariaLabel="PM"
+            selected={pm}
+            onClick={() => setPm(true)}
+          />
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="h-10 cursor-pointer rounded-card px-4 text-body font-bold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={() => onApply(clockFrom(hour, minute, pm))}
+          className="h-10 cursor-pointer rounded-card bg-accent px-5 text-body font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+        >
+          Done
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function AdsTimeDialog({
+  open,
+  onOpenChange,
+  value,
+  onApply,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  value: string;
+  onApply: (hhmm: string) => void;
+}) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title="Start Time" centered>
+      {open ? (
+        <TimeBody
+          initial={value}
+          onCancel={() => onOpenChange(false)}
+          onApply={(v) => {
+            onApply(v);
+            onOpenChange(false);
+          }}
+        />
+      ) : null}
+    </Sheet>
+  );
+}

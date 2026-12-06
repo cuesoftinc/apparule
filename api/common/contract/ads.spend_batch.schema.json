@@ -19,6 +19,7 @@
         "story": { "type": "integer", "minimum": 0 }
       }
     },
+    "budget_minor": { "type": "integer", "minimum": 1, "description": "The budget paid so far, so commerce never recognises more than was paid." },
     "cpm_minor": {
       "type": "object",
       "description": "The prices frozen at approval; commerce uses its own copy and treats a mismatch as a reconciliation mismatch.",

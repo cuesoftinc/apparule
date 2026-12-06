@@ -595,7 +595,11 @@ func (h *Handlers) PaymentsWebhook(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_body", "Body too large", nil)
 		return
 	}
-	err = h.S.ReceiveWebhook(r.Context(), body, r.Header.Get("X-Paystack-Signature"))
+	if sig := r.Header.Get("Stripe-Signature"); sig != "" {
+		err = h.S.ReceiveStripeWebhook(r.Context(), body, sig)
+	} else {
+		err = h.S.ReceiveWebhook(r.Context(), body, r.Header.Get("X-Paystack-Signature"))
+	}
 	if errors.Is(err, service.ErrBadSignature) {
 		slog.Warn("webhook rejected", "step", "webhook", "reason", "signature")
 		writeError(w, http.StatusUnauthorized, "invalid_signature", "Signature mismatch", nil)

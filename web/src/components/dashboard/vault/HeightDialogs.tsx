@@ -65,7 +65,7 @@ function HeightForm({
         onTextChange={setText}
         invalid={invalid}
       />
-      <DialogAction kind="primary" type="submit" className="w-full">
+      <DialogAction kind="primary" type="submit" size="lg" className="w-full">
         {actionLabel}
       </DialogAction>
     </form>

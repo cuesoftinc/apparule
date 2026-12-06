@@ -94,7 +94,7 @@ func (s *Services) adProviderAvailable(provider string) bool {
 	if provider == "paystack" {
 		return s.Config.Paystack.PublicKey != "" && s.Config.Paystack.SecretKey != ""
 	}
-	return s.Config.Ads.StripePublicKey != ""
+	return s.Config.Ads.Stripe.SecretKey != "" || s.Config.Ads.StripePublicKey != ""
 }
 
 // adRates reads the price per 1,000 of each placement in cur, deriving and
@@ -349,6 +349,8 @@ func (s *Services) adOut(ctx context.Context, c *repository.AdCampaignRow) *mode
 	if c.MediaKey != nil {
 		out.Creative.MediaURL = s.thumb(ctx, c.MediaKey)
 	}
+	vat := c.Vat(c.BudgetMinor)
+	out.VAT, out.TotalMinor = &vat, c.BudgetMinor+vat.AmountMinor
 	return &out
 }
 
@@ -440,7 +442,13 @@ func (s *Services) createAdCampaign(ctx context.Context, p *Principal, designerI
 		if err != nil {
 			return err
 		}
+		facts, err := repository.AdvertiserOf(ctx, tx, p.AccountID)
+		if err != nil {
+			return err
+		}
+		vatBps, vatReason := advertiserVat(facts)
 		id, err := repository.InsertAdCampaign(ctx, tx, repository.NewAdCampaign{
+			VatRateBps: vatBps, VatReason: vatReason,
 			DesignerID: designerID, AccountID: p.AccountID, Name: name, Currency: cur, Placements: placements, Audience: audience,
 			BudgetMinor: in.BudgetMinor, DailyCapMinor: in.DailyCapMinor, FrequencyCap: freq, StartsAt: in.StartsAt, EndsAt: in.EndsAt,
 			IdempotencyKey: idemKey, Creative: creative})

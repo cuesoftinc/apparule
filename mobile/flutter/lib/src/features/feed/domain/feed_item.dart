@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 
@@ -30,10 +31,15 @@ class FeedSponsoredItem extends FeedItem {
     required this.why,
     this.post,
     this.reel,
+    this.ad,
   });
 
   final String campaignId;
   final String why;
   final Post? post;
   final Reel? reel;
+
+  /// What the engine served with the card: the serve id, the advertiser and
+  /// the call to action. Null on the sample feed.
+  final ServedAd? ad;
 }

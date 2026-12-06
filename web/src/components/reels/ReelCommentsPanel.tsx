@@ -133,7 +133,7 @@ function Skeleton() {
       role="status"
       aria-busy="true"
       aria-label="Loading comments"
-      className="flex flex-col gap-5 px-4 pt-[52px]"
+      className="flex min-h-full flex-col justify-center gap-5 px-4"
     >
       {[0, 1, 2].map((i) => (
         <div key={i} className="flex items-start gap-3">
@@ -235,7 +235,7 @@ export function ReelCommentsPanel({
         {comments.status === "error" ? (
           <div
             role="alert"
-            className="flex flex-col items-center gap-3 px-8 pt-[140px] text-center"
+            className="flex min-h-full flex-col items-center justify-center gap-3 px-8 text-center"
           >
             <span className="grid size-16 place-items-center rounded-pill bg-raised text-error">
               <CircleAlert size={26} />
@@ -250,7 +250,7 @@ export function ReelCommentsPanel({
           </div>
         ) : null}
         {comments.empty ? (
-          <div className="flex flex-col items-center gap-3 px-8 pt-[140px] text-center">
+          <div className="flex min-h-full flex-col items-center justify-center gap-3 px-8 text-center">
             <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent-text">
               <MessageCircle size={26} />
             </span>
@@ -299,23 +299,25 @@ export function ReelCommentsPanel({
         <div ref={endRef} />
       </div>
 
-      <div
-        role="group"
-        aria-label="Quick reactions"
-        className="flex shrink-0 items-center justify-between px-4 py-1"
-      >
-        {QUICK_REACTIONS.map((emoji) => (
-          <button
-            key={emoji}
-            type="button"
-            aria-label={`React ${emoji}`}
-            onClick={() => react(emoji)}
-            className="grid size-11 place-items-center rounded-pill text-[22px] transition-[transform,background-color] duration-120 ease-standard hover:bg-hover active:scale-90 active:bg-pressed motion-reduce:transition-none motion-reduce:active:scale-100"
-          >
-            {emoji}
-          </button>
-        ))}
-      </div>
+      {comments.status === "ready" && threadCount > 0 ? (
+        <div
+          role="group"
+          aria-label="Quick reactions"
+          className="flex shrink-0 items-center justify-between px-4 py-1"
+        >
+          {QUICK_REACTIONS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              aria-label={`React ${emoji}`}
+              onClick={() => react(emoji)}
+              className="grid size-11 place-items-center rounded-pill text-[22px] transition-[transform,background-color] duration-120 ease-standard hover:bg-hover active:scale-90 active:bg-pressed motion-reduce:transition-none motion-reduce:active:scale-100"
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {replyTo ? (
         <div className="flex shrink-0 items-center justify-between px-4 pb-1 text-caption text-text-2">

@@ -249,7 +249,7 @@ func TestAdsLiveCampaignEditsAndTopUps(t *testing.T) {
 		t.Fatalf("raised budget: %s", r.Raw)
 	}
 	co := a.must(t, a.call(t, d, "POST", "/ads/campaigns/"+id+"/pay", nil), 200)
-	if co.num("checkout", "amount_minor") != 3000000 || co.str("checkout", "currency") != "NGN" {
+	if co.num("checkout", "amount_minor") != 3225000 || co.num("checkout", "budget_minor") != 3000000 || co.str("checkout", "currency") != "NGN" {
 		t.Fatalf("top-up checkout: %s", co.Raw)
 	}
 	var kind string

@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// One Reel (3 to 90 s, 9:16). [videoAsset] is the HLS manifest the API
+/// One Reel (3 to 20 s, 9:16). [videoAsset] is the HLS manifest the API
 /// serves once the clip is ready; without it the poster shows alone.
 @immutable
 class Reel {

@@ -248,6 +248,7 @@ Flow, states and rules: [flows/ads.md](flows/ads.md). Advertisers are designer p
 | `DELETE /ads/campaigns/{id}` | a draft only |
 | `GET /ads/campaigns/{id}/report?from&to&breakdown=day\|placement` | impressions, reach, clicks, CTR, spend, remaining, average frequency, from `AD_ROLLUP` |
 | `GET /ads/receipts` · `GET /ads/receipts/{id}` | receipts; a signed PDF URL (15 minutes) |
+| `GET /ads/preferences` · `PUT /ads/preferences` | `{use_follows, use_location}`, both on by default: the Ad Why controls; off drops who the viewer follows, or where they are, from the targeting that picks them |
 | `POST /ads/events` | `{events: [{serve_id, kind: impression \| click, at}]}` (at most 50): a `serve_id` counts once; `204` |
 | `POST /ads/serves/{serve_id}/hide` · `GET /ads/serves/{serve_id}/why` · `POST /reports` (`subject_kind: ad`) | Hide this ad (`{reason}`), Why am I seeing this (`{reasons: [...]}` in plain words, region, interest or "you follow this designer"), and report |
 | `GET /moderation/queue` (extended) | gains the subject `ad`; `POST /moderation/ads/{creative_id}/decision` `{outcome: approve \| reject, reason}` |

@@ -253,6 +253,16 @@ class _FeedCard extends StatelessWidget {
       repostedBy: repostedBy,
       ring: storyRingOf(reel.designer, tray),
     ),
+    FeedSponsoredItem(:final campaignId, :final post?, :final ad?)
+        when ad.kind == 'promoted_post' =>
+      PostFeedCard(
+        key: ValueKey<String>('ad-$campaignId'),
+        post: post,
+        ad: ad,
+        ring: storyRingOf(post.designer.username, tray),
+      ),
+    FeedSponsoredItem(:final ad?) when ad.kind != 'promoted_post' =>
+      const SizedBox.shrink(),
     FeedSponsoredItem(:final campaignId) => _SponsoredCard(
       key: ValueKey<String>('ad-$campaignId'),
       campaignId: campaignId,

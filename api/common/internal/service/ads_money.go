@@ -13,13 +13,19 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/ads"
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
 // adCheckoutOf is the checkout of a pending charge, the same shape as an order's.
 func (s *Services) adCheckoutOf(p *Principal, ch *repository.AdChargeRow) model.AdCheckoutBody {
-	body := model.AdCheckoutBody{Provider: ch.Provider, Reference: ch.Reference, AmountMinor: ch.AmountMinor, Currency: ch.Currency, Email: p.Email}
+	body := model.AdCheckoutBody{Provider: ch.Provider, Reference: ch.Reference, AmountMinor: ch.AmountMinor + ch.VatMinor, BudgetMinor: ch.AmountMinor,
+		Currency: ch.Currency, Email: p.Email,
+		VAT: &model.AdVat{RateBps: ch.VatRateBps, AmountMinor: ch.VatMinor, Reason: ch.VatReason}}
+	if ch.CheckoutURL != nil {
+		body.URL = *ch.CheckoutURL
+	}
 	if ch.Provider == "paystack" {
 		body.PublicKey = s.Config.Paystack.PublicKey
 	} else {
@@ -81,6 +87,7 @@ func (s *Services) PayAdCampaign(ctx context.Context, p *Principal, id, key stri
 		if !s.adProviderAvailable(provider) {
 			return newErr(http.StatusBadGateway, "provider_unavailable", "Payment isn't available for this currency yet")
 		}
+		vat := c.Vat(amount)
 		n, err := repository.CountAdCharges(ctx, tx, c.ID)
 		if err != nil {
 			return err
@@ -91,11 +98,23 @@ func (s *Services) PayAdCampaign(ctx context.Context, p *Principal, id, key stri
 		}
 		charge, err = repository.InsertAdCharge(ctx, tx, repository.AdChargeRow{
 			CampaignID: c.ID, Kind: kind, Provider: provider, AmountMinor: amount, Currency: c.Currency, IdempotencyKey: k,
+			VatMinor: vat.AmountMinor, VatRateBps: vat.RateBps, VatReason: vat.Reason,
 			Reference: fmt.Sprintf("adc_%s_%d", strings.ReplaceAll(c.ID, "-", ""), n+1)})
 		return err
 	})
 	if err != nil {
 		return nil, err
+	}
+	if charge.CheckoutURL == nil {
+		page, session, err := s.startAdCheckout(ctx, p, row, charge)
+		if err != nil {
+			slog.WarnContext(ctx, "ad checkout could not start", "step", "ads.pay", "provider", charge.Provider, "error", err)
+			return nil, newErr(http.StatusBadGateway, "provider_unavailable", "Payment is not available right now. Try again.")
+		}
+		if err := s.as(ctx, p, func(tx pgx.Tx) error { return repository.SetAdChargeCheckout(ctx, tx, charge.ID, page, session) }); err != nil {
+			return nil, err
+		}
+		charge.CheckoutURL, charge.ProviderSession = &page, &session
 	}
 	return &model.AdCheckout{Campaign: s.adOut(ctx, row), Checkout: s.adCheckoutOf(p, charge)}, nil
 }
@@ -114,6 +133,7 @@ func (s *Services) VerifyAdPayment(ctx context.Context, p *Principal, id, refere
 	if err != nil {
 		return "", err
 	}
+	var provider, session string
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
 		c, err := repository.GetAdCampaign(ctx, tx, id, false)
 		if err != nil {
@@ -126,10 +146,16 @@ func (s *Services) VerifyAdPayment(ctx context.Context, p *Principal, id, refere
 		if err != nil {
 			return err
 		}
-		if ch.CampaignID != c.ID || ch.State != "pending" || ch.Provider != "paystack" {
+		if ch.CampaignID != c.ID || ch.State != "pending" {
 			return conflict("payment_not_pending", "This payment is not pending")
 		}
-		claimed, err := repository.ClaimAdChargeVerification(ctx, tx, reference, time.Minute)
+		provider, session = ch.Provider, deref(ch.ProviderSession)
+		// Stripe's session read is cheap and the app polls it every few seconds.
+		window := time.Minute
+		if ch.Provider == "stripe" {
+			window = 2 * time.Second
+		}
+		claimed, err := repository.ClaimAdChargeVerification(ctx, tx, reference, window)
 		if err != nil {
 			return err
 		}
@@ -140,6 +166,9 @@ func (s *Services) VerifyAdPayment(ctx context.Context, p *Principal, id, refere
 	})
 	if err != nil {
 		return "", err
+	}
+	if provider == "stripe" {
+		return s.verifyStripeAd(ctx, reference, session)
 	}
 	data, err := s.verifyReference(ctx, reference)
 	if err != nil {
@@ -172,8 +201,13 @@ func adChargeLookup(ctx context.Context, tx pgx.Tx, reference string) (map[strin
 	if err != nil {
 		return nil, err
 	}
+	feed, story, err := repository.AdSpendTotals(ctx, tx, c.ID)
+	if err != nil {
+		return nil, err
+	}
 	out := map[string]any{"campaign_id": c.ID, "charge_id": ch.ID, "campaign_status": c.Status,
-		"payment": money{Amount: ch.AmountMinor, Currency: ch.Currency}, "reference": ch.Reference}
+		"spent":   map[string]int64{"total": min(max(c.SpentMinor, feed+story), c.BudgetMinor), "feed": feed, "story": story},
+		"payment": money{Amount: ch.AmountMinor, Currency: ch.Currency}, "vat": money{Amount: ch.VatMinor, Currency: ch.Currency}, "reference": ch.Reference}
 	if ch.ProviderRef != nil {
 		out["provider_ref"] = *ch.ProviderRef
 	}
@@ -285,6 +319,13 @@ func (s *Services) settleAdCharge(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 	if ch.Currency != m.AdAmount.Currency {
 		return adRefundNeeded(ctx, tx, m, "currency_mismatch")
 	}
+	if vat := int64(0); m.AdVat != nil {
+		if vat = m.AdVat.Amount; vat != ch.VatMinor {
+			return adRefundNeeded(ctx, tx, m, "vat_mismatch")
+		}
+	} else if ch.VatMinor != 0 {
+		return adRefundNeeded(ctx, tx, m, "vat_mismatch")
+	}
 	c, err := repository.GetAdCampaign(ctx, tx, ch.CampaignID, true)
 	if err != nil {
 		return err
@@ -299,7 +340,8 @@ func (s *Services) settleAdCharge(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 	if err := repository.SetAdChargeState(ctx, tx, ch.ID, "held", m.ProviderRef, nil); err != nil {
 		return err
 	}
-	if _, err := repository.InsertAdReceipt(ctx, tx, c.ID, ch.ID, ch.AmountMinor, ch.Currency); err != nil {
+	if _, err := repository.InsertAdReceipt(ctx, tx, c.ID, ch.ID, ch.AmountMinor, ch.Currency,
+		model.AdVat{RateBps: ch.VatRateBps, AmountMinor: ch.VatMinor, Reason: ch.VatReason}); err != nil {
 		return err
 	}
 	if ch.Kind == "budget" {
@@ -349,7 +391,7 @@ func (s *Services) settleAdRefund(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 		}
 		left -= take
 	}
-	shown := adMoney(m.AdAmount.Amount, m.AdAmount.Currency)
+	shown := adMoney(m.AdAmount.Amount+vatOf(m.AdVat), m.AdAmount.Currency)
 	return notify(ctx, tx, note{To: c.AccountID, Kind: "ad_ended", PayloadRef: c.ID, RefKind: "campaign", Money: m.AdAmount,
 		Text: fmt.Sprintf("%s of unspent budget was refunded for %s", shown, c.Name), Email: true})
 }
@@ -416,4 +458,95 @@ func (s *Services) OnAdsCampaignState(ctx context.Context, raw json.RawMessage) 
 		}
 		return repository.SaveAdCampaign(ctx, tx, c)
 	})
+}
+
+func vatOf(m *money) int64 {
+	if m == nil {
+		return 0
+	}
+	return m.Amount
+}
+
+// startAdCheckout makes the provider's hosted page for a pending charge: the
+// budget plus VAT in the campaign's currency.
+func (s *Services) startAdCheckout(ctx context.Context, p *Principal, c *repository.AdCampaignRow, ch *repository.AdChargeRow) (page, session string, err error) {
+	total := ch.AmountMinor + ch.VatMinor
+	title := "Apparule ad: " + c.Name
+	if ch.Provider == "stripe" {
+		se, err := s.createStripeCheckout(ctx, ch.Reference, p.Email, title, ch.Currency, total)
+		if err != nil {
+			return "", "", err
+		}
+		return se.URL, se.ID, nil
+	}
+	page, err = s.paystackInitialize(ctx, p.Email, total, ch.Currency, ch.Reference, s.Config.Ads.PublicWebURL+"/ads/paid")
+	return page, ch.Reference, err
+}
+
+// verifyStripeAd asks Stripe about the session of a charge and hands a paid
+// one to commerce, as a webhook would.
+func (s *Services) verifyStripeAd(ctx context.Context, reference, session string) (string, error) {
+	if session == "" {
+		return "", conflict("payment_not_pending", "This payment is not pending")
+	}
+	se, err := s.stripeSessionByID(ctx, session)
+	if err != nil {
+		slog.WarnContext(ctx, "Stripe ad session verification failed", "reference", reference, "error", err)
+		return "", newErr(http.StatusBadGateway, "provider_unavailable", "Payment status could not be confirmed")
+	}
+	if se.ClientReference != reference {
+		return "", conflict("payment_reference_mismatch", "Payment reference did not match")
+	}
+	if se.PaymentStatus != "paid" {
+		return "pending", nil
+	}
+	if err := s.enqueueStripePaid(ctx, se); err != nil {
+		return "", err
+	}
+	return "verification_started", nil
+}
+
+// enqueueStripePaid hands a paid Checkout Session to commerce once, whichever
+// of the webhook and the verify call sees it first.
+func (s *Services) enqueueStripePaid(ctx context.Context, se *stripeSession) error {
+	raw, err := json.Marshal(stripeVerified(se))
+	if err != nil {
+		return err
+	}
+	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		id, received, stored, err := repository.InsertProviderEvent(ctx, tx, "stripe", "session:"+se.ID, "charge.success", raw)
+		if err != nil || !stored {
+			return err
+		}
+		adCharge, err := adChargeLookup(ctx, tx, se.ClientReference)
+		if err != nil || adCharge == nil {
+			return err
+		}
+		return repository.EnqueueRequest(ctx, tx, kafka.EventPaymentsProviderEvent, id, id, map[string]any{
+			"provider_event_id": id, "provider": "stripe", "event": "charge.success",
+			"received_at": received.UTC().Format(time.RFC3339Nano), "payload": json.RawMessage(raw), "ad_charge": adCharge})
+	})
+}
+
+// ReceiveStripeWebhook takes a signed Stripe event: a paid Checkout Session
+// settles its ad charge; every other event is acknowledged and ignored.
+func (s *Services) ReceiveStripeWebhook(ctx context.Context, body []byte, signature string) error {
+	if !verifyStripeSignature(body, signature, s.Config.Ads.Stripe.WebhookSecret, s.Now()) {
+		return ErrBadSignature
+	}
+	var evt struct {
+		Type string `json:"type"`
+		Data struct {
+			Object stripeSession `json:"object"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &evt); err != nil {
+		return ErrBadSignature
+	}
+	se := evt.Data.Object
+	if (evt.Type != "checkout.session.completed" && evt.Type != "checkout.session.async_payment_succeeded") || se.PaymentStatus != "paid" ||
+		!strings.HasPrefix(se.ClientReference, "adc_") {
+		return nil
+	}
+	return s.enqueueStripePaid(ctx, &se)
 }

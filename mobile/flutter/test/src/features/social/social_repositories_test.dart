@@ -3,6 +3,7 @@ import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
 import 'package:apparule/src/features/feed/data/feed_repository_fake.dart';
@@ -258,28 +259,33 @@ void main() {
     test('submit approves or rejects deterministically; pause, resume, end, '
         'add budget move the status', () async {
       final fake = AdsRepositoryFake();
-      final rejected = await fake.submit(
-        creative: const Creative(
-          mediaAsset: 'x',
-          cta: 'Shop the Look',
-          headline: ' ',
-        ),
-        name: 'Test',
-        budgetMinor: 500000,
+      AdDraft draft(String name, String? headline) => AdDraft(
+        name: name,
+        placements: const <AdPlacement>[AdPlacement.story],
+        audience: const AudienceDraft(),
         currency: 'NGN',
+        budgetMinor: 500000,
+        startsAt: DateTime(2026, 12, 20, 9),
+        endsAt: DateTime(2026, 12, 27, 9),
+        mediaId: 'x',
+        headline: headline,
       );
+      final rejected = await fake.create(draft('Test', ' '));
       expect(rejected.status, CampaignStatus.rejected);
-      final accepted = await fake.submit(
-        creative: const Creative(
-          mediaAsset: 'x',
-          cta: 'Shop the Look',
-          headline: 'Aso Oke',
-        ),
-        name: 'Test 2',
-        budgetMinor: 500000,
-        currency: 'NGN',
+      final accepted = await fake.create(draft('Test 2', 'Aso Oke'));
+      expect(accepted.status, CampaignStatus.approved);
+      expect(accepted.paid, isFalse);
+      expect(accepted.vat.amountMinor, 37500);
+      final checkout = await fake.pay(accepted.id);
+      expect(checkout.cost.totalMinor, 537500);
+      expect(
+        await fake.verifyPayment(accepted.id, checkout.reference),
+        AdPaymentState.settled,
       );
-      expect(accepted.status, CampaignStatus.inReview);
+      expect(
+        (await fake.campaign(accepted.id)).status,
+        CampaignStatus.scheduled,
+      );
       expect(
         (await fake.pause('cmp-adaora-mermaid')).status,
         CampaignStatus.paused,
@@ -289,7 +295,8 @@ void main() {
         CampaignStatus.active,
       );
       final more = await fake.addBudget('cmp-adaora-mermaid', 100000);
-      expect(more.budgetMinor, 1350000);
+      expect(more.campaign.budgetMinor, 1350000);
+      expect(more.cost.vat.amountMinor, 7500);
       expect(
         (await fake.end('cmp-adaora-mermaid')).status,
         CampaignStatus.ended,

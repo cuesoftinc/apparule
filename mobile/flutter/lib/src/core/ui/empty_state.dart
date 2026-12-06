@@ -141,6 +141,39 @@ enum EmptyStateKind {
     'It may have been removed or made private.',
     cta: 'Back',
   ),
+  adsNoCampaigns(
+    AppIcons.megaphone,
+    'No campaigns yet',
+    'Boost a look to put it in front of more people.',
+    cta: 'Boost a Look',
+  ),
+  adsDesignerOnly(
+    AppIcons.megaphone,
+    'Ads are for designer accounts',
+    'Become a designer to promote your looks to more people.',
+    cta: 'Become a Designer',
+  ),
+  adsMinor(
+    AppIcons.lock,
+    'Ads aren’t available for your account',
+    'Ads are for accounts aged 18 and over.',
+  ),
+  adsNoPosts(
+    AppIcons.megaphone,
+    'No posts to promote yet',
+    'Post a look first, then promote it to reach more people.',
+    cta: 'Create a Post',
+  ),
+  adReceipts(
+    AppIcons.receipt,
+    'No receipts yet',
+    'A receipt shows here each time you pay for an ad.',
+  ),
+  campaignNoResults(
+    AppIcons.megaphone,
+    'No results yet',
+    'Results appear here once your ad starts running.',
+  ),
   orderUnavailable(
     AppIcons.lock,
     'You can’t view this order',

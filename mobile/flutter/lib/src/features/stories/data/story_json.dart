@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_json.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/features/ads/data/ads_json.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 
 /// One story payload as the domain item. A video story shows its poster (the
@@ -43,6 +44,17 @@ StoryTrayEntry trayEntryFromJson(
   String? liveStreamId,
 }) {
   final account = AccountRef.fromJson(mapOf(json['account']));
+  final sponsored = mapOf(json['sponsored']);
+  if (sponsored.isNotEmpty) {
+    final ad = servedAdFromJson(sponsored);
+    return StoryTrayEntry(
+      username: StoryTrayEntry.adKey(ad.serveId),
+      displayName: account.displayName,
+      avatarAsset: account.avatar,
+      kind: StoryTrayKind.unseen,
+      ad: ad,
+    );
+  }
   final kind = switch (json) {
     {'has_live': true} => StoryTrayKind.live,
     {'own': true} => StoryTrayKind.own,

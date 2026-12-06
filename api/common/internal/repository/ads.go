@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
@@ -28,11 +29,20 @@ type AdCampaignRow struct {
 	RefundRequestedAt *time.Time
 }
 
+// Vat is the VAT the campaign's rate puts on [amount].
+func (c *AdCampaignRow) Vat(amount int64) model.AdVat {
+	return model.AdVat{RateBps: c.VatRateBps, AmountMinor: VatOn(amount, c.VatRateBps), Reason: c.VatReason}
+}
+
+// VatOn is the VAT at [bps] basis points on [amount], rounded half up.
+func VatOn(amount int64, bps int) int64 { return (amount*int64(bps) + 5000) / 10000 }
+
 const adCampaignCols = `c.id, c.account_id, c.designer_id, c.name, c.status, c.paused_reason, c.placements, c.audience, c.currency,
 	c.budget_minor, c.spent_minor, c.pending_budget_minor, c.daily_cap_minor, c.frequency_cap_per_day,
 	c.cpm_feed_minor, c.cpm_story_minor, c.starts_at, c.ends_at, c.paid_at, c.commerce_state, c.refund_requested_at, c.created_at,
 	cr.id, cr.kind, cr.post_id, cr.media_id,
-	coalesce(m.object_key, (SELECT pm.object_key FROM post_media pm WHERE pm.post_id = cr.post_id ORDER BY pm.position LIMIT 1)), cr.headline, cr.cta, cr.review_state, cr.rejection_reason`
+	coalesce(m.object_key, (SELECT pm.object_key FROM post_media pm WHERE pm.post_id = cr.post_id ORDER BY pm.position LIMIT 1)), cr.headline, cr.cta, cr.review_state, cr.rejection_reason,
+	c.vat_rate_bps, c.vat_reason`
 
 const adCampaignFrom = ` FROM ad_campaign c JOIN ad_creative cr ON cr.campaign_id = c.id LEFT JOIN media m ON m.id = cr.media_id`
 
@@ -44,7 +54,7 @@ func scanAdCampaign(r pgx.Row) (*AdCampaignRow, error) {
 		&c.BudgetMinor, &c.SpentMinor, &c.PendingBudgetMinor, &c.DailyCapMinor, &c.FrequencyCap,
 		&feed, &story, &c.StartsAt, &c.EndsAt, &c.PaidAt, &c.CommerceState, &c.RefundRequestedAt, &c.CreatedAt,
 		&c.CreativeID, &c.CreativeKind, &c.Creative.PostID, &c.Creative.MediaID, &c.MediaKey, &c.Creative.Headline, &c.Creative.CTA,
-		&c.Creative.ReviewState, &c.Creative.RejectionReason)
+		&c.Creative.ReviewState, &c.Creative.RejectionReason, &c.VatRateBps, &c.VatReason)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -107,16 +117,18 @@ type NewAdCampaign struct {
 	StartsAt, EndsAt                      time.Time
 	IdempotencyKey                        *string
 	Creative                              model.AdCreative
+	VatRateBps                            int
+	VatReason                             string
 }
 
 func InsertAdCampaign(ctx context.Context, tx pgx.Tx, n NewAdCampaign) (string, error) {
 	audience, _ := json.Marshal(n.Audience)
 	var id string
 	err := tx.QueryRow(ctx, `INSERT INTO ad_campaign (designer_id, account_id, name, placements, audience, currency, budget_minor,
-			daily_cap_minor, frequency_cap_per_day, starts_at, ends_at, idempotency_key)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+			daily_cap_minor, frequency_cap_per_day, starts_at, ends_at, idempotency_key, vat_rate_bps, vat_reason)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
 		n.DesignerID, n.AccountID, n.Name, n.Placements, audience, n.Currency, n.BudgetMinor,
-		n.DailyCapMinor, n.FrequencyCap, n.StartsAt, n.EndsAt, n.IdempotencyKey).Scan(&id)
+		n.DailyCapMinor, n.FrequencyCap, n.StartsAt, n.EndsAt, n.IdempotencyKey, n.VatRateBps, n.VatReason).Scan(&id)
 	if err != nil {
 		return "", translate(err)
 	}
@@ -211,12 +223,13 @@ func OwnAdMedia(ctx context.Context, tx pgx.Tx, mediaID, accountID string) (*AdM
 type AdvertiserFacts struct {
 	AgeBand     *string
 	DisplayName string
+	Country     string
 }
 
 func AdvertiserOf(ctx context.Context, tx pgx.Tx, accountID string) (*AdvertiserFacts, error) {
 	var f AdvertiserFacts
-	err := tx.QueryRow(ctx, `SELECT a.age_band, coalesce(d.display_name, a.display_name)
-		FROM account a LEFT JOIN designer_profile d ON d.account_id = a.id WHERE a.id = $1`, accountID).Scan(&f.AgeBand, &f.DisplayName)
+	err := tx.QueryRow(ctx, `SELECT a.age_band, coalesce(d.display_name, a.display_name), coalesce(a.profile_location->>'country', '')
+		FROM account a LEFT JOIN designer_profile d ON d.account_id = a.id WHERE a.id = $1`, accountID).Scan(&f.AgeBand, &f.DisplayName, &f.Country)
 	return &f, translate(err)
 }
 
@@ -319,25 +332,40 @@ type AdChargeRow struct {
 	RefundedMinor                             int64
 	IdempotencyKey                            *string
 	CreatedAt                                 time.Time
+	VatMinor                                  int64
+	VatRateBps                                int
+	VatReason                                 string
+	CheckoutURL                               *string
+	ProviderSession                           *string
 }
 
-const adChargeCols = `id, campaign_id, kind, provider, reference, provider_ref, amount_minor, currency, state, refunded_minor, idempotency_key, created_at`
+const adChargeCols = `id, campaign_id, kind, provider, reference, provider_ref, amount_minor, currency, state, refunded_minor, idempotency_key, created_at,
+	vat_minor, vat_rate_bps, vat_reason, checkout_url, provider_session`
 
 func scanAdCharge(r pgx.Row) (*AdChargeRow, error) {
 	var c AdChargeRow
 	err := r.Scan(&c.ID, &c.CampaignID, &c.Kind, &c.Provider, &c.Reference, &c.ProviderRef, &c.AmountMinor, &c.Currency, &c.State,
-		&c.RefundedMinor, &c.IdempotencyKey, &c.CreatedAt)
+		&c.RefundedMinor, &c.IdempotencyKey, &c.CreatedAt, &c.VatMinor, &c.VatRateBps, &c.VatReason, &c.CheckoutURL, &c.ProviderSession)
 	return &c, translate(err)
 }
 
 func InsertAdCharge(ctx context.Context, tx pgx.Tx, c AdChargeRow) (out *AdChargeRow, err error) {
 	err = adWrite(ctx, tx, func() (err error) {
-		out, err = scanAdCharge(tx.QueryRow(ctx, `INSERT INTO ad_charge (campaign_id, kind, provider, reference, amount_minor, currency, idempotency_key)
-			VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING `+adChargeCols,
-			c.CampaignID, c.Kind, c.Provider, c.Reference, c.AmountMinor, c.Currency, c.IdempotencyKey))
+		out, err = scanAdCharge(tx.QueryRow(ctx, `INSERT INTO ad_charge (campaign_id, kind, provider, reference, amount_minor, currency, idempotency_key,
+				vat_minor, vat_rate_bps, vat_reason)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING `+adChargeCols,
+			c.CampaignID, c.Kind, c.Provider, c.Reference, c.AmountMinor, c.Currency, c.IdempotencyKey, c.VatMinor, c.VatRateBps, c.VatReason))
 		return err
 	})
 	return out, err
+}
+
+// SetAdChargeCheckout keeps the provider's hosted page and session on a charge.
+func SetAdChargeCheckout(ctx context.Context, tx pgx.Tx, id, url, session string) error {
+	return adWrite(ctx, tx, func() error {
+		_, err := tx.Exec(ctx, `UPDATE ad_charge SET checkout_url = $2, provider_session = $3, updated_at = now() WHERE id = $1`, id, url, session)
+		return err
+	})
 }
 
 func AdChargeByKey(ctx context.Context, tx pgx.Tx, campaignID, key string) (*AdChargeRow, error) {
@@ -380,7 +408,7 @@ func SetAdChargeState(ctx context.Context, tx pgx.Tx, id, state string, provider
 func ClaimAdChargeVerification(ctx context.Context, tx pgx.Tx, reference string, every time.Duration) (claimed bool, err error) {
 	err = adWrite(ctx, tx, func() error {
 		tag, err := tx.Exec(ctx, `UPDATE ad_charge SET last_verification_at = now()
-			WHERE reference = $1 AND state = 'pending' AND provider = 'paystack'
+			WHERE reference = $1 AND state = 'pending'
 			AND (last_verification_at IS NULL OR last_verification_at < now() - make_interval(secs => $2))`, reference, every.Seconds())
 		claimed = tag.RowsAffected() == 1
 		return err
@@ -400,18 +428,21 @@ func PendingAdChargeReferences(ctx context.Context, tx pgx.Tx, limit int) ([]str
 	return ids2(rows)
 }
 
-func InsertAdReceipt(ctx context.Context, tx pgx.Tx, campaignID, chargeID string, amount int64, currency string) (string, error) {
+func InsertAdReceipt(ctx context.Context, tx pgx.Tx, campaignID, chargeID string, amount int64, currency string, vat model.AdVat) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO ad_receipt (campaign_id, charge_id, amount_minor, currency) VALUES ($1, $2, $3, $4)
-		ON CONFLICT (charge_id) DO UPDATE SET charge_id = ad_receipt.charge_id RETURNING id`, campaignID, chargeID, amount, currency).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO ad_receipt (campaign_id, charge_id, amount_minor, currency, vat_minor, vat_rate_bps, vat_reason)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		ON CONFLICT (charge_id) DO UPDATE SET charge_id = ad_receipt.charge_id RETURNING id`,
+		campaignID, chargeID, amount, currency, vat.AmountMinor, vat.RateBps, vat.Reason).Scan(&id)
 	return id, err
 }
 
-const adReceiptCols = `r.id, r.number, r.campaign_id, r.amount_minor, r.currency, ch.provider, ch.reference, r.issued_at, c.name`
+const adReceiptCols = `r.id, r.number, r.campaign_id, r.amount_minor, r.currency, ch.provider, ch.reference, r.issued_at, c.name,
+	r.vat_minor, r.vat_rate_bps, r.vat_reason`
 
 func scanAdReceipt(r pgx.Row) (*model.AdReceipt, error) {
 	var x model.AdReceipt
-	err := r.Scan(&x.ID, &x.Number, &x.CampaignID, &x.AmountMinor, &x.Currency, &x.Provider, &x.ProviderReference, &x.IssuedAt, &x.CampaignName)
+	err := r.Scan(&x.ID, &x.Number, &x.CampaignID, &x.AmountMinor, &x.Currency, &x.Provider, &x.ProviderReference, &x.IssuedAt, &x.CampaignName, &x.VAT.AmountMinor, &x.VAT.RateBps, &x.VAT.Reason)
 	return &x, translate(err)
 }
 
@@ -564,7 +595,11 @@ func AdViewerFacts(ctx context.Context, tx pgx.Tx, accountID string) (*AdViewer,
 		return nil, translate(err)
 	}
 	v.Active = !suspended && deletion == "active"
-	if len(loc) > 0 {
+	useFollows, useLocation := true, true
+	if err := tx.QueryRow(ctx, `SELECT use_follows, use_location FROM ad_preference WHERE account_id = $1`, accountID).Scan(&useFollows, &useLocation); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	if len(loc) > 0 && useLocation {
 		v.Location = &model.Location{}
 		_ = json.Unmarshal(loc, v.Location)
 	}
@@ -577,15 +612,17 @@ func AdViewerFacts(ctx context.Context, tx pgx.Tx, accountID string) (*AdViewer,
 		return nil, err
 	}
 	for _, id := range followed {
-		v.FollowIDs[id] = true
+		if useFollows {
+			v.FollowIDs[id] = true
+		}
 	}
 	rows, err = tx.Query(ctx, `SELECT DISTINCT lower(t) FROM (
 			SELECT unnest(p.style_tags) AS t FROM post_like l JOIN post p ON p.id = l.post_id WHERE l.account_id = $1 AND l.created_at > now() - interval '30 days'
 			UNION ALL
 			SELECT unnest(p.style_tags) FROM post_save s JOIN post p ON p.id = s.post_id WHERE s.account_id = $1 AND s.created_at > now() - interval '30 days'
 			UNION ALL
-			SELECT unnest(p.style_tags) FROM follow f JOIN post p ON p.designer_id = f.designer_id WHERE f.follower_id = $1 AND p.created_at > now() - interval '30 days'
-		) x`, accountID)
+			SELECT unnest(p.style_tags) FROM follow f JOIN post p ON p.designer_id = f.designer_id WHERE f.follower_id = $1 AND $2 AND p.created_at > now() - interval '30 days'
+		) x`, accountID, useFollows)
 	if err != nil {
 		return nil, err
 	}
@@ -635,7 +672,7 @@ func AdCandidates(ctx context.Context, tx pgx.Tx, viewerID, placement string, li
 			&c.BudgetMinor, &c.SpentMinor, &c.PendingBudgetMinor, &c.DailyCapMinor, &c.FrequencyCap,
 			&feed, &story, &c.StartsAt, &c.EndsAt, &c.PaidAt, &c.CommerceState, &c.RefundRequestedAt, &c.CreatedAt,
 			&c.CreativeID, &c.CreativeKind, &c.Creative.PostID, &c.Creative.MediaID, &c.MediaKey, &c.Creative.Headline, &c.Creative.CTA,
-			&c.Creative.ReviewState, &c.Creative.RejectionReason,
+			&c.Creative.ReviewState, &c.Creative.RejectionReason, &c.VatRateBps, &c.VatReason,
 			&c.AdvertiserUsername, &c.AdvertiserName, &c.AdvertiserAvatarKey, &c.TodayFeed, &c.TodayStory)
 		if err != nil {
 			return nil, err
@@ -797,4 +834,22 @@ func AdsAwaitingReview(ctx context.Context, tx pgx.Tx) ([]string, error) {
 		return nil, err
 	}
 	return ids2(rows)
+}
+
+// AdPreferenceOf is what the account lets ads use; both default to on.
+func AdPreferenceOf(ctx context.Context, tx pgx.Tx, accountID string) (model.AdPreference, error) {
+	p := model.AdPreference{UseFollows: true, UseLocation: true}
+	err := tx.QueryRow(ctx, `SELECT use_follows, use_location FROM ad_preference WHERE account_id = $1`, accountID).Scan(&p.UseFollows, &p.UseLocation)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return p, nil
+	}
+	return p, err
+}
+
+// PutAdPreference stores the account's ad controls.
+func PutAdPreference(ctx context.Context, tx pgx.Tx, accountID string, p model.AdPreference) error {
+	_, err := tx.Exec(ctx, `INSERT INTO ad_preference (account_id, use_follows, use_location) VALUES ($1, $2, $3)
+		ON CONFLICT (account_id) DO UPDATE SET use_follows = EXCLUDED.use_follows, use_location = EXCLUDED.use_location, updated_at = now()`,
+		accountID, p.UseFollows, p.UseLocation)
+	return err
 }

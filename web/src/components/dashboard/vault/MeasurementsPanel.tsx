@@ -61,7 +61,7 @@ export function MeasurementsHeader({
   className: string;
 }) {
   return (
-    <header className={clsx("h-14 items-center", className)}>
+    <header className={clsx("-mb-3 h-[54px] items-center", className)}>
       <button
         type="button"
         onClick={onBack}
@@ -245,6 +245,7 @@ export function MeasurementsPanel({
         loading={saving}
         onClick={onSave}
         data-testid="save-to-vault"
+        size="lg"
         className="w-full"
       >
         Save to Vault

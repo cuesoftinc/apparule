@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,25 +10,43 @@ abstract class AdsRepository {
 
   Future<Campaign> campaign(String id);
 
+  /// The prices, the minimum budget and the currencies the ads can be paid in.
+  Future<RateCard> rateCard({String? currency});
+
   /// The reach for a budget over [days]; below the rate card minimum it
-  /// says so.
+  /// says so. [startsAt] and [placements] refine what the engine prices.
   Future<Estimate> estimate({
     required int budgetMinor,
     required String currency,
     required int days,
+    List<AdPlacement> placements = const <AdPlacement>[
+      AdPlacement.feed,
+      AdPlacement.story,
+    ],
+    AudienceDraft audience = const AudienceDraft(),
+    DateTime? startsAt,
   });
 
-  /// Submits a creative for review; a deterministic check approves or
-  /// rejects it.
-  Future<Campaign> submit({
-    required Creative creative,
-    required String name,
-    required int budgetMinor,
-    required String currency,
+  /// Uploads a story ad's photo (a device path or a bundled asset) through
+  /// the gate and answers its media id.
+  Future<String> uploadCreative(
+    String source, {
+    void Function(double fraction)? onProgress,
   });
 
-  /// Pays a budget for [id].
-  Future<Receipt> pay(String id);
+  /// Saves a draft and submits it for review; a deterministic check approves
+  /// or rejects it.
+  Future<Campaign> create(AdDraft draft);
+
+  /// Submits a draft (or a rejected campaign after an edit) for review.
+  Future<Campaign> submit(String id);
+
+  /// Starts the hosted checkout of an approved campaign: the budget plus
+  /// VAT (C67).
+  Future<AdCheckout> pay(String id);
+
+  /// Asks the engine whether the checkout [reference] was paid.
+  Future<AdPaymentState> verifyPayment(String id, String reference);
 
   Future<Campaign> pause(String id);
 
@@ -35,12 +54,39 @@ abstract class AdsRepository {
 
   Future<Campaign> end(String id);
 
-  Future<Campaign> addBudget(String id, int extraMinor);
+  /// Cancels an approved campaign that has not run.
+  Future<Campaign> cancel(String id);
+
+  /// Raises the budget by [extraMinor]; the engine answers with the top-up
+  /// checkout.
+  Future<AdCheckout> addBudget(String id, int extraMinor);
+
+  Future<CampaignReport> report(String id);
 
   Future<List<Receipt>> receipts();
 
+  Future<Receipt> receipt(String id);
+
   /// The campaign Feed Sponsored or a Story Ad shows now, if any.
   Future<Campaign?> servedFor(AdPlacement placement);
+
+  /// Why am I seeing this: plain reasons for one served ad.
+  Future<List<String>> why(String serveId);
+
+  /// Hides one served ad for good.
+  Future<void> hide(String serveId, {String? reason});
+
+  /// Reports a served ad to moderation.
+  Future<void> reportAd(String serveId, {required String reason});
+
+  /// The viewer's ad controls: whether ads may use who they follow and where
+  /// they are.
+  Future<AdControls> controls();
+
+  Future<AdControls> setControls({bool? useFollows, bool? useLocation});
+
+  /// An impression or a click for a served ad (a serve id counts once).
+  Future<void> event(String serveId, {required bool click});
 }
 
 /// Overridden per entrypoint (di.dart).

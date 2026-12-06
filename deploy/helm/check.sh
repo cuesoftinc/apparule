@@ -1,6 +1,6 @@
 #!/bin/sh
 # Renders the chart and proves the uploads sandbox guards. By default the uploads pod
-# asks for nothing special (no video route exists yet). With values-video-sandbox.yaml
+# asks for nothing special (clips answer 503 until the overlay is applied). With values-video-sandbox.yaml
 # it renders only with its own user namespace, the Localhost seccomp profile, no
 # privilege gain and every capability dropped; anything looser is refused. Run: make check-helm
 set -u

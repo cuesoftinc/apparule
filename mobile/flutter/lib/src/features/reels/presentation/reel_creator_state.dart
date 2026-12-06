@@ -16,7 +16,7 @@ class ReelDraft {
   const ReelDraft({
     this.poster,
     this.video,
-    this.clip = const Duration(seconds: 30),
+    this.clip = const Duration(seconds: 20),
     this.start = 0,
     this.end = 1,
     this.cover = 0,

@@ -55,6 +55,10 @@ List<RouteBase> get $appRoutes => [
   $adsCreateRoute,
   $adReceiptsRoute,
   $adsCampaignRoute,
+  $campaignReviewRoute,
+  $adPaymentRoute,
+  $adEndRoute,
+  $adAddBudgetRoute,
 ];
 
 RouteBase get $appShellRoute => StatefulShellRouteData.$route(
@@ -1726,6 +1730,126 @@ mixin $AdsCampaignRoute on GoRouteData {
   @override
   String get location =>
       GoRouteData.$location('/ads/${Uri.encodeComponent(_self.id)}');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $campaignReviewRoute => GoRouteData.$route(
+  path: '/ads/:id/review',
+  hasOverriddenOnExit: false,
+  factory: $CampaignReviewRoute._fromState,
+);
+
+mixin $CampaignReviewRoute on GoRouteData {
+  static CampaignReviewRoute _fromState(GoRouterState state) =>
+      CampaignReviewRoute(id: state.pathParameters['id']!);
+
+  CampaignReviewRoute get _self => this as CampaignReviewRoute;
+
+  @override
+  String get location =>
+      GoRouteData.$location('/ads/${Uri.encodeComponent(_self.id)}/review');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $adPaymentRoute => GoRouteData.$route(
+  path: '/ads/:id/pay',
+  hasOverriddenOnExit: false,
+  factory: $AdPaymentRoute._fromState,
+);
+
+mixin $AdPaymentRoute on GoRouteData {
+  static AdPaymentRoute _fromState(GoRouterState state) =>
+      AdPaymentRoute(id: state.pathParameters['id']!);
+
+  AdPaymentRoute get _self => this as AdPaymentRoute;
+
+  @override
+  String get location =>
+      GoRouteData.$location('/ads/${Uri.encodeComponent(_self.id)}/pay');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $adEndRoute => GoRouteData.$route(
+  path: '/ads/:id/end',
+  hasOverriddenOnExit: false,
+  factory: $AdEndRoute._fromState,
+);
+
+mixin $AdEndRoute on GoRouteData {
+  static AdEndRoute _fromState(GoRouterState state) =>
+      AdEndRoute(id: state.pathParameters['id']!);
+
+  AdEndRoute get _self => this as AdEndRoute;
+
+  @override
+  String get location =>
+      GoRouteData.$location('/ads/${Uri.encodeComponent(_self.id)}/end');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $adAddBudgetRoute => GoRouteData.$route(
+  path: '/ads/:id/add-budget',
+  hasOverriddenOnExit: false,
+  factory: $AdAddBudgetRoute._fromState,
+);
+
+mixin $AdAddBudgetRoute on GoRouteData {
+  static AdAddBudgetRoute _fromState(GoRouterState state) =>
+      AdAddBudgetRoute(id: state.pathParameters['id']!);
+
+  AdAddBudgetRoute get _self => this as AdAddBudgetRoute;
+
+  @override
+  String get location =>
+      GoRouteData.$location('/ads/${Uri.encodeComponent(_self.id)}/add-budget');
 
   @override
   void go(BuildContext context) => context.go(location);

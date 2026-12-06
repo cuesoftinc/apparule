@@ -66,8 +66,8 @@ export function BodyPanel({
       cm: values[bustName],
       top: 54,
     },
-    { label: "Waist", cm: values.waist, top: 146 },
-    { label: "Hips", cm: values.hip, top: 190 },
+    { label: "Waist", cm: values.waist, top: 151 },
+    { label: "Hips", cm: values.hip, top: 195 },
   ];
   const others = VIEWS.filter((v) => v !== view);
 
@@ -77,7 +77,7 @@ export function BodyPanel({
       className="flex min-w-0 flex-col gap-2"
       data-testid="body-panel"
     >
-      <header className="hidden h-14 items-center min-[900px]:flex">
+      <header className="-mb-1 hidden h-[54px] items-center min-[900px]:flex">
         <button
           type="button"
           onClick={onBack}
@@ -123,43 +123,45 @@ export function BodyPanel({
       </p>
 
       <div className="hidden flex-col gap-4 min-[900px]:flex">
-        <div className="relative mt-8 rounded-[24px] border border-border bg-bg-elev p-3.5">
+        <div className="relative mt-6 w-[353px] max-w-full rounded-[24px] border border-border bg-bg-elev p-3.5 pb-2">
           <span className="absolute right-3.5 top-3.5 z-10 inline-flex h-7 items-center rounded-pill bg-border/40 px-3 text-caption font-semibold text-text-2">
             3D Preview
           </span>
-          <div className="relative mt-8 grid grid-cols-[minmax(0,190px)_1fr] gap-3">
-            <div className="relative aspect-[190/310] overflow-hidden rounded-[16px] bg-border/40">
-              {env.testMode ? (
-                // eslint-disable-next-line @next/next/no-img-element -- static render fixture
-                <img
-                  src={src(view)}
-                  alt={`${VIEW_LABEL[view]} view of your 3D body`}
-                  className="size-full object-cover"
-                />
-              ) : (
-                <div className="grid size-full place-items-center text-text-2">
-                  <User size={48} aria-hidden />
-                </div>
-              )}
+          <div className="relative mt-8 grid grid-cols-[200px_minmax(0,1fr)] gap-3">
+            <div className="relative aspect-[200/327]">
+              <div className="size-full overflow-hidden rounded-[16px] bg-border/40">
+                {env.testMode ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- static render fixture
+                  <img
+                    src={src(view)}
+                    alt={`${VIEW_LABEL[view]} view of your 3D body`}
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <div className="grid size-full place-items-center text-text-2">
+                    <User size={48} aria-hidden />
+                  </div>
+                )}
+              </div>
               <svg
                 aria-hidden
-                viewBox="0 0 190 310"
+                viewBox="0 0 200 327"
                 className="pointer-events-none absolute inset-0 size-full overflow-visible text-accent-start"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1"
               >
-                <polyline points="105,64 215,64" />
-                <polyline points="70,131 130,131 130,160 215,160" />
-                <polyline points="66,164 136,164 136,204 215,204" />
+                <polyline points="110,69 214,69" />
+                <polyline points="77,138 139,138 139,167 214,167" />
+                <polyline points="70,174 142,174 142,212 214,212" />
               </svg>
             </div>
             <div className="relative">
               {callouts.map((c) => (
                 <div
                   key={c.label}
-                  className="absolute left-3 flex flex-col"
-                  style={{ top: c.top - 12 }}
+                  className="absolute left-1 flex flex-col"
+                  style={{ top: c.top }}
                 >
                   <span className="text-micro text-text-2">{c.label}</span>
                   <span className="text-title font-bold leading-6 text-text">
@@ -167,7 +169,7 @@ export function BodyPanel({
                   </span>
                 </div>
               ))}
-              <div className="absolute bottom-0 left-3 flex gap-2">
+              <div className="absolute bottom-0 left-1 flex gap-2">
                 {others.map((v) => (
                   <button
                     key={v}
@@ -176,7 +178,7 @@ export function BodyPanel({
                     onClick={() => setView(v)}
                     className="flex cursor-pointer flex-col items-center gap-1 text-micro text-text-2 transition-opacity duration-120 ease-standard hover:opacity-80 active:opacity-60 motion-reduce:transition-none"
                   >
-                    <span className="grid h-16 w-[46px] place-items-center overflow-hidden rounded-card bg-border/40">
+                    <span className="grid h-[68px] w-12 place-items-center overflow-hidden rounded-card bg-border/40">
                       {env.testMode ? (
                         // eslint-disable-next-line @next/next/no-img-element -- static render fixture
                         <img

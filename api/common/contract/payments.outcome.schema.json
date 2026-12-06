@@ -21,6 +21,7 @@
     "request_id": { "$ref": "defs.schema.json#/$defs/id" },
     "campaign_id": { "$ref": "defs.schema.json#/$defs/id", "description": "On the ad_* kinds." },
     "ad_amount": { "$ref": "defs.schema.json#/$defs/money_any", "description": "On the ad_* kinds: the charge or the refund, in the campaign's currency." },
+    "ad_vat": { "$ref": "defs.schema.json#/$defs/money_any", "description": "On ad_charge_settled and ad_refund_issued: the VAT inside the charge or the refund, apart from ad_amount (C67)." },
     "designer_id": { "$ref": "defs.schema.json#/$defs/id" },
     "attempt_id": { "$ref": "defs.schema.json#/$defs/id" },
     "provider_event_id": { "$ref": "defs.schema.json#/$defs/id" },
