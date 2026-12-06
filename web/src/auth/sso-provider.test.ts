@@ -131,6 +131,33 @@ describe("SsoAuthProvider", () => {
       });
     });
 
+    it("hands the human proof to the request", async () => {
+      postEmailCode.mockResolvedValue({ expires_in: 600, resend_after: 30 });
+      const proof = { platform: "web", token: "tok" } as const;
+      await new SsoAuthProvider().requestEmailCode("a@b.co", proof);
+      expect(postEmailCode).toHaveBeenCalledWith("a@b.co", proof);
+    });
+
+    it("tells a refused proof from an unavailable check", async () => {
+      const provider = new SsoAuthProvider();
+      postEmailCode.mockRejectedValue(
+        new ApiError("human_proof_required", "Reload the page", 403),
+      );
+      expect(await provider.requestEmailCode("a@b.co")).toEqual({
+        ok: false,
+        code: "human_proof_required",
+        message: "Reload the page",
+      });
+      postEmailCode.mockRejectedValue(
+        new ApiError("human_proof_unavailable", "Try again soon", 503),
+      );
+      expect(await provider.requestEmailCode("a@b.co")).toEqual({
+        ok: false,
+        code: "human_proof_unavailable",
+        message: "Try again soon",
+      });
+    });
+
     it("signs in with a verified code and serves its token", async () => {
       const provider = new SsoAuthProvider();
       const source = setTokenSource.mock.calls.at(-1)?.[0] as () => Promise<

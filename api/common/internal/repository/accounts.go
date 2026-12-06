@@ -128,6 +128,14 @@ func BumpSessionEpoch(ctx context.Context, tx pgx.Tx, accountID string) error {
 	return translate(err)
 }
 
+// BumpSessionEpochFrom invalidates the account's sessions only while its epoch
+// is still epoch, and reports whether it did: a token from an earlier epoch has
+// already been revoked and must not end the sessions issued after it.
+func BumpSessionEpochFrom(ctx context.Context, tx pgx.Tx, accountID string, epoch int64) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE account SET session_epoch = session_epoch + 1 WHERE id = $1 AND session_epoch = $2`, accountID, epoch)
+	return tag.RowsAffected() == 1, translate(err)
+}
+
 // NewAccount is a first sign-in. A blank GoogleSub, AppleSub or Email is
 // stored as NULL: an account made by an email code or by Apple has no Google
 // subject, and an Apple account whose address Apple did not vouch for as a

@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Unreadable or oversized uploads are refused plainly, not told to retry later.
 - Ask for Review sends an unsure photo to the staff moderation queue.
 - Composer shows refused photos as Not accepted on web and mobile.
+- Sign in with Apple on web and mobile.
+- `GET /api/v1/auth/providers` reports which sign-in methods are configured; web hides Apple until it is.
+- Sign in with an emailed one-time code on web and mobile.
+- Proof of a person on the code request: Turnstile, Play Integrity, App Attest.
+- Account deletion revokes the Apple token and keeps a 30-day grace period.
 - Server-side Paystack reference verification on checkout return and scheduled
   recovery, with idempotent settlement and shared-account reconciliation.
 - Google sign-in through the API with a PKCE handoff on web and mobile.
@@ -503,6 +508,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Late settle answers are logged as dispatched and confirmed by a later pass.
+- Commerce and segmentation connect to Kafka as soon as the network is up.
+- Commerce and segmentation Kafka connects take a bounded share of NAT ports.
+- Settle passes always keep time to confirm and report unhandled rows.
+- Uploads logs a failed ID token fetch as a failed settle.
+- Published outbox rows from before the upgrade count as settled.
+- Release deploys also retry while the region is out of CPU quota.
 - Retention sweep reports attempted, deleted, absent, failed and oldest outstanding deletions.
 - Partial retention sweeps fail with HTTP 500 instead of reporting success.
 - `PrivacySettingsView` shows a retry-able error instead of looking like an
@@ -1254,4 +1266,8 @@ guide4`, tightened legacy copy; the five copy-pasted `Page1..Page5`
 
 ### Security
 
+- Emailed code requests and verifies are limited per address, source and overall.
+- Logout from an ended session no longer signs out a newer session.
+- Cloud Run refuses short or equal `JWT_SECRET` and `SESSION_SECRET` values.
+- Cloud Run refuses to start without a proxy hop count and client address secret.
 - Pinned `postcss` (XSS advisory) and updated `js-yaml`.

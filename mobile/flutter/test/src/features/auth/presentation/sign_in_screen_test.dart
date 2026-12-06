@@ -177,6 +177,47 @@ void main() {
       expect(find.text('This account has been disabled.'), findsOneWidget);
     });
 
+    testWidgets('a refused device check asks for an app update', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        const SignInScreen(),
+        authRepository: ThrowingAuthRepository(
+          const AuthException(AuthErrorCode.proofRequired),
+        ),
+      );
+
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pump();
+
+      expect(
+        find.text(
+          "We couldn't confirm this is the Apparule app. "
+          'Update the app and try again.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an unavailable device check asks to try again later', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        const SignInScreen(),
+        authRepository: ThrowingAuthRepository(
+          const AuthException(AuthErrorCode.proofUnavailable),
+        ),
+      );
+
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pump();
+
+      expect(
+        find.text("We can't check this right now. Try again in a few minutes."),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('a dismissed sheet leaves the screen unchanged', (
       tester,
     ) async {

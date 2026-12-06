@@ -3,13 +3,18 @@
 // EmailCodeForm — sign in with a six-digit code sent by email. Two steps on
 // one surface: the address, then the code. The API answers the same for any
 // address, so the second step never says whether an account exists.
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { useAuth } from "@/auth/AuthContext";
 import { EMAIL_CODE_PATTERN, looksLikeEmail } from "@/auth/email-code";
+import { env } from "@/config/env";
 import { Button } from "@/components/ui/Button";
+import { HumanCheck } from "@/components/ui/HumanCheck";
 import { Input } from "@/components/ui/Input";
+
+// How long a request waits for the human check before it goes without a proof.
+const CHECK_WAIT_MS = 20_000;
 
 export interface EmailCodeFormProps {
   /** Route pushed after a successful sign-in. */
@@ -29,6 +34,19 @@ export function EmailCodeForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
+  const siteKey = env.turnstileSiteKey;
+  const [proofToken, setProofToken] = useState<string | null>(null);
+  const [checkFailed, setCheckFailed] = useState(false);
+  const [resetSignal, setResetSignal] = useState(0);
+  const waitingForToken = useRef(false);
+  const waitTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (waitTimer.current !== null) window.clearTimeout(waitTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -36,16 +54,19 @@ export function EmailCodeForm({
     return () => window.clearTimeout(timer);
   }, [resendIn]);
 
-  async function sendCode() {
-    if (busy) return;
-    if (!looksLikeEmail(email)) {
-      setError("Enter a valid email address.");
-      return;
-    }
+  async function dispatchCode(token: string | null) {
     setBusy(true);
     setError(null);
-    const result = await requestEmailCode(email.trim());
+    const result = await requestEmailCode(
+      email.trim(),
+      token ? { platform: "web", token } : undefined,
+    );
     setBusy(false);
+    if (token) {
+      // a Turnstile token is good for one request: run the check again
+      setProofToken(null);
+      setResetSignal((n) => n + 1);
+    }
     if (!result.ok) {
       setError(result.message);
       return;
@@ -53,6 +74,45 @@ export function EmailCodeForm({
     setCode("");
     setResendIn(result.resendAfter);
     setStep("code");
+  }
+
+  async function sendCode() {
+    if (busy) return;
+    if (!looksLikeEmail(email)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (siteKey && !proofToken && !checkFailed) {
+      // the check is still running: send as soon as it hands over its token
+      waitingForToken.current = true;
+      setBusy(true);
+      setError(null);
+      waitTimer.current = window.setTimeout(
+        () => stopWaiting(() => dispatchCode(null)),
+        CHECK_WAIT_MS,
+      );
+      return;
+    }
+    await dispatchCode(proofToken);
+  }
+
+  function stopWaiting(then: () => Promise<void>) {
+    if (!waitingForToken.current) return;
+    waitingForToken.current = false;
+    if (waitTimer.current !== null) window.clearTimeout(waitTimer.current);
+    waitTimer.current = null;
+    void then();
+  }
+
+  function onProofToken(token: string | null) {
+    setProofToken(token);
+    if (token) stopWaiting(() => dispatchCode(token));
+  }
+
+  function onCheckUnavailable() {
+    // the API decides whether a request without the proof is allowed
+    setCheckFailed(true);
+    stopWaiting(() => dispatchCode(null));
   }
 
   async function submitCode() {
@@ -112,6 +172,15 @@ export function EmailCodeForm({
           />
         </>
       )}
+
+      {siteKey ? (
+        <HumanCheck
+          siteKey={siteKey}
+          onToken={onProofToken}
+          onUnavailable={onCheckUnavailable}
+          resetSignal={resetSignal}
+        />
+      ) : null}
 
       {error ? (
         <p role="alert" className="text-center text-caption text-error">

@@ -21,6 +21,14 @@ class Started:
         pass
 
 
+class Gate:
+    def install(self):
+        return lambda: None
+
+    async def wait_for_brokers(self, hosts, deadline):
+        return True
+
+
 @pytest.mark.parametrize("method", ["mediapipe_2d_v2", "anny_fit_v1"])
 async def test_lifespan_builds_the_named_estimator_and_warms_it(monkeypatch, method):
     settings = SimpleNamespace(
@@ -32,6 +40,7 @@ async def test_lifespan_builds_the_named_estimator_and_warms_it(monkeypatch, met
         on_cloud_run=False,
         internal_audience="",
         internal_invoker_list=[],
+        kafka_broker_list=["broker:9093"],
     )
     built, warmed = [], []
 
@@ -41,6 +50,7 @@ async def test_lifespan_builds_the_named_estimator_and_warms_it(monkeypatch, met
 
     for name in ("Contract", "Producer", "Consumer", "PoseAnalyzer"):
         monkeypatch.setattr(main, name, Started)
+    monkeypatch.setattr(main, "BrokerGate", Gate)
     monkeypatch.setattr(main, "get_settings", lambda: settings)
     monkeypatch.setattr(main, "configure_logging", lambda level: None)
     monkeypatch.setattr(main, "from_settings", lambda s: object())

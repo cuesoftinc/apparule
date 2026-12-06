@@ -288,7 +288,7 @@ func TestEmailCodeRequestRefusals(t *testing.T) {
 		"unknown field":  {`{"email":"a@example.com","x":1}`, testWeb, http.StatusBadRequest},
 		"not json":       {`email=a@example.com`, testWeb, http.StatusBadRequest},
 		"foreign origin": {`{"email":"a@example.com","binding":"` + testBinding + `"}`, "https://evil.example.com", http.StatusForbidden},
-		"oversized":      {`{"email":"` + strings.Repeat("a", 5000) + `"}`, testWeb, http.StatusBadRequest},
+		"oversized":      {`{"email":"` + strings.Repeat("a", maxCodeRequestBody) + `"}`, testWeb, http.StatusBadRequest},
 	} {
 		if rec := emailPost(h, h.EmailCodeRequest, tt.body, tt.origin); rec.Code != tt.want {
 			t.Errorf("%s: status = %d, want %d", name, rec.Code, tt.want)

@@ -14,6 +14,9 @@
 --    are gone by now, so the rest are email-code accounts). The others park
 --    theirs ('duplicate') and lose it; one with no other way in gets a
 --    deleted+<id>@invalid placeholder, as a purged account does.
+-- Not reversible by an older image: once an account without an email exists, an
+-- image from before this migration cannot read it (restore a backup or ship a
+-- forward fix instead of rolling the image back).
 ALTER TABLE account ALTER COLUMN email DROP NOT NULL;
 
 CREATE TABLE account_email_conflict (

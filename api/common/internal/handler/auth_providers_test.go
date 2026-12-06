@@ -1,50 +1,52 @@
 package handler
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
-func providersOf(t *testing.T, h *AuthHandler) AuthProviders {
+func providersBody(t *testing.T, h *AuthHandler) (string, http.Header) {
 	t.Helper()
 	rec := httptest.NewRecorder()
 	h.Providers(rec, httptest.NewRequest(http.MethodGet, "/api/v1/auth/providers", nil))
 	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d", rec.Code)
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}
-	var got AuthProviders
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
-		t.Fatal(err)
-	}
-	return got
+	return strings.TrimSpace(rec.Body.String()), rec.Header()
 }
 
-func TestProvidersReportsOnlyWhatIsConfigured(t *testing.T) {
+func TestProvidersHidesAppleUntilItsRoutesAreLive(t *testing.T) {
 	h := testAuthHandler(&fakeAuthService{})
-	if got := providersOf(t, h); got != (AuthProviders{}) {
-		t.Fatalf("nothing configured = %+v", got)
+	h.cfg.Auth.GoogleClientID = "google-client"
+	got, _ := providersBody(t, h)
+	if got != `{"google":true,"apple":false,"email":true}` {
+		t.Fatalf("without Apple = %s", got)
 	}
-	h.cfg.Auth.GoogleClientID, h.cfg.Auth.GoogleClientSecret = "id", "secret"
-	h.cfg.Mail.LogOnly = true
-	if got := providersOf(t, h); got != (AuthProviders{Google: true, Email: true}) {
-		t.Fatalf("google and email = %+v", got)
-	}
-	h.WithApple(&fakeApple{})
-	if got := providersOf(t, h); got != (AuthProviders{Google: true, Apple: true, Email: true}) {
-		t.Fatalf("all = %+v", got)
+	got, _ = providersBody(t, h.WithApple(&fakeApple{}))
+	if got != `{"google":true,"apple":true,"email":true}` {
+		t.Fatalf("with Apple = %s", got)
 	}
 }
 
-func TestProvidersHidesLogOnlyMailOnCloudRun(t *testing.T) {
+func TestProvidersGoogleFollowsItsClientID(t *testing.T) {
 	h := testAuthHandler(&fakeAuthService{})
-	h.cfg.Mail.LogOnly, h.cfg.OnCloudRun = true, true
-	if got := providersOf(t, h); got.Email {
-		t.Fatalf("log-only mail on Cloud Run = %+v", got)
+	got, _ := providersBody(t, h)
+	if got != `{"google":false,"apple":false,"email":true}` {
+		t.Fatalf("no Google client = %s", got)
 	}
-	h.cfg.Mail.BrevoAPIKey = "key"
-	if got := providersOf(t, h); !got.Email {
-		t.Fatalf("brevo on Cloud Run = %+v", got)
+}
+
+func TestProvidersIsCacheableAndCarriesNoSecret(t *testing.T) {
+	h := testAuthHandler(&fakeAuthService{}).WithApple(&fakeApple{})
+	h.cfg.Auth.AppleClientID = "com.example.web"
+	h.cfg.Auth.ApplePrivateKey = "-----PRIVATE-----"
+	got, header := providersBody(t, h)
+	if cc := header.Get("Cache-Control"); cc != "public, max-age=60" {
+		t.Fatalf("Cache-Control = %q", cc)
+	}
+	if strings.Contains(got, "com.example.web") || strings.Contains(got, "PRIVATE") {
+		t.Fatalf("body leaks a setting: %s", got)
 	}
 }

@@ -35,7 +35,7 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^3.5.0
   flutter_secure_storage: ^11.2.0
-  flutter_svg: ^2.5.0
+  flutter_svg: ^2.5.1
   # Auth cutover: the API's Google sign-in opens in a system browser tab
   # (ASWebAuthenticationSession / Custom Tabs) and returns on apparule://.
   flutter_web_auth_2: ^5.1.0
@@ -54,7 +54,7 @@ dependencies:
   # Pin-ledger addition (component wave): the design system's iconography
   # is Lucide (design.md §2; c-series inventory `icon/*` set) — icon-font
   # package, glyphs referenced as `LucideIcons.*`.
-  lucide_icons_flutter: ^4.0.3
+  lucide_icons_flutter: ^4.0.5
   # 1.4.0+ needs Flutter 3.47; ^1.2.0 resolves to 1.2.0 on the 3.44.7 pin.
   material_ui: ^1.2.0
   # Pin-ledger addition (3D body viewer) — FLAGGED: not yet in the ratified
@@ -97,14 +97,14 @@ dev_dependencies:
     sdk: flutter
   json_serializable: ^6.15.2
   mocktail: ^1.0.5
-  patrol: ^4.10.0
+  patrol: ^4.12.0
   # The finder layer is a DIRECT dev dependency because integration_test/
   # imports it itself (PatrolTester/$ over the SDK harness above). The full
   # patrol harness stays alongside it, unused at runtime until a
   # native-automation lane earns patrol_cli. Both constraints move with
   # Dependabot, so no version is restated here: the pin is the constraint
   # and the resolved version is pubspec.lock.
-  patrol_finders: ^3.6.0
+  patrol_finders: ^3.7.1
   riverpod_generator: ^4.0.4
   very_good_analysis: ^10.3.0
 

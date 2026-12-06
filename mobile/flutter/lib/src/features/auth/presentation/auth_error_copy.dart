@@ -12,6 +12,8 @@ String authErrorCopy(AppLocalizations l10n, Object? error) {
     AuthErrorCode.codeInvalid => l10n.emailCodeError,
     AuthErrorCode.rateLimited => l10n.signInErrorRateLimited,
     AuthErrorCode.invalidEmail => l10n.signInErrorEmailFormat,
+    AuthErrorCode.proofRequired => l10n.signInErrorProofRequired,
+    AuthErrorCode.proofUnavailable => l10n.signInErrorProofUnavailable,
     AuthErrorCode.canceled || AuthErrorCode.unknown => l10n.signInErrorGeneric,
   };
 }

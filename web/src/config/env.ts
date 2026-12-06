@@ -14,6 +14,14 @@ const testMode = process.env.NEXT_PUBLIC_TEST_MODE === "true";
 
 export const env = {
   /**
+   * Cloudflare Turnstile site key (public). Set, the email code form runs the
+   * human check and sends its token; unset, it shows none and the API decides
+   * (TURNSTILE_MODE). Never set in TEST_MODE.
+   */
+  turnstileSiteKey: testMode
+    ? ""
+    : (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "").trim(),
+  /**
    * TEST_MODE (web-standard): NEXT_PUBLIC_TEST_MODE=true →
    * - GoogleAuthButton navigates straight to /dashboard (no Google redirect), and
    * - the API client targets the in-app mock server (/api/mock).

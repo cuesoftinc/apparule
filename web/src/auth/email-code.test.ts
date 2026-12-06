@@ -34,6 +34,18 @@ describe("email code requests", () => {
     });
   });
 
+  it("sends the human proof with the request, and none when there is none", async () => {
+    apiFetch.mockResolvedValue({ expires_in: 600, resend_after: 30 });
+    await mod.postEmailCode("a@b.co", { platform: "web", token: "tok" });
+    await mod.postEmailCode("c@d.co");
+    expect(apiFetch.mock.calls[0][1].json).toEqual({
+      email: "a@b.co",
+      binding: expect.stringMatching(BINDING),
+      proof: { platform: "web", token: "tok" },
+    });
+    expect(apiFetch.mock.calls[1][1].json).not.toHaveProperty("proof");
+  });
+
   it("keeps one binding per address across a resend, and gives others their own", async () => {
     apiFetch.mockResolvedValue({ expires_in: 600, resend_after: 30 });
     await mod.postEmailCode("a@b.co");

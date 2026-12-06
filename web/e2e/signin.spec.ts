@@ -37,7 +37,9 @@ test.describe("TEST_MODE auth smoke", () => {
     // TEST_MODE accepts 123456 for any address.
     await page.getByLabel("Six-digit code").fill("000000");
     await page.getByRole("button", { name: "Sign In" }).click();
-    await expect(page.getByRole("alert")).toContainText(/wrong or has expired/);
+    await expect(
+      page.getByRole("alert").filter({ hasText: /wrong or has expired/ }),
+    ).toBeVisible();
     await page.getByLabel("Six-digit code").fill("123456");
     await page.getByRole("button", { name: "Sign In" }).click();
     await page.waitForURL("**/dashboard");
