@@ -20,13 +20,15 @@ Future<void> _pump(
   required bool ios,
   required String states,
   CameraServiceFake? camera,
+  double? bottom,
 }) async {
+  final inset = bottom ?? (ios ? 34.0 : 16.0);
   if (ios) debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
   tester.view
     ..physicalSize = ios ? const Size(393, 852) : const Size(412, 915)
     ..devicePixelRatio = 1
-    ..padding = FakeViewPadding(top: ios ? 54 : 24, bottom: ios ? 34 : 16)
-    ..viewPadding = FakeViewPadding(top: ios ? 54 : 24, bottom: ios ? 34 : 16);
+    ..padding = FakeViewPadding(top: ios ? 54 : 24, bottom: inset)
+    ..viewPadding = FakeViewPadding(top: ios ? 54 : 24, bottom: inset);
   addTearDown(tester.view.reset);
   await tester.pumpApp(
     screen,
@@ -101,37 +103,40 @@ void main() {
       }
     });
 
-    testWidgets('$tag Story Creator Posting No Access sits on the Figma instance', (
-      tester,
-    ) async {
-      try {
-        await _pump(
-          tester,
-          const StoryCreatorScreen(),
-          ios: ios,
-          states: 'post-noaccess',
-        );
-        await tester.tap(find.bySemanticsLabel('Take photo'));
-        for (var i = 0; i < 4; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 250)),
+    testWidgets(
+      '$tag Story Creator Posting No Access sits on the Figma instance',
+      (
+        tester,
+      ) async {
+        try {
+          await _pump(
+            tester,
+            const StoryCreatorScreen(),
+            ios: ios,
+            states: 'post-noaccess',
           );
-          await tester.pump(const Duration(milliseconds: 100));
+          await tester.tap(find.bySemanticsLabel('Take photo'));
+          for (var i = 0; i < 4; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 250)),
+            );
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          await tester.tap(find.bySemanticsLabel('Post story'));
+          for (var i = 0; i < 4; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 250)),
+            );
+            await tester.pump(const Duration(milliseconds: 400));
+          }
+          final rect = tester.getRect(find.byType(StateMessage));
+          expect(rect.top, closeTo(ios ? 260 : 296, 2), reason: 'top');
+          expect(rect.height, closeTo(272, 0.5), reason: 'height');
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
         }
-        await tester.tap(find.bySemanticsLabel('Post story'));
-        for (var i = 0; i < 4; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 250)),
-          );
-          await tester.pump(const Duration(milliseconds: 400));
-        }
-        final rect = tester.getRect(find.byType(StateMessage));
-        expect(rect.top, closeTo(ios ? 260 : 296, 2), reason: 'top');
-        expect(rect.height, closeTo(272, 0.5), reason: 'height');
-      } finally {
-        debugDefaultTargetPlatformOverride = null;
-      }
-    });
+      },
+    );
 
     testWidgets('$tag Story Viewers Empty sits on the Figma instance', (
       tester,
@@ -142,6 +147,7 @@ void main() {
           const OwnStoryScreen(),
           ios: ios,
           states: 'viewers-empty',
+          bottom: 24,
         );
         await tester.tap(find.bySemanticsLabel(RegExp('Seen by')).first);
         await tester.pumpAndSettle();
