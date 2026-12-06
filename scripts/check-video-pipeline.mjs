@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // usage: check-video-pipeline.mjs <account id>  (a designer on the local stack)
+// The clips are flat green: the local gate's fake classifier reads that as fashion.
 // Posts a real clip as a Reel and as a story, waits for the HLS ladder, plays the
 // playlist and a segment, checks the 20 s cap, an image sent to a Reel ticket and
 // the two cover tickets, and deletes everything it made. Exits 3 on a failed check.
@@ -54,12 +55,12 @@ const call = async (method, path, json) => {
 
 const clip = (name, seconds, size = "540x960") => {
   const file = join(dir, name);
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `testsrc2=size=${size}:rate=24:duration=${seconds}`, "-c:v", "libx264", "-pix_fmt", "yuv420p", file]);
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=0x2e9e4f:size=${size}:rate=24:duration=${seconds}`, "-c:v", "libx264", "-pix_fmt", "yuv420p", file]);
   return file;
 };
 const still = () => {
   const file = join(dir, "still.jpg");
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=600x800:rate=1:duration=1", "-frames:v", "1", file]);
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x2e9e4f:size=600x800:rate=1:duration=1", "-frames:v", "1", file]);
   return file;
 };
 
@@ -86,7 +87,7 @@ const batch = async (id) => {
 const made = [];
 try {
   // A Reel: clip, ticket, gate, post, ladder.
-  const reelClip = clip("reel.mp4", 6);
+  const reelClip = clip("reel.mp4", 6, "1080x1920");
   const up = await upload("reel", reelClip, "video/mp4");
   check("reel clip accepted by uploads", up.sent?.ok, `${up.sent?.status} ${up.sentBody ?? ""}`.slice(0, 120));
   const ready = up.id ? await batch(up.id) : null;
@@ -100,13 +101,13 @@ try {
       let reel = null;
       for (let i = 0; i < 120; i++) {
         reel = (await call("GET", `/api/v1/posts/${id}`)).data;
-        if (reel?.playback_state && reel.playback_state !== "processing") break;
+        if (reel?.playback?.state && reel.playback.state !== "processing") break;
         await new Promise((ok) => setTimeout(ok, 1000));
       }
-      check("reel playback ready", reel?.playback_state === "ready", reel?.playback_state);
-      const media = reel?.media?.[0] ?? {};
-      const master = media.hls_url ?? media.video_url ?? reel?.hls_url;
-      check("reel carries a playlist url", Boolean(master), JSON.stringify(Object.keys(media)));
+      check("reel playback ready", reel?.playback?.state === "ready", JSON.stringify(reel?.playback));
+      const prefix = reel?.playback?.manifest_url;
+      const master = prefix ?? null;
+      check("reel carries a signed manifest url", Boolean(prefix), String(prefix).slice(0, 80));
       if (master) {
         const playlist = await fetch(master);
         const text = await playlist.text();

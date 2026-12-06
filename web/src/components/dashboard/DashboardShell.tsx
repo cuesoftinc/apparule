@@ -109,7 +109,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         {/* Only one rail is displayed per breakpoint, but both are in the
             DOM — landmark labels stay distinct (landmark rules,
             2026-07-21 audit: 2× "Primary"). */}
-        <div className="sticky top-0 hidden h-screen shrink-0 md:block min-[1264px]:hidden">
+        <div className="sticky top-0 hidden h-screen shrink-0 md:max-[1263px]:block">
           <NavRail
             activeKey={activeKey}
             items={items}

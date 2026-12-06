@@ -243,7 +243,7 @@ verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .
 
 check-video-pipeline: ## Post a real clip as a Reel and a story on the running stack and play the ladder (deletes what it makes)
-	node scripts/check-video-pipeline.mjs $$(docker compose exec -T postgres psql -U postgres -d apparule -Atc "select account_id from designer_profile limit 1")
+	node scripts/check-video-pipeline.mjs $$(docker compose exec -T postgres psql -U postgres -d apparule -Atc "select d.account_id from designer_profile d join account a on a.id = d.account_id where a.deletion_state = 'active' and a.suspended_at is null and a.session_epoch = 0 order by a.username limit 1")
 
 verify-media: ## Test and lint api/media (needs ffmpeg)
 	cd api/media && pytest && ruff check .

@@ -12,16 +12,16 @@
     "source": {
       "object": {
         "bucket": "apparule-local",
-        "key": "apparule/local/tmp/media/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/0.mp4",
+        "key": "apparule/local/media/source/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/0.mp4",
         "size": 18234567,
         "content_type": "video/mp4"
       },
       "width": 1080,
       "height": 1920,
-      "duration_ms": 42000,
+      "duration_ms": 18000,
       "poster": {
         "bucket": "apparule-local",
-        "key": "apparule/local/tmp/media/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/poster.jpg",
+        "key": "apparule/local/media/video/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/upload-poster.jpg",
         "content_type": "image/jpeg"
       }
     },

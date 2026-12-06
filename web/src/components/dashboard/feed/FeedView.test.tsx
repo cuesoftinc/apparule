@@ -117,6 +117,14 @@ function renderFeed() {
 }
 
 beforeEach(() => {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   useFeedMock.mockReset();
   trayMock.mockReset();
   trayMock.mockReturnValue({ ...trayBase, items: [followed] });
@@ -163,11 +171,13 @@ describe("FeedView — Figma states", () => {
   });
 
   it("default: posts render with the tray + caught-up divider", () => {
-    useFeedMock.mockReturnValue({
-      ...feedBase,
-      posts: [post],
-      caughtUp: true,
-    });
+    // the Suggested Looks controller (4th arg) stays empty
+    useFeedMock.mockImplementation(
+      (_mode: string, _filters: unknown, _tab: string, enabled?: boolean) =>
+        enabled === undefined
+          ? { ...feedBase, posts: [post], caughtUp: true }
+          : feedBase,
+    );
     renderFeed();
     expect(screen.getByTestId("feed-list")).toBeInTheDocument();
     expect(screen.getAllByText("Amara Designs").length).toBeGreaterThan(0);
@@ -182,12 +192,7 @@ describe("FeedView — Figma states", () => {
     useFeedMock.mockReturnValue(feedBase);
     renderFeed();
     await userEvent.click(screen.getByRole("tab", { name: "For You" }));
-    expect(useFeedMock).toHaveBeenCalledWith(
-      "feed",
-      undefined,
-      "for_you",
-      undefined,
-    );
+    expect(useFeedMock).toHaveBeenCalledWith("feed", undefined, "for_you");
     expect(screen.getByText("Nothing to show yet")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Discover" }),

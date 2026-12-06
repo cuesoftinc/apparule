@@ -42,3 +42,14 @@ async def test_other_products_messages_are_skipped(contract, store):
     for value in ({"type": "expendit.import.ready", "version": "1.0"}, None):
         await dispatcher(contract, store, calls).handle(topics.TOPIC_REQUESTS, value)
     assert calls.handled == [] and calls.failures == []
+
+
+async def test_an_invalid_message_is_dropped_without_logging_its_value(contract, store, caplog):
+    calls = Calls()
+    message = example("media.transcode_requested")
+    message["data"]["purpose"] = "SECRET-VALUE-9f3"
+    with caplog.at_level("DEBUG"):
+        await dispatcher(contract, store, calls).handle(topics.TOPIC_REQUESTS, message)
+    assert calls.handled == [] and calls.failures == []
+    assert "dropping invalid message" in caplog.text and "SECRET-VALUE-9f3" not in caplog.text
+    assert all(record.exc_info is None for record in caplog.records)

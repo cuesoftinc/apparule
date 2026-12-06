@@ -5,6 +5,7 @@ fault raises, so the consumer retries and, if it keeps failing, answers
 
 import logging
 import time
+import uuid
 from collections.abc import Awaitable, Callable
 
 from app.config import Settings
@@ -14,6 +15,9 @@ from storage import ObjectStore
 from transcode.ffmpeg import FAILED, Ladder, TranscodeError, make_ladder
 
 log = logging.getLogger("media")
+
+# The upload kinds whose clips may be transcoded straight from tmp/.
+CLIP_KINDS = ("reel", "story", "ad_creative")
 
 MakeLadder = Callable[[Settings, bytes, str], Awaitable[Ladder]]
 
@@ -30,13 +34,23 @@ class Worker:
         return msg.get("output_prefix") or f"{self._prefix}/media/video/{msg['post_id']}/"
 
     def _owned(self, msg: dict) -> str | None:
-        """Why the request names something this job may not read or write, or None."""
+        """Why the request names something this job may not read or write, or None.
+        The source is the Reel's own copy under media/source/<post id>/ or an
+        upload in tmp/ of a clip kind; the output is exactly media/video/<post id>/."""
+        try:
+            post = str(uuid.UUID(str(msg["post_id"])))
+        except ValueError:
+            return "post id is not a UUID"
         source = msg["source"]["object"]
-        out = self.output_prefix(msg)
-        if source["bucket"] != self._store.bucket or not source["key"].startswith(f"{self._prefix}/") or ".." in source["key"]:
+        key = source["key"]
+        if ".." in key or source["bucket"] != self._store.bucket:
             return "source outside this environment"
-        if not out.startswith(f"{self._prefix}/media/video/") or ".." in out or not out.endswith("/"):
-            return "output outside media/video/"
+        own = f"{self._prefix}/media/source/{post}/"
+        uploads = tuple(f"{self._prefix}/tmp/{kind}/" for kind in CLIP_KINDS)
+        if not (key.startswith(own) or key.startswith(uploads)):
+            return "source outside this environment"
+        if self.output_prefix(msg) != f"{self._prefix}/media/video/{post}/":
+            return "output outside media/video/<post id>/"
         return None
 
     async def on_request(self, msg: dict, request_id: str | None) -> None:

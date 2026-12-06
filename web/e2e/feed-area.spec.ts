@@ -107,7 +107,7 @@ test.describe("desktop 1440", () => {
     await expect(
       card.getByRole("button", { name: "Undo repost" }),
     ).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(card.getByRole("button", { name: "Repost" })).toBeVisible();
   });
 
