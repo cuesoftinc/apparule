@@ -154,3 +154,17 @@ export function useReviewStatus(postId: string) {
 
   return { review, loading, error, forbidden, reload };
 }
+
+/** Silent block of an account (data-model §6.2), used from a chat's menu. */
+export function useBlockAccount() {
+  const [working, setWorking] = useState(false);
+  const block = useCallback(async (account: string) => {
+    setWorking(true);
+    try {
+      await moderationRepo.block(account);
+    } finally {
+      setWorking(false);
+    }
+  }, []);
+  return { working, block };
+}
