@@ -18,20 +18,20 @@ export function ReelsLoading() {
       aria-label="Loading Reels"
       className="absolute inset-0"
     >
-      <div className="absolute bottom-[112px] left-4 right-16">
+      <div className="absolute bottom-[187px] left-4 right-16 max-[767px]:bottom-[164px]">
         <div className="flex items-center gap-3">
           <span className={`size-11 ${bone}`} />
           <div className="flex flex-col gap-2">
-            <span className={`h-3 w-28 ${bone}`} />
+            <span className={`h-3 w-[120px] ${bone}`} />
             <span className={`h-3 w-20 ${bone}`} />
           </div>
         </div>
-        <div className="mt-6 flex flex-col gap-2">
+        <div className="mt-[26px] flex flex-col gap-2">
           <span className={`h-3 w-[268px] ${bone}`} />
           <span className={`h-3 w-[200px] ${bone}`} />
         </div>
       </div>
-      <div className="absolute bottom-[160px] right-2 flex flex-col gap-3">
+      <div className="absolute bottom-[245px] right-4 flex flex-col gap-4 max-[767px]:bottom-[157px]">
         {[0, 1, 2, 3, 4].map((i) => (
           <span key={i} className={`size-11 ${bone}`} />
         ))}
@@ -43,21 +43,21 @@ export function ReelsLoading() {
 export function ReelsEmpty({ tab }: { tab: ReelsTab }) {
   const following = tab === "following";
   return (
-    <div className="absolute inset-x-0 top-[88px] flex flex-col items-center gap-3 px-8 text-center text-on-media">
+    <div className="absolute inset-x-0 top-[76px] flex flex-col items-center gap-3 px-8 text-center text-on-media">
       <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent-text">
         <Video size={26} />
       </span>
-      <h2 className="text-body-lg font-semibold">
+      <h2 className="font-display text-[18px] font-medium leading-[22px]">
         {following ? "Follow designers to see their Reels" : "No Reels yet"}
       </h2>
-      <p className="max-w-[260px] text-caption text-on-media-soft">
+      <p className="max-w-[280px] text-body leading-[21px] text-on-media-soft">
         {following
           ? "Reels from the designers you follow show up here."
           : "New Reels from designers show up here."}
       </p>
       <Link
         href="/dashboard/explore"
-        className="inline-flex h-11 items-center rounded-card bg-raised px-4 text-body font-semibold text-text transition-transform duration-120 ease-standard hover:bg-hover active:scale-[0.98] motion-reduce:transition-none"
+        className="inline-flex h-11 w-40 items-center justify-center rounded-card bg-raised text-body font-semibold text-text transition-transform duration-120 ease-standard hover:bg-hover active:scale-[0.98] motion-reduce:transition-none"
       >
         {following ? "Find Designers" : "Discover"}
       </Link>
@@ -69,16 +69,20 @@ export function ReelsError({ onRetry }: { onRetry: () => void }) {
   return (
     <div
       role="alert"
-      className="absolute inset-x-0 top-[88px] flex flex-col items-center gap-3 px-8 text-center text-on-media"
+      className="absolute inset-x-0 top-[76px] flex flex-col items-center gap-3 px-8 text-center text-on-media"
     >
       <span className="grid size-16 place-items-center rounded-pill bg-raised text-error">
         <CircleAlert size={26} />
       </span>
-      <h2 className="text-body-lg font-semibold">Couldn’t load Reels</h2>
-      <p className="max-w-[260px] text-caption text-on-media-soft">
+      <h2 className="font-display text-[18px] font-medium leading-[22px]">
+        Couldn’t load Reels
+      </h2>
+      <p className="max-w-[280px] text-body leading-[21px] text-on-media-soft">
         Check your connection and try again.
       </p>
-      <Button onClick={onRetry}>Try Again</Button>
+      <Button onClick={onRetry} className="w-40">
+        Try Again
+      </Button>
     </div>
   );
 }

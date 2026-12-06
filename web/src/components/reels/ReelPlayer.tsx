@@ -86,7 +86,7 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
     tabRefs.current[next]?.focus();
   };
   return (
-    <header className="absolute inset-x-0 top-3 z-10 flex h-11 items-center justify-between px-4 text-on-media">
+    <header className="absolute inset-x-0 top-3 z-10 flex h-11 items-center justify-between px-2.5 text-on-media">
       <div className="flex w-11 justify-start">
         {showCreate ? (
           <button
@@ -103,7 +103,7 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
         role="tablist"
         aria-label="Reels"
         onKeyDown={onTabKey}
-        className="flex items-center gap-4"
+        className="flex items-center gap-3"
       >
         {TABS.map((t, i) => {
           const active = t.key === tab;
@@ -444,7 +444,7 @@ export function ReelPlayer({
             aria-pressed={Boolean(designer.viewer_follows)}
             onClick={onFollow}
             className={clsx(
-              "inline-flex h-7 items-center rounded-pill border px-3 text-caption font-medium",
+              "inline-flex h-7 items-center rounded-pill border px-3.5 text-caption font-medium",
               "transition-colors duration-120 ease-standard active:scale-95 motion-reduce:active:scale-100",
               designer.viewer_follows
                 ? "border-transparent bg-white/20 hover:bg-white/30"
@@ -498,7 +498,7 @@ export function ReelPlayer({
       </div>
 
       {notice ? (
-        <div className="pointer-events-none absolute inset-x-4 bottom-6 flex justify-center">
+        <div className="pointer-events-none absolute inset-x-4 bottom-4 flex justify-center">
           {notice}
         </div>
       ) : null}
