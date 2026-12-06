@@ -221,6 +221,12 @@ export function formatDateTimeUtc(iso: string): string {
   return `${UTC_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${formatTimeUtc(iso)}`;
 }
 
+/** "4 Dec 2026, 14:02" — UTC date with year + time (audit trail stamps). */
+export function formatStampUtc(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getUTCDate()} ${UTC_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${formatTimeUtc(iso)}`;
+}
+
 /** True when both instants fall on the same UTC calendar day. */
 export function isSameUtcDay(a: string | Date, b: string | Date): boolean {
   return (

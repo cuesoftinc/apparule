@@ -24,6 +24,7 @@ import type {
   Report,
   ReportReason,
   ReportSubjectKind,
+  ReviewStatus,
   ThreadMessage,
   UserSummary,
 } from "@/models";
@@ -48,6 +49,7 @@ import {
   seedOrders,
   seedPosts,
   seedReports,
+  seedReviews,
   seedSessions,
   seedThreadMessages,
   seedLikes,
@@ -254,6 +256,7 @@ export class MockStore {
   messages: ThreadMessage[] = deepClone(seedThreadMessages);
   notifications: Notification[] = deepClone(seedNotifications);
   reports: Report[] = deepClone(seedReports);
+  reviews = deepClone(seedReviews);
   /** viewer engagement: `${accountId}:${postId}` */
   likes = new Set<string>(seedLikes.map(([acc, post]) => `${acc}:${post}`));
   saves = new Set<string>(seedSaves.map(([acc, post]) => `${acc}:${post}`));
@@ -1970,9 +1973,26 @@ export class MockStore {
     detail?: string,
   ): Report {
     const reporter = this.accountByUsername(reporterUsername);
+    // One open row per subject: a second report joins it, and the same
+    // account reporting again is the same report (api.md §5).
+    const open = this.reports.find(
+      (r) =>
+        r.status === "open" &&
+        r.subject_kind === subjectKind &&
+        r.subject_id === subjectId,
+    );
+    if (open) {
+      if (open.reporter.id !== reporter.id) {
+        open.report_count = (open.report_count ?? 1) + 1;
+      }
+      return deepClone(open);
+    }
     const post = this.posts.find((p) => p.id === subjectId);
     const comment = this.comments.find((c) => c.id === subjectId);
     const storyRow = this.stories.find((st) => st.id === subjectId);
+    const commentPost = comment
+      ? this.posts.find((p) => p.id === comment.post_id)
+      : undefined;
     const report: Report = {
       id: id("rep"),
       reporter: { id: reporter.id, username: reporter.username },
@@ -1987,10 +2007,18 @@ export class MockStore {
           comment?.author.username ??
           storyRow?.author ??
           null,
+        author_display_name: post?.designer.display_name ?? null,
+        author_city: post?.designer.city ?? null,
+        author_prior_actions: 0,
+        subject_title:
+          (post ?? commentPost)?.caption.split(/\s[—-]\s|\./)[0] ?? null,
+        price_cents: post?.base_price_cents ?? null,
+        currency: post?.currency ?? null,
       },
       reason,
       detail: detail ?? null,
       status: "open",
+      report_count: 1,
       action: null,
       actioned_by: null,
       actioned_at: null,
@@ -2021,14 +2049,26 @@ export class MockStore {
     return account;
   }
 
+  /** The owner of a held post reads where its review stands. */
+  reviewStatus(username: string, postId: string): ReviewStatus {
+    const row = this.reviews.find((r) => r.review.post_id === postId);
+    if (!row) throw new MockApiError("not_found", "Review not found", 404);
+    if (row.owner !== username) {
+      throw new MockApiError("forbidden", "Only the owner can see this", 403);
+    }
+    return deepClone(row.review);
+  }
+
   moderationQueue(moderatorUsername: string): Report[] {
     this.requireStaff(moderatorUsername);
-    // Open reports lead; actioned rows stay listed as the audit trail
-    // (canvas narrative — the queue shows what moderation did, not just
-    // what's pending). Dismissed reports leave the queue.
+    // Open reports lead; the answered ones (actioned or dismissed) follow as
+    // the audit trail, newest answer first (api.md §5).
+    const answered = this.reports
+      .filter((r) => r.status !== "open")
+      .sort((a, b) => (b.actioned_at ?? "").localeCompare(a.actioned_at ?? ""));
     return deepClone([
       ...this.reports.filter((r) => r.status === "open"),
-      ...this.reports.filter((r) => r.status === "actioned"),
+      ...answered,
     ]);
   }
 
@@ -2040,6 +2080,9 @@ export class MockStore {
     const moderator = this.requireStaff(moderatorUsername);
     const report = this.reports.find((r) => r.id === reportId);
     if (!report) throw new MockApiError("not_found", "Report not found", 404);
+    if (report.status !== "open") {
+      throw new MockApiError("already_actioned", "Already actioned", 409);
+    }
     if (action === "hide_post" && report.subject_kind === "post") {
       this.posts = this.posts.filter((p) => p.id !== report.subject_id);
     }

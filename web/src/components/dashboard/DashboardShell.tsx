@@ -29,12 +29,18 @@ function activeKeyFor(pathname: string, ownUsername: string | null): string {
   if (
     pathname.startsWith("/dashboard/settings") ||
     pathname.startsWith("/dashboard/earnings") ||
-    pathname.startsWith("/dashboard/designer")
+    pathname.startsWith("/dashboard/designer") ||
+    pathname.startsWith("/dashboard/admin")
   ) {
     return "settings";
   }
-  // The ads console belongs to your profile (pages.md D-7).
-  if (pathname.startsWith("/dashboard/ads")) return "profile";
+  // The ads console and Under Review belong to your profile (pages.md D-7).
+  if (
+    pathname.startsWith("/dashboard/ads") ||
+    pathname.startsWith("/dashboard/review")
+  ) {
+    return "profile";
+  }
   if (
     pathname === "/dashboard/profile" ||
     (ownUsername !== null && pathname === `/dashboard/${ownUsername}`)
