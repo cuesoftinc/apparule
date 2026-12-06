@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -247,6 +248,7 @@ class EmptyStateBody extends StatelessWidget {
     this.onCta,
     this.onSecondaryCta,
     this.padding = EdgeInsets.zero,
+    this.aboveTabBar = false,
     super.key,
   });
 
@@ -260,11 +262,17 @@ class EmptyStateBody extends StatelessWidget {
   /// Insets around the state, for a body that reserves room (a bottom bar).
   final EdgeInsets padding;
 
+  /// The body is a tab screen: the state centres in the gap above the floating
+  /// tab bar, not down to the screen's bottom edge.
+  final bool aboveTabBar;
+
   @override
   Widget build(BuildContext context) {
     return Center(
       child: SingleChildScrollView(
-        padding: padding,
+        padding: aboveTabBar
+            ? padding + EdgeInsets.only(bottom: tabBarClearance(context))
+            : padding,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
           child: EmptyState(

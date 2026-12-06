@@ -117,6 +117,8 @@ Each platform stays native (C42) and the social screens (C41) are drawn in each 
 | Feedback and search | banner or bar toasts, system share | snackbar, Material 3 search view |
 | Wide screens (744 pt and up) | a glass left rail | the Material 3 navigation rail from 600 dp |
 
+Empty and error states on a tab screen centre in the visible gap, between the strip above them and the top of the tab bar: on iOS the floating pill leaves the body under it, so the state sits clear of the pill's 24 dp of air; on Android the docked bar already ends the body.
+
 Apparule keeps its own identity on both, so it never reads as a default iOS, Material 3, Instagram or TikTok app: its soft palette (Figma's variables, nothing darkened), type, shapes, iconography, motion and fashion parts (the Fits You badge, price, Made to Measure) are the same on both platforms; only the materials and platform behaviour differ.
 Every redesigned screen is judged next to the current Instagram and TikTok screens of its kind and must hold up in restraint, spacing, type, motion and polish (C45). Per-surface detail and measurements: the handoff pattern sheet (modern-social-ui.md §2).
 
