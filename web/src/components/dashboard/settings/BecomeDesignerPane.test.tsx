@@ -103,9 +103,7 @@ describe("BecomeDesignerPane", () => {
       screen.getAllByRole("status", { name: "Loading" }).length,
     ).toBeGreaterThan(0);
     expect(screen.queryByLabelText("Brand Name")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Submit Application/ }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Loading" })).toBeDisabled();
   });
 
   it("tells an existing designer the profile is active", () => {
