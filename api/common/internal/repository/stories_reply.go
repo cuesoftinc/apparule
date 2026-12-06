@@ -18,34 +18,6 @@ func DirectKey(a, b string) string {
 	return ids[0] + ":" + ids[1]
 }
 
-// SenderFacts is what a send between two accounts depends on.
-type SenderFacts struct {
-	RecipientFollowsSender bool
-	SenderRestricted       bool
-	SenderAdult            bool
-	RecipientAdult         bool
-	Muted                  bool
-}
-
-// LoadSenderFacts reads the facts of a first or later message from sender to
-// recipient. The mute row belongs to the recipient, so it is read under the
-// bypass: the sender never learns of it.
-func LoadSenderFacts(ctx context.Context, tx pgx.Tx, senderID, recipientID string) (*SenderFacts, error) {
-	var f SenderFacts
-	err := Bypass(ctx, tx, func() error {
-		return tx.QueryRow(ctx, `SELECT
-				EXISTS (SELECT 1 FROM follow fo JOIN designer_profile d ON d.id = fo.designer_id
-					WHERE fo.follower_id = $2 AND d.account_id = $1),
-				coalesce((SELECT messaging_restricted_until > now() FROM account WHERE id = $1), false),
-				coalesce((SELECT age_band = '18_plus' FROM account WHERE id = $1), false),
-				coalesce((SELECT age_band = '18_plus' FROM account WHERE id = $2), false),
-				EXISTS (SELECT 1 FROM message_mute mm WHERE mm.account_id = $2 AND mm.muted_id = $1 AND mm.until > now())`,
-			senderID, recipientID).
-			Scan(&f.RecipientFollowsSender, &f.SenderRestricted, &f.SenderAdult, &f.RecipientAdult, &f.Muted)
-	})
-	return &f, err
-}
-
 // DirectConversation is an existing direct conversation as the sender sees it.
 type DirectConversation struct {
 	ID             string

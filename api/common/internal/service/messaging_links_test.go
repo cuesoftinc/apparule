@@ -70,3 +70,31 @@ func TestStripLinksHidesEveryCharacterThatComposesToADot(t *testing.T) {
 		t.Fatalf("only %d code points compose to a dot", found)
 	}
 }
+
+// A browser's address bar ignores every default-ignorable code point, so a host
+// dressed with one of them, in any place, is still a host.
+func TestStripLinksHidesEveryDefaultIgnorableCodePoint(t *testing.T) {
+	found := 0
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		if r >= 0xD800 && r <= 0xDFFF {
+			continue
+		}
+		if !unicode.Is(unicode.Variation_Selector, r) && !unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r) && !unicode.Is(unicode.Cf, r) {
+			continue
+		}
+		found++
+		for _, in := range []string{
+			"see evil." + string(r) + "com/login now",
+			"see evil" + string(r) + ".com/login now",
+			"see evil.c" + string(r) + "om/login now",
+			"see evil.com" + string(r) + "/login now",
+		} {
+			if out := stripLinks(in); !strings.Contains(out, linkRemoved) || strings.Contains(out, "evil") || strings.Contains(out, "login") {
+				t.Errorf("U+%04X: %q was left as %q", r, in, out)
+			}
+		}
+	}
+	if found < 400 {
+		t.Fatalf("only %d default-ignorable code points were read", found)
+	}
+}

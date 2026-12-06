@@ -1220,6 +1220,7 @@ func TestStoryRepliesGoThroughTheSameDoor(t *testing.T) {
 	amara, kiki := c.designer(t, "amara"), c.user(t, "kiki")
 	story := "00000000-0000-4000-8000-0000000000f1"
 	c.sql(t, `INSERT INTO story_item (id, author_id, object_key, kind, width, height, expires_at) VALUES ($1, $2, 'k', 'photo', 1, 1, now() + interval '20 hours')`, story, amara.AccountID)
+	c.follow(t, kiki, amara) // a followers story is replied to by its followers
 	in := service2(story, "Love this", "")
 	msg, err := c.s.SendDirect(context.Background(), kiki.Principal, amara.AccountID, in)
 	if err != nil || msg.Kind != "story_reply" || msg.SharedRef == nil || msg.SharedRef.Available == nil || !*msg.SharedRef.Available {

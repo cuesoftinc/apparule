@@ -232,15 +232,25 @@ func (s *Services) conversationView(ctx context.Context, tx pgx.Tx, p *Principal
 	if c.MyMutedUntil != nil && c.MyMutedUntil.After(s.now()) {
 		out.MutedUntil = c.MyMutedUntil
 	}
+	hide := c.MyState == conversationStateRequest // no link is live in Requests
 	for _, m := range members {
 		peer, ok := peers[m.AccountID]
 		if !ok {
 			continue
 		}
-		if m.AccountID != p.AccountID && m.State != conversationStateActive && m.State != conversationStateRequest {
+		state := m.State
+		switch {
+		case m.AccountID == p.AccountID, m.State == conversationStateActive, m.State == conversationStateRequest:
+		case declinedFor(m, p.AccountID):
+			state = conversationStateRequest // to the one who asked, a decline reads as a request still waiting
+		default:
 			continue
 		}
-		out.Members = append(out.Members, model.ConversationMember{Account: peer.AccountRef, Role: m.Role, State: m.State})
+		ref := peer.AccountRef
+		if hide && m.AccountID != p.AccountID {
+			ref = plainRef(ref)
+		}
+		out.Members = append(out.Members, model.ConversationMember{Account: ref, Role: m.Role, State: state})
 	}
 	if c.MyState == conversationStateRequest {
 		from := ""
@@ -254,10 +264,24 @@ func (s *Services) conversationView(ctx context.Context, tx pgx.Tx, p *Principal
 			from = requesterOf(c, members, p.AccountID)
 		}
 		if peer, ok := peers[from]; ok {
-			out.Request = &model.ConversationRequest{From: peer.AccountRef, State: "pending"}
+			out.Request = &model.ConversationRequest{From: plainRef(peer.AccountRef), State: "pending"}
 		}
 	}
 	return out, nil
+}
+
+// declinedFor is a member who declined a request that `viewer` made: the row
+// the viewer reads as a request still waiting.
+func declinedFor(m repository.MemberRow, viewer string) bool {
+	return m.State == conversationStateLeft && m.DeclinedAt != nil && m.AddedBy != nil && *m.AddedBy == viewer
+}
+
+// plainRef is an account as a Requests folder shows it: a name and a username
+// are text the sender chose, so no link in either is live until the request is accepted.
+func plainRef(ref model.AccountRef) model.AccountRef {
+	ref.DisplayName = stripLinks(ref.DisplayName)
+	ref.Username = stripLinks(ref.Username)
+	return ref
 }
 
 // Conversation is GET /conversations/{id}.
@@ -413,8 +437,10 @@ func (s *Services) AcceptConversation(ctx context.Context, p *Principal, id stri
 		if c.MyState != conversationStateRequest {
 			return repository.ErrNotFound
 		}
-		if err := repository.SetMemberState(ctx, tx, c.ID, p.AccountID, conversationStateActive); err != nil {
+		if moved, err := repository.MoveMember(ctx, tx, c.ID, p.AccountID, []string{conversationStateRequest}, conversationStateActive); err != nil {
 			return err
+		} else if !moved {
+			return repository.ErrNotFound // answered by another call first
 		}
 		if err := repository.ReadConversationNotifications(ctx, tx, p.AccountID, c.ID); err != nil {
 			return err
@@ -463,8 +489,10 @@ func (s *Services) DeclineConversation(ctx context.Context, p *Principal, id str
 		} else {
 			sender = s.requester(ctx, tx, c, p.AccountID)
 		}
-		if err := repository.SetMemberState(ctx, tx, c.ID, p.AccountID, conversationStateLeft); err != nil {
+		if moved, err := repository.DeclineMember(ctx, tx, c.ID, p.AccountID); err != nil {
 			return err
+		} else if !moved {
+			return repository.ErrNotFound // answered by another call first
 		}
 		if err := repository.ReadConversationNotifications(ctx, tx, p.AccountID, c.ID); err != nil {
 			return err
@@ -689,22 +717,26 @@ func (s *Services) orderRow(p *Principal, o repository.InboxOrder, other reposit
 	if title == "" {
 		title = "Order " + o.OrderNumber
 	}
-	return model.InboxItem{Kind: "order", ID: o.RequestID, Title: title, AvatarURL: other.AvatarURL, Participants: refsOf([]repository.Peer{other}),
+	return model.InboxItem{Kind: "order", ID: o.RequestID, Title: title, AvatarURL: other.AvatarURL, Participants: refsOf([]repository.Peer{other}, false),
 		LastMessage: last, Unread: o.Unread, Order: card}
 }
 
-func refsOf(peers []repository.Peer) []model.AccountRef {
+func refsOf(peers []repository.Peer, hideLinks bool) []model.AccountRef {
 	out := make([]model.AccountRef, 0, len(peers))
 	for _, p := range peers {
 		if p.ID != "" {
-			out = append(out, p.AccountRef)
+			ref := p.AccountRef
+			if hideLinks {
+				ref = plainRef(ref)
+			}
+			out = append(out, ref)
 		}
 	}
 	return out
 }
 
 func (s *Services) conversationRow(p *Principal, c repository.InboxConv, others []repository.Peer, requests bool, now time.Time) model.InboxItem {
-	item := model.InboxItem{Kind: c.Kind, ID: c.ID, Unread: c.Unread, Participants: refsOf(others),
+	item := model.InboxItem{Kind: c.Kind, ID: c.ID, Unread: c.Unread, Participants: refsOf(others, requests),
 		Muted: c.MutedUntil != nil && c.MutedUntil.After(now)}
 	if len(item.Participants) > inboxPeopleShown {
 		item.Participants = item.Participants[:inboxPeopleShown]
@@ -985,13 +1017,6 @@ func (s *Services) openDirect(ctx context.Context, tx pgx.Tx, p *Principal, othe
 	case !errors.Is(err, repository.ErrNotFound):
 		return nil, false, err
 	}
-	// Someone who muted the sender (a declined request) takes no new conversation, and the
-	// sender is told what a request still waiting gets: nothing shows the mute.
-	if _, until, found, err := s.muteOf(ctx, tx, otherID, p.AccountID); err != nil {
-		return nil, false, err
-	} else if found && until.After(s.now()) {
-		return nil, false, errRequestPending()
-	}
 	followsMe, err := repository.FollowersAmong(ctx, tx, []string{otherID}, p.AccountID)
 	if err != nil {
 		return nil, false, err
@@ -1000,14 +1025,8 @@ func (s *Services) openDirect(ctx context.Context, tx pgx.Tx, p *Principal, othe
 	if err != nil {
 		return nil, false, err
 	}
-	state, err := directState(me, other, followsMe[otherID], shared[otherID], s.now())
+	state, err := s.admitRequest(ctx, tx, me, other, followsMe[otherID], shared[otherID])
 	if err != nil {
-		return nil, false, err
-	}
-	if err := s.startLimits(ctx, tx, p.AccountID); err != nil {
-		return nil, false, err
-	}
-	if err := s.requestRules(ctx, tx, p.AccountID, otherID, state, !followsMe[otherID]); err != nil {
 		return nil, false, err
 	}
 	id, err := repository.NewConversation(ctx, tx, conversationKindDirect, nil, p.AccountID, &key)
@@ -1037,27 +1056,83 @@ func (s *Services) startLimits(ctx context.Context, tx pgx.Tx, me string) error 
 	return nil
 }
 
-// requestRules holds what putting one account into Requests takes, for a direct
-// conversation, a group and a story reply alike: one request waiting per person
-// across direct and group, a pause after the sender had them removed or they
-// left, and the one hourly cap on strangers.
-func (s *Services) requestRules(ctx context.Context, tx pgx.Tx, from, to, state string, stranger bool) error {
-	if state == conversationStateRequest {
-		if open, err := s.requestOpen(ctx, tx, from, to); err != nil {
+// requestGate is what a sender is answered before any cap is read, so a request
+// that was declined answers exactly as one still waiting does, under every
+// limit: a live mute from the account (on the sender, or on whoever first put
+// them in this conversation) or a request of the sender's that the account has
+// not answered is request_pending; a pause after the sender had them removed, or
+// they left, is the cooldown. Someone the sender is known to (a follower, an
+// order partner) is not put into Requests, so only the mute applies.
+func (s *Services) requestGate(ctx context.Context, tx pgx.Tx, from, to string, known bool, prior *repository.MemberRow) error {
+	adders := []string{from}
+	if !known && prior != nil && prior.AddedBy != nil && *prior.AddedBy != from {
+		adders = append(adders, *prior.AddedBy)
+	}
+	for _, adder := range adders {
+		if _, until, found, err := s.muteOf(ctx, tx, to, adder); err != nil {
 			return err
-		} else if open {
-			return errRequestPending()
-		}
-		if gone, err := s.recentlyRemoved(ctx, tx, from, to); err != nil {
-			return err
-		} else if gone {
-			return rateLimited(readdCooldown, "Too soon to add them again; try again later")
+		} else if found && until.After(s.now()) {
+			return errRequestPending() // a mute never shows: it answers as a request still waiting does
 		}
 	}
-	if stranger {
-		return s.strangerLimit(ctx, tx, from, 1)
+	if known {
+		return nil
+	}
+	if open, err := s.requestOpen(ctx, tx, from, to); err != nil {
+		return err
+	} else if open {
+		return errRequestPending()
+	}
+	if gone, err := s.recentlyRemoved(ctx, tx, from, to); err != nil {
+		return err
+	} else if gone {
+		return rateLimited(readdCooldown, "Too soon to add them again; try again later")
+	}
+	if prior != nil && prior.LeftAt != nil && s.now().Sub(*prior.LeftAt) < readdCooldown {
+		return rateLimited(readdCooldown, "Too soon to add them again; try again later")
 	}
 	return nil
+}
+
+// admitRequest decides a new request from one account to another, for a direct
+// message, a story reply and a declined chat brought back alike, and reads its
+// checks in the one order: the gate that must look like a request waiting, the
+// age and restriction rules, then the day's cap and the hour's cap on strangers.
+func (s *Services) admitRequest(ctx context.Context, tx pgx.Tx, from, to repository.Peer, follows, shared bool) (string, error) {
+	if err := s.requestGate(ctx, tx, from.ID, to.ID, related(follows, shared), nil); err != nil {
+		return "", err
+	}
+	state, err := directState(from, to, follows, shared, s.now())
+	if err != nil {
+		return "", err
+	}
+	if err := s.startLimits(ctx, tx, from.ID); err != nil {
+		return "", err
+	}
+	if !follows {
+		if err := s.strangerLimit(ctx, tx, from.ID, 1); err != nil {
+			return "", err
+		}
+	}
+	return state, nil
+}
+
+// reopenDeclined brings a chat the recipient declined or hid back once their
+// mute has lapsed, under the rules of a first message: it lands in Primary for a
+// follower or an order partner, in Requests otherwise.
+func (s *Services) reopenDeclined(ctx context.Context, tx pgx.Tx, from, to repository.Peer, follows bool, conv string) (string, error) {
+	shared, err := repository.OrderPartners(ctx, tx, from.ID, []string{to.ID})
+	if err != nil {
+		return "", err
+	}
+	state, err := s.admitRequest(ctx, tx, from, to, follows, shared[to.ID])
+	if err != nil {
+		return "", err
+	}
+	if err := s.setMemberState(ctx, tx, conv, to.ID, state); err != nil {
+		return "", err
+	}
+	return state, s.dropMute(ctx, tx, to.ID, from.ID)
 }
 
 // recentlyRemoved reports that `from` had `account` removed, or `account` left,
@@ -1079,7 +1154,7 @@ func (s *Services) openGroup(ctx context.Context, tx pgx.Tx, p *Principal, membe
 	if err != nil {
 		return nil, err
 	}
-	states, err := s.memberStates(ctx, tx, p, peers, members)
+	states, err := s.memberStates(ctx, tx, p, peers, members, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1125,7 +1200,8 @@ func (s *Services) openGroup(ctx context.Context, tx pgx.Tx, p *Principal, membe
 }
 
 // memberStates checks everyone being added to a group and says how each joins.
-func (s *Services) memberStates(ctx context.Context, tx pgx.Tx, p *Principal, peers map[string]repository.Peer, members []string) (map[string]string, error) {
+// prior holds the rows of those who were in the group before and left or were removed.
+func (s *Services) memberStates(ctx context.Context, tx pgx.Tx, p *Principal, peers map[string]repository.Peer, members []string, prior map[string]repository.MemberRow) (map[string]string, error) {
 	me, ok := peers[p.AccountID]
 	if !ok {
 		return nil, errMessagingUnavailable()
@@ -1149,20 +1225,17 @@ func (s *Services) memberStates(ctx context.Context, tx pgx.Tx, p *Principal, pe
 		if !ok || blocked[m] {
 			return nil, errMessagingUnavailable()
 		}
-		// Someone who muted the adder (a declined request) is not brought in by a
-		// group, and the adder is told what a request still waiting gets: nothing shows the mute.
-		if _, until, found, err := s.muteOf(ctx, tx, m, p.AccountID); err != nil {
+		// A mute, a request waiting and the pause after a removal answer before anything
+		// else; the one hourly cap on strangers is held once for everyone added, below.
+		var before *repository.MemberRow
+		if row, ok := prior[m]; ok {
+			before = &row
+		}
+		if err := s.requestGate(ctx, tx, p.AccountID, m, related(followsMe[m], shared[m]), before); err != nil {
 			return nil, err
-		} else if found && until.After(s.now()) {
-			return nil, errRequestPending()
 		}
 		state, err := groupState(me, peer, followsMe[m], shared[m], s.now())
 		if err != nil {
-			return nil, err
-		}
-		// One request waiting per person, and a pause after a removal; the one hourly
-		// cap on strangers is held once for everyone added, below.
-		if err := s.requestRules(ctx, tx, p.AccountID, m, state, false); err != nil {
 			return nil, err
 		}
 		if !followsMe[m] {
@@ -1250,12 +1323,12 @@ func (s *Services) AddMembers(ctx context.Context, p *Principal, id string, acco
 			return err
 		}
 		in := map[string]bool{}
-		gone := map[string]bool{}
+		gone := map[string]repository.MemberRow{}
 		for _, m := range current {
 			if m.State == conversationStateActive || m.State == conversationStateRequest {
 				in[m.AccountID] = true
 			} else {
-				gone[m.AccountID] = true
+				gone[m.AccountID] = m
 			}
 		}
 		var fresh []string
@@ -1272,13 +1345,14 @@ func (s *Services) AddMembers(ctx context.Context, p *Principal, id string, acco
 			if err != nil {
 				return err
 			}
-			states, err := s.memberStates(ctx, tx, p, peers, fresh)
+			states, err := s.memberStates(ctx, tx, p, peers, fresh, gone)
 			if err != nil {
 				return err
 			}
 			names := make([]string, 0, len(fresh))
 			for _, m := range fresh {
-				if err := s.putMember(ctx, tx, c.ID, m, "member", states[m], p.AccountID, gone[m]); err != nil {
+				_, again := gone[m]
+				if err := s.putMember(ctx, tx, c.ID, m, "member", states[m], p.AccountID, again); err != nil {
 					return err
 				}
 				names = append(names, peers[m].DisplayName)
@@ -1334,6 +1408,14 @@ func (s *Services) RemoveMember(ctx context.Context, p *Principal, id, account s
 		if c.Kind != conversationKindGroup {
 			return invalid("You can't leave a direct conversation")
 		}
+		// The group's rows are held, in one order, before anything is read from them: two
+		// calls on the same rows (a leave, a removal, an accept) run one after the other.
+		if err := repository.LockMembers(ctx, tx, c.ID); err != nil {
+			return err
+		}
+		if c, err = s.loadConversation(ctx, tx, p, id); err != nil {
+			return err
+		}
 		if c.MyState != conversationStateActive && c.MyState != conversationStateRequest {
 			return repository.ErrNotFound
 		}
@@ -1373,11 +1455,22 @@ func (s *Services) RemoveMember(ctx context.Context, p *Principal, id, account s
 				return err
 			}
 		}
-		if err := repository.SetMemberState(ctx, tx, c.ID, account, state); err != nil {
+		declining := leaving && target.State == conversationStateRequest
+		var moved bool
+		if declining {
+			moved, err = repository.DeclineMember(ctx, tx, c.ID, account)
+		} else {
+			moved, err = repository.MoveMember(ctx, tx, c.ID, account, []string{conversationStateActive, conversationStateRequest}, state)
+		}
+		if err != nil {
 			return err
 		}
-		if leaving && target.State == conversationStateRequest {
-			// Leaving a request is declining it: the account that put them there is muted.
+		if !moved {
+			return repository.ErrNotFound // moved by another call first
+		}
+		if declining {
+			// Leaving a request is declining it: the account that put them there is muted,
+			// and is told nothing, neither by a line in the group nor by a ping.
 			if err := repository.ReadConversationNotifications(ctx, tx, account, c.ID); err != nil {
 				return err
 			}
@@ -1386,6 +1479,7 @@ func (s *Services) RemoveMember(ctx context.Context, p *Principal, id, account s
 					return err
 				}
 			}
+			return nil
 		}
 		peers, err := repository.PeersByID(ctx, tx, []string{p.AccountID, account})
 		if err != nil {

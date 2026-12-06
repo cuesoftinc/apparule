@@ -27,7 +27,7 @@ func TestSecurity4StoryReplyShowsNoMuteOrDecline(t *testing.T) {
 	e.exec(t, `INSERT INTO message_mute (account_id, muted_id, until) VALUES ($1, $2, now() + interval '30 days')`, muted.AccountID, sender.AccountID)
 	mute := reply(muted)
 
-	e.exec(t, `INSERT INTO message_mute (account_id, muted_id, until) VALUES ($1, $2, now() - interval '1 minute')`, declined.AccountID, sender.AccountID)
+	e.exec(t, `INSERT INTO message_mute (account_id, muted_id, until) VALUES ($1, $2, now() + interval '30 days')`, declined.AccountID, sender.AccountID)
 	conv := e.call(t, sender, "POST", "/api/v1/conversations", map[string]any{"members": []string{declined.AccountID},
 		"message": map[string]any{"kind": "text", "body": "hello"}}).json(t)["id"]
 	e.exec(t, `UPDATE conversation_member SET state = 'left', left_at = now() - interval '2 days' WHERE conversation_id = $1 AND account_id = $2`, conv, declined.AccountID)

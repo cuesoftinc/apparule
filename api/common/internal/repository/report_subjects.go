@@ -113,13 +113,10 @@ func storyTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*ReportTa
 	t := &ReportTarget{SubjectID: strings.ToLower(id)}
 	var key, poster *string
 	var text *string
-	err := tx.QueryRow(ctx, `SELECT coalesce(s.text_overlay, ''), a.username, a.id, s.object_key, s.poster_object_key
-		FROM story_item s JOIN account a ON a.id = s.author_id
-		WHERE s.id = $1 AND s.deleted_at IS NULL AND NOT s.hidden_by_moderation AND s.expires_at > now()
-			AND a.suspended_at IS NULL AND NOT app_blocked($2, a.id)
-			AND (s.author_id = $2 OR s.audience = 'everyone' OR EXISTS (
-				SELECT 1 FROM follow f JOIN designer_profile d ON d.id = f.designer_id
-				WHERE f.follower_id = $2 AND d.account_id = s.author_id))`, id, viewerID).
+	err := tx.QueryRow(ctx, `SELECT coalesce(s.text_overlay, ''), a.username, a.id, s.object_key, s.poster_object_key`+storyFrom+`
+		WHERE s.id = $2::uuid AND s.deleted_at IS NULL AND NOT s.hidden_by_moderation AND s.expires_at > now()
+			AND a.suspended_at IS NULL AND NOT app_blocked($1, a.id)
+			AND (s.author_id = $1 OR `+storyAudience+`)`, viewerID, id).
 		Scan(&text, &t.Preview.AuthorUsername, &t.OwnerID, &key, &poster)
 	if err != nil {
 		return nil, translate(err)

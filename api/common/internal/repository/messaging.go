@@ -167,14 +167,15 @@ func NewConversation(ctx context.Context, tx pgx.Tx, kind string, title *string,
 
 // PutMember adds an account to a conversation or brings a former member back,
 // joined now: a returning member sees nothing from before. addedBy is who put
-// them in; request_started_at keeps the first time they were put in Requests,
-// so removing and re-adding someone does not start a fresh request.
+// them in, and the first one stays whoever brings them back; request_started_at
+// keeps the first time they were put in Requests, so removing and re-adding
+// someone does not start a fresh request.
 func PutMember(ctx context.Context, tx pgx.Tx, conv, account, role, state, addedBy string) error {
 	_, err := tx.Exec(ctx, `INSERT INTO conversation_member (conversation_id, account_id, role, state, added_by, request_started_at)
 		VALUES ($1::uuid, $2::uuid, $3, $4, $5::uuid, CASE WHEN $4 = 'requested' THEN now() END)
 		ON CONFLICT (conversation_id, account_id) DO UPDATE
 		SET state = EXCLUDED.state, role = EXCLUDED.role, joined_at = now(), left_at = NULL, last_read_message_id = NULL,
-			added_by = EXCLUDED.added_by,
+			declined_at = NULL, added_by = coalesce(conversation_member.added_by, EXCLUDED.added_by),
 			request_started_at = coalesce(conversation_member.request_started_at, EXCLUDED.request_started_at)`,
 		conv, account, role, state, nullIfEmpty(addedBy))
 	return err
@@ -183,9 +184,38 @@ func PutMember(ctx context.Context, tx pgx.Tx, conv, account, role, state, added
 // SetMemberState changes a state without touching what the member saw.
 func SetMemberState(ctx context.Context, tx pgx.Tx, conv, account, state string) error {
 	_, err := tx.Exec(ctx, `UPDATE conversation_member SET state = $3,
-			left_at = CASE WHEN $3 IN ('left', 'removed') THEN now() ELSE NULL END
+			left_at = CASE WHEN $3 IN ('left', 'removed') THEN now() ELSE NULL END,
+			declined_at = CASE WHEN $3 = 'left' THEN declined_at END
 		WHERE conversation_id = $1::uuid AND account_id = $2::uuid`, conv, account, state)
 	return err
+}
+
+// MoveMember changes a state only while the row is still in one of the states
+// the caller read, and says whether it was: the update re-reads the row after
+// waiting for a concurrent writer, so a transition lost to another request
+// changes nothing instead of tripping the member guard.
+func MoveMember(ctx context.Context, tx pgx.Tx, conv, account string, from []string, to string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE conversation_member SET state = $4,
+			left_at = CASE WHEN $4 IN ('left', 'removed') THEN now() ELSE NULL END
+		WHERE conversation_id = $1::uuid AND account_id = $2::uuid AND state = ANY($3::text[])`, conv, account, from, to)
+	return tag.RowsAffected() == 1, err
+}
+
+// DeclineMember is a member leaving a request: the row is hidden from them, and
+// kept as a declined request for the account that put them there.
+func DeclineMember(ctx context.Context, tx pgx.Tx, conv, account string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE conversation_member SET state = 'left', left_at = now(), declined_at = now()
+		WHERE conversation_id = $1::uuid AND account_id = $2::uuid AND state = 'requested'`, conv, account)
+	return tag.RowsAffected() == 1, err
+}
+
+// LockMembers holds every member row of a conversation, in a fixed order, until
+// the transaction ends, so what is read next is read after the last writer.
+func LockMembers(ctx context.Context, tx pgx.Tx, conv string) error {
+	return Bypass(ctx, tx, func() error {
+		_, err := tx.Exec(ctx, `SELECT account_id FROM conversation_member WHERE conversation_id = $1::uuid ORDER BY account_id FOR UPDATE`, conv)
+		return err
+	})
 }
 
 func SetMemberRole(ctx context.Context, tx pgx.Tx, conv, account, role string) error {
@@ -211,6 +241,8 @@ type MemberRow struct {
 	MutedUntil       *time.Time
 	AddedBy          *string
 	RequestStartedAt *time.Time
+	LeftAt           *time.Time
+	DeclinedAt       *time.Time
 }
 
 // RequestSince is when the member's first request in this conversation began.
@@ -223,14 +255,14 @@ func (m MemberRow) RequestSince() time.Time {
 
 // MembersOf lists every member row in joined order.
 func MembersOf(ctx context.Context, tx pgx.Tx, conv string) ([]MemberRow, error) {
-	rows, err := tx.Query(ctx, `SELECT account_id::text, role, state, joined_at, muted_until, added_by::text, request_started_at FROM conversation_member
+	rows, err := tx.Query(ctx, `SELECT account_id::text, role, state, joined_at, muted_until, added_by::text, request_started_at, left_at, declined_at FROM conversation_member
 		WHERE conversation_id = $1::uuid ORDER BY joined_at, account_id`, conv)
 	if err != nil {
 		return nil, err
 	}
 	return collect(rows, func(r pgx.Row) (*MemberRow, error) {
 		var m MemberRow
-		return &m, r.Scan(&m.AccountID, &m.Role, &m.State, &m.JoinedAt, &m.MutedUntil, &m.AddedBy, &m.RequestStartedAt)
+		return &m, r.Scan(&m.AccountID, &m.Role, &m.State, &m.JoinedAt, &m.MutedUntil, &m.AddedBy, &m.RequestStartedAt, &m.LeftAt, &m.DeclinedAt)
 	})
 }
 
@@ -550,9 +582,10 @@ func RecordTicket(ctx context.Context, tx pgx.Tx, jti, account string, expires t
 
 // ── Shared items ────────────────────────────────────────────────────────
 
-// SharedAvailable reports which shared items can still be opened: a look or a
-// Reel that is not hidden, a story that has not expired or been removed.
-func SharedAvailable(ctx context.Context, tx pgx.Tx, refs []model.SharedRef) (map[string]bool, error) {
+// SharedAvailable reports which shared items the viewer can still open: a look or a
+// Reel that is not hidden, a story that has not expired or been removed and that
+// the viewer may see.
+func SharedAvailable(ctx context.Context, tx pgx.Tx, viewerID string, refs []model.SharedRef) (map[string]bool, error) {
 	out := map[string]bool{}
 	var posts, stories []string
 	for _, r := range refs {
@@ -563,16 +596,19 @@ func SharedAvailable(ctx context.Context, tx pgx.Tx, refs []model.SharedRef) (ma
 		}
 	}
 	for _, q := range []struct {
-		ids []string
-		sql string
+		ids  []string
+		sql  string
+		args []any
 	}{
-		{posts, `SELECT id::text FROM post WHERE id = ANY($1::uuid[]) AND hidden_at IS NULL AND playback_state = 'ready'`},
-		{stories, `SELECT id::text FROM story_item WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL AND NOT hidden_by_moderation AND expires_at > now()`},
+		{posts, `SELECT id::text FROM post WHERE id = ANY($1::uuid[]) AND hidden_at IS NULL AND playback_state = 'ready'`, nil},
+		{stories, `SELECT s.id::text` + storyFrom + ` WHERE s.id = ANY($1::uuid[]) AND s.deleted_at IS NULL AND NOT s.hidden_by_moderation
+			AND s.expires_at > now() AND (s.author_id = $2::uuid OR (a.suspended_at IS NULL AND NOT app_blocked($2::uuid, a.id) AND ` +
+			storyAudienceFor("$2::uuid") + `))`, []any{viewerID}},
 	} {
 		if len(q.ids) == 0 {
 			continue
 		}
-		rows, err := tx.Query(ctx, q.sql, q.ids)
+		rows, err := tx.Query(ctx, q.sql, append([]any{q.ids}, q.args...)...)
 		if err != nil {
 			return nil, err
 		}
@@ -616,12 +652,14 @@ func PostShareable(ctx context.Context, tx pgx.Tx, id, me string, kinds []string
 	return ok, err
 }
 
-// StoryShareable reports whether a story is live and its author not blocked either way.
+// StoryShareable reports whether a story is live, its author not blocked either
+// way, and the story one the caller may see (its author's own, or its audience).
 func StoryShareable(ctx context.Context, tx pgx.Tx, id, me string) (bool, error) {
 	var ok bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM story_item s WHERE s.id = $1::uuid AND s.deleted_at IS NULL
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1`+storyFrom+` WHERE s.id = $1::uuid AND s.deleted_at IS NULL
 		AND NOT s.hidden_by_moderation AND s.expires_at > now()
 		AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $2::uuid AND b.blocked_id = s.author_id)
-			OR (b.blocker_id = s.author_id AND b.blocked_id = $2::uuid)))`, id, me).Scan(&ok)
+			OR (b.blocker_id = s.author_id AND b.blocked_id = $2::uuid))
+		AND (s.author_id = $2::uuid OR `+storyAudienceFor("$2::uuid")+`))`, id, me).Scan(&ok)
 	return ok, err
 }

@@ -92,11 +92,13 @@ func InboxConversations(ctx context.Context, tx pgx.Tx, me string, ids []string)
 }
 
 // OthersIn lists the members of each conversation other than the caller who
-// are still in it, for a row's title and faces.
+// are still in it, for a row's title and faces, and the ones who declined a
+// request the caller made: to its sender a decline reads as a request waiting.
 func OthersIn(ctx context.Context, tx pgx.Tx, me string, convs []string) (map[string][]Peer, error) {
 	rows, err := tx.Query(ctx, `SELECT m.conversation_id::text, `+peerCols+` FROM conversation_member m
 		JOIN account a ON a.id = m.account_id LEFT JOIN designer_profile d ON d.account_id = a.id
-		WHERE m.conversation_id = ANY($2::uuid[]) AND m.account_id <> $1::uuid AND m.state IN ('active', 'requested')
+		WHERE m.conversation_id = ANY($2::uuid[]) AND m.account_id <> $1::uuid
+			AND (m.state IN ('active', 'requested') OR (m.state = 'left' AND m.declined_at IS NOT NULL AND m.added_by = $1::uuid))
 		ORDER BY m.joined_at, a.username, a.id`, me, convs)
 	if err != nil {
 		return nil, err
