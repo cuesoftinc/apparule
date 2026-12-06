@@ -18,6 +18,7 @@ class AppTextField extends StatefulWidget {
     this.helperText,
     this.errorText,
     this.unit,
+    this.unitLeading = false,
     this.enabled = true,
     this.readOnly = false,
     this.obscureText = false,
@@ -47,6 +48,9 @@ class AppTextField extends StatefulWidget {
 
   /// Unit suffix (Figma `showUnit`), for example `in`.
   final String? unit;
+
+  /// Draws [unit] before the value (a currency symbol) instead of after it.
+  final bool unitLeading;
   final bool enabled;
   final bool readOnly;
   final bool obscureText;
@@ -146,6 +150,15 @@ class _AppTextFieldState extends State<AppTextField> {
       ),
       child: Row(
         children: <Widget>[
+          if (widget.unit != null && widget.unitLeading) ...<Widget>[
+            Text(
+              widget.unit!,
+              style: typography.bodyStrong.copyWith(
+                color: colors.textSecondary,
+              ),
+            ),
+            const SizedBox(width: AppSpaceTokens.s8),
+          ],
           Expanded(
             child: TextField(
               controller: widget.controller,
@@ -182,7 +195,7 @@ class _AppTextFieldState extends State<AppTextField> {
               ),
             ),
           ),
-          if (widget.unit != null) ...<Widget>[
+          if (widget.unit != null && !widget.unitLeading) ...<Widget>[
             const SizedBox(width: AppSpaceTokens.s8),
             Text(
               widget.unit!,

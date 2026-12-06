@@ -2,6 +2,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/capture_overlay.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -158,12 +159,14 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Save Height'), findsOneWidget);
-        // The sheet is dragged away from its top edge.
-        await tester.fling(
-          find.byType(BottomSheet),
-          const Offset(0, 500),
-          2000,
-        );
+        // The card is a centred card on the window: a drag on it stays on it,
+        // a tap on the scrim closes it.
+        final card = tester.getCenter(find.byType(Sheet));
+        expect(card.dx, closeTo(window.width / 2, 1));
+        await tester.drag(find.text('Save Height'), const Offset(0, 300));
+        await tester.pump();
+        expect(find.text('Save Height'), findsOneWidget);
+        await tester.tapAt(const Offset(6, 6));
         await tester.pumpAndSettle();
         expect(find.text('Save Height'), findsNothing);
 
@@ -329,14 +332,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byType(BottomSheet), findsOneWidget);
-        await tester.fling(
-          find.byType(BottomSheet),
-          const Offset(0, 500),
-          2000,
-        );
+        expect(find.byType(Sheet), findsOneWidget);
+        await tester.tapAt(const Offset(6, 6));
         await tester.pumpAndSettle();
-        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.byType(Sheet), findsNothing);
 
         if (window == _landscape) {
           await tester.tap(find.text('Side').first);

@@ -101,11 +101,12 @@ class StoryViewersSheet extends ConsumerWidget {
       }
       if (list == null) {
         return Column(
+          spacing: card ? 12 : 0,
           children: <Widget>[
             for (var i = 0; i < 5; i++)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 6),
-                child: Row(
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: card ? 0 : 6),
+                child: const Row(
                   spacing: 12,
                   children: <Widget>[
                     Skeleton.block(width: 44, height: 44, round: true),
@@ -372,14 +373,11 @@ class _ViewersCardState extends State<_ViewersCard> {
                     ),
                     Flexible(
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 4,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(16, 3, 16, 0),
                         child: widget.child,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 4),
                   ],
                 ),
               ),

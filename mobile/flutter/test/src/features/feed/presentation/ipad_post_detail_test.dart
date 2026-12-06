@@ -69,13 +69,14 @@ void main() {
     final name = '${size.width.toInt()}x${size.height.toInt()}';
     final landscape = size.width > size.height;
     group('Post Detail at $name', () {
-      testWidgets('the comments sit beside the post with their composer', (
+      testWidgets('the post has no composer under it, the card has one', (
         tester,
       ) async {
         await boot(tester, size);
-        if (!landscape) return;
-        expect(find.text('Comments'), findsOneWidget);
-        expect(find.text('Add a comment…'), findsWidgets);
+        expect(find.text('Add a comment…'), findsNothing);
+        await tester.tap(find.textContaining('View all').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Add a comment…'), findsOneWidget);
       });
 
       testWidgets('the post scrolls to its end and back, rail kept clear', (

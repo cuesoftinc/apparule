@@ -203,18 +203,21 @@ class _PostDetailFrameState extends ConsumerState<_PostDetailFrame> {
             child: widget.list,
           ),
         ),
-        ColoredBox(
-          color: context.appColors.bgSurface,
-          child: SafeArea(
-            top: false,
-            child: CommentComposer(
-              controller: _composer,
-              hint: l10n.postAddComment,
-              sendLabel: l10n.commentsSendLabel,
-              onSend: () => unawaited(_send()),
+        // The iPad frames draw no composer under the post: the comments card
+        // has one.
+        if (context.windowClass.isCompact)
+          ColoredBox(
+            color: context.appColors.bgSurface,
+            child: SafeArea(
+              top: false,
+              child: CommentComposer(
+                controller: _composer,
+                hint: l10n.postAddComment,
+                sendLabel: l10n.commentsSendLabel,
+                onSend: () => unawaited(_send()),
+              ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -257,10 +260,6 @@ class _PostPanes extends ConsumerWidget {
                 ),
               ),
             ),
-          ),
-          ColoredBox(
-            color: colors.lineHairline,
-            child: const SizedBox(width: 1, height: double.infinity),
           ),
           Expanded(
             child: Column(
@@ -305,6 +304,7 @@ class _PostPanes extends ConsumerWidget {
                 Expanded(
                   child: CommentsPanel(
                     postId: post.id,
+                    showComposer: false,
                     bottomInset: MediaQuery.paddingOf(context).bottom,
                   ),
                 ),
