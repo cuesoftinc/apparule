@@ -547,18 +547,12 @@ class _ClosingSheet extends StatelessWidget {
   }
 }
 
-/// A session line: date, [subtitle], an optional [value], Export session and
-/// Delete session.
+/// A session line: date, [subtitle], Export session and Delete session.
 class _SessionRow extends ConsumerWidget {
-  const _SessionRow({
-    required this.session,
-    required this.subtitle,
-    this.value,
-  });
+  const _SessionRow({required this.session, required this.subtitle});
 
   final MeasurementSession session;
   final String subtitle;
-  final String? value;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -594,14 +588,6 @@ class _SessionRow extends ConsumerWidget {
               ],
             ),
           ),
-          if (value != null)
-            Text(
-              value!,
-              style: typography.bodyStrong.copyWith(
-                color: colors.textPrimary,
-                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-              ),
-            ),
           // Per-session export (D50, F2-9): PDF or CSV, handed to the
           // system share sheet.
           AppIconButton(

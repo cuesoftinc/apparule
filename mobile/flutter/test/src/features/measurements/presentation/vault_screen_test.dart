@@ -23,7 +23,7 @@ import '../../../../helpers/notched.dart';
 
 /// C7 over the seeded fake, in the Figma `Measurements` layout: the freshness
 /// eyebrow and read-out, one Measurement Row per METRIC (tap opens the
-/// history sheet with per-session delete, the pencil corrects the latest
+/// history sheet with per-session delete, a row's measure corrects the latest
 /// value), the consent note with the B4 rights links, and Retake and Share.
 void main() {
   final fakeShare = _FakeSharePlatform();
@@ -130,17 +130,15 @@ void main() {
     expect(find.byType(ManualEntryScreen), findsOneWidget);
   });
 
-  testWidgets('tapping a row opens its history sheet; deleting a session '
-      're-derives the vault with the "Session deleted" toast (D48)', (
-    tester,
-  ) async {
+  testWidgets('deleting a session re-derives the vault with the "Session '
+      'deleted" toast (D48)', (tester) async {
     await bootToVault(tester);
 
-    await tester.tap(find.text('Shoulder'));
+    await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
 
-    // All three seeded sessions carry a shoulder value.
-    expect(find.text('Shoulder History'), findsOneWidget);
+    // All three seeded sessions are listed.
+    expect(find.text('Session History'), findsOneWidget);
     expect(find.bySemanticsLabel('Delete Session'), findsNWidgets(3));
 
     // Delete the newest (42.5 cm / 16.7 in) session → the card
@@ -182,12 +180,14 @@ void main() {
     expect(find.text('Session deleted'), findsOneWidget);
   });
 
-  testWidgets('the pencil corrects the latest value through the repository, '
-      'and the history sparkline rides the sheet', (tester) async {
+  testWidgets('a row opens its measure to correct the latest value through '
+      'the repository, and the history sparkline rides the sheet', (
+    tester,
+  ) async {
     await bootToVault(tester);
 
     expect(find.text('16.7 in'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Edit Shoulder'));
+    await tester.tap(find.text('Shoulder'));
     await tester.pumpAndSettle();
     expect(find.text('Save'), findsOneWidget);
 

@@ -213,7 +213,7 @@ class _CameraStep extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
-    final ios = AppPlatform.resolve(context, null).isIos;
+    final ios = AppPlatform.resolve(context).isIos;
     final side = state.pose == CapturePose.side;
     final counting = state.countdown != null;
     final dev = camera is CameraServiceFake ? const _DevScenarioAction() : null;
@@ -716,7 +716,7 @@ class _ResultsStep extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
-    final ios = AppPlatform.resolve(context, null).isIos;
+    final ios = AppPlatform.resolve(context).isIos;
     final session = state.session;
     if (session == null) return const SizedBox.shrink();
 
