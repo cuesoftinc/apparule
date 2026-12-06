@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 /// The Figma `Profile Tabs` Selected axis (527:5149).
 enum ProfileTab {
   looks(AppIcons.tryOn, 'Looks'),
-  reels(AppIcons.reels, 'Reels'),
+  reels(AppIcons.play, 'Reels'),
   reposts(AppIcons.repost, 'Reposts'),
   tagged(AppIcons.user, 'Tagged');
 
