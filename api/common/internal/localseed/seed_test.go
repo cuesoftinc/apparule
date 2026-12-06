@@ -119,6 +119,9 @@ func testDB(t *testing.T) *repository.DB {
 	}
 	ctx := context.Background()
 	superURL := os.Getenv("TEST_DATABASE_URL")
+	if strings.HasSuffix(strings.SplitN(superURL, "?", 2)[0], "/apparule") {
+		t.Fatal("TEST_DATABASE_URL names the local stack's apparule database: tests never write there")
+	}
 	if superURL == "" {
 		l, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
@@ -156,7 +159,15 @@ func testDB(t *testing.T) *repository.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(pool.Close)
+	t.Cleanup(func() {
+		pool.Close()
+		if os.Getenv("TEST_DATABASE_URL") != "" {
+			if c, err := pgx.Connect(ctx, superURL); err == nil {
+				_, _ = c.Exec(ctx, `DROP DATABASE IF EXISTS `+name+` WITH (FORCE)`)
+				_ = c.Close(ctx)
+			}
+		}
+	})
 	if err := migrations.Apply(ctx, pool); err != nil {
 		t.Fatal(err)
 	}

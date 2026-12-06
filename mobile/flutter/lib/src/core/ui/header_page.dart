@@ -4,7 +4,6 @@ import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/header.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppHeaderPage — the Figma page recipe of the Settings frames (562:21420):
@@ -12,8 +11,7 @@ import 'package:material_ui/material_ui.dart';
 /// that fills the middle and an optional [actions] stack pinned above the
 /// home indicator (16 px sides, 12 px gap). The body runs to the bottom edge
 /// of the screen and its scroller pads for the home indicator with
-/// `appScrollPadding`; content eases out under the header instead of being
-/// cut on a hard edge.
+/// `appScrollPadding`; nothing is drawn over the content under the header.
 class AppHeaderPage extends StatelessWidget {
   const AppHeaderPage({
     required this.heading,
@@ -73,15 +71,13 @@ class AppHeaderPage extends StatelessWidget {
               trailing: trailing,
             ),
             Expanded(
-              child: AppScrollEdgeFade(
-                child: actions.isEmpty
-                    ? body
-                    : MediaQuery.removePadding(
-                        context: context,
-                        removeBottom: true,
-                        child: body,
-                      ),
-              ),
+              child: actions.isEmpty
+                  ? body
+                  : MediaQuery.removePadding(
+                      context: context,
+                      removeBottom: true,
+                      child: body,
+                    ),
             ),
             if (actions.isNotEmpty)
               SafeArea(

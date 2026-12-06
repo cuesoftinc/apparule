@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -97,6 +98,10 @@ const mediaTTL = time.Hour
 // mediaURL signs post images: every object is private (system-design.md I-8).
 func (s *Services) mediaURL(ctx context.Context) func(string) string {
 	return func(key string) string {
+		// The local seed stores public avatar URLs where a key goes.
+		if strings.HasPrefix(key, "http://") || strings.HasPrefix(key, "https://") {
+			return key
+		}
 		u, err := s.Store.SignedURL(ctx, key, mediaTTL)
 		if err != nil {
 			slog.WarnContext(ctx, "media url not signed", "key", key, "error", err)
