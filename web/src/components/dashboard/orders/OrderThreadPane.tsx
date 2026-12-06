@@ -185,6 +185,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
             order={order}
             role={role}
             href={`/dashboard/orders/${orderId}/details`}
+            className="max-w-[361px]"
           />
         ) : null}
         {thread.loading || (detail.loading && !order) ? (

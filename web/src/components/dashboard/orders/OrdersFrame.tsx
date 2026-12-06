@@ -6,6 +6,7 @@
 // loads, fails or is empty, the list pane stands alone and centred.
 import {
   createContext,
+  useCallback,
   useContext,
   useMemo,
   useState,
@@ -40,6 +41,8 @@ interface OrdersFrameValue {
   first: CommissionRequest | null;
   loading: boolean;
   error: string | null;
+  /** Show the list for the side the open order is viewed from. */
+  openAs: (role: OrdersRole) => void;
 }
 
 const FrameContext = createContext<OrdersFrameValue | null>(null);
@@ -48,6 +51,11 @@ export function useOrdersFrame(): OrdersFrameValue {
   const value = useContext(FrameContext);
   if (!value) throw new Error("useOrdersFrame needs the OrdersFrame");
   return value;
+}
+
+/** The frame when there is one: panes also render alone in tests. */
+export function useOptionalOrdersFrame(): OrdersFrameValue | null {
+  return useContext(FrameContext);
 }
 
 const ROLE_TABS = [
@@ -178,6 +186,12 @@ function FrameBody({ children }: { children: ReactNode }) {
   );
   const index = pathname === "/dashboard/orders";
   const listAlone = index && (loading || Boolean(error) || orders.length === 0);
+  const openAs = useCallback(
+    (next: OrdersRole) => {
+      if (designerEnabled) setRole(next);
+    },
+    [designerEnabled],
+  );
   const value = useMemo<OrdersFrameValue>(
     () => ({
       role,
@@ -185,8 +199,9 @@ function FrameBody({ children }: { children: ReactNode }) {
       first: visible[0] ?? orders[0] ?? null,
       loading,
       error,
+      openAs,
     }),
-    [role, visible, orders, loading, error],
+    [role, visible, orders, loading, error, openAs],
   );
 
   return (
