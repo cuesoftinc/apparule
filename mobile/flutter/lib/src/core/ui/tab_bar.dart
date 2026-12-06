@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -60,6 +61,8 @@ class AppTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The side rail is the only navigation from medium up.
+    if (context.windowClass.hasRail) return const SizedBox.shrink();
     final ios = AppPlatform.resolve(context, platform).isIos;
     return ios ? _IosBar(bar: this) : _AndroidBar(bar: this);
   }
