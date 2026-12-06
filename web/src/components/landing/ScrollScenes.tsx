@@ -136,7 +136,7 @@ export function ScrollScenes() {
                     position="50% 20%"
                   />
                 </div>
-                <Pill>Still Frame</Pill>
+                <Pill className="p-0">Still Frame</Pill>
                 <p className={clsx(TYPE.body, "w-full")}>{still.caption}</p>
               </li>
             ))}
