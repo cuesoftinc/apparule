@@ -11,7 +11,7 @@ import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
-import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
+import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:flutter/scheduler.dart';
@@ -131,7 +131,7 @@ class _RailHost extends ConsumerWidget {
           return;
         }
         final navigator = router.routerDelegate.navigatorKey.currentContext;
-        if (navigator != null) unawaited(showCreateChooser(navigator));
+        if (navigator != null) unawaited(showCreateMenu(navigator));
       },
     );
     return Align(

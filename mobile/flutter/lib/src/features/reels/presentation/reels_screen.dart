@@ -6,6 +6,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/top_toast.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -141,6 +142,45 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     _toastTimer = Timer(const Duration(seconds: 3), () {
       if (mounted) setState(() => _toast = null);
     });
+  }
+
+  /// A tap on repost: phones toggle it at once with the in-player toast;
+  /// medium and expanded windows ask on the Repost card first and answer
+  /// with a toast at the top centre.
+  Future<void> _repost(Reel reel) async {
+    final l10n = context.l10n;
+    if (context.windowClass.isCompact) {
+      await runAction(context, () async {
+        final updated = await _apply((r) => r.toggleRepost(reel.id));
+        if (updated.reposted) _showToast(l10n.reelsRepostedToast);
+      });
+      return;
+    }
+    final chosen = await showRepostSheet(
+      context,
+      subjectId: reel.id,
+      reposted: reel.reposted,
+    );
+    if (!chosen || !mounted) return;
+    try {
+      final updated = await _apply((r) => r.toggleRepost(reel.id));
+      if (!mounted) return;
+      showTopToast(
+        context,
+        message: updated.reposted
+            ? l10n.reelsRepostedToast
+            : l10n.repostRemovedToast,
+        kind: updated.reposted ? ToastKind.success : ToastKind.info,
+      );
+    } on Object {
+      if (mounted) {
+        showTopToast(
+          context,
+          message: l10n.repostFailedToast,
+          kind: ToastKind.error,
+        );
+      }
+    }
   }
 
   Future<void> _follow(Reel reel) async {
@@ -425,7 +465,15 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             onFollow: () => unawaited(runAction(context, () => _follow(reel))),
             onLook: () {
               final post = reel.lookPostId;
-              if (post != null) unawaited(showLookSheet(context, postId: post));
+              if (post != null) {
+                unawaited(
+                  showLookSheet(
+                    context,
+                    postId: post,
+                    title: reel.lookLabel?.split(' · ').first,
+                  ),
+                );
+              }
             },
             onLike: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleLike(reel.id))),
@@ -439,12 +487,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 showReelCommentsSheet(context, reelId: reel.id, now: now),
               );
             },
-            onRepost: () => unawaited(
-              runAction(context, () async {
-                final updated = await _apply((r) => r.toggleRepost(reel.id));
-                if (updated.reposted) _showToast(l10n.reelsRepostedToast);
-              }),
-            ),
+            onRepost: () => unawaited(_repost(reel)),
             onShare: () => unawaited(_share(reel)),
             onSave: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleSave(reel.id))),

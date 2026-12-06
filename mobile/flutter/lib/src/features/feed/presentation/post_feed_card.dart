@@ -2,8 +2,11 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/ui/adaptive/top_toast.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/price_conversion.dart';
@@ -17,6 +20,7 @@ import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart'
     show sharePostLink, toggleSaveWithFirstSaveToast;
 import 'package:apparule/src/features/feed/presentation/post_labels.dart';
 import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart';
+import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,6 +78,43 @@ class PostFeedCard extends ConsumerStatefulWidget {
 
 class _PostFeedCardState extends ConsumerState<PostFeedCard> {
   int _page = 0;
+
+  /// A tap on the repost button: phones toggle it at once; medium and
+  /// expanded windows ask on the Repost card first and answer with a toast
+  /// at the top centre.
+  Future<void> _repost(Post post) async {
+    final engagement = ref.read(engagementActionsProvider.notifier);
+    if (context.windowClass.isCompact) {
+      await runAction(context, () => engagement.toggleRepost(post.id));
+      return;
+    }
+    final chosen = await showRepostSheet(
+      context,
+      subjectId: post.id,
+      reposted: post.reposted,
+    );
+    if (!chosen || !mounted) return;
+    final l10n = context.l10n;
+    try {
+      await engagement.toggleRepost(post.id);
+      if (!mounted) return;
+      showTopToast(
+        context,
+        message: post.reposted
+            ? l10n.repostRemovedToast
+            : l10n.reelsRepostedToast,
+        kind: post.reposted ? ToastKind.info : ToastKind.success,
+      );
+    } on Object {
+      if (mounted) {
+        showTopToast(
+          context,
+          message: l10n.repostFailedToast,
+          kind: ToastKind.error,
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -148,14 +189,7 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
           wasSaved: post.saved,
         ),
       ),
-      onRepost: () => unawaited(
-        runAction(
-          context,
-          () => ref
-              .read(engagementActionsProvider.notifier)
-              .toggleRepost(post.id),
-        ),
-      ),
+      onRepost: () => unawaited(_repost(post)),
       onComment: () => showPostComments(context, post.id),
       onOpenComments: () => showPostComments(context, post.id),
       onShare: () => unawaited(sharePostLink(context, ref, post.id)),
