@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 enum Rsvp { notGoing, interested, going }
 
 /// RsvpControl — the Figma `RSVP Control` (282:1886): Interested and
-/// Going as two pills; the chosen one fills and swaps its label in 150 ms
+/// Going as two compact pills; the chosen one fills and swaps its label in 150 ms
 /// (SI-5), choosing it again returns to Not Going.
 class RsvpControl extends StatelessWidget {
   const RsvpControl({
@@ -28,40 +28,42 @@ class RsvpControl extends StatelessWidget {
     final duration = context.reduceMotion
         ? Duration.zero
         : const Duration(milliseconds: 150);
-    Widget pill(Rsvp target, String label, IconData icon) {
+    Widget pill(Rsvp target, String label) {
       final on = value == target;
-      return Expanded(
-        child: AppTapArea(
-          onPressed: () => onChanged(on ? Rsvp.notGoing : target),
-          radius: BorderRadius.circular(context.appRadii.full),
-          semanticLabel: label,
-          selected: on,
-          builder: (context, state) => AnimatedContainer(
-            duration: duration,
-            height: 44,
-            decoration: BoxDecoration(
-              color: on ? colors.accentDefault : null,
-              borderRadius: BorderRadius.circular(context.appRadii.full),
-              border: Border.all(
-                color: on ? colors.accentDefault : colors.lineStrong,
+      return AppTapArea(
+        onPressed: () => onChanged(on ? Rsvp.notGoing : target),
+        radius: BorderRadius.circular(context.appRadii.full),
+        semanticLabel: label,
+        selected: on,
+        builder: (context, state) => ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Center(
+            child: AnimatedContainer(
+              duration: duration,
+              height: 32,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: on ? colors.accentDefault : null,
+                borderRadius: BorderRadius.circular(context.appRadii.full),
+                border: Border.all(
+                  color: on ? colors.accentDefault : colors.lineStrong,
+                ),
               ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Icon(
-                  on ? AppIcons.check : icon,
-                  size: 18,
-                  color: on ? colors.textOnAccent : colors.textPrimary,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: context.appType.button.copyWith(
-                    color: on ? colors.textOnAccent : colors.textPrimary,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (on) ...<Widget>[
+                    Icon(AppIcons.check, size: 14, color: colors.textOnAccent),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(
+                    label,
+                    style: context.appType.label.copyWith(
+                      color: on ? colors.textOnAccent : colors.textPrimary,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -69,10 +71,11 @@ class RsvpControl extends StatelessWidget {
     }
 
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        pill(Rsvp.interested, interestedLabel, AppIcons.sparkles),
-        const SizedBox(width: 8),
-        pill(Rsvp.going, goingLabel, AppIcons.circleCheck),
+        pill(Rsvp.interested, interestedLabel),
+        const SizedBox(width: 4),
+        pill(Rsvp.going, goingLabel),
       ],
     );
   }

@@ -124,6 +124,9 @@ func (s *Services) liveOut(ctx context.Context, p *Principal, rows ...*repositor
 			if n, err := s.presence().Count(ctx, r.ID); err == nil {
 				l.Viewers = n
 			}
+			if totals, err := s.presence().Reactions(ctx, r.ID); err == nil && len(totals) > 0 {
+				l.Reactions = totals
+			}
 			if r.HostAccountID == p.AccountID || p.IsStaff {
 				l.Playback = s.playbackOf(ctx, r)
 			}
@@ -591,6 +594,15 @@ func (s *Services) endLive(ctx context.Context, tx pgx.Tx, row *repository.LiveR
 
 func (s *Services) afterEnd(ctx context.Context, row *repository.LiveRow) {
 	s.pingState(ctx, row)
+	if totals, err := s.presence().Reactions(ctx, row.ID); err == nil {
+		sum := 0
+		for _, n := range totals {
+			sum += n
+		}
+		if sum > 0 {
+			_ = s.DB.AsSystem(ctx, func(tx pgx.Tx) error { return repository.LiveSetHearts(ctx, tx, row.ID, sum) })
+		}
+	}
 	_ = s.presence().Forget(ctx, row.ID)
 }
 
@@ -719,6 +731,39 @@ func deref0(v *float64, def float64) float64 {
 		return def
 	}
 	return *v
+}
+
+// liveReactionKinds are the three reactions the room offers.
+var liveReactionKinds = map[string]bool{"heart": true, "applause": true, "fire": true}
+
+// LiveReact is POST /live/{id}/reactions: count reactions of one kind (1 to 20
+// per call) added to a live room's totals, which viewers read with the stream.
+func (s *Services) LiveReact(ctx context.Context, p *Principal, id, kind string, count int) error {
+	if !liveReactionKinds[kind] {
+		return invalid("kind must be heart, applause or fire")
+	}
+	if count < 1 || count > 20 {
+		return invalid("count must be 1-20")
+	}
+	if err := active(p); err != nil {
+		return err
+	}
+	if err := s.as(ctx, p, func(tx pgx.Tx) error {
+		row, _, err := s.liveFor(ctx, tx, p, id)
+		if err != nil {
+			return err
+		}
+		switch row.Status {
+		case "ended", "cut":
+			return liveEnded()
+		case "live":
+			return nil
+		}
+		return streamNotReady("The live hasn't started")
+	}); err != nil {
+		return err
+	}
+	return s.presence().React(ctx, id, kind, count)
 }
 
 // PinLiveComment is POST /live/{id}/pin.

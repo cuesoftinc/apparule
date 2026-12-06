@@ -75,77 +75,69 @@ const CONTEXT: Record<
 
 export interface EmptyStateProps {
   context: EmptyStateContext;
+  /** Heading above the line (Figma Empty State title). */
+  title?: string;
   /** Override the default one-liner/CTA when a screen specs its own copy. */
   line?: string;
   ctaLabel?: string;
   onCta?: () => void;
   /** camera-permission carries a quiet secondary CTA (98:1274). */
   onSecondaryCta?: () => void;
+  /** Icon override (defaults to the context's glyph). */
+  icon?: LucideIcon;
   className?: string;
 }
 
+// Figma "Empty State": 60px accent-tint circle with a violet glyph, a title,
+// one muted line, one button.
 export function EmptyState({
   context,
+  title,
   line,
   ctaLabel,
   onCta,
   onSecondaryCta,
+  icon,
   className,
 }: EmptyStateProps) {
   const spec = CONTEXT[context];
-  const Icon = spec.icon;
+  const Icon = icon ?? spec.icon;
   return (
     <div
       data-context={context}
       className={clsx(
-        "relative flex flex-col items-center gap-4 overflow-hidden rounded-card px-8 py-12 text-center",
+        "flex flex-col items-center gap-2 px-8 py-12 text-center",
         className,
       )}
     >
-      {/* pattern background — 4–6% opacity geometric lines (design.md §2) */}
-      <svg
-        aria-hidden="true"
-        className="absolute inset-0 size-full text-text opacity-5"
-      >
-        <defs>
-          <pattern
-            id={`es-${context}`}
-            width="24"
-            height="24"
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              d="M0 24L24 0M-6 6L6 -6M18 30L30 18"
-              stroke="currentColor"
-              strokeWidth="1"
-              fill="none"
-            />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill={`url(#es-${context})`} />
-      </svg>
-      {/* Figma master: 88px dashed ring, 32px text-2 glyph, 13px text-2 line */}
-      <span className="relative grid size-[88px] place-items-center rounded-pill border border-dashed border-border bg-bg-elev">
-        <Icon size={32} className="text-text-2" />
+      <span className="mb-1 grid size-[60px] place-items-center rounded-pill bg-accent-tint text-accent">
+        <Icon size={24} aria-hidden />
       </span>
-      <p className="relative max-w-80 text-caption text-text-2">
+      {title ? (
+        <h2 className="font-display text-body-lg font-bold text-text">
+          {title}
+        </h2>
+      ) : null}
+      <p
+        className={clsx(
+          "max-w-80 text-text-2",
+          title ? "text-body" : "font-display text-body-lg font-bold text-text",
+        )}
+      >
         {line ?? spec.line}
       </p>
       <Button
-        kind={spec.ctaKind}
+        kind={
+          spec.ctaKind === "gradient-primary" ? "gradient-primary" : "tonal"
+        }
         size="sm"
         onClick={onCta}
-        className="relative"
+        className="mt-2"
       >
         {ctaLabel ?? spec.cta}
       </Button>
       {spec.cta2 ? (
-        <Button
-          kind="quiet"
-          size="sm"
-          onClick={onSecondaryCta}
-          className="relative"
-        >
+        <Button kind="tonal" size="sm" onClick={onSecondaryCta}>
           {spec.cta2}
         </Button>
       ) : null}

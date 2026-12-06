@@ -25,7 +25,10 @@ function Storyboard({ scene }: { scene: Scene }) {
         <h3 className={TYPE.heading}>{scene.title}</h3>
       </div>
       <p className={TYPE.body}>{scene.description}</p>
-      <ol className="m-0 grid list-none grid-cols-2 gap-4 p-0 min-[744px]:grid-cols-4">
+      <ol
+        data-grid="keyframes"
+        className="m-0 grid list-none grid-cols-2 gap-4 p-0 min-[744px]:grid-cols-4"
+      >
         {scene.keyframes.map((frame) => (
           <li key={frame.scroll} className="flex flex-col items-start gap-2">
             <div className="aspect-[24/25] w-full overflow-hidden rounded-2xl">
@@ -55,7 +58,10 @@ function RuleList({
   }[];
 }) {
   return (
-    <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[744px]:grid-cols-3 min-[744px]:gap-6">
+    <ul
+      data-grid="rules"
+      className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[744px]:grid-cols-3 min-[744px]:gap-6"
+    >
       {rules.map((rule) => (
         <li key={rule.title} className="flex min-w-0 items-start gap-3">
           <IconWrap name={rule.icon} size={36} />
@@ -103,7 +109,10 @@ export function ScrollScenes() {
       >
         <div className="flex flex-col gap-10">
           <SectionHeader {...reduced} titleId="scenes-still-heading" />
-          <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[744px]:grid-cols-3">
+          <ul
+            data-grid="stills"
+            className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[744px]:grid-cols-3"
+          >
             {REDUCED_STILLS.map((still) => (
               <li
                 key={still.heading}
@@ -139,7 +148,10 @@ export function ScrollScenes() {
                   </li>
                 ))}
               </ul>
-              <ul className="m-0 grid list-none grid-cols-3 gap-4 p-0">
+              <ul
+                data-grid="phone-stills"
+                className="m-0 grid list-none grid-cols-3 gap-4 p-0"
+              >
                 {PHONE_FALLBACK.stills.map((still) => (
                   <li
                     key={still.badge}

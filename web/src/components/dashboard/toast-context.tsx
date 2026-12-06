@@ -18,6 +18,8 @@ export interface ToastInput {
   kind?: ToastKind;
   message: string;
   onRetry?: () => void;
+  /** Trailing action button (Reposted → Undo). */
+  action?: { label: string; onClick: () => void };
   /** Trailing link action (MI-3 "Saved to your looks" → View). */
   link?: { href: string; label: string };
 }
@@ -54,7 +56,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {toasts.length > 0 ? (
         <div
           aria-live="polite"
-          className="fixed inset-x-0 bottom-6 z-50 flex flex-col items-center gap-2 px-4"
+          className="fixed inset-x-0 bottom-24 z-50 md:bottom-6 flex flex-col items-center gap-2 px-4"
         >
           {toasts.map((t) => (
             <Toast
@@ -62,6 +64,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               kind={t.kind}
               message={t.message}
               link={t.link}
+              action={
+                t.action
+                  ? {
+                      label: t.action.label,
+                      onClick: () => {
+                        dismiss(t.id);
+                        t.action?.onClick();
+                      },
+                    }
+                  : undefined
+              }
               onRetry={
                 t.onRetry
                   ? () => {

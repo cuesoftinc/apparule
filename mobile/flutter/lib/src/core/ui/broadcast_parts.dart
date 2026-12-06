@@ -2,11 +2,12 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// BroadcastControlBar — the Figma `Broadcast Control Bar` (282:1844): the
-/// host's microphone and camera toggles, the flip control and End. The
-/// toggles show their off state crossed out; End is the destructive item.
+/// host's flip, microphone and camera controls as bare icons, and End as a
+/// glass button at the end. The toggles show their off state crossed out.
 class BroadcastControlBar extends StatelessWidget {
   const BroadcastControlBar({
     required this.microphoneOn,
@@ -14,6 +15,7 @@ class BroadcastControlBar extends StatelessWidget {
     required this.onMicrophone,
     required this.onCamera,
     required this.onEnd,
+    this.onFlip,
     this.endLabel = 'End',
     super.key,
   });
@@ -23,62 +25,52 @@ class BroadcastControlBar extends StatelessWidget {
   final VoidCallback? onMicrophone;
   final VoidCallback? onCamera;
   final VoidCallback? onEnd;
+
+  /// Swaps the cameras; the control shows only when this is set.
+  final VoidCallback? onFlip;
   final String endLabel;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    Widget toggle({
-      required IconData icon,
-      required bool on,
+    Widget icon({
+      required IconData glyph,
       required String label,
       required VoidCallback? tap,
+      bool on = true,
     }) => AppTapArea(
       onPressed: tap,
       radius: BorderRadius.circular(context.appRadii.full),
       semanticLabel: label,
       selected: on,
       builder: (context, state) => SizedBox.square(
-        dimension: 56,
-        child: Center(
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: on ? colors.glassPill : colors.textOnMedia,
-              shape: BoxShape.circle,
-              border: Border.all(color: colors.glassRim),
-            ),
-            child: Icon(
-              icon,
-              size: 22,
-              color: on ? colors.textOnMedia : const Color(0xFF1E2433),
-            ),
-          ),
-        ),
+        dimension: 48,
+        child: Icon(glyph, size: 24, color: colors.textOnMedia),
       ),
     );
     return SizedBox(
       height: 64,
       child: Row(
         children: <Widget>[
-          toggle(
-            icon: microphoneOn ? AppIcons.mic : AppIcons.micOff,
-            on: microphoneOn,
+          if (onFlip != null)
+            icon(glyph: AppIcons.flip, label: 'Flip camera', tap: onFlip),
+          icon(
+            glyph: microphoneOn ? AppIcons.mic : AppIcons.micOff,
             label: microphoneOn ? 'Mute microphone' : 'Unmute microphone',
             tap: onMicrophone,
+            on: microphoneOn,
           ),
-          toggle(
-            icon: cameraOn ? AppIcons.video : AppIcons.close,
-            on: cameraOn,
+          icon(
+            glyph: cameraOn ? AppIcons.video : LucideIcons.videoOff,
             label: cameraOn ? 'Turn camera off' : 'Turn camera on',
             tap: onCamera,
+            on: cameraOn,
           ),
           const Spacer(),
           Button(
             label: endLabel,
             onPressed: onEnd,
-            kind: ButtonKind.destructive,
+            kind: ButtonKind.onMedia,
             size: ButtonSize.sm,
           ),
         ],

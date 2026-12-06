@@ -14,7 +14,7 @@ import 'package:flutter/widgets.dart';
 /// the capture screen's dev-flavor selector swaps them per pose, and
 /// `MeasurementRepositoryFake` runs the real per-pose capture-qc.md
 /// tables over each scenario's metrics.
-class CameraServiceFake implements CameraService {
+class CameraServiceFake implements CameraService, VideoCamera {
   CameraServiceFake({
     this.frontSampleId = 'pass_frontal',
     this.sideSampleId = 'pass_side',
@@ -60,6 +60,24 @@ class CameraServiceFake implements CameraService {
     return CapturePhoto(
       bytes: data.buffer.asUint8List(),
       sampleId: front ? frontSampleId : sideSampleId,
+    );
+  }
+
+  final Stopwatch _recording = Stopwatch();
+
+  /// The sample world has no clip to record: the clip is the bundled sample
+  /// still, which the fake repositories accept as a clip.
+  @override
+  Future<void> startVideo() async => _recording
+    ..reset()
+    ..start();
+
+  @override
+  Future<RecordedClip> stopVideo() async {
+    _recording.stop();
+    return RecordedClip(
+      path: '/social/looks/adaora-lace-aso-ebi.jpg',
+      duration: _recording.elapsed,
     );
   }
 

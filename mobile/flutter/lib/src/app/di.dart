@@ -24,6 +24,7 @@ import 'package:apparule/src/features/feed/data/media_picker_service_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository_api.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/data/live_repository_api.dart';
 import 'package:apparule/src/features/live_events/data/live_repository_fake.dart';
@@ -150,6 +151,10 @@ Dio _socialDio(Ref ref) {
 /// in-memory service (secure storage has no plugin in widget tests);
 /// the default is the real service, so entrypoints persist for real.
 ///
+/// [broadcastService] is the Go Live encoder seam on the same pattern: the
+/// set carries `BroadcastServiceFake` (a sample preview, no hardware); the
+/// app passes the HaishinKit broadcaster.
+///
 /// [cameraService] swaps the C6 camera seam (§10): the set defaults to
 /// `CameraServiceFake` (bundled sample frame — simulators/CI/dev need no
 /// hardware); prod passes `CameraServiceLive` for the real viewfinder
@@ -173,6 +178,7 @@ List<Override> fakeRepositoryOverrides({
   bool apiSocial = false,
   PersistenceService? persistenceService,
   CameraService? cameraService,
+  BroadcastService? broadcastService,
   MediaPickerService? mediaPickerService,
   MeasurementRepository? measurementRepository,
   PostRepository? postRepository,
@@ -220,6 +226,9 @@ List<Override> fakeRepositoryOverrides({
   ),
   cameraServiceProvider.overrideWith(
     (ref) => cameraService ?? CameraServiceFake(),
+  ),
+  broadcastServiceProvider.overrideWith(
+    (ref) => broadcastService ?? BroadcastServiceFake(),
   ),
   mediaPickerServiceProvider.overrideWith(
     (ref) => mediaPickerService ?? MediaPickerServiceFake(),

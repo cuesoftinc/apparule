@@ -1,0 +1,362 @@
+// Reels mock store — the TEST_MODE stand-in for api.md §2.7. Its own module
+// singleton beside the main store: a Reel id starts with `reel-`, and the
+// shared like, save, comment and follow routes hand those ids here.
+import type {
+  AccountRef,
+  Reel,
+  ReelComment,
+  RepostResult,
+} from "@/models/entities/reel";
+import { MockApiError } from "./http";
+
+export const REEL_ID_PREFIX = "reel-";
+
+export function isReelId(id: string): boolean {
+  return id.startsWith(REEL_ID_PREFIX);
+}
+
+const hoursAgo = (h: number) =>
+  new Date(Date.now() - h * 3_600_000).toISOString();
+
+const DESIGNERS: Record<string, AccountRef> = {
+  zainab: {
+    id: "acc-reel-zainab",
+    username: "atelier.zainab",
+    display_name: "Atelier Zainab",
+    avatar_url: "/reels/avatar-atelier.ifeoma.jpg",
+    is_designer: true,
+    verified: true,
+    viewer_follows: false,
+  },
+  kola: {
+    id: "acc-reel-kola",
+    username: "kola.studio",
+    display_name: "Kola Studio",
+    avatar_url: "/reels/avatar-iyabo.asooke.jpg",
+    is_designer: true,
+    verified: true,
+    viewer_follows: true,
+  },
+  nneka: {
+    id: "acc-reel-nneka",
+    username: "nneka.obi",
+    display_name: "Nneka Obi",
+    avatar_url: "/reels/avatar-chinedu.ok.jpg",
+    is_designer: true,
+    verified: false,
+    viewer_follows: true,
+  },
+};
+
+interface ReelSeed {
+  id: string;
+  designer: keyof typeof DESIGNERS;
+  caption: string;
+  poster: string;
+  look_title?: string;
+  price?: { amount_minor: number; currency: string };
+  duration_ms: number;
+  likes: number;
+  comments: number;
+  reposts: number;
+  shares: number;
+  views: number;
+  hours: number;
+}
+
+const REEL_SEEDS: ReelSeed[] = [
+  {
+    id: "reel-ankara-suit",
+    designer: "zainab",
+    caption:
+      "Walking the Ankara look from sketch to street, every seam cut to the client's own measurements.",
+    poster: "/reels/ytc-ankara-bomber.jpg",
+    look_title: "Ankara Suit",
+    price: { amount_minor: 8500, currency: "GBP" },
+    duration_ms: 24_000,
+    likes: 3800,
+    comments: 211,
+    reposts: 96,
+    shares: 471,
+    views: 41200,
+    hours: 3,
+  },
+  {
+    id: "reel-agbada-fitting",
+    designer: "kola",
+    caption: "A cream agbada fitting in the studio, last pins before it ships.",
+    poster: "/reels/marchetti-agbada-suit.jpg",
+    look_title: "Cream Agbada",
+    price: { amount_minor: 4500000, currency: "NGN" },
+    duration_ms: 31_000,
+    likes: 1240,
+    comments: 48,
+    reposts: 12,
+    shares: 60,
+    views: 9800,
+    hours: 9,
+  },
+  {
+    id: "reel-kaftan-street",
+    designer: "nneka",
+    caption: "Green kaftan with hand-stitched panels, shot in Yaba.",
+    poster: "/landing/look-kaftan.w960.webp",
+    price: { amount_minor: 12000, currency: "EUR" },
+    duration_ms: 18_000,
+    likes: 902,
+    comments: 31,
+    reposts: 7,
+    shares: 22,
+    views: 5400,
+    hours: 20,
+  },
+  {
+    id: "reel-two-piece",
+    designer: "zainab",
+    caption: "Royal blue agbada, made for a wedding guest in Lagos.",
+    poster: "/reels/iyabo-agbada-royal.jpg",
+    duration_ms: 27_000,
+    likes: 410,
+    comments: 9,
+    reposts: 3,
+    shares: 14,
+    views: 2100,
+    hours: 30,
+  },
+];
+
+const COMMENT_AUTHORS = {
+  tunde: { id: "acc-tunde-bello", username: "tunde.bello" },
+  zainab: { id: "acc-reel-zainab", username: "atelier.zainab" },
+  mira: { id: "acc-mira-okoye", username: "mira.okoye" },
+};
+
+function seedComments(): ReelComment[] {
+  const base = {
+    post_id: "reel-ankara-suit",
+    hidden_by_moderation: false,
+    liked: false,
+  };
+  return [
+    {
+      ...base,
+      id: "rc-1",
+      parent_id: null,
+      author: {
+        ...COMMENT_AUTHORS.tunde,
+        avatar_url: "/reels/avatar-kemi.asoebi.jpg",
+      },
+      body: "That walk is everything. Does the suit come in sizes above 16?",
+      like_count: 31,
+      created_at: hoursAgo(2),
+    },
+    {
+      ...base,
+      id: "rc-2",
+      parent_id: null,
+      author: {
+        ...COMMENT_AUTHORS.zainab,
+        avatar_url: "/reels/avatar-atelier.ifeoma.jpg",
+      },
+      body: "@tunde Yes! Every suit is cut to your measurements, in any size.",
+      like_count: 12,
+      created_at: hoursAgo(2),
+    },
+    {
+      ...base,
+      id: "rc-3",
+      parent_id: "rc-2",
+      author: {
+        ...COMMENT_AUTHORS.mira,
+        avatar_url: "/reels/avatar-aisha.garba.atelier.jpg",
+      },
+      body: "The print on this suit is gorgeous, saving it for my sister’s wedding.",
+      like_count: 5,
+      created_at: hoursAgo(2),
+    },
+  ];
+}
+
+interface ReelState {
+  reel: Reel;
+}
+
+class ReelsStore {
+  private reels = new Map<string, ReelState>();
+  private order: string[] = [];
+  private comments: ReelComment[] = [];
+  private seq = 100;
+  private designerFollows = new Map<string, boolean>();
+
+  constructor() {
+    for (const s of REEL_SEEDS) {
+      const designer = DESIGNERS[s.designer];
+      const reel: Reel = {
+        id: s.id,
+        kind: "reel",
+        designer: { ...designer },
+        caption: s.caption,
+        price: s.price,
+        look_title: s.look_title,
+        duration_ms: s.duration_ms,
+        playback: { state: "ready", poster_url: s.poster },
+        like_count: s.likes,
+        comment_count: s.comments,
+        repost_count: s.reposts,
+        share_count: s.shares,
+        view_count: s.views,
+        liked: false,
+        saved: false,
+        reposted: false,
+        created_at: hoursAgo(s.hours),
+      };
+      this.reels.set(s.id, { reel });
+      this.order.push(s.id);
+      this.designerFollows.set(designer.username, !!designer.viewer_follows);
+    }
+    this.comments = seedComments();
+  }
+
+  knowsDesigner(username: string): boolean {
+    return this.designerFollows.has(username);
+  }
+
+  setFollow(username: string, on: boolean): void {
+    if (!this.designerFollows.has(username)) {
+      throw new MockApiError("not_found", "Designer not found", 404);
+    }
+    this.designerFollows.set(username, on);
+  }
+
+  private project(state: ReelState): Reel {
+    const { reel } = state;
+    return {
+      ...reel,
+      designer: {
+        ...reel.designer,
+        viewer_follows: this.designerFollows.get(reel.designer.username),
+      },
+    };
+  }
+
+  private get(id: string): ReelState {
+    const state = this.reels.get(id);
+    if (!state) throw new MockApiError("not_found", "Reel not found", 404);
+    return state;
+  }
+
+  list(
+    tab: "reels" | "following",
+    cursor: string | null,
+    limit: number,
+  ): { items: Reel[]; next_cursor: string | null } {
+    const all = this.order
+      .map((id) => this.project(this.get(id)))
+      .filter(
+        (r) => tab === "reels" || this.designerFollows.get(r.designer.username),
+      );
+    const offset = cursor
+      ? Number(Buffer.from(cursor, "base64url").toString("utf8")) || 0
+      : 0;
+    const items = all.slice(offset, offset + limit);
+    const next = offset + limit;
+    return {
+      items,
+      next_cursor:
+        next < all.length
+          ? Buffer.from(String(next), "utf8").toString("base64url")
+          : null,
+    };
+  }
+
+  setEngagement(id: string, kind: "like" | "save", on: boolean): void {
+    const { reel } = this.get(id);
+    if (kind === "like") {
+      if (reel.liked !== on) reel.like_count += on ? 1 : -1;
+      reel.liked = on;
+    } else {
+      reel.saved = on;
+    }
+  }
+
+  setRepost(id: string, on: boolean): RepostResult {
+    const { reel } = this.get(id);
+    if (reel.reposted !== on) reel.repost_count += on ? 1 : -1;
+    reel.reposted = on;
+    return { reposted: reel.reposted, repost_count: reel.repost_count };
+  }
+
+  share(id: string): { share_count: number } {
+    const { reel } = this.get(id);
+    reel.share_count = (reel.share_count ?? 0) + 1;
+    return { share_count: reel.share_count };
+  }
+
+  recordViews(views: { post_id: string; watched_ms: number }[]): void {
+    for (const v of views) {
+      const state = this.reels.get(v.post_id);
+      if (state && v.watched_ms >= Math.min(3000, state.reel.duration_ms / 2)) {
+        state.reel.view_count += 1;
+      }
+    }
+  }
+
+  commentsFor(id: string): ReelComment[] {
+    this.get(id);
+    return this.comments.filter((c) => c.post_id === id);
+  }
+
+  addComment(
+    id: string,
+    author: { id: string; username: string; avatar_url: string | null },
+    body: string,
+    parentId: string | null,
+  ): ReelComment {
+    const { reel } = this.get(id);
+    const text = body.trim();
+    if (!text || text.length > 500) {
+      throw new MockApiError(
+        "validation_failed",
+        "A comment is 1 to 500 characters",
+        422,
+      );
+    }
+    const comment: ReelComment = {
+      id: `rc-${++this.seq}`,
+      post_id: id,
+      parent_id: parentId,
+      author,
+      body: text,
+      like_count: 0,
+      liked: false,
+      hidden_by_moderation: false,
+      created_at: new Date().toISOString(),
+    };
+    this.comments.push(comment);
+    reel.comment_count += 1;
+    return comment;
+  }
+
+  setCommentLike(commentId: string, on: boolean): ReelComment {
+    const comment = this.comments.find((c) => c.id === commentId);
+    if (!comment) throw new MockApiError("not_found", "Comment not found", 404);
+    if (comment.liked !== on) comment.like_count += on ? 1 : -1;
+    comment.liked = on;
+    return comment;
+  }
+}
+
+const KEY = "__apparule_reels_store__";
+type Holder = { [KEY]?: ReelsStore };
+
+export function getReelsStore(): ReelsStore {
+  const holder = globalThis as unknown as Holder;
+  holder[KEY] ??= new ReelsStore();
+  return holder[KEY];
+}
+
+export function resetReelsStore(): ReelsStore {
+  const holder = globalThis as unknown as Holder;
+  holder[KEY] = new ReelsStore();
+  return holder[KEY];
+}

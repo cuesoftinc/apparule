@@ -1,0 +1,371 @@
+"use client";
+
+// ReelsScreen — RL1 on the web (pages.md D-7): a centred 9:16 player with the
+// side Action Rail, a comments panel beside it (a bottom sheet on a phone or
+// a narrow window), Previous and Next buttons, and keyboard, wheel and swipe
+// navigation. Controllers own state; this view only composes.
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import clsx from "clsx";
+import * as RadixDialog from "@radix-ui/react-dialog";
+import { Check, X } from "lucide-react";
+import { useAuth } from "@/auth/AuthContext";
+import { useReels, type ReelNotice } from "@/controllers/use-reels";
+import type { ReelsTab } from "@/models/entities/reel";
+import { ReelCommentsPanel } from "./ReelCommentsPanel";
+import { ReelNavigation } from "./ReelNavigation";
+import { ReelHeader, ReelPlayer } from "./ReelPlayer";
+import { ReelSideActions } from "./ReelSideActions";
+import { ReelsEmpty, ReelsError, ReelsLoading } from "./ReelStateMessage";
+import { useMediaQuery } from "./use-media-query";
+import styles from "./reels.module.css";
+
+const WHEEL_THRESHOLD = 30;
+const WHEEL_COOLDOWN_MS = 480;
+const NOTICE_MS = 3000;
+
+function isEditable(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
+  );
+}
+
+function Notice({
+  notice,
+  onDismiss,
+}: {
+  notice: ReelNotice;
+  onDismiss: () => void;
+}) {
+  useEffect(() => {
+    const timer = setTimeout(onDismiss, NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice, onDismiss]);
+  const error = notice.kind === "error";
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-kind={notice.kind}
+      className={clsx(
+        "pointer-events-auto flex h-12 w-full max-w-[340px] items-center gap-3 rounded-pill bg-raised/90 px-5 text-body text-text shadow-[0_4px_8px_rgba(0,0,0,0.25)]",
+        styles.notice,
+      )}
+    >
+      {error ? (
+        <X size={18} className="shrink-0 text-error" />
+      ) : (
+        <Check size={18} className="shrink-0 text-success" />
+      )}
+      <span className="flex-1 truncate">{notice.message}</span>
+      {notice.undo ? (
+        <button
+          type="button"
+          onClick={() => {
+            notice.undo?.();
+            onDismiss();
+          }}
+          className="font-semibold text-accent-text hover:underline"
+        >
+          Undo
+        </button>
+      ) : null}
+      {error && notice.retry ? (
+        <button
+          type="button"
+          onClick={() => {
+            notice.retry?.();
+            onDismiss();
+          }}
+          className="font-semibold text-accent-text hover:underline"
+        >
+          Try Again
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+export function ReelsScreen() {
+  const { account } = useAuth();
+  const [tab, setTab] = useState<ReelsTab>("reels");
+  const [muted, setMuted] = useState(true);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [notice, setNotice] = useState<ReelNotice | null>(null);
+  const [direction, setDirection] = useState<"next" | "prev" | null>(null);
+  const commentButtonFocus = useRef<HTMLElement | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const wheelLock = useRef(0);
+  const phone = useMediaQuery("(max-width: 767px)");
+  const sheetComments = useMediaQuery("(max-width: 959px)");
+
+  const reels = useReels(tab, { onNotice: setNotice });
+  const { current, index, go: step } = reels;
+  const count = reels.reels.length;
+  const dismissNotice = useCallback(() => setNotice(null), []);
+
+  const move = useCallback(
+    (delta: 1 | -1) => {
+      const target = index + delta;
+      if (target < 0 || target >= count) return;
+      setDirection(delta === 1 ? "next" : "prev");
+      step(delta);
+    },
+    [index, count, step],
+  );
+
+  const closeComments = useCallback(() => {
+    setCommentsOpen(false);
+    commentButtonFocus.current?.focus();
+  }, []);
+
+  const toggleComments = useCallback(() => {
+    if (!commentsOpen) {
+      commentButtonFocus.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+    }
+    setCommentsOpen((open) => !open);
+  }, [commentsOpen]);
+
+  const changeTab = useCallback((next: ReelsTab) => {
+    setTab(next);
+    setDirection(null);
+    setCommentsOpen(false);
+  }, []);
+
+  const share = useCallback(
+    async (id: string) => {
+      const url = `${window.location.origin}/p/${id}`;
+      try {
+        if (navigator.share) await navigator.share({ url });
+        else await navigator.clipboard.writeText(url);
+        reels.share(id);
+        if (!navigator.share) {
+          setNotice({ kind: "success", message: "Link copied" });
+        }
+      } catch {
+        // A dismissed share sheet is not an error.
+      }
+    },
+    [reels],
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isEditable(e.target)) return;
+      if (sheetComments && commentsOpen) return;
+      const key = e.key.toLowerCase();
+      if (key === "arrowdown" || key === "j") {
+        e.preventDefault();
+        move(1);
+      } else if (key === "arrowup" || key === "k") {
+        e.preventDefault();
+        move(-1);
+      } else if (key === "m") {
+        setMuted((m) => !m);
+      } else if (key === "escape" && commentsOpen) {
+        closeComments();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [move, sheetComments, commentsOpen, closeComments]);
+
+  // Wheel steps once per gesture; the comments list keeps its own scroll.
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[data-testid='reel-comment-list']")) return;
+      e.preventDefault();
+      const now = Date.now();
+      if (Math.abs(e.deltaY) < WHEEL_THRESHOLD || now < wheelLock.current) {
+        return;
+      }
+      wheelLock.current = now + WHEEL_COOLDOWN_MS;
+      move(e.deltaY > 0 ? 1 : -1);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [move]);
+
+  const me = useMemo(
+    () =>
+      account
+        ? {
+            id: account.id,
+            username: account.username,
+            avatar_url: account.avatar_url ?? null,
+          }
+        : null,
+    [account],
+  );
+
+  const header = <ReelHeader tab={tab} onTab={changeTab} showCreate={phone} />;
+
+  const noticeNode = notice ? (
+    <Notice notice={notice} onDismiss={dismissNotice} />
+  ) : null;
+
+  let stage: ReactNode;
+  if (reels.loading) {
+    stage = (
+      <>
+        <ReelsLoading />
+        {header}
+      </>
+    );
+  } else if (reels.error) {
+    stage = (
+      <>
+        <ReelsError onRetry={reels.retry} />
+        {header}
+      </>
+    );
+  } else if (!current) {
+    stage = (
+      <>
+        <ReelsEmpty tab={tab} />
+        {header}
+      </>
+    );
+  } else {
+    const actions = (
+      <ReelSideActions
+        reel={current}
+        tone={phone ? "media" : "ground"}
+        commentsOpen={commentsOpen}
+        onLike={() => reels.toggleLike(current.id)}
+        onComment={toggleComments}
+        onRepost={() => reels.toggleRepost(current.id)}
+        onShare={() => void share(current.id)}
+        onSave={() => reels.toggleSave(current.id)}
+      />
+    );
+    stage = (
+      <ReelPlayer
+        key={current.id}
+        reel={current}
+        muted={muted}
+        direction={direction}
+        header={header}
+        rail={phone ? actions : undefined}
+        notice={noticeNode}
+        onToggleMuted={() => setMuted((m) => !m)}
+        onLike={() => reels.toggleLike(current.id)}
+        onFollow={() => reels.toggleFollow(current.designer.username)}
+        onWatched={(ms) => reels.recordWatched(current.id, ms)}
+        onSwipe={move}
+      />
+    );
+    if (!phone) {
+      stage = (
+        <>
+          <div className="h-full min-w-0 shrink aspect-[9/16]">{stage}</div>
+          <div className="flex h-full shrink-0 flex-col justify-end">
+            {actions}
+          </div>
+        </>
+      );
+    }
+  }
+  if (phone && (reels.loading || reels.error || !current)) {
+    stage = (
+      <div className="relative size-full overflow-hidden bg-immersive">
+        {stage}
+      </div>
+    );
+  } else if (!phone && (reels.loading || reels.error || !current)) {
+    stage = (
+      <div className="relative h-full min-w-0 shrink aspect-[9/16] overflow-hidden rounded-[16px] bg-immersive">
+        {stage}
+      </div>
+    );
+  }
+
+  const panel =
+    commentsOpen && current ? (
+      <ReelCommentsPanel
+        key={current.id}
+        reelId={current.id}
+        designerId={current.designer.id}
+        me={me}
+        variant={sheetComments ? "sheet" : "panel"}
+        onClose={closeComments}
+        onCountChange={reels.bumpComments}
+        className={
+          sheetComments ? "h-full" : "h-full w-[340px] min-[1264px]:w-[400px]"
+        }
+      />
+    ) : null;
+
+  return (
+    <div
+      ref={stageRef}
+      data-testid="reels-screen"
+      className={clsx(
+        "relative flex h-dvh items-center justify-center overflow-hidden bg-bg",
+        // The shell leaves room for the floating tab bar below 768 px; the
+        // stage runs under it, as in the phone frame.
+        phone ? "-mb-24 p-0" : "px-6 py-6",
+      )}
+    >
+      <h1 className="sr-only">Reels</h1>
+      <div
+        className={clsx(
+          "flex min-w-0 items-stretch",
+          phone
+            ? "size-full"
+            : "h-[min(852px,calc(100dvh-48px))] max-w-full gap-5",
+        )}
+      >
+        {stage}
+        {panel && !sheetComments ? panel : null}
+      </div>
+
+      {!phone && !(commentsOpen && !sheetComments) && current ? (
+        <ReelNavigation
+          className="absolute right-6 top-1/2 -translate-y-1/2"
+          canPrev={index > 0}
+          canNext={index < count - 1}
+          onPrev={() => move(-1)}
+          onNext={() => move(1)}
+        />
+      ) : null}
+
+      {panel && sheetComments ? (
+        <RadixDialog.Root
+          open
+          onOpenChange={(open) => {
+            if (!open) closeComments();
+          }}
+        >
+          <RadixDialog.Portal>
+            <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/50" />
+            <RadixDialog.Content
+              aria-describedby={undefined}
+              className="fixed inset-x-0 bottom-0 z-40 h-[62dvh] min-[768px]:mx-auto min-[768px]:max-w-[560px]"
+            >
+              <RadixDialog.Title className="sr-only">
+                Comments
+              </RadixDialog.Title>
+              {panel}
+            </RadixDialog.Content>
+          </RadixDialog.Portal>
+        </RadixDialog.Root>
+      ) : null}
+    </div>
+  );
+}

@@ -129,6 +129,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"GET /api/v1/live/{id}/comments":         h.LiveComments,
 		"POST /api/v1/live/{id}/comments":        h.PostLiveComment,
 		"POST /api/v1/live/{id}/pin":             h.PinLiveComment,
+		"POST /api/v1/live/{id}/reactions":       h.LiveReact,
 		"POST /api/v1/live/{id}/slow-mode":       h.LiveSlowMode,
 		"POST /api/v1/live/{id}/replay":          h.PublishReplay,
 		"POST /api/v1/moderation/live/{id}/cut":  h.CutLive,

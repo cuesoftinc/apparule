@@ -25,11 +25,15 @@ import 'package:apparule/src/features/feed/presentation/composer_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/event_attendees_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_create_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/events_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/fashion_weeks_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/go_live_broadcast_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/go_live_summary_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
@@ -695,6 +699,28 @@ class GoLiveRoute extends GoRouteData with $GoLiveRoute {
       const GoLiveScreen();
 }
 
+@TypedGoRoute<GoLiveBroadcastRoute>(path: '/live/go/broadcast/:id')
+class GoLiveBroadcastRoute extends GoRouteData with $GoLiveBroadcastRoute {
+  const GoLiveBroadcastRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      GoLiveBroadcastScreen(id: id);
+}
+
+@TypedGoRoute<GoLiveSummaryRoute>(path: '/live/go/summary/:id')
+class GoLiveSummaryRoute extends GoRouteData with $GoLiveSummaryRoute {
+  const GoLiveSummaryRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      GoLiveSummaryScreen(id: id);
+}
+
 @TypedGoRoute<LiveViewerRoute>(path: '/live/:id')
 class LiveViewerRoute extends GoRouteData with $LiveViewerRoute {
   const LiveViewerRoute({required this.id});
@@ -704,6 +730,15 @@ class LiveViewerRoute extends GoRouteData with $LiveViewerRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       LiveViewerScreen(id: id);
+}
+
+@TypedGoRoute<EventsRoute>(path: '/events')
+class EventsRoute extends GoRouteData with $EventsRoute {
+  const EventsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const EventsScreen();
 }
 
 @TypedGoRoute<EventCreateRoute>(path: '/events/new')
@@ -724,6 +759,17 @@ class EventRoute extends GoRouteData with $EventRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       EventScreen(id: id);
+}
+
+@TypedGoRoute<EventAttendeesRoute>(path: '/events/:id/attendees')
+class EventAttendeesRoute extends GoRouteData with $EventAttendeesRoute {
+  const EventAttendeesRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      EventAttendeesScreen(id: id);
 }
 
 @TypedGoRoute<FashionWeeksRoute>(path: '/fashion-weeks')

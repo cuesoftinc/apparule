@@ -57,6 +57,13 @@ Future<void> showCreateMenu(BuildContext context) {
             dense: card,
             onPressed: () => go(const ReelRecordRoute()),
           ),
+          MenuItem(
+            icon: AppIcons.radio,
+            label: 'Go Live',
+            detail: card ? null : 'Broadcast to your followers',
+            dense: card,
+            onPressed: () => go(const GoLiveRoute()),
+          ),
         ],
       ],
     );

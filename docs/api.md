@@ -215,6 +215,7 @@ Settled where the contract was silent: [social-contract.md](social-contract.md) 
 | `POST /live/{id}/start` | host: `409 stream_not_ready` until the provider sees the encoder; then `status: live` |
 | `POST /live/{id}/end` | host; the same effect as 5 minutes without ingest or the 4-hour cap |
 | `GET /live/{id}` | `{status, host, title, viewers, event, comments_slow_mode_s}` (`playback {manifest_url}` only for the host and staff; a viewer gets it from `join`); `410 live_ended` for a joiner of an ended or cut stream (the summary stays with the host) |
+| `POST /live/{id}/reactions` | `{kind: heart \| applause \| fire, count?: 1-20}` → `204`; the running totals by kind come back as `reactions` on `GET /live/{id}` while the stream is live (the app polls them until `api/realtime` exists); the room's total is stored as `heart_count` at the end |
 | `GET /live/{id}/summary` | host only, once `ended` or `cut` (`409 live_not_ended` before): `{duration_s, peak_viewers, unique_viewers, comment_count, heart_count, replay {state, post_id}}`; a cut shows no reason (it is internal) |
 | `POST /live/{id}/replay` | host: publishes the stream's recording as a `replay` post (a Reel kind) after transcode and gate; `202` with the post, `playback_state: processing`; `409 recording_unavailable` (a cut stream's recording is deleted unless a report holds it) |
 | `POST /live/{id}/join` | counts the viewer once and answers `{playback {manifest_url}}`; any signed-in account may watch, a blocked one gets `404 not_found` |
@@ -224,7 +225,7 @@ Settled where the contract was silent: [social-contract.md](social-contract.md) 
 | `POST /events` | host or staff: `{kind, title, description, starts_at, ends_at, timezone, venue?, online, fashion_week?, cover_media_id?}` → `201` draft; `PATCH /events/{id}` (`status: published \| cancelled` included); `DELETE /events/{id}` while a draft (`409 event_not_draft` after); `422 event_in_past`; `venue` is refused for a minor (D72) |
 | `GET /events/{id}` · `GET /events/{id}.ics` | the page (counts, the caller's RSVP, the stream if any); a calendar file. A draft is `404` to everyone but its host |
 | `POST /events/{id}/rsvp` · `DELETE /events/{id}/rsvp` | `{state: going \| interested, remind?}`; idempotent |
-| `GET /events/{id}/attendees?cursor` | host only: the going list |
+| `GET /events/{id}/attendees?state=going\|interested&cursor` | host only: the guest list; each row says whether the host follows that designer; `GET /events/{id}` carries `is_host` and `host_followed` for the reader |
 | `GET /fashion-weeks` · `GET /fashion-weeks/{slug}` | the hub and one week's events by day; an empty list until staff enter rows (D74) |
 | `POST /moderation/live/{id}/cut` | staff: end a stream now; the reason is internal |
 | `POST /staff/fashion-weeks` · `PATCH /staff/fashion-weeks/{id}` | staff entry from the research (`409 slug_taken`) |

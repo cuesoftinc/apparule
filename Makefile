@@ -16,12 +16,12 @@ SEED_DETECT       ?= 1
 # The seed photographs are about 66 MB, so they stay out of git: seed-images copies them from SEED_IMAGES_SRC.
 SEED_IMAGES_DIR   ?= $(CURDIR)/dev/seed/images
 SEED_IMAGES_SRC   ?= $(HOME)/work/apparule-seed-intl/images
-# The seed clips (5 s, 720p) become HLS ladders by seed-reels; seed-local uploads them with the Reels and stories.
+# The seed clips (9:16, 720p, at most 20 s) become HLS ladders by seed-reels; seed-local uploads them with the Reels and stories.
 SEED_REELS_DIR    ?= $(CURDIR)/dev/seed/reels
 SEED_REELS_SRC    ?= $(HOME)/work/apparule-seed-intl/reels
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile caption-boxes web-glyph \
-        test-common-short verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media verify-web \
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile caption-boxes web-glyph \
+        test-common-short verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
 
@@ -59,6 +59,9 @@ mobile-goldens: ## Regenerate mobile CI goldens on Linux when mobile is implemen
 seed-images: ## Copy the generated seed photographs into dev/seed/images (SEED_IMAGES_SRC=<folder>; not in git)
 	@test -d '$(SEED_IMAGES_SRC)' || { echo "seed-images: $(SEED_IMAGES_SRC) not found; set SEED_IMAGES_SRC" >&2; exit 2; }
 	scripts/seed-images.sh '$(SEED_IMAGES_SRC)' '$(SEED_IMAGES_DIR)'
+
+seed-reels-fetch: ## Download and cut the stock seed clips listed in reel_sources.json into SEED_REELS_SRC (needs ffmpeg and node; originals deleted)
+	node scripts/seed-reels-fetch.mjs api/common/internal/localseed/reel_sources.json '$(SEED_REELS_SRC)'
 
 seed-reels: ## Build the seed Reels' HLS ladders into dev/seed/reels (SEED_REELS_SRC=<folder>; needs ffmpeg; not in git)
 	@test -d '$(SEED_REELS_SRC)' || { echo "seed-reels: $(SEED_REELS_SRC) not found; set SEED_REELS_SRC" >&2; exit 2; }
@@ -242,6 +245,9 @@ verify-body3d: ## Test the 3D body exporter against real Anny (needs requirement
 
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .
+
+check-video-pipeline: ## Post a real clip as a Reel and a story on the running stack and play the ladder (deletes what it makes)
+	node scripts/check-video-pipeline.mjs $$(docker compose exec -T postgres psql -U postgres -d apparule -Atc "select d.account_id from designer_profile d join account a on a.id = d.account_id where a.deletion_state = 'active' and a.suspended_at is null and a.session_epoch = 0 order by a.username limit 1")
 
 verify-media: ## Test and lint api/media (needs ffmpeg)
 	cd api/media && pytest && ruff check .
