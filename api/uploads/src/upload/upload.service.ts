@@ -13,6 +13,7 @@ import { StorageService, type StoredObject } from "../storage/storage.service";
 import type { Pose, TargetKind, TicketClaims } from "../ticket/ticket.service";
 import { detectVideoContainer } from "../video/container";
 import {
+  type ClipEdit,
   DEFAULT_VIDEO_LIMITS,
   normaliseVideo,
   type NormalisedVideo,
@@ -71,9 +72,10 @@ export class UploadService {
   async accept(
     ticket: TicketClaims,
     images: UploadedImage[],
+    edit: ClipEdit = {},
   ): Promise<UploadAccepted> {
     const clip = this.clipOf(ticket, images);
-    if (clip) return this.acceptVideo(ticket, clip);
+    if (clip) return this.acceptVideo(ticket, clip, edit);
 
     // Check and clean every image before storing any: a bad side photo must
     // not leave a front photo behind in tmp/.
@@ -213,6 +215,7 @@ export class UploadService {
   private async acceptVideo(
     ticket: TicketClaims,
     clip: UploadedImage,
+    edit: ClipEdit,
   ): Promise<UploadAccepted> {
     const maxSeconds = Math.min(
       this.config.video.maxSeconds,
@@ -220,10 +223,12 @@ export class UploadService {
         ? STORY_VIDEO_SECONDS
         : this.config.video.maxSeconds,
     );
-    const video = await normaliseVideo(clip.file.buffer, {
-      ...DEFAULT_VIDEO_LIMITS,
-      maxSeconds,
-    });
+    const video = await normaliseVideo(
+      clip.file.buffer,
+      { ...DEFAULT_VIDEO_LIMITS, maxSeconds },
+      undefined,
+      edit,
+    );
     const poster = await cleanImage({
       ...clip,
       file: { ...clip.file, buffer: video.poster },

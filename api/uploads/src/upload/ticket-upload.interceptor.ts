@@ -13,6 +13,8 @@ import {
   TicketService,
 } from "../ticket/ticket.service";
 import { ApiError } from "../errors/api-error";
+import { VIDEO_TARGETS } from "../moderation/gate-kind";
+import type { ClipEdit } from "../video/normalise-video";
 
 /** Multipart framing around the file parts. */
 const MULTIPART_OVERHEAD = 64 * 1024;
@@ -27,7 +29,12 @@ export interface UploadedImage {
 export interface TicketedRequest extends Request {
   ticket: TicketClaims;
   images: UploadedImage[];
+  /** What the person kept of a clip and the cover they chose (seconds); empty for photos. */
+  clipEdit: ClipEdit;
 }
+
+/** The text parts a clip may carry next to its file. */
+const EDIT_FIELDS = ["trim_start", "trim_end", "cover_at"] as const;
 
 const poseField = (pose: Pose) => `image_${pose}`;
 
@@ -66,7 +73,9 @@ export class TicketUploadInterceptor implements NestInterceptor {
         limits: {
           fileSize: ticket.max_bytes,
           files: ticket.max_files,
-          fields: 0,
+          fields: VIDEO_TARGETS.has(ticket.target.kind)
+            ? EDIT_FIELDS.length
+            : 0,
         },
       }).fields(fields)(request, response, (error: unknown) => {
         if (error instanceof MulterError && error.code === "LIMIT_FILE_SIZE") {
@@ -75,6 +84,7 @@ export class TicketUploadInterceptor implements NestInterceptor {
         if (error instanceof MulterError) return reject(wrongFields(ticket));
         if (error) return reject(error);
         try {
+          request.clipEdit = clipEdit(request.body as Record<string, unknown>);
           request.images = collect(
             ticket,
             request.files as Record<string, Express.Multer.File[]> | undefined,
@@ -88,6 +98,20 @@ export class TicketUploadInterceptor implements NestInterceptor {
     return from(read).pipe(switchMap(() => next.handle()));
   }
 }
+
+/** A text part is a plain non-negative number of seconds; anything else is refused. */
+const seconds = (value: unknown): number | undefined => {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || !/^\d{1,5}(\.\d{1,3})?$/.test(value))
+    throw new ApiError(422, "invalid_clip_edit", "That trim can't be used");
+  return Number(value);
+};
+
+const clipEdit = (body: Record<string, unknown> | undefined): ClipEdit => ({
+  start: seconds(body?.trim_start),
+  end: seconds(body?.trim_end),
+  cover: seconds(body?.cover_at),
+});
 
 const poseOf = (field: string | undefined): Pose | undefined =>
   field === "image_front"

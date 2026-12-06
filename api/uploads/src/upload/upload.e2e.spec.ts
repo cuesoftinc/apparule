@@ -415,6 +415,70 @@ describe("POST /api/v1/uploads", () => {
     }
   });
 
+  it("hands the kept part and the chosen cover to the re-encoder", async () => {
+    jest.mocked(normaliseVideo).mockResolvedValueOnce(await clip());
+    await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("reel"))
+      .field("trim_start", "2.5")
+      .field("trim_end", "14")
+      .field("cover_at", "3.25")
+      .attach("images", MP4, "clip.mp4")
+      .expect(202);
+    expect(jest.mocked(normaliseVideo).mock.lastCall?.[3]).toEqual({
+      start: 2.5,
+      end: 14,
+      cover: 3.25,
+    });
+  });
+
+  it("hands over no edit when the clip carries none", async () => {
+    jest.mocked(normaliseVideo).mockResolvedValueOnce(await clip());
+    await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("story"))
+      .attach("images", MP4, "clip.mp4")
+      .expect(202);
+    expect(jest.mocked(normaliseVideo).mock.lastCall?.[3]).toEqual({
+      start: undefined,
+      end: undefined,
+      cover: undefined,
+    });
+  });
+
+  it.each(["abc", "-1", "1e3", "", "99999999"])(
+    "refuses the trim value %j before reading the clip",
+    async (value) => {
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", ticketFor("reel"))
+        .field("trim_start", value)
+        .attach("images", MP4, "clip.mp4")
+        .expect(422);
+      expect(res.body.error.code).toBe("invalid_clip_edit");
+      expect(stored).toHaveLength(0);
+    },
+  );
+
+  it("takes no text parts on a ticket that has no video, and none but the three on one that has", async () => {
+    await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("post"))
+      .field("trim_start", "1")
+      .attach("images", await photo(100, 100), "a.jpg")
+      .expect(422);
+    await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("reel"))
+      .field("trim_start", "1")
+      .field("trim_end", "5")
+      .field("cover_at", "2")
+      .field("extra", "3")
+      .attach("images", MP4, "clip.mp4")
+      .expect(422);
+    expect(stored).toHaveLength(0);
+  });
+
   it("passes on the re-encoder's refusal of a clip that is too long", async () => {
     jest
       .mocked(normaliseVideo)
