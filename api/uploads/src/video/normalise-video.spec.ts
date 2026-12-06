@@ -490,7 +490,12 @@ describe("normaliseVideo", () => {
         );
       seen.length = 0;
       await normaliseVideo(CLIP, { ...BARE, caps }, spy);
-      expect(seen.map((s) => s.binary)).toEqual(["ffmpeg", "ffmpeg", "ffmpeg"]);
+      expect(seen.map((s) => s.binary)).toEqual([
+        "ffmpeg",
+        "ffmpeg",
+        "ffmpeg",
+        "ffmpeg",
+      ]);
       expect(seen[0].args.join(" ")).not.toContain("prlimit");
     });
 
@@ -506,7 +511,7 @@ describe("normaliseVideo", () => {
         return ok();
       };
       await normaliseVideo(CLIP, BARE, spy);
-      expect(binaries).toEqual(["ffmpeg", "ffmpeg", "ffmpeg"]);
+      expect(binaries).toEqual(["ffmpeg", "ffmpeg", "ffmpeg", "ffmpeg"]);
       expect(filters).toEqual([undefined, undefined, undefined]);
     });
 

@@ -362,6 +362,7 @@ describe("POST /api/v1/uploads", () => {
 
   const clip = async () => ({
     data: Buffer.from("clip"),
+    silent: Buffer.from("clip"),
     poster: await photo(720, 1280),
     seconds: 4.2,
     frames: 126,
