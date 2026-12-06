@@ -9,7 +9,7 @@ export function VaultSkeleton() {
     <div
       aria-busy="true"
       data-testid="vault-loading"
-      className="grid gap-8 min-[900px]:grid-cols-[minmax(0,380px)_minmax(0,1fr)]"
+      className="grid gap-9 min-[900px]:grid-cols-[minmax(0,396px)_minmax(0,1fr)]"
     >
       <span className="sr-only">Loading your measurements</span>
       <div aria-hidden className="hidden flex-col gap-2 min-[900px]:flex">

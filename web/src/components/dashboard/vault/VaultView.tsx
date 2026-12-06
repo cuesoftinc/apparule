@@ -223,7 +223,7 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
 
   if (vault.loading) {
     return (
-      <div className="mx-auto w-full max-w-[1208px] px-4 pb-8">
+      <div className="mx-auto w-full max-w-[1208px] px-4 pb-8 pt-[18px]">
         <VaultSkeleton />
         {dialogs}
       </div>
@@ -253,9 +253,9 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1208px] px-4 pb-8">
+    <div className="mx-auto w-full max-w-[1208px] px-4 pb-8 pt-[18px]">
       <MeasurementsHeader onBack={back} className="flex min-[900px]:hidden" />
-      <div className="grid gap-x-8 gap-y-4 min-[900px]:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+      <div className="grid gap-x-9 gap-y-4 min-[900px]:grid-cols-[minmax(0,396px)_minmax(0,1fr)]">
         <BodyPanel
           accountName={accountName}
           avatarSrc={null}
