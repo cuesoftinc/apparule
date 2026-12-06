@@ -315,7 +315,10 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 			if err != nil {
 				return nil, err
 			}
-			if err := s.startLimits(ctx, tx, p.AccountID, !followsMe[o.AccountID]); err != nil {
+			if err := s.startLimits(ctx, tx, p.AccountID); err != nil {
+				return nil, err
+			}
+			if err := s.requestRules(ctx, tx, p.AccountID, o.AccountID, state, !followsMe[o.AccountID]); err != nil {
 				return nil, err
 			}
 			if err := s.setMemberState(ctx, tx, c.ID, o.AccountID, state); err != nil {

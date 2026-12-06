@@ -52,6 +52,7 @@ func TestSecurity2ReAddedStrangerStaysPending(t *testing.T) {
 	}
 	for i := 0; i < 3; i++ {
 		c.mustDo(t, 204, owner, "DELETE", "/conversations/"+group+"/members/"+stranger.AccountID, nil)
+		c.sql(t, `UPDATE conversation_member SET left_at = now() - interval '2 hours' WHERE conversation_id = $1 AND account_id = $2`, group, stranger.AccountID)
 		c.mustDo(t, 200, owner, "POST", "/conversations/"+group+"/members", map[string]any{"members": []string{stranger.AccountID}})
 		if status, out := say(); status != 409 || errCode(out) != "request_pending" {
 			t.Fatalf("round %d: a message after removing and re-adding the stranger: %d %v", i, status, out)
