@@ -49,7 +49,7 @@ export function AdsHeader({
   return (
     <header
       className={clsx(
-        "grid h-[60px] grid-cols-[1fr_auto_1fr] items-center",
+        "grid h-[76px] grid-cols-[1fr_auto_1fr] items-center pt-4",
         className,
       )}
     >

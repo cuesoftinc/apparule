@@ -363,6 +363,7 @@ describe("AddBudgetScreen (AD14)", () => {
     campaign.mockResolvedValue(budgetCampaign());
     render(<AddBudgetScreen id="camp-ankara-suit" />);
     const field = await screen.findByRole("textbox", { name: "Extra Budget" });
+    await screen.findByDisplayValue("12,500");
     await user.clear(field);
     await user.type(field, "5000");
     expect(
