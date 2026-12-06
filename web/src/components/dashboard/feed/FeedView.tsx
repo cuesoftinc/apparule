@@ -49,6 +49,12 @@ export function FeedView() {
   const feed = useFeed("feed", undefined, tab);
   // Suggested Looks (below the caught-up divider): the For You ranking.
   const suggested = useFeed("feed", undefined, "for_you", tab === "following");
+  // A look already in Following never repeats under Suggested Looks.
+  const listed = new Set(feed.posts.map((p) => p.id));
+  const suggestedLooks = {
+    ...suggested,
+    posts: suggested.posts.filter((p) => !listed.has(p.id)),
+  };
   const tray = useStoryTray();
   const { account } = useAuth();
   const router = useRouter();
@@ -143,11 +149,12 @@ export function FeedView() {
         Suggested Looks
       </h2>
       <PostList
-        feed={suggested}
+        feed={suggestedLooks}
         handlers={handlers}
         flashPostId={flashPostId}
         hasStoryRing={hasStoryRing}
         errorTitle="Couldn't load suggested looks"
+        testId="suggested"
         empty={null}
         hideEnd
       />

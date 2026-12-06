@@ -51,16 +51,20 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
       guestListProvider((id: widget.id, going: false)),
     );
     final active = _going ? going : interested;
-    String count(AsyncValue<List<Object?>> list) =>
-        list.value == null ? '' : formatCount(list.value!.length);
+    final event = ref.watch(eventDetailProvider(widget.id)).value;
+    String count(AsyncValue<List<Object?>> list, int? known) => known != null
+        ? formatCount(known)
+        : list.value == null
+        ? ''
+        : formatCount(list.value!.length);
     return LivePage(
       title: l10n.attendeesTitle,
       body: switch (active) {
         AsyncValue(:final value?) => _list(
           context,
           value,
-          count(going),
-          count(interested),
+          count(going, event?.going),
+          count(interested, event?.interested),
         ),
         AsyncError() => LiveLoadFailed(
           title: l10n.attendeesErrorTitle,
@@ -133,7 +137,10 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
         for (final g in shown)
           PersonRow(
             name: g.displayName,
-            meta: g.isDesigner ? l10n.attendeesDesigner : l10n.attendeesShopper,
+            meta: <String>[
+              if (g.city.isNotEmpty) g.city,
+              g.isDesigner ? l10n.attendeesDesigner : l10n.attendeesShopper,
+            ].join(' · '),
             image: livePicture(g.avatarAsset),
             followLabel: l10n.eventFollow,
             followingLabel: l10n.eventFollowing,

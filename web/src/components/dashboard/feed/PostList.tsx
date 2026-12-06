@@ -32,6 +32,7 @@ export function PostList({
   errorTitle,
   hideEnd = false,
   endSlot,
+  testId = "feed",
 }: {
   feed: FeedController;
   handlers: PostListHandlers;
@@ -42,6 +43,8 @@ export function PostList({
   hideEnd?: boolean;
   /** Rendered after the last card once the ranked page is exhausted. */
   endSlot?: ReactNode;
+  /** Test id prefix: `${testId}-list`, `-loading-more`, `-load-more-retry`. */
+  testId?: string;
 }) {
   const { account } = useAuth();
   const { showToast } = useToasts();
@@ -132,7 +135,11 @@ export function PostList({
   if (feed.posts.length === 0) return <>{empty}</>;
   return (
     <>
-      <ul ref={listRef} className="flex flex-col gap-6" data-testid="feed-list">
+      <ul
+        ref={listRef}
+        className="flex flex-col gap-6"
+        data-testid={`${testId}-list`}
+      >
         {feed.posts.map((post) => (
           <li
             key={post.sponsored?.serve_id ?? post.id}
@@ -162,7 +169,7 @@ export function PostList({
         <div
           aria-busy="true"
           className="flex flex-col gap-6 pt-6"
-          data-testid="feed-loading-more"
+          data-testid={`${testId}-loading-more`}
         >
           <PostCard skeleton />
           <PostCard skeleton />
@@ -179,7 +186,7 @@ export function PostList({
           <Button
             kind="tonal"
             size="sm"
-            data-testid="feed-load-more-retry"
+            data-testid={`${testId}-load-more-retry`}
             onClick={() => void feed.loadMore()}
           >
             Retry
