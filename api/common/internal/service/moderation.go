@@ -76,9 +76,24 @@ func (s *Services) FileReport(ctx context.Context, p *Principal, kind, subjectID
 		return s.reportOut(ctx, existing), nil
 	}
 	reportID := uuid.NewString()
-	copies := s.copyEvidence(ctx, reportID, target.MediaKeys)
+	var copies []string
+	if len(target.MediaKeys) > 0 {
+		// A subject that already has a hold needs no second copy of its media.
+		held := false
+		if err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
+			held, err = repository.HasEvidence(ctx, tx, kind, target.SubjectID)
+			return err
+		}); err != nil {
+			return nil, err
+		}
+		if !held {
+			copies = s.copyEvidence(ctx, reportID, target.MediaKeys)
+		}
+	}
 	var out *model.Report
+	copiesHeld := false
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		copiesHeld = false
 		var err error
 		out, err = repository.InsertReportAt(ctx, tx, repository.NewReport{ID: reportID, ReporterID: p.AccountID, Kind: kind,
 			SubjectID: target.SubjectID, Reason: reason, Detail: detail, Preview: target.Preview, DueAt: repository.DueAt(reason, s.Now())})
@@ -95,6 +110,7 @@ func (s *Services) FileReport(ctx context.Context, p *Principal, kind, subjectID
 					Keys: copies, Messages: target.Messages, Until: s.Now().Add(repository.EvidenceHoldDays * 24 * time.Hour)}); err != nil {
 					return err
 				}
+				copiesHeld = true
 			}
 		}
 		n, err := repository.DistinctReporters(ctx, tx, kind, target.SubjectID)
@@ -106,8 +122,11 @@ func (s *Services) FileReport(ctx context.Context, p *Principal, kind, subjectID
 		}
 		return nil
 	})
-	if err != nil {
+	if err != nil || !copiesHeld {
+		// A hold that was made by another report in the meantime leaves these copies unreferenced.
 		s.dropUnreferenced(ctx, copies...)
+	}
+	if err != nil {
 		return nil, err
 	}
 	return s.reportOut(ctx, out), nil
@@ -316,7 +335,10 @@ func (s *Services) applyStaffAction(ctx context.Context, tx pgx.Tx, r *model.Rep
 	if action == "restrict_messaging" {
 		return repository.RestrictMessaging(ctx, tx, owner, days)
 	}
-	return repository.SuspendAccount(ctx, tx, owner)
+	if err := repository.SuspendAccount(ctx, tx, owner); err != nil {
+		return err
+	}
+	return s.endHostStreams(ctx, tx, owner)
 }
 
 // CutLiveStream ends an open stream for safety (D85, flows/trust-safety.md §5):
@@ -336,6 +358,9 @@ func (s *Services) CutLiveStream(ctx context.Context, tx pgx.Tx, streamID, reaso
 	}
 	strikes, err := repository.RecordStrike(ctx, tx, hostID, "live_cut", reason, streamID, 7*24*time.Hour)
 	if err != nil {
+		return err
+	}
+	if err := s.endHostStreams(ctx, tx, hostID); err != nil {
 		return err
 	}
 	if strikes >= 2 {

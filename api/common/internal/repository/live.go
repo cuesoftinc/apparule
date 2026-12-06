@@ -376,6 +376,8 @@ type LiveHostFacts struct {
 	AgeBand        string
 	SuspendedUntil *time.Time
 	Strikes90      int
+	Suspended      bool
+	Staff          bool
 }
 
 // AgeBand is the account's band; an account with none is a minor (D72).
@@ -397,8 +399,9 @@ func LiveHostFactsOf(ctx context.Context, tx pgx.Tx, accountID string) (LiveHost
 	var band *string
 	err := Bypass(ctx, tx, func() error {
 		return tx.QueryRow(ctx, `SELECT a.age_band, a.live_suspended_until,
-				(SELECT count(*) FROM account_strike s WHERE s.account_id = a.id AND s.kind = 'live_cut' AND s.created_at > now() - interval '90 days')
-			FROM account a WHERE a.id = $1`, accountID).Scan(&band, &f.SuspendedUntil, &f.Strikes90)
+				(SELECT count(*) FROM account_strike s WHERE s.account_id = a.id AND s.kind = 'live_cut' AND s.created_at > now() - interval '90 days'),
+				a.suspended_at IS NOT NULL, a.is_staff
+			FROM account a WHERE a.id = $1`, accountID).Scan(&band, &f.SuspendedUntil, &f.Strikes90, &f.Suspended, &f.Staff)
 	})
 	if err != nil {
 		return f, translate(err)
@@ -499,4 +502,10 @@ func LiveReplayState(ctx context.Context, tx pgx.Tx, postID string) (string, err
 	var state string
 	err := tx.QueryRow(ctx, `SELECT playback_state FROM post WHERE id = $1`, postID).Scan(&state)
 	return state, translate(err)
+}
+
+// LiveOpenOfHost lists a host's streams that are scheduled, preparing or live, by account.
+func LiveOpenOfHost(ctx context.Context, tx pgx.Tx, hostAccountID string) ([]string, error) {
+	return ids(ctx, tx, `SELECT l.id::text FROM live_stream l JOIN designer_profile d ON d.id = l.host_id
+		WHERE d.account_id = $1 AND l.status IN ('scheduled', 'preparing', 'live') ORDER BY l.created_at`, hostAccountID)
 }

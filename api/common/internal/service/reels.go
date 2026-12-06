@@ -212,7 +212,6 @@ func (s *Services) ProfileReels(ctx context.Context, p *Principal, username stri
 type ViewInput struct {
 	PostID    string `json:"post_id"`
 	WatchedMS int64  `json:"watched_ms"`
-	Duration  int64  `json:"duration_ms"`
 }
 
 // ReelViews counts qualifying views: 3 seconds watched or half the clip, once
@@ -242,7 +241,8 @@ func (s *Services) ReelViews(ctx context.Context, p *Principal, firstID string, 
 			if err != nil {
 				return err
 			}
-			if author == p.AccountID || (v.WatchedMS < reelMinMS && v.WatchedMS*2 < int64(duration)) {
+			watched := min(v.WatchedMS, int64(duration))
+			if author == p.AccountID || (watched < reelMinMS && watched*2 < int64(duration)) {
 				return nil
 			}
 			_, err = repository.CountReelView(ctx, tx, v.PostID, p.AccountID)
@@ -459,7 +459,8 @@ func (s *Services) OnTranscodeResult(ctx context.Context, raw json.RawMessage) e
 		ProviderJob *string `json:"provider_job"`
 		HLSPrefix   *string `json:"hls_prefix"`
 		Poster      *struct {
-			Key string `json:"key"`
+			Bucket string `json:"bucket"`
+			Key    string `json:"key"`
 		} `json:"poster"`
 		DurationMS *int    `json:"duration_ms"`
 		ErrorCode  *string `json:"error_code"`
@@ -485,12 +486,26 @@ func (s *Services) OnTranscodeResult(ctx context.Context, raw json.RawMessage) e
 		if msg.Poster != nil {
 			poster = &msg.Poster.Key
 		}
-		if msg.State == "ready" && (msg.HLSPrefix == nil || !strings.HasSuffix(*msg.HLSPrefix, "/")) {
+		if msg.State == "ready" && !s.transcodeOutputsOwned(job.PostID, msg.HLSPrefix, msg.Poster) {
 			code := "transcode_failed"
 			return repository.FinishTranscode(ctx, tx, job, false, msg.ProviderJob, nil, nil, nil, &code)
 		}
 		return repository.FinishTranscode(ctx, tx, job, msg.State == "ready", msg.ProviderJob, msg.HLSPrefix, poster, msg.DurationMS, msg.ErrorCode)
 	})
+}
+
+// transcodeOutputsOwned is true when a ready result names only what this
+// Reel's job may have written: the ladder under <store prefix>/media/video/<post>/,
+// and a poster in the store's own bucket under that same prefix.
+func (s *Services) transcodeOutputsOwned(postID string, hlsPrefix *string, poster *struct {
+	Bucket string `json:"bucket"`
+	Key    string `json:"key"`
+}) bool {
+	want := fmt.Sprintf("%s/media/video/%s/", s.Store.Prefix(), postID)
+	if hlsPrefix == nil || *hlsPrefix != want {
+		return false
+	}
+	return poster == nil || (poster.Bucket == s.Store.Bucket() && strings.HasPrefix(poster.Key, want) && !strings.Contains(poster.Key, ".."))
 }
 
 // OnTranscodeResultFailed fails the job whose result could not be stored.

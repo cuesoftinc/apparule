@@ -93,9 +93,11 @@ func storyLook(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*model.
 // storyVisible is the rule every read of someone else's story shares: not
 // deleted, not expired, not hidden for review, the author active and not
 // blocked either way, and a followers-only story only for the author's
-// followers. $1 is the viewer. The author's own reads skip it.
+// followers; an author who is not 18 and over (or has no band) is followers
+// only whatever the story says (D72). $1 is the viewer. The author's own reads skip it.
 const storyVisible = `s.deleted_at IS NULL AND s.expires_at > now() AND NOT s.hidden_by_moderation AND a.suspended_at IS NULL
-	AND NOT app_blocked($1, a.id) AND (s.audience = 'everyone' OR EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id))`
+	AND NOT app_blocked($1, a.id) AND ((s.audience = 'everyone' AND a.age_band = '18_plus')
+		OR EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id))`
 
 // StoriesOf reads one account's stories oldest first for a viewer: an
 // author sees their own live stories (including one under review); anyone

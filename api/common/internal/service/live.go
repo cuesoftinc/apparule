@@ -244,11 +244,23 @@ func (s *Services) checkLiveHost(ctx context.Context, tx pgx.Tx, p *Principal) e
 	if p.IsStaff {
 		return nil
 	}
-	f, err := repository.LiveHostFactsOf(ctx, tx, p.AccountID)
+	return s.liveHostRefusal(ctx, tx, p.AccountID)
+}
+
+// liveHostRefusal reads the account's own facts and refuses a host who is
+// suspended, under 18, paused or struck twice; staff host without a band.
+// Starting, opening a channel and the reaper ask it as well as creating does.
+func (s *Services) liveHostRefusal(ctx context.Context, tx pgx.Tx, accountID string) error {
+	f, err := repository.LiveHostFactsOf(ctx, tx, accountID)
 	if err != nil {
 		return err
 	}
+	if f.Staff {
+		return nil
+	}
 	switch {
+	case f.Suspended:
+		return forbiddenReason("suspended", "This account is suspended", nil)
 	case f.AgeBand != "18_plus":
 		return forbiddenReason("age_band", "Live is for designers aged 18 and over", nil)
 	case f.SuspendedUntil != nil && f.SuspendedUntil.After(s.Now()):
@@ -378,11 +390,19 @@ func (s *Services) checkLiveCreate(ctx context.Context, tx pgx.Tx, p *Principal,
 // LiveIngest is POST /live/{id}/ingest: the encoder address and key once. A
 // nil result means api/media is still opening the channel (202).
 func (s *Services) LiveIngest(ctx context.Context, p *Principal, id string) (*model.LiveIngest, error) {
+	if err := active(p); err != nil {
+		return nil, err
+	}
 	var out *model.LiveIngest
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		row, err := s.liveHost(ctx, tx, p, id, true)
 		if err != nil {
 			return err
+		}
+		if row.Status != "ended" && row.Status != "cut" {
+			if err := s.checkLiveHost(ctx, tx, p); err != nil {
+				return err
+			}
 		}
 		switch {
 		case row.Status == "ended" || row.Status == "cut":
@@ -412,12 +432,20 @@ func (s *Services) LiveIngest(ctx context.Context, p *Principal, id string) (*mo
 
 // StartLive is POST /live/{id}/start.
 func (s *Services) StartLive(ctx context.Context, p *Principal, id string) (*model.LiveStream, error) {
+	if err := active(p); err != nil {
+		return nil, err
+	}
 	var row *repository.LiveRow
 	var started bool
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
 		if row, err = s.liveHost(ctx, tx, p, id, true); err != nil {
 			return err
+		}
+		if row.Status == "preparing" || row.Status == "scheduled" {
+			if err := s.checkLiveHost(ctx, tx, p); err != nil {
+				return err
+			}
 		}
 		switch row.Status {
 		case "live":
@@ -879,6 +907,9 @@ func (s *Services) cutLive(ctx context.Context, tx pgx.Tx, row *repository.LiveR
 	if err != nil {
 		return nil, err
 	}
+	if err := s.endHostStreams(ctx, tx, row.HostAccountID); err != nil {
+		return nil, err
+	}
 	if cuts >= 2 {
 		if err := repository.LiveInsertSystemReport(ctx, tx, "account", row.HostAccountID, "other",
 			"Second live cut within 90 days: review for suspension", row.Host.Username); err != nil {
@@ -893,6 +924,26 @@ func (s *Services) cutLive(ctx context.Context, tx pgx.Tx, row *repository.LiveR
 		return nil, err
 	}
 	return row.RecordingKey, nil
+}
+
+// endHostStreams ends every other stream a host has open or scheduled, asking
+// the provider to close the channels of those that had one: a host who was cut
+// or suspended airs nothing else.
+func (s *Services) endHostStreams(ctx context.Context, tx pgx.Tx, hostAccountID string) error {
+	list, err := repository.LiveOpenOfHost(ctx, tx, hostAccountID)
+	if err != nil {
+		return err
+	}
+	for _, id := range list {
+		row, err := repository.LiveByID(ctx, tx, "", id, true)
+		if err != nil {
+			return err
+		}
+		if _, err := s.endLive(ctx, tx, row, "cut", "staff", 0, 0); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Services) afterCut(ctx context.Context, row *repository.LiveRow, drop *string) {
@@ -1034,6 +1085,15 @@ func (s *Services) LiveReaper(ctx context.Context) error {
 		func(tx pgx.Tx, id string) error {
 			row, err := repository.LiveByID(ctx, tx, "", id, true)
 			if err != nil {
+				return err
+			}
+			if err := s.liveHostRefusal(ctx, tx, row.HostAccountID); err != nil {
+				var refused *Error
+				if !errors.As(err, &refused) {
+					return err
+				}
+				// The host may no longer go live: the stream ends instead of opening a channel.
+				_, err := s.endLive(ctx, tx, row, "cut", "staff", 0, 0)
 				return err
 			}
 			ok, err := repository.LiveOpenChannel(ctx, tx, id)

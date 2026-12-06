@@ -403,11 +403,15 @@ func scanComment(r pgx.Row) (*model.Comment, error) {
 	return &c, r.Scan(&c.ID, &c.PostID, &c.ParentID, &c.Author.ID, &c.Author.Username, &c.Author.AvatarURL, &c.Body, &c.LikeCount, &c.Liked, &c.CreatedAt)
 }
 
+// commentVisible is the one rule for reading, replying to or liking another
+// account's comment: not hidden by moderation, its author active and not
+// blocked either way. $1 is the viewer; c is the comment and a its author.
+const commentVisible = `NOT c.hidden_by_moderation AND a.suspended_at IS NULL AND NOT app_blocked($1, a.id)`
+
 func ListComments(ctx context.Context, tx pgx.Tx, viewerID, postID string, offset, limit int) ([]model.Comment, error) {
 	rows, err := tx.Query(ctx, `SELECT `+commentCols+`
 		FROM comment c JOIN account a ON a.id = c.author_id
-		WHERE c.post_id = $2 AND NOT c.hidden_by_moderation AND a.suspended_at IS NULL
-			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
+		WHERE c.post_id = $2 AND `+commentVisible+`
 		ORDER BY c.created_at, c.id OFFSET $3 LIMIT $4`, viewerID, postID, offset, limit)
 	if err != nil {
 		return nil, err
@@ -420,7 +424,11 @@ func ListComments(ctx context.Context, tx pgx.Tx, viewerID, postID string, offse
 func InsertComment(ctx context.Context, tx pgx.Tx, postID, authorID, body string, parentID *string) (*model.Comment, error) {
 	if parentID != nil {
 		var top *string
-		err := tx.QueryRow(ctx, `SELECT coalesce(parent_id, id)::text FROM comment WHERE id = $1 AND post_id = $2`, *parentID, postID).Scan(&top)
+		err := tx.QueryRow(ctx, `SELECT coalesce(c.parent_id, c.id)::text FROM comment c JOIN account a ON a.id = c.author_id
+			LEFT JOIN comment t ON t.id = c.parent_id LEFT JOIN account ta ON ta.id = t.author_id
+			WHERE c.id = $2 AND c.post_id = $3 AND `+commentVisible+`
+				AND (t.id IS NULL OR (NOT t.hidden_by_moderation AND ta.suspended_at IS NULL AND NOT app_blocked($1, ta.id)))`,
+			authorID, *parentID, postID).Scan(&top)
 		if err != nil {
 			return nil, translate(err)
 		}
@@ -437,10 +445,11 @@ func InsertComment(ctx context.Context, tx pgx.Tx, postID, authorID, body string
 	return c, err
 }
 
-// CommentPost returns the post a visible comment belongs to.
-func CommentPost(ctx context.Context, tx pgx.Tx, commentID string) (string, error) {
+// CommentPost returns the post a comment the viewer may see belongs to.
+func CommentPost(ctx context.Context, tx pgx.Tx, viewerID, commentID string) (string, error) {
 	var postID string
-	err := tx.QueryRow(ctx, `SELECT post_id::text FROM comment WHERE id = $1 AND NOT hidden_by_moderation`, commentID).Scan(&postID)
+	err := tx.QueryRow(ctx, `SELECT c.post_id::text FROM comment c JOIN account a ON a.id = c.author_id
+		WHERE c.id = $2 AND `+commentVisible, viewerID, commentID).Scan(&postID)
 	return postID, translate(err)
 }
 
@@ -470,10 +479,19 @@ func SetCommentLike(ctx context.Context, tx pgx.Tx, commentID, accountID string,
 	return c, translate(err)
 }
 
-// AddShare counts one share of a post and returns the new total.
-func AddShare(ctx context.Context, tx pgx.Tx, postID string) (int, error) {
+// AddShare records the account's share of a post once and returns the new
+// total: the count moves only when the row is new.
+func AddShare(ctx context.Context, tx pgx.Tx, postID, accountID string) (int, error) {
+	tag, err := tx.Exec(ctx, `INSERT INTO post_share (post_id, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, postID, accountID)
+	if err != nil {
+		return 0, translate(err)
+	}
+	delta := 0
+	if tag.RowsAffected() > 0 {
+		delta = 1
+	}
 	var n int
-	err := tx.QueryRow(ctx, `UPDATE post SET share_count = share_count + 1 WHERE id = $1 RETURNING share_count`, postID).Scan(&n)
+	err = tx.QueryRow(ctx, `UPDATE post SET share_count = share_count + $2 WHERE id = $1 RETURNING share_count`, postID, delta).Scan(&n)
 	return n, translate(err)
 }
 
@@ -535,7 +553,7 @@ func FollowingOf(ctx context.Context, tx pgx.Tx, viewerID, accountID string, off
 // SuggestedDesigners are designers the viewer doesn't follow yet.
 func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE a.id <> $1 AND a.suspended_at IS NULL AND a.age_band IS DISTINCT FROM '13_17'
+		WHERE a.id <> $1 AND a.suspended_at IS NULL AND a.age_band = '18_plus'
 			AND NOT EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
 		ORDER BY (SELECT count(*) FROM follow f WHERE f.designer_id = d.id) DESC, d.created_at DESC OFFSET $2 LIMIT $3`, viewerID, offset, limit)

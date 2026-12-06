@@ -194,6 +194,18 @@ func (s *Services) locked(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 }
 
 func (s *Services) conversationView(ctx context.Context, tx pgx.Tx, p *Principal, c *repository.ConvRow) (*model.Conversation, error) {
+	if c.MyState == conversationStateLeft || c.MyState == conversationStateRemoved {
+		// A member who left sees a locked shell: no current name, no member list.
+		out := &model.Conversation{ID: c.ID, Kind: c.Kind, Members: []model.ConversationMember{}, Locked: true, CreatedAt: c.CreatedAt}
+		peers, err := repository.PeersByID(ctx, tx, []string{p.AccountID})
+		if err != nil {
+			return nil, err
+		}
+		if me, ok := peers[p.AccountID]; ok {
+			out.Members = append(out.Members, model.ConversationMember{Account: me.AccountRef, Role: c.MyRole, State: c.MyState})
+		}
+		return out, nil
+	}
 	members, err := repository.MembersOf(ctx, tx, c.ID)
 	if err != nil {
 		return nil, err
@@ -315,6 +327,14 @@ func (s *Services) PatchConversation(ctx context.Context, p *Principal, id strin
 		return err
 	})
 	return out, err
+}
+
+// setMemberState moves a member row where the database lets no member move it
+// alone (coming back after a decline, a decline lifted): the caller has checked
+// blocks, mutes and the request rules, so the write runs with row-level
+// security lifted for the one statement.
+func (s *Services) setMemberState(ctx context.Context, tx pgx.Tx, conv, account, state string) error {
+	return repository.Bypass(ctx, tx, func() error { return repository.SetMemberState(ctx, tx, conv, account, state) })
 }
 
 func (s *Services) nameOf(ctx context.Context, tx pgx.Tx, account string) string {
@@ -895,7 +915,7 @@ func (s *Services) openDirect(ctx context.Context, tx pgx.Tx, p *Principal, othe
 	switch {
 	case err == nil:
 		if c.MyState == conversationStateLeft || c.MyState == conversationStateRemoved {
-			if err := repository.SetMemberState(ctx, tx, c.ID, p.AccountID, conversationStateActive); err != nil {
+			if err := s.setMemberState(ctx, tx, c.ID, p.AccountID, conversationStateActive); err != nil {
 				return nil, false, err
 			}
 			if err := s.dropMute(ctx, tx, p.AccountID, otherID); err != nil {
@@ -1028,18 +1048,49 @@ func (s *Services) memberStates(ctx context.Context, tx pgx.Tx, p *Principal, pe
 		return nil, err
 	}
 	out := make(map[string]string, len(members))
+	strangers := 0
 	for _, m := range members {
 		peer, ok := peers[m]
 		if !ok || blocked[m] {
+			return nil, errMessagingUnavailable()
+		}
+		// Someone who muted the adder (a declined request) is not brought in by a group.
+		if _, until, found, err := s.muteOf(ctx, tx, m, p.AccountID); err != nil {
+			return nil, err
+		} else if found && until.After(s.now()) {
 			return nil, errMessagingUnavailable()
 		}
 		state, err := groupState(me, peer, followsMe[m], shared[m], s.now())
 		if err != nil {
 			return nil, err
 		}
+		if state == conversationStateRequest {
+			strangers++
+		}
 		out[m] = state
 	}
-	return out, nil
+	return out, s.strangerLimit(ctx, tx, p.AccountID, strangers)
+}
+
+// strangerLimit holds the hourly cap on people who do not follow the sender:
+// each one put into a group in Requests counts as a new conversation with a
+// stranger, alongside the direct ones.
+func (s *Services) strangerLimit(ctx context.Context, tx pgx.Tx, me string, adding int) error {
+	if adding == 0 {
+		return nil
+	}
+	direct, err := repository.ConversationsStartedSince(ctx, tx, me, time.Hour, true)
+	if err != nil {
+		return err
+	}
+	groups, err := repository.GroupStrangersAdded(ctx, tx, me, time.Hour)
+	if err != nil {
+		return err
+	}
+	if direct+groups+adding > strangerChatsPerHour {
+		return rateLimited(time.Hour, "Too many new conversations with people who don't follow you; try again later")
+	}
+	return nil
 }
 
 // ── Members ─────────────────────────────────────────────────────────────
@@ -1190,18 +1241,8 @@ func (s *Services) RemoveMember(ctx context.Context, p *Principal, id, account s
 		if leaving {
 			state, verb = conversationStateLeft, "left the group"
 		}
-		if err := repository.SetMemberState(ctx, tx, c.ID, account, state); err != nil {
-			return err
-		}
-		peers, err := repository.PeersByID(ctx, tx, []string{p.AccountID, account})
-		if err != nil {
-			return err
-		}
-		text := fmt.Sprintf("%s %s", peers[p.AccountID].DisplayName, verb)
-		if !leaving {
-			text = fmt.Sprintf("%s removed %s", peers[p.AccountID].DisplayName, peers[account].DisplayName)
-		}
-		// The owner leaving hands the group to whoever has been in it longest.
+		// The owner leaving hands the group to whoever has been in it longest,
+		// while still its owner: a member who has left changes no role.
 		if leaving && c.MyRole == "owner" {
 			for _, m := range members {
 				if m.AccountID != account && m.State == conversationStateActive {
@@ -1214,6 +1255,17 @@ func (s *Services) RemoveMember(ctx context.Context, p *Principal, id, account s
 			if err := repository.SetMemberRole(ctx, tx, c.ID, account, "member"); err != nil {
 				return err
 			}
+		}
+		if err := repository.SetMemberState(ctx, tx, c.ID, account, state); err != nil {
+			return err
+		}
+		peers, err := repository.PeersByID(ctx, tx, []string{p.AccountID, account})
+		if err != nil {
+			return err
+		}
+		text := fmt.Sprintf("%s %s", peers[p.AccountID].DisplayName, verb)
+		if !leaving {
+			text = fmt.Sprintf("%s removed %s", peers[p.AccountID].DisplayName, peers[account].DisplayName)
 		}
 		line, err := s.systemLine(ctx, tx, c.ID, text)
 		if err != nil {

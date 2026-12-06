@@ -418,13 +418,27 @@ func ConversationsStartedSince(ctx context.Context, tx pgx.Tx, creator string, w
 	return n, err
 }
 
-// SameBodyToStrangers counts the direct conversations a sender sent this text
-// to within a window where the other side does not follow them.
+// GroupStrangersAdded counts the accounts that do not follow the owner who
+// were put into groups the owner runs within a window.
+func GroupStrangersAdded(ctx context.Context, tx pgx.Tx, owner string, window time.Duration) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(DISTINCT o.account_id) FROM conversation_member o
+		JOIN conversation c ON c.id = o.conversation_id AND c.kind = 'group'
+		JOIN conversation_member mine ON mine.conversation_id = c.id AND mine.account_id = $1::uuid AND mine.role = 'owner'
+		WHERE o.account_id <> $1::uuid AND o.joined_at > now() - make_interval(secs => $2)
+			AND NOT EXISTS (SELECT 1 FROM follow f JOIN designer_profile d ON d.id = f.designer_id
+				WHERE f.follower_id = o.account_id AND d.account_id = $1::uuid)`, owner, window.Seconds()).Scan(&n)
+	return n, err
+}
+
+// SameBodyToStrangers counts the conversations a sender sent this text to
+// within a window where the other side does not follow them: a direct one, or
+// a group where that account is still in Requests.
 func SameBodyToStrangers(ctx context.Context, tx pgx.Tx, sender, body string, window time.Duration) (int, error) {
 	var n int
 	err := tx.QueryRow(ctx, `SELECT count(DISTINCT m.conversation_id) FROM message m
-		JOIN conversation c ON c.id = m.conversation_id AND c.kind = 'direct'
-		JOIN conversation_member o ON o.conversation_id = c.id AND o.account_id <> $1::uuid
+		JOIN conversation c ON c.id = m.conversation_id
+		JOIN conversation_member o ON o.conversation_id = c.id AND o.account_id <> $1::uuid AND (c.kind = 'direct' OR o.state = 'requested')
 		WHERE m.sender_id = $1::uuid AND m.body = $2 AND m.created_at > now() - make_interval(secs => $3)
 			AND NOT EXISTS (SELECT 1 FROM follow f JOIN designer_profile d ON d.id = f.designer_id
 				WHERE f.follower_id = o.account_id AND d.account_id = $1::uuid)`, sender, body, window.Seconds()).Scan(&n)

@@ -124,9 +124,20 @@ func InsertAdCampaign(ctx context.Context, tx pgx.Tx, n NewAdCampaign) (string, 
 	return id, translate(err)
 }
 
+// adWrite runs a change to a campaign, a creative or a charge with row-level
+// security lifted. The advertiser's policies let them read their own rows and
+// draft a clean new one; every other change follows a rule the service has
+// applied to a row it loaded as the advertiser (or as the system), so the
+// money, state and review columns are never writable by a session alone.
+func adWrite(ctx context.Context, tx pgx.Tx, fn func() error) error { return Bypass(ctx, tx, fn) }
+
 // SaveAdCampaign writes every field a service may change on the campaign and
 // its creative.
 func SaveAdCampaign(ctx context.Context, tx pgx.Tx, c *AdCampaignRow) error {
+	return adWrite(ctx, tx, func() error { return saveAdCampaign(ctx, tx, c) })
+}
+
+func saveAdCampaign(ctx context.Context, tx pgx.Tx, c *AdCampaignRow) error {
 	audience, _ := json.Marshal(c.Audience)
 	var feed, story *int64
 	if c.CPMMinor != nil {
@@ -148,13 +159,17 @@ func SaveAdCampaign(ctx context.Context, tx pgx.Tx, c *AdCampaignRow) error {
 }
 
 func DeleteAdCampaign(ctx context.Context, tx pgx.Tx, id string) error {
-	_, err := tx.Exec(ctx, `DELETE FROM ad_campaign WHERE id = $1`, id)
-	return err
+	return adWrite(ctx, tx, func() error {
+		_, err := tx.Exec(ctx, `DELETE FROM ad_campaign WHERE id = $1`, id)
+		return err
+	})
 }
 
 func SetAdEndedReason(ctx context.Context, tx pgx.Tx, id, reason string) error {
-	_, err := tx.Exec(ctx, `UPDATE ad_campaign SET ended_reason = $2 WHERE id = $1`, id, reason)
-	return err
+	return adWrite(ctx, tx, func() error {
+		_, err := tx.Exec(ctx, `UPDATE ad_campaign SET ended_reason = $2 WHERE id = $1`, id, reason)
+		return err
+	})
 }
 
 // ── Creative checks ─────────────────────────────────────────────────────
@@ -314,10 +329,14 @@ func scanAdCharge(r pgx.Row) (*AdChargeRow, error) {
 	return &c, translate(err)
 }
 
-func InsertAdCharge(ctx context.Context, tx pgx.Tx, c AdChargeRow) (*AdChargeRow, error) {
-	return scanAdCharge(tx.QueryRow(ctx, `INSERT INTO ad_charge (campaign_id, kind, provider, reference, amount_minor, currency, idempotency_key)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING `+adChargeCols,
-		c.CampaignID, c.Kind, c.Provider, c.Reference, c.AmountMinor, c.Currency, c.IdempotencyKey))
+func InsertAdCharge(ctx context.Context, tx pgx.Tx, c AdChargeRow) (out *AdChargeRow, err error) {
+	err = adWrite(ctx, tx, func() (err error) {
+		out, err = scanAdCharge(tx.QueryRow(ctx, `INSERT INTO ad_charge (campaign_id, kind, provider, reference, amount_minor, currency, idempotency_key)
+			VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING `+adChargeCols,
+			c.CampaignID, c.Kind, c.Provider, c.Reference, c.AmountMinor, c.Currency, c.IdempotencyKey))
+		return err
+	})
+	return out, err
 }
 
 func AdChargeByKey(ctx context.Context, tx pgx.Tx, campaignID, key string) (*AdChargeRow, error) {
@@ -348,18 +367,24 @@ func SettledAdCharges(ctx context.Context, tx pgx.Tx, campaignID string) ([]AdCh
 }
 
 func SetAdChargeState(ctx context.Context, tx pgx.Tx, id, state string, providerRef *string, refunded *int64) error {
-	_, err := tx.Exec(ctx, `UPDATE ad_charge SET state = $2, provider_ref = coalesce($3, provider_ref),
-		refunded_minor = coalesce($4, refunded_minor), updated_at = now() WHERE id = $1`, id, state, providerRef, refunded)
-	return err
+	return adWrite(ctx, tx, func() error {
+		_, err := tx.Exec(ctx, `UPDATE ad_charge SET state = $2, provider_ref = coalesce($3, provider_ref),
+			refunded_minor = coalesce($4, refunded_minor), updated_at = now() WHERE id = $1`, id, state, providerRef, refunded)
+		return err
+	})
 }
 
 // ClaimAdChargeVerification throttles verification of one pending reference
 // across return requests, the sweep and instances.
-func ClaimAdChargeVerification(ctx context.Context, tx pgx.Tx, reference string, every time.Duration) (bool, error) {
-	tag, err := tx.Exec(ctx, `UPDATE ad_charge SET last_verification_at = now()
-		WHERE reference = $1 AND state = 'pending' AND provider = 'paystack'
-		AND (last_verification_at IS NULL OR last_verification_at < now() - make_interval(secs => $2))`, reference, every.Seconds())
-	return tag.RowsAffected() == 1, err
+func ClaimAdChargeVerification(ctx context.Context, tx pgx.Tx, reference string, every time.Duration) (claimed bool, err error) {
+	err = adWrite(ctx, tx, func() error {
+		tag, err := tx.Exec(ctx, `UPDATE ad_charge SET last_verification_at = now()
+			WHERE reference = $1 AND state = 'pending' AND provider = 'paystack'
+			AND (last_verification_at IS NULL OR last_verification_at < now() - make_interval(secs => $2))`, reference, every.Seconds())
+		claimed = tag.RowsAffected() == 1
+		return err
+	})
+	return claimed, err
 }
 
 // PendingAdChargeReferences are Paystack ad checkouts waiting on a decision.
@@ -741,16 +766,22 @@ func AdsWithNewImpressions(ctx context.Context, tx pgx.Tx, campaignIDs []string)
 
 // ClaimAdCommerceState records commerce's newest word on a campaign; false
 // means a newer word is already stored, so an older message changes nothing.
-func ClaimAdCommerceState(ctx context.Context, tx pgx.Tx, id, state string, at time.Time) (bool, error) {
-	tag, err := tx.Exec(ctx, `UPDATE ad_campaign SET commerce_state = $2, commerce_state_at = $3, updated_at = now()
-		WHERE id = $1 AND (commerce_state_at IS NULL OR commerce_state_at <= $3)`, id, state, at)
-	return tag.RowsAffected() == 1, err
+func ClaimAdCommerceState(ctx context.Context, tx pgx.Tx, id, state string, at time.Time) (claimed bool, err error) {
+	err = adWrite(ctx, tx, func() error {
+		tag, err := tx.Exec(ctx, `UPDATE ad_campaign SET commerce_state = $2, commerce_state_at = $3, updated_at = now()
+			WHERE id = $1 AND (commerce_state_at IS NULL OR commerce_state_at <= $3)`, id, state, at)
+		claimed = tag.RowsAffected() == 1
+		return err
+	})
+	return claimed, err
 }
 
 // SetAdSpent writes spent_minor, never past the budget.
 func SetAdSpent(ctx context.Context, tx pgx.Tx, id string, spent int64) error {
-	_, err := tx.Exec(ctx, `UPDATE ad_campaign SET spent_minor = least(greatest(spent_minor, $2), budget_minor), updated_at = now() WHERE id = $1`, id, spent)
-	return err
+	return adWrite(ctx, tx, func() error {
+		_, err := tx.Exec(ctx, `UPDATE ad_campaign SET spent_minor = least(greatest(spent_minor, $2), budget_minor), updated_at = now() WHERE id = $1`, id, spent)
+		return err
+	})
 }
 
 // AdsAwaitingReview are creatives whose policy answer was never written
