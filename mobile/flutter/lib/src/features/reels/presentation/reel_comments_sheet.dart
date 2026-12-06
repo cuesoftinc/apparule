@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -85,6 +86,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
       _mine.add(
         CommentLine(
           id: 'mine-${_mine.length}',
+          username: ref.read(viewerPersonaProvider).username,
           name: 'You',
           avatar: null,
           text: body,
