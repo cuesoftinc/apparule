@@ -19,6 +19,7 @@ class StoryViewerHeader extends StatelessWidget {
     required this.onClose,
     this.sponsored = false,
     this.onSponsored,
+    this.onAuthor,
     this.menuLabel = 'More',
     this.closeLabel = 'Close',
     this.platform,
@@ -32,6 +33,9 @@ class StoryViewerHeader extends StatelessWidget {
   final VoidCallback onClose;
   final bool sponsored;
   final VoidCallback? onSponsored;
+
+  /// Opens the author's profile from the ring and the name.
+  final VoidCallback? onAuthor;
   final String menuLabel;
   final String closeLabel;
   final AppPlatform? platform;
@@ -44,26 +48,39 @@ class StoryViewerHeader extends StatelessWidget {
       height: 44,
       child: Row(
         children: <Widget>[
-          StoryRing(name: name, image: image, size: StoryRingSize.s),
+          StoryRing(
+            name: name,
+            image: image,
+            size: StoryRingSize.s,
+            onPressed: onAuthor,
+          ),
           const SizedBox(width: AppSpaceTokens.s8),
           Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.name.copyWith(color: colors.textOnMedia),
-                ),
-                if (!sponsored)
+            child: AppTapArea(
+              onPressed: onAuthor,
+              radius: BorderRadius.circular(context.appRadii.sm),
+              semanticLabel: name,
+              dim: false,
+              builder: (context, state) => Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
                   Text(
-                    age,
+                    name,
                     maxLines: 1,
-                    style: type.caption.copyWith(color: colors.textOnMediaSoft),
+                    overflow: TextOverflow.ellipsis,
+                    style: type.name.copyWith(color: colors.textOnMedia),
                   ),
-              ],
+                  if (!sponsored)
+                    Text(
+                      age,
+                      maxLines: 1,
+                      style: type.caption.copyWith(
+                        color: colors.textOnMediaSoft,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
           if (sponsored) SponsoredChip(onPressed: onSponsored),
