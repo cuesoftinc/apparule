@@ -76,9 +76,12 @@ class Dispatcher:
         for attempt in range(1, self._attempts + 1):
             try:
                 event, data, request_id = await envelope.unwrap(topic, value, self._contract, self._store)
-            except (ContractError, ValueError, KeyError):
-                # Can never succeed. Never log the payload (never-log list).
-                log.exception("dropping invalid message", extra={"topic": topic, "request_id": request_id})
+            except (ContractError, ValueError, KeyError) as exc:
+                # Can never succeed. Never log the payload (never-log list): the error type and
+                # the schema path only, no traceback and no value.
+                log.warning(
+                    "dropping invalid message", extra={"topic": topic, "request_id": request_id, "error": type(exc).__name__, "schema_path": getattr(exc, "schema_path", None)}
+                )
                 return
             except Exception as exc:  # storage: worth another try
                 error = exc

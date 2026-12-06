@@ -48,6 +48,15 @@ async def test_a_ready_job_writes_the_ladder_and_answers_ready(contract, store):
     assert data["duration_ms"] == 3000
 
 
+async def test_an_upload_in_tmp_of_a_clip_kind_is_a_source(contract, store):
+    msg = request()
+    msg["source"]["object"]["key"] = "apparule/local/tmp/reel/t/ticket/0.mp4"
+    store.objects[msg["source"]["object"]["key"]] = b"clip"
+    sent = Sent()
+    await Worker(settings(), store, sent, ladder_of).on_request(msg, None)
+    assert sent.messages[0][2]["state"] == "ready"
+
+
 async def test_the_output_prefix_defaults_under_the_environment(contract, store):
     msg = request()
     del msg["output_prefix"]
@@ -80,6 +89,11 @@ async def test_a_clip_that_cannot_be_transcoded_answers_failed_with_its_code(con
         lambda m: m["source"]["object"].update(key="apparule/local/../secret.mp4"),
         lambda m: m.update(output_prefix="apparule/local/tmp/"),
         lambda m: m.update(output_prefix="apparule/local/media/video/../x/"),
+        lambda m: m["source"]["object"].update(key="apparule/local/tmp/attachment/t/0.mp4"),
+        lambda m: m["source"]["object"].update(key="apparule/local/media/source/00000000-0000-4000-8000-000000000001/0.mp4"),
+        lambda m: m["source"]["object"].update(key="apparule/local/media/video/someone/0.mp4"),
+        lambda m: m.update(output_prefix="apparule/local/media/video/00000000-0000-4000-8000-000000000001/"),
+        lambda m: m.update(post_id="not-a-uuid"),
     ],
 )
 async def test_a_request_outside_this_environment_is_refused_unread(contract, store, edit):
