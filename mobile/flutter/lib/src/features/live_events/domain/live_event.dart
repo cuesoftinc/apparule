@@ -19,6 +19,7 @@ class LiveStream {
     this.startsAt,
     this.lookPostId,
     this.eventId,
+    this.manifestUrl,
   });
 
   final String id;
@@ -35,6 +36,26 @@ class LiveStream {
   final DateTime? startsAt;
   final String? lookPostId;
   final String? eventId;
+
+  /// The signed manifest a viewer plays, handed out by joining a live stream.
+  final String? manifestUrl;
+
+  /// This stream with [manifestUrl] set.
+  LiveStream withManifest(String? manifestUrl) => LiveStream(
+    id: id,
+    host: host,
+    hostName: hostName,
+    hostAvatarAsset: hostAvatarAsset,
+    title: title,
+    state: state,
+    posterAsset: posterAsset,
+    watching: watching,
+    peak: peak,
+    startsAt: startsAt,
+    lookPostId: lookPostId,
+    eventId: eventId,
+    manifestUrl: manifestUrl,
+  );
 }
 
 /// A live chat comment.

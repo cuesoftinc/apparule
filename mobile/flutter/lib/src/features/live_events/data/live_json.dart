@@ -24,8 +24,13 @@ LiveStream liveStreamFromJson(Map<String, dynamic> json) {
         ? (json['started_at'] == null ? null : timeOf(json['started_at']))
         : timeOf(json['scheduled_at']),
     eventId: json['event_id'] as String?,
+    manifestUrl: manifestUrlOf(json),
   );
 }
+
+/// The manifest URL of a payload's `playback`, when it carries one.
+String? manifestUrlOf(Map<String, dynamic> json) =>
+    mapOf(json['playback'])['manifest_url'] as String?;
 
 /// A replay Reel as a stream row in the replay state.
 LiveStream replayFromJson(Map<String, dynamic> json) {

@@ -13,7 +13,7 @@ class LiveRepositoryApi implements LiveRepository {
 
   final Dio _dio;
   final Map<String, String> _hostIds = <String, String>{};
-  final Set<String> _joined = <String>{};
+  final Map<String, String> _manifests = <String, String>{};
 
   @override
   Future<List<LiveStream>> liveNow() => mapApiErrors(() async {
@@ -40,10 +40,18 @@ class LiveRepositoryApi implements LiveRepository {
     final json = response.data!;
     _hostIds[id] = AccountRef.fromJson(mapOf(json['host'])).id;
     final stream = liveStreamFromJson(json);
-    if (stream.state == LiveState.live && _joined.add(id)) {
-      await _dio.post<void>('/api/v1/live/$id/join');
+    if (stream.state != LiveState.live) return stream;
+    if (!_manifests.containsKey(id)) {
+      final joined = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/live/$id/join',
+      );
+      _manifests[id] =
+          manifestUrlOf(joined.data ?? const <String, dynamic>{}) ?? '';
     }
-    return stream;
+    final manifest = _manifests[id];
+    return manifest == null || manifest.isEmpty
+        ? stream
+        : stream.withManifest(manifest);
   });
 
   Future<String> _hostId(String id) async {
