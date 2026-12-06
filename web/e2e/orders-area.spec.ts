@@ -80,6 +80,7 @@ test.describe("list and open pane", () => {
     await signIn(page);
     await page.goto("/dashboard/orders");
     const list = page.getByTestId("orders-list");
+    await expect(list.getByRole("link").first()).toBeVisible();
     const all = await list.getByRole("link").count();
     await page.getByRole("button", { name: "Completed" }).click();
     const completed = await list.getByRole("link").count();
@@ -119,7 +120,9 @@ test.describe("list and open pane", () => {
     await signIn(page);
     await page.goto("/dashboard/orders/req-does-not-exist");
     await expect(page.getByText("You can't view this order")).toBeVisible();
-    await page.getByRole("button", { name: "Back to Orders" }).click();
+    await page
+      .getByRole("button", { name: "Back to Orders", exact: true })
+      .click();
     await page.waitForURL("**/dashboard/orders");
   });
 
@@ -143,7 +146,7 @@ test.describe("list and open pane", () => {
   test("keyboard: tabs, chips and cards take focus with a visible ring", async ({
     page,
   }) => {
-    await signIn(page, "tunde.o");
+    await signIn(page);
     await page.goto("/dashboard/orders");
     const chip = page.getByRole("button", { name: "In Progress" });
     await chip.focus();
@@ -171,8 +174,8 @@ test.describe("a request goes through its steps", () => {
   }) => {
     const order = await openRequest(
       request,
-      "post-runway-orange",
-      "e2e-area6-runway",
+      "post-ankara-gown",
+      "e2e-area6-ankara",
     );
     // the designer quotes through the actor seam
     const quote = await request.post(
@@ -283,8 +286,8 @@ test.describe("a request goes through its steps", () => {
   }) => {
     const order = await openRequest(
       request,
-      "post-fabric-drop",
-      "e2e-area6-fabric",
+      "post-evening-gown",
+      "e2e-area6-evening",
     );
     await signIn(page, order.designer.username);
     await page.goto(`/dashboard/orders/${order.id}`);
@@ -456,9 +459,7 @@ test.describe("request an outfit", () => {
   test("a failed read of the snapshots offers Try Again", async ({ page }) => {
     await signIn(page);
     await page.goto("/p/post-bridal-gown");
-    await page.route("**/api/mock/v1/vault/sessions*", (route) =>
-      route.abort(),
-    );
+    await page.route("**/api/mock/v1/me/sessions*", (route) => route.abort());
     await page
       .getByRole("button", { name: "Request this outfit" })
       .first()
@@ -466,7 +467,7 @@ test.describe("request an outfit", () => {
     await expect(
       page.getByText("Couldn't load your measurements"),
     ).toBeVisible();
-    await page.unroute("**/api/mock/v1/vault/sessions*");
+    await page.unroute("**/api/mock/v1/me/sessions*");
     await page.getByRole("button", { name: "Try Again" }).click();
     await expect(page.getByRole("radio").first()).toBeVisible();
   });
