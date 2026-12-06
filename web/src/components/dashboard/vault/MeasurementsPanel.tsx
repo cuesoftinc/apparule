@@ -77,7 +77,7 @@ export function MeasurementsHeader({
         href={HELP_HREF}
         target="_blank"
         rel="noreferrer"
-        className="cursor-pointer text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none"
+        className="cursor-pointer text-body font-semibold text-accent-text max-sm:invisible transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none"
       >
         Help
       </a>
