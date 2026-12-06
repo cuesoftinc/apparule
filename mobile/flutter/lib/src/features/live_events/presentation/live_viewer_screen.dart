@@ -216,16 +216,14 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         body: LiveStateView.empty(
           icon: AppIcons.radio,
           title: l10n.liveViewerNotLiveTitle(stream.hostName),
-          body: stream.startsAt == null
+          body: _reminded
+              ? l10n.liveViewerReminded
+              : stream.startsAt == null
               ? l10n.liveViewerNotLiveBodyNoTime
               : l10n.liveViewerNotLiveBody(
                   '${liveDay(stream.startsAt!)} at ${liveTime(stream.startsAt!)}',
                 ),
-          actionLabel: stream.eventId == null
-              ? null
-              : _reminded
-              ? l10n.liveViewerReminded
-              : l10n.liveViewerRemind,
+          actionLabel: stream.eventId == null ? null : l10n.liveViewerRemind,
           onAction: stream.eventId == null || _reminded
               ? null
               : () => unawaited(_remind(stream.eventId!)),
