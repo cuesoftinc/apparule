@@ -139,21 +139,22 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
           color: colors.bgImmersive,
           child: Column(
             children: <Widget>[
-              SizedBox(
-                height: ios ? 28 : 48,
-                child: Center(
-                  child: Container(
-                    width: ios ? 36 : 32,
-                    height: ios ? 5 : 4,
-                    decoration: BoxDecoration(
-                      color: colors.lineStrong,
-                      borderRadius: BorderRadius.circular(
-                        context.appRadii.full,
+              if (!widget.panel)
+                SizedBox(
+                  height: ios ? 28 : 48,
+                  child: Center(
+                    child: Container(
+                      width: ios ? 36 : 32,
+                      height: ios ? 5 : 4,
+                      decoration: BoxDecoration(
+                        color: colors.lineStrong,
+                        borderRadius: BorderRadius.circular(
+                          context.appRadii.full,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpaceTokens.s16,
