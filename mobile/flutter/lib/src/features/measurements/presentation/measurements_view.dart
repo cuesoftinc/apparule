@@ -5,25 +5,26 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
-import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One row of [MeasurementsView]: a measure, its canonical cm value, the
-/// Verify chip for a low-confidence read, the edit pencil and the row tap.
+/// Verify dot for a low-confidence read and the tap that opens the measure.
 typedef MeasurementEntry = ({
   String name,
   double valueCm,
   bool verify,
-  VoidCallback? onEdit,
   VoidCallback? onTap,
 });
 
-/// Measurements layout of Figma `Measurements` (27:293, 37:516): Large Title
-/// header with a trailing link, the confidence read-out, the column header,
-/// the scrolling list of Measurement Rows and the action buttons. The
-/// capture result and the vault are this one layout.
-class MeasurementsView extends StatelessWidget {
+/// Measurements layout of Figma `Measurements` (27:293, 37:516): the inline
+/// header with its trailing action and the page lead, the confidence
+/// read-out, the Women and Men switch with the in and cm switch, the scrolling
+/// list of Measurement Rows (a value and a chevron each) and the pinned
+/// action. The capture result and the vault are this one layout.
+class MeasurementsView extends StatefulWidget {
   const MeasurementsView({
     required this.title,
     required this.eyebrow,
@@ -33,6 +34,10 @@ class MeasurementsView extends StatelessWidget {
     this.trailingLabel,
     this.onTrailing,
     this.readout,
+    this.template,
+    this.onTemplateChanged,
+    this.initialUnit = MeasureUnit.inch,
+    this.onUnitChanged,
     this.footer,
     this.actions,
     this.animate = false,
@@ -45,12 +50,21 @@ class MeasurementsView extends StatelessWidget {
   final List<MeasurementEntry> entries;
   final VoidCallback onBack;
 
-  /// The header's trailing text action ("History").
+  /// The header's trailing text action ("Help" on iOS, "History" on Android).
   final String? trailingLabel;
   final VoidCallback? onTrailing;
 
   /// The Confidence / freshness read-out under the header.
   final Widget? readout;
+
+  /// The template the rows come from; the Women and Men switch is drawn only
+  /// when [onTemplateChanged] is set.
+  final MeasurementTemplate? template;
+  final ValueChanged<MeasurementTemplate>? onTemplateChanged;
+
+  /// The unit the rows open in, and the listener for the in and cm switch.
+  final MeasureUnit initialUnit;
+  final ValueChanged<MeasureUnit>? onUnitChanged;
 
   /// Scrolls with the list, after the last row.
   final Widget? footer;
@@ -62,63 +76,77 @@ class MeasurementsView extends StatelessWidget {
   final bool animate;
 
   @override
+  State<MeasurementsView> createState() => _MeasurementsViewState();
+}
+
+class _MeasurementsViewState extends State<MeasurementsView> {
+  late MeasureUnit _unit = widget.initialUnit;
+
+  @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final template = widget.template;
+    final onTemplate = widget.onTemplateChanged;
+    final entries = widget.entries;
 
     return Column(
       children: <Widget>[
         AppHeader(
           style: AppHeaderStyle.largeTitle,
-          title: title,
-          eyebrow: eyebrow,
-          heading: heading,
-          onBack: onBack,
+          title: widget.title,
+          eyebrow: widget.eyebrow,
+          heading: widget.heading,
+          onBack: widget.onBack,
           backLabel: l10n.captureBack,
-          trailing: trailingLabel == null
+          trailing: widget.trailingLabel == null
               ? null
-              : AppHeaderAction(label: trailingLabel!, onPressed: onTrailing),
+              : AppHeaderAction(
+                  label: widget.trailingLabel!,
+                  onPressed: widget.onTrailing,
+                ),
         ),
-        if (readout != null)
+        if (widget.readout != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpaceTokens.s20,
               AppSpaceTokens.s8,
               AppSpaceTokens.s20,
-              AppSpaceTokens.s8,
+              0,
             ),
-            child: readout,
+            child: widget.readout,
           ),
         Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s20,
-            vertical: AppSpaceTokens.s4,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s12,
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s4,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              Flexible(
-                child: Text(
-                  l10n.resultsColumnMeasurement,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: typography.caption.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-              ),
-              Flexible(
-                child: Text(
-                  l10n.resultsColumnUnits,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: typography.caption.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
+              if (template != null && onTemplate != null)
+                AppSegmentedControl<MeasurementTemplate>(
+                  segments: <(MeasurementTemplate, String)>[
+                    (MeasurementTemplate.women, l10n.manualTemplateWomenShort),
+                    (MeasurementTemplate.men, l10n.manualTemplateMenShort),
+                  ],
+                  selected: template,
+                  onChanged: onTemplate,
+                )
+              else
+                const SizedBox.shrink(),
+              AppSegmentedControl<MeasureUnit>(
+                segments: <(MeasureUnit, String)>[
+                  (MeasureUnit.inch, l10n.resultsUnitIn),
+                  (MeasureUnit.cm, l10n.resultsUnitCm),
+                ],
+                selected: _unit,
+                onChanged: (unit) {
+                  setState(() => _unit = unit);
+                  widget.onUnitChanged?.call(unit);
+                },
               ),
             ],
           ),
@@ -128,22 +156,22 @@ class MeasurementsView extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
             children: <Widget>[
               for (var i = 0; i < entries.length; i++)
-                if (animate && !reduceMotion)
+                if (widget.animate && !reduceMotion)
                   _RiseIn(
                     delay: Duration(milliseconds: 60 * (i < 8 ? i : 8)),
-                    child: _Row(entry: entries[i]),
+                    child: _Row(entry: entries[i], unit: _unit),
                   )
                 else
-                  _Row(entry: entries[i]),
-              if (footer != null) ...<Widget>[
+                  _Row(entry: entries[i], unit: _unit),
+              if (widget.footer != null) ...<Widget>[
                 const SizedBox(height: AppSpaceTokens.s12),
-                footer!,
+                widget.footer!,
                 const SizedBox(height: AppSpaceTokens.s12),
               ],
             ],
           ),
         ),
-        if (actions != null)
+        if (widget.actions != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpaceTokens.s20,
@@ -151,7 +179,7 @@ class MeasurementsView extends StatelessWidget {
               AppSpaceTokens.s20,
               AppSpaceTokens.s4,
             ),
-            child: actions,
+            child: widget.actions,
           ),
       ],
     );
@@ -159,40 +187,19 @@ class MeasurementsView extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.entry});
+  const _Row({required this.entry, required this.unit});
 
   final MeasurementEntry entry;
+  final MeasureUnit unit;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final label = humanizeMeasureName(entry.name);
-    final row = AppMeasurementRow(
-      label: label,
-      inches: formatCm(entry.valueCm),
-      centimetres: formatCm(entry.valueCm, MeasureUnit.cm),
+    return AppMeasurementRow(
+      label: humanizeMeasureName(entry.name),
+      value: formatCm(entry.valueCm, unit),
       verify: entry.verify,
-      verifyLabel: entry.verify ? l10n.resultsVerify : null,
-      onEdit: entry.onEdit,
-      editLabel: entry.onEdit == null ? null : l10n.resultsEdit(label),
-    );
-    final onTap = entry.onTap;
-    if (onTap == null) return row;
-    return AppPressable(
-      onPressed: onTap,
-      semanticLabel: label,
-      builder: (context, state) => Stack(
-        children: <Widget>[
-          row,
-          ...appControlOverlays(
-            context,
-            state,
-            radius: BorderRadius.circular(
-              Theme.of(context).extension<AppRadii>()!.md,
-            ),
-          ),
-        ],
-      ),
+      verifyLabel: entry.verify ? context.l10n.resultsVerify : null,
+      onPressed: entry.onTap,
     );
   }
 }

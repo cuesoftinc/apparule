@@ -2,9 +2,9 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AppStepIndicator — the Figma `Step Indicator` set (18:113): a row of 4 px
-/// segments, filled up to [step], and an accent [label] such as
-/// "Step 1 of 2 · Quality Check".
+/// AppStepIndicator — the Figma `Step Indicator` set (18:113): a row of 3 px
+/// segments, filled up to [step], and a secondary-text Body [label] such as
+/// "Step 1 of 2 · Front Photo".
 class AppStepIndicator extends StatelessWidget {
   const AppStepIndicator({
     required this.step,
@@ -42,7 +42,7 @@ class AppStepIndicator extends StatelessWidget {
                 if (i > 1) const SizedBox(width: AppSpaceTokens.s6),
                 Expanded(
                   child: Container(
-                    height: 4,
+                    height: 3,
                     decoration: BoxDecoration(
                       color: i <= step
                           ? colors.accentDefault
@@ -59,7 +59,7 @@ class AppStepIndicator extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: typography.label.copyWith(color: colors.accentPressed),
+            style: typography.body.copyWith(color: colors.textSecondary),
           ),
         ],
       ),
