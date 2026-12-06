@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -694,10 +693,22 @@ func (s *Services) LiveComments(ctx context.Context, p *Principal, id, after str
 	return out, err
 }
 
-var paymentLinkRe = regexp.MustCompile(`(?i)(paypal\.me|paypal\.com/paypalme|cash\.app|venmo\.com|wise\.com/pay|flutterwave\.com/pay|paystack\.com/pay|pay\.link|buy\.stripe\.com|bit\.ly|wa\.me|t\.me)`)
+// paymentHosts are the off-platform payment and messaging links a live room refuses, matched as lower-case text anywhere in a comment.
+var paymentHosts = []string{
+	"paypal.me", "paypal.com/paypalme", "cash.app", "venmo.com", "wise.com/pay", "flutterwave.com/pay",
+	"paystack.com/pay", "pay.link", "buy.stripe.com", "bit.ly", "wa.me", "t.me",
+}
 
 // commentRefused applies the room's text filter: off-platform payment links are refused.
-func commentRefused(body string) bool { return paymentLinkRe.MatchString(body) }
+func commentRefused(body string) bool {
+	body = strings.ToLower(body)
+	for _, host := range paymentHosts {
+		if strings.Contains(body, host) {
+			return true
+		}
+	}
+	return false
+}
 
 // PostLiveComment is POST /live/{id}/comments.
 func (s *Services) PostLiveComment(ctx context.Context, p *Principal, id, body string) (*model.LiveComment, error) {
