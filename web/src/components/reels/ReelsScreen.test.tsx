@@ -54,7 +54,7 @@ const three = () => ({
 function mockWidth(kind: "wide" | "tablet" | "phone") {
   window.matchMedia = ((query: string) => ({
     matches:
-      (query.includes("max-width: 743px") && kind === "phone") ||
+      (query.includes("max-width: 767px") && kind === "phone") ||
       (query.includes("max-width: 959px") && kind !== "wide"),
     media: query,
     onchange: null,
@@ -314,7 +314,7 @@ describe("ReelsScreen actions", () => {
   it("a phone puts the rail inside the player and the plus in the header", async () => {
     mockWidth("phone");
     await ready();
-    expect(screen.getByRole("link", { name: "Create" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument();
     expect(
       screen.queryByRole("navigation", { name: "Reel navigation" }),
     ).toBeNull();

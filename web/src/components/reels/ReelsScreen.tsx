@@ -104,7 +104,7 @@ export function ReelsScreen() {
   const commentButtonFocus = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const wheelLock = useRef(0);
-  const phone = useMediaQuery("(max-width: 743px)");
+  const phone = useMediaQuery("(max-width: 767px)");
   const sheetComments = useMediaQuery("(max-width: 959px)");
 
   const reels = useReels(tab, { onNotice: setNotice });
@@ -313,7 +313,9 @@ export function ReelsScreen() {
       data-testid="reels-screen"
       className={clsx(
         "relative flex h-dvh items-center justify-center overflow-hidden bg-bg",
-        phone ? "p-0" : "px-6 py-6",
+        // The shell leaves room for the floating tab bar below 768 px; the
+        // stage runs under it, as in the phone frame.
+        phone ? "-mb-24 p-0" : "px-6 py-6",
       )}
     >
       <h1 className="sr-only">Reels</h1>
@@ -350,7 +352,7 @@ export function ReelsScreen() {
             <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/50" />
             <RadixDialog.Content
               aria-describedby={undefined}
-              className="fixed inset-x-0 bottom-0 z-40 h-[62dvh] min-[744px]:mx-auto min-[744px]:max-w-[560px]"
+              className="fixed inset-x-0 bottom-0 z-40 h-[62dvh] min-[768px]:mx-auto min-[768px]:max-w-[560px]"
             >
               <RadixDialog.Title className="sr-only">
                 Comments
