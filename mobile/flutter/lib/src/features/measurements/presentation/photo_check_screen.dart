@@ -191,7 +191,7 @@ class PhotoCheckView extends StatelessWidget {
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpaceTokens.s8,
+            spacing: AppSpaceTokens.s12,
             children: <Widget>[
               Button(label: retakeLabel, expand: true, onPressed: onRetake),
               // The MI-13 escape for a check that never clears.

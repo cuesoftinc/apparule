@@ -479,7 +479,7 @@ void main() {
       await reachPhotoCheck(tester);
 
       expect(find.byType(PhotoCheckView), findsOneWidget);
-      expect(find.text('Quality Check'), findsOneWidget);
+      expect(find.text('Step 2 of 2 · Quality Check'), findsOneWidget);
       expect(find.textContaining('Pose'), findsNothing);
       expect(find.textContaining('Step'), findsNothing);
       expect(find.text('One Small Fix Needed'), findsOneWidget);
