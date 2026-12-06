@@ -42,9 +42,9 @@ import { DiscoverFiltersDialog } from "./DiscoverFiltersDialog";
 import { DiscoverSearch } from "./DiscoverSearch";
 
 /** Side padding of every section: 16 on a phone, 40 on a tablet, 16 inside the 1080 column. */
-const PAD = "px-4 md:px-10 min-[1440px]:px-4";
+const PAD = "px-4 md:max-[1439px]:px-10";
 const GRID =
-  "grid grid-cols-3 gap-px md:grid-cols-4 md:gap-1 md:px-10 min-[1440px]:px-4";
+  "grid grid-cols-3 gap-px md:grid-cols-4 md:gap-1 md:max-[1439px]:px-10 min-[1440px]:px-4";
 const TILE = "h-[168px] md:h-[263px]";
 const DESIGNERS_SHOWN = 3;
 
@@ -59,7 +59,7 @@ function SectionHead({
     "flex h-9 cursor-pointer items-center gap-0.5 rounded-pill px-2 text-micro font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
   return (
     <div className={`flex h-12 items-center justify-between ${PAD}`}>
-      <h2 className="font-display text-body font-bold text-text">{title}</h2>
+      <h2 className="font-sans text-body font-semibold text-text">{title}</h2>
       {seeAll?.href ? (
         <Link href={seeAll.href} className={link}>
           {seeAll.label ?? "See All"}
@@ -157,7 +157,7 @@ export function ExploreView() {
   return (
     <div className="mx-auto w-full max-w-[1080px] pb-6 pt-6">
       <h1 className="sr-only">Discover</h1>
-      <div className={`py-2 ${PAD}`}>
+      <div className={`pb-1 pt-2 ${PAD}`}>
         <DiscoverSearch
           query={explore.query}
           onQueryChange={explore.setQuery}
@@ -172,6 +172,7 @@ export function ExploreView() {
       {failed ? (
         <div className="grid min-h-[60vh] place-items-center">
           <ErrorState
+            master
             icon={Bell}
             title={offline ? "You are offline" : "Couldn't load Discover"}
             body={

@@ -107,7 +107,7 @@ export function DiscoverSearch({
           aria-label="Recent searches"
           className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-[16px] border border-border bg-bg-elev pb-2 shadow-lg"
         >
-          <h2 className="px-4 pb-1 pt-4 font-display text-body font-bold text-text">
+          <h2 className="flex h-[57px] items-center px-4 pt-[9px] font-sans text-body font-semibold text-text">
             Recent Searches
           </h2>
           <ul>

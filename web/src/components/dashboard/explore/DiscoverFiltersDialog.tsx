@@ -133,7 +133,7 @@ function FiltersBody({
       </div>
 
       <Section title="Category">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-x-2 gap-y-5">
           {CATEGORIES.map((key) => (
             <Chip
               key={key}
@@ -156,7 +156,7 @@ function FiltersBody({
         <div
           role="group"
           aria-label="Currency"
-          className="flex flex-wrap gap-2"
+          className="flex flex-wrap gap-x-2 gap-y-5"
         >
           {PRICE_CURRENCIES.map((code) => (
             <button
@@ -167,15 +167,15 @@ function FiltersBody({
               onClick={() => set({ currency: code })}
               className={
                 draft.currency === code
-                  ? "grid size-8 min-w-8 cursor-pointer place-items-center rounded-pill bg-accent px-0 text-caption font-semibold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
-                  : "grid size-8 min-w-8 cursor-pointer place-items-center rounded-pill border border-border bg-bg-elev px-0 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+                  ? "grid h-[34px] min-w-[34px] cursor-pointer place-items-center rounded-pill bg-accent px-2.5 text-caption font-semibold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+                  : "grid h-[34px] min-w-[34px] cursor-pointer place-items-center rounded-pill border border-border bg-bg-elev px-2.5 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
               }
             >
               <span aria-hidden>{currencySymbol(code)}</span>
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-x-2 gap-y-5">
           {BANDS.map((band) => (
             <Chip
               key={band}
@@ -189,7 +189,7 @@ function FiltersBody({
 
       {cities.length > 0 ? (
         <Section title="City">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-x-2 gap-y-5">
             {cities.map((city) => (
               <Chip
                 key={city}
@@ -203,7 +203,7 @@ function FiltersBody({
       ) : null}
 
       <Section title="Sort By">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-x-2 gap-y-5">
           {SORTS.map((sort) => (
             <Chip
               key={sort}
@@ -215,7 +215,7 @@ function FiltersBody({
         </div>
       </Section>
 
-      <div className="grid grid-cols-2 gap-3 pt-6">
+      <div className="sticky -bottom-5 -mx-5 mt-8 grid grid-cols-2 gap-3 bg-bg-elev px-5 pb-5 pt-1">
         <Button kind="tonal" onClick={() => setDraft(DEFAULT_FILTERS)}>
           Reset
         </Button>

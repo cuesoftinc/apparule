@@ -36,7 +36,7 @@ export function LandingNav({
         "sticky top-0 z-10 flex h-(--landing-nav-h) items-center border-b",
         MOTION,
         scrolled
-          ? "border-ln-line bg-ln-surface"
+          ? [solid ? "border-transparent" : "border-ln-line", "bg-ln-surface"]
           : "border-transparent bg-ln-ground",
       )}
     >

@@ -42,7 +42,7 @@ export function PostDialog({
             returnFocusRef.current = null;
             if (opener?.isConnected) opener.focus();
           }}
-          className="fixed inset-0 z-40 overflow-y-auto bg-bg-elev md:inset-auto md:left-1/2 md:top-1/2 md:h-[min(780px,calc(100vh-48px))] md:w-[min(1080px,calc(100vw-48px))] md:-translate-x-1/2 md:-translate-y-1/2 md:overflow-hidden md:rounded-card md:shadow-lg"
+          className="fixed inset-0 z-40 overflow-y-auto outline-none bg-bg-elev md:inset-auto md:left-1/2 md:top-1/2 md:h-[min(780px,calc(100vh-88px))] md:w-[min(1080px,calc(100vw-144px))] md:-translate-x-1/2 md:-translate-y-1/2 md:overflow-hidden md:rounded-card md:shadow-lg"
         >
           <RadixDialog.Title className="sr-only">
             Post details

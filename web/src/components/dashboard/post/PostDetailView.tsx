@@ -59,7 +59,7 @@ function PageBar({
   className?: string;
 }) {
   return (
-    <div className={clsx("flex h-11 items-center px-2", className)}>
+    <div className={clsx("box-content flex h-11 items-center px-2", className)}>
       <button
         type="button"
         aria-label="Back"
@@ -216,7 +216,7 @@ function layoutClasses(variant: PostDetailVariant, signedOut: boolean): string {
     return "grid h-full min-h-0 grid-cols-1 md:grid-cols-[minmax(0,1fr)_420px] md:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
   }
   if (signedOut) {
-    return "mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-y-0 px-4 pb-10 md:grid-cols-[minmax(0,540px)_minmax(0,1fr)] md:px-8 min-[1264px]:grid-cols-[660px_420px] min-[1264px]:px-0";
+    return "mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-y-0 pb-10 md:max-[1263px]:grid-cols-[minmax(0,540px)_minmax(0,1fr)] md:max-[1263px]:px-8 min-[1264px]:grid-cols-[660px_420px] min-[1264px]:px-0";
   }
   return "grid min-h-[calc(100vh-6rem)] grid-cols-1 md:h-screen md:min-h-0 md:grid-cols-[579px_minmax(0,1fr)] md:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
 }
@@ -399,7 +399,6 @@ export function PostDetailView({
               ring="gradient"
               name={name}
               src={post.designer.avatar_url}
-              verified={post.designer.verified}
             />
           </span>
           <span className="flex min-w-0 flex-col">
@@ -425,7 +424,7 @@ export function PostDetailView({
         post={post}
         className={clsx(
           "md:col-start-1 md:row-start-1 md:row-span-4",
-          variant === "page" && "md:flex md:items-center",
+          variant === "page" && !signedOut && "md:flex md:items-center",
           variant === "dialog" &&
             "md:self-stretch md:border-r md:border-border",
         )}
