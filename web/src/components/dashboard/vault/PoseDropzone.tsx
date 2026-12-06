@@ -72,7 +72,7 @@ export function PoseDropzone({
       <div
         data-pose={pose}
         data-state="ready"
-        className="relative aspect-square overflow-hidden rounded-card bg-border/30"
+        className="relative aspect-square overflow-hidden rounded-[16px] bg-border/30"
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- local object URL preview */}
         <img
@@ -113,7 +113,7 @@ export function PoseDropzone({
         if (file && !disabled) onFile(file);
       }}
       className={clsx(
-        "flex aspect-square flex-col items-center justify-center gap-1 rounded-card border border-dashed p-3 text-center transition-colors duration-120 ease-standard motion-reduce:transition-none",
+        "flex aspect-square flex-col items-center justify-center gap-1 rounded-[16px] border-2 border-dashed p-3 text-center transition-colors duration-120 ease-standard motion-reduce:transition-none",
         state === "error" && "border-error",
         state === "dragging" && "border-accent-start bg-accent-start/10",
         state === "empty" && "border-text-2/50",
