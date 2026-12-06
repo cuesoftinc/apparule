@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +9,11 @@ import 'package:material_ui/material_ui.dart';
 /// (0 to 1); [onChanged] reports new fractions; [clip] is the clip's length.
 class TrimBar extends StatelessWidget {
   const TrimBar({
+    this.startText = _start,
+    this.endText = _end,
+    this.keptText = _kept,
+    this.startHandleLabel = 'Trim start',
+    this.endHandleLabel = 'Trim end',
     required this.start,
     required this.end,
     required this.clip,
@@ -24,6 +28,17 @@ class TrimBar extends StatelessWidget {
   final void Function(double start, double end) onChanged;
   final List<ImageProvider<Object>?> frames;
 
+  /// The words of the row under the strip and of the two handles.
+  final String Function(String time) startText;
+  final String Function(String time) endText;
+  final String Function(int seconds) keptText;
+  final String startHandleLabel;
+  final String endHandleLabel;
+
+  static String _start(String time) => 'Start $time';
+  static String _end(String time) => 'End $time';
+  static String _kept(int seconds) => '$seconds s selected';
+
   static const double _handle = 44;
   static const double _stripHeight = 56;
   static const double _minGap = 3000;
@@ -37,7 +52,6 @@ class TrimBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
-    final l10n = context.l10n;
     final startAt = Duration(
       milliseconds: (clip.inMilliseconds * start).round(),
     );
@@ -104,7 +118,7 @@ class TrimBar extends StatelessWidget {
                     ),
                     _Handle(
                       left: left,
-                      semanticLabel: l10n.reelTrimStartLabel,
+                      semanticLabel: startHandleLabel,
                       leading: true,
                       onDrag: (dx) => onChanged(
                         (start + dx / width).clamp(0.0, end - minFraction),
@@ -113,7 +127,7 @@ class TrimBar extends StatelessWidget {
                     ),
                     _Handle(
                       left: right - _handle,
-                      semanticLabel: l10n.reelTrimEndLabel,
+                      semanticLabel: endHandleLabel,
                       leading: false,
                       onDrag: (dx) => onChanged(
                         start,
@@ -131,15 +145,15 @@ class TrimBar extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
             Text(
-              l10n.reelTrimStart(clock(startAt)),
+              startText(clock(startAt)),
               style: type.caption.copyWith(color: colors.textSecondary),
             ),
             Text(
-              l10n.reelTrimSelected(kept),
+              keptText(kept),
               style: type.label.copyWith(color: colors.accentText),
             ),
             Text(
-              l10n.reelTrimEnd(clock(endAt)),
+              endText(clock(endAt)),
               style: type.caption.copyWith(color: colors.textSecondary),
             ),
           ],
