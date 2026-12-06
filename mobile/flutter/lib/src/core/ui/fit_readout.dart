@@ -58,7 +58,7 @@ class AppFitReadout extends StatelessWidget {
                 borderRadius: BorderRadius.circular(radii.full),
               ),
               child: Icon(
-                tight ? AppIcons.alert : AppIcons.check,
+                tight ? AppIcons.alertCircle : AppIcons.check,
                 size: 16,
                 color: tight ? colors.stateTight : colors.stateFits,
               ),

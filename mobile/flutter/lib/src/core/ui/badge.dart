@@ -71,7 +71,7 @@ class AppBadge extends StatelessWidget {
       AppBadgeKind.tight => (
         colors.stateTightTint,
         colors.stateTight,
-        AppIcons.alert,
+        AppIcons.alertCircle,
       ),
       AppBadgeKind.neutral => (colors.bgGround, colors.textPrimary, null),
       AppBadgeKind.preview3d => (colors.bgRaised, colors.textSecondary, null),
