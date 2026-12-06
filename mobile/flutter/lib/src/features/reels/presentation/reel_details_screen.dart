@@ -17,13 +17,13 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/trim_bar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
 import 'package:apparule/src/routing/routes.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -130,7 +130,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
   void _post() {
     _edit((d) => d.copyWith(checkFailed: false));
     unawaited(ref.read(reelPostProvider.notifier).start());
-    const ReelPostingRoute().push<void>(context);
+    unawaited(const ReelPostingRoute().push<void>(context));
   }
 
   void _back() {

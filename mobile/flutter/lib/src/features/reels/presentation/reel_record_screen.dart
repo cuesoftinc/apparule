@@ -150,7 +150,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
       poster: poster,
       clip: clip,
     );
-    const ReelDetailsRoute().push<void>(context);
+    unawaited(const ReelDetailsRoute().push<void>(context));
   }
 
   Future<void> _openSettings() async {
@@ -223,8 +223,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
             }
             return CameraCard(
               portraitWidth: card.width,
-              builder: (context, size, topInset) =>
-                  _stack(context, size, topInset),
+              builder: _stack,
             );
           },
         ),
@@ -296,7 +295,6 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
         CameraChrome(
           kind: CameraChromeKind.reel,
           topInset: topInset,
-          bottomInset: 68,
           shutter: Listener(
             onPointerDown: (_) => _hold(),
             onPointerUp: (_) => unawaited(_release()),

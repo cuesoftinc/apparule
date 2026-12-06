@@ -46,7 +46,9 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
       ref.read(reelDraftProvider.notifier).draft = ReelDraft.sample();
     }
     if (ref.read(reelPostProvider).phase == ReelPostPhase.idle) {
-      Future<void>.microtask(ref.read(reelPostProvider.notifier).start);
+      unawaited(
+        Future<void>.microtask(ref.read(reelPostProvider.notifier).start),
+      );
     }
   }
 
