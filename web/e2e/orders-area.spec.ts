@@ -234,6 +234,49 @@ test.describe("a request goes through its steps", () => {
     ).toBeVisible();
   });
 
+  test("confirm delivery releases the payout and ends on a green timeline", async ({
+    page,
+    request,
+  }) => {
+    const order = await openRequest(
+      request,
+      "post-atelier-abuja",
+      "e2e-area6-abuja",
+    );
+    const designer = { "x-mock-actor": order.designer.username };
+    await request.post(`/api/mock/v1/requests/${order.id}/quote`, {
+      headers: designer,
+      data: { quote_cents: 4_000_000, currency: "NGN", due_at: "2026-12-30" },
+    });
+    await signIn(page);
+    await page.goto(`/dashboard/orders/${order.id}`);
+    await page.getByRole("button", { name: /^Pay ₦40,000/ }).click();
+    await expect(page.getByTestId("order-banner")).toContainText(
+      "Payment received",
+    );
+    for (const status of ["in_progress", "shipped"]) {
+      await request.post(`/api/mock/v1/requests/${order.id}/status`, {
+        headers: designer,
+        data: { status },
+      });
+    }
+    await page.reload();
+    await page.getByRole("button", { name: "Confirm Delivery" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Confirm Delivery" })
+      .click();
+    await expect(page.getByTestId("order-banner")).toContainText("Delivered");
+    const dots = await page
+      .getByTestId("order-timeline")
+      .locator("[data-dot]")
+      .evaluateAll((els) => els.map((el) => el.getAttribute("data-dot")));
+    expect(new Set(dots)).toEqual(new Set(["done"]));
+    await expect(
+      page.getByRole("button", { name: "Open a Dispute" }),
+    ).toBeVisible();
+  });
+
   test("the designer declines with a reason from the centred dialog", async ({
     page,
     request,
@@ -255,6 +298,11 @@ test.describe("a request goes through its steps", () => {
     const submit = dialog.getByRole("button", { name: "Decline Request" });
     await expect(submit).toBeDisabled();
     await dialog.getByRole("combobox", { name: "Decline reason" }).click();
+    const menu = page.getByRole("listbox");
+    await expect(menu).toBeVisible();
+    const menuBox = await menu.boundingBox();
+    expect(menuBox!.y).toBeGreaterThanOrEqual(0);
+    expect(menuBox!.y + menuBox!.height).toBeLessThanOrEqual(900);
     await page.getByRole("option", { name: "Budget too low" }).click();
     await dialog
       .getByLabel("Note (optional)")
@@ -271,6 +319,26 @@ test.describe("request an outfit", () => {
   test.use({ viewport: SIZES.wide });
   // the second test answers to the request the first one files
   test.describe.configure({ mode: "serial" });
+
+  let stepperOrder = "";
+
+  async function designerOf(request: APIRequestContext) {
+    const res = await request.get(`/api/mock/v1/requests/${stepperOrder}`, {
+      headers: { "x-mock-actor": "kiki.adeyemi" },
+    });
+    return ((await res.json()) as { designer: { username: string } }).designer
+      .username;
+  }
+
+  async function openQuoteDialog(page: Page, request: APIRequestContext) {
+    await signIn(page, await designerOf(request));
+    await page.goto(`/dashboard/orders/${stepperOrder}`);
+    await page.getByRole("button", { name: /^(Send|Edit) Quote$/ }).click();
+    await page.getByLabel("Due date").click();
+    const picker = page.getByTestId("date-picker");
+    await expect(picker).toBeVisible();
+    return picker;
+  }
 
   async function openStepper(page: Page) {
     await signIn(page);
@@ -310,6 +378,7 @@ test.describe("request an outfit", () => {
     await expect(page.getByText("Request sent", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "View Order" }).click();
     await page.waitForURL("**/dashboard/orders/*");
+    stepperOrder = page.url().split("/").pop()!;
     await expect(page.getByTestId("order-banner")).toContainText(
       "Waiting for a quote",
     );
@@ -328,6 +397,61 @@ test.describe("request an outfit", () => {
     await page.getByRole("button", { name: "View Orders" }).click();
     await page.waitForURL("**/dashboard/orders");
   });
+
+  test("the designer quotes from the dialog; the due-date calendar takes the click", async ({
+    page,
+    request,
+  }) => {
+    const picker = await openQuoteDialog(page, request);
+    await picker.getByRole("button", { name: "Next month" }).click();
+    await picker
+      .getByRole("button", { name: "15", exact: true })
+      .first()
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Send Quote" });
+    await dialog.getByLabel("Quote amount").fill("58000");
+    await dialog.getByRole("button", { name: "Send Quote" }).click();
+    await expect(page.getByTestId("order-banner")).toContainText("Quote sent");
+    await expect(page.getByText("₦58,000").first()).toBeVisible();
+  });
+
+  test("the calendar panel keeps the master anatomy", async ({
+    page,
+    request,
+  }) => {
+    const picker = await openQuoteDialog(page, request);
+    const panel = picker.locator("xpath=..");
+    const anatomy = await panel.evaluate((el) => {
+      const grid = el.querySelector(".grid-cols-7")!;
+      const days = [...grid.querySelectorAll("button")];
+      const sample = days[Math.floor(days.length / 2)] as HTMLElement;
+      return {
+        padding: getComputedStyle(el).padding,
+        rowGap: getComputedStyle(grid).rowGap,
+        weekLabels: [...grid.children].slice(0, 7).map((c) => c.textContent),
+        w: sample.offsetWidth,
+        h: sample.offsetHeight,
+        fontSize: getComputedStyle(sample).fontSize,
+      };
+    });
+    expect(anatomy.padding).toBe("16px");
+    expect(anatomy.rowGap).toBe("8px");
+    expect(anatomy.weekLabels).toEqual(["S", "M", "T", "W", "T", "F", "S"]);
+    expect([anatomy.w, anatomy.h, anatomy.fontSize]).toEqual([36, 32, "13px"]);
+  });
+
+  for (const height of [900, 700]) {
+    test(`the calendar stays inside a 1440×${height} viewport`, async ({
+      page,
+      request,
+    }) => {
+      await page.setViewportSize({ width: 1440, height });
+      const picker = await openQuoteDialog(page, request);
+      const box = await picker.locator("xpath=..").boundingBox();
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(height);
+    });
+  }
 
   test("a failed read of the snapshots offers Try Again", async ({ page }) => {
     await signIn(page);
