@@ -164,7 +164,7 @@ export function EarningsPane() {
             <div
               role="alert"
               data-testid="kyc-lapse-banner"
-              className="flex items-start gap-3 border-b border-border py-3 text-body text-text"
+              className="flex items-start gap-3 border-b border-border py-3 text-body font-medium text-text"
             >
               <CircleAlert
                 size={20}
