@@ -76,17 +76,25 @@ type SharedRef struct {
 }
 
 type ChatMessage struct {
-	ID             string      `json:"id"`
-	ConversationID string      `json:"conversation_id"`
-	Sender         *AccountRef `json:"sender,omitempty"`
-	Kind           string      `json:"kind"`
-	Body           *string     `json:"body"`
-	ImageURL       *string     `json:"image_url,omitempty"`
-	SharedRef      *SharedRef  `json:"shared_ref,omitempty"`
-	Reaction       *string     `json:"reaction,omitempty"`
-	ReplyToID      *string     `json:"reply_to_id"`
-	CreatedAt      time.Time   `json:"created_at"`
-	Deleted        bool        `json:"deleted"`
+	ID             string          `json:"id"`
+	ConversationID string          `json:"conversation_id"`
+	Sender         *AccountRef     `json:"sender,omitempty"`
+	Kind           string          `json:"kind"`
+	Body           *string         `json:"body"`
+	ImageURL       *string         `json:"image_url,omitempty"`
+	SharedRef      *SharedRef      `json:"shared_ref,omitempty"`
+	Reaction       *string         `json:"reaction,omitempty"`
+	Reactions      []ReactionCount `json:"reactions,omitempty"`
+	MyReaction     *string         `json:"my_reaction,omitempty"`
+	ReplyToID      *string         `json:"reply_to_id"`
+	CreatedAt      time.Time       `json:"created_at"`
+	Deleted        bool            `json:"deleted"`
+}
+
+// ReactionCount is one emoji and how many members left it on a message.
+type ReactionCount struct {
+	Emoji string `json:"emoji"`
+	Count int    `json:"count"`
 }
 
 type RealtimeTicket struct {
