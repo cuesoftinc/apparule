@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -82,8 +83,29 @@ func (p *Presence) Unique(ctx context.Context, stream string) (int, error) {
 	return int(n), err
 }
 
+func (p *Presence) React(ctx context.Context, stream, kind string, n int) error {
+	pipe := p.client.TxPipeline()
+	pipe.HIncrBy(ctx, p.key("r", stream), kind, int64(n))
+	pipe.Expire(ctx, p.key("r", stream), roomTTL)
+	_, err := pipe.Exec(ctx)
+	return err
+}
+
+func (p *Presence) Reactions(ctx context.Context, stream string) (map[string]int, error) {
+	raw, err := p.client.HGetAll(ctx, p.key("r", stream)).Result()
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int, len(raw))
+	for k, v := range raw {
+		n, _ := strconv.Atoi(v)
+		out[k] = n
+	}
+	return out, nil
+}
+
 func (p *Presence) Forget(ctx context.Context, stream string) error {
-	return p.client.Del(ctx, p.key("v", stream), p.key("u", stream)).Err()
+	return p.client.Del(ctx, p.key("v", stream), p.key("u", stream), p.key("r", stream)).Err()
 }
 
 func (p *Presence) Publish(ctx context.Context, stream string, frame any) error {

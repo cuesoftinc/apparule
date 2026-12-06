@@ -790,3 +790,53 @@ func TestLiveStateResultsOnlyMoveAStreamForward(t *testing.T) {
 		t.Fatalf("%d live.state pings for the end", pings)
 	}
 }
+
+func TestLiveReactionsAddUpAndRideOnTheStream(t *testing.T) {
+	e := socialSetup(t)
+	host := e.designer(t, "host", true)
+	fan := e.shopper(t, "fan")
+	id := e.goLive(t, host, "Ankara Fittings Live")
+
+	if r := e.call(t, fan, "POST", "/live/"+id+"/join", nil); r.Status != 200 {
+		t.Fatalf("join: %d %s", r.Status, r.Body)
+	}
+	for _, c := range []struct {
+		kind  string
+		count int
+	}{{"heart", 3}, {"heart", 2}, {"fire", 1}} {
+		if r := e.call(t, fan, "POST", "/live/"+id+"/reactions", map[string]any{"kind": c.kind, "count": c.count}); r.Status != 204 {
+			t.Fatalf("react %v: %d %s", c, r.Status, r.Body)
+		}
+	}
+	r := e.call(t, fan, "GET", "/live/"+id, nil)
+	totals, _ := r.json(t)["reactions"].(map[string]any)
+	if totals["heart"] != float64(5) || totals["fire"] != float64(1) || totals["applause"] != nil {
+		t.Fatalf("reactions on the stream: %s", r.Body)
+	}
+	for name, body := range map[string]map[string]any{
+		"unknown kind": {"kind": "wow", "count": 1},
+		"zero is one":  nil,
+		"too many":     {"kind": "heart", "count": 21},
+	} {
+		got := e.call(t, fan, "POST", "/live/"+id+"/reactions", body)
+		if name == "zero is one" {
+			if got.Status != 422 {
+				t.Fatalf("%s: a missing kind is refused: %d", name, got.Status)
+			}
+			continue
+		}
+		if got.Status != 422 {
+			t.Fatalf("%s: %d %s", name, got.Status, got.Body)
+		}
+	}
+	if r := e.call(t, host, "POST", "/live/"+id+"/end", nil); r.Status != 200 {
+		t.Fatalf("end: %d %s", r.Status, r.Body)
+	}
+	if r := e.call(t, fan, "POST", "/live/"+id+"/reactions", map[string]any{"kind": "heart"}); r.Status != 410 {
+		t.Fatalf("react after the end: %d %s", r.Status, r.Body)
+	}
+	sum := e.call(t, host, "GET", "/live/"+id+"/summary", nil)
+	if sum.Status != 200 || sum.json(t)["heart_count"] != float64(6) {
+		t.Fatalf("summary hearts: %d %s", sum.Status, sum.Body)
+	}
+}

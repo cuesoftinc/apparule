@@ -2,6 +2,7 @@ import 'package:apparule/src/app/bootstrap.dart';
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_live.dart';
+import 'package:apparule/src/features/live_events/data/broadcast_service_haishin.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_files.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_live.dart';
@@ -55,6 +56,7 @@ Future<void> main() => bootstrap(
       'proof' => CameraServiceProof(),
       _ => CameraServiceLive(),
     },
+    broadcastService: BroadcastServiceHaishin(),
     mediaPickerService: MediaPickerServiceLive(),
   ),
 );
