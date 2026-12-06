@@ -19,11 +19,15 @@ Future<void> _open(
   useWindow(tester, size, textScale: scale);
   await pumpBootedApp(
     tester,
+    settle: false,
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),
     preferences: <String, Object>{'capture_guide_seen': true},
   );
+  for (var i = 0; i < 8; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
   routerOf(tester).go(path);
   for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 200));

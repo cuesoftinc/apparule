@@ -70,6 +70,7 @@ Future<void> _open(
   debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
   await pumpBootedApp(
     tester,
+    reducedMotion: true,
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),
@@ -373,6 +374,11 @@ void main() {
         await tester.pump();
         await tester.fling(list, const Offset(0, 600), 2000);
         await _settle(tester);
+        await tester.scrollUntilVisible(
+          find.text('Post Reel'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text('Post Reel'), findsOneWidget);
       });
 

@@ -50,6 +50,7 @@ Future<ScrollController> _pumpGrid(WidgetTester tester, Size size) async {
   final windowClass = WindowClass.of(size);
   final spec = adaptiveSpecFor('/profile', windowClass);
   await tester.pumpApp(
+    reducedMotion: true,
     AdaptiveFrame(
       spec: spec,
       platform: AppPlatform.ios,
@@ -77,6 +78,7 @@ Future<void> _open(WidgetTester tester, Size size, String path) async {
   useWindow(tester, size);
   await pumpBootedApp(
     tester,
+    reducedMotion: true,
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),

@@ -284,7 +284,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
           Positioned(
             left: 0,
             right: 0,
-            top: 366,
+            top: 390,
             child: LoadingState(
               label: l10n.storyCameraStarting,
               tone: LoadingTone.onMedia,

@@ -53,6 +53,7 @@ Future<void> _open(
   _ignoreForeignOverflows(tester);
   await pumpBootedApp(
     tester,
+    reducedMotion: true,
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),
@@ -324,11 +325,7 @@ void main() {
         await _frames(tester);
         await tester.drag(_commentList, const Offset(0, -120));
         await _frames(tester);
-        await tester.fling(
-          _commentList,
-          const Offset(0, 200),
-          1200,
-        );
+        await tester.fling(_commentList, const Offset(0, 200), 1200);
         await _frames(tester);
         // The list is long: drag on until the new comment shows.
         await tester.dragUntilVisible(

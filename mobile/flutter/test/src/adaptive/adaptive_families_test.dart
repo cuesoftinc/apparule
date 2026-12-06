@@ -34,14 +34,15 @@ void main() {
             useWindow(tester, size.size, textScale: scale);
             await pumpBootedApp(
               tester,
+              reducedMotion: true,
               authRepository: AuthRepositoryFake(
                 initialSession: AuthRepositoryFake.seedSession,
               ),
               preferences: <String, Object>{'capture_guide_seen': true},
             );
             routerOf(tester).go(family.value);
-            if (family.value == '/reels') {
-              // A playing reel never settles.
+            if (family.value == '/reels' || family.value == '/orders') {
+              // A playing reel and the open order's pulsing dot never settle.
               for (var i = 0; i < 4; i++) {
                 await tester.pump(const Duration(milliseconds: 500));
               }

@@ -21,9 +21,13 @@ class ChatComposer extends StatelessWidget {
     this.disabledHint = 'You can’t message this account',
     this.focusNode,
     this.platform,
+    this.ground,
     super.key,
   });
 
+  /// The page ground behind the bar when it is not the Surface: the pill
+  /// then draws on the Surface fill.
+  final Color? ground;
   final TextEditingController controller;
   final ValueChanged<String> onSend;
   final VoidCallback? onCamera;
@@ -43,7 +47,7 @@ class ChatComposer extends StatelessWidget {
     final radius = BorderRadius.circular(context.appRadii.full);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.bgSurface,
+        color: ground ?? colors.bgSurface,
         border: ios
             ? null
             : Border(top: BorderSide(color: colors.lineHairline)),
@@ -62,7 +66,11 @@ class ChatComposer extends StatelessWidget {
               return Container(
                 constraints: const BoxConstraints(minHeight: 48),
                 decoration: BoxDecoration(
-                  color: ios ? null : colors.bgRaised,
+                  color: ground != null
+                      ? colors.bgSurface
+                      : ios
+                      ? null
+                      : colors.bgRaised,
                   borderRadius: radius,
                 ),
                 foregroundDecoration: ios

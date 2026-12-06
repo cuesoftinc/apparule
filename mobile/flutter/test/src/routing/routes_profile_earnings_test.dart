@@ -61,7 +61,11 @@ void main() {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await pumpBootedApp(tester, authRepository: signedIn());
+    await pumpBootedApp(
+      tester,
+      reducedMotion: true,
+      authRepository: signedIn(),
+    );
     final router = routerOf(tester)
       // The literal /profile/edit segment must win over :username.
       ..go(const EditProfileRoute().location);
@@ -119,6 +123,7 @@ void main() {
     );
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: signedIn(),
       earningsRepository: earnings,
     );
@@ -185,6 +190,7 @@ void main() {
     );
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: signedIn(),
       earningsRepository: earnings,
     );

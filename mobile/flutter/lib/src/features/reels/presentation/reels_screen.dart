@@ -314,7 +314,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     // Centred on the whole window when that clears the rail, else in the
     // space right of it.
     final ios = AppPlatform.resolve(context).isIos;
-    final clear = AdaptiveMetrics.railClear(ios: ios);
+    final clear = AdaptiveMetrics.railClear(
+      ios: ios,
+      leftInset: WindowInfo.maybeOf(context)?.leftInset ?? 0,
+    );
     final windowWidth = context.windowSize.width;
     final group = panel ? 2 * width + _playerGap : width;
     final windowLeft = (windowWidth - group) / 2;
