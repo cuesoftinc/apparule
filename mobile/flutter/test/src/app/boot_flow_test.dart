@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/boot_app.dart';
 import '../../helpers/in_memory_persistence.dart';
 import '../../helpers/reduced_motion.dart';
+import '../adaptive/adaptive_helpers.dart';
 
 /// The cold-start contract: splash →
 /// session-restore gate → C1 when no session / straight into the tab
@@ -95,6 +96,7 @@ void main() {
 
     testWidgets('sign-out purges the persisted session and lands on C1 — '
         'the next launch boots signed out', (tester) async {
+      useWindow(tester, const Size(393, 852));
       final persistence = InMemoryPersistenceService()
         ..sessionToken = AuthRepositoryFake.fakeSessionToken;
 
