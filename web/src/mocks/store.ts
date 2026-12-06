@@ -31,6 +31,13 @@ import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { currencyExponent } from "@/lib/format";
 import { MockApiError } from "./http";
 import {
+  seedStories,
+  seedViews,
+  sponsoredPostId,
+  type StoryRow,
+  type ViewRow,
+} from "./stories";
+import {
   daysAgo,
   seedAccounts,
   seedComments,
@@ -252,6 +259,14 @@ export class MockStore {
   /** `${followerAccountId}:${designerUsername}` */
   follows = new Set<string>(seedFollows.map(([a, d]) => `${a}:${d}`));
   blocks = new Set<string>();
+  /** Stories (D67): rows, per-viewer seen keys `${accountId}:${storyId}`, views. */
+  stories: StoryRow[] = seedStories();
+  storySeen = new Set<string>();
+  storyViews: ViewRow[] = seedViews();
+  /** A followed designer is live now (the LIVE ring on the tray). */
+  liveNow = true;
+  /** Reposts `${accountId}:${postId}` (C43). */
+  reposts = new Set<string>();
   /** Idempotency replay cache: key → serialized response (api.md §4). */
   idempotency = new Map<string, { payloadHash: string; response: unknown }>();
   /** Current pending checkout reference by order; mock checkout usually settles immediately. */
@@ -292,6 +307,10 @@ export class MockStore {
       ...deepClone(post),
       liked: this.likes.has(`${viewerId}:${post.id}`),
       saved: this.saves.has(`${viewerId}:${post.id}`),
+      reposted: this.reposts.has(`${viewerId}:${post.id}`),
+      repost_count:
+        (post.repost_count ?? 0) +
+        [...this.reposts].filter((k) => k.endsWith(`:${post.id}`)).length,
     };
   }
 
@@ -515,6 +534,40 @@ export class MockStore {
           new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
       )
       .map((p) => this.viewPost(p, viewer.id));
+  }
+
+  /** For You (api.md §2.3): every visible look of someone else, engagement over age, followed designers ahead. */
+  forYou(viewerUsername: string): Post[] {
+    const viewer = this.accountByUsername(viewerUsername);
+    const followed = (p: Post) =>
+      this.follows.has(`${viewer.id}:${p.designer.username}`);
+    const sponsoredId = sponsoredPostId(this, viewerUsername);
+    const ranked = this.posts
+      .filter(
+        (p) => p.designer.username !== viewerUsername && p.id !== sponsoredId,
+      )
+      .sort(
+        (a, b) =>
+          Number(followed(b)) - Number(followed(a)) ||
+          b.like_count - a.like_count,
+      );
+    // D77: one Sponsored card after the third organic one.
+    if (sponsoredId) {
+      const at = Math.min(3, ranked.length);
+      const sponsored = this.posts.find((p) => p.id === sponsoredId)!;
+      ranked.splice(at, 0, sponsored);
+    }
+    return ranked.map((p) => this.viewPost(p, viewer.id));
+  }
+
+  setRepost(postId: string, viewerUsername: string, on: boolean): number {
+    const viewer = this.accountByUsername(viewerUsername);
+    const post = this.posts.find((p) => p.id === postId);
+    if (!post) throw new MockApiError("not_found", "Post not found", 404);
+    const key = `${viewer.id}:${postId}`;
+    if (on) this.reposts.add(key);
+    else this.reposts.delete(key);
+    return this.viewPost(post, viewer.id).repost_count ?? 0;
   }
 
   explore(

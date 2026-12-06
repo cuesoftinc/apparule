@@ -7,3 +7,4 @@ export * from "./entities/order";
 export * from "./entities/notification";
 export * from "./entities/moderation";
 export * from "./entities/profile";
+export * from "./entities/story";
