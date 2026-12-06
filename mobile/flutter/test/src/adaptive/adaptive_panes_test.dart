@@ -3,6 +3,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/reel_player.dart';
+import 'package:apparule/src/core/ui/sheet.dart' show sheetCardWidth;
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
@@ -107,7 +108,7 @@ void main() {
           if (phone) {
             expect(width, size.size.width);
           } else {
-            expect(width, lessThanOrEqualTo(540));
+            expect(width, lessThanOrEqualTo(sheetCardWidth(size.size)));
           }
         });
 

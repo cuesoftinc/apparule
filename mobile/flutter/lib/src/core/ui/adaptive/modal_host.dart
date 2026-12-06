@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 /// A window-wide navigator drawn over the content column and the rail, where
 /// sheets and dialogs of medium and expanded windows open: a card centred on
 /// the whole window may be wider than the column, and its scrim dims the
-/// rail with the rest. Idle it is empty and lets every touch through.
+/// rail with the rest. Idle it is offstage, so it touches and hides nothing.
 class ModalHost extends StatefulWidget {
   const ModalHost({this.router, super.key});
 
@@ -49,7 +49,7 @@ class _ModalHostState extends State<ModalHost> {
         enabled: depth > 0,
         onPopWithResult: (_) =>
             ModalHost.navigatorKey.currentState?.maybePop<Object?>(),
-        child: IgnorePointer(ignoring: depth == 0, child: child),
+        child: Offstage(offstage: depth == 0, child: child),
       ),
       child: Navigator(
         key: ModalHost.navigatorKey,
