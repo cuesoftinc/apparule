@@ -43,10 +43,13 @@ void main() {
         expect(rect.left, greaterThanOrEqualTo(rightOfRail));
       });
       testWidgets('${size.name}: discover and post', (tester) async {
-        for (final path in <String>['/discover', '/post/p']) {
-          final rect = await _contentRect(tester, size.size, path);
-          expect(rect.center.dx, closeTo(size.size.width / 2, 0.5));
-          expect(rect.left, greaterThanOrEqualTo(rightOfRail));
+        final rect = await _contentRect(tester, size.size, '/discover');
+        expect(rect.center.dx, closeTo(size.size.width / 2, 0.5));
+        expect(rect.left, greaterThanOrEqualTo(rightOfRail));
+        final post = await _contentRect(tester, size.size, '/post/p');
+        expect(post.left, greaterThanOrEqualTo(rightOfRail));
+        if (size.size.width < 840) {
+          expect(post.center.dx, closeTo(size.size.width / 2, 0.5));
         }
       });
     }

@@ -123,11 +123,21 @@ abstract final class AdaptiveMetrics {
     return fit < 960 ? fit : 960;
   }
 
-  /// Post detail beside its details (expanded): media 560 plus details 420,
-  /// scaled down to the room beside the rail.
+  /// Post detail beside its details (expanded): media 579 plus details 420,
+  /// from the split start to the room beside the rail.
+  static const double postMedia = 579;
+  static const double postDetails = 420;
   static double postWidth(double windowWidth, double clear) {
-    final fit = columnFit(windowWidth, clear);
-    return fit < 980 ? fit : 980;
+    final room = windowWidth - splitStart - splitEndGap;
+    const full = postMedia + postDetails;
+    return room < full ? room : full;
+  }
+
+  /// The post frame's left edge: centred on the window, never before the
+  /// split start.
+  static double postLeft(double windowWidth, double width) {
+    final centred = (windowWidth - width) / 2;
+    return centred < splitStart ? splitStart : centred;
   }
 
   /// Discover columns: 3 under 840, 4 from 840.

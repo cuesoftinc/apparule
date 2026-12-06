@@ -77,7 +77,13 @@ class AdaptiveFrame extends StatelessWidget {
     final contentWidth = column
         ? columnWidthFor(spec, size.width, windowClass, clear)
         : size.width - clear;
-    final columnLeft = column ? (size.width - contentWidth) / 2 : clear;
+    final post =
+        column && spec.column == AdaptiveColumn.post && windowClass.isExpanded;
+    final columnLeft = post
+        ? AdaptiveMetrics.postLeft(size.width, contentWidth)
+        : column
+        ? (size.width - contentWidth) / 2
+        : clear;
     final inner = media.copyWith(size: Size(contentWidth, size.height));
     final ground = !framed
         ? null

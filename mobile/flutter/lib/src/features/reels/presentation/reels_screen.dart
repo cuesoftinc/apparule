@@ -165,7 +165,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   @override
   Widget build(BuildContext context) {
     final dark = AppTheme.dark();
-    final ground = dark.extension<AppColors>()!.bgImmersive;
+    final ground = context.windowClass.hasRail
+        ? context.appColors.bgImmersive
+        : dark.extension<AppColors>()!.bgImmersive;
     final feed = ref.watch(reelsListProvider(_tab));
     // The video, its scrims and the rail follow the app's theme (Figma
     // Light and Dark rows differ in the scrim); the header and the states
@@ -229,7 +231,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     List<Reel>? reels,
     Widget stack,
   ) {
-    final colors = dark.extension<AppColors>()!;
     final windowClass = context.windowClass;
     final size = MediaQuery.sizeOf(context);
     final panel = windowClass.isExpanded && _commentsOpen;
@@ -247,7 +248,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       child: ClipRRect(
         borderRadius: BorderRadius.circular(32),
         child: ColoredBox(
-          color: colors.bgRaised,
+          color: context.appColors.overlayScrim,
           child: MediaQuery.removePadding(
             context: context,
             removeTop: true,

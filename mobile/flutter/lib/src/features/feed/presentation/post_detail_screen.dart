@@ -237,7 +237,11 @@ class _PostPanes extends ConsumerWidget {
     final tray = ref.watch(homeStoryTrayProvider).value ?? const [];
     final ring = storyRingOf(post.designer.username, tray);
     final width = MediaQuery.sizeOf(context).width;
-    final media = (width * 560 / 980).roundToDouble();
+    final media =
+        (width *
+                AdaptiveMetrics.postMedia /
+                (AdaptiveMetrics.postMedia + AdaptiveMetrics.postDetails))
+            .roundToDouble();
     return Scaffold(
       backgroundColor: colors.bgSurface,
       body: Row(

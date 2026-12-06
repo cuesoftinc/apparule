@@ -76,8 +76,11 @@ void main() {
         AdaptiveMetrics.discoverWidth(1194, WindowClass.expanded, clear),
         960,
       );
-      expect(AdaptiveMetrics.postWidth(1133, clear), 911);
-      expect(AdaptiveMetrics.postWidth(1600, clear), 980);
+      expect(AdaptiveMetrics.postWidth(1133, clear), 999);
+      expect(AdaptiveMetrics.postWidth(1194, clear), 999);
+      expect(AdaptiveMetrics.postWidth(1000, clear), 873);
+      expect(AdaptiveMetrics.postLeft(1133, 999), 111);
+      expect(AdaptiveMetrics.postLeft(1600, 999), 300.5);
     });
 
     test('discover columns: 3 under 840, 4 from 840', () {
