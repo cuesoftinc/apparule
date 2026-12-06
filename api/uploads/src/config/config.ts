@@ -49,6 +49,11 @@ export interface Config {
     /** How long the copies of an "unsure" upload wait in review/ for an appeal. */
     reviewRetentionHours: number;
   };
+  /** Clips (story, Reel, ad creative): what the re-encoder lets through. */
+  video: {
+    /** The longest clip accepted (ruling C64: 20 s); a story is held to 15 s as well. */
+    maxSeconds: number;
+  };
 }
 
 export const CONFIG = Symbol("CONFIG");
@@ -151,6 +156,9 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
       timeoutMs,
       videoTimeoutMs,
       reviewRetentionHours: positive(env, "REVIEW_RETENTION_HOURS", 168),
+    },
+    video: {
+      maxSeconds: positive(env, "VIDEO_MAX_SECONDS", 20),
     },
   };
 };

@@ -226,9 +226,16 @@ services:
       context: .
       dockerfile: api/uploads/Dockerfile
     image: cuesoft/apparule-api-uploads:latest
-    # No video route exists in this gateway yet, so nothing needs the video sandbox
-    # (bubblewrap, api/uploads/src/video/sandbox.ts) and the container keeps Docker's
-    # defaults. Add docker-compose.video-sandbox.yml with `-f` once a route is added.
+    # The video sandbox (bubblewrap, api/uploads/src/video/sandbox.ts) needs the
+    # seccomp profile (Docker's default plus clone, unshare, mount, pivot_root and
+    # umount2: scripts/seccomp-profile.py), no capabilities and no privilege gain.
+    # On a Linux host with AppArmor start with UPLOADS_APPARMOR=unconfined.
+    security_opt:
+      - seccomp=./deploy/helm/files/seccomp/apparule-uploads-bwrap.json
+      - no-new-privileges:true
+      - apparmor=${UPLOADS_APPARMOR:-docker-default}
+    cap_drop:
+      - ALL
     ports:
       - "8082:8082"
     environment:
@@ -254,6 +261,34 @@ services:
       common:
         condition: service_healthy
       moderation:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Transcodes uploaded clips into an HLS ladder and a poster with ffmpeg (ruling
+  # C66's local path); the cloud edition answers the same events with the Google
+  # Transcoder API.
+  media:
+    build:
+      context: .
+      dockerfile: api/media/Dockerfile
+    image: cuesoft/apparule-api-media:latest
+    ports:
+      - "8085:8085"
+    environment:
+      PORT: "8085"
+      KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
+      KAFKA_USERNAME: ${KAFKA_USERNAME:-}
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD:-}
+      KAFKA_SSL_CA: ${KAFKA_SSL_CA:-}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-apparule-local}
+      STORAGE_PREFIX: ${STORAGE_PREFIX:-apparule/local}
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-seaweedfs:8333}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-minioadmin}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-minioadmin}
+      STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
+    depends_on:
+      common:
         condition: service_healthy
     restart: unless-stopped
 
@@ -302,6 +337,8 @@ services:
           ./jobs captures
           ./jobs ads_flush
           ./jobs live_reaper
+          ./jobs media
+          ./jobs stories
           [ $$((i % 5)) -eq 0 ] && ./jobs payments && ./jobs ads_schedule
           [ $$((i % 5)) -eq 0 ] && ./jobs event_reminders
           [ $$((i % 60)) -eq 0 ] && ./jobs orders && ./jobs reconcile

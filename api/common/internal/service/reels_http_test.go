@@ -145,6 +145,23 @@ func TestReelRules(t *testing.T) {
 			t.Fatalf("%s: %d", name, got.Status)
 		}
 	}
+	// Covers: one image, designers only; an event cover takes staff too.
+	for _, kind := range []string{"event_cover", "live_cover"} {
+		got := e.call(t, ada, "POST", "/api/v1/media/tickets", map[string]any{"kind": kind, "count": 1})
+		if got.Status != 201 {
+			t.Fatalf("%s ticket: %d %s", kind, got.Status, got.Raw)
+		}
+		upload := got.json(t)["upload"].(map[string]any)
+		if claims := claimsOf(t, upload["ticket"].(string)); claims.Target.Kind != kind || claims.MaxFiles != 1 {
+			t.Fatalf("%s ticket claims: %+v", kind, claims)
+		}
+		if got := e.call(t, kiki, "POST", "/api/v1/media/tickets", map[string]any{"kind": kind, "count": 1}); got.Status != 403 {
+			t.Fatalf("%s ticket for a non-designer: %d", kind, got.Status)
+		}
+		if got := e.call(t, ada, "POST", "/api/v1/media/tickets", map[string]any{"kind": kind, "count": 2}); got.Status != 422 {
+			t.Fatalf("two %s items: %d", kind, got.Status)
+		}
+	}
 	if got := e.call(t, kiki, "POST", "/api/v1/media/tickets", map[string]any{"count": 1}); got.Status != 403 {
 		t.Fatalf("a post ticket still needs a designer profile: %d", got.Status)
 	}
@@ -152,20 +169,20 @@ func TestReelRules(t *testing.T) {
 		t.Fatalf("a post ticket: %d", got.Status)
 	}
 
-	// Length: 3 to 90 seconds.
+	// Length: 3 to 20 seconds (ruling C64).
 	short := e.postReel(t, ada, e.upload(t, ada, "reel", 2_999), "short")
 	if short.Status != 422 || short.errCode(t) != "video_too_short" {
 		t.Fatalf("2.999 s: %d %s", short.Status, short.Raw)
 	}
-	long := e.postReel(t, ada, e.upload(t, ada, "reel", 90_001), "long")
+	long := e.postReel(t, ada, e.upload(t, ada, "reel", 20_001), "long")
 	if long.Status != 422 || long.errCode(t) != "video_too_long" {
-		t.Fatalf("90.001 s: %d %s", long.Status, long.Raw)
+		t.Fatalf("20.001 s: %d %s", long.Status, long.Raw)
 	}
 	if got := e.postReel(t, ada, e.upload(t, ada, "reel", 3_000), "edge"); got.Status != 202 {
 		t.Fatalf("3 s: %d %s", got.Status, got.Raw)
 	}
-	if got := e.postReel(t, ada, e.upload(t, ada, "reel", 90_000), "edge"); got.Status != 202 {
-		t.Fatalf("90 s: %d %s", got.Status, got.Raw)
+	if got := e.postReel(t, ada, e.upload(t, ada, "reel", 20_000), "edge"); got.Status != 202 {
+		t.Fatalf("20 s: %d %s", got.Status, got.Raw)
 	}
 	// Media: a Reel's own, unused, one video, a caption, a known currency.
 	m := e.upload(t, ada, "reel", 10_000)

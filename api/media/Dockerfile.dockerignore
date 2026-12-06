@@ -1,0 +1,13 @@
+# BuildKit per-Dockerfile ignore (repo-root context: docker build -f
+# api/media/Dockerfile .). Only this service and the contract schemas
+# ship into the context.
+*
+!api/media
+!api/common/contract/*.schema.json
+
+api/media/tests
+api/media/**/__pycache__
+api/media/.pytest_cache
+api/media/.ruff_cache
+api/media/.env
+api/media/.env.*

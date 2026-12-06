@@ -14,6 +14,12 @@ import { ModerationClient } from "../moderation/moderation.client";
 import type { GateKind, GateOutcome, Verdict } from "../moderation/verdict";
 import { StorageService, type StoredObject } from "../storage/storage.service";
 import { ACCOUNT_ID, makeSigner, SESSION_ID } from "../testing/tickets";
+import { normaliseVideo } from "../video/normalise-video";
+
+jest.mock("../video/normalise-video", () => ({
+  ...jest.requireActual("../video/normalise-video"),
+  normaliseVideo: jest.fn(),
+}));
 
 const signer = makeSigner("k1");
 const CONTRACT_DIR =
@@ -25,6 +31,13 @@ interface Sent {
   account_id: string;
   poses: Record<string, { width: number; height: number }>;
   images: unknown[];
+  video?: {
+    object: { key: string; content_type: string };
+    width: number;
+    height: number;
+    duration_ms: number;
+    poster: { key: string };
+  };
 }
 
 const config: Config = {
@@ -50,6 +63,7 @@ const config: Config = {
     videoTimeoutMs: 105_000,
     reviewRetentionHours: 168,
   },
+  video: { maxSeconds: 20 },
 };
 
 const MESSAGES: Record<string, string> = {
@@ -120,14 +134,21 @@ describe("POST /api/v1/uploads", () => {
       .useValue(config)
       .overrideProvider(StorageService)
       .useValue({
-        tmpKey: (kind: string, target: string, ticket: string, name: string) =>
-          `apparule/test/tmp/${kind}/${target}/${ticket}/${name}.jpg`,
+        tmpKey: (
+          kind: string,
+          target: string,
+          ticket: string,
+          name: string,
+          extension = "jpg",
+        ) => `apparule/test/tmp/${kind}/${target}/${ticket}/${name}.${extension}`,
         reviewKey: (
           kind: string,
           target: string,
           decision: string,
           index: number,
-        ) => `apparule/test/review/${kind}/${target}/${decision}/${index}.jpg`,
+          extension = "jpg",
+        ) =>
+          `apparule/test/review/${kind}/${target}/${decision}/${index}.${extension}`,
         store: async (
           key: string,
           data: Buffer,
@@ -195,6 +216,7 @@ describe("POST /api/v1/uploads", () => {
     failKafka = false;
     failStorageUnder = null;
     gate = { outcome: "allowed", index: 0, down: false };
+    jest.mocked(normaliseVideo).mockReset();
   });
 
   it("stores both poses in tmp/ and publishes a valid capture.uploaded", async () => {
@@ -291,6 +313,156 @@ describe("POST /api/v1/uploads", () => {
     });
     const media = sent.find((e) => e.topic === "apparule.media.uploaded");
     expect(media?.data.images).toHaveLength(2);
+  });
+
+  const ticketFor = (kind: string, max_files = 1) =>
+    signer.issue({
+      target: { kind, id: POST_ID } as never,
+      poses: undefined,
+      max_files,
+      max_bytes: 100 * 1024 * 1024,
+    });
+
+  it.each(["story", "ad_creative", "event_cover", "live_cover"])(
+    "accepts a %s photo and publishes it as media.uploaded",
+    async (kind) => {
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", ticketFor(kind))
+        .attach("images", await photo(), "one.jpg")
+        .expect(202);
+      expect(res.body).toEqual({
+        target: { kind, id: POST_ID },
+        status: "received",
+        count: 1,
+      });
+      expect(asked).toEqual([{ kind: "post", files: 1 }]);
+      const media = sent.find((e) => e.topic === "apparule.media.uploaded");
+      expect(media?.data.images).toHaveLength(1);
+      expect(media?.data.video).toBeUndefined();
+    },
+  );
+
+  it("415s a photo sent on a Reel ticket, which takes only a video", async () => {
+    const res = await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("reel"))
+      .attach("images", await photo(), "one.jpg")
+      .expect(415);
+    expect(res.body.error.code).toBe("unsupported_type");
+    expect(stored).toHaveLength(0);
+  });
+
+  const MP4 = Buffer.concat([
+    Buffer.from([0, 0, 0, 24]),
+    Buffer.from("ftypmp42"),
+    Buffer.alloc(40),
+  ]);
+
+  const clip = async () => ({
+    data: Buffer.from("clip"),
+    poster: await photo(720, 1280),
+    seconds: 4.2,
+    frames: 126,
+  });
+
+  it.each(["story", "reel", "ad_creative"])(
+    "re-encodes a %s clip, judges it as a video and publishes media.uploaded with video",
+    async (kind) => {
+      jest.mocked(normaliseVideo).mockResolvedValueOnce(await clip());
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", ticketFor(kind))
+        .attach("images", MP4, "clip.mp4")
+        .expect(202);
+      expect(res.body).toEqual({
+        target: { kind, id: POST_ID },
+        status: "received",
+        count: 1,
+      });
+      expect(asked).toEqual([{ kind: "video", files: 1 }]);
+      expect(stored.map((s) => [s.key.split("/").pop(), s.contentType])).toEqual(
+        [
+          ["0.mp4", "video/mp4"],
+          ["poster.jpg", "image/jpeg"],
+        ],
+      );
+      const media = sent.find((e) => e.topic === "apparule.media.uploaded");
+      expect(media?.data.images).toBeUndefined();
+      expect(media?.data.video).toMatchObject({
+        width: 720,
+        height: 1280,
+        duration_ms: 4200,
+      });
+      expect(media?.data.video?.object.key).toMatch(/\/0\.mp4$/);
+    },
+  );
+
+  it("holds a story clip to 15 s and a Reel clip to 20 s", async () => {
+    for (const [kind, seconds] of [
+      ["story", 15],
+      ["reel", 20],
+    ] as const) {
+      jest.mocked(normaliseVideo).mockResolvedValueOnce(await clip());
+      await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", ticketFor(kind))
+        .attach("images", MP4, "clip.mp4")
+        .expect(202);
+      expect(jest.mocked(normaliseVideo).mock.lastCall?.[1]).toMatchObject({
+        maxSeconds: seconds,
+      });
+    }
+  });
+
+  it("passes on the re-encoder's refusal of a clip that is too long", async () => {
+    jest
+      .mocked(normaliseVideo)
+      .mockRejectedValueOnce(
+        new ApiError(422, "video_too_long", "That video is too long", {
+          max_seconds: 20,
+        }),
+      );
+    const res = await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("reel"))
+      .attach("images", MP4, "clip.mp4")
+      .expect(422);
+    expect(res.body.error.code).toBe("video_too_long");
+    expect(stored).toHaveLength(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("415s a clip on a post media ticket", async () => {
+    const res = await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set(
+        "Upload-Ticket",
+        signer.issue({
+          target: { kind: "post_media", id: POST_ID },
+          poses: undefined,
+          max_files: 10,
+        }),
+      )
+      .attach("images", MP4, "clip.mp4")
+      .expect(415);
+    expect(res.body.error.code).toBe("unsupported_type");
+    expect(jest.mocked(normaliseVideo)).not.toHaveBeenCalled();
+  });
+
+  it("refuses a clip the gate refuses, storing nothing", async () => {
+    jest.mocked(normaliseVideo).mockResolvedValueOnce(await clip());
+    gate = { outcome: "refused_not_fashion", index: 0, down: false };
+    const res = await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("story"))
+      .attach("images", MP4, "clip.mp4")
+      .expect(422);
+    expect(res.body.error.code).toBe("refused_not_fashion");
+    expect(stored).toHaveLength(0);
+    expect(
+      sent.filter((e) => e.topic === "apparule.media.uploaded"),
+    ).toHaveLength(0);
   });
 
   it("401s without a ticket, before touching storage", async () => {

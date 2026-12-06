@@ -47,7 +47,6 @@ jobs:
             video_sandbox:
               - 'api/uploads/**'
               - 'deploy/helm/**'
-              - 'docker-compose.video-sandbox.yml'
               - 'scripts/seccomp-profile.py'
               - 'Makefile'
               - '.github/workflows/build-and-test.yml'
@@ -290,6 +289,38 @@ jobs:
         run: ruff format --check .
 
       - name: Tests (validate against api/common/contract)
+        run: pytest
+
+  media:
+    name: api/media · lint + test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api/media
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/media/requirements.txt
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Format check
+        run: ruff format --check .
+
+      - name: Tests (ffmpeg makes real ladders; validate against api/common/contract)
         run: pytest
 
   web:
