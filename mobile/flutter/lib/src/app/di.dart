@@ -312,6 +312,7 @@ List<Override> fakeRepositoryOverrides({
                 viewer: ref.watch(viewerPersonaProvider).username,
                 // The define is invisible to the analyzer.
                 states: _reelStates,
+                // ignore: avoid_redundant_argument_values
                 postStateOf: _storyStates == 'file' ? storyProofState : null,
               )),
   ),
