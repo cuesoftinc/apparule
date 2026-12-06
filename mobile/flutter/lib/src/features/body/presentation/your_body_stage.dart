@@ -207,13 +207,7 @@ class _YourBodyStageState extends State<YourBodyStage> {
               },
             ),
           ),
-          if (!_liveLoaded)
-            const Center(
-              child: SizedBox.square(
-                dimension: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
+          if (!_liveLoaded) const BodyFigureSkeleton(),
         ],
       ),
     );

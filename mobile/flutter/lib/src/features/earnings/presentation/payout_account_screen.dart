@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/info_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_view_model.dart';
@@ -83,24 +84,25 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     final status = switch (state.phase) {
       PayoutFormPhase.idle => const SizedBox.shrink(),
       PayoutFormPhase.resolving => AppSurface(
-        child: Row(
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: colors.accentDefault,
-              ),
+        child: Semantics(
+          liveRegion: true,
+          label: l10n.payoutResolving,
+          child: ExcludeSemantics(
+            child: const Row(
+              spacing: AppSpaceTokens.s12,
+              children: <Widget>[
+                Skeleton.block(width: 36, height: 36, round: true),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    Skeleton.block(width: 160, height: 12),
+                    Skeleton.block(width: 220, height: 12),
+                  ],
+                ),
+              ],
             ),
-            Expanded(
-              child: Text(
-                l10n.payoutResolving,
-                style: typography.body.copyWith(color: colors.textSecondary),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
       PayoutFormPhase.resolved => AppSurface(

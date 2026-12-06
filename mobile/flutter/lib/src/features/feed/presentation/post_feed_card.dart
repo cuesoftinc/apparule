@@ -5,6 +5,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/top_toast.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
+import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -209,13 +210,7 @@ class PostCarousel extends StatelessWidget {
     Widget picture(PostMedia item) => Semantics(
       image: true,
       label: item.altText,
-      child: Image(
-        image: seedMediaImage(item.url),
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: double.infinity,
-        excludeFromSemantics: true,
-      ),
+      child: SkeletonImage(image: seedMediaImage(item.url)),
     );
     if (media.length == 1) return picture(media.first);
     return PageView(

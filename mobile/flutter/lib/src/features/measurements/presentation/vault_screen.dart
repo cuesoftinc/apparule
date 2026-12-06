@@ -16,6 +16,7 @@ import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
@@ -166,7 +167,7 @@ Future<void> _showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
 
 /// The loading frame mirrors the loaded layout: the header with its static
 /// heading, the read-out block, the unit switch, row blocks and the two
-/// action blocks (MI-19: skeletons, never a bare spinner).
+/// 52 px button blocks (MI-19: skeletons, never a bare spinner).
 class _VaultSkeleton extends StatelessWidget {
   const _VaultSkeleton();
 
@@ -223,10 +224,7 @@ class _VaultSkeleton extends StatelessWidget {
           ),
           child: Column(
             spacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              _SkeletonBlock(height: 3),
-              _SkeletonBlock(height: 3),
-            ],
+            children: <Widget>[SkeletonButton(), SkeletonButton()],
           ),
         ),
       ],

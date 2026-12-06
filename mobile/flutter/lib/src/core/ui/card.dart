@@ -2,6 +2,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppLookCard — the Figma `Card` set (17:92): a look tile with a 124 px
@@ -64,13 +65,11 @@ class AppLookCard extends StatelessWidget {
                 children: <Widget>[
                   SizedBox(
                     height: 124,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.bgRaised,
-                        image: image == null
-                            ? null
-                            : DecorationImage(image: image!, fit: BoxFit.cover),
-                      ),
+                    child: ColoredBox(
+                      color: colors.bgRaised,
+                      child: image == null
+                          ? null
+                          : SkeletonImage(image: image!),
                     ),
                   ),
                   Padding(
