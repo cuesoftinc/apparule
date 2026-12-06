@@ -3,7 +3,7 @@
 // Start Time (Figma): hour, minute and AM or PM lists in a centred dialog.
 // A designed picker, no native time control.
 import clsx from "clsx";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/ui/Sheet";
 import { clockFrom, clockParts } from "./calendar-days";
 
@@ -21,15 +21,21 @@ function Option({
   onClick: () => void;
   ariaLabel: string;
 }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  // The chosen hour is in view when the dialog opens.
+  useEffect(() => {
+    if (selected) ref.current?.scrollIntoView({ block: "center" });
+  }, [selected]);
   return (
     <button
+      ref={ref}
       type="button"
       role="option"
       aria-selected={selected}
       aria-label={ariaLabel}
       onClick={onClick}
       className={clsx(
-        "tnum h-10 w-16 cursor-pointer rounded-card text-body transition-colors duration-120 ease-standard motion-reduce:transition-none",
+        "tnum h-10 w-16 shrink-0 cursor-pointer rounded-card text-body transition-colors duration-120 ease-standard motion-reduce:transition-none",
         selected
           ? "bg-accent-tint font-semibold text-text"
           : "text-text-2 hover:bg-hover active:bg-pressed",

@@ -8,6 +8,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { useState } from "react";
 import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { useAdCampaigns } from "@/controllers/use-ads";
 import { formatCount } from "@/lib/format";
 import { AdsHeader, AdsHeaderAction } from "./AdsHeader";
@@ -63,9 +64,17 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
         />
         <p className="px-2 text-micro text-text-2">Last 30 Days</p>
         {state.status === "loading" ? (
-          <div className="mt-8">
-            <ManagerListSkeleton />
-          </div>
+          <>
+            <div className="mt-8">
+              <ManagerListSkeleton />
+            </div>
+            <div className="mt-8">
+              <Button kind="tonal" className="w-full" disabled>
+                <Plus size={18} aria-hidden />
+                New Campaign
+              </Button>
+            </div>
+          </>
         ) : null}
         {state.status === "error" ? (
           <AdsStateMessage

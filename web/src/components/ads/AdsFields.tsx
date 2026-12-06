@@ -13,11 +13,13 @@ export function FieldShell({
   htmlFor,
   hint,
   error,
+  errorId,
   children,
   className,
 }: {
   label: string;
   htmlFor?: string;
+  errorId?: string;
   hint?: ReactNode;
   error?: string | null;
   children: ReactNode;
@@ -30,7 +32,7 @@ export function FieldShell({
       </label>
       {children}
       {error ? (
-        <p role="alert" className="mt-1 text-caption text-error">
+        <p id={errorId} role="alert" className="mt-1 text-caption text-error">
           {error}
         </p>
       ) : hint ? (
@@ -112,6 +114,7 @@ export function DialogField({
       label={label}
       htmlFor={id}
       error={error}
+      errorId={`${id}-error`}
       hint={hint}
       className={className}
     >
@@ -120,7 +123,7 @@ export function DialogField({
         type="button"
         aria-haspopup="dialog"
         aria-label={ariaLabel ?? `${label}: ${value}`}
-        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         onClick={onOpen}
         className={clsx(
           LINE,

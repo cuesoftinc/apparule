@@ -519,6 +519,46 @@ test.describe("campaign screens at 1440", () => {
   });
 });
 
+test.describe("contrast in both themes", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const ROUTES = [
+    "/dashboard/ads",
+    "/dashboard/ads/camp-lace-kaftan",
+    "/dashboard/ads/new/creative",
+    "/dashboard/ads/new/budget",
+    "/dashboard/ads/camp-ankara-suit/review",
+    "/dashboard/ads/camp-ankara-suit/end",
+    "/dashboard/ads/receipts",
+  ];
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`body text clears 4.5 to 1 and large text 3 to 1 in ${theme}`, async ({
+      page,
+    }) => {
+      await page.addInitScript((mode) => {
+        window.localStorage.setItem("apparule.theme", mode);
+      }, theme);
+      await openAs(page, "/dashboard/ads");
+      for (const route of ROUTES) {
+        await page.goto(route);
+        await expect(page.locator("main")).toBeVisible();
+        await page.waitForTimeout(700);
+        const results = await new AxeBuilder({ page })
+          .include("main")
+          .withRules(["color-contrast"])
+          .analyze();
+        expect(
+          results.violations.flatMap((v) =>
+            v.nodes.map((n) => `${route} ${n.target.join(" ")}`),
+          ),
+          `${theme} ${route}`,
+        ).toEqual([]);
+      }
+    });
+  }
+});
+
 for (const width of [1024, 390] as const) {
   test.describe(`routes at ${width}`, () => {
     test.use({
