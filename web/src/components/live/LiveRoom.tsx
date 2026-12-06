@@ -146,7 +146,7 @@ export function RoomComments({
 }) {
   const ref = useRef<HTMLUListElement>(null);
   useEffect(() => {
-    ref.current?.scrollTo({ top: ref.current.scrollHeight });
+    if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
   }, [comments.length]);
   return (
     <ul

@@ -1,0 +1,175 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ApiError } from "@/lib/api";
+import { event, stream, week } from "./fixtures";
+
+const list = vi.fn();
+const get = vi.fn();
+vi.mock("@/models/repositories/live-repo", () => ({
+  fashionWeeksRepo: {
+    list: (...a: unknown[]) => list(...a),
+    get: (...a: unknown[]) => get(...a),
+  },
+}));
+
+import { FashionWeeksScreen } from "./FashionWeeksScreen";
+
+const weeks = () => [
+  week(),
+  week({
+    id: "fw-2",
+    slug: "edo-carnival",
+    name: "Edo Carnival",
+    city: "Benin City",
+    runway_count: 2,
+    event_count: 6,
+  }),
+  week({
+    id: "fw-3",
+    slug: "accra-fashion-week",
+    name: "Accra Fashion Week",
+    city: "Accra",
+    country: "Ghana",
+  }),
+];
+
+const full = () =>
+  week({
+    runways: [
+      stream({
+        id: "r1",
+        status: "scheduled",
+        scheduled_at: "2099-12-12T18:00:00Z",
+        title: "Opening Runway",
+      }),
+    ],
+    events: [event({ id: "e1", title: "Lagos Designers Pop-Up" })],
+  });
+
+beforeEach(() => {
+  list.mockReset().mockResolvedValue({ items: weeks() });
+  get.mockReset().mockResolvedValue(full());
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+});
+
+describe("FashionWeeksScreen", () => {
+  it("lists the weeks as cards and opens the first with its runways and events", async () => {
+    render(<FashionWeeksScreen />);
+    const cards = await screen.findAllByTestId("fashion-week-card");
+    expect(cards.length).toBeGreaterThanOrEqual(3);
+    expect(cards[0]).toHaveAttribute(
+      "href",
+      "/dashboard/fashion-weeks/africa-fashion-week-nigeria",
+    );
+    expect(
+      screen.getByText("Dates come from each organiser’s public calendar."),
+    ).toBeInTheDocument();
+    const pane = await screen.findByTestId("fashion-week");
+    expect(await within(pane).findByTestId("live-tile")).toHaveTextContent(
+      "Sat 12 Dec · 7 PM",
+    );
+    expect(within(pane).getByTestId("event-row")).toHaveTextContent(
+      "Lagos Designers Pop-Up",
+    );
+    expect(get).toHaveBeenCalledWith("africa-fashion-week-nigeria");
+  });
+
+  it("a country chip narrows the list", async () => {
+    const user = userEvent.setup();
+    render(<FashionWeeksScreen />);
+    await screen.findAllByTestId("fashion-week-card");
+    await user.click(screen.getByRole("button", { name: "Ghana" }));
+    const list = screen.getByRole("list", { name: "Fashion weeks" });
+    expect(within(list).getAllByTestId("fashion-week-card")).toHaveLength(1);
+    expect(list).toHaveTextContent("Accra Fashion Week");
+  });
+
+  it("the address picks the open week and marks its card", async () => {
+    render(<FashionWeeksScreen selectedSlug="edo-carnival" />);
+    await waitFor(() => expect(get).toHaveBeenCalledWith("edo-carnival"));
+    const list = await screen.findByRole("list", { name: "Fashion weeks" });
+    expect(
+      within(list)
+        .getAllByTestId("fashion-week-card")
+        .find((c) => c.getAttribute("aria-current") === "true"),
+    ).toHaveTextContent("Edo Carnival");
+  });
+
+  it("the Events chip scrolls to the events and says it is on; See All keeps the week", async () => {
+    const user = userEvent.setup();
+    render(<FashionWeeksScreen />);
+    const pane = await screen.findByTestId("fashion-week");
+    await within(pane).findByTestId("event-row");
+    await user.click(within(pane).getByRole("button", { name: "Events" }));
+    expect(
+      within(pane).getByRole("button", { name: "Events" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(within(pane).getByRole("link", { name: /See All/ })).toHaveAttribute(
+      "href",
+      "/dashboard/events?week=africa-fashion-week-nigeria",
+    );
+  });
+
+  it("View Shows jumps to the runways", async () => {
+    const user = userEvent.setup();
+    render(<FashionWeeksScreen />);
+    const pane = await screen.findByTestId("fashion-week");
+    await within(pane).findByTestId("live-tile");
+    await user.click(within(pane).getByRole("button", { name: /View Shows/ }));
+    expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it("a week with nothing yet says so under its card", async () => {
+    get.mockResolvedValue(week({ runways: [], events: [] }));
+    render(<FashionWeeksScreen />);
+    expect(
+      await screen.findByText("No runways or events yet"),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("fashion-week")).toBeInTheDocument();
+  });
+
+  it("loads as a skeleton column with the chips off", async () => {
+    list.mockReturnValue(new Promise(() => undefined));
+    render(<FashionWeeksScreen />);
+    expect(screen.getByTestId("fashion-weeks-skeleton")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nigeria" })).toBeDisabled();
+  });
+
+  it("an empty hub says so and offers events", async () => {
+    list.mockResolvedValue({ items: [] });
+    render(<FashionWeeksScreen />);
+    expect(
+      await screen.findByText("No fashion weeks listed yet"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Browse Events" })).toHaveAttribute(
+      "href",
+      "/dashboard/events",
+    );
+  });
+
+  it("a failed hub offers Try Again", async () => {
+    const user = userEvent.setup();
+    list.mockRejectedValueOnce(new ApiError("internal", "x", 500));
+    render(<FashionWeeksScreen />);
+    expect(
+      await screen.findByText("Couldn't load fashion weeks"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(
+      (await screen.findAllByTestId("fashion-week-card")).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("a failed week draws its own error beside the list", async () => {
+    get.mockRejectedValue(new ApiError("internal", "x", 500));
+    render(<FashionWeeksScreen />);
+    expect(
+      await screen.findByText("Couldn't load this fashion week"),
+    ).toBeInTheDocument();
+    expect(screen.getAllByTestId("fashion-week-card").length).toBeGreaterThan(
+      0,
+    );
+  });
+});

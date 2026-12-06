@@ -1,0 +1,194 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { Load } from "@/controllers/use-load";
+import type { EventItem } from "@/models/entities/live";
+import { ToastProvider } from "@/components/dashboard/toast-context";
+import { EventDetail } from "./EventDetail";
+import { event } from "./fixtures";
+
+const ready = (e: EventItem | null): Load<EventItem | null> => ({
+  status: "ready",
+  data: e,
+});
+
+function setup(state: Load<EventItem | null>, handlers = {}) {
+  const props = {
+    state,
+    onRetry: vi.fn(),
+    onRsvp: vi.fn(),
+    onFollow: vi.fn(),
+    failure: null,
+    ...handlers,
+  };
+  render(
+    <ToastProvider>
+      <EventDetail {...props} />
+    </ToastProvider>,
+  );
+  return props;
+}
+
+const BEFORE = "2000-01-01T00:00:00Z";
+
+describe("EventDetail", () => {
+  it("draws the upcoming event with its lines, the answer chips and Add to Calendar", () => {
+    setup(ready(event({ starts_at: "2099-12-05T18:00:00Z" })));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Ankara Night Market",
+    );
+    expect(screen.getByText("Hosted by Kola Studio")).toBeInTheDocument();
+    expect(screen.getByText(/Sat 5 Dec 2099 · 7:00 PM/)).toBeInTheDocument();
+    expect(screen.getByText("Landmark Centre, Lagos")).toBeInTheDocument();
+    expect(screen.getByText("128 going · 342 interested")).toBeInTheDocument();
+    expect(screen.getByText("Host · Lagos")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Add to Calendar" }),
+    ).toBeEnabled();
+    expect(screen.getByTestId("event-detail")).toHaveAttribute(
+      "data-phase",
+      "upcoming",
+    );
+  });
+
+  it("an answer chip and Follow call back with the event", async () => {
+    const user = userEvent.setup();
+    const e = event();
+    const props = setup(ready(e));
+    await user.click(screen.getByRole("button", { name: "Going" }));
+    expect(props.onRsvp).toHaveBeenCalledWith(e, "going");
+    await user.click(screen.getByRole("button", { name: "Follow" }));
+    expect(props.onFollow).toHaveBeenCalledWith(e, true);
+  });
+
+  it("marks the answer given and the host followed", () => {
+    setup(
+      ready(event({ my_rsvp: { state: "interested" }, host_followed: true })),
+    );
+    expect(screen.getByRole("button", { name: "Interested" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Following" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("shows why an answer did not save", () => {
+    setup(ready(event()), { failure: "Couldn't save your answer" });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Couldn't save your answer",
+    );
+  });
+
+  it("Add to Calendar saves the file and says so", async () => {
+    const user = userEvent.setup();
+    const create = vi.fn(() => "blob:ics");
+    const revoke = vi.fn();
+    Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => undefined);
+    setup(ready(event()));
+    await user.click(screen.getByRole("button", { name: "Add to Calendar" }));
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(click).toHaveBeenCalled();
+    expect(
+      await screen.findByText("Added to your calendar"),
+    ).toBeInTheDocument();
+    click.mockRestore();
+  });
+
+  it("Live: Watch Live opens the room and the banner counts the people", () => {
+    setup(
+      ready(
+        event({
+          starts_at: BEFORE,
+          ends_at: "2099-01-01T00:00:00Z",
+          live: {
+            stream_id: "live-1",
+            status: "live",
+            started_at: "2099-12-05T18:02:00Z",
+            viewers: 1200,
+          },
+        }),
+      ),
+    );
+    expect(screen.getByRole("link", { name: "Watch Live" })).toHaveAttribute(
+      "href",
+      "/dashboard/live/live-1",
+    );
+    expect(screen.getByText("Live now · Started 7:02 PM")).toBeInTheDocument();
+    expect(screen.getByText("128 going · 1.2k watching")).toBeInTheDocument();
+    expect(screen.getByTestId("event-banner")).toHaveTextContent(
+      "1.2k people are watching the runway show.",
+    );
+    expect(screen.queryByRole("button", { name: "Going" })).toBeNull();
+  });
+
+  it("Ended: Watch Replay, who went, and no answer chips", () => {
+    setup(ready(event({ starts_at: BEFORE, ends_at: "2000-01-01T03:00:00Z" })));
+    expect(screen.getByRole("link", { name: "Watch Replay" })).toHaveAttribute(
+      "href",
+      "/dashboard/live?show=replays",
+    );
+    expect(screen.getByText("128 went")).toBeInTheDocument();
+    expect(screen.getByTestId("event-banner")).toHaveTextContent(
+      "This event has ended",
+    );
+    expect(screen.queryByRole("button", { name: "Interested" })).toBeNull();
+  });
+
+  it("Cancelled: the banner names who cancelled, and Find Other Events replaces the button", () => {
+    setup(ready(event({ status: "cancelled" })));
+    expect(screen.getByTestId("event-banner")).toHaveTextContent(
+      "Kola Studio cancelled it. Everyone who said Going was told.",
+    );
+    expect(screen.getByText("128 had said going")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Find Other Events" }),
+    ).toHaveAttribute("href", "/dashboard/events");
+  });
+
+  it("the host sees the guest list instead of Follow", () => {
+    setup(ready(event({ is_host: true })));
+    expect(screen.getByRole("link", { name: "Guest List" })).toHaveAttribute(
+      "href",
+      "/dashboard/events/evt-1/attendees",
+    );
+    expect(screen.queryByRole("button", { name: "Follow" })).toBeNull();
+  });
+
+  it("loading draws a skeleton and a disabled button", () => {
+    setup({ status: "loading" });
+    expect(screen.getByTestId("event-skeleton")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Add to Calendar" }),
+    ).toBeDisabled();
+  });
+
+  it("an error offers Try Again; a missing event says it isn't available", async () => {
+    const user = userEvent.setup();
+    const props = setup({ status: "error", offline: false });
+    expect(screen.getByText("Couldn't load this event")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(props.onRetry).toHaveBeenCalled();
+  });
+
+  it("no access reads in plain words with one way forward", () => {
+    setup({ status: "denied", reason: "not_found" });
+    expect(screen.getByText("This event isn't available")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Browse Events" })).toHaveAttribute(
+      "href",
+      "/dashboard/events",
+    );
+  });
+
+  it("the back link on the cover leaves for the list", () => {
+    setup(ready(event()));
+    const back = screen.getByRole("link", { name: "Back to events" });
+    expect(back).toHaveAttribute("href", "/dashboard/events");
+    fireEvent.focus(back);
+  });
+});

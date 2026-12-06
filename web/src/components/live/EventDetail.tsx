@@ -120,11 +120,7 @@ function PaneHeader({ title }: { title: string }) {
 
 export function EventDetailSkeleton() {
   return (
-    <div
-      aria-hidden
-      data-testid="event-skeleton"
-      className="flex min-h-screen flex-col"
-    >
+    <div data-testid="event-skeleton" className="flex min-h-screen flex-col">
       <Skeleton kind="media" className="h-[220px] rounded-t-3xl" />
       <div className="flex flex-1 flex-col px-4 pt-5">
         <Skeleton kind="line" className="h-3 w-[130px] rounded-pill" />
