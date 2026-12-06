@@ -65,7 +65,7 @@ function FrameBody({ children }: { children: ReactNode }) {
         ) : null}
         <div
           className={clsx(
-            "w-full shrink-0 min-[880px]:block min-[880px]:w-[392px] min-[880px]:border-r min-[880px]:border-border",
+            "w-full shrink-0 min-[880px]:block min-[880px]:w-[388px] min-[1264px]:w-[400px] min-[880px]:border-r min-[880px]:border-border",
             index && !placeholder ? "block" : "hidden",
           )}
         >

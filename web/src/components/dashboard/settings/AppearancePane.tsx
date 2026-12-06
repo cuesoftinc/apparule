@@ -37,7 +37,11 @@ export function AppearancePane() {
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
-      <div role="radiogroup" aria-label="Theme" className="flex flex-col px-4">
+      <div
+        role="radiogroup"
+        aria-label="Theme"
+        className="flex flex-col px-4 pt-4"
+      >
         {OPTIONS.map((option, index) => {
           const checked = preference === option.value;
           return (
