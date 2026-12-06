@@ -236,7 +236,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     final room = size.width - 2 * _playerMargin;
     final fromHeight = (size.height - 2 * _playerTop) * 9 / 16;
     final fromWidth = panel ? (room - _playerGap) / 2 : room;
-    final width = math.max(0, math.min(fromHeight, fromWidth));
+    final width = math.max(0.0, math.min(fromHeight, fromWidth));
     final height = width * 16 / 9;
     final current = reels == null || reels.isEmpty
         ? null

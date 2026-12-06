@@ -79,8 +79,9 @@ class _SettingsSplitState extends ConsumerState<SettingsSplit> {
     if (page == null) return;
     unawaited(
       Future<void>.microtask(() {
-        if (mounted)
+        if (mounted) {
           ref.read(selectedSettingsPageProvider.notifier).select(page);
+        }
       }),
     );
   }

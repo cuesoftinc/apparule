@@ -11,7 +11,6 @@ import 'package:apparule/src/features/profile/presentation/account_data_screen.d
 import 'package:apparule/src/features/profile/presentation/notifications_split.dart';
 import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
