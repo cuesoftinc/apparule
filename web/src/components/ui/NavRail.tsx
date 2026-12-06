@@ -1,10 +1,16 @@
-// NavRail + NavRailItem — Figma "Web Rail" (1063:77788): expanded 244 from
-// 1264 px, collapsed 72 from 768 px; below 768 the phone top bar and bottom
-// bar take over (PhoneTabBar). Items: Home · Explore · Reels · Messages ·
-// Notifications · Create · Orders · Vault · Profile; footer: Settings ·
-// Appearance (theme cycle) · Help and Support. State default / active /
-// hover / pressed / focus.
+// NavRail + NavRailItem — Figma "Web Rail" (1063:77788): the 72 px icon rail
+// from 768 px (the one rail for tablet and desktop); below 768 the phone top
+// bar and bottom bar take over (PhoneTabBar). With `hoverExpand` the rail
+// rests at 72 and opens to 244 (icons and labels) as an overlay while the
+// pointer is on it or keyboard focus is inside it — the 72 px slot never
+// changes, so the content does not shift. Items: Home · Explore · Reels ·
+// Messages · Notifications · Create · Orders · Vault · Profile; footer:
+// Settings · Appearance (theme cycle) · Help and Support. State default /
+// active / hover / pressed / focus.
+"use client";
+
 import clsx from "clsx";
+import { useEffect, useState, type FocusEvent, type PointerEvent } from "react";
 import Link from "next/link";
 import {
   Bell,
@@ -93,8 +99,15 @@ const SETTINGS_ITEM: NavRailItemSpec = {
 export interface NavRailProps {
   items?: NavRailItemSpec[];
   activeKey: string;
-  /** collapsed 72 / expanded 244; page shells expand at ≥1264px. */
+  /** Pinned open: 244 with labels, in flow (the gallery's expanded demo). */
   expanded?: boolean;
+  /**
+   * The app rail: a 72 px slot in flow; the 244 px panel opens over the
+   * content while hovered or keyboard-focused and closes on leave.
+   */
+  hoverExpand?: boolean;
+  /** Keeps a hover rail open while its Create menu is up. */
+  hold?: boolean;
   supportHref?: string;
   /** Landmark label — instances on one page must be distinct (landmark
    * rules; 2026-07-21 audit: duplicate "Primary" landmarks). */
@@ -102,24 +115,74 @@ export interface NavRailProps {
   className?: string;
 }
 
+/** Keyboard focus only: a tap or click on a control never opens the rail. */
+function isKeyboardFocus(target: EventTarget): boolean {
+  try {
+    return (target as Element).matches(":focus-visible");
+  } catch {
+    return true;
+  }
+}
+
 export function NavRail({
   items = DEFAULT_NAV_ITEMS,
   activeKey,
-  expanded = false,
+  expanded: pinned = false,
+  hoverExpand = false,
+  hold = false,
   supportHref = "https://clients.cuesoft.io",
   ariaLabel = "Primary",
   className,
 }: NavRailProps) {
   const { preference, setPreference } = useTheme();
+  const [pointerInside, setPointerInside] = useState(false);
+  const [focusInside, setFocusInside] = useState(false);
+  const expanded =
+    pinned || (hoverExpand && (pointerInside || focusInside || hold));
+  // Escape dismisses the open panel (WCAG 1.4.13), hovered or focused.
+  const open = hoverExpand && (pointerInside || focusInside);
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setPointerInside(false);
+      setFocusInside(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+  // Touch never hovers: only a mouse or pen opens the rail.
+  const onPointerEnter = (event: PointerEvent) => {
+    if (event.pointerType !== "touch") setPointerInside(true);
+  };
+  const onFocus = (event: FocusEvent) => {
+    if (isKeyboardFocus(event.target)) setFocusInside(true);
+  };
+  const onBlur = (event: FocusEvent) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setFocusInside(false);
+    }
+  };
   // Tri-state cycle (theme contract 2026-07-20): light → dark → system.
   const ThemeIcon = THEME_ICONS[preference];
-  return (
+  const rail = (
     <nav
       data-expanded={expanded}
+      data-hover-expand={hoverExpand || undefined}
       aria-label={ariaLabel}
+      onPointerEnter={hoverExpand ? onPointerEnter : undefined}
+      onPointerLeave={hoverExpand ? () => setPointerInside(false) : undefined}
+      onFocus={hoverExpand ? onFocus : undefined}
+      onBlur={hoverExpand ? onBlur : undefined}
       className={clsx(
-        "flex h-full flex-col gap-1 border-r border-border bg-bg px-3 pb-4 pt-5",
+        "flex flex-col gap-1 border-r border-border bg-bg px-3 pb-4 pt-5",
         expanded ? "w-[244px]" : "w-[72px]",
+        hoverExpand
+          ? clsx(
+              "absolute inset-y-0 left-0 z-40 overflow-x-clip transition-[width,box-shadow] duration-120 ease-standard motion-reduce:transition-none",
+              expanded && "shadow-[8px_0_24px_rgba(0,0,0,0.08)]",
+            )
+          : "h-full",
         className,
       )}
     >
@@ -184,6 +247,14 @@ export function NavRail({
         </li>
       </ul>
     </nav>
+  );
+  // The slot keeps 72 px in flow so the open panel overlays the content.
+  return hoverExpand ? (
+    <div data-testid="nav-rail-slot" className="relative h-full w-[72px]">
+      {rail}
+    </div>
+  ) : (
+    rail
   );
 }
 

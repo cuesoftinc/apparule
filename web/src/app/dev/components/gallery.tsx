@@ -594,7 +594,11 @@ export function ComponentGallery() {
 
       <Section title="NavRail">
         <div className="flex h-96 gap-6 overflow-hidden rounded-card border border-border">
-          <NavRail activeKey="home" ariaLabel="Primary (collapsed demo)" />
+          <NavRail
+            activeKey="home"
+            hoverExpand
+            ariaLabel="Primary (hover demo)"
+          />
           <NavRail
             activeKey="orders"
             expanded

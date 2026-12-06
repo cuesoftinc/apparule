@@ -30,6 +30,8 @@ test.describe("desktop 1440", () => {
   }) => {
     await signIn(page);
     const rail = page.locator('nav[aria-label^="Primary"]:visible');
+    // The rail rests as icons and opens with labels on hover.
+    await rail.hover();
     for (const name of [
       "Home",
       "Explore",
