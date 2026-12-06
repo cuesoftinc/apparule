@@ -28,12 +28,37 @@ function whenEvent(
   });
 }
 
+/**
+ * The address a clip may be played from: a blob: URL this page made, or a URL
+ * on this page's own origin, rebuilt from its parsed parts. Anything else (a
+ * javascript: or data: URL, another origin) is refused.
+ */
+export function localMediaUrl(
+  url: string,
+  base: string = window.location.href,
+): string {
+  let parsed: URL;
+  let origin: string;
+  try {
+    parsed = new URL(url, base);
+    origin = new URL(base).origin;
+  } catch {
+    throw new Error("The clip could not be read");
+  }
+  if (parsed.origin !== origin) throw new Error("The clip could not be read");
+  if (parsed.protocol === "blob:") return `blob:${parsed.pathname}`;
+  if (parsed.protocol === "http:" || parsed.protocol === "https:")
+    return `${parsed.origin}${parsed.pathname}${parsed.search}`;
+  throw new Error("The clip could not be read");
+}
+
 async function openVideo(url: string): Promise<HTMLVideoElement> {
+  const source = localMediaUrl(url);
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
   video.preload = "auto";
-  video.src = url;
+  video.src = source;
   await whenEvent(video, "loadedmetadata");
   // A recording has no length until the end is seen.
   if (!Number.isFinite(video.duration)) {
