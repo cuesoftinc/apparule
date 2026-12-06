@@ -28,9 +28,11 @@ async function signIn(page: Page) {
 }
 
 async function openVault(page: Page) {
-  await page.addInitScript(() =>
-    localStorage.setItem("apparule.unit_system", "imperial"),
-  );
+  // Imperial to start; a pick made in the page survives reloads.
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("apparule.unit_system"))
+      localStorage.setItem("apparule.unit_system", "imperial");
+  });
   await page.goto("/dashboard/vault");
   await expect(page.getByTestId("measurements-panel")).toBeVisible();
 }
