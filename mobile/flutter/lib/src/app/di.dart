@@ -8,6 +8,7 @@ import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_api.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
+import 'package:apparule/src/features/auth/data/age_consent_repository_api.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_providers.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
@@ -219,10 +220,10 @@ List<Override> fakeRepositoryOverrides({
         hidden: const String.fromEnvironment('HIDE_SIGN_IN_PROVIDERS'),
       ),
     ),
-  // The API has no parental-consent endpoint, so the age step stays on its
-  // fake in every flavor.
   ageConsentRepositoryProvider.overrideWith(
-    (ref) => AgeConsentRepositoryFake(),
+    (ref) => apiAuth
+        ? AgeConsentRepositoryApi(dio: ref.watch(apiClientProvider))
+        : AgeConsentRepositoryFake(),
   ),
   cameraServiceProvider.overrideWith(
     (ref) => cameraService ?? CameraServiceFake(),

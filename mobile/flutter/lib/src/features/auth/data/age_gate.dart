@@ -1,4 +1,5 @@
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
+import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'age_gate.g.dart';
@@ -9,7 +10,11 @@ part 'age_gate.g.dart';
 @Riverpod(keepAlive: true)
 class AgeGate extends _$AgeGate {
   @override
-  Future<bool> build() => ref.watch(ageConsentRepositoryProvider).isDone();
+  Future<bool> build() {
+    // The answer belongs to the signed-in account: ask again when the session changes.
+    ref.watch(authSessionProvider);
+    return ref.watch(ageConsentRepositoryProvider).isDone();
+  }
 
   /// 18 or older.
   Future<void> confirmAdult() async {
