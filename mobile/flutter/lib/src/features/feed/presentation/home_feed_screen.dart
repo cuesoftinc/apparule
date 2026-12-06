@@ -41,6 +41,8 @@ import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart'
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -857,7 +859,10 @@ Future<void> _shareCard(
       );
       await _shareWithMeasurements(context, ref, postId);
     case _ShareChoice.report:
-      await showPostReportSheet(context, postId);
+      await showReportSheet(
+        context,
+        ReportSubject(ReportSubjectKind.post, postId),
+      );
   }
 }
 
