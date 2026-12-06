@@ -464,11 +464,14 @@ class _HeightField extends StatelessWidget {
                       ),
                     ),
                     if (cm != null)
-                      Text(
-                        '${cm.round()} cm',
-                        maxLines: 1,
-                        style: typography.body.copyWith(
-                          color: colors.textSecondary,
+                      Flexible(
+                        child: Text(
+                          '${cm.round()} cm',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: typography.body.copyWith(
+                            color: colors.textSecondary,
+                          ),
                         ),
                       ),
                   ],

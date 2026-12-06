@@ -26,10 +26,12 @@ class AppFeedTabs<T> extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
         for (final (value, label) in tabs)
-          _FeedTab(
-            label: label,
-            active: value == selected,
-            onPressed: () => onChanged(value),
+          Flexible(
+            child: _FeedTab(
+              label: label,
+              active: value == selected,
+              onPressed: () => onChanged(value),
+            ),
           ),
       ],
     );
@@ -73,6 +75,7 @@ class _FeedTab extends StatelessWidget {
                   Text(
                     label,
                     maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: typography.bodyStrong.copyWith(
                       color: active ? colors.textPrimary : colors.textSecondary,
                     ),

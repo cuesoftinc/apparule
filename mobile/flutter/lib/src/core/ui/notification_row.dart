@@ -57,8 +57,8 @@ class NotificationRow extends StatelessWidget {
       onPressed: onPressed,
       radius: BorderRadius.circular(context.appRadii.xs),
       semanticLabel: '$name $detail${unread ? ', unread' : ''}',
-      builder: (context, state) => SizedBox(
-        height: 72,
+      builder: (context, state) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 72),
         child: Stack(
           alignment: Alignment.centerLeft,
           children: <Widget>[
