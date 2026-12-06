@@ -199,6 +199,11 @@ void main() {
       await bootToCapture(tester);
       await shootBothPosesThroughProcessing(tester);
 
+      await tester.scrollUntilVisible(
+        find.text('Retake Photos'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Retake Photos'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
@@ -632,6 +637,7 @@ void main() {
       await bootToCapture(
         tester,
         camera: CameraServiceFake(permissionDenied: true),
+        autoTimer: false,
       );
       await tester.pumpAndSettle();
 

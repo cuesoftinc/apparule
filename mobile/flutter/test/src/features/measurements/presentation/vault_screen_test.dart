@@ -85,7 +85,7 @@ void main() {
     // Latest values lead their rows (42.5 cm canonical, inches by default,
     // A-9); the 0.68 waist reads as Verify.
     expect(find.text('16.7 in'), findsOneWidget);
-    expect(find.text('Verify', skipOffstage: false), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r', Verify$')), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Download My Data'),
@@ -205,7 +205,7 @@ void main() {
     final repository = MeasurementRepositoryFake();
     await bootToVault(tester, measurementRepository: repository);
 
-    await tester.tap(find.text('Shoulder'));
+    await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
 
     repository.failNext = Exception('server 500');
@@ -220,7 +220,7 @@ void main() {
   testWidgets('per-session export sheet offers PDF and CSV; the share sheet '
       'receives the file (PLAT-004, F2-9, #387)', (tester) async {
     await bootToVault(tester);
-    await tester.tap(find.text('Shoulder'));
+    await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Export Session'), findsNWidgets(3));
