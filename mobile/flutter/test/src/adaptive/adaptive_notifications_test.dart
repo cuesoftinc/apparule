@@ -1,5 +1,3 @@
-import 'dart:ui' show Size;
-
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/notification_row.dart';
