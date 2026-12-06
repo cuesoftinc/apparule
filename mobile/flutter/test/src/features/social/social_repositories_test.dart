@@ -93,7 +93,7 @@ void main() {
     });
 
     test('Following lists followed designers, newest first; duration is '
-        'clamped to 3 to 90 s', () async {
+        'clamped to 3 to 20 s', () async {
       final fake = ReelRepositoryFake();
       final following = await fake.reels(following: true);
       expect(
@@ -108,7 +108,7 @@ void main() {
         posterAsset: sampleLookAsset('kwabena-kente-dress'),
         duration: const Duration(seconds: 200),
       );
-      expect(posted.durationMs, 90000);
+      expect(posted.durationMs, 20000);
     });
   });
 
