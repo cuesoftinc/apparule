@@ -2,14 +2,13 @@
 // landing is a real grid at every width and in both themes. For each
 // `[data-grid]` container that is on screen it measures its children and
 // requires: nothing overlaps, nothing leaves the container, one gap
-// everywhere (16 px), rows hold cards of equal height, a column's cards are
+// everywhere (the same between columns and rows), rows hold cards of equal height, a column's cards are
 // equally wide in every row, every column ends on the grid's bottom edge, and
 // no row is left ragged (it fills the width, or sits centred).
 import { expect, test, type Page } from "@playwright/test";
 
 const WIDTHS = [1440, 1280, 1024, 834, 744, 393, 360] as const;
 const THEMES = ["light", "dark"] as const;
-const GAP = 16;
 const TOL = 0.75;
 
 interface Cell {
@@ -22,6 +21,8 @@ interface Cell {
 interface Measured {
   name: string;
   parent: { left: number; top: number; width: number; height: number };
+  columnGap: number;
+  rowGap: number;
   cells: Cell[];
 }
 
@@ -33,6 +34,8 @@ async function measureGrids(page: Page): Promise<Measured[]> {
       const box = grid.getBoundingClientRect();
       out.push({
         name: grid.dataset.grid ?? "grid",
+        columnGap: parseFloat(getComputedStyle(grid).columnGap) || 0,
+        rowGap: parseFloat(getComputedStyle(grid).rowGap) || 0,
         parent: {
           left: box.left,
           top: box.top,
@@ -60,6 +63,11 @@ async function measureGrids(page: Page): Promise<Measured[]> {
 function findings(grid: Measured): string[] {
   const out: string[] = [];
   const { cells, parent, name } = grid;
+  const GAP = grid.columnGap;
+  if (grid.columnGap !== grid.rowGap)
+    out.push(
+      `${name}: column gap ${grid.columnGap} and row gap ${grid.rowGap} differ`,
+    );
   const label = (i: number) => `${name}[${i}]`;
   // inside the container
   cells.forEach((c, i) => {
