@@ -205,7 +205,6 @@ export function ChatPane({ id }: { id: string }) {
       </>
     );
   } else {
-    let lastDay = "";
     body = (
       <>
         {header}
@@ -241,10 +240,12 @@ export function ChatPane({ id }: { id: string }) {
                 </button>
               </div>
             ) : null}
-            {entries.map((entry) => {
+            {entries.map((entry, index) => {
               const day = dayKey(new Date(entry.message.created_at));
-              const divider = day !== lastDay;
-              lastDay = day;
+              const previous = entries[index - 1];
+              const divider =
+                !previous ||
+                dayKey(new Date(previous.message.created_at)) !== day;
               return (
                 <div key={entry.message.id} className="flex flex-col">
                   {divider ? (
