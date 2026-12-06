@@ -343,12 +343,17 @@ test.describe("iPad portrait 744", () => {
 test.describe("reduced motion", () => {
   test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
 
-  test("the switch and rows do not animate", async ({ page }) => {
+  test("the switch and its row do not animate", async ({ page }) => {
     await signIn(page);
     await page.goto("/dashboard/settings/notifications");
-    const duration = await page
+    const property = await page
       .getByRole("switch", { name: "Likes" })
-      .evaluate((el) => getComputedStyle(el).transitionDuration);
-    expect(duration.split(",").every((d) => parseFloat(d) === 0)).toBe(true);
+      .evaluate((el) => getComputedStyle(el).transitionProperty);
+    expect(property).toBe("none");
+    const row = await page
+      .getByRole("switch", { name: "Likes" })
+      .locator("xpath=ancestor::*[contains(@class,'min-h-14')][1]")
+      .evaluate((el) => getComputedStyle(el).transitionProperty);
+    expect(row).toBe("none");
   });
 });
