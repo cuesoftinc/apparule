@@ -215,7 +215,7 @@ void main() {
 
         expect(
           tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          colors.bgGround,
+          colors.bgSurface,
         );
         expect(find.text('New'), findsOneWidget);
         expect(tester.takeException(), isNull);
