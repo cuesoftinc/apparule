@@ -42,18 +42,20 @@ async function measureGrids(page: Page): Promise<Measured[]> {
           width: box.width,
           height: box.height,
         },
-        cells: [...grid.children].map((child) => {
-          const r = child.getBoundingClientRect();
-          return {
-            left: r.left,
-            top: r.top,
-            width: r.width,
-            height: r.height,
-            span:
-              child.hasAttribute("data-span") ||
-              child.querySelector(":scope > [data-span]") !== null,
-          };
-        }),
+        cells: [...grid.children]
+          .filter((child) => child.getBoundingClientRect().width > 0)
+          .map((child) => {
+            const r = child.getBoundingClientRect();
+            return {
+              left: r.left,
+              top: r.top,
+              width: r.width,
+              height: r.height,
+              span:
+                child.hasAttribute("data-span") ||
+                child.querySelector(":scope > [data-span]") !== null,
+            };
+          }),
       });
     }
     return out;
