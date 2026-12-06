@@ -152,10 +152,10 @@ class StoryMetrics {
       ? BorderRadius.circular(StoryCard.radius)
       : BorderRadius.zero;
 
-  /// The top of the state block (Figma y 276 iOS, 307.5 Android) less the
-  /// 32 dp padding a `StateMessage` carries.
+  /// The top of the `StateMessage` box, padding included (Figma instance y
+  /// 276 iOS, 307.5 Android).
   double get stateTop =>
-      card != null ? card!.height / 2 - 120 : (ios ? 276.0 : 307.5) - 32;
+      card != null ? card!.height / 2 - 120 : (ios ? 276.0 : 307.5);
 }
 
 /// The dark ground every story frame sits on, in Light and Dark.

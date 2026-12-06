@@ -156,15 +156,19 @@ class StoryViewersSheet extends ConsumerWidget {
             child: Column(
               children: <Widget>[
                 SizedBox(
-                  height: 28,
-                  child: Center(
-                    child: Container(
-                      width: 36,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: colors.lineStrong,
-                        borderRadius: BorderRadius.circular(
-                          context.appRadii.full,
+                  height: ios ? 28 : 48,
+                  child: Align(
+                    alignment: ios ? Alignment.center : Alignment.topCenter,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: ios ? 0 : 22),
+                      child: Container(
+                        width: ios ? 36 : 32,
+                        height: ios ? 5 : 4,
+                        decoration: BoxDecoration(
+                          color: colors.lineStrong,
+                          borderRadius: BorderRadius.circular(
+                            context.appRadii.full,
+                          ),
                         ),
                       ),
                     ),
