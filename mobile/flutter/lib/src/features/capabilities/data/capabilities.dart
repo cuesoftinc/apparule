@@ -19,7 +19,7 @@ enum Capability {
 }
 
 /// Which optional parts the server runs. Only a part the server says is off
-/// (`false`) is off; a missing key reads as on, so an older server hides nothing.
+/// (`false`) is off; a missing key reads as on.
 @immutable
 class Capabilities {
   const Capabilities({
@@ -109,7 +109,7 @@ bool isCapabilityUnavailable(Object error, [Capability? capability]) {
   return false;
 }
 
-/// Reads whether [capability] is on; unknown (loading, unreachable) reads as on.
+/// Whether `capability` is on; unknown (loading, unreachable) reads as on.
 extension CapabilityRef on WidgetRef {
   bool capabilityOn(Capability capability) =>
       watch(capabilitiesProvider).value?.has(capability) ?? true;

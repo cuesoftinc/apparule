@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
+import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -10,7 +11,6 @@ import 'package:apparule/src/features/live_events/presentation/events_screen.dar
 import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/fashion_weeks_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
-import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -340,8 +340,9 @@ void main() {
     testWidgets('a failed RSVP puts the pills back and toasts', (tester) async {
       final events = StubEvents()..list = <Event>[event('e1')];
       await _pump(tester, const EventScreen(id: 'e1'), StubLive(), events);
-      events.oneError = null;
-      events.list = <Event>[];
+      events
+        ..oneError = null
+        ..list = <Event>[];
       await tester.tap(find.text('Interested'));
       await tester.pumpAndSettle();
       expect(find.text('Something went wrong — try again.'), findsOneWidget);

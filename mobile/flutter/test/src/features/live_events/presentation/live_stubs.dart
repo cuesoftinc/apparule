@@ -87,18 +87,18 @@ EventAttendee guest(String name, {bool going = true, bool designer = false}) =>
 /// A live repository the test drives: what it answers, what it was asked.
 class StubLive implements LiveRepository {
   List<LiveStream> streams = <LiveStream>[];
-  Object? listError;
+  Error? listError;
   LiveStream? one;
-  Object? oneError;
+  Error? oneError;
   List<LiveComment> comments0 = <LiveComment>[];
-  Object? goLiveError;
+  Error? goLiveError;
   LiveIngest? ingestValue = const LiveIngest(
     url: 'rtmp://host:1935/live',
     streamKey: 'abc?key=k',
   );
   int notReadyStarts = 0;
   LiveSummary? summaryValue;
-  Object? summaryError;
+  Error? summaryError;
   final List<String> calls = <String>[];
   String? pinnedLook;
   bool? commentsAllowed;
@@ -198,15 +198,15 @@ class StubLive implements LiveRepository {
 /// An event repository the test drives.
 class StubEvents implements EventRepository {
   List<Event> list = <Event>[];
-  Object? listError;
+  Error? listError;
   Event? one;
-  Object? oneError;
+  Error? oneError;
   List<FashionWeek> weeks = <FashionWeek>[];
-  Object? weeksError;
+  Error? weeksError;
   List<EventAttendee> going = <EventAttendee>[];
   List<EventAttendee> interested = <EventAttendee>[];
-  Object? guestsError;
-  Object? createError;
+  Error? guestsError;
+  Error? createError;
   final List<String> calls = <String>[];
   Map<String, Object?>? created;
 

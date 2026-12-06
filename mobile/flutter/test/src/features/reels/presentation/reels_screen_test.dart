@@ -50,7 +50,7 @@ void main() {
     expect(find.bySemanticsLabel('Unlike'), findsWidgets);
   });
 
-  testWidgets('the ⋯ of a designer\'s own Reel offers Boost Reel', (
+  testWidgets("the ⋯ of a designer's own Reel offers Boost Reel", (
     tester,
   ) async {
     final first = (await ReelRepositoryFake().reels()).first;

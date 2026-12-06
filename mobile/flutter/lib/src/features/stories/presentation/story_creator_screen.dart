@@ -531,7 +531,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
           topInset: topInset,
           bottomInset: m.ios ? 68 : 131,
           shutter: GestureDetector(
-            // Without video a long press records nothing and its release takes the photo.
+            // No video: a long press records nothing; release takes the photo.
             onLongPressStart: (_) => unawaited(_hold()),
             onLongPressEnd: (_) =>
                 unawaited(_videoOn ? _letGo() : _shootIfReady()),

@@ -37,9 +37,7 @@ class BroadcastServiceHaishin implements BroadcastService {
       (s) => s.position == CameraPosition.back,
       orElse: () => _sources.first,
     );
-    final mixer = await MediaMixer.create(
-      options: const MediaMixerOptions(),
-    );
+    final mixer = await MediaMixer.create();
     await mixer.attachAudio(0, AudioSource());
     await mixer.attachVideo(0, _current);
     mixer.screen?.size = const ScreenObjectSize(width: _width, height: _height);

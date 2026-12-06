@@ -40,7 +40,7 @@ void main() {
     final phone = size.size.width < 600;
     for (final scale in <double>[1, 2]) {
       group('${size.name} at ${scale}x text', () {
-        testWidgets('a person\'s stories: a 9:16 card, no rail', (
+        testWidgets("a person's stories: a 9:16 card, no rail", (
           tester,
         ) async {
           await _open(tester, size.size, '/stories/sartoria.marchetti', scale);

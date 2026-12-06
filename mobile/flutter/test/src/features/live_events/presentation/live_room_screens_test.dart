@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
@@ -21,12 +19,11 @@ import 'package:apparule/src/features/live_events/presentation/go_live_summary_s
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_video.dart';
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/in_memory_persistence.dart';
 import '../../../../helpers/reduced_motion.dart';
@@ -486,7 +483,8 @@ void main() {
       expect(find.text('LIVE'), findsOneWidget);
       expect(
         find.text(
-          'Comments from viewers appear here. Share your live to get people watching.',
+          'Comments from viewers appear here. '
+          'Share your live to get people watching.',
         ),
         findsOneWidget,
       );
@@ -547,8 +545,7 @@ void main() {
       final rig = await open(tester);
       await tester.pumpAndSettle();
       // The fake exposes its stream through the service the screen listens to.
-      final service = rig.broadcast;
-      service.emit(BroadcastState.reconnecting);
+      final service = rig.broadcast..emit(BroadcastState.reconnecting);
       await tester.pump();
       await tester.pump();
       expect(find.text('Connection lost. Reconnecting…'), findsOneWidget);
