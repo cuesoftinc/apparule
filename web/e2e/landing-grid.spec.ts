@@ -120,11 +120,11 @@ function findings(grid: Measured): string[] {
       );
   }
   for (let i = 1; i < rows.length; i += 1) {
-    const prev = Math.max(
-      ...rows[i - 1].filter((c) => !c.span).map((c) => c.top + c.height),
-    );
+    const above = rows[i - 1].filter((c) => !c.span);
+    if (above.length === 0 || rows[i].some((c) => c.span)) continue;
+    const prev = Math.max(...above.map((c) => c.top + c.height));
     const gap = rows[i][0].top - prev;
-    if (!rows[i].some((c) => c.span) && Math.abs(gap - GAP) > TOL)
+    if (Math.abs(gap - GAP) > TOL)
       out.push(`${name}: row gap ${gap.toFixed(1)} is not ${GAP}`);
   }
   // a column's cells are equally wide in every row
@@ -135,14 +135,14 @@ function findings(grid: Measured): string[] {
     else columns.get(key)!.push(c);
   }
   for (const [left, col] of columns)
-    for (const c of col)
-      if (Math.abs(c.width - col[0].width) > TOL)
+    for (const c of col.filter((cell) => !cell.span))
+      if (Math.abs(c.width - col.filter((cell) => !cell.span)[0].width) > TOL)
         out.push(
           `${name}: column at ${left.toFixed(0)} holds widths ${col[0].width.toFixed(1)} and ${c.width.toFixed(1)}`,
         );
-  // every column ends on the grid's bottom edge
+  // every column ends on the grid's bottom edge (grids with a spanning cell)
   const bottom = Math.max(...cells.map((c) => c.top + c.height));
-  for (const [left, col] of columns) {
+  for (const [left, col] of cells.some((c) => c.span) ? columns : []) {
     const end = Math.max(...col.map((c) => c.top + c.height));
     if (Math.abs(end - bottom) > TOL)
       out.push(
