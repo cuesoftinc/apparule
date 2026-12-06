@@ -15,7 +15,7 @@ vi.mock("@/models/repositories/vault-repo", () => ({
   },
 }));
 
-import { useCapture } from "./use-capture";
+import { useCapture, type CaptureOutcome } from "./use-capture";
 
 const pendingSession = {
   id: "sess-p",
@@ -50,7 +50,7 @@ describe("useCapture", () => {
       createCaptureSession.mockResolvedValue(pendingSession);
       const onSaved = vi.fn();
       const { result } = renderHook(() => useCapture(onSaved));
-      let uploadPromise: Promise<void>;
+      let uploadPromise: Promise<CaptureOutcome>;
       act(() => {
         uploadPromise = result.current.upload(front, side, 168);
       });
@@ -88,7 +88,7 @@ describe("useCapture", () => {
         ),
       );
       const { result } = renderHook(() => useCapture(vi.fn()));
-      let uploadPromise: Promise<void>;
+      let uploadPromise: Promise<CaptureOutcome>;
       act(() => {
         uploadPromise = result.current.upload(front, side, 168);
       });
@@ -131,7 +131,7 @@ describe("useCapture", () => {
         ),
       );
       const { result } = renderHook(() => useCapture(vi.fn()));
-      let uploadPromise: Promise<void>;
+      let uploadPromise: Promise<CaptureOutcome>;
       act(() => {
         uploadPromise = result.current.upload(front, side, 168);
       });
@@ -159,7 +159,7 @@ describe("useCapture", () => {
         }),
       );
       const { result } = renderHook(() => useCapture(vi.fn()));
-      let uploadPromise: Promise<void>;
+      let uploadPromise: Promise<CaptureOutcome>;
       act(() => {
         uploadPromise = result.current.upload(front, side, 168);
       });
@@ -173,6 +173,50 @@ describe("useCapture", () => {
     }
   });
 
+  it("reports how each upload ended; a network failure is not a QC failure", async () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useCapture(vi.fn()));
+      const run = async (): Promise<CaptureOutcome> => {
+        let outcome!: Promise<CaptureOutcome>;
+        act(() => {
+          outcome = result.current.upload(front, side, 168);
+        });
+        let value!: CaptureOutcome;
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1900);
+          value = await outcome;
+        });
+        return value;
+      };
+
+      createCaptureSession.mockResolvedValueOnce(pendingSession);
+      expect(await run()).toBe("results");
+
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError("blurry", "Hold steady and retake", 422, {
+          pose: "side",
+          guidance: "Hold steady and retake",
+        }),
+      );
+      expect(await run()).toBe("qc");
+      expect(result.current.uploadFailed).toBe(false);
+
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError("pipeline_busy", "Measuring took too long", 503),
+      );
+      expect(await run()).toBe("error");
+      expect(result.current.uploadFailed).toBe(true);
+      expect(result.current.qcFailure).toBeNull();
+
+      createCaptureSession.mockRejectedValueOnce(new TypeError("offline"));
+      expect(await run()).toBe("error");
+      expect(result.current.phase).toBe("idle");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("save completes the pending session; retake purges it", async () => {
     vi.useFakeTimers();
     try {
@@ -181,7 +225,7 @@ describe("useCapture", () => {
       deleteSession.mockResolvedValue(undefined);
       const onSaved = vi.fn();
       const { result } = renderHook(() => useCapture(onSaved));
-      let uploadPromise: Promise<void>;
+      let uploadPromise: Promise<CaptureOutcome>;
       act(() => {
         uploadPromise = result.current.upload(front, side, 168);
       });

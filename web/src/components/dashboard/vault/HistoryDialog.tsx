@@ -1,0 +1,180 @@
+"use client";
+
+// Figma file A, Web pages 07 "Measurement History": one radio row per
+// session (date, method, count, two headline values in cm, an Active pill),
+// Delete This Session under the list, and a skeleton while the list loads.
+import clsx from "clsx";
+import { Play, Trash2 } from "lucide-react";
+import type { MeasurementSession } from "@/models";
+import { VaultDialog } from "./VaultDialog";
+
+function sessionSummary(session: MeasurementSession): string {
+  const value = (name: string) =>
+    session.measurements.find((m) => m.name === name)?.value_cm;
+  const bust = value("bust") ?? value("chest");
+  const parts = [
+    session.method === "manual" ? "Manual" : "Scan",
+    `${session.measurements.length} measurements`,
+  ];
+  const shoulder = value("shoulder");
+  if (shoulder !== undefined) parts.push(`shoulder ${shoulder.toFixed(1)}`);
+  if (bust !== undefined) parts.push(`bust ${bust.toFixed(1)}`);
+  return parts.join(" · ");
+}
+
+export interface HistoryDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  sessions: MeasurementSession[];
+  loading: boolean;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onDelete: (session: MeasurementSession) => void;
+  onExport: (session: MeasurementSession, format: "csv" | "pdf") => void;
+}
+
+const LINK_ROW =
+  "inline-flex h-9 cursor-pointer items-center gap-2 rounded-card px-2 text-body font-medium transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none";
+
+export function HistoryDialog({
+  open,
+  onOpenChange,
+  sessions,
+  loading,
+  selectedId,
+  onSelect,
+  onDelete,
+  onExport,
+}: HistoryDialogProps) {
+  const selected = sessions.find((s) => s.id === selectedId) ?? null;
+  return (
+    <VaultDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Measurement History"
+      testId="history-dialog"
+    >
+      {loading ? (
+        <ul
+          aria-busy="true"
+          data-testid="history-loading"
+          className="flex flex-col gap-4 px-8 py-8"
+        >
+          {[0, 1, 2].map((i) => (
+            <li key={i} className="flex items-center gap-4">
+              <span className="size-[52px] shrink-0 rounded-card bg-border/50" />
+              <span className="flex flex-col gap-2">
+                <span className="h-3 w-40 rounded-card bg-border/50" />
+                <span className="h-3 w-24 rounded-card bg-border/50" />
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : sessions.length === 0 ? (
+        <p className="px-6 py-8 text-body text-text-2">No sessions yet.</p>
+      ) : (
+        <div className="flex flex-col px-4 pb-3 pt-2">
+          <ul
+            role="radiogroup"
+            aria-label="Measurement sessions"
+            className="flex flex-col"
+            data-testid="history-list"
+          >
+            {sessions.map((session) => {
+              const checked = session.id === selectedId;
+              return (
+                <li key={session.id} className="border-b border-border">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={checked}
+                    onClick={() => onSelect(session.id)}
+                    className={clsx(
+                      "flex w-full cursor-pointer items-center gap-4 px-2 py-4 text-left transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                      checked
+                        ? "bg-accent-start/10"
+                        : "hover:bg-border/30 active:bg-border/50",
+                    )}
+                  >
+                    <span
+                      aria-hidden
+                      className={clsx(
+                        "grid size-6 shrink-0 place-items-center rounded-pill border-2",
+                        checked ? "border-accent-start" : "border-text-2/50",
+                      )}
+                    >
+                      {checked ? (
+                        <span className="size-3 rounded-pill bg-accent-start" />
+                      ) : null}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-body font-semibold text-text">
+                        {formatSessionDate(session.created_at)}
+                      </span>
+                      <span className="truncate text-caption text-text-2">
+                        {sessionSummary(session)}
+                      </span>
+                    </span>
+                    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill bg-success/14 px-3 text-caption font-semibold text-success-text">
+                      <Play size={12} aria-hidden fill="currentColor" />
+                      Active
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {selected ? (
+            <div className="flex flex-wrap items-center gap-1 pt-2">
+              <button
+                type="button"
+                onClick={() => onDelete(selected)}
+                data-testid="history-delete"
+                className={clsx(LINK_ROW, "text-error")}
+              >
+                <Trash2 size={20} aria-hidden />
+                Delete This Session
+              </button>
+              <span className="grow" />
+              <button
+                type="button"
+                onClick={() => onExport(selected, "csv")}
+                className={clsx(LINK_ROW, "text-link")}
+              >
+                Export CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => onExport(selected, "pdf")}
+                className={clsx(LINK_ROW, "text-link")}
+              >
+                Export PDF
+              </button>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </VaultDialog>
+  );
+}
+
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/** "Nov 22, 2026": the UTC date the session was taken. */
+export function formatSessionDate(iso: string): string {
+  const d = new Date(iso);
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+}

@@ -88,3 +88,9 @@ attribution and license.
 - "Afri Art Fashion Show Model 2024.jpg" by Thehopemonger, CC BY-SA 4.0, via Wikimedia Commons
 - Source: https://commons.wikimedia.org/wiki/File:Afri_Art_Fashion_Show_Model_2024.jpg
 - Used by: seed `post-evening-gown` (maisonbisi); marketing eveningwear order thumb + maisonbisi avatar; dev gallery GridTile exemplar
+
+## body-render-front.jpg, body-render-side.jpg, body-render-back.jpg
+
+The body preview fixtures of the vault's 3D Body panel, copied unchanged from
+`mobile/flutter/assets/seed/dev/demo/` so the web and the app show the same
+render in TEST_MODE.

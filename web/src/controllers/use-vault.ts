@@ -43,6 +43,13 @@ export function useVault() {
     return load();
   }, [load]);
 
+  /** Re-read the sessions without blanking the page (the history card). */
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = useCallback(() => {
+    setRefreshing(true);
+    return load().finally(() => setRefreshing(false));
+  }, [load]);
+
   const latest: Measurement[] = useMemo(
     () => latestMeasurements(sessions),
     [sessions],
@@ -91,8 +98,10 @@ export function useVault() {
     latest,
     freshness,
     loading,
+    refreshing,
     error,
     reload,
+    refresh,
     addManualSession,
     deleteSession,
     exportSession,
