@@ -1,0 +1,275 @@
+import 'package:apparule/src/core/ui/audience_selector.dart' show AdAudience;
+import 'package:apparule/src/features/ads/domain/campaign.dart';
+import 'package:flutter/foundation.dart';
+
+/// VAT on an ad budget (C67): added on top of the budget, with its reason.
+@immutable
+class AdVat {
+  const AdVat({
+    required this.rateBps,
+    required this.amountMinor,
+    required this.reason,
+  });
+
+  static const AdVat none = AdVat(rateBps: 0, amountMinor: 0, reason: '');
+
+  final int rateBps;
+  final int amountMinor;
+  final String reason;
+
+  bool get charged => amountMinor > 0;
+
+  /// 7.5 for 750 basis points.
+  String get percent {
+    final whole = rateBps ~/ 100;
+    final tenth = rateBps % 100;
+    return tenth == 0 ? '$whole' : '$whole.${tenth ~/ 10}';
+  }
+}
+
+/// One currency an ad can be paid in, and whether its provider is set up.
+@immutable
+class AdCurrency {
+  const AdCurrency({
+    required this.code,
+    required this.provider,
+    required this.available,
+  });
+
+  final String code;
+  final String provider;
+  final bool available;
+}
+
+/// The rate card for a currency: the price per 1,000 and the minimum budget.
+@immutable
+class RateCard {
+  const RateCard({
+    required this.currency,
+    required this.currencies,
+    required this.minimumMinor,
+    required this.feedCpmMinor,
+    required this.storyCpmMinor,
+  });
+
+  final String currency;
+  final List<AdCurrency> currencies;
+  final int minimumMinor;
+  final int feedCpmMinor;
+  final int storyCpmMinor;
+}
+
+@immutable
+class AudienceDraft {
+  const AudienceDraft({
+    this.kind = AdAudience.everyone,
+    this.styleTags = const <String>[],
+    this.country = 'NG',
+  });
+
+  final AdAudience kind;
+  final List<String> styleTags;
+  final String country;
+
+  AudienceDraft copyWith({
+    AdAudience? kind,
+    List<String>? styleTags,
+    String? country,
+  }) => AudienceDraft(
+    kind: kind ?? this.kind,
+    styleTags: styleTags ?? this.styleTags,
+    country: country ?? this.country,
+  );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'kind': kind.name,
+    if (kind == AdAudience.interests) 'style_tags': styleTags,
+    'regions': <Map<String, String>>[
+      <String, String>{'country': country},
+    ],
+  };
+}
+
+/// A campaign as the create steps build it.
+@immutable
+class AdDraft {
+  const AdDraft({
+    required this.name,
+    required this.placements,
+    required this.audience,
+    required this.currency,
+    required this.budgetMinor,
+    required this.startsAt,
+    required this.endsAt,
+    this.postId,
+    this.mediaId,
+    this.headline,
+    this.cta = 'view_look',
+  });
+
+  final String name;
+  final List<AdPlacement> placements;
+  final AudienceDraft audience;
+  final String currency;
+  final int budgetMinor;
+  final DateTime startsAt;
+  final DateTime endsAt;
+  final String? postId;
+  final String? mediaId;
+  final String? headline;
+  final String cta;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'name': name,
+    'creative': postId != null
+        ? <String, Object?>{
+            'kind': 'promoted_post',
+            'post_id': postId,
+            'cta': cta,
+          }
+        : <String, Object?>{
+            'kind': 'story_ad',
+            'media_id': mediaId,
+            'headline': headline,
+            'cta': cta,
+          },
+    'placements': <String>[for (final p in placements) p.name],
+    'audience': audience.toJson(),
+    'currency': currency,
+    'budget_minor': budgetMinor,
+    'starts_at': startsAt.toUtc().toIso8601String(),
+    'ends_at': endsAt.toUtc().toIso8601String(),
+  };
+}
+
+/// What a campaign costs: the budget, VAT on top and the total charged.
+@immutable
+class AdCost {
+  const AdCost({
+    required this.budgetMinor,
+    required this.vat,
+    required this.totalMinor,
+    required this.currency,
+  });
+
+  final int budgetMinor;
+  final AdVat vat;
+  final int totalMinor;
+  final String currency;
+}
+
+/// The hosted checkout an approved campaign is paid through.
+@immutable
+class AdCheckout {
+  const AdCheckout({
+    required this.campaign,
+    required this.provider,
+    required this.reference,
+    required this.cost,
+    this.url,
+  });
+
+  final Campaign campaign;
+  final String provider;
+  final String reference;
+  final AdCost cost;
+
+  /// The provider's hosted page; null when the provider needs no page.
+  final String? url;
+}
+
+/// What paying came to once the provider answered.
+enum AdPaymentState { pending, settled }
+
+/// One day of a campaign's report.
+@immutable
+class ReportDay {
+  const ReportDay({
+    required this.day,
+    required this.impressions,
+    required this.reach,
+    required this.clicks,
+  });
+
+  final DateTime day;
+  final int impressions;
+  final int reach;
+  final int clicks;
+}
+
+/// A campaign's report totals and its days.
+@immutable
+class CampaignReport {
+  const CampaignReport({
+    required this.reach,
+    required this.impressions,
+    required this.clicks,
+    required this.days,
+  });
+
+  static const CampaignReport empty = CampaignReport(
+    reach: 0,
+    impressions: 0,
+    clicks: 0,
+    days: <ReportDay>[],
+  );
+
+  final int reach;
+  final int impressions;
+  final int clicks;
+  final List<ReportDay> days;
+}
+
+/// The ad behind a sponsored card, a story ad group or a menu: what the
+/// engine served with it (the serve id, the creative and the advertiser).
+@immutable
+class ServedAd {
+  const ServedAd({
+    required this.serveId,
+    required this.advertiser,
+    required this.advertiserUsername,
+    required this.kind,
+    this.advertiserAvatar,
+    this.postId,
+    this.mediaUrl,
+    this.headline,
+    this.cta,
+  });
+
+  final String serveId;
+  final String advertiser;
+  final String advertiserUsername;
+  final String? advertiserAvatar;
+
+  /// `promoted_post` or `story_ad`.
+  final String kind;
+  final String? postId;
+  final String? mediaUrl;
+  final String? headline;
+  final String? cta;
+}
+
+/// The label the engine's call-to-action key reads as.
+String adCtaLabel(String? cta) => switch (cta) {
+  'request_look' => 'Request This Look',
+  'view_profile' => 'View Profile',
+  'shop_the_look' || 'view_look' || null => 'Shop the Look',
+  final other => other,
+};
+
+/// The call-to-action keys the creative step offers.
+const List<String> adCtaKeys = <String>[
+  'view_look',
+  'request_look',
+  'view_profile',
+];
+
+/// What the viewer lets ads use to pick them (the Ad Why controls): who they
+/// follow, and where they are.
+@immutable
+class AdControls {
+  const AdControls({this.useFollows = true, this.useLocation = true});
+
+  final bool useFollows;
+  final bool useLocation;
+}

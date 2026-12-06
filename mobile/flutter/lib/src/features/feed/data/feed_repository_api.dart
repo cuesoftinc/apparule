@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/features/ads/data/ads_json.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository_api.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
@@ -59,6 +60,7 @@ FeedItem feedItemFromJson(Map<String, dynamic> json) {
       why: advertiser.displayName,
       post: isReel ? null : PostRepositoryApi.postFromJson(json),
       reel: isReel ? reelFromJson(json) : null,
+      ad: servedAdFromJson(sponsored),
     );
   }
   final by = repostedByOf(json);

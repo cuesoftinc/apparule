@@ -5,6 +5,7 @@ import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
+import 'package:apparule/src/features/ads/data/ads_repository_api.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
@@ -319,7 +320,11 @@ List<Override> fakeRepositoryOverrides({
   adsRepositoryProvider.overrideWith(
     (ref) =>
         adsRepository ??
-        AdsRepositoryFake(viewer: ref.watch(viewerPersonaProvider).username),
+        (apiSocial
+            ? AdsRepositoryApi(dio: _socialDio(ref))
+            : AdsRepositoryFake(
+                viewer: ref.watch(viewerPersonaProvider).username,
+              )),
   ),
   feedRepositoryProvider.overrideWith(
     (ref) =>

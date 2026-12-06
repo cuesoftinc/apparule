@@ -17,17 +17,23 @@ Future<void> showPostOptionsSheet(
   String? authorUsername,
   String? authorName,
   VoidCallback? onRequest,
+  VoidCallback? onBoost,
 }) async {
   final l10n = context.l10n;
   final action = await Sheet.show<_PostOption>(
     context,
     title: l10n.postOptionsTitle,
-    child: _OptionsMenu(canRequest: onRequest != null),
+    child: _OptionsMenu(
+      canRequest: onRequest != null,
+      canBoost: onBoost != null,
+    ),
   );
   if (!context.mounted) return;
   switch (action) {
     case _PostOption.request:
       onRequest?.call();
+    case _PostOption.boost:
+      onBoost?.call();
     case _PostOption.copyLink:
       await _copyPermalink(context, postId);
     case _PostOption.report:
@@ -56,12 +62,13 @@ Future<void> _copyPermalink(BuildContext context, String postId) async {
   messenger.showSnackBar(SnackBar(content: Text(copied)));
 }
 
-enum _PostOption { request, copyLink, report }
+enum _PostOption { request, boost, copyLink, report }
 
 class _OptionsMenu extends StatelessWidget {
-  const _OptionsMenu({required this.canRequest});
+  const _OptionsMenu({required this.canRequest, required this.canBoost});
 
   final bool canRequest;
+  final bool canBoost;
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +81,12 @@ class _OptionsMenu extends StatelessWidget {
             label: l10n.postRequestCta,
             icon: LucideIcons.ruler,
             onTap: () => Navigator.of(context).pop(_PostOption.request),
+          ),
+        if (canBoost)
+          _MenuRow(
+            label: 'Boost Post',
+            icon: LucideIcons.megaphone,
+            onTap: () => Navigator.of(context).pop(_PostOption.boost),
           ),
         _MenuRow(
           label: l10n.postOptionsCopyLink,

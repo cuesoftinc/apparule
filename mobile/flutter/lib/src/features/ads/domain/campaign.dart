@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:flutter/foundation.dart';
 
 /// The statuses of a campaign (Ads Manager).
@@ -9,7 +10,9 @@ enum CampaignStatus {
   active,
   paused,
   budgetUsed,
-  ended;
+  ended,
+  approved,
+  cancelled;
 
   /// The wire name, `in_review`.
   String get wireName => switch (this) {
@@ -55,6 +58,13 @@ class Campaign {
     required this.paidAt,
     this.rejectionReasons = const <String>[],
     this.placements = const <AdPlacement>[AdPlacement.feed, AdPlacement.story],
+    this.mediaUrl,
+    this.postId,
+    this.startsAt,
+    this.endsAt,
+    this.pausedReason,
+    this.paid = true,
+    this.vat = AdVat.none,
   });
 
   final String id;
@@ -73,12 +83,33 @@ class Campaign {
   final List<String> rejectionReasons;
   final List<AdPlacement> placements;
 
+  /// The served creative picture, when the engine gave one.
+  final String? mediaUrl;
+
+  /// The post a promoted-post campaign boosts.
+  final String? postId;
+  final DateTime? startsAt;
+  final DateTime? endsAt;
+  final String? pausedReason;
+
+  /// False until the budget is paid (draft, in review, approved).
+  final bool paid;
+
+  /// VAT on the budget (C67), zero until the engine computes it.
+  final AdVat vat;
+
+  int get remainingMinor => budgetMinor - spentMinor;
+
   double get spendFraction => budgetMinor == 0 ? 0 : spentMinor / budgetMinor;
 
   Campaign copyWith({
     CampaignStatus? status,
     int? budgetMinor,
     int? spentMinor,
+    int? reached,
+    int? clicks,
+    int? saves,
+    List<int>? dailyReach,
   }) => Campaign(
     id: id,
     owner: owner,
@@ -88,13 +119,20 @@ class Campaign {
     budgetMinor: budgetMinor ?? this.budgetMinor,
     spentMinor: spentMinor ?? this.spentMinor,
     currency: currency,
-    reached: reached,
-    clicks: clicks,
-    saves: saves,
-    dailyReach: dailyReach,
+    reached: reached ?? this.reached,
+    clicks: clicks ?? this.clicks,
+    saves: saves ?? this.saves,
+    dailyReach: dailyReach ?? this.dailyReach,
     paidAt: paidAt,
     rejectionReasons: rejectionReasons,
     placements: placements,
+    mediaUrl: mediaUrl,
+    postId: postId,
+    startsAt: startsAt,
+    endsAt: endsAt,
+    pausedReason: pausedReason,
+    paid: paid,
+    vat: vat,
   );
 }
 
@@ -107,13 +145,28 @@ class Receipt {
     required this.amountMinor,
     required this.currency,
     required this.paidAt,
+    this.id,
+    this.number,
+    this.vat = AdVat.none,
+    this.provider,
+    this.pdfUrl,
   });
 
   final String campaignId;
   final String title;
+
+  /// The budget bought, before VAT.
   final int amountMinor;
   final String currency;
   final DateTime paidAt;
+  final String? id;
+  final String? number;
+  final AdVat vat;
+  final String? provider;
+  final String? pdfUrl;
+
+  /// The budget and the VAT on top: what the advertiser paid.
+  int get totalMinor => amountMinor + vat.amountMinor;
 }
 
 /// The audience estimate for a budget.
@@ -124,10 +177,22 @@ class Estimate {
     required this.reachHigh,
     required this.belowMinimum,
     required this.minimumMinor,
+    this.impressionsLow = 0,
+    this.impressionsHigh = 0,
+    this.audienceUnder,
+    this.cpmMinor = 0,
+    this.vat = AdVat.none,
   });
 
   final int reachLow;
   final int reachHigh;
   final bool belowMinimum;
   final int minimumMinor;
+  final int impressionsLow;
+  final int impressionsHigh;
+
+  /// Set when the audience is too small to name (D78): "Under 1,000".
+  final int? audienceUnder;
+  final int cpmMinor;
+  final AdVat vat;
 }

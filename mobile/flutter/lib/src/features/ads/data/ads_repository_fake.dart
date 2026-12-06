@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 
 /// The TEST_MODE ads fake over the sample world. The rate card minimum is
@@ -56,16 +57,49 @@ class AdsRepositoryFake implements AdsRepository {
     required int budgetMinor,
     required String currency,
     required int days,
+    List<AdPlacement> placements = const <AdPlacement>[
+      AdPlacement.feed,
+      AdPlacement.story,
+    ],
+    AudienceDraft audience = const AudienceDraft(),
+    DateTime? startsAt,
   }) async {
     final below = budgetMinor < minimumMinor;
     final reach = (budgetMinor / 100 * 0.16 * (days / 7)).round();
+    final impressions = (budgetMinor * 1000 / _cpmMinor).round();
     return Estimate(
       reachLow: below ? 0 : (reach * 0.6).round(),
       reachHigh: below ? 0 : reach,
       belowMinimum: below,
       minimumMinor: minimumMinor,
+      impressionsLow: below ? 0 : (impressions * 0.75).round(),
+      impressionsHigh: below ? 0 : (impressions * 1.25).round(),
+      cpmMinor: _cpmMinor,
+      vat: _vatOf(budgetMinor),
     );
   }
+
+  static const int _cpmMinor = 250000;
+
+  AdVat _vatOf(int budgetMinor) => AdVat(
+    rateBps: 750,
+    amountMinor: (budgetMinor * 750 / 10000).round(),
+    reason: 'VAT at 7.5% for advertisers in Nigeria',
+  );
+
+  @override
+  Future<RateCard> rateCard({String? currency}) async => const RateCard(
+    currency: 'NGN',
+    currencies: <AdCurrency>[
+      AdCurrency(code: 'NGN', provider: 'paystack', available: true),
+      AdCurrency(code: 'USD', provider: 'stripe', available: true),
+      AdCurrency(code: 'GBP', provider: 'stripe', available: true),
+      AdCurrency(code: 'EUR', provider: 'stripe', available: true),
+    ],
+    minimumMinor: minimumMinor,
+    feedCpmMinor: _cpmMinor,
+    storyCpmMinor: 300000,
+  );
 
   Campaign _swap(String id, Campaign Function(Campaign c) change) {
     final i = _all.indexWhere((c) => c.id == id);
@@ -73,22 +107,33 @@ class AdsRepositoryFake implements AdsRepository {
   }
 
   @override
-  Future<Campaign> submit({
-    required Creative creative,
-    required String name,
-    required int budgetMinor,
-    required String currency,
-  }) async {
-    final rejected = (creative.headline ?? '').trim().isEmpty;
+  Future<String> uploadCreative(
+    String source, {
+    void Function(double fraction)? onProgress,
+  }) async => source;
+
+  @override
+  Future<Campaign> create(AdDraft draft) async {
+    final creative = Creative(
+      mediaAsset: draft.postId ?? draft.mediaId ?? '',
+      cta: adCtaLabel(draft.cta),
+      headline: draft.headline,
+    );
+    final rejected =
+        draft.postId == null && (creative.headline ?? '').trim().isEmpty;
     final campaign = Campaign(
       id: 'cmp-own-${_all.length + 1}',
       owner: viewer,
-      name: name,
-      status: rejected ? CampaignStatus.rejected : CampaignStatus.inReview,
+      name: draft.name,
+      status: rejected ? CampaignStatus.rejected : CampaignStatus.approved,
       creative: creative,
-      budgetMinor: budgetMinor,
+      budgetMinor: draft.budgetMinor,
       spentMinor: 0,
-      currency: currency,
+      currency: draft.currency,
+      paid: false,
+      vat: _vatOf(draft.budgetMinor),
+      startsAt: draft.startsAt,
+      endsAt: draft.endsAt,
       reached: 0,
       clicks: 0,
       saves: 0,
@@ -103,16 +148,94 @@ class AdsRepositoryFake implements AdsRepository {
   }
 
   @override
-  Future<Receipt> pay(String id) async {
+  Future<Campaign> submit(String id) async => _swap(
+    id,
+    (c) => c.copyWith(status: CampaignStatus.inReview),
+  );
+
+  @override
+  Future<AdCheckout> pay(String id) async {
     final c = await campaign(id);
-    return Receipt(
-      campaignId: id,
-      title: c.name,
-      amountMinor: c.budgetMinor,
-      currency: c.currency,
-      paidAt: c.paidAt,
+    final vat = _vatOf(c.budgetMinor);
+    return AdCheckout(
+      campaign: c,
+      provider: 'paystack',
+      reference: 'adc_fake_$id',
+      cost: AdCost(
+        budgetMinor: c.budgetMinor,
+        vat: vat,
+        totalMinor: c.budgetMinor + vat.amountMinor,
+        currency: c.currency,
+      ),
     );
   }
+
+  @override
+  Future<AdPaymentState> verifyPayment(String id, String reference) async {
+    _swap(
+      id,
+      (c) => c.copyWith(
+        status: (c.startsAt ?? sampleNow).isAfter(sampleNow)
+            ? CampaignStatus.scheduled
+            : CampaignStatus.active,
+      ),
+    );
+    return AdPaymentState.settled;
+  }
+
+  @override
+  Future<Campaign> cancel(String id) async =>
+      _swap(id, (c) => c.copyWith(status: CampaignStatus.cancelled));
+
+  @override
+  Future<CampaignReport> report(String id) async {
+    final c = await campaign(id);
+    return CampaignReport(
+      reach: c.reached,
+      impressions: c.reached * 2,
+      clicks: c.clicks,
+      days: <ReportDay>[
+        for (var i = 0; i < c.dailyReach.length; i++)
+          ReportDay(
+            day: sampleNow.subtract(Duration(days: c.dailyReach.length - i)),
+            impressions: c.dailyReach[i] * 2,
+            reach: c.dailyReach[i],
+            clicks: 0,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<Receipt> receipt(String id) async =>
+      (await receipts()).firstWhere((r) => r.campaignId == id || r.id == id);
+
+  @override
+  Future<List<String>> why(String serveId) async => const <String>[
+    'You follow designers who make Ankara and Aso Oke',
+    'You are in Lagos, where this designer ships',
+  ];
+
+  @override
+  Future<void> hide(String serveId, {String? reason}) async {}
+
+  @override
+  Future<void> reportAd(String serveId, {required String reason}) async {}
+
+  AdControls _controls = const AdControls();
+
+  @override
+  Future<AdControls> controls() async => _controls;
+
+  @override
+  Future<AdControls> setControls({bool? useFollows, bool? useLocation}) async =>
+      _controls = AdControls(
+        useFollows: useFollows ?? _controls.useFollows,
+        useLocation: useLocation ?? _controls.useLocation,
+      );
+
+  @override
+  Future<void> event(String serveId, {required bool click}) async {}
 
   @override
   Future<Campaign> pause(String id) async =>
@@ -127,15 +250,29 @@ class AdsRepositoryFake implements AdsRepository {
       _swap(id, (c) => c.copyWith(status: CampaignStatus.ended));
 
   @override
-  Future<Campaign> addBudget(String id, int extraMinor) async => _swap(
-    id,
-    (c) => c.copyWith(
-      budgetMinor: c.budgetMinor + extraMinor,
-      status: c.status == CampaignStatus.budgetUsed
-          ? CampaignStatus.active
-          : c.status,
-    ),
-  );
+  Future<AdCheckout> addBudget(String id, int extraMinor) async {
+    final c = _swap(
+      id,
+      (c) => c.copyWith(
+        budgetMinor: c.budgetMinor + extraMinor,
+        status: c.status == CampaignStatus.budgetUsed
+            ? CampaignStatus.active
+            : c.status,
+      ),
+    );
+    final vat = _vatOf(extraMinor);
+    return AdCheckout(
+      campaign: c,
+      provider: 'paystack',
+      reference: 'adc_fake_${id}_top',
+      cost: AdCost(
+        budgetMinor: extraMinor,
+        vat: vat,
+        totalMinor: extraMinor + vat.amountMinor,
+        currency: c.currency,
+      ),
+    );
+  }
 
   @override
   Future<List<Receipt>> receipts() async => <Receipt>[
@@ -148,6 +285,9 @@ class AdsRepositoryFake implements AdsRepository {
           amountMinor: c.budgetMinor,
           currency: c.currency,
           paidAt: c.paidAt,
+          id: 'rcp-${c.id}',
+          number: 'APR-AD-202612-${c.id.hashCode.abs() % 99999}',
+          vat: _vatOf(c.budgetMinor),
         ),
   ];
 

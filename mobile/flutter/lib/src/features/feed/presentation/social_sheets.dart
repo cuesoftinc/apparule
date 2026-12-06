@@ -6,6 +6,8 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
+import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/feed/presentation/look_sheet.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -126,18 +128,18 @@ Future<void> showLookSheet(
 }
 
 /// Ad Menu (Figma 520:51464): the options on a sponsored post or story.
+/// [campaignId] is the serve id the engine issued with the card.
 Future<void> showAdMenuSheet(
   BuildContext context, {
   required String campaignId,
-}) =>
-    Sheet.show<void>(context, title: 'Ad', child: const SizedBox(height: 160));
+  ServedAd? ad,
+  VoidCallback? onHidden,
+}) => showAdMenu(context, serveId: campaignId, ad: ad, onHidden: onHidden);
 
 /// Ad Why (Figma 314:1652): why this ad is shown to the viewer.
 Future<void> showAdWhySheet(
   BuildContext context, {
   required String campaignId,
-}) => Sheet.show<void>(
-  context,
-  title: 'Why You See This Ad',
-  child: const SizedBox(height: 160),
-);
+  ServedAd? ad,
+  VoidCallback? onHidden,
+}) => showAdWhy(context, serveId: campaignId, ad: ad, onHidden: onHidden);

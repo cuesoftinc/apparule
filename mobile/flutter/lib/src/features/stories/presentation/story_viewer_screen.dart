@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
+import 'package:apparule/src/features/stories/presentation/story_ad_page.dart';
 import 'package:apparule/src/features/stories/presentation/story_player.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/features/stories/presentation/story_states.dart';
@@ -269,6 +270,23 @@ class _Person extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    if (username.startsWith('ad:')) {
+      final ad = (ref.watch(homeStoryTrayProvider).value ?? const [])
+          .where((e) => e.username == username)
+          .firstOrNull
+          ?.ad;
+      final card = StoryCard.of(context);
+      final view = ad == null
+          ? const StoryLoadingView()
+          : StoryAdPage(
+              key: ValueKey<String>(username),
+              ad: ad,
+              active: active,
+              onClose: onClose,
+              onNext: onNext,
+            );
+      return card == null ? view : _framed(card, view);
+    }
     final mine = username == StoryViewerScreen.ownKey;
     final group = mine
         ? ref.watch(ownStoryGroupProvider)

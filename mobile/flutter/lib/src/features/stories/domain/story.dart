@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:flutter/foundation.dart';
 
 /// The kind of a ring in the tray: Live first, then the viewer's own,
@@ -111,7 +112,16 @@ class StoryTrayEntry {
     required this.avatarAsset,
     required this.kind,
     this.liveStreamId,
+    this.ad,
   });
+
+  /// The key a sponsored group carries in [username]: the viewer's page key
+  /// and the route parameter. It never collides with a username.
+  static String adKey(String serveId) => 'ad:$serveId';
+
+  /// Set on a sponsored group: what the engine served with it. The group has
+  /// no stories of its own; the viewer draws the ad.
+  final ServedAd? ad;
 
   final String username;
   final String displayName;
