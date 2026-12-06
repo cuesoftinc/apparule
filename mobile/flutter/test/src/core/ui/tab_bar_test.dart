@@ -34,6 +34,27 @@ void main() {
           size: const Size(393, 852),
         );
 
+        testWidgets('draws nothing beside the side rail (iPad widths)', (
+          tester,
+        ) async {
+          for (final size in const <Size>[
+            Size(744, 1133),
+            Size(834, 1194),
+            Size(1133, 744),
+          ]) {
+            await pumpComponent(
+              tester,
+              AppTabBar(active: AppTab.home, onSelect: (_) {}),
+              brightness: brightness,
+              platform: platform,
+              size: size,
+            );
+            for (final tab in AppTab.values) {
+              expect(find.bySemanticsLabel(tab.label), findsNothing);
+            }
+          }
+        });
+
         testWidgets('has the five tabs in the Figma order', (tester) async {
           expect(AppTab.values.map((t) => t.label), <String>[
             'Home',
