@@ -93,10 +93,10 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
       if (ingest == null || !mounted) return;
       await _broadcast.start(ingest.publishUrl);
       await _goLive(repo);
-      _timer = Timer.periodic(
-        ref.read(liveRoomPollProvider),
-        (_) => unawaited(_poll()),
-      );
+      final every = ref.read(liveRoomPollProvider);
+      if (every > Duration.zero) {
+        _timer = Timer.periodic(every, (_) => unawaited(_poll()));
+      }
     } on Object catch (error) {
       if (mounted && isNoAccess(error)) setState(() => _denied = true);
     }

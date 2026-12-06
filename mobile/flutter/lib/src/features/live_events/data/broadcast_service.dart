@@ -88,6 +88,9 @@ class BroadcastServiceFake implements BroadcastService {
   /// What the screens asked of the encoder, in order, for tests.
   final List<String> calls = <String>[];
 
+  /// Reports a state as if the link had changed, for tests.
+  void emit(BroadcastState value) => _states.add(value);
+
   @override
   Future<void> prepare() async {
     calls.add('prepare');

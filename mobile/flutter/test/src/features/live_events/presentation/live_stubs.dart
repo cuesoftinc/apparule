@@ -1,0 +1,283 @@
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/features/live_events/data/live_repository.dart';
+import 'package:apparule/src/features/live_events/domain/live_event.dart';
+
+final DateTime day = DateTime(2999, 12, 5, 19);
+
+LiveStream aStream(
+  String id, {
+  LiveState state = LiveState.live,
+  String? eventId,
+  String? manifest,
+  DateTime? startsAt,
+  Map<String, int> reactions = const <String, int>{},
+  int watching = 1200,
+}) => LiveStream(
+  id: id,
+  host: 'zainab',
+  hostName: 'Atelier Zainab',
+  hostAvatarAsset: '',
+  title: 'Ankara Fittings Live',
+  state: state,
+  posterAsset: '',
+  watching: watching,
+  peak: watching,
+  eventId: eventId,
+  manifestUrl: manifest,
+  startsAt: startsAt,
+  reactions: reactions,
+  hostId: 'acc-zainab',
+);
+
+Event event(
+  String id, {
+  EventStatus status = EventStatus.upcoming,
+  Rsvp rsvp = Rsvp.notGoing,
+  bool isHost = false,
+  String city = 'Lagos',
+  DateTime? startsAt,
+  String? liveId,
+  bool hostFollowed = false,
+}) => Event(
+  id: id,
+  title: 'Night Market $id',
+  host: 'kola',
+  hostName: 'Kola Studio',
+  coverAsset: '',
+  startsAt: startsAt ?? day,
+  venue: 'Landmark Centre',
+  city: city,
+  going: 128,
+  interested: 342,
+  rsvp: rsvp,
+  description: 'An evening of Ankara, aso oke and bridal looks.',
+  status: status,
+  endsAt: (startsAt ?? day).add(const Duration(hours: 3)),
+  hostId: 'acc-kola',
+  isHost: isHost,
+  liveId: liveId,
+  hostFollowed: hostFollowed,
+);
+
+FashionWeek week(String id, {String country = 'Nigeria'}) => FashionWeek(
+  id: id,
+  name: 'Africa Fashion Week $id',
+  city: 'Lagos',
+  country: country,
+  first: DateTime(2999, 12, 12),
+  last: DateTime(2999, 12, 13),
+  coverAsset: '',
+);
+
+EventAttendee guest(String name, {bool going = true, bool designer = false}) =>
+    EventAttendee(
+      id: 'acc-$name',
+      username: name,
+      displayName: 'Name $name',
+      avatarAsset: '',
+      going: going,
+      isDesigner: designer,
+    );
+
+/// A live repository the test drives: what it answers, what it was asked.
+class StubLive implements LiveRepository {
+  List<LiveStream> streams = <LiveStream>[];
+  Object? listError;
+  LiveStream? one;
+  Object? oneError;
+  List<LiveComment> comments0 = <LiveComment>[];
+  Object? goLiveError;
+  LiveIngest? ingestValue = const LiveIngest(
+    url: 'rtmp://host:1935/live',
+    streamKey: 'abc?key=k',
+  );
+  int notReadyStarts = 0;
+  LiveSummary? summaryValue;
+  Object? summaryError;
+  final List<String> calls = <String>[];
+
+  @override
+  Future<List<LiveStream>> liveNow() async {
+    calls.add('liveNow');
+    if (listError != null) throw listError!;
+    return streams;
+  }
+
+  @override
+  Future<LiveStream> stream(String id) async {
+    calls.add('stream $id');
+    if (oneError != null) throw oneError!;
+    return one ?? streams.firstWhere((s) => s.id == id);
+  }
+
+  @override
+  Future<List<LiveComment>> comments(String id) async => comments0;
+
+  @override
+  Future<LiveComment> sendComment(String id, String text) async {
+    calls.add('comment $text');
+    final c = LiveComment(
+      id: 'sent${comments0.length}',
+      author: 'viewer',
+      avatarAsset: '',
+      text: text,
+      at: day,
+    );
+    comments0 = <LiveComment>[...comments0, c];
+    return c;
+  }
+
+  @override
+  Future<LiveStream> goLive({required String title, String? lookPostId}) async {
+    calls.add('goLive $title');
+    if (goLiveError != null) throw goLiveError!;
+    return aStream('new', state: LiveState.upcoming);
+  }
+
+  @override
+  Future<LiveIngest?> ingest(String id) async {
+    calls.add('ingest $id');
+    return ingestValue;
+  }
+
+  @override
+  Future<LiveStream> start(String id) async {
+    calls.add('start $id');
+    if (notReadyStarts > 0) {
+      notReadyStarts--;
+      throw ApiFailure('not ready', status: 409, code: 'stream_not_ready');
+    }
+    return aStream(id);
+  }
+
+  @override
+  Future<LiveStream> end(String id) async {
+    calls.add('end $id');
+    return aStream(id, state: LiveState.ended);
+  }
+
+  @override
+  Future<LiveSummary> summary(String id) async {
+    calls.add('summary $id');
+    if (summaryError != null) throw summaryError!;
+    return summaryValue ??
+        const LiveSummary(
+          durationSeconds: 2538,
+          peak: 1400,
+          unique: 2400,
+          comments: 318,
+          hearts: 4100,
+          replay: ReplayState.processing,
+        );
+  }
+
+  @override
+  Future<void> react(String id, String kind, {int count = 1}) async {
+    calls.add('react $kind $count');
+  }
+
+  @override
+  Future<void> publishReplay(String id) async {
+    calls.add('replay $id');
+  }
+}
+
+/// An event repository the test drives.
+class StubEvents implements EventRepository {
+  List<Event> list = <Event>[];
+  Object? listError;
+  Event? one;
+  Object? oneError;
+  List<FashionWeek> weeks = <FashionWeek>[];
+  Object? weeksError;
+  List<EventAttendee> going = <EventAttendee>[];
+  List<EventAttendee> interested = <EventAttendee>[];
+  Object? guestsError;
+  Object? createError;
+  final List<String> calls = <String>[];
+  Map<String, Object?>? created;
+
+  @override
+  Future<List<Event>> events({String? fashionWeekId}) async {
+    calls.add('events ${fashionWeekId ?? ''}');
+    if (listError != null) throw listError!;
+    return <Event>[
+      for (final e in list)
+        if (fashionWeekId == null || e.fashionWeekId == fashionWeekId) e,
+    ];
+  }
+
+  @override
+  Future<Event> event(String id) async {
+    calls.add('event $id');
+    if (oneError != null) throw oneError!;
+    return one ?? list.firstWhere((e) => e.id == id);
+  }
+
+  @override
+  Future<Event> rsvp(String id, Rsvp value) async {
+    calls.add('rsvp $id ${value.name}');
+    final e = await event(id);
+    return e.copyWith(rsvp: value);
+  }
+
+  @override
+  Future<Event> create({
+    required String title,
+    required DateTime startsAt,
+    required String venue,
+    required String city,
+    DateTime? endsAt,
+    String description = '',
+    String? fashionWeekId,
+    String timezone = 'UTC',
+  }) async {
+    calls.add('create $title');
+    if (createError != null) throw createError!;
+    created = <String, Object?>{
+      'title': title,
+      'startsAt': startsAt,
+      'venue': venue,
+      'city': city,
+      'week': fashionWeekId,
+    };
+    return event('made');
+  }
+
+  @override
+  Future<List<String>> attendees(String id) async => <String>[
+    for (final g in going) g.username,
+  ];
+
+  @override
+  Future<List<EventAttendee>> guests(String id, {required bool going}) async {
+    calls.add('guests $id $going');
+    if (guestsError != null) throw guestsError!;
+    return going ? this.going : interested;
+  }
+
+  @override
+  Future<String> calendar(String id) async {
+    calls.add('calendar $id');
+    return 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n';
+  }
+
+  @override
+  Future<List<FashionWeek>> fashionWeeks() async {
+    calls.add('weeks');
+    if (weeksError != null) throw weeksError!;
+    return weeks;
+  }
+
+  @override
+  Future<FashionWeek> fashionWeek(String id) async {
+    final all = await fashionWeeks();
+    return all.firstWhere(
+      (w) => w.id == id,
+      orElse: () => throw NotFoundError('no week'),
+    );
+  }
+}
+
+NoAccessError denied([String? reason]) => NoAccessError('no', reason: reason);
