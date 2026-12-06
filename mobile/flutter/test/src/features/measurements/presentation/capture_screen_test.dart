@@ -130,7 +130,7 @@ void main() {
         tester.widget<AppStepIndicator>(find.byType(AppStepIndicator)).step,
         1,
       );
-      expect(find.text('Arms relaxed at your sides'), findsOneWidget);
+      expect(find.text('Arms at your sides'), findsOneWidget);
       expect(find.text('Turn your right side to the camera'), findsOneWidget);
       expect(find.text('Fit Your Whole Body in the Outline'), findsNothing);
     });

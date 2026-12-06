@@ -368,6 +368,7 @@ class _CameraStep extends StatelessWidget {
                             child: AppChip(
                               label: l10n.captureTimerChip,
                               selected: state.autoTimer,
+                              unfilled: true,
                               onPressed: viewModel.toggleAutoTimer,
                             ),
                           ),
