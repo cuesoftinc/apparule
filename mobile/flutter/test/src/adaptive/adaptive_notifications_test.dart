@@ -115,13 +115,16 @@ void main() {
           expect(first.top, lessThan(size.height / 2));
           expect(find.text('Post'), findsOneWidget);
           expect(find.bySemanticsLabel('Back').evaluate().length, 1);
-          final postRows = _rows(
-            tester,
-          ).where((r) => r.thumb != null && r.trailing == null).toList();
-          expect(postRows.length, greaterThan(1));
-          final other = find.byWidget(postRows[1]);
+          final other = find.ancestor(
+            of: find.textContaining('liked your comment on Night set'),
+            matching: find.byType(NotificationRow),
+          );
+          await tester.ensureVisible(other);
+          await tester.pumpAndSettle();
+          expect(tester.widget<NotificationRow>(other).selected, isFalse);
           await tester.tap(other);
           await tester.pumpAndSettle();
+          expect(tester.widget<NotificationRow>(other).selected, isTrue);
           expect(_selected(), findsOneWidget);
           expect(tester.getRect(_selected()).top, tester.getRect(other).top);
           expect(tester.takeException(), isNull);
