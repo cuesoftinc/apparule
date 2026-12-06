@@ -318,9 +318,7 @@ export function PostDetailView({
 
   const copyLink = async () => {
     try {
-      await copyText(
-        `${window.location.origin}/p/${post.id}`,
-      );
+      await copyText(`${window.location.origin}/p/${post.id}`);
     } catch {
       // clipboard unavailable
     }

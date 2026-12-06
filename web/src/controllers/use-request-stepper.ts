@@ -79,9 +79,7 @@ export function useRequestStepper(
     null,
   );
   // One idempotency key per stepper session (flows/request.md submit rule).
-  const [idempotencyKey, setIdempotencyKey] = useState(() =>
-    uuid(),
-  );
+  const [idempotencyKey, setIdempotencyKey] = useState(() => uuid());
 
   const active = post !== null;
 
