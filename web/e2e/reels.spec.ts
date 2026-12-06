@@ -376,7 +376,8 @@ test.describe("phone 390", () => {
   }) => {
     await openReels(page);
     const box = await page.getByTestId("reel-player").boundingBox();
-    expect(Math.round(box!.width)).toBe(390);
+    const main = await page.locator("#main").boundingBox();
+    expect(Math.round(box!.width)).toBe(Math.round(main!.width));
     await expect(page.getByRole("link", { name: "Create" })).toBeVisible();
     await expect(
       page.getByRole("navigation", { name: "Reel navigation" }),
