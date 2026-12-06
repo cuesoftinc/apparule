@@ -301,11 +301,65 @@ services:
         while true; do
           ./jobs captures
           ./jobs ads_flush
+          ./jobs live_reaper
           [ $$((i % 5)) -eq 0 ] && ./jobs payments && ./jobs ads_schedule
+          [ $$((i % 5)) -eq 0 ] && ./jobs event_reminders
           [ $$((i % 60)) -eq 0 ] && ./jobs orders && ./jobs reconcile
           [ $$((i % 1440)) -eq 0 ] && ./jobs retention
           i=$$((i + 1)); sleep 60
         done
+    depends_on:
+      common:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Live video locally (C66): MediaMTX takes the host's RTMP or WHIP stream and
+  # serves HLS; liveprovider answers live.requested and checks every publish
+  # and read against the stream's key. Cloud uses the Google Live Stream API.
+  mediamtx:
+    image: bluenviron/mediamtx:1.22.1
+    environment:
+      MTX_API: "yes"
+      MTX_APIADDRESS: ":9997"
+      MTX_RTMPADDRESS: ":1935"
+      MTX_HLSADDRESS: ":8888"
+      MTX_HLSALLOWORIGIN: "*"
+      MTX_HLSVARIANT: mpegts
+      MTX_HLSSEGMENTDURATION: 1s
+      MTX_HLSALWAYSREMUX: "yes"
+      MTX_WEBRTCADDRESS: ":8889"
+      MTX_WEBRTCADDITIONALHOSTS: ${LIVE_PUBLIC_HOST:-localhost}
+      MTX_RTSP: "no"
+      MTX_SRT: "no"
+      MTX_AUTHMETHOD: http
+      MTX_AUTHHTTPADDRESS: http://liveprovider:8090/auth
+      MTX_AUTHHTTPEXCLUDE: ""
+    ports:
+      - "1935:1935"
+      - "8888:8888"
+      - "8889:8889"
+      - "8189:8189/udp"
+    depends_on:
+      liveprovider:
+        condition: service_healthy
+    restart: unless-stopped
+
+  liveprovider:
+    image: cuesoft/apparule-api-common:latest
+    pull_policy: never
+    entrypoint: ["./liveprovider"]
+    environment:
+      <<: *common-env
+      LIVE_PUBLIC_HOST: ${LIVE_PUBLIC_HOST:-localhost}
+      LIVE_RTMP_PORT: "1935"
+      LIVE_HLS_PORT: "8888"
+      MEDIAMTX_API: http://mediamtx:9997
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8090/health >/dev/null"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
     depends_on:
       common:
         condition: service_healthy

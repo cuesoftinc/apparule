@@ -5,6 +5,9 @@
          the measurement pipeline. Declared explicitly rather than
          inherited from the camera plugin's manifest merge. -->
     <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- Live: the host's phone publishes its microphone with the camera. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
