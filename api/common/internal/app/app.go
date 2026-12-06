@@ -60,6 +60,8 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 		services.Presence = rooms
 	}
 	services.Ads = adsDeps(cfg, limiter)
+	services.Slotter = service.NewAdsSlotter(services)
+	services.ServeCampaign = services.ServeCampaignOf
 	// The server signs in with Apple and the retention job revokes Apple on
 	// purge, so both get the client.
 	if cfg.Auth.AppleEnabled() {

@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -25,15 +24,26 @@ class _VisibleFractionState extends State<VisibleFraction> {
     super.didChangeDependencies();
     final position = Scrollable.maybeOf(context)?.position;
     if (position != _position) {
-      _position?.removeListener(_measure);
-      _position = position?..addListener(_measure);
+      _position?.removeListener(_measureAfterFrame);
+      _position = position?..addListener(_measureAfterFrame);
     }
   }
 
   @override
   void dispose() {
-    _position?.removeListener(_measure);
+    _position?.removeListener(_measureAfterFrame);
     super.dispose();
+  }
+
+  /// A scroll moves the content before the frame that lays it out, so the
+  /// card is measured once that frame is done.
+  void _measureAfterFrame() {
+    if (_queued || !mounted) return;
+    _queued = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _queued = false;
+      _measure();
+    });
   }
 
   void _measure() {
@@ -61,13 +71,7 @@ class _VisibleFractionState extends State<VisibleFraction> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_queued) {
-      _queued = true;
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        _queued = false;
-        _measure();
-      });
-    }
+    _measureAfterFrame();
     return widget.builder(context, _fraction);
   }
 }

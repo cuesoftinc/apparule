@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 // names; every entry ships in every repo so the file stays identical.
 // ─────────────────────────────────────────────────────────────────────────
 const REPO_RULES = {
-  apparule: [legacyImport()],
+  apparule: [legacyImport(), nativeControls()],
   consoless: [
     legacyImport(),
     viewBoundaries({
@@ -144,6 +144,30 @@ function legacyImport() {
       lines.forEach((line, i) => {
         if (pattern.test(line)) {
           fail(i + 1, "legacy-import", "imports from src/legacy (quarantined)");
+        }
+      });
+    },
+  };
+}
+
+/** No native select, datalist, option, date, time, datetime-local, month or
+ *  week control in live code: each is a designed part (components/ui). */
+function nativeControls() {
+  const element =
+    /<(select|datalist|option)\b|createElement\(\s*["'](select|datalist|option)["']/;
+  const input =
+    /\btype\s*[=:]\s*\{?\s*["'](date|time|datetime-local|month|week)["']/;
+  return {
+    check({ path, lines }, fail) {
+      if (isTestFile(path)) return;
+      lines.forEach((line, i) => {
+        if (isPureComment(line)) return;
+        if (element.test(line) || input.test(line)) {
+          fail(
+            i + 1,
+            "native-control",
+            "native select, datalist or date/time input: use the designed part (components/ui)",
+          );
         }
       });
     },

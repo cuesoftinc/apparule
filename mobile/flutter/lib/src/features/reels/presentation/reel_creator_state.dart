@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class ReelDraft {
   const ReelDraft({
     this.poster,
+    this.video,
     this.clip = const Duration(seconds: 30),
     this.start = 0,
     this.end = 1,
@@ -32,6 +33,9 @@ class ReelDraft {
   /// The poster still: the shot taken at the end of the recording, or the
   /// picture picked from the gallery.
   final String? poster;
+
+  /// The recorded or picked clip file; null for a still-only draft.
+  final String? video;
   final Duration clip;
 
   /// The kept part as fractions of [clip].
@@ -44,11 +48,14 @@ class ReelDraft {
   /// The last post was refused or never reached the check.
   final bool checkFailed;
 
+  bool get hasMedia => poster != null || video != null;
+
   Duration get kept =>
       Duration(milliseconds: (clip.inMilliseconds * (end - start)).round());
 
   ReelDraft copyWith({
     String? poster,
+    String? video,
     Duration? clip,
     double? start,
     double? end,
@@ -58,6 +65,7 @@ class ReelDraft {
     bool? checkFailed,
   }) => ReelDraft(
     poster: poster ?? this.poster,
+    video: video ?? this.video,
     clip: clip ?? this.clip,
     start: start ?? this.start,
     end: end ?? this.end,
@@ -119,14 +127,14 @@ class ReelPostController extends Notifier<ReelPostState> {
 
   Future<void> start() async {
     final draft = ref.read(reelDraftProvider);
-    final poster = draft.poster;
-    if (poster == null) return;
+    if (!draft.hasMedia) return;
     final repo = ref.read(reelRepositoryProvider);
     final run = ++_run;
     state = const ReelPostState(phase: ReelPostPhase.uploading);
     try {
       final reel = await repo.post(
-        posterAsset: poster,
+        posterAsset: draft.poster,
+        videoPath: draft.video,
         duration: draft.kept,
         caption: draft.caption.isEmpty ? null : draft.caption,
         lookPostId: draft.look?.id,

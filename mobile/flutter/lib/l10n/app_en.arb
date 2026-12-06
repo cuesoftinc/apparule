@@ -2614,7 +2614,7 @@
   "@reelCreatorTitle": {
     "description": "Reel creator Details title."
   },
-  "reelCaptureHint": "Hold to record · up to 90 s",
+  "reelCaptureHint": "Hold to record · up to 20 s",
   "@reelCaptureHint": {
     "description": "Reel camera hint over the mode strip."
   },
@@ -2625,6 +2625,14 @@
   "reelTooShort": "Hold for at least 3 seconds",
   "@reelTooShort": {
     "description": "Toast when a Reel recording is under 3 s."
+  },
+  "reelTooLong": "Clips can be up to 20 seconds",
+  "@reelTooLong": {
+    "description": "Toast when a picked Reel clip runs over 20 s (ruling C64)."
+  },
+  "storyClipTooLong": "Story clips can be up to 15 seconds",
+  "@storyClipTooLong": {
+    "description": "Toast when a picked story clip runs over 15 s."
   },
   "reelTrimStart": "Start {time}",
   "@reelTrimStart": {

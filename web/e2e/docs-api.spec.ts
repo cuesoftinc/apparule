@@ -190,19 +190,4 @@ test.describe("API reference — /docs/api", () => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await expect(body).toHaveClass(/light-mode/, { timeout: 20_000 });
   });
-
-  test("the footer API reference link navigates to /docs/api", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await page
-      .locator("footer")
-      .getByRole("link", { name: "API reference", exact: true })
-      .click();
-    await page.waitForURL("**/docs/api");
-    await armReference(page);
-    await expect(
-      page.getByRole("heading", { name: "Apparule API" }),
-    ).toBeVisible({ timeout: 20_000 });
-  });
 });

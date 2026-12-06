@@ -32,6 +32,8 @@
   --ap-error: #b3382f;
   --ap-brand-mark: #6d5be8; /* Story logo: ring and a (Violet) */
   --ap-brand-ink: #1e2433; /* Story logo: lettering (Ink) */
+  --ap-ground: #eef1f6; /* landing ground (Mist) */
+  --ap-scrim: #1e2433; /* overlay on photographs (Ink) */
 
   /* ---- AA text variants (design.md §2) ----
      Readable text in a hue binds the `-text` variant; fills/borders/icons
@@ -46,6 +48,7 @@
   --ap-text-2-text: #5a6478; /* 4.61 on text-2/14 tint */
 
   --ap-bg-ground: #eef1f6; /* page ground behind surfaces */
+
   --ap-bg-raised: #f5f7fa;
   --ap-line-strong: #b9c2d2;
   --ap-accent-pressed: #5b49d6;
@@ -57,7 +60,6 @@
   --ap-overlay-pressed: #1e24331f;
   --ap-immersive: #0e1220; /* story and reel ground, both themes */
   --ap-immersive-card: #1e2433; /* story card ground, both themes */
-  --ap-scrim: #1e2433;
   --ap-on-media: #ffffff;
   --ap-on-media-soft: #ffffffcc;
   --ap-media-track: #ffffff59;
@@ -133,6 +135,8 @@
   --ap-error: #f2918a;
   --ap-brand-mark: #a296f4; /* Violet Dark */
   --ap-brand-ink: #eef1f6; /* Mist */
+  --ap-ground: #1b2130; /* landing ground (Dark) */
+  --ap-scrim: #0e1220; /* overlay on photographs (Dark) */
 
   /* AA text variants — dark. success/warn/text-2 base values already clear
      4.5 on their /14 tints (7.10/7.90/6.28), so the variants alias them;
@@ -143,6 +147,7 @@
   --ap-text-2-text: #aeb8cb;
 
   --ap-bg-ground: #1b2130;
+
   --ap-bg-raised: #2c3447;
   --ap-line-strong: #56627c;
   --ap-accent-pressed: #b4aaf8;
@@ -154,7 +159,6 @@
   --ap-overlay-pressed: #eef1f624;
   --ap-immersive: #0e1220;
   --ap-immersive-card: #1e2433;
-  --ap-scrim: #0e1220;
   --ap-on-media: #ffffff;
   --ap-on-media-soft: #ffffffcc;
   --ap-media-track: #ffffff59;
@@ -190,6 +194,8 @@
   --ap-text-2-text: #5a6478;
 
   --ap-bg-ground: #eef1f6; /* page ground behind surfaces */
+
+  --ap-ground: #eef1f6;
   --ap-bg-raised: #f5f7fa;
   --ap-line-strong: #b9c2d2;
   --ap-accent-pressed: #5b49d6;
@@ -234,6 +240,8 @@
     --ap-text-2-text: #aeb8cb;
 
     --ap-bg-ground: #1b2130;
+
+    --ap-ground: #1b2130;
     --ap-bg-raised: #2c3447;
     --ap-line-strong: #56627c;
     --ap-accent-pressed: #b4aaf8;

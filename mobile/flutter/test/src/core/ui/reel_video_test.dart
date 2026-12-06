@@ -30,8 +30,8 @@ Widget _video({
   ValueChanged<double?>? onProgress,
   ValueChanged<bool>? onBuffering,
 }) => SizedBox(
-  width: 200,
-  height: 355,
+  width: 100,
+  height: 177,
   child: ReelVideo(
     poster: _poster(),
     url: url,
@@ -133,8 +133,7 @@ void main() {
     tester,
   ) async {
     final videos = FakeReelVideos();
-    Widget tab({required bool on}) =>
-        TickerMode(enabled: on, child: _video());
+    Widget tab({required bool on}) => TickerMode(enabled: on, child: _video());
     final shown = await _mount(tester, videos, tab(on: true));
     await _settle(tester);
     expect(videos.playing, hasLength(1));
@@ -188,7 +187,7 @@ void main() {
   testWidgets('a clip that cannot open shows retry, and retry plays it', (
     tester,
   ) async {
-    final videos = FakeReelVideos()..failNext = true;
+    final videos = FakeReelVideos()..failing.add('/a/');
     await _mount(tester, videos, _video());
     await _settle(tester);
     expect(find.bySemanticsLabel('Tap to retry'), findsOneWidget);
