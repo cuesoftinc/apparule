@@ -1,5 +1,3 @@
-import 'dart:ui' show FakeViewPadding, Size;
-
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_frame.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
@@ -73,7 +71,6 @@ Future<Rect> _frame(
             child: Material(
               type: MaterialType.transparency,
               child: AppSideRail(
-                active: AdaptiveDestination.home,
                 youName: 'You',
                 onSelect: _ignore,
                 platform: AppPlatform.android,
