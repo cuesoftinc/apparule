@@ -28,7 +28,7 @@ test.describe("Landing — structure", () => {
     expect(await page.locator("main").count()).toBe(1);
     expect(await page.locator("footer").count()).toBe(1);
     await expect(page.locator("h1")).toHaveCount(1);
-    await expect(page.locator("h1")).toHaveText("Where Nigerian Fashion Walks");
+    await expect(page.locator("h1")).toHaveText("Where Fashion Walks");
     const order = await page.evaluate((ids) => {
       const tops = ids.map((id) => {
         const el = document.getElementById(id);
@@ -52,7 +52,6 @@ test.describe("Landing — structure", () => {
       "Sell Made to Measure without the Back and Forth",
       "Your Body, Your Call",
       "Join Fashion’s Social Runway",
-      "Prices in naira (₦)",
     ]) {
       await expect(
         page.getByText(text, { exact: true }).first(),
