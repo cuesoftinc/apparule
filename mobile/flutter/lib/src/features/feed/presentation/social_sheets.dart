@@ -75,7 +75,8 @@ Future<void> showCreateMenu(BuildContext context) {
               onPressed: () => go(const GoLiveRoute()),
             ),
         ],
-        // Nothing here can be made on this deployment: say so, not an empty sheet.
+        // Nothing here can be made on this deployment: say so, not an
+        // empty sheet.
         if (!photos && (!designer || (!reels && !live)))
           const CapabilityUnavailable(
             capability: Capability.uploadsImages,
