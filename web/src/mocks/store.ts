@@ -271,6 +271,8 @@ export class MockStore {
   liveNow = true;
   /** Reposts `${accountId}:${postId}` (C43). */
   reposts = new Set<string>();
+  /** `${accountId}:${commentId}` comment likes */
+  commentLikes = new Set<string>();
   /** Idempotency replay cache: key → serialized response (api.md §4). */
   idempotency = new Map<string, { payloadHash: string; response: unknown }>();
   /** Current pending checkout reference by order; mock checkout usually settles immediately. */
@@ -596,6 +598,14 @@ export class MockStore {
     return this.viewPost(post, viewer.id).repost_count ?? 0;
   }
 
+  /** POST /posts/{id}/share: counts the share and answers the new total. */
+  sharePost(postId: string): { share_count: number } {
+    const post = this.posts.find((p) => p.id === postId);
+    if (!post) throw new MockApiError("not_found", "Post not found", 404);
+    post.share_count = (post.share_count ?? 0) + 1;
+    return { share_count: post.share_count };
+  }
+
   explore(
     viewerUsername: string,
     q?: string,
@@ -613,6 +623,7 @@ export class MockStore {
           p.caption.toLowerCase().includes(needle) ||
           p.designer.username.includes(needle) ||
           p.designer.display_name.toLowerCase().includes(needle) ||
+          (p.designer.city ?? "").toLowerCase().includes(needle) ||
           p.style_tags.some((t) => t.includes(needle)),
       );
     }
@@ -763,10 +774,13 @@ export class MockStore {
     }
   }
 
-  commentsFor(postId: string): Comment[] {
+  commentsFor(postId: string, viewerUsername?: string): Comment[] {
     if (!this.posts.some((p) => p.id === postId)) {
       throw new MockApiError("not_found", "Post not found", 404);
     }
+    const viewerId = viewerUsername
+      ? this.accountByUsername(viewerUsername).id
+      : null;
     return deepClone(
       this.comments
         .filter((c) => c.post_id === postId && !c.hidden_by_moderation)
@@ -774,10 +788,44 @@ export class MockStore {
           (a, b) =>
             new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
         ),
-    );
+    ).map((c) => ({
+      ...c,
+      parent_id: c.parent_id ?? null,
+      liked: viewerId !== null && this.commentLikes.has(`${viewerId}:${c.id}`),
+    }));
   }
 
-  addComment(postId: string, authorUsername: string, body: string): Comment {
+  hasComment(commentId: string): boolean {
+    return this.comments.some((c) => c.id === commentId);
+  }
+
+  /** POST/DELETE /comments/{id}/like: idempotent, answers the comment. */
+  setCommentLike(
+    commentId: string,
+    viewerUsername: string,
+    on: boolean,
+  ): Comment {
+    const comment = this.comments.find((c) => c.id === commentId);
+    if (!comment || comment.hidden_by_moderation) {
+      throw new MockApiError("not_found", "Comment not found", 404);
+    }
+    const key = `${this.accountByUsername(viewerUsername).id}:${commentId}`;
+    if (on && !this.commentLikes.has(key)) {
+      this.commentLikes.add(key);
+      comment.like_count += 1;
+    } else if (!on && this.commentLikes.has(key)) {
+      this.commentLikes.delete(key);
+      comment.like_count -= 1;
+    }
+    return { ...deepClone(comment), parent_id: comment.parent_id ?? null, liked: on };
+  }
+
+  addComment(
+    postId: string,
+    authorUsername: string,
+    body: string,
+    parentId: string | null = null,
+  ): Comment {
     const post = this.posts.find((p) => p.id === postId);
     if (!post) throw new MockApiError("not_found", "Post not found", 404);
     if (!body || body.length > 500) {
@@ -786,6 +834,16 @@ export class MockStore {
         "Comment body must be 1-500 characters",
         422,
       );
+    }
+    // A reply names a comment of the same post and is stored under its
+    // top-level comment (api.md §2.3).
+    let topLevel: string | null = null;
+    if (parentId !== null) {
+      const parent = this.comments.find(
+        (c) => c.id === parentId && c.post_id === postId,
+      );
+      if (!parent) throw new MockApiError("not_found", "Comment not found", 404);
+      topLevel = parent.parent_id ?? parent.id;
     }
     const author = this.accountByUsername(authorUsername);
     const comment: Comment = {
@@ -799,6 +857,7 @@ export class MockStore {
       body,
       like_count: 0,
       liked: false,
+      parent_id: topLevel,
       hidden_by_moderation: false,
       created_at: new Date().toISOString(),
     };
@@ -854,6 +913,7 @@ export class MockStore {
       verified: designer?.verified ?? false,
       is_designer: designer !== undefined,
       meta: designer ? designer.bio.split(/[.·]/)[0].trim() : null,
+      city: designer?.location?.city ?? null,
       viewer_follows:
         designer !== undefined &&
         this.follows.has(`${viewer.id}:${account.username}`),
@@ -878,6 +938,10 @@ export class MockStore {
         username: account.username,
         display_name: account.display_name,
         avatar_url: account.avatar_url,
+        bio: account.bio ?? "",
+        followers_count: 0,
+        following_count: this.followingAccountsOf(account.id).length,
+        posts_count: 0,
       },
       viewer_is_self: viewer.username === username,
     };
@@ -901,10 +965,19 @@ export class MockStore {
       .map((p) => this.viewPost(p, viewer.id));
   }
 
+  /** The posts an account reposted (the profile Reposts tab), newest first. */
+  repostedPostsBy(username: string, viewerUsername: string): Post[] {
+    const viewer = this.accountByUsername(viewerUsername);
+    const subject = this.accountByUsername(username);
+    return this.posts
+      .filter((p) => this.reposts.has(`${subject.id}:${p.id}`))
+      .map((p) => this.viewPost(p, viewer.id));
+  }
+
   followersOf(designerUsername: string, viewerUsername: string): UserSummary[] {
-    if (!this.designerByUsername(designerUsername)) {
-      throw new MockApiError("not_found", "Designer not found", 404);
-    }
+    this.accountByUsername(designerUsername);
+    // Only designers can be followed: a shopper's list is empty (api.md §5).
+    if (!this.designerByUsername(designerUsername)) return [];
     const viewer = this.accountByUsername(viewerUsername);
     return this.followerAccountsOf(designerUsername).map((a) =>
       this.summaryOf(a, viewer),
@@ -938,6 +1011,7 @@ export class MockStore {
         (d) =>
           d.username.includes(needle) ||
           d.display_name.toLowerCase().includes(needle) ||
+          (d.location?.city ?? "").toLowerCase().includes(needle) ||
           d.bio.toLowerCase().includes(needle),
       )
       .map((d) => this.summaryOf(this.accountByUsername(d.username), viewer));

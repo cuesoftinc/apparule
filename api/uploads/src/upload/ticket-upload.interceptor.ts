@@ -31,7 +31,12 @@ export interface TicketedRequest extends Request {
   images: UploadedImage[];
   /** What the person kept of a clip and the cover they chose (seconds); empty for photos. */
   clipEdit: ClipEdit;
+  /** A cover picture the person sent with a clip, in its own part. */
+  cover?: Express.Multer.File;
 }
+
+/** The largest cover picture, whatever the clip's own limit. */
+const MAX_COVER_BYTES = 10 * 1024 * 1024;
 
 /** The text parts a clip may carry next to its file. */
 const EDIT_FIELDS = ["trim_start", "trim_end", "cover_at"] as const;
@@ -54,7 +59,13 @@ export class TicketUploadInterceptor implements NestInterceptor {
 
     const ticket = this.tickets.verify(request.header("upload-ticket"));
     const declared = Number(request.header("content-length") ?? 0);
-    if (declared > ticket.max_files * ticket.max_bytes + MULTIPART_OVERHEAD) {
+    const clips = VIDEO_TARGETS.has(ticket.target.kind);
+    if (
+      declared >
+      ticket.max_files * ticket.max_bytes +
+        (clips ? MAX_COVER_BYTES : 0) +
+        MULTIPART_OVERHEAD
+    ) {
       throw tooLarge(ticket.max_bytes);
     }
     request.ticket = ticket;
@@ -65,14 +76,17 @@ export class TicketUploadInterceptor implements NestInterceptor {
             name: poseField(pose),
             maxCount: 1,
           }))
-        : [{ name: "images", maxCount: ticket.max_files }];
+        : [
+            { name: "images", maxCount: ticket.max_files },
+            ...(clips ? [{ name: "cover", maxCount: 1 }] : []),
+          ];
 
     const read = new Promise<void>((resolve, reject) => {
       multer({
         storage: multer.memoryStorage(),
         limits: {
           fileSize: ticket.max_bytes,
-          files: ticket.max_files,
+          files: ticket.max_files + (clips ? 1 : 0),
           fields: VIDEO_TARGETS.has(ticket.target.kind)
             ? EDIT_FIELDS.length
             : 0,
@@ -85,6 +99,12 @@ export class TicketUploadInterceptor implements NestInterceptor {
         if (error) return reject(error);
         try {
           request.clipEdit = clipEdit(request.body as Record<string, unknown>);
+          const cover = (
+            request.files as Record<string, Express.Multer.File[]> | undefined
+          )?.cover?.[0];
+          if (cover && cover.size > MAX_COVER_BYTES)
+            throw tooLarge(MAX_COVER_BYTES);
+          if (cover && cover.size > 0) request.cover = cover;
           request.images = collect(
             ticket,
             request.files as Record<string, Express.Multer.File[]> | undefined,

@@ -234,3 +234,33 @@ export function isSameUtcDay(a: string | Date, b: string | Date): boolean {
     new Date(b).toISOString().slice(0, 10)
   );
 }
+
+/** An event start in the viewer's time zone: "Sat 5 Dec · 7 PM" (7:30 PM when off the hour). */
+export function formatEventStart(iso: string): string {
+  const d = new Date(iso);
+  const day = new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(d);
+  const time = new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: d.getMinutes() === 0 ? undefined : "2-digit",
+  }).format(d);
+  return `${day.replace(",", "")} · ${time.replace(/\s/g, " ")}`;
+}
+
+/** "19 hours ago", "2 days ago", "just now"; a month or more reads "on 22 May". */
+export function formatAgoLong(iso: string, now: Date = new Date()): string {
+  const ms = now.getTime() - new Date(iso).getTime();
+  const minutes = Math.floor(ms / 60_000);
+  const unit = (n: number, word: string) =>
+    `${n} ${word}${n === 1 ? "" : "s"} ago`;
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return unit(minutes, "minute");
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return unit(hours, "hour");
+  const days = Math.floor(hours / 24);
+  if (days < 30) return unit(days, "day");
+  return `on ${formatAgo(iso, now)}`;
+}

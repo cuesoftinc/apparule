@@ -16,7 +16,7 @@ export async function GET(request: Request, { params }: Params) {
     const { id } = await params;
     const comments = isReelId(id)
       ? getReelsStore().commentsFor(id)
-      : getStore().commentsFor(id);
+      : getStore().commentsFor(id, actorUsername(request));
     return jsonResponse(paginate(comments, new URL(request.url)));
   });
 }
@@ -41,6 +41,7 @@ export async function POST(request: Request, { params }: Params) {
       id,
       actorUsername(request),
       body.body ?? "",
+      body.parent_id ?? null,
     );
     return jsonResponse(comment, 201);
   });

@@ -1,12 +1,13 @@
 "use client";
 
 // ActionRow — Figma Feed Post "Actions": Like · Comment · Repost · Share
-// (each with its compact count) then a spacer and Save. Every control is a
+// (each with its compact count) then a spacer and Save (the hanger glyph). Every control is a
 // 44px target with hover, pressed and focus states; a sponsored post carries
 // no Repost control (api.md, D77).
 import { useState, type ReactNode } from "react";
 import clsx from "clsx";
-import { Bookmark, Heart, MessageCircle, Repeat2, Send } from "lucide-react";
+import { Heart, MessageCircle, Repeat2, Send } from "lucide-react";
+import { HangerIcon } from "@/components/icons/HangerIcon";
 import { formatCount } from "@/lib/format";
 
 export interface ActionRowProps {
@@ -137,10 +138,11 @@ export function ActionRow({
           onToggleSave();
         }}
       >
-        <Bookmark
+        <HangerIcon
           size={24}
+          filled={saved}
           className={clsx(
-            saved ? "fill-text text-text" : "text-text",
+            "text-text",
             saveDip &&
               "animate-[save-dip_200ms_var(--ap-ease-standard)] motion-reduce:animate-none",
           )}
