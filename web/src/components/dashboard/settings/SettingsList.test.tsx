@@ -141,18 +141,6 @@ describe("SettingsList", () => {
     );
     expect(push).toHaveBeenCalledWith("/dashboard/kiki.adeyemi");
   });
-
-  it("loading shows the skeleton and an error shows one Try Again", async () => {
-    data = settingsData({ loading: true, account: null });
-    const { unmount } = render(<SettingsList active={null} />);
-    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
-    unmount();
-    data = settingsData({ error: "boom", account: null });
-    render(<SettingsList active={null} />);
-    expect(screen.getByText("Couldn't load settings")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(data.reload).toHaveBeenCalled();
-  });
 });
 
 describe("SettingsFrame", () => {
@@ -177,5 +165,52 @@ describe("SettingsFrame", () => {
       screen.queryByRole("heading", { level: 1, name: "Settings" }),
     ).not.toBeInTheDocument();
     expect(screen.getByText("pane body")).toBeInTheDocument();
+  });
+
+  it("loading at the index shows the Settings placeholder skeleton", () => {
+    data = settingsData({ loading: true, account: null });
+    render(
+      <SettingsFrame>
+        <p>pane body</p>
+      </SettingsFrame>,
+    );
+    expect(
+      screen.getAllByTestId("settings-placeholder").length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole("status", { name: "Loading" }).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText("pane body")).not.toBeInTheDocument();
+  });
+
+  it("an error at the index shows one Try Again that reloads", async () => {
+    data = settingsData({ error: "boom", account: null });
+    render(
+      <SettingsFrame>
+        <p>pane body</p>
+      </SettingsFrame>,
+    );
+    expect(
+      screen.getAllByText("Couldn't load settings").length,
+    ).toBeGreaterThan(0);
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Try Again" })[0],
+    );
+    expect(data.reload).toHaveBeenCalled();
+  });
+
+  it("a sub-route pane loads on its own with the list intact", () => {
+    pathname = "/dashboard/settings/privacy";
+    data = settingsData({ loading: true, account: null });
+    render(
+      <SettingsFrame>
+        <p>pane body</p>
+      </SettingsFrame>,
+    );
+    expect(
+      screen.queryByTestId("settings-placeholder"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("pane body")).toBeInTheDocument();
+    expect(screen.getByText("Edit Profile")).toBeInTheDocument();
   });
 });

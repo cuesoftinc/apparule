@@ -9,7 +9,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { useUnits } from "@/controllers/use-units";
 import type { UnitSystem } from "@/lib/height";
 import { useTheme } from "@/design/ThemeProvider";
-import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
+import { PaneHeader } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
 import {
   ACCOUNT_SECTION,
@@ -21,7 +21,6 @@ import {
   type SettingsNavItem,
   type SettingsPane,
 } from "./settings-nav";
-import { useSettingsData } from "./settings-context";
 
 const THEME_LABEL = { system: "System", light: "Light", dark: "Dark" };
 
@@ -69,7 +68,6 @@ export function SettingsList({
   const router = useRouter();
   const auth = useAuth();
   const { preference } = useTheme();
-  const settings = useSettingsData();
   const row = (item: SettingsNavItem) => (
     <SettingsRow
       key={item.pane}
@@ -94,52 +92,43 @@ export function SettingsList({
         backLabel="Back to profile"
         headingLevel={2}
       />
-      {settings.loading ? (
-        <ListSkeleton />
-      ) : settings.error || !settings.account ? (
-        <PaneError
-          title="Couldn't load settings"
-          onRetry={() => void settings.reload()}
+      <div className="flex flex-col pb-6">
+        <SectionHead>{ACCOUNT_SECTION.title}</SectionHead>
+        {ACCOUNT_SECTION.items.map(row)}
+        <SectionHead>App</SectionHead>
+        <SettingsRow
+          icon={APPEARANCE_ITEM.icon}
+          title={APPEARANCE_ITEM.title}
+          value={THEME_LABEL[preference]}
+          href={APPEARANCE_ITEM.href}
+          selected={active === "appearance"}
+          testId="settings-row-appearance"
         />
-      ) : (
-        <div className="flex flex-col pb-6">
-          <SectionHead>{ACCOUNT_SECTION.title}</SectionHead>
-          {ACCOUNT_SECTION.items.map(row)}
-          <SectionHead>App</SectionHead>
-          <SettingsRow
-            icon={APPEARANCE_ITEM.icon}
-            title={APPEARANCE_ITEM.title}
-            value={THEME_LABEL[preference]}
-            href={APPEARANCE_ITEM.href}
-            selected={active === "appearance"}
-            testId="settings-row-appearance"
-          />
-          <SettingsRow
-            icon={HEIGHT_ICON}
-            title="Height Unit"
-            subtitle="Enter and show your height"
-            trailing={<HeightUnitSwitch />}
-            chevron={false}
-          />
-          <SettingsRow
-            icon={HELP_ICON}
-            title="Help and Support"
-            href={SUPPORT_HREF}
-            external
-          />
-          <SectionHead>{DESIGNER_SECTION.title}</SectionHead>
-          {DESIGNER_SECTION.items.map(row)}
-          <SettingsRow
-            icon={ArrowLeft}
-            title="Log Out"
-            chevron={false}
-            testId="settings-log-out"
-            onClick={() => {
-              void auth.signOut().then(() => router.replace("/signin"));
-            }}
-          />
-        </div>
-      )}
+        <SettingsRow
+          icon={HEIGHT_ICON}
+          title="Height Unit"
+          subtitle="Enter and show your height"
+          trailing={<HeightUnitSwitch />}
+          chevron={false}
+        />
+        <SettingsRow
+          icon={HELP_ICON}
+          title="Help and Support"
+          href={SUPPORT_HREF}
+          external
+        />
+        <SectionHead>{DESIGNER_SECTION.title}</SectionHead>
+        {DESIGNER_SECTION.items.map(row)}
+        <SettingsRow
+          icon={ArrowLeft}
+          title="Log Out"
+          chevron={false}
+          testId="settings-log-out"
+          onClick={() => {
+            void auth.signOut().then(() => router.replace("/signin"));
+          }}
+        />
+      </div>
     </nav>
   );
 }
