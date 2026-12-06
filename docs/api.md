@@ -215,6 +215,7 @@ Settled where the contract was silent: [social-contract.md](social-contract.md) 
 | `POST /live/{id}/start` | host: `409 stream_not_ready` until the provider sees the encoder; then `status: live` |
 | `POST /live/{id}/end` | host; the same effect as 5 minutes without ingest or the 4-hour cap |
 | `GET /live/{id}` | `{status, host, title, viewers, event, comments_slow_mode_s}` (`playback {manifest_url}` only for the host and staff; a viewer gets it from `join`); `410 live_ended` for a joiner of an ended or cut stream (the summary stays with the host) |
+| `POST /live/{id}/reactions` | `{kind: heart \| applause \| fire, count?: 1-20}` → `204`; the running totals by kind come back as `reactions` on `GET /live/{id}` while the stream is live (the app polls them until `api/realtime` exists); the room's total is stored as `heart_count` at the end |
 | `GET /live/{id}/summary` | host only, once `ended` or `cut` (`409 live_not_ended` before): `{duration_s, peak_viewers, unique_viewers, comment_count, heart_count, replay {state, post_id}}`; a cut shows no reason (it is internal) |
 | `POST /live/{id}/replay` | host: publishes the stream's recording as a `replay` post (a Reel kind) after transcode and gate; `202` with the post, `playback_state: processing`; `409 recording_unavailable` (a cut stream's recording is deleted unless a report holds it) |
 | `POST /live/{id}/join` | counts the viewer once and answers `{playback {manifest_url}}`; any signed-in account may watch, a blocked one gets `404 not_found` |

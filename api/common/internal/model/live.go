@@ -41,6 +41,8 @@ type LiveStream struct {
 	Followed          bool          `json:"followed"`
 	Playback          *LivePlayback `json:"playback,omitempty"`
 	CommentsSlowModeS int           `json:"comments_slow_mode_s"`
+	// Reactions are the running totals by kind (heart, applause, fire) while the stream is live.
+	Reactions map[string]int `json:"reactions,omitempty"`
 
 	CoverKey *string `json:"-"`
 }

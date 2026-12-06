@@ -786,6 +786,17 @@ paths:
       responses:
         "204": {"description": "Pinned"}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/reactions:
+    post:
+      tags: ["live"]
+      summary: "A viewer or the host adds reactions (heart, applause, fire); totals ride on the live stream until realtime exists"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["heart", "applause", "fire"]}, "count": {"type": "integer", "minimum": 1, "maximum": 20}}}}}}
+      responses:
+        "204": {"description": "Added"}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "410": {"description": "live_ended", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/live/{id}/slow-mode:
     post:
       tags: ["live"]
