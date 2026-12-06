@@ -179,7 +179,11 @@ function seedComments(): ReelComment[] {
 
 interface ReelState {
   reel: Reel;
+  /** A new Reel is hidden until this time (the mock's transcode). */
+  readyAt?: number;
 }
+
+const TRANSCODE_MS = 5_000;
 
 class ReelsStore {
   private reels = new Map<string, ReelState>();
@@ -221,6 +225,52 @@ class ReelsStore {
     return this.designerFollows.has(username);
   }
 
+  /** Reels this account posted in the last 24 hours (the daily limit). */
+  countToday(username: string): number {
+    const since = Date.now() - 24 * 3_600_000;
+    return [...this.reels.values()].filter(
+      ({ reel }) =>
+        reel.designer.username === username &&
+        new Date(reel.created_at).getTime() > since &&
+        !REEL_SEEDS.some((seed) => seed.id === reel.id),
+    ).length;
+  }
+
+  /** POST /posts with kind reel: the Reel lands first, still processing. */
+  create(input: {
+    designer: AccountRef;
+    caption?: string;
+    look_title?: string;
+    price?: { amount_minor: number; currency: string };
+    poster_url?: string;
+    duration_ms: number;
+  }): Reel {
+    const id = `${REEL_ID_PREFIX}${crypto.randomUUID()}`;
+    const reel: Reel = {
+      id,
+      kind: "reel",
+      designer: { ...input.designer },
+      caption: input.caption,
+      price: input.price,
+      look_title: input.look_title,
+      duration_ms: input.duration_ms,
+      playback: { state: "processing", poster_url: input.poster_url },
+      like_count: 0,
+      comment_count: 0,
+      repost_count: 0,
+      share_count: 0,
+      view_count: 0,
+      liked: false,
+      saved: false,
+      reposted: false,
+      created_at: new Date().toISOString(),
+    };
+    this.reels.set(id, { reel, readyAt: Date.now() + TRANSCODE_MS });
+    this.order.unshift(id);
+    this.designerFollows.set(input.designer.username, false);
+    return reel;
+  }
+
   setFollow(username: string, on: boolean): void {
     if (!this.designerFollows.has(username)) {
       throw new MockApiError("not_found", "Designer not found", 404);
@@ -242,6 +292,10 @@ class ReelsStore {
   private get(id: string): ReelState {
     const state = this.reels.get(id);
     if (!state) throw new MockApiError("not_found", "Reel not found", 404);
+    if (state.readyAt !== undefined && Date.now() >= state.readyAt) {
+      state.reel.playback = { ...state.reel.playback, state: "ready" };
+      state.readyAt = undefined;
+    }
     return state;
   }
 
@@ -252,6 +306,7 @@ class ReelsStore {
   ): { items: Reel[]; next_cursor: string | null } {
     const all = this.order
       .map((id) => this.project(this.get(id)))
+      .filter((r) => r.playback.state === "ready")
       .filter(
         (r) => tab === "reels" || this.designerFollows.get(r.designer.username),
       );
