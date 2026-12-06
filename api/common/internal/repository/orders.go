@@ -273,16 +273,21 @@ func InsertMessage(ctx context.Context, tx pgx.Tx, requestID, authorAccountID st
 
 // ── Sweeps (§6.7) ───────────────────────────────────────────────────────
 
+// notSeeded keeps the sweeps off orders that involve a seeded account: their
+// money is synthetic, so no refund, payout or reminder is ever sent for it.
+const notSeeded = `NOT EXISTS (SELECT 1 FROM account a WHERE a.seed_set IS NOT NULL
+	AND a.id IN (r.customer_account_id, r.designer_account_id))`
+
 // DueOrders lists order ids in a status whose clock column is older than age.
 func DueOrders(ctx context.Context, tx pgx.Tx, status, clock string, age time.Duration) ([]string, error) {
 	col := map[string]string{"quoted_at": "quoted_at", "shipped_at": "shipped_at", "paid": "created_at"}[clock]
 	if status == "paid" {
 		// Escrow timeout counts from the paid event.
-		return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status = 'paid' AND
-			(SELECT max(e.created_at) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'paid') < now() - make_interval(secs => $1)`,
+		return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status = 'paid' AND `+notSeeded+`
+			AND (SELECT max(e.created_at) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'paid') < now() - make_interval(secs => $1)`,
 			age.Seconds())
 	}
-	return ids(ctx, tx, `SELECT id::text FROM request WHERE status = $1 AND `+col+` < now() - make_interval(secs => $2)`, status, age.Seconds())
+	return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status = $1 AND `+notSeeded+` AND r.`+col+` < now() - make_interval(secs => $2)`, status, age.Seconds())
 }
 
 // PruneThreads deletes messages of orders terminal for longer than age.

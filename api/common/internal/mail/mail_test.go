@@ -53,3 +53,24 @@ func TestBrevoDefaultsToBrevosEndpoint(t *testing.T) {
 		t.Fatalf("url = %q", b.url)
 	}
 }
+
+func TestBrevoDropsMessagesToReservedAddresses(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer srv.Close()
+	b := NewBrevo("k", "f@example.com", "A", srv.URL)
+	for _, to := range []string{"temi.adeyemi@apparule.test", "x@Apparule.TEST", "a@b.invalid", "a@host.example", "a@localhost"} {
+		if err := b.Send(context.Background(), Message{To: to, Subject: "Code"}); err != nil {
+			t.Fatalf("%s: %v", to, err)
+		}
+	}
+	if calls != 0 {
+		t.Fatalf("Brevo was called %d times for reserved addresses", calls)
+	}
+	if err := b.Send(context.Background(), Message{To: "real@person.com", Subject: "Code"}); err != nil || calls != 1 {
+		t.Fatalf("a real address was not sent: %v, %d calls", err, calls)
+	}
+}

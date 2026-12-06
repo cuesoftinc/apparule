@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -46,7 +47,26 @@ func NewBrevo(apiKey, fromEmail, fromName, url string) *Brevo {
 	return b
 }
 
+// Reserved returns whether an address is on a domain no mailbox can exist on
+// (the reserved top-level domains of RFC 2606 and 6761): the seed's accounts live there, so nothing is sent to them.
+func Reserved(address string) bool {
+	at := strings.LastIndexByte(address, '@')
+	domain := strings.ToLower(strings.TrimSpace(address[at+1:]))
+	for _, tld := range []string{".test", ".invalid", ".example", ".localhost"} {
+		if domain == tld[1:] || strings.HasSuffix(domain, tld) {
+			return true
+		}
+	}
+	return false
+}
+
+// Send drops a message to a reserved address without calling Brevo and reports
+// success, so a request for such an address behaves as for any other.
 func (b *Brevo) Send(ctx context.Context, m Message) error {
+	if Reserved(m.To) {
+		slog.InfoContext(ctx, "mail not sent: reserved address", "step", "mail")
+		return nil
+	}
 	body, err := json.Marshal(map[string]any{
 		"sender":      map[string]string{"email": b.from.Email, "name": b.from.Name},
 		"to":          []map[string]string{{"email": m.To}},

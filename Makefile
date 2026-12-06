@@ -22,8 +22,11 @@ SEED_IMAGES_SRC   ?= $(HOME)/work/apparule-seed-intl/images
 # The seed clips (9:16, 720p, at most 20 s) become HLS ladders by seed-reels; seed-local uploads them with the Reels and stories.
 SEED_REELS_DIR    ?= $(CURDIR)/dev/seed/reels
 SEED_REELS_SRC    ?= $(HOME)/work/apparule-seed-intl/reels
+# seed-sandbox and seed-sandbox-remove plan unless CONFIRM=sandbox; DATABASE_URL and STORAGE_* come from Doppler apparule/stg (ruling C76).
+SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' \
+	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile caption-boxes web-glyph walker-clip ankara-print \
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile caption-boxes web-glyph walker-clip ankara-print \
         test-common-short check-dd-version verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
@@ -79,6 +82,13 @@ seed-local: ## Fill the running local stack with the international synthetic see
 		SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_REELS_DIR='$(SEED_REELS_DIR)' SEED_DETECT_ACCOUNTS=$(SEED_DETECT) go run ./cmd/seedlocal
 	@docker compose exec -T common printenv STORAGE_ENDPOINT 2>/dev/null | grep -qx '$(SEED_HOST):8333' || \
 		echo "seed-local: phones load post images from the API's STORAGE_ENDPOINT; set STORAGE_ENDPOINT=$(SEED_HOST):8333 in .env and run: docker compose up -d common"
+
+seed-sandbox: ## Plan the international seed on the sandbox; CONFIRM=sandbox writes it (needs doppler and Google credentials; docs/deploy-runbook.md)
+	@test -d '$(SEED_IMAGES_DIR)/posts' || { echo "seed-sandbox: no photographs in $(SEED_IMAGES_DIR); run make seed-images" >&2; exit 2; }
+	cd api/common && doppler run --project apparule --config stg -- env $(SEED_SANDBOX_ENV) go run ./cmd/seedlocal
+
+seed-sandbox-remove: ## Plan removing exactly the seed accounts and their content from the sandbox; CONFIRM=sandbox deletes them
+	cd api/common && doppler run --project apparule --config stg -- env $(SEED_SANDBOX_ENV) SEED_ACTION=remove go run ./cmd/seedlocal
 
 gen-currencies: ## Regenerate the web and Flutter currency tables and the golden cases from api/common/contract/currency/currencies.json
 	node scripts/gen-currencies.mjs

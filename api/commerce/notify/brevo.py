@@ -8,6 +8,15 @@ import httpx
 log = logging.getLogger(__name__)
 
 
+# Top-level domains no mailbox can exist on (RFC 2606, 6761): the seed's accounts live there.
+RESERVED_TLDS = ("test", "invalid", "example", "localhost")
+
+
+def reserved(address: str) -> bool:
+    domain = address.rpartition("@")[2].strip().lower()
+    return any(domain == tld or domain.endswith("." + tld) for tld in RESERVED_TLDS)
+
+
 class Brevo:
     def __init__(self, api_key: str, from_email: str, from_name: str, client: httpx.AsyncClient | None = None):
         self._client = client or httpx.AsyncClient(timeout=10.0)
@@ -15,6 +24,9 @@ class Brevo:
         self._sender = {"email": from_email, "name": from_name}
 
     async def send(self, to_email: str, to_name: str, subject: str, text: str) -> bool:
+        if reserved(to_email):
+            log.info("email not sent: reserved address", extra={"step": "brevo"})
+            return False
         body = {
             "sender": self._sender,
             "to": [{"email": to_email, "name": to_name or to_email}],
