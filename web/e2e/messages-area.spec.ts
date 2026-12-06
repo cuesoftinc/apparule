@@ -239,7 +239,9 @@ test.describe("desktop 1440", () => {
     page,
   }) => {
     await openMessages(page);
-    await page.getByRole("button", { name: "New message" }).click();
+    await page
+      .getByRole("button", { name: "New message", exact: true })
+      .click();
     const dialog = page.getByTestId("people-dialog");
     await expect(dialog.getByText("People You Follow")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Chat" })).toBeDisabled();
@@ -261,7 +263,9 @@ test.describe("desktop 1440", () => {
     page,
   }) => {
     await openMessages(page);
-    await page.getByRole("button", { name: "New message" }).click();
+    await page
+      .getByRole("button", { name: "New message", exact: true })
+      .click();
     const dialog = page.getByTestId("people-dialog");
     await dialog.getByRole("searchbox", { name: "Search people" }).fill("ada");
     await dialog.getByRole("button", { name: /Ada Eze/ }).click();
@@ -282,7 +286,9 @@ test.describe("desktop 1440", () => {
     page,
   }) => {
     await openMessages(page);
-    await page.getByRole("button", { name: "New message" }).click();
+    await page
+      .getByRole("button", { name: "New message", exact: true })
+      .click();
     const dialog = page.getByTestId("people-dialog");
     await dialog.getByRole("button", { name: "Create a Group" }).click();
     await expect(dialog).toHaveAttribute("data-mode", "group");
@@ -471,7 +477,10 @@ test.describe("desktop 1440", () => {
     page,
   }) => {
     await openMessages(page);
-    const compose = page.getByRole("button", { name: "New message" });
+    const compose = page.getByRole("button", {
+      name: "New message",
+      exact: true,
+    });
     await compose.focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByTestId("people-dialog");
@@ -496,7 +505,7 @@ test.describe("desktop 1440", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openMessages(page);
     const cursor = await page
-      .getByRole("button", { name: "New message" })
+      .getByRole("button", { name: "New message", exact: true })
       .evaluate((el) => getComputedStyle(el).cursor);
     expect(cursor).toBe("pointer");
     await openChat(page, "Nneka Obi");
@@ -584,7 +593,7 @@ test.describe("phone 390", () => {
 
   test("New Message and Group Info fit the phone", async ({ page }) => {
     await openMessages(page);
-    await page.getByRole("button", { name: "New message" }).tap();
+    await page.getByRole("button", { name: "New message", exact: true }).tap();
     const dialog = page.getByTestId("people-dialog");
     const box = (await dialog.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
