@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
@@ -298,6 +300,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
       likeCount: (json['like_count'] as num).toInt(),
       commentCount: (json['comment_count'] as num).toInt(),
       repostCount: (json['like_count'] as num).toInt() ~/ 4,
+      saveCount: (json['like_count'] as num).toInt() ~/ 2,
       shareCount: (json['like_count'] as num).toInt() * 3 ~/ 4,
       basePriceCents: (json['base_price_cents'] as num?)?.toInt(),
       currency: json['currency'] as String? ?? 'NGN',
@@ -481,9 +484,14 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     await _ensureLoaded();
     maybeFailNext();
     final post = _postById(id);
-    if (!_savedPostIds.add(id)) _savedPostIds.remove(id);
+    final on = _savedPostIds.add(id);
+    if (!on) _savedPostIds.remove(id);
+    final updated = post.copyWith(
+      saveCount: on ? post.saveCount + 1 : max(0, post.saveCount - 1),
+    );
+    _posts[_posts.indexOf(post)] = updated;
     await _persist((p) => p.writeFakeSavedPostIds(_savedPostIds.toList()));
-    return _view(post);
+    return _view(updated);
   }
 
   @override

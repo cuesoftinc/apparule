@@ -261,6 +261,7 @@ class ReelsStore {
         like_count: s.likes,
         comment_count: s.comments,
         repost_count: s.reposts,
+        save_count: Math.round(s.likes / 8),
         share_count: s.shares,
         view_count: s.views,
         liked: false,
@@ -330,6 +331,7 @@ class ReelsStore {
       like_count: 0,
       comment_count: 0,
       repost_count: 0,
+      save_count: 0,
       share_count: 0,
       view_count: 0,
       liked: false,
@@ -402,6 +404,9 @@ class ReelsStore {
       if (reel.liked !== on) reel.like_count += on ? 1 : -1;
       reel.liked = on;
     } else {
+      if (reel.saved !== on) {
+        reel.save_count = Math.max(0, (reel.save_count ?? 0) + (on ? 1 : -1));
+      }
       reel.saved = on;
     }
   }

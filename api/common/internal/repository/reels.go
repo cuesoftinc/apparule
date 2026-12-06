@@ -12,7 +12,7 @@ import (
 // reelCols reads a Reel for viewer $1; the first post_media row carries the
 // poster and the ladder prefix.
 const reelCols = `p.id, p.kind, ` + accountRefCols + `, p.caption, p.style_tags, p.base_price_cents, p.currency, p.duration_ms,
-	p.playback_state, p.playback_error_code, p.like_count, p.comment_count, p.repost_count, p.view_count,
+	p.playback_state, p.playback_error_code, p.like_count, p.comment_count, p.repost_count, p.save_count, p.share_count, p.view_count,
 	EXISTS (SELECT 1 FROM post_like l WHERE l.post_id = p.id AND l.account_id = $1),
 	EXISTS (SELECT 1 FROM post_save sv WHERE sv.post_id = p.id AND sv.account_id = $1),
 	EXISTS (SELECT 1 FROM repost r WHERE r.post_id = p.id AND r.account_id = $1),
@@ -35,7 +35,7 @@ func scanReels(rows pgx.Rows) ([]model.Reel, error) {
 		var errCode, poster, hls *string
 		d := &v.Designer
 		err := r.Scan(&v.ID, &v.Kind, &d.ID, &d.Username, &d.DisplayName, &d.AvatarURL, &d.IsDesigner, &d.Verified, &v.Caption, &v.StyleTags,
-			&price, &currency, &duration, &state, &errCode, &v.LikeCount, &v.CommentCount, &v.RepostCount, &v.ViewCount,
+			&price, &currency, &duration, &state, &errCode, &v.LikeCount, &v.CommentCount, &v.RepostCount, &v.SaveCount, &v.ShareCount, &v.ViewCount,
 			&v.Liked, &v.Saved, &v.Reposted, &v.CreatedAt, &poster, &hls)
 		if err != nil {
 			return nil, err

@@ -198,6 +198,7 @@ type Post struct {
 	Media          []PostMedia  `json:"media"`
 	LikeCount      int          `json:"like_count"`
 	CommentCount   int          `json:"comment_count"`
+	SaveCount      int          `json:"save_count"`
 	ShareCount     int          `json:"share_count"`
 	Liked          bool         `json:"liked"`
 	Saved          bool         `json:"saved"`

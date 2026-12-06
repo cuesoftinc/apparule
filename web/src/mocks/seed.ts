@@ -433,6 +433,7 @@ function makePost(input: SeedPostInput): Post {
     like_count: input.likes,
     comment_count: input.comments,
     repost_count: Math.round(input.likes / 6),
+    save_count: Math.round(input.likes / 8),
     share_count: Math.round(input.likes / 3),
     fits_you: FITS_POSTS.has(input.id),
     liked: false,

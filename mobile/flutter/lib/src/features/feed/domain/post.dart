@@ -51,6 +51,7 @@ abstract class Post with _$Post {
     @Default(false) bool liked,
     @Default(false) bool saved,
     @Default(0) int repostCount,
+    @Default(0) int saveCount,
     @Default(0) int shareCount,
     @Default(false) bool reposted,
 

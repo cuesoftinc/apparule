@@ -69,6 +69,7 @@ class ReelRepositoryFake implements ReelRepository {
   /// Reads the post state on each call instead of [postStates].
   final String Function()? postStateOf;
   bool _failed = false;
+  final Set<String> _shared = <String>{};
   final List<Reel> _reels = <Reel>[];
 
   List<Reel> get _sorted =>
@@ -116,6 +117,12 @@ class ReelRepositoryFake implements ReelRepository {
   Future<Reel> toggleSave(String id) async => _replace(
     id,
     (r) => r.copyWith(saved: !r.saved, saves: r.saves + (r.saved ? -1 : 1)),
+  );
+
+  @override
+  Future<Reel> countShare(String id) async => _replace(
+    id,
+    (r) => _shared.add(id) ? r.copyWith(shares: r.shares + 1) : r,
   );
 
   @override

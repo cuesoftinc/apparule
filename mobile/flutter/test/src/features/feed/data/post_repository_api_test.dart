@@ -63,6 +63,8 @@ Map<String, Object?> _post({bool liked = false, bool saved = false}) => {
   ],
   'like_count': liked ? 5 : 4,
   'comment_count': 2,
+  'save_count': saved ? 3 : 2,
+  'share_count': 6,
   'liked': liked,
   'saved': saved,
   'created_at': '2026-11-01T10:00:00Z',
@@ -202,6 +204,28 @@ void main() {
 
     expect(adapter.requests[1].options.method, 'DELETE');
     expect(adapter.requests[1].options.path, '/api/v1/posts/post-1/save');
+  });
+
+  test('a post carries its save and share counts', () async {
+    arrange((_, _) => _json(200, _post(saved: true)));
+
+    final post = await repository.post('post-1');
+
+    expect(post.saveCount, 3);
+    expect(post.shareCount, 6);
+    expect(post.saved, isTrue);
+  });
+
+  test('toggleSave reads the new save count back', () async {
+    arrange((options, _) {
+      if (options.method == 'POST') return _empty();
+      return _json(200, _post(saved: adapter.requests.length > 1));
+    });
+
+    final updated = await repository.toggleSave('post-1');
+
+    expect(updated.saved, isTrue);
+    expect(updated.saveCount, 3);
   });
 
   test('setFollow POSTs and DELETEs /follows/{designer}', () async {

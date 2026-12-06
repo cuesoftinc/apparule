@@ -547,9 +547,8 @@ class _FeedPlateState extends ConsumerState<_FeedPlate> {
           actionRail: AppActionRail(
             likes: formatCount(post.likeCount),
             comments: formatCount(post.commentCount),
-            // The API carries no save or share counts yet.
-            saves: '',
-            shares: '',
+            saves: formatCount(post.saveCount),
+            shares: formatCount(post.shareCount),
             likeLabel: post.liked ? l10n.feedUnlikeLabel : l10n.feedLikeLabel,
             commentLabel: l10n.feedCommentsLabel,
             saveLabel: post.saved ? l10n.feedUnsaveLabel : l10n.feedSaveLabel,
