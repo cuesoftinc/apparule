@@ -68,6 +68,17 @@ class _CreateFails extends ConversationRepositoryFake {
   }) async => throw error;
 }
 
+/// Lets pictures decode (real time) and animations finish. The shimmer of a
+/// loading picture never settles under `pumpAndSettle`.
+Future<void> _settle(WidgetTester tester, [int frames = 10]) async {
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 120)),
+  );
+  for (var i = 0; i < frames; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 Future<void> _open(
   WidgetTester tester,
   Size size,
@@ -82,30 +93,35 @@ Future<void> _open(
     ),
     conversationRepository: repo,
     preferences: <String, Object>{'capture_guide_seen': true},
+    // The Home feed shimmers while its pictures decode, which never settles.
+    settle: false,
   );
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
   routerOf(tester).go(route);
-  await tester.pumpAndSettle();
+  await _settle(tester);
   expect(tester.takeException(), isNull);
 }
 
 Future<void> _tapText(WidgetTester tester, String text) async {
   final target = find.text(text).hitTestable().first;
   await tester.ensureVisible(target);
-  await tester.pumpAndSettle();
+  await _settle(tester);
   await tester.tap(target);
-  await tester.pumpAndSettle();
+  await _settle(tester);
 }
 
 Future<void> _tapLabel(WidgetTester tester, String label) async {
   await tester.tap(find.bySemanticsLabel(label).last);
-  await tester.pumpAndSettle();
+  await _settle(tester);
 }
 
 Finder _action(String label) => find.widgetWithText(AppHeaderAction, label);
 
 Future<void> _tapAction(WidgetTester tester, String label) async {
   await tester.tap(_action(label));
-  await tester.pumpAndSettle();
+  await _settle(tester);
 }
 
 Future<void> _openRequests(WidgetTester tester) => _tapText(tester, 'Requests');
@@ -122,7 +138,7 @@ Future<void> _pickTwo(WidgetTester tester) async {
 
 Future<void> _openGroupInfo(WidgetTester tester) async {
   await tester.tap(find.textContaining('members').first);
-  await tester.pumpAndSettle();
+  await _settle(tester);
 }
 
 Rect _card(WidgetTester tester, String insideText) {
@@ -162,7 +178,7 @@ void main() {
         await _open(tester, size, '/messages');
         await _openRequests(tester);
         await tester.tap(find.byType(ConversationRow).first);
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.byType(ChatScreen), findsOneWidget);
         await _tapText(tester, 'Accept');
         expect(find.text('Accept'), findsNothing);
@@ -177,7 +193,7 @@ void main() {
         await _open(tester, size, '/messages');
         await _openRequests(tester);
         await tester.tap(find.byType(ConversationRow).first);
-        await tester.pumpAndSettle();
+        await _settle(tester);
         await _tapText(tester, 'Decline');
         expect(find.text('Akosua Boateng'), findsNothing);
         expect(find.text('No requests'), findsOneWidget);
@@ -220,7 +236,7 @@ void main() {
       ) async {
         await _open(tester, size, '/messages/conv-obi');
         await tester.longPress(find.text('Can you do it in ivory?').last);
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('Reply'), findsOneWidget);
         expect(find.text('Copy'), findsOneWidget);
         expect(find.text('Report'), findsOneWidget);
@@ -234,12 +250,12 @@ void main() {
         );
         await _tapText(tester, 'Copy');
         expect(find.text('Reply'), findsNothing);
-        await tester.pumpAndSettle(const Duration(seconds: 3));
+        await _settle(tester, 40);
 
         await tester.longPress(find.text('Can you do it in ivory?').last);
-        await tester.pumpAndSettle();
+        await _settle(tester);
         await tester.tap(find.bySemanticsLabel(RegExp('React')).first);
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('Reply'), findsNothing);
         expect(tester.takeException(), isNull);
       });
@@ -251,7 +267,7 @@ void main() {
         const own =
             'Yes, I can do ivory with longer sleeves. Ready in five days.';
         await tester.longPress(find.text(own).first);
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('Delete for Everyone'), findsOneWidget);
         expect(find.text('Report'), findsNothing);
         await _tapText(tester, 'Delete for Everyone');
@@ -265,10 +281,10 @@ void main() {
       ) async {
         await _open(tester, size, '/messages/conv-obi');
         await tester.longPress(find.text('Can you do it in ivory?').last);
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('Reply'), findsOneWidget);
         await tester.tapAt(const Offset(8, 8));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('Reply'), findsNothing);
         expect(tester.takeException(), isNull);
       });
@@ -313,10 +329,10 @@ void main() {
         await tester.pump();
         expect(position.pixels, greaterThan(0));
         await tester.fling(list.first, const Offset(0, -2000), 4000);
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(position.pixels, closeTo(position.maxScrollExtent, 1));
         await tester.fling(list.first, const Offset(0, 3000), 4000);
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(position.pixels, 0);
         expect(tester.takeException(), isNull);
       });
@@ -335,10 +351,10 @@ void main() {
               .last,
           'zzzz',
         );
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('No accounts match'), findsOneWidget);
         await tester.tapAt(const Offset(8, 8));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('New Message'), findsNothing);
       });
 
@@ -354,7 +370,7 @@ void main() {
         expect(find.byType(RecipientChip), findsNWidgets(2));
         // Create stays muted until the group has a name.
         await tester.tap(_action('Create'));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('New Group'), findsOneWidget);
         await tester.enterText(
           find
@@ -365,7 +381,7 @@ void main() {
               .first,
           'Atelier Fans Two',
         );
-        await tester.pumpAndSettle();
+        await _settle(tester);
         await _tapAction(tester, 'Create');
         expect(find.text('New Group'), findsNothing);
         expect(find.byType(ChatScreen), findsOneWidget);
@@ -405,7 +421,7 @@ void main() {
               .first,
           'Atelier Fans',
         );
-        await tester.pumpAndSettle();
+        await _settle(tester);
         await _tapAction(tester, 'Create');
         expect(find.text('Couldn’t create the group'), findsOneWidget);
         expect(find.text('New Group'), findsOneWidget);
@@ -432,7 +448,7 @@ void main() {
               .first,
           'Atelier Fans',
         );
-        await tester.pumpAndSettle();
+        await _settle(tester);
         await _tapAction(tester, 'Create');
         expect(find.text('You can only add people you follow'), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -451,7 +467,7 @@ void main() {
         final toggle = find.byType(AppSwitch);
         expect(tester.widget<AppSwitch>(toggle).value, isFalse);
         await tester.tap(toggle);
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(tester.widget<AppSwitch>(toggle).value, isTrue);
         await tester.scrollUntilVisible(
           find.text('Report Group'),
@@ -469,14 +485,14 @@ void main() {
         await _open(tester, size, '/messages/conv-atelier-fans');
         await _openGroupInfo(tester);
         await tester.tap(find.bySemanticsLabel('Member options').first);
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('View Profile'), findsOneWidget);
         expect(find.text('Report'), findsOneWidget);
         final card = _card(tester, 'View Profile');
         expect(card.width, 340);
         expect(card.center.dx, closeTo(size.width / 2, 1));
         await tester.tapAt(const Offset(8, 8));
-        await tester.pumpAndSettle();
+        await _settle(tester);
         expect(find.text('View Profile'), findsNothing);
         expect(tester.takeException(), isNull);
       });

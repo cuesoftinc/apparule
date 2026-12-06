@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -13,7 +12,7 @@ import 'package:apparule/src/core/ui/member_row.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/recipient_chip.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
-import 'package:apparule/src/core/ui/sheet.dart' show kModalDim, sheetCardWidth;
+import 'package:apparule/src/core/ui/sheet.dart' show Sheet, sheetCardWidth;
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -49,18 +48,8 @@ Future<bool?> showAddPeopleCard(
   PeopleCard(mode: PeopleMode.add, groupId: groupId, current: current),
 );
 
-Future<T?> _show<T>(BuildContext context, Widget card) {
-  return showGeneralDialog<T>(
-    context: ModalHost.contextFor(context),
-    barrierDismissible: true,
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: kModalDim,
-    transitionBuilder: (context, animation, secondaryAnimation, child) =>
-        FadeTransition(opacity: animation, child: child),
-    pageBuilder: (context, animation, secondaryAnimation) =>
-        Material(type: MaterialType.transparency, child: card),
-  );
-}
+Future<T?> _show<T>(BuildContext context, Widget card) =>
+    Sheet.showCard<T>(context, (context) => card);
 
 /// What the card is doing: starting a chat (New Message), naming a group
 /// (New Group, reached from New Message) or adding people to a group.

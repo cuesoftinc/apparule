@@ -291,9 +291,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             : summary!.kind != ConversationKind.direct
             ? null
             : () => unawaited(
-                PublicProfileRoute(
-                  username: thread.members.first,
-                ).push<void>(context),
+                PublicProfileRoute(username: thread.members.first)
+                    .push<void>(context),
               ),
       ),
       trailing: AppIconButton(
@@ -412,9 +411,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       controller: _controller,
       onSend: _send,
       composerFocus: _focus,
-      onCamera: () => ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.chatPhotosLater))),
+      onCamera: () =>
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(l10n.chatPhotosLater))),
       onRetry: (id) => unawaited(_retry(id)),
       deliveryLabels: <ui.MessageDelivery, String>{
         ui.MessageDelivery.sending: l10n.chatSending,
@@ -530,9 +529,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       case MessageAction.copy:
         await Clipboard.setData(ClipboardData(text: message.text ?? ''));
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          this.context,
-        ).showSnackBar(SnackBar(content: Text(l10n.chatCopied)));
+        ScaffoldMessenger.of(this.context)
+            .showSnackBar(SnackBar(content: Text(l10n.chatCopied)));
       case MessageAction.report:
         await showReportSheet(
           this.context,
@@ -593,9 +591,8 @@ class _Intro extends StatelessWidget {
                 onPressed: username.isEmpty
                     ? null
                     : () => unawaited(
-                        PublicProfileRoute(
-                          username: username,
-                        ).push<void>(context),
+                        PublicProfileRoute(username: username)
+                            .push<void>(context),
                       ),
               ),
             ),
