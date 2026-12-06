@@ -20,7 +20,7 @@ import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { useToasts } from "@/components/dashboard/toast-context";
 import type { Load } from "@/controllers/use-live";
 import { formatCount } from "@/lib/format";
@@ -67,7 +67,7 @@ export function RsvpChips({
 
 function InfoRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <p className="tnum flex items-center gap-3 text-body-lg text-text-2">
+    <p className="tnum flex items-center gap-3 text-body text-text-2">
       <span className="shrink-0">{icon}</span>
       <span className="min-w-0">{children}</span>
     </p>
@@ -121,13 +121,13 @@ function PaneHeader({ title }: { title: string }) {
 export function EventDetailSkeleton() {
   return (
     <div data-testid="event-skeleton" className="flex min-h-screen flex-col">
-      <Skeleton kind="media" className="h-[220px] rounded-t-3xl" />
+      <Skeleton kind="media" className="h-[220px] rounded-t-[32px]" />
       <div className="flex flex-1 flex-col px-4 pt-5">
-        <Skeleton kind="line" className="h-3 w-[130px] rounded-pill" />
-        <Skeleton kind="line" className="mt-3 h-2.5 w-[84px] rounded-pill" />
-        <Skeleton kind="line" className="mt-5 h-2.5 rounded-pill" />
-        <Skeleton kind="line" className="mt-3 h-2.5 rounded-pill" />
-        <Skeleton kind="line" className="mt-3 h-2.5 w-[170px] rounded-pill" />
+        <SkeletonBlock className="h-3 w-[130px] rounded-pill" />
+        <SkeletonBlock className="mt-3 h-2.5 w-[84px] rounded-pill" />
+        <SkeletonBlock className="mt-5 h-2.5 rounded-pill" />
+        <SkeletonBlock className="mt-3 h-2.5 rounded-pill" />
+        <SkeletonBlock className="mt-3 h-2.5 w-[170px] rounded-pill" />
         <div className="mt-6 md:mb-14 md:mt-auto">
           <Button kind="tonal" className="h-[52px] w-full" disabled>
             Add to Calendar
@@ -178,7 +178,7 @@ function EventBody({
       data-phase={phase}
       className="flex min-h-screen flex-col"
     >
-      <div className="relative h-[220px] shrink-0 overflow-hidden rounded-t-3xl bg-raised">
+      <div className="relative h-[220px] shrink-0 overflow-hidden rounded-t-[32px] bg-raised">
         {event.cover_url ? (
           <Image
             src={event.cover_url}
@@ -209,7 +209,7 @@ function EventBody({
             className="w-11"
           />
           <div className="min-w-0">
-            <h1 className="font-display text-[28px] font-bold leading-8 text-text">
+            <h1 className="font-display text-[26px] font-bold leading-8 text-text">
               {event.title}
             </h1>
             <p className="text-body-lg text-text-2">
@@ -365,11 +365,16 @@ export function EventDetail({
   if (state.status === "loading") return <EventDetailSkeleton />;
   if (state.status === "error") {
     return (
-      <div data-testid="event-detail" data-state="error">
+      <div
+        data-testid="event-detail"
+        data-state="error"
+        className="flex min-h-screen flex-col"
+      >
         <PaneHeader title="Event" />
         <AdsStateMessage
+          bodyClassName="max-w-[280px]"
           kind={state.offline ? "offline" : "error"}
-          className="mt-24"
+          className="my-auto"
           title="Couldn't load this event"
           body="Check your connection and try again."
           actionLabel="Try Again"
@@ -380,12 +385,17 @@ export function EventDetail({
   }
   if (state.status === "denied" || !state.data) {
     return (
-      <div data-testid="event-detail" data-state="denied">
+      <div
+        data-testid="event-detail"
+        data-state="denied"
+        className="flex min-h-screen flex-col"
+      >
         <PaneHeader title="Event" />
         <AdsStateMessage
+          bodyClassName="max-w-[280px]"
           kind="denied"
           icon={Lock}
-          className="mt-24"
+          className="my-auto"
           title="This event isn't available"
           body="It may have been removed, or it is not shared with you."
           actionLabel="Browse Events"

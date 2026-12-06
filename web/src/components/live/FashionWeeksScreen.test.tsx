@@ -134,7 +134,10 @@ describe("FashionWeeksScreen", () => {
     list.mockReturnValue(new Promise(() => undefined));
     render(<FashionWeeksScreen />);
     expect(screen.getByTestId("fashion-weeks-skeleton")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Nigeria" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Nigeria" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("an empty hub says so and offers events", async () => {

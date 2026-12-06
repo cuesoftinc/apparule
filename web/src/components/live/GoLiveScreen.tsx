@@ -13,7 +13,7 @@ import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { DialogField, LineInput } from "@/components/ads/AdsFields";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/auth/AuthContext";
 import { useCameraPreview } from "@/controllers/use-camera";
@@ -23,7 +23,7 @@ import type { Post } from "@/models/entities/post";
 import { LiveColumn } from "./live-parts";
 import { CameraVideo } from "./LiveRoom";
 
-const STILL = "/demo/outfit-w15.jpg";
+const STILL = "/landing/look-ankara-suit.w960.webp";
 
 const lookTitle = (post: Post) =>
   post.caption.split("\n")[0].slice(0, 48) || "Untitled look";
@@ -41,13 +41,7 @@ function Preview() {
       data-camera={camera.status}
       className="relative mt-2 h-[200px] overflow-hidden rounded-2xl bg-raised"
     >
-      <Image
-        src={STILL}
-        alt=""
-        fill
-        sizes="648px"
-        className="object-cover object-top"
-      />
+      <Image src={STILL} alt="" fill sizes="648px" className="object-cover" />
       <CameraVideo
         stream={camera.media}
         className={clsx(
@@ -139,8 +133,8 @@ function FormSkeleton() {
       <Skeleton kind="media" className="h-[200px] rounded-2xl" />
       {[0, 1].map((i) => (
         <div key={i} className="mt-4">
-          <Skeleton kind="line" className="h-2 w-[50px] rounded-pill" />
-          <Skeleton kind="line" className="mt-3 h-6 rounded-card" />
+          <SkeletonBlock className="h-2 w-[50px] rounded-pill" />
+          <SkeletonBlock className="mt-3 h-6 rounded-card" />
         </div>
       ))}
     </div>
@@ -169,9 +163,10 @@ export function GoLiveScreen() {
           backLabel="Back to runways"
         />
         <AdsStateMessage
+          bodyClassName="max-w-[280px]"
           kind="denied"
           icon={Lock}
-          className="mt-24"
+          className="my-auto"
           title="Live is for designers"
           body="Designer accounts aged 18 and over can go live. You can still watch and comment."
           actionLabel="Browse Runways"
@@ -259,6 +254,7 @@ export function GoLiveScreen() {
           ) : null}
           <Preview />
           <LineInput
+            valueSize="md"
             className="mt-3"
             label="Title"
             value={title}
@@ -270,30 +266,29 @@ export function GoLiveScreen() {
             }}
           />
           <DialogField
+            valueSize="md"
             className="mt-2"
             label="Pinned Look"
             value={picked ? lookLabel(picked) : "None"}
             onOpen={() => setPicking(true)}
           />
-          <div className="mt-3 flex items-center gap-3 px-4 py-2">
+          <div className="mt-4 flex items-center gap-3 px-4 py-3">
             <MessageSquare
               size={22}
               className="shrink-0 text-text"
               aria-hidden
             />
-            <span className="flex-1 text-body-lg text-text">
-              Allow comments
-            </span>
+            <span className="flex-1 text-body text-text">Allow comments</span>
             <Switch
               aria-label="Allow comments"
               checked={comments}
               onCheckedChange={setComments}
             />
           </div>
-          <p className="px-1 text-caption text-text-2">
+          <p className="mt-1 px-1 text-caption text-text-2">
             Streams last up to 4 hours and end after 5 minutes with no signal.
           </p>
-          <Button type="submit" className="mt-4 w-full">
+          <Button type="submit" className="mt-6 w-full">
             Go Live
           </Button>
         </form>

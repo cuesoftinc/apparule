@@ -53,14 +53,36 @@ const HOSTS = {
 };
 
 const GUESTS: AccountRef[] = [
-  person("chidi.okafor", "Chidi Okafor", "/demo/outfit-w15.jpg"),
-  person("nneka.obi", "Nneka Obi", "/landing/gele-portrait.w480.webp", true),
-  person("tunde.bello", "Tunde Bello", "/demo/outfit-w17.jpg"),
-  person("amaka.eze", "Amaka Eze", "/demo/outfit-w00.jpg"),
-  person("zainab.musa", "Zainab Musa", "/demo/outfit-w16.jpg", true),
-  person("folake.adeyemi", "Folake Adeyemi", "/demo/outfit-w19.jpg"),
-  person("emeka.eze", "Emeka Eze", "/demo/outfit-w13.jpg"),
-  person("ife.adewale", "Ife Adewale", "/demo/outfit-w01.jpg", true),
+  person("chidi.okafor", "Chidi Okafor", "/reels/avatar-chinedu.ok.jpg"),
+  person(
+    "nneka.obi",
+    "Nneka Obi",
+    "/landing/designer-red-gele.w480.webp",
+    true,
+  ),
+  person("tunde.bello", "Tunde Bello", "/reels/avatar-iyabo.asooke.jpg"),
+  person("amaka.eze", "Amaka Eze", "/reels/avatar-atelier.ifeoma.jpg"),
+  person(
+    "zainab.musa",
+    "Zainab Musa",
+    "/landing/gele-portrait.w480.webp",
+    true,
+  ),
+  person(
+    "folake.adeyemi",
+    "Folake Adeyemi",
+    "/landing/look-iro-buba.w480.webp",
+  ),
+  person("emeka.eze", "Emeka Eze", "/reels/avatar-aisha.garba.atelier.jpg"),
+  person("ife.adewale", "Ife Adewale", "/reels/avatar-kemi.asoebi.jpg", true),
+];
+
+/** Said Interested, so they list under that tab. */
+const INTERESTED: AccountRef[] = [
+  person("kemi.alabi", "Kemi Alabi", "/landing/look-iro-buba.w480.webp"),
+  person("seun.ojo", "Seun Ojo", "/reels/avatar-chinedu.ok.jpg"),
+  person("ada.nwosu", "Ada Nwosu", "/reels/avatar-atelier.ifeoma.jpg"),
+  person("bola.taiwo", "Bola Taiwo", "/landing/gele-portrait.w480.webp"),
 ];
 
 const GUEST_CITY: Record<string, string> = {
@@ -72,15 +94,20 @@ const GUEST_CITY: Record<string, string> = {
   "folake.adeyemi": "Lagos",
   "emeka.eze": "Accra",
   "ife.adewale": "Lagos",
+  "kemi.alabi": "Lagos",
+  "seun.ojo": "Abuja",
+  "ada.nwosu": "Enugu",
+  "bola.taiwo": "Ibadan",
 };
 
 const COVER = {
-  suit: "/demo/outfit-w15.jpg",
+  suit: "/landing/look-ankara-suit.w960.webp",
   agbada: "/demo/outfit-w17.jpg",
-  runway: "/demo/outfit-w01.jpg",
-  show: "/demo/outfit-w19.jpg",
-  audience: "/demo/outfit-w00.jpg",
-  nigeria: "/landing/fashion-weeks/africa-fashion-week-nigeria.webp",
+  show: "/landing/runway-pose.w960.webp",
+  walk: "/landing/runway-walk.w960.webp",
+  gele: "/landing/designer-red-gele.w960.webp",
+  couple: "/landing/couple-agbada.w960.webp",
+  nigeria: "/landing/runway-pose.w960.webp",
   edo: "/landing/fashion-weeks/edo-carnival.webp",
 };
 
@@ -301,7 +328,7 @@ function seedEvents(now: number): StoredEvent[] {
       "evt-bridal-capsule-preview",
       "Bridal Capsule Preview",
       HOSTS.zainab,
-      COVER.runway,
+      COVER.gele,
       day(14, 16),
       venue("Atelier Zainab", "Abuja", "Nigeria"),
       41,
@@ -311,7 +338,7 @@ function seedEvents(now: number): StoredEvent[] {
       "evt-lagos-london-popup",
       "Lagos to London Pop-Up",
       HOSTS.kola,
-      COVER.show,
+      COVER.walk,
       day(15, 12),
       venue("Shoreditch", "London", "United Kingdom"),
       92,
@@ -331,7 +358,7 @@ function seedEvents(now: number): StoredEvent[] {
       "evt-lagos-designers-popup",
       "Lagos Designers Pop-Up",
       HOSTS.kola,
-      COVER.runway,
+      COVER.couple,
       day(6, 12),
       venue("Eko Hotel", "Lagos", "Nigeria"),
       128,
@@ -346,9 +373,15 @@ function seedEvents(now: number): StoredEvent[] {
     ),
   ];
   for (const e of events) {
-    e.guests = GUESTS.map((account, i) => ({
+    e.guests = [
+      ...GUESTS.map((account) => ({ account, state: "going" as const })),
+      ...INTERESTED.map((account) => ({
+        account,
+        state: "interested" as const,
+      })),
+    ].map(({ account, state }, i) => ({
       account,
-      state: i < 6 ? ("going" as const) : ("interested" as const),
+      state,
       created_at: iso(now - (i + 1) * HOUR),
       followed: !account.is_designer,
       city: GUEST_CITY[account.username],
@@ -422,7 +455,7 @@ export class LiveStore {
   knowsHost(username: string): boolean {
     return (
       Object.values(HOSTS).some((h) => h.username === username) ||
-      GUESTS.some((g) => g.username === username)
+      GUESTS.concat(INTERESTED).some((g) => g.username === username)
     );
   }
 

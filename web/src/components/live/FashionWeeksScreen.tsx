@@ -11,7 +11,7 @@ import { useRef, useState } from "react";
 import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { useFashionWeek, useFashionWeeks } from "@/controllers/use-events";
 import type { Load } from "@/controllers/use-live";
 import type { FashionWeek } from "@/models/entities/live";
@@ -55,13 +55,15 @@ function Chips({
     <div
       role="group"
       aria-label="Filter fashion weeks"
-      className="mt-1 flex gap-2 overflow-x-auto [scrollbar-width:none]"
+      className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none]"
     >
       {FILTERS.map((f) => (
         <ChoiceChip
           key={f.key}
           label={f.label}
-          disabled={disabled}
+          aria-disabled={disabled || undefined}
+          tabIndex={disabled ? -1 : undefined}
+          className={disabled ? "pointer-events-none" : undefined}
           selected={filter === f.key}
           onClick={() => onChange(f.key)}
         />
@@ -76,8 +78,8 @@ function ListSkeleton() {
       {[0, 1].map((i) => (
         <div key={i} className={i ? "mt-6" : undefined}>
           <Skeleton kind="media" className="h-[140px] rounded-2xl" />
-          <Skeleton kind="line" className="mt-3 h-2.5 w-[120px] rounded-pill" />
-          <Skeleton kind="line" className="mt-3 h-2 w-[86px] rounded-pill" />
+          <SkeletonBlock className="mt-3 h-2.5 w-[120px] rounded-pill" />
+          <SkeletonBlock className="mt-3 h-2 w-[86px] rounded-pill" />
         </div>
       ))}
     </div>
@@ -104,8 +106,8 @@ function PaneSkeleton() {
   return (
     <div aria-hidden data-testid="fashion-week-skeleton" className="mt-2">
       <Skeleton kind="media" className="h-[140px] rounded-2xl" />
-      <Skeleton kind="line" className="mt-3 h-2.5 w-[120px] rounded-pill" />
-      <Skeleton kind="line" className="mt-3 h-2 w-[86px] rounded-pill" />
+      <SkeletonBlock className="mt-3 h-2.5 w-[120px] rounded-pill" />
+      <SkeletonBlock className="mt-3 h-2 w-[86px] rounded-pill" />
       <div className="mt-6 grid grid-cols-2 gap-3">
         <Skeleton kind="media" className="h-[260px] rounded-2xl" />
         <Skeleton kind="media" className="h-[260px] rounded-2xl" />
@@ -147,8 +149,9 @@ function WeekPane({
       {state.status === "loading" ? <PaneSkeleton /> : null}
       {state.status === "error" ? (
         <AdsStateMessage
+          bodyClassName="max-w-[280px]"
           kind={state.offline ? "offline" : "error"}
-          className="mt-24"
+          className="my-auto"
           title="Couldn't load this fashion week"
           body="Check your connection and try again."
           actionLabel="Try Again"
@@ -157,9 +160,10 @@ function WeekPane({
       ) : null}
       {state.status === "denied" || (state.status === "ready" && !week) ? (
         <AdsStateMessage
+          bodyClassName="max-w-[280px]"
           kind="denied"
           icon={Calendar}
-          className="mt-24"
+          className="my-auto"
           title="This fashion week isn't listed"
           body="It may have been removed."
           actionLabel="Browse Fashion Weeks"
@@ -171,6 +175,7 @@ function WeekPane({
           <FashionWeekCard week={week} onShowRunways={() => go("runways")} />
           {(week.runways?.length ?? 0) + (week.events?.length ?? 0) === 0 ? (
             <AdsStateMessage
+              bodyClassName="max-w-[280px]"
               kind="empty"
               icon={Calendar}
               className="mt-16"
@@ -268,9 +273,10 @@ export function FashionWeeksScreen({
           backLabel="Back to runways"
         />
         <AdsStateMessage
+          bodyClassName="max-w-[280px]"
           kind="empty"
           icon={Calendar}
-          className="mt-24"
+          className="my-auto"
           title="No fashion weeks listed yet"
           body="We are adding Nigerian and African fashion weeks. Check back soon."
           actionLabel="Browse Events"
@@ -295,8 +301,9 @@ export function FashionWeeksScreen({
         ) : null}
         {list.state.status === "error" ? (
           <AdsStateMessage
+            bodyClassName="max-w-[280px]"
             kind={list.state.offline ? "offline" : "error"}
-            className="mt-24"
+            className="my-auto"
             title="Couldn't load fashion weeks"
             body="Check your connection and try again."
             actionLabel="Try Again"
@@ -316,7 +323,7 @@ export function FashionWeeksScreen({
       <section
         aria-label="Fashion weeks"
         className={clsx(
-          "flex w-full flex-col px-4 md:w-[339px] md:shrink-0 min-[1264px]:w-[382px]",
+          "flex w-full flex-col px-4 min-[768px]:w-[339px] min-[768px]:shrink-0 min-[1264px]:w-[382px]",
           selectedSlug && "hidden md:flex",
         )}
       >
@@ -329,6 +336,7 @@ export function FashionWeeksScreen({
         {list.state.status === "loading" ? <ListSkeleton /> : null}
         {list.state.status === "error" ? (
           <AdsStateMessage
+            bodyClassName="max-w-[280px]"
             kind={list.state.offline ? "offline" : "error"}
             className="mt-16"
             title="Couldn't load fashion weeks"

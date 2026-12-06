@@ -9,7 +9,7 @@ import { useCallback, useState } from "react";
 import { AdsHeader, AdsHeaderAction } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import {
   EVENT_CITIES,
   useEvent,
@@ -50,7 +50,7 @@ function Chips({
     <div
       role="group"
       aria-label="Filter events"
-      className="mt-1 flex gap-2 overflow-x-auto [scrollbar-width:none]"
+      className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none]"
     >
       {[
         ...(filter.kind === "fashionWeek"
@@ -61,7 +61,9 @@ function Chips({
         <ChoiceChip
           key={c.label}
           label={c.label}
-          disabled={disabled}
+          aria-disabled={disabled || undefined}
+          tabIndex={disabled ? -1 : undefined}
+          className={disabled ? "pointer-events-none" : undefined}
           selected={sameFilter(filter, c.filter)}
           onClick={() => onChange(c.filter)}
         />
@@ -78,14 +80,14 @@ function ListSkeleton() {
   return (
     <div aria-hidden data-testid="events-skeleton" className="mt-4">
       <Skeleton kind="media" className="h-[189px] rounded-2xl" />
-      <Skeleton kind="line" className="mt-4 h-2.5 w-[120px] rounded-pill" />
-      <Skeleton kind="line" className="mt-3 h-2 w-[80px] rounded-pill" />
+      <SkeletonBlock className="mt-4 h-2.5 w-[120px] rounded-pill" />
+      <SkeletonBlock className="mt-3 h-2 w-[80px] rounded-pill" />
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="mt-5 flex items-center gap-3">
-          <Skeleton kind="media" className="size-8 rounded-xl" />
+          <SkeletonBlock className="size-8 rounded-xl" />
           <div className="flex flex-1 flex-col gap-2">
-            <Skeleton kind="line" className="h-2.5 rounded-pill" />
-            <Skeleton kind="line" className="h-2 w-[60px] rounded-pill" />
+            <SkeletonBlock className="h-2.5 rounded-pill" />
+            <SkeletonBlock className="h-2 w-[60px] rounded-pill" />
           </div>
         </div>
       ))}
@@ -132,16 +134,17 @@ export function EventsScreen({
           backLabel="Back to runways"
           action={HOST}
         />
-        <Chips
-          filter={filter}
-          onChange={setFilter}
-          disabled={list.state.status === "loading"}
-        />
-        {list.state.status === "loading" ? <ListSkeleton /> : null}
+        {list.state.status === "loading" ? (
+          <>
+            <Chips filter={filter} onChange={setFilter} disabled />
+            <ListSkeleton />
+          </>
+        ) : null}
         {list.state.status === "error" ? (
           <AdsStateMessage
+            bodyClassName="max-w-[280px]"
             kind={list.state.offline ? "offline" : "error"}
-            className="mt-24"
+            className="my-auto"
             title="Couldn't load events"
             body="Check your connection and try again."
             actionLabel="Try Again"
@@ -150,9 +153,10 @@ export function EventsScreen({
         ) : null}
         {ready ? (
           <AdsStateMessage
+            bodyClassName="max-w-[280px]"
             kind="empty"
             icon={Calendar}
-            className="mt-24"
+            className="my-auto"
             title="No events yet"
             body="Events from designers you follow show up here."
             actionLabel="Browse Fashion Weeks"
@@ -173,7 +177,7 @@ export function EventsScreen({
       <section
         aria-label="Events"
         className={clsx(
-          "flex w-full flex-col px-4 md:w-[339px] md:shrink-0 min-[1264px]:w-[382px]",
+          "flex w-full flex-col px-4 min-[768px]:w-[339px] min-[768px]:shrink-0 min-[1264px]:w-[382px]",
           selectedId && "hidden md:flex",
         )}
       >
@@ -187,6 +191,7 @@ export function EventsScreen({
         {list.state.status === "loading" ? <ListSkeleton /> : null}
         {list.state.status === "error" ? (
           <AdsStateMessage
+            bodyClassName="max-w-[280px]"
             kind={list.state.offline ? "offline" : "error"}
             className="mt-16"
             title="Couldn't load events"

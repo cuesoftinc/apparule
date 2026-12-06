@@ -33,6 +33,7 @@ export function AdsStateMessage({
   actionHref,
   icon,
   className,
+  bodyClassName = "max-w-80",
 }: {
   kind: AdsStateKind;
   title: string;
@@ -43,6 +44,8 @@ export function AdsStateMessage({
   /** Replaces the kind's glyph (live and events screens draw their own). */
   icon?: LucideIcon;
   className?: string;
+  /** The width the body wraps at. */
+  bodyClassName?: string;
 }) {
   const { icon: kindIcon, circle } = ICON[kind];
   const Icon = icon ?? kindIcon;
@@ -65,7 +68,7 @@ export function AdsStateMessage({
         <Icon size={24} aria-hidden />
       </span>
       <h2 className="text-body-lg font-bold text-text">{title}</h2>
-      <p className="max-w-80 text-body text-text-2">{body}</p>
+      <p className={clsx("text-body text-text-2", bodyClassName)}>{body}</p>
       {actionLabel && actionHref ? (
         <Link
           href={actionHref}

@@ -180,7 +180,10 @@ describe("EventsScreen", () => {
       "loading",
     );
     expect(screen.getByTestId("events-skeleton")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Lagos" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Lagos" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(screen.getByRole("link", { name: "Host" })).toHaveAttribute(
       "href",
       "/dashboard/events/new",

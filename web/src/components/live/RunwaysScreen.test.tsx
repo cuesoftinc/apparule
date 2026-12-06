@@ -27,7 +27,10 @@ describe("RunwaysScreen", () => {
       "loading",
     );
     expect(screen.getByTestId("runways-skeleton")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Live Now" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Live Now" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("lists Live Now as tiles and one fashion week", async () => {
