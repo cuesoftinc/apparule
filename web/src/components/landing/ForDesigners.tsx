@@ -32,7 +32,10 @@ export function ForDesigners() {
           </LandingButton>
         </div>
         <div className="flex flex-col gap-4">
-          <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[744px]:auto-rows-fr min-[744px]:grid-cols-2">
+          <ul
+            data-grid="features"
+            className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[744px]:auto-rows-fr min-[744px]:grid-cols-2"
+          >
             {DESIGNER_FEATURES.map((feature) => (
               <li key={feature.title} className="flex">
                 <FeatureCard {...feature} className="w-full" />
@@ -44,7 +47,10 @@ export function ForDesigners() {
             title={PROMOTED.title}
             body={PROMOTED.body}
           >
-            <ul className="m-0 grid w-full list-none grid-cols-1 gap-4 p-0 min-[640px]:grid-cols-3">
+            <ul
+              data-grid="sponsored"
+              className="m-0 grid w-full list-none grid-cols-1 gap-4 p-0 min-[640px]:grid-cols-3"
+            >
               {PROMOTED.looks.map((key) => (
                 <li key={key}>
                   <LookCard

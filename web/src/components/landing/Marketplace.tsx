@@ -22,10 +22,14 @@ export function Marketplace() {
     <Section id="marketplace" tone="surface" labelledBy="marketplace-heading">
       <div className="grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]">
         <SectionHeader {...copy} titleId="marketplace-heading" />
-        <div className="grid grid-cols-2 gap-4 min-[744px]:auto-rows-fr min-[744px]:grid-cols-[280px_1fr_1fr]">
+        <div
+          data-grid="market"
+          className="grid grid-cols-2 gap-4 min-[744px]:auto-rows-fr min-[744px]:grid-cols-[280px_1fr_1fr]"
+        >
           <FeedPost
             post={MARKET_POST}
             sizes="(min-width: 744px) 280px, 361px"
+            span
             className="col-span-2 min-[744px]:col-span-1 min-[744px]:row-span-2"
           />
           <LookCard look={LOOKS.ankara} sizes={LOOK_SIZES} />
