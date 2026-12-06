@@ -7,7 +7,7 @@ Anything else is rejected with a reason for a human.
 Transfer and refund webhooks confirm or fail what commerce started.
 """
 
-from payments import money, outcome_id, platform_fee
+from payments import ads, money, outcome_id, platform_fee
 
 
 def decide(msg: dict, fee_bps: int) -> dict | None:
@@ -16,6 +16,8 @@ def decide(msg: dict, fee_bps: int) -> dict | None:
     source = msg["provider_event_id"]
     base = {"provider_event_id": source}
     if event == "charge.success":
+        if str(data.get("reference", "")).startswith("adc_"):
+            return ads.charge(msg)
         return _charge(msg, data, base, fee_bps)
     if event in ("transfer.failed", "transfer.reversed"):
         request_id = _request_from_reference(data.get("reference", ""))

@@ -215,10 +215,21 @@ type Paystack struct {
 type Ads struct {
 	PaystackCurrencies []string
 	StripePublicKey    string
+	Stripe             Stripe
+	PublicWebURL       string
 	ModerationURL      string
 	CampaignsPerDay    int
 	EstimatesPerMin    int
 	EventsPerMin       int
+}
+
+// Stripe is the Stripe account behind ad payments in the currencies Paystack
+// does not take (C37, L22): hosted Checkout, signed webhooks and refunds. APIBase
+// is only ever set to a local emulator; empty means Stripe's own API.
+type Stripe struct {
+	SecretKey     string
+	WebhookSecret string
+	APIBase       string
 }
 
 // PaystackTakes reports whether Paystack settles currency.
@@ -307,10 +318,16 @@ func Load() (*Config, error) {
 		Ads: Ads{
 			PaystackCurrencies: split(strings.ToUpper(or(os.Getenv("PAYSTACK_CURRENCIES"), "NGN,GHS,KES,ZAR,XOF,USD"))),
 			StripePublicKey:    strings.TrimSpace(os.Getenv("STRIPE_PUBLIC_KEY")),
-			ModerationURL:      strings.TrimRight(strings.TrimSpace(os.Getenv("MODERATION_URL")), "/"),
-			CampaignsPerDay:    10,
-			EstimatesPerMin:    60,
-			EventsPerMin:       600,
+			Stripe: Stripe{
+				SecretKey:     strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY")),
+				WebhookSecret: strings.TrimSpace(os.Getenv("STRIPE_WEBHOOK_SECRET")),
+				APIBase:       strings.TrimRight(strings.TrimSpace(os.Getenv("STRIPE_API_BASE")), "/"),
+			},
+			PublicWebURL:    strings.TrimRight(or(os.Getenv("PUBLIC_WEB_URL"), "https://apparule.cuesoft.io"), "/"),
+			ModerationURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("MODERATION_URL")), "/"),
+			CampaignsPerDay: 10,
+			EstimatesPerMin: 60,
+			EventsPerMin:    600,
 		},
 		Limits: Limits{
 			ImageMaxBytes:                10 << 20, // flows/vault.md §1, pages.md B5

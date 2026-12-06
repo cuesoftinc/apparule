@@ -149,3 +149,20 @@ func (h *Handlers) DecideAd(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.DecideAd(r.Context(), principal(r), r.PathValue("creative_id"), in.Outcome, in.Reason)
 	respond(w, r, http.StatusOK, out, err)
 }
+
+func (h *Handlers) AdPreferences(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.AdPreferences(r.Context(), principal(r))
+	respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) SetAdPreferences(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		UseFollows  *bool `json:"use_follows"`
+		UseLocation *bool `json:"use_location"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.SetAdPreferences(r.Context(), principal(r), in.UseFollows, in.UseLocation)
+	respond(w, r, http.StatusOK, out, err)
+}

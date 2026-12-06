@@ -145,6 +145,12 @@ services:
       # Ads (flows/ads.md): the currencies Paystack takes (the rest are Stripe's), Stripe's key once the owner has one, and the text policy.
       PAYSTACK_CURRENCIES: ${PAYSTACK_CURRENCIES:-NGN,GHS,KES,ZAR,XOF,USD}
       STRIPE_PUBLIC_KEY: ${STRIPE_PUBLIC_KEY:-}
+      # Stripe hosted Checkout for the other currencies: a test key from Stripe, or the local emulator below
+      # (STRIPE_API_BASE=http://stripe-emulator:8091 with any sk_test_ key and the matching webhook secret).
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_local}
+      STRIPE_API_BASE: ${STRIPE_API_BASE:-}
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-https://apparule.cuesoft.io}
       MODERATION_URL: ${MODERATION_URL:-http://moderation:8084}
       # No WAKE_* here: everything always runs, so the publisher and the
       # consumers loop; settles exist only for request-based CPU (S-14).
@@ -314,6 +320,8 @@ services:
       STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
       # Empty = notify-only (self-host without payments, §10.2).
       PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_BASE_URL: ${STRIPE_API_BASE:-https://api.stripe.com}
       GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL:-}
@@ -378,6 +386,26 @@ services:
       - "8189:8189/udp"
     depends_on:
       liveprovider:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Stripe's hosted Checkout for the local stack (no Stripe key here): the
+  # pay page opens on the phone at STRIPE_EMULATOR_URL and posts the signed
+  # webhook to common. Start with `make up-stripe-emulator`.
+  stripe-emulator:
+    image: cuesoft/apparule-api-common:latest
+    pull_policy: never
+    entrypoint: ["./stripeemulator"]
+    profiles: ["stripe-emulator"]
+    environment:
+      PORT: "8091"
+      PUBLIC_URL: ${STRIPE_EMULATOR_URL:-http://localhost:8091}
+      WEBHOOK_URL: http://common:8080/webhooks/payments
+      WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_local}
+    ports:
+      - "8091:8091"
+    depends_on:
+      common:
         condition: service_healthy
     restart: unless-stopped
 

@@ -410,8 +410,11 @@ func (s *Services) finishAd(ctx context.Context, tx pgx.Tx, c *repository.AdCamp
 		if err := repository.SaveAdCampaign(ctx, tx, c); err != nil {
 			return err
 		}
-		if err := repository.EnqueueRequest(ctx, tx, kafka.EventAdsRefundRequested, c.ID, c.ID+":refund:"+reason,
-			map[string]any{"campaign_id": c.ID, "reason": reason}); err != nil {
+		refund, err := s.refundRequestOf(ctx, tx, c, reason)
+		if err != nil {
+			return err
+		}
+		if err := repository.EnqueueRequest(ctx, tx, kafka.EventAdsRefundRequested, c.ID, c.ID+":refund:"+reason, refund); err != nil {
 			return err
 		}
 		text = fmt.Sprintf("%s ended. Your unspent budget is refunded within 1 business day", c.Name)
@@ -436,6 +439,52 @@ func (s *Services) PauseAdForSafety(ctx context.Context, tx pgx.Tx, creativeID, 
 	}
 	c.Status, c.PausedReason = "paused", &reason
 	return repository.SaveAdCampaign(ctx, tx, c)
+}
+
+// refundRequestOf is ads.refund_requested with what commerce needs to work the
+// remainder out: the settled charges (budget and VAT each paid, and how to find
+// them at the provider), the impressions served and the frozen prices.
+func (s *Services) refundRequestOf(ctx context.Context, tx pgx.Tx, c *repository.AdCampaignRow, reason string) (map[string]any, error) {
+	out := map[string]any{"campaign_id": c.ID, "reason": reason, "currency": c.Currency}
+	var charges []map[string]any
+	err := repository.Bypass(ctx, tx, func() error {
+		rows, err := repository.SettledAdCharges(ctx, tx, c.ID)
+		if err != nil {
+			return err
+		}
+		for _, ch := range rows {
+			entry := map[string]any{"reference": ch.Reference, "provider": ch.Provider, "budget_minor": ch.AmountMinor,
+				"vat_minor": ch.VatMinor, "refunded_minor": ch.RefundedMinor}
+			if ch.ProviderRef != nil {
+				entry["provider_ref"] = *ch.ProviderRef
+			}
+			charges = append(charges, entry)
+		}
+		feed, story, err := repository.AdImpressionTotals(ctx, tx, c.ID)
+		if err != nil {
+			return err
+		}
+		out["impressions"] = map[string]int64{"feed": feed, "story": story}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if charges == nil {
+		charges = []map[string]any{}
+	}
+	out["charges"] = charges
+	if c.CPMMinor != nil {
+		cpm := map[string]int64{}
+		if c.CPMMinor.Feed != nil {
+			cpm["feed"] = *c.CPMMinor.Feed
+		}
+		if c.CPMMinor.Story != nil {
+			cpm["story"] = *c.CPMMinor.Story
+		}
+		out["cpm_minor"] = cpm
+	}
+	return out, nil
 }
 
 // ── Final spend batch and money text ────────────────────────────────────
@@ -473,7 +522,8 @@ func (s *Services) sendSpendBatchSystem(ctx context.Context, tx pgx.Tx, c *repos
 			cpm["story"] = *c.CPMMinor.Story
 		}
 	}
-	data := map[string]any{"batch_id": id, "campaign_id": c.ID, "currency": c.Currency, "impressions": map[string]int64{"feed": feed, "story": story}}
+	data := map[string]any{"batch_id": id, "campaign_id": c.ID, "currency": c.Currency, "impressions": map[string]int64{"feed": feed, "story": story},
+		"budget_minor": c.BudgetMinor}
 	if len(cpm) > 0 {
 		data["cpm_minor"] = cpm
 	}

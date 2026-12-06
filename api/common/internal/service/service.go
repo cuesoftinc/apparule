@@ -85,6 +85,8 @@ type Services struct {
 	// tests; production uses the bounded default client and official API URL.
 	PaystackHTTPClient *http.Client
 	PaystackBaseURL    string
+	// StripeHTTPClient is the same seam for Stripe.
+	StripeHTTPClient *http.Client
 	// Ads is the ads domain's outside parts (counters, serve tokens, text policy).
 	Ads AdsDeps
 }

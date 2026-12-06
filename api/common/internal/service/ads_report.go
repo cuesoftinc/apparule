@@ -59,6 +59,13 @@ func (s *Services) EstimateAd(ctx context.Context, p *Principal, in AdEstimateIn
 		if err != nil {
 			return err
 		}
+		facts, err := repository.AdvertiserOf(ctx, tx, p.AccountID)
+		if err != nil {
+			return err
+		}
+		bps, reason := advertiserVat(facts)
+		out.VAT = model.AdVat{RateBps: bps, AmountMinor: repository.VatOn(in.BudgetMinor, bps), Reason: reason}
+		out.TotalMinor = in.BudgetMinor + out.VAT.AmountMinor
 		out.CPMMinor = model.AdCPM{}
 		var impressions float64
 		share := float64(in.BudgetMinor) / float64(len(placements))

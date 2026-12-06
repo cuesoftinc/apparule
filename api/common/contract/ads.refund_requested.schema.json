@@ -8,6 +8,35 @@
   "additionalProperties": false,
   "properties": {
     "campaign_id": { "$ref": "defs.schema.json#/$defs/id" },
-    "reason": { "enum": ["ended", "cancelled", "post_deleted", "rejected_after_payment", "staff"] }
+    "reason": { "enum": ["ended", "cancelled", "post_deleted", "rejected_after_payment", "staff"] },
+    "currency": { "$ref": "defs.schema.json#/$defs/currency_code" },
+    "impressions": {
+      "type": "object",
+      "required": ["feed", "story"],
+      "additionalProperties": false,
+      "properties": { "feed": { "type": "integer", "minimum": 0 }, "story": { "type": "integer", "minimum": 0 } }
+    },
+    "cpm_minor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "feed": { "type": "integer", "minimum": 1 }, "story": { "type": "integer", "minimum": 1 } }
+    },
+    "charges": {
+      "type": "array",
+      "description": "The settled charges, oldest first: what each paid for the budget and its VAT, and how to find it at the provider. commerce spends the recognised amount from the oldest and refunds the rest, newest first, one outcome per charge.",
+      "items": {
+        "type": "object",
+        "required": ["reference", "provider", "budget_minor", "vat_minor", "refunded_minor"],
+        "additionalProperties": false,
+        "properties": {
+          "reference": { "type": "string" },
+          "provider": { "enum": ["paystack", "stripe"] },
+          "provider_ref": { "type": "string" },
+          "budget_minor": { "type": "integer", "minimum": 1 },
+          "vat_minor": { "type": "integer", "minimum": 0 },
+          "refunded_minor": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
   }
 }

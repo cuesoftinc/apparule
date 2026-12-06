@@ -88,13 +88,13 @@ stateDiagram-v2
 
 ## 5. Billing and money (C37, D76)
 
-1. The advertiser submits; once `approved` they **pay the whole budget up front** (`POST /ads/campaigns/{id}/pay`), so nobody is charged for a creative that is rejected and the platform carries no credit risk.
+1. The advertiser submits; once `approved` they **pay the whole budget, plus VAT, up front** (`POST /ads/campaigns/{id}/pay`), so nobody is charged for a creative that is rejected and the platform carries no credit risk.
 2. `commerce` routes the charge by currency: **Paystack** for the currencies it supports (`PAYSTACK_CURRENCIES`), **Stripe** for the rest. Stripe keys are the owner's to supply later (C37), so a Stripe-only currency answers `502 provider_unavailable` until then. The checkout object has the same shape as an order payment.
 3. A paid budget sits in the ledger as `ad_escrow`. Each minute the flush writes `AD_ROLLUP` rows and sends `ads.spend_batch`; `commerce` moves `impressions × cpm_minor / 1000` from `ad_escrow` to `ad_revenue` (rounded down to the minor unit, so rounding never over-bills) and publishes `ads.campaign_state` (`active` or `budget_used`). Every outcome sums to zero, and the hourly reconciliation covers ad charges and refunds (system-design.md §6.4).
 4. Spend is recognised only from flushed rollups: a Redis loss under-bills (D80).
 5. When a campaign ends, is cancelled after payment, or its post is deleted, `commerce` refunds the unspent remainder to the original method within **1 business day**, provider fees absorbed (order-lifecycle.md §3). A budget increase is a second charge on the same campaign.
 6. A provider dispute or chargeback pauses the campaign and goes to staff.
-7. Receipts (`GET /ads/receipts`) show the amount, currency, provider reference, campaign and dates, numbered `APR-AD-<yyyymm>-<sequence>`, **without tax**: tax on ad sales is an owner-only fact that is still open (system-design.md §15). Budgets cannot be paid from designer earnings in the first release; they are paid through the provider only.
+7. Receipts (`GET /ads/receipts`) show the budget, the VAT as its own line with its reason, the total, currency, provider reference, campaign and dates, numbered `APR-AD-<yyyymm>-<sequence>`. VAT is added on top of the budget (C67): 7.5% for an advertiser whose profile country is Nigeria (or unset), 0% zero-rated export for any other, the rate and reason frozen on the campaign when it is made; the owner confirms the treatment with the accountant. The provider takes budget plus VAT; the budget goes to `ad_escrow` and the VAT to `vat_payable`; a refund of the unspent budget returns its share of the VAT. Budgets cannot be paid from designer earnings in the first release; they are paid through the provider only.
 8. The advertiser sees every amount in the campaign's currency; the report shows no converted figure (money is exact, C37 converts prices for buyers, not ad invoices).
 
 ## 6. Serving (D77)

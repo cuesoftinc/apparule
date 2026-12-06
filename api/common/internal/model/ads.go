@@ -35,6 +35,14 @@ type AdCPM struct {
 	Story *int64 `json:"story,omitempty"`
 }
 
+// AdVat is the VAT added on top of a budget (C67): the rate in basis points,
+// the amount in the campaign's currency and the reason it reads on a receipt.
+type AdVat struct {
+	RateBps     int    `json:"rate_bps"`
+	AmountMinor int64  `json:"amount_minor"`
+	Reason      string `json:"reason"`
+}
+
 type AdCampaign struct {
 	ID                 string     `json:"id"`
 	Name               string     `json:"name"`
@@ -55,19 +63,28 @@ type AdCampaign struct {
 	EndsAt             time.Time  `json:"ends_at"`
 	Paid               bool       `json:"paid"`
 	CreatedAt          time.Time  `json:"created_at"`
+	VAT                *AdVat     `json:"vat,omitempty"`
+	TotalMinor         int64      `json:"total_minor"`
 
 	// Not serialised: what the service needs after the read.
 	AccountID  string `json:"-"`
 	DesignerID string `json:"-"`
+	VatRateBps int    `json:"-"`
+	VatReason  string `json:"-"`
 }
 
+// AdCheckoutBody is the checkout of a charge. AmountMinor is what the provider
+// takes: the budget plus VAT (C67); URL is the provider's hosted page.
 type AdCheckoutBody struct {
 	Provider    string `json:"provider"`
 	Reference   string `json:"reference"`
 	AmountMinor int64  `json:"amount_minor"`
+	BudgetMinor int64  `json:"budget_minor"`
+	VAT         *AdVat `json:"vat,omitempty"`
 	Currency    string `json:"currency"`
 	Email       string `json:"email,omitempty"`
 	PublicKey   string `json:"public_key,omitempty"`
+	URL         string `json:"url,omitempty"`
 }
 
 type AdCheckout struct {
@@ -110,6 +127,8 @@ type AdEstimate struct {
 	Impressions AdRange `json:"impressions"`
 	Reach       AdReach `json:"reach"`
 	CPMMinor    AdCPM   `json:"cpm_minor"`
+	VAT         AdVat   `json:"vat"`
+	TotalMinor  int64   `json:"total_minor"`
 }
 
 type AdReportTotals struct {
@@ -150,8 +169,14 @@ type AdReceipt struct {
 	ProviderReference string    `json:"provider_reference,omitempty"`
 	IssuedAt          time.Time `json:"issued_at"`
 	PDFURL            *string   `json:"pdf_url,omitempty"`
+	VAT               AdVat     `json:"vat"`
+	CampaignName      string    `json:"campaign_name"`
+}
 
-	CampaignName string `json:"-"`
+// AdPreference is what a viewer lets ads use to pick them.
+type AdPreference struct {
+	UseFollows  bool `json:"use_follows"`
+	UseLocation bool `json:"use_location"`
 }
 
 type AdWhy struct {
