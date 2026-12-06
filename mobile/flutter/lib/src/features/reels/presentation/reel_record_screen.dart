@@ -73,7 +73,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
   Future<void> _start() async {
     setState(() => _camera = _CameraState.starting);
     try {
-      await _service.initialize();
+      await _service.initialize(audio: true);
       if (mounted) setState(() => _camera = _CameraState.ready);
     } on CameraPermissionDeniedException {
       if (mounted) setState(() => _camera = _CameraState.denied);

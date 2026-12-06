@@ -52,7 +52,6 @@ import { ModerationQueueRow } from "@/components/ui/ModerationQueueRow";
 import { NavRail } from "@/components/ui/NavRail";
 import { NotificationRow } from "@/components/ui/NotificationRow";
 import { OrderTimelineRow } from "@/components/ui/OrderTimelineRow";
-import { PaymentBox, type PaymentBoxState } from "@/components/ui/PaymentBox";
 import { Popover, MenuItem } from "@/components/ui/Popover";
 import { PostCard } from "@/components/ui/PostCard";
 import { ProcessingConstellation } from "@/components/ui/ProcessingConstellation";
@@ -329,7 +328,6 @@ export function ComponentGallery() {
   const [address, setAddress] = useState<Record<string, string>>({});
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [payState, setPayState] = useState<PaymentBoxState>("quoted");
 
   return (
     <main
@@ -752,42 +750,6 @@ export function ComponentGallery() {
             connector="none"
             label="Disputed"
             timestamp={daysAgo(1)}
-          />
-        </div>
-      </Section>
-
-      <Section title="PaymentBox">
-        <div className="grid max-w-2xl gap-4 md:grid-cols-2">
-          <PaymentBox
-            state={payState}
-            role="customer"
-            quoteCents={4_500_000}
-            currency="NGN"
-            showEscrowExplainer={payState === "escrow-held"}
-            onPay={() => {
-              setPayState("paying");
-              setTimeout(() => setPayState("escrow-held"), 1200);
-            }}
-          />
-          <PaymentBox
-            state="released"
-            role="designer"
-            quoteCents={6_200_000}
-            currency="NGN"
-          />
-        </div>
-        <div className="grid max-w-2xl gap-4 md:grid-cols-2">
-          <PaymentBox
-            state="dispute-frozen"
-            role="designer"
-            quoteCents={4_500_000}
-            currency="NGN"
-          />
-          <PaymentBox
-            state="refunded"
-            role="customer"
-            quoteCents={4_500_000}
-            currency="NGN"
           />
         </div>
       </Section>

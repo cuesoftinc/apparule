@@ -42,7 +42,8 @@ class _BrokenCamera implements CameraService {
   bool get isReady => false;
 
   @override
-  Future<void> initialize() async => throw StateError('camera busy');
+  Future<void> initialize({bool audio = false}) async =>
+      throw StateError('camera busy');
 
   @override
   Widget buildPreview({CapturePose pose = CapturePose.front}) =>
@@ -202,15 +203,11 @@ void main() {
 
   testWidgets(
     'a hold that is too short stops the recorder and the next works',
-    (
-      tester,
-    ) async {
+    (tester) async {
       final camera = _OneAtATime();
       await _open(tester, const Size(393, 852), '/create/reel', camera: camera);
       final shutter = find.bySemanticsLabel('Hold to record');
-      await tester.longPressAt(
-        tester.getCenter(shutter),
-      );
+      await tester.longPressAt(tester.getCenter(shutter));
       await _settle(tester);
       expect(camera.starts, 1);
       expect(camera.stops, 1);

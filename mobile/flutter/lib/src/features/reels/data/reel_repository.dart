@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -27,6 +28,7 @@ abstract class ReelRepository {
     String? videoPath,
     String? caption,
     String? lookPostId,
+    ClipChoices? choices,
     void Function(ReelPostStage stage, double? fraction)? onStage,
   });
 

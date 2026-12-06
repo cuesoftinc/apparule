@@ -231,8 +231,12 @@ func setup(t *testing.T) *env {
 			t.Errorf("storage %s while %d pooled connection(s) are held (the staging pool has one)", op, n)
 		}
 	}
+	// No test reaches Paystack: a hosted page that cannot be made is skipped.
+	noPaystack := &http.Client{Transport: verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
+		return nil, errors.New("Paystack is not reachable in tests")
+	})}
 	return &env{db: db, store: store, contract: contract, s: &service.Services{
-		DB: db, Store: store, Tickets: ticket.NewSigner("test", key, 5*time.Minute), Config: cfg, Now: time.Now}}
+		DB: db, Store: store, Tickets: ticket.NewSigner("test", key, 5*time.Minute), Config: cfg, Now: time.Now, PaystackHTTPClient: noPaystack}}
 }
 
 func (e *env) signIn(t *testing.T, uid, email string) *service.Principal {

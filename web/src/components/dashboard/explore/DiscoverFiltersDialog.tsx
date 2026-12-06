@@ -74,7 +74,7 @@ export function DiscoverFiltersDialog({
       onOpenChange={onOpenChange}
       title="Filters"
       centered
-      size="narrow"
+      size="filters"
     >
       {open ? (
         <FiltersBody

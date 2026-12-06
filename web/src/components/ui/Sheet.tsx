@@ -17,7 +17,7 @@ export interface SheetStepper {
   current: number;
 }
 
-export type SheetSize = "default" | "wide" | "narrow";
+export type SheetSize = "default" | "wide" | "narrow" | "filters";
 
 export interface SheetProps {
   open: boolean;
@@ -34,7 +34,7 @@ export interface SheetProps {
    * the two-column post-detail modal (B2's IG desktop pattern) — a real
    * width, not a max-width, because same-property Tailwind utilities
    * resolve by stylesheet order (layout canon), so callers must never
-   * try to out-class the base `md:w-*`. `narrow` is the 520 Filters card.
+   * try to out-class the base `md:w-*`. `filters` is the 520 Filters card.
    */
   size?: SheetSize;
   children: ReactNode;
@@ -45,15 +45,17 @@ export interface SheetProps {
 // (max-w-4xl-equivalent) desktop width.
 const SIZE_CLASSES: Record<SheetSize, string> = {
   default: "md:w-[480px]",
+  narrow: "md:w-[480px]",
   wide: "md:w-[min(56rem,calc(100vw-4rem))]",
-  narrow: "md:w-[520px]",
+  filters: "md:w-[520px]",
 };
 
 /** Centred cards: the 560 request dialog, or the 520 Filters dialog. */
 const CENTERED_WIDTH: Record<SheetSize, string> = {
   default: "w-[calc(100vw-48px)] md:w-[560px]",
   wide: "w-[calc(100vw-48px)] md:w-[560px]",
-  narrow: "w-[calc(100vw-32px)] md:w-[520px]",
+  narrow: "w-[calc(100vw-48px)] md:w-[480px]",
+  filters: "w-[calc(100vw-32px)] md:w-[520px]",
 };
 
 export function Sheet({

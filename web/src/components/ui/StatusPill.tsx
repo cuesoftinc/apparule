@@ -1,52 +1,80 @@
 "use client";
 
-// StatusPill — design.md §8.2: the 10 order states + freshness
-// (fresh/aging/stale). [Decided 2026-07-16] order-state → token mapping:
-// quoted/shipped → link · paid/delivered → success · in_progress/refunded →
-// warn · declined/disputed → error · requested/cancelled → text-2.
+// StatusPill — Figma Status Badge: the 10 order states (icon, tint and Title
+// Case label) plus freshness (fresh/aging/stale).
 // MI-14: status changes pulse once (scale 1→1.06→1) + color crossfade.
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
+import { Calendar, Clock, Eye, Play, X, type LucideIcon } from "lucide-react";
 import type { OrderStatus } from "@/models";
 import type { Freshness } from "@/models";
 
 export type StatusPillValue = OrderStatus | Freshness;
 
-// Figma master (47:135): borderless pills — a 14% tint of the status token
-// behind a 12px semibold label (labels bind the AA `-text` variants where
-// the base hue misses 4.5:1 on its own tint, §2). fresh strokes the accent
-// gradient.
+// Figma Status Badge (order states): a tint behind a 12px semibold label
+// with a 14px glyph; Title Case labels. Freshness values keep the earlier
+// borderless pill (the measurement picker draws them).
 const TOKEN_CLASS: Record<StatusPillValue, string> = {
-  quoted: "text-link bg-link/14",
-  shipped: "text-link bg-link/14",
+  requested: "text-text-2-text bg-raised",
+  cancelled: "text-text-2-text bg-raised",
+  quoted: "text-text bg-accent-tint",
+  in_progress: "text-text bg-accent-tint",
+  shipped: "text-text bg-accent-tint",
   paid: "text-success-text bg-fits-tint",
   delivered: "text-success-text bg-fits-tint",
-  in_progress: "text-warn-text bg-warn/14",
-  refunded: "text-warn-text bg-warn/14",
+  disputed: "text-warn-text bg-tight-tint",
+  refunded: "text-text-2-text border border-border",
   declined: "text-error bg-error/14",
-  disputed: "text-error bg-error/14",
-  requested: "text-text-2-text bg-text-2/14",
-  cancelled: "text-text-2-text bg-text-2/14",
-  fresh:
-    "bg-[linear-gradient(135deg,color-mix(in_srgb,var(--ap-accent-start)_14%,transparent),color-mix(in_srgb,var(--ap-accent-end)_14%,transparent))]",
-  aging: "text-warn-text bg-warn/14",
-  stale: "text-text-2-text bg-text-2/14",
+  fresh: "text-success-text bg-fits-tint",
+  aging: "text-warn-text bg-tight-tint",
+  stale: "text-text-2-text border border-border",
 };
+
+const ICON: Partial<Record<StatusPillValue, LucideIcon>> = {
+  quoted: Calendar,
+  in_progress: Calendar,
+  shipped: Calendar,
+  paid: Play,
+  delivered: Play,
+  disputed: Eye,
+  declined: X,
+  fresh: Play,
+  aging: Clock,
+};
+
+const ORDER_STATUS_KEYS = new Set<StatusPillValue>([
+  "requested",
+  "quoted",
+  "paid",
+  "in_progress",
+  "shipped",
+  "delivered",
+  "refunded",
+  "declined",
+  "disputed",
+  "cancelled",
+]);
 
 export interface StatusPillProps {
   status: StatusPillValue;
   className?: string;
 }
 
-/** Figma masters label pills in sentence case ("In progress"). */
+/** Order states read in Title Case; a fresh snapshot reads Active. */
 function label(status: StatusPillValue): string {
-  const text = status.replace(/_/g, " ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  if (status === "fresh") return "Active";
+  const words = status.split("_");
+  if (!ORDER_STATUS_KEYS.has(status)) {
+    const text = words.join(" ");
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+  return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 }
 
 export function StatusPill({ status, className }: StatusPillProps) {
   const [pulse, setPulse] = useState(false);
   const previous = useRef(status);
+  const Icon = ICON[status];
 
   // MI-14: pulse once when the status value changes.
   useEffect(() => {
@@ -62,7 +90,7 @@ export function StatusPill({ status, className }: StatusPillProps) {
     <span
       data-status={status}
       className={clsx(
-        "inline-flex h-6 items-center rounded-pill px-2 text-micro font-semibold",
+        "inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-pill px-3 text-micro font-semibold",
         "transition-colors duration-200 ease-standard motion-reduce:transition-none",
         TOKEN_CLASS[status],
         pulse &&
@@ -70,13 +98,8 @@ export function StatusPill({ status, className }: StatusPillProps) {
         className,
       )}
     >
-      {status === "fresh" ? (
-        <span className="bg-accent-gradient bg-clip-text text-transparent">
-          {label(status)}
-        </span>
-      ) : (
-        label(status)
-      )}
+      {Icon ? <Icon size={14} aria-hidden /> : null}
+      {label(status)}
     </span>
   );
 }

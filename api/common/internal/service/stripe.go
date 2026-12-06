@@ -76,11 +76,19 @@ func (s *Services) stripeDo(ctx context.Context, method, path string, form url.V
 // the total (budget plus VAT) in the campaign's currency, tagged with the
 // adc_ reference so the session finds its charge again.
 func (s *Services) createStripeCheckout(ctx context.Context, reference, email, title, currency string, totalMinor int64) (*stripeSession, error) {
+	return s.createStripeCheckoutTo(ctx, reference, email, title, currency, totalMinor,
+		s.Config.Ads.PublicWebURL+"/ads/paid?ref="+url.QueryEscape(reference),
+		s.Config.Ads.PublicWebURL+"/ads/cancelled?ref="+url.QueryEscape(reference))
+}
+
+// createStripeCheckoutTo is createStripeCheckout with the pages Stripe sends
+// the payer back to.
+func (s *Services) createStripeCheckoutTo(ctx context.Context, reference, email, title, currency string, totalMinor int64, successURL, cancelURL string) (*stripeSession, error) {
 	form := url.Values{}
 	form.Set("mode", "payment")
 	form.Set("client_reference_id", reference)
-	form.Set("success_url", s.Config.Ads.PublicWebURL+"/ads/paid?ref="+url.QueryEscape(reference))
-	form.Set("cancel_url", s.Config.Ads.PublicWebURL+"/ads/cancelled?ref="+url.QueryEscape(reference))
+	form.Set("success_url", successURL)
+	form.Set("cancel_url", cancelURL)
 	if email != "" {
 		form.Set("customer_email", email)
 	}

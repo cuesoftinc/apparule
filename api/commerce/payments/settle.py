@@ -45,10 +45,18 @@ def _charge(msg: dict, data: dict, base: dict, fee_bps: int) -> dict | None:
     reference = str(data.get("reference", ""))
     # Paystack assigns the same immutable transaction id to its verification
     # response and eventual webhook. Using it makes both ingress paths converge
-    # on one durable payment outcome.
-    transaction_id = data.get("id")
-    valid_transaction_id = isinstance(transaction_id, int) and not isinstance(transaction_id, bool) and 0 < transaction_id <= 9_223_372_036_854_775_807
-    outcome_source = str(transaction_id) if valid_transaction_id else source
+    # on one durable payment outcome. A Stripe charge is the paid Checkout
+    # Session {id, provider_ref}: the session id keys the outcome and the
+    # payment intent is the transaction a refund names.
+    if msg.get("provider") == "stripe":
+        intent = data.get("provider_ref")
+        valid_transaction_id = isinstance(intent, str) and intent != ""
+        transaction_id = intent
+        outcome_source = str(data.get("id") or source)
+    else:
+        transaction_id = data.get("id")
+        valid_transaction_id = isinstance(transaction_id, int) and not isinstance(transaction_id, bool) and 0 < transaction_id <= 9_223_372_036_854_775_807
+        outcome_source = str(transaction_id) if valid_transaction_id else source
 
     def reject(reason: str) -> dict:
         out = {

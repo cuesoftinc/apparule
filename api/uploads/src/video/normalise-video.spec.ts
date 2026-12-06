@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ApiError } from "../errors/api-error";
 import {
+  type ClipEdit,
   DEFAULT_VIDEO_LIMITS,
   type FfmpegResult,
   normaliseVideo,
@@ -102,10 +103,12 @@ describe("normaliseVideo", () => {
       "mjpeg",
       expect.stringMatching(/poster\.jpg$/),
     ]);
-    // Video only, constant rate, metadata and extra streams dropped.
+    // Video at a constant rate, the original audio kept as AAC when there is one, metadata and extra streams dropped.
     expect(encode).toEqual(
-      expect.arrayContaining(["-an", "-sn", "-dn", "-map", "0:v:0"]),
+      expect.arrayContaining(["-sn", "-dn", "-map", "0:v:0", "0:a:0?"]),
     );
+    expect(encode).not.toContain("-an");
+    expect(encode.join(" ")).toContain("-c:a aac -b:a 96k -ac 2");
     expect(encode.join(" ")).toContain("-map_metadata -1");
     expect(encode.join(" ")).toContain("-map_chapters -1");
     expect(encode.join(" ")).toContain("fps=30");
@@ -113,6 +116,63 @@ describe("normaliseVideo", () => {
     // The second pass decodes what will be handed over, to a null sink.
     expect(decode.slice(-3)).toEqual(["-f", "null", "-"]);
     expect(decode.join(" ")).toContain("out.mp4");
+  });
+
+  describe("what the person kept and chose", () => {
+    const edited = async (edit: ClipEdit, seconds = 5.9) => {
+      const calls: string[][] = [];
+      await normaliseVideo(
+        CLIP,
+        DEFAULT_VIDEO_LIMITS,
+        fake(ok(), ok({ outTimeUs: seconds * 1e6, frames: 100 }), calls),
+        edit,
+      );
+      return calls;
+    };
+
+    it("cuts the kept part from the source before decoding and limits its length", async () => {
+      const [encode] = await edited({ start: 12.5, end: 30 });
+      expect(encode.join(" ")).toContain("-ss 12.500 -max_pixels");
+      expect(encode.indexOf("-ss")).toBeLessThan(encode.indexOf("-i"));
+      expect(encode.join(" ")).toContain("-t 17.500 -map 0:v:0");
+      expect(encode.indexOf("-t")).toBeGreaterThan(encode.indexOf("-i"));
+    });
+
+    it("adds neither option when nothing was trimmed", async () => {
+      const [encode] = await edited({});
+      expect(encode).not.toContain("-ss");
+      expect(encode).not.toContain("-t");
+    });
+
+    it("takes the poster at the chosen cover, kept inside the clip", async () => {
+      const [, , still] = await edited({ cover: 3.25 });
+      expect(still.join(" ")).toContain("-ss 3.25 ");
+      const [, , last] = await edited({ cover: 99 });
+      expect(last.join(" ")).toContain("-ss 5.8 ");
+    });
+
+    it("keeps the poster about a second in when no cover was chosen", async () => {
+      const [, , still] = await edited({});
+      expect(still.join(" ")).toContain("-ss 1 ");
+    });
+
+    it("refuses a kept part longer than the limit, or too short, or not a range", async () => {
+      expect(await refusal(edited({ start: 0, end: 121 }))).toEqual({
+        status: 422,
+        code: "video_too_long",
+      });
+      for (const edit of [
+        { start: 4, end: 4.2 },
+        { start: 9, end: 3 },
+        { start: -1, end: 5 },
+        { start: Number.NaN },
+        { cover: -2 },
+      ])
+        expect(await refusal(edited(edit))).toEqual({
+          status: 422,
+          code: "invalid_clip_edit",
+        });
+    });
   });
 
   it("refuses a clip past the limit while it is still being encoded", async () => {

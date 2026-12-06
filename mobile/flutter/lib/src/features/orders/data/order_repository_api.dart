@@ -3,6 +3,7 @@ import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/domain/thread_message.dart';
 import 'package:dio/dio.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// The real order repository over the API's `/requests` routes:
 ///
@@ -12,16 +13,27 @@ import 'package:dio/dio.dart';
 ///   /requests/{id}/messages`
 ///
 /// The viewer's side of an order is read off `GET /me`. What the API has no
-/// route for stays out: [pay] needs Paystack's checkout (the order turns paid
-/// when the webhook settles it), and the decline note and the message
-/// attachments have no field yet.
+/// route for stays out: the decline note and the message attachments have no
+/// field yet.
+///
+/// [pay] opens the provider's hosted checkout (Stripe Checkout or Paystack's
+/// page) and then asks the engine to verify the charge until the order turns
+/// paid; the app never marks an order paid on its own word.
 class OrderRepositoryApi implements OrderRepository {
-  OrderRepositoryApi({required this._dio});
+  OrderRepositoryApi({
+    required this._dio,
+    Future<bool> Function(Uri url)? openCheckout,
+    this._payTimeout = const Duration(minutes: 10),
+    this._payInterval = const Duration(seconds: 3),
+  }) : _openCheckout = openCheckout ?? _openExternal;
 
   static const String _mePath = '/api/v1/me';
   static const String _requestsPath = '/api/v1/requests';
 
   final Dio _dio;
+  final Future<bool> Function(Uri url) _openCheckout;
+  final Duration _payTimeout;
+  final Duration _payInterval;
   String? _viewerId;
 
   Future<String> _viewer() async {
@@ -208,10 +220,75 @@ class OrderRepositoryApi implements OrderRepository {
   }
 
   @override
-  Future<Order> pay(String id) => throw UnsupportedError(
-    'Paying needs Paystack checkout; the order turns paid when the webhook '
-    'settles the charge',
-  );
+  Future<Order> pay(String id) async {
+    final Map<String, dynamic> checkout;
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '$_requestsPath/$id/pay',
+        options: Options(
+          headers: <String, Object?>{
+            'Idempotency-Key':
+                'pay-$id-${DateTime.now().microsecondsSinceEpoch}',
+          },
+        ),
+        data: const <String, Object?>{},
+      );
+      checkout =
+          (response.data!['checkout'] as Map<String, dynamic>?) ??
+          (throw const OrderException(
+            OrderErrorCode.paymentFailed,
+            'no checkout',
+          ));
+    } on DioException catch (error) {
+      throw OrderException(OrderErrorCode.paymentFailed, error.message);
+    }
+    final page = checkout['url'] as String?;
+    if (page == null) {
+      throw const OrderException(
+        OrderErrorCode.paymentFailed,
+        'the provider has no hosted page for this checkout',
+      );
+    }
+    if (!await _openCheckout(Uri.parse(page))) {
+      throw const OrderException(
+        OrderErrorCode.paymentFailed,
+        'the checkout page did not open',
+      );
+    }
+    final reference = checkout['reference'] as String;
+    final deadline = DateTime.now().add(_payTimeout);
+    while (true) {
+      final order = await _verified(id, reference);
+      if (order != null) return order;
+      if (DateTime.now().isAfter(deadline)) {
+        throw const OrderException(
+          OrderErrorCode.paymentFailed,
+          'the payment was not completed in time',
+        );
+      }
+      await Future<void>.delayed(_payInterval);
+    }
+  }
+
+  /// One verify of [reference]: the paid order once the engine has settled it,
+  /// else null (still pending, throttled, or settling).
+  Future<Order?> _verified(String id, String reference) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        '$_requestsPath/$id/verify-payment',
+        data: <String, Object?>{'reference': reference},
+      );
+    } on DioException catch (error) {
+      // 429 is the engine's throttle; 409 means the charge is no longer
+      // pending (a webhook settled it first, or the checkout was replaced).
+      final status = error.response?.statusCode;
+      if (status != 429 && status != 409 && status != 502) {
+        throw OrderException(OrderErrorCode.paymentFailed, error.message);
+      }
+    }
+    final current = await order(id);
+    return current.status == OrderStatus.paid ? current : null;
+  }
 
   @override
   Future<Order> confirmDelivery(String id) => _act(id, 'confirm-delivery');
@@ -250,6 +327,9 @@ class OrderRepositoryApi implements OrderRepository {
     'status',
     <String, Object?>{'status': 'shipped', 'tracking': tracking},
   );
+
+  static Future<bool> _openExternal(Uri url) =>
+      launchUrl(url, mode: LaunchMode.externalApplication);
 
   static String _day(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-'
@@ -339,7 +419,8 @@ Order orderFromJson(Map<String, dynamic> json, OrderRole role) {
             detail: dispute['detail'] as String?,
           ),
     delivery: _delivery(json['delivery']),
-    payment: payment == null
+    // A pending payment is a checkout in flight: the order is still quoted.
+    payment: payment == null || payment['state'] == 'pending'
         ? null
         : OrderPayment(
             state: PaymentState.fromWireName(payment['state'] as String),

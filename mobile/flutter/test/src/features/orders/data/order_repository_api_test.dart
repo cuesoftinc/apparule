@@ -226,9 +226,177 @@ void main() {
         );
       },
     );
+  });
 
-    test('pay is unsupported: Paystack checkout owns it', () {
-      expect(() => build().pay('r-1'), throwsUnsupportedError);
+  group('pay', () {
+    OrderRepositoryApi buildPay({
+      required List<Uri> opened,
+      bool opens = true,
+      Duration timeout = const Duration(milliseconds: 200),
+    }) => OrderRepositoryApi(
+      dio: dio,
+      openCheckout: (url) async {
+        opened.add(url);
+        return opens;
+      },
+      payTimeout: timeout,
+      payInterval: const Duration(milliseconds: 5),
+    );
+
+    Map<String, dynamic> checkout({String? url = 'https://pay.test/cs_1'}) => {
+      ..._order(status: 'quoted', customer: 'u-customer'),
+      'checkout': {
+        'provider': 'stripe',
+        'reference': 'apr_1_1',
+        'amount_cents': 4000000,
+        'currency': 'NGN',
+        'url': ?url,
+      },
+    };
+
+    void serve({
+      required Map<String, dynamic> checkoutBody,
+      required int Function() verifyStatus,
+      required String Function() orderStatus,
+    }) {
+      useReply((options, body) {
+        final path = options.path;
+        if (path == '/api/v1/me') return stubJson(200, _me);
+        if (path.endsWith('/pay')) return stubJson(200, checkoutBody);
+        if (path.endsWith('/verify-payment')) {
+          final status = verifyStatus();
+          return stubJson(
+            status,
+            status == 200 ? {'status': 'pending'} : {'error': 'x'},
+          );
+        }
+        if (path.startsWith('/api/v1/requests/')) {
+          return stubJson(200, _order(status: orderStatus()));
+        }
+        return stubJson(404, {});
+      });
+    }
+
+    test(
+      'opens the hosted page, verifies, and returns the paid order',
+      () async {
+        var reads = 0;
+        serve(
+          checkoutBody: checkout(),
+          verifyStatus: () => 200,
+          orderStatus: () => ++reads < 3 ? 'quoted' : 'paid',
+        );
+        final opened = <Uri>[];
+
+        final order = await buildPay(opened: opened).pay('r-1');
+
+        expect(opened, [Uri.parse('https://pay.test/cs_1')]);
+        expect(order.status, OrderStatus.paid);
+        final verify = adapter.requests.firstWhere(
+          (r) => r.options.path.endsWith('/verify-payment'),
+        );
+        expect(jsonDecode(verify.body), {'reference': 'apr_1_1'});
+        final pay = adapter.requests.firstWhere(
+          (r) => r.options.path.endsWith('/pay'),
+        );
+        expect(pay.options.headers['Idempotency-Key'], isNotEmpty);
+      },
+    );
+
+    test('a throttled or already settled verify keeps polling', () async {
+      var verifies = 0;
+      serve(
+        checkoutBody: checkout(),
+        verifyStatus: () => ++verifies == 1 ? 429 : 409,
+        orderStatus: () => verifies >= 2 ? 'paid' : 'quoted',
+      );
+
+      final order = await buildPay(opened: <Uri>[]).pay('r-1');
+
+      expect(order.status, OrderStatus.paid);
+    });
+
+    test('a payment never completed ends in a payment failure', () async {
+      serve(
+        checkoutBody: checkout(),
+        verifyStatus: () => 200,
+        orderStatus: () => 'quoted',
+      );
+
+      await expectLater(
+        buildPay(opened: <Uri>[]).pay('r-1'),
+        throwsA(
+          isA<OrderException>().having(
+            (e) => e.code,
+            'code',
+            OrderErrorCode.paymentFailed,
+          ),
+        ),
+      );
+    });
+
+    test(
+      'no hosted page, or a page that will not open, is a failure',
+      () async {
+        serve(
+          checkoutBody: checkout(url: null),
+          verifyStatus: () => 200,
+          orderStatus: () => 'quoted',
+        );
+        await expectLater(
+          buildPay(opened: <Uri>[]).pay('r-1'),
+          throwsA(isA<OrderException>()),
+        );
+
+        serve(
+          checkoutBody: checkout(),
+          verifyStatus: () => 200,
+          orderStatus: () => 'quoted',
+        );
+        final opened = <Uri>[];
+        await expectLater(
+          buildPay(opened: opened, opens: false).pay('r-1'),
+          throwsA(isA<OrderException>()),
+        );
+        expect(
+          adapter.requests.where(
+            (r) => r.options.path.endsWith('/verify-payment'),
+          ),
+          isEmpty,
+        );
+      },
+    );
+
+    test('a refused pay (no provider keys) is a payment failure', () async {
+      useReply((options, body) {
+        if (options.path == '/api/v1/me') return stubJson(200, _me);
+        return stubJson(503, {'error': 'provider_unavailable'});
+      });
+
+      await expectLater(
+        buildPay(opened: <Uri>[]).pay('r-1'),
+        throwsA(
+          isA<OrderException>().having(
+            (e) => e.code,
+            'code',
+            OrderErrorCode.paymentFailed,
+          ),
+        ),
+      );
+    });
+
+    test('a pending payment on a quoted order reads as no payment yet', () {
+      final order = orderFromJson({
+        ..._order(status: 'quoted'),
+        'payment': {
+          'state': 'pending',
+          'amount_cents': 4000000,
+          'platform_fee_cents': 0,
+        },
+      }, OrderRole.customer);
+
+      expect(order.status, OrderStatus.quoted);
+      expect(order.payment, isNull);
     });
   });
 

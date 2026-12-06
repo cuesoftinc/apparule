@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
@@ -65,6 +67,8 @@ void main() {
       'App',
       'Appearance',
       'System',
+      'Height Unit',
+      'Enter and show your height',
       'Help and Support',
       'Designers',
       // Non-designer → the become-a-designer row.
@@ -75,10 +79,39 @@ void main() {
       expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(find.byType(AppSectionHead), findsNWidgets(3));
-    expect(find.byType(AppFlatRow), findsNWidgets(7));
+    expect(find.byType(AppFlatRow), findsNWidgets(8));
     // Cards, the identity block and the legal footer are gone from the root.
     expect(find.text('Privacy and Consent'), findsNothing);
     expect(find.text('Terms of service'), findsNothing);
+  });
+
+  testWidgets('the Height Unit row switches between ft in and cm and '
+      'remembers the pick', (tester) async {
+    await pump(tester);
+
+    final row = find.widgetWithText(AppFlatRow, 'Height Unit');
+    expect(row, findsOneWidget);
+    expect(
+      tester.widget<AppFlatRow>(row).chevron,
+      isFalse,
+      reason: 'the switch takes the chevron place',
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SettingsScreen)),
+    );
+    expect(container.read(heightUnitControllerProvider), HeightUnit.ftIn);
+
+    await tester.tap(find.descendant(of: row, matching: find.text('cm')));
+    await tester.pumpAndSettle();
+    expect(container.read(heightUnitControllerProvider), HeightUnit.cm);
+    expect(
+      (await SharedPreferences.getInstance()).getString('height_unit'),
+      'cm',
+    );
+
+    await tester.tap(find.descendant(of: row, matching: find.text('ft in')));
+    await tester.pumpAndSettle();
+    expect(container.read(heightUnitControllerProvider), HeightUnit.ftIn);
   });
 
   testWidgets('Log Out is a row with no chevron', (tester) async {
