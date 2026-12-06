@@ -1,0 +1,105 @@
+"use client";
+
+// Story viewer controller (D-1 ST1/ST2): one account's stories, seen marks,
+// the viewer list for the author, delete and reply. Playback timing lives in
+// the view; this owns data and optimistic seen/delete.
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Story, StoryViewers } from "@/models";
+import { ApiError } from "@/lib/api";
+import { storiesRepo } from "@/models/repositories/stories-repo";
+
+export type StoryLoad = "loading" | "ready" | "error" | "unavailable";
+
+export function useStoryViewer(username: string) {
+  const [stories, setStories] = useState<Story[]>([]);
+  const [status, setStatus] = useState<StoryLoad>("loading");
+  const [attempt, setAttempt] = useState(0);
+  const seenSent = useRef(new Set<string>());
+
+  useEffect(() => {
+    let cancelled = false;
+    storiesRepo.forAccount(username).then(
+      (page) => {
+        if (cancelled) return;
+        setStories(page.items);
+        setStatus(page.items.length === 0 ? "unavailable" : "ready");
+      },
+      (e: unknown) => {
+        if (cancelled) return;
+        setStatus(
+          e instanceof ApiError && (e.status === 404 || e.status === 410)
+            ? "unavailable"
+            : "error",
+        );
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [username, attempt]);
+
+  const retry = useCallback(() => {
+    setStatus("loading");
+    setAttempt((n) => n + 1);
+  }, []);
+
+  /** Marks a story seen once per open (POST /stories/views). */
+  const markSeen = useCallback((id: string) => {
+    if (seenSent.current.has(id)) return;
+    seenSent.current.add(id);
+    void storiesRepo.markSeen([id]).catch(() => undefined);
+    setStories((all) => all.map((s) => (s.id === id ? { ...s, seen: true } : s)));
+  }, []);
+
+  const remove = useCallback(async (id: string) => {
+    await storiesRepo.remove(id);
+    let left = 0;
+    setStories((all) => {
+      const next = all.filter((s) => s.id !== id);
+      left = next.length;
+      return next;
+    });
+    return left;
+  }, []);
+
+  const reply = useCallback(
+    (id: string, input: { body?: string; reaction?: string }) =>
+      storiesRepo.reply(id, input),
+    [],
+  );
+
+  return { stories, status, retry, markSeen, remove, reply };
+}
+
+export type ViewersLoad = "loading" | "ready" | "error";
+
+export function useStoryViewers(storyId: string | null) {
+  const [data, setData] = useState<StoryViewers | null>(null);
+  const [status, setStatus] = useState<ViewersLoad>("loading");
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!storyId) return;
+    let cancelled = false;
+    storiesRepo.viewers(storyId).then(
+      (v) => {
+        if (cancelled) return;
+        setData(v);
+        setStatus("ready");
+      },
+      () => {
+        if (!cancelled) setStatus("error");
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [storyId, attempt]);
+
+  const retry = useCallback(() => {
+    setStatus("loading");
+    setAttempt((n) => n + 1);
+  }, []);
+
+  return { data, status, retry };
+}
