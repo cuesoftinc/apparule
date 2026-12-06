@@ -225,7 +225,7 @@ Settled where the contract was silent: [social-contract.md](social-contract.md) 
 | `POST /events` | host or staff: `{kind, title, description, starts_at, ends_at, timezone, venue?, online, fashion_week?, cover_media_id?}` → `201` draft; `PATCH /events/{id}` (`status: published \| cancelled` included); `DELETE /events/{id}` while a draft (`409 event_not_draft` after); `422 event_in_past`; `venue` is refused for a minor (D72) |
 | `GET /events/{id}` · `GET /events/{id}.ics` | the page (counts, the caller's RSVP, the stream if any); a calendar file. A draft is `404` to everyone but its host |
 | `POST /events/{id}/rsvp` · `DELETE /events/{id}/rsvp` | `{state: going \| interested, remind?}`; idempotent |
-| `GET /events/{id}/attendees?cursor` | host only: the going list |
+| `GET /events/{id}/attendees?state=going\|interested&cursor` | host only: the guest list; each row says whether the host follows that designer; `GET /events/{id}` carries `is_host` and `host_followed` for the reader |
 | `GET /fashion-weeks` · `GET /fashion-weeks/{slug}` | the hub and one week's events by day; an empty list until staff enter rows (D74) |
 | `POST /moderation/live/{id}/cut` | staff: end a stream now; the reason is internal |
 | `POST /staff/fashion-weeks` · `PATCH /staff/fashion-weeks/{id}` | staff entry from the research (`409 slug_taken`) |

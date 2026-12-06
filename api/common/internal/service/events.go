@@ -165,7 +165,16 @@ func (s *Services) Events(ctx context.Context, p *Principal, q EventQuery, pg Pa
 // Event is GET /events/{id}; p is nil for a reader who did not sign in.
 func (s *Services) Event(ctx context.Context, p *Principal, id string) (*model.Event, error) {
 	var e *model.Event
-	err := s.readTx(ctx, p, func(tx pgx.Tx) (err error) { e, err = s.loadEvent(ctx, tx, p, id, false); return err })
+	err := s.readTx(ctx, p, func(tx pgx.Tx) (err error) {
+		if e, err = s.loadEvent(ctx, tx, p, id, false); err != nil {
+			return err
+		}
+		e.IsHost = ownsEvent(e, p)
+		if p != nil && !e.IsHost && e.HostAccountID != nil {
+			e.HostFollowed, err = repository.FollowsAccount(ctx, tx, p.AccountID, *e.HostAccountID)
+		}
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -661,8 +670,15 @@ func (s *Services) ClearRsvp(ctx context.Context, p *Principal, id string) error
 	})
 }
 
-// Attendees is GET /events/{id}/attendees: the going list, for the host only.
-func (s *Services) Attendees(ctx context.Context, p *Principal, id string, pg Paging) (any, error) {
+// Attendees is GET /events/{id}/attendees?state=going|interested: the guest list, for the host only.
+func (s *Services) Attendees(ctx context.Context, p *Principal, id, state string, pg Paging) (any, error) {
+	switch state {
+	case "":
+		state = "going"
+	case "going", "interested":
+	default:
+		return nil, invalid("state must be going or interested")
+	}
 	var e *model.Event
 	if err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
 		if e, err = s.loadEvent(ctx, tx, p, id, false); err != nil {
@@ -682,7 +698,7 @@ func (s *Services) Attendees(ctx context.Context, p *Principal, id string, pg Pa
 		if e.HostAccountID != nil {
 			host = *e.HostAccountID
 		}
-		list, err = repository.EventAttendees(ctx, tx, e.ID, host, pg.Offset, pg.Limit+1)
+		list, err = repository.EventAttendees(ctx, tx, e.ID, host, state, pg.Offset, pg.Limit+1)
 		return err
 	})
 	return page(list, pg), err

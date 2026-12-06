@@ -149,6 +149,9 @@ type Event struct {
 	MyRsvp          *EventRsvp      `json:"my_rsvp,omitempty"`
 	Live            *EventLive      `json:"live,omitempty"`
 	ShareURL        string          `json:"share_url"`
+	// IsHost is true for the host reading the page; HostFollowed when the reader follows the host.
+	IsHost       bool `json:"is_host,omitempty"`
+	HostFollowed bool `json:"host_followed,omitempty"`
 
 	CoverKey *string `json:"-"`
 	// HostAccountID and CreatedBy decide who may read a draft and edit.
@@ -162,6 +165,8 @@ type Attendee struct {
 	Account   PersonRef `json:"account"`
 	State     string    `json:"state"`
 	CreatedAt time.Time `json:"created_at"`
+	// Followed is true when the host reading the list follows this designer.
+	Followed bool `json:"followed"`
 }
 
 type FashionWeek struct {
