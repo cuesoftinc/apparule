@@ -83,7 +83,7 @@ export function LocationPane() {
         />
       ) : (
         <form
-          className="flex flex-col gap-3 px-4 pb-8 pt-4"
+          className="flex flex-col gap-3 px-4 pb-8 pt-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (draft !== null && complete && !saving) void save();

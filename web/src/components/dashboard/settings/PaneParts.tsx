@@ -6,7 +6,6 @@ import { useId, type ReactNode } from "react";
 import clsx from "clsx";
 import { AlertCircle, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/Skeleton";
 
 export function PaneHeader({
   title,
@@ -24,7 +23,7 @@ export function PaneHeader({
 }) {
   const Heading = headingLevel === 1 ? "h1" : "h2";
   return (
-    <header className="relative flex h-[60px] shrink-0 items-end justify-center px-4 pb-[3px]">
+    <header className="relative flex h-[67px] shrink-0 items-end justify-center px-4 pb-2.5">
       {onBack ? (
         <button
           type="button"
@@ -46,6 +45,21 @@ export function PaneHeader({
   );
 }
 
+/** One skeleton block: same shimmer as Skeleton, sized by the caller. */
+export function Bone({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={clsx(
+        "relative overflow-hidden bg-border/50",
+        "after:absolute after:inset-0 after:-translate-x-full after:bg-gradient-to-r after:from-transparent after:via-white/8 after:to-transparent",
+        "after:animate-[shimmer_1.2s_linear_infinite] motion-reduce:after:animate-none",
+        className,
+      )}
+    />
+  );
+}
+
 /** Eight rows of circle, two lines and a trailing block (list loading). */
 export function ListSkeleton({ rows = 8 }: { rows?: number }) {
   return (
@@ -53,16 +67,16 @@ export function ListSkeleton({ rows = 8 }: { rows?: number }) {
       aria-busy="true"
       aria-label="Loading"
       role="status"
-      className="flex flex-col gap-4 px-4 py-2"
+      className="flex flex-col gap-6 px-4 py-2"
     >
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex items-center gap-3">
-          <Skeleton kind="avatar" />
+        <div key={i} className="flex items-center gap-4">
+          <Bone className="size-11 shrink-0 rounded-pill" />
           <div className="flex flex-1 flex-col gap-2">
-            <Skeleton kind="line" className="h-3 w-48 rounded-pill" />
-            <Skeleton kind="line" className="h-3 w-28 rounded-pill" />
+            <Bone className="h-3 w-[200px] max-w-full rounded-pill" />
+            <Bone className="h-3 w-[120px] max-w-full rounded-pill" />
           </div>
-          <Skeleton kind="line" className="h-11 w-11 rounded-card" />
+          <Bone className="size-11 shrink-0 rounded-xl" />
         </div>
       ))}
     </div>
@@ -76,12 +90,12 @@ export function FormSkeleton({ fields = 4 }: { fields?: number }) {
       aria-busy="true"
       aria-label="Loading"
       role="status"
-      className="flex max-w-sm flex-col gap-4 px-4 py-2"
+      className="flex max-w-[361px] flex-col gap-4 px-4 py-2"
     >
       {Array.from({ length: fields }, (_, i) => (
         <div key={i} className="flex flex-col gap-2">
-          <Skeleton kind="line" className="h-3 w-20 rounded-pill" />
-          <Skeleton kind="line" className="h-12 rounded-card" />
+          <Bone className="h-3 w-20 rounded-pill" />
+          <Bone className="h-[52px] rounded-xl" />
         </div>
       ))}
     </div>
@@ -112,7 +126,7 @@ export function PaneError({
         Check your connection and try again.
       </p>
       <div className="pt-2">
-        <Button kind="gradient-primary" onClick={onRetry}>
+        <Button kind="gradient-primary" className="min-w-40" onClick={onRetry}>
           Try Again
         </Button>
       </div>

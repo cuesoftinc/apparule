@@ -98,9 +98,6 @@ export function NotificationsPane() {
               ))}
             </div>
           ))}
-          <p className="px-4 pt-4 text-caption text-text-2">
-            Payment receipts and delivery confirmations are always sent.
-          </p>
         </div>
       )}
     </section>
