@@ -281,7 +281,7 @@ describe("VaultView manual entry", () => {
     expect(
       await screen.findByTestId("manual-entry-dialog"),
     ).toBeInTheDocument();
-    expect(screen.getByTestId("manual-shoulder")).toHaveValue("15");
+    expect(screen.getByTestId("manual-shoulder")).toHaveValue("15.0");
     fireEvent.click(screen.getByTestId("manual-save"));
     await waitFor(() => expect(state.addManualSession).toHaveBeenCalled());
     expect(await screen.findByText("Saved to your vault")).toBeInTheDocument();

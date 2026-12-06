@@ -28,7 +28,7 @@ const unitWord = (system: UnitSystem) => (system === "metric" ? "cm" : "in");
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 const cmToText = (cm: number, system: UnitSystem) =>
-  String(round1(system === "metric" ? cm : cm / CM_PER_IN));
+  round1(system === "metric" ? cm : cm / CM_PER_IN).toFixed(1);
 
 const textToCm = (text: string, system: UnitSystem): number | null => {
   if (text.trim() === "") return null;
