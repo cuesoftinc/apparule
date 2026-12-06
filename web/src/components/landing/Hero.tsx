@@ -59,6 +59,7 @@ export function Hero() {
           <RunwayTile />
           <FeedPost
             post={HERO_POST}
+            peek
             eager
             sizes="(min-width: 1024px) 320px, (min-width: 744px) 332px, 361px"
           />
