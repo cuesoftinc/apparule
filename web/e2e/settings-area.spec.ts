@@ -107,11 +107,13 @@ test.describe("desktop 1440", () => {
     await signIn(page);
     await page.goto("/dashboard/settings/profile");
     await expect(page.getByLabel("Bio")).toHaveCount(0);
-    await page.getByLabel("Name").fill("Kiki Adeyemi-Cole");
+    await page.getByLabel("Name", { exact: true }).fill("Kiki Adeyemi-Cole");
     await page.getByRole("button", { name: "Save Changes" }).click();
     await expect(page.getByText("Profile saved")).toBeVisible();
     await page.reload();
-    await expect(page.getByLabel("Name")).toHaveValue("Kiki Adeyemi-Cole");
+    await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
+      "Kiki Adeyemi-Cole",
+    );
 
     await page.getByLabel("Username").fill("amara.designs");
     await page.getByRole("button", { name: "Save Changes" }).click();
