@@ -24,14 +24,14 @@ export function PaneHeader({
 }) {
   const Heading = headingLevel === 1 ? "h1" : "h2";
   return (
-    <header className="relative flex h-16 shrink-0 items-center justify-center px-4">
+    <header className="relative flex h-[60px] shrink-0 items-end justify-center px-4 pb-[3px]">
       {onBack ? (
         <button
           type="button"
           onClick={onBack}
           aria-label={backLabel}
           className={clsx(
-            "absolute left-3 grid size-10 cursor-pointer place-items-center rounded-pill text-text",
+            "absolute left-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text",
             "transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",
             hideBackOnWide && "min-[880px]:hidden",
           )}

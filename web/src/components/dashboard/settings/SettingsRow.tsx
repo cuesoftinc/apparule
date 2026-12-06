@@ -131,7 +131,7 @@ export function SettingsRow({
 /** Section title above a group of rows. */
 export function SectionHead({ children }: { children: ReactNode }) {
   return (
-    <h2 className="px-4 pb-1 pt-4 text-body-lg font-semibold text-text">
+    <h2 className="px-4 pb-0.5 pt-[23px] text-body-lg font-semibold text-text">
       {children}
     </h2>
   );

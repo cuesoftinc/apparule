@@ -89,7 +89,7 @@ export function DeleteAccountPane() {
           </div>
         </>
       ) : step === "review" ? (
-        <div className="flex flex-1 flex-col gap-2 px-4 pb-8">
+        <div className="flex flex-1 flex-col gap-2 px-4 pb-8 pt-4">
           <p className="text-body-lg text-text-2">
             Your account is deleted after 30 days, and signing in before then
             cancels it.
@@ -152,7 +152,7 @@ export function DeleteAccountPane() {
         </div>
       ) : (
         <form
-          className="flex flex-1 flex-col gap-3 px-4 pb-8"
+          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (armed && !settings.deleting) void remove();

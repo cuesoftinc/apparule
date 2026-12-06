@@ -160,7 +160,7 @@ export function EarningsPane() {
           onRetry={() => void reload()}
         />
       ) : (
-        <div className="flex flex-col gap-4 px-4 pb-8">
+        <div className="flex flex-col gap-4 px-4 pb-8 pt-7">
           {lapsed ? (
             <div
               role="alert"
