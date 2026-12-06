@@ -22,11 +22,50 @@ type Consent struct {
 	AcceptedAt time.Time `json:"accepted_at"`
 }
 
+// NotificationPrefs are the Settings notification switches. A key missing from
+// the stored row reads as its default, so an older row keeps what it had.
 type NotificationPrefs struct {
-	Quotes      bool `json:"quotes"`
-	OrderStatus bool `json:"order_status"`
-	Social      bool `json:"social"`
-	Payouts     bool `json:"payouts"`
+	Quotes             bool `json:"quotes"`
+	OrderStatus        bool `json:"order_status"`
+	Social             bool `json:"social"`
+	Payouts            bool `json:"payouts"`
+	NewRequests        bool `json:"new_requests"`
+	NewFollowers       bool `json:"new_followers"`
+	FreshOutfits       bool `json:"fresh_outfits"`
+	FreshnessReminders bool `json:"freshness_reminders"`
+	EmailDigest        bool `json:"email_digest"`
+}
+
+// DefaultNotificationPrefs is the state of an account that never opened Settings.
+func DefaultNotificationPrefs() NotificationPrefs {
+	return NotificationPrefs{Quotes: true, OrderStatus: true, Social: true, Payouts: true,
+		NewRequests: true, NewFollowers: true, FreshOutfits: true, FreshnessReminders: true}
+}
+
+func (p *NotificationPrefs) UnmarshalJSON(b []byte) error {
+	type plain NotificationPrefs
+	v := plain(DefaultNotificationPrefs())
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	*p = NotificationPrefs(v)
+	return nil
+}
+
+// PrivacyPrefs are the Privacy & Data switches of Settings.
+type PrivacyPrefs struct {
+	AIProcessing          bool `json:"ai_processing"`
+	NearbyRecommendations bool `json:"nearby_recommendations"`
+}
+
+func (p *PrivacyPrefs) UnmarshalJSON(b []byte) error {
+	type plain PrivacyPrefs
+	v := plain{AIProcessing: true, NearbyRecommendations: true}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	*p = PrivacyPrefs(v)
+	return nil
 }
 
 type DesignerFlags struct {
@@ -69,7 +108,10 @@ type Account struct {
 	IsStaff             bool              `json:"is_staff"`
 	MeasurementTemplate *string           `json:"measurement_template"`
 	NotificationPrefs   NotificationPrefs `json:"notification_prefs"`
+	PrivacyPrefs        PrivacyPrefs      `json:"privacy_prefs"`
 	Consent             []Consent         `json:"consent"`
+	// MessagingRestrictedUntil is null unless staff restricted messaging and the day has not come.
+	MessagingRestrictedUntil *time.Time `json:"messaging_restricted_until"`
 	// AgeBand is null until PUT /me/age-band; null is held to the 13_17 rules (D72).
 	AgeBand   *string   `json:"age_band"`
 	CreatedAt time.Time `json:"created_at"`

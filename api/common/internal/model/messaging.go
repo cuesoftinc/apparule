@@ -102,3 +102,21 @@ type RealtimeTicket struct {
 	Ticket    string    `json:"ticket"`
 	ExpiresAt time.Time `json:"expires_at"`
 }
+
+// UnderReviewItem is one of the caller's own items held back for a person to
+// check; the app reads the stage as step of steps.
+type UnderReviewItem struct {
+	ID       string    `json:"id"`
+	Kind     string    `json:"kind"`
+	PostedAt time.Time `json:"posted_at"`
+	ThumbURL *string   `json:"thumb_url"`
+	Step     int       `json:"step"`
+	Steps    int       `json:"steps"`
+	ThumbKey *string   `json:"-"`
+}
+
+// RestrictionReview answers Ask for Review on a messaging restriction.
+type RestrictionReview struct {
+	Status  string    `json:"status"`
+	AskedAt time.Time `json:"asked_at"`
+}
