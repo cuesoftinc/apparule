@@ -1,12 +1,15 @@
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
+import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
+import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
@@ -53,6 +56,10 @@ extension PumpApp on WidgetTester {
     ReelRepository? reelRepository,
     StoryRepository? storyRepository,
     SafetyRepository? safetyRepository,
+    LiveRepository? liveRepository,
+    EventRepository? eventRepository,
+    BroadcastService? broadcastService,
+    ViewerPersona? viewerPersona,
     PersistenceService? persistenceService,
     ThemeMode themeMode = ThemeMode.light,
     bool reducedMotion = false,
@@ -80,6 +87,10 @@ extension PumpApp on WidgetTester {
             reelRepository: reelRepository,
             storyRepository: storyRepository,
             safetyRepository: safetyRepository,
+            liveRepository: liveRepository,
+            eventRepository: eventRepository,
+            broadcastService: broadcastService,
+            viewerPersona: viewerPersona,
           ),
           ...overrides,
         ],
