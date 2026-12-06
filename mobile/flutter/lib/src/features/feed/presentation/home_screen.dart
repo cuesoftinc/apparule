@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -70,22 +71,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: <Widget>[
             AppHeader(
               style: AppHeaderStyle.home,
-              leading: AppIconButton(
-                icon: AppIcons.plus,
-                size: AppIconButtonSize.l,
-                style: AppIconButtonStyle.bare,
-                semanticLabel: l10n.homeCreateLabel,
-                onPressed: () => unawaited(showCreateChooser(context)),
-              ),
+              leading: context.windowClass.hasRail
+                  ? null
+                  : AppIconButton(
+                      icon: AppIcons.plus,
+                      size: AppIconButtonSize.l,
+                      style: AppIconButtonStyle.bare,
+                      semanticLabel: l10n.homeCreateLabel,
+                      onPressed: () => unawaited(showCreateChooser(context)),
+                    ),
               center: const BrandWordmark(height: 20),
-              trailing: AppIconButton(
-                icon: AppIcons.bell,
-                size: AppIconButtonSize.l,
-                style: AppIconButtonStyle.bare,
-                unreadDot: unread,
-                semanticLabel: l10n.feedNotificationsLabel,
-                onPressed: () => const NotificationsRoute().push<void>(context),
-              ),
+              trailing: context.windowClass.hasRail
+                  ? null
+                  : AppIconButton(
+                      icon: AppIcons.bell,
+                      size: AppIconButtonSize.l,
+                      style: AppIconButtonStyle.bare,
+                      unreadDot: unread,
+                      semanticLabel: l10n.feedNotificationsLabel,
+                      onPressed: () =>
+                          const NotificationsRoute().push<void>(context),
+                    ),
               bottom: AppFeedTabs<FeedTab>(
                 tabs: <(FeedTab, String)>[
                   (FeedTab.following, l10n.feedTabFollowing),

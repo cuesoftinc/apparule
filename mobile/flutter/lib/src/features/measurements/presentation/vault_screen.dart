@@ -49,7 +49,7 @@ class VaultScreen extends ConsumerWidget {
     final state = ref.watch(vaultViewModelProvider);
 
     final scaffold = Scaffold(
-      backgroundColor: colors.bgGround,
+      backgroundColor: context.pageGround,
       body: SafeArea(
         child: switch (state) {
           AsyncData(:final value) => _VaultBody(sessions: value),

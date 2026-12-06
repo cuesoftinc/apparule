@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -56,7 +57,7 @@ class AppScreen extends StatelessWidget {
     final colors = Theme.of(context).extension<AppColors>()!;
 
     return Scaffold(
-      backgroundColor: colors.bgGround,
+      backgroundColor: context.pageGround,
       body: SafeArea(
         bottom: false,
         child: Column(

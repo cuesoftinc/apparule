@@ -135,7 +135,7 @@ class StoryMetrics {
   final double safeBottom;
   late double mediaHeight;
 
-  double get progressTop => top + (card != null ? 16 : (ios ? 2 : 8));
+  double get progressTop => top + (card != null ? 12 : (ios ? 2 : 8));
   double get headerTop => progressTop + 15;
   double get mediaBottom => top + mediaHeight;
   double get replyBottom => card != null
