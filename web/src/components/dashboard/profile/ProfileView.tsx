@@ -33,7 +33,6 @@ import {
   type ProfileAction,
 } from "@/components/ui/ProfileHeader";
 import { ProfileTabs } from "@/components/ui/ProfileTabs";
-import { Sheet } from "@/components/ui/Sheet";
 import { PostDialog } from "../post/PostDialog";
 import { RequestStepperSheet } from "../feed/RequestStepperSheet";
 import { useShellChrome } from "../shell-chrome";
