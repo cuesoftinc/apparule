@@ -12,7 +12,10 @@ import {
 
 let data = settingsData();
 const signOut = vi.fn();
-vi.mock("./settings-context", () => ({ useSettingsData: () => data }));
+vi.mock("./settings-context", () => ({
+  useSettingsData: () => data,
+  SettingsProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({ account: baseAccount(), signOut }),
 }));

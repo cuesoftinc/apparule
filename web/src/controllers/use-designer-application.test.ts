@@ -64,7 +64,9 @@ describe("useDesignerApplication", () => {
   });
 
   it("reads an existing profile (409) as sent", async () => {
-    enable.mockRejectedValue(new ApiError("conflict", "exists", 409));
+    enable.mockImplementation(async () => {
+      throw new ApiError("conflict", "exists", 409);
+    });
     const { result } = renderHook(() => useDesignerApplication());
     await act(() =>
       result.current.submit({ brandName: "A", location: "", link: "" }),
