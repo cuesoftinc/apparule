@@ -15,7 +15,7 @@ import Image from "next/image";
 import { Check } from "lucide-react";
 import type { Freshness } from "@/models";
 
-export type AvatarSize = 32 | 44 | 56 | 64 | 96;
+export type AvatarSize = 32 | 40 | 44 | 56 | 64 | 96;
 export type AvatarRing = "none" | "gradient" | "amber" | "gray";
 
 /**

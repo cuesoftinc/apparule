@@ -6,15 +6,16 @@
 // opens the confirm sheet — this row never unfollows directly).
 import clsx from "clsx";
 import { Avatar } from "./Avatar";
-import { Button } from "./Button";
 
 export type UserRowTrailing = "follow" | "following" | "none";
 
 export interface UserRowProps {
   username: string;
+  /** Display name shown as the row title (defaults to the username). */
+  name?: string;
   meta?: string;
   avatarUrl?: string | null;
-  avatarSize?: 32 | 44;
+  avatarSize?: 32 | 40 | 44;
   verified?: boolean;
   trailing?: UserRowTrailing;
   onFollow?: () => void;
@@ -24,8 +25,12 @@ export interface UserRowProps {
   className?: string;
 }
 
+const PILL =
+  "h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-pill px-4 text-micro font-semibold transition-colors duration-150 ease-standard motion-reduce:transition-none";
+
 export function UserRow({
   username,
+  name,
   meta,
   avatarUrl,
   avatarSize = 44,
@@ -53,34 +58,32 @@ export function UserRow({
           verified={verified}
         />
         <span className="min-w-0">
-          <span className="block truncate text-body font-semibold text-text">
-            {username}
+          <span className="block truncate font-display text-body font-bold text-text">
+            {name ?? username}
           </span>
           {meta ? (
-            <span className="block truncate text-caption text-text-2">
+            <span className="block truncate text-micro text-text-2">
               {meta}
             </span>
           ) : null}
         </span>
       </button>
       {trailing === "follow" ? (
-        <Button
-          kind="gradient-primary"
-          size="sm"
+        <button
+          type="button"
           onClick={onFollow}
-          className="transition-all duration-150 ease-standard"
+          className={clsx(PILL, "border border-border text-text hover:bg-hover active:bg-pressed")}
         >
           Follow
-        </Button>
+        </button>
       ) : trailing === "following" ? (
-        <Button
-          kind="quiet"
-          size="sm"
+        <button
+          type="button"
           onClick={onFollowingTap}
-          className="transition-all duration-150 ease-standard"
+          className={clsx(PILL, "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed")}
         >
           Following
-        </Button>
+        </button>
       ) : null}
     </div>
   );

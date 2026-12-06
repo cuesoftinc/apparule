@@ -1,0 +1,104 @@
+"use client";
+
+// StoryRing — Figma "Story Ring" (276:910): the ring around an avatar.
+// Kinds Unseen (violet ring), Seen (hairline ring), Live (violet ring + red
+// LIVE badge), Own Add (own avatar + plus badge); sizes L 72, M 56, S 32.
+import clsx from "clsx";
+import Image from "next/image";
+import { Plus } from "lucide-react";
+
+export type StoryRingKind = "unseen" | "seen" | "live" | "own-add";
+export type StoryRingSize = 32 | 56 | 72;
+
+export interface StoryRingProps {
+  kind: StoryRingKind;
+  size?: StoryRingSize;
+  name: string;
+  src?: string | null;
+  className?: string;
+}
+
+function initials(name: string): string {
+  return name
+    .split(/[\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+}
+
+export function LiveBadge({ className }: { className?: string }) {
+  return (
+    <span
+      className={clsx(
+        "flex h-6 items-center gap-1 rounded-pill bg-live px-2 text-micro font-semibold text-on-media",
+        className,
+      )}
+    >
+      <span className="size-1.5 rounded-pill bg-on-media" aria-hidden />
+      LIVE
+    </span>
+  );
+}
+
+export function StoryRing({
+  kind,
+  size = 72,
+  name,
+  src,
+  className,
+}: StoryRingProps) {
+  const ringed = kind !== "own-add";
+  const stroke = size === 32 ? 1.5 : 2;
+  const inset = size === 72 ? 6 : size === 56 ? 5 : 4;
+  const photo = ringed ? size - inset * 2 : size;
+  return (
+    <span
+      data-kind={kind}
+      data-size={size}
+      style={{ width: size, height: size }}
+      className={clsx("relative inline-grid shrink-0 place-items-center", className)}
+    >
+      {ringed ? (
+        <span
+          aria-hidden
+          style={{ borderWidth: stroke }}
+          className={clsx(
+            "absolute inset-0 rounded-pill border-solid",
+            kind === "seen" ? "border-border" : "border-accent",
+          )}
+        />
+      ) : null}
+      <span
+        style={{ width: photo, height: photo }}
+        className="relative grid place-items-center overflow-hidden rounded-pill border border-border bg-raised"
+      >
+        {src ? (
+          <Image
+            src={src}
+            alt=""
+            width={photo}
+            height={photo}
+            style={{ width: photo, height: photo }}
+            className="object-cover"
+          />
+        ) : (
+          <span className="select-none text-micro font-semibold text-text-2">
+            {initials(name)}
+          </span>
+        )}
+      </span>
+      {kind === "live" ? (
+        <LiveBadge className="absolute -bottom-1 left-1/2 -translate-x-1/2" />
+      ) : null}
+      {kind === "own-add" ? (
+        <span
+          aria-hidden
+          className="absolute bottom-0 right-0 grid size-[22px] place-items-center rounded-pill border-2 border-bg bg-text text-bg"
+        >
+          <Plus size={12} strokeWidth={2.5} />
+        </span>
+      ) : null}
+    </span>
+  );
+}

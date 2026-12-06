@@ -385,6 +385,7 @@ function makePost(input: SeedPostInput): Post {
       display_name: designer.display_name,
       avatar_url: designer.avatar_url,
       verified: designer.verified,
+      city: designer.location?.city,
     },
     caption: input.caption,
     style_tags: input.tags,

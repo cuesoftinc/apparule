@@ -176,14 +176,19 @@ export function storyTray(
   const mine = store.stories.filter(
     (s) => s.author === viewerUsername && visible(s),
   );
-  const items: StoryTrayItem[] = [];
-  items.push({
-    account: accountOf(store, viewerUsername),
-    unseen: false,
-    latest_at: mine[mine.length - 1]?.created_at ?? new Date().toISOString(),
-    has_live: false,
-    own: true,
-  });
+  // Own ring first, only while the caller has an unexpired story (api.md §2.6).
+  const items: StoryTrayItem[] =
+    mine.length > 0
+      ? [
+          {
+            account: accountOf(store, viewerUsername),
+            unseen: false,
+            latest_at: mine[mine.length - 1]!.created_at,
+            has_live: false,
+            own: true,
+          },
+        ]
+      : [];
   const authors = [
     ...new Set(
       store.stories

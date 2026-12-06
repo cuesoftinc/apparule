@@ -1,52 +1,75 @@
 "use client";
 
-// PostCard — design.md §3 anatomy + §8.2: media single / carousel (dots) ·
-// CTA with/without "Request this outfit" · state default / skeleton.
-// Anatomy: header (avatar + username → designer profile, badge, ⋯) · media
-// carousel (MI-4) · action row (MI-1/2/3) · like count · caption (2-line
-// clamp, "more") · request CTA (full-width quiet button — Apparule's one IG
-// addition) · timestamp. MI-1: double-tap/double-click media → 96px heart
-// burst + like. Entity-navigation rule (design.md §3, Decided 2026-07-22):
-// product surfaces pass authorHref so the header and caption usernames are
-// real links; marketing mocks / gallery renders omit it and stay inert.
+// PostCard — Figma "Feed Post" (Layout Regular, 630 px column): header (ring
+// avatar, name + "city · Made to Measure", menu) · media (radius md, 4:5,
+// carousel MI-4) · actions (Like, Comment, Repost, Share with counts, Save) ·
+// price row (price, "about ₦", Fits You badge, request button) · caption ·
+// comments row · age. Sponsored cards carry a chip on the media and no
+// repost control; Following-tab reposts add a "Reposted by" line. MI-1:
+// double-tap / double-click media → 96px heart burst + like.
+// Entity-navigation rule: surfaces pass authorHref so names are real links.
 import { useRef, useState } from "react";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Heart, MoreHorizontal } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  Megaphone,
+  Repeat2,
+} from "lucide-react";
 import type { Post } from "@/models";
-import { formatAgo } from "@/lib/format";
+import { approxNaira, formatAgoPhrase, formatMoney } from "@/lib/format";
 import { ActionRow } from "./ActionRow";
 import { Avatar } from "./Avatar";
-import { Button } from "./Button";
-import { IconButton } from "./IconButton";
 import { Skeleton } from "./Skeleton";
 
 export interface PostCardProps {
   post?: Post;
-  /** skeleton state renders the §3 placeholder anatomy (MI-19). */
+  /** skeleton state renders the placeholder anatomy (MI-19). */
   skeleton?: boolean;
   /**
    * Eager-load the media with fetchpriority=high — reserved for the one
-   * above-the-fold LCP candidate (the hero phone mock's first feed post,
-   * the audited mobile LCP element). Everything else stays lazy.
+   * above-the-fold LCP candidate (the hero phone mock's first feed post).
    */
   mediaPriority?: boolean;
   /** next/image `sizes` override for scaled contexts (e.g. the hero mock). */
   mediaSizes?: string;
   /**
-   * Designer-profile href — renders the header avatar+username and the
-   * caption's leading username as real anchors (entity-navigation rule).
-   * Omit in pointer-inert contexts (marketing mocks, dev gallery).
+   * Designer-profile href — renders the header avatar+name and the caption's
+   * leading name as real anchors. Omit in pointer-inert contexts.
    */
   authorHref?: string;
+  /** The designer has an unseen story: the header avatar shows the ring. */
+  storyRing?: boolean;
   onToggleLike?: () => void;
   onToggleSave?: () => void;
+  onToggleRepost?: () => void;
   onRequest?: () => void;
   onComment?: () => void;
   onShare?: () => void;
   onOverflow?: () => void;
   className?: string;
+}
+
+/** The menu glyph of the Figma action set: two right-aligned bars. */
+function MenuGlyph() {
+  return (
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      aria-hidden
+    >
+      <path d="M5 9h14M11 15h8" />
+    </svg>
+  );
 }
 
 export function PostCard({
@@ -55,8 +78,10 @@ export function PostCard({
   mediaPriority = false,
   mediaSizes = "(max-width: 768px) 100vw, 630px",
   authorHref,
+  storyRing = false,
   onToggleLike,
   onToggleSave,
+  onToggleRepost,
   onRequest,
   onComment,
   onShare,
@@ -73,7 +98,15 @@ export function PostCard({
   }
 
   const media = post.media;
-  const showCta = onRequest !== undefined;
+  const sponsored = post.sponsored !== undefined;
+  const name = post.designer.display_name;
+  const subline = [sponsored ? "Sponsored" : post.designer.city, "Made to Measure"]
+    .filter(Boolean)
+    .join(" · ");
+  const approx =
+    post.base_price_cents !== null
+      ? approxNaira(post.base_price_cents, post.currency)
+      : null;
 
   // MI-1 double-tap to like (double-click on desktop): heart burst + fill.
   const handleMediaTap = () => {
@@ -86,66 +119,77 @@ export function PostCard({
     lastTap.current = now;
   };
 
+  const avatar = (
+    <span className="grid size-11 shrink-0 place-items-center">
+      <Avatar
+        size={32}
+        name={name}
+        src={post.designer.avatar_url}
+        ring={storyRing ? "gradient" : "none"}
+      />
+    </span>
+  );
+
   return (
     <article
       data-testid="post-card"
       className={clsx(
-        "flex w-full max-w-[630px] flex-col border-b border-border bg-bg pb-3",
+        "flex w-full max-w-[630px] flex-col bg-bg",
         className,
       )}
     >
-      {/* header — Figma master (52:462): px 12 / py 8 / gap 8. Avatar +
-          username are one profile link when authorHref is set (the exact
-          sibling of the mobile PostCard author-tap fix). */}
-      <header className="flex items-center gap-2 px-3 py-2">
+      {post.reposted_by ? (
+        <p
+          data-testid="reposted-by"
+          className="flex items-center gap-1.5 px-4 pb-1 pt-2 text-micro text-text-2"
+        >
+          <Repeat2 size={14} aria-hidden />
+          Reposted by {post.reposted_by.account.display_name}
+          {post.reposted_by.others > 0
+            ? ` and ${post.reposted_by.others} other${post.reposted_by.others === 1 ? "" : "s"}`
+            : ""}
+        </p>
+      ) : null}
+      <header className="flex items-center gap-2 py-0.5 pl-3 pr-1">
         {authorHref ? (
           <Link
             href={authorHref}
             data-testid="post-author-link"
-            className="flex min-w-0 items-center gap-2"
+            className="flex min-w-0 flex-1 items-center gap-2"
           >
-            <Avatar
-              size={32}
-              name={post.designer.display_name}
-              src={post.designer.avatar_url}
-              verified={post.designer.verified}
-            />
-            <span className="truncate text-body font-semibold text-text">
-              {post.designer.username}
+            {avatar}
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate font-display text-body font-bold text-text">
+                {name}
+              </span>
+              <span className="truncate text-micro text-text-2">{subline}</span>
             </span>
           </Link>
         ) : (
-          <>
-            <Avatar
-              size={32}
-              name={post.designer.display_name}
-              src={post.designer.avatar_url}
-              verified={post.designer.verified}
-            />
-            <span className="text-body font-semibold text-text">
-              {post.designer.username}
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {avatar}
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate font-display text-body font-bold text-text">
+                {name}
+              </span>
+              <span className="truncate text-micro text-text-2">{subline}</span>
             </span>
-          </>
+          </div>
         )}
-        <IconButton
+        <button
+          type="button"
           aria-label="More options"
-          size="sm"
-          className="ml-auto"
           onClick={onOverflow}
+          className="grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
-          <MoreHorizontal size={24} />
-        </IconButton>
+          <MenuGlyph />
+        </button>
       </header>
 
-      {/* media (full-bleed, 1:1 default / 4:5 max). The onClick here is the
-          MI-1 double-tap GESTURE zone, not a control: single click does
-          nothing, the accessible like path is the ActionRow heart, and a
-          role="button" would announce a control that ignores activation —
-          while a real <button> can't own the nested carousel buttons. It
-          stays a plain div (exempt from the cursor-affordance base rule by
-          design). */}
+      {/* The onClick is the MI-1 double-tap GESTURE zone, not a control: the
+          accessible like path is the ActionRow heart. */}
       <div
-        className="relative aspect-square w-full select-none overflow-hidden bg-border/30"
+        className="relative aspect-[4/5] w-full select-none overflow-hidden rounded-card bg-border/30"
         onClick={handleMediaTap}
         data-testid="post-media"
       >
@@ -154,8 +198,6 @@ export function PostCard({
           alt={media[Math.min(slide, media.length - 1)]?.alt_text ?? ""}
           fill
           priority={mediaPriority}
-          // Next 16 splits the props: `priority` alone de-lazies + preloads
-          // but no longer emits the img-level hint.
           fetchPriority={mediaPriority ? "high" : undefined}
           sizes={mediaSizes}
           className="object-cover"
@@ -169,12 +211,20 @@ export function PostCard({
             />
           </span>
         ) : null}
-        {/* MI-4 carousel: count pill (Figma 52:368) + desktop hover chevrons */}
+        {sponsored ? (
+          <span
+            data-testid="sponsored-chip"
+            className="absolute bottom-4 left-4 flex h-8 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media"
+          >
+            <Megaphone size={14} aria-hidden />
+            Sponsored
+          </span>
+        ) : null}
         {media.length > 1 ? (
           <>
             <span
               data-testid="carousel-count"
-              className="tnum absolute right-3 top-3 flex h-[22px] items-center rounded-pill bg-text px-2 text-micro font-semibold text-bg"
+              className="tnum absolute right-3 top-3 flex h-[22px] items-center rounded-pill bg-media-pill px-2 text-micro font-semibold text-on-media"
             >
               {slide + 1}/{media.length}
             </span>
@@ -186,7 +236,7 @@ export function PostCard({
                   e.stopPropagation();
                   setSlide((s) => s - 1);
                 }}
-                className="absolute left-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm"
+                className="absolute left-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
                 <ChevronLeft size={16} />
               </button>
@@ -199,7 +249,7 @@ export function PostCard({
                   e.stopPropagation();
                   setSlide((s) => s + 1);
                 }}
-                className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm"
+                className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
                 <ChevronRight size={16} />
               </button>
@@ -208,7 +258,6 @@ export function PostCard({
         ) : null}
       </div>
 
-      {/* Figma master: progress dots sit below the media, not over it */}
       {media.length > 1 ? (
         <div
           data-testid="carousel-dots"
@@ -218,44 +267,71 @@ export function PostCard({
             <span
               key={m.id}
               className={clsx(
-                "rounded-pill transition-all duration-120 ease-standard",
-                i === slide
-                  ? "size-1.5 bg-accent-gradient" // active dot 6px, gradient
-                  : "size-1 bg-border",
+                "rounded-pill transition-all duration-120 ease-standard motion-reduce:transition-none",
+                i === slide ? "size-1.5 bg-accent" : "size-1 bg-border",
               )}
             />
           ))}
         </div>
       ) : null}
 
-      {/* action row */}
       <ActionRow
         liked={post.liked}
         saved={post.saved}
+        reposted={post.reposted}
         likeCount={post.like_count}
+        commentCount={post.comment_count}
+        repostCount={post.repost_count ?? 0}
+        shareCount={post.share_count ?? 0}
+        hideRepost={sponsored}
         onToggleLike={() => onToggleLike?.()}
         onToggleSave={() => onToggleSave?.()}
+        onToggleRepost={onToggleRepost}
         onComment={onComment}
         onShare={onShare}
-        className="px-1.5 pt-1"
+        className="px-1.5"
       />
 
-      {/* like count + caption + comments + CTA + timestamp — Figma master:
-          one px-16 column at 4px rhythm, semibold caption, inline "more" */}
-      <div className="flex flex-col items-start gap-1 px-4">
-        <span className="tnum text-body font-semibold text-text">
-          {post.like_count.toLocaleString("en-NG")} likes
+      <div className="flex items-center gap-2 px-4 pb-2 pt-1">
+        <span className="tnum font-display text-body-lg font-bold text-text">
+          {post.base_price_cents !== null
+            ? formatMoney(post.base_price_cents, post.currency)
+            : "Quote on request"}
         </span>
+        {approx ? (
+          <span className="text-micro text-text-2">{approx}</span>
+        ) : null}
+        {post.fits_you ? (
+          <span
+            data-testid="fits-badge"
+            className="flex items-center gap-1.5 rounded-pill bg-fits-tint px-3 py-1 text-micro font-semibold text-fits"
+          >
+            <Check size={14} aria-hidden />
+            Fits You
+          </span>
+        ) : null}
+        {onRequest ? (
+          <button
+            type="button"
+            onClick={onRequest}
+            className="ml-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          >
+            Request this outfit
+          </button>
+        ) : null}
+      </div>
+
+      <div className="px-4">
         <p
           className={clsx(
-            "text-body font-semibold text-text",
+            "text-body text-text",
             !captionOpen && "line-clamp-2",
           )}
         >
           {authorHref ? (
-            <Link href={authorHref}>{post.designer.username}</Link>
+            <Link href={authorHref}>{name}</Link>
           ) : (
-            post.designer.username
+            name
           )}{" "}
           {post.caption}
           {!captionOpen && post.caption.length > 80 ? (
@@ -264,36 +340,34 @@ export function PostCard({
               <button
                 type="button"
                 onClick={() => setCaptionOpen(true)}
-                className="font-normal text-text-2"
+                className="cursor-pointer text-text-2"
               >
                 more
               </button>
             </>
           ) : null}
         </p>
-        {post.comment_count > 0 ? (
+      </div>
+      {post.comment_count > 0 ? (
+        <div className="flex min-h-11 items-center px-4">
           <button
             type="button"
             onClick={onComment}
-            className="w-fit text-body text-text-2"
+            className="cursor-pointer text-micro text-text-2"
           >
             View all {post.comment_count} comments
           </button>
-        ) : null}
-        {/* request CTA — full-width quiet button on designer posts */}
-        {showCta ? (
-          <Button kind="quiet" size="md" className="w-full" onClick={onRequest}>
-            Request this outfit
-          </Button>
-        ) : null}
-        {/* suppressHydrationWarning: relative timestamps are computed at
-            render time and may differ between server and client by design */}
+        </div>
+      ) : null}
+      <div className="px-4 pb-4">
+        {/* relative timestamps are computed at render time and may differ
+            between server and client by design */}
         <time
           dateTime={post.created_at}
           suppressHydrationWarning
-          className="text-micro uppercase tracking-[0.4px] text-text-2"
+          className="text-micro text-text-2"
         >
-          {formatAgo(post.created_at)}
+          {formatAgoPhrase(post.created_at)}
         </time>
       </div>
     </article>

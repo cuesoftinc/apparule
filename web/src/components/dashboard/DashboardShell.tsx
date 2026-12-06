@@ -1,10 +1,11 @@
 "use client";
 
-// Dashboard shell (pages.md Part B chrome): left NavRail (collapsed 72,
-// expanded 244 at ≥1264px), auth guard, Orders badge (MI-16 — clears on tab
-// visit), the Create chooser (M-11: the rail's Create pillar opens the
-// two-option chooser, not a route), and the single <main> landmark every
-// screen renders into.
+// Dashboard shell (pages.md Part B chrome): left NavRail (collapsed 72 from
+// 768px, expanded 244 at ≥1264px), the floating phone tab bar below 768px,
+// auth guard, the Messages unread dot (MI-16 — unread order notifications,
+// clears on tab visit), the Create chooser (M-11: the rail's Create pillar
+// opens the two-option chooser, not a route), and the single <main>
+// landmark every screen renders into.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
@@ -12,11 +13,16 @@ import { useNotifications } from "@/controllers/use-notifications";
 import { NavRail, DEFAULT_NAV_ITEMS } from "@/components/ui/NavRail";
 import { Spinner } from "@/components/ui/Spinner";
 import { CreateChooserSheet } from "./CreateChooserSheet";
+import { PhoneTabBar } from "./PhoneChrome";
 import { ToastProvider } from "./toast-context";
+import { ShellChromeProvider } from "./shell-chrome";
 
 function activeKeyFor(pathname: string, ownUsername: string | null): string {
   if (pathname === "/dashboard") return "home";
   if (pathname.startsWith("/dashboard/explore")) return "explore";
+  if (pathname.startsWith("/dashboard/reels")) return "reels";
+  if (pathname.startsWith("/dashboard/messages")) return "messages";
+  if (pathname.startsWith("/dashboard/notifications")) return "notifications";
   if (pathname.startsWith("/dashboard/create")) return "create";
   if (pathname.startsWith("/dashboard/orders")) return "orders";
   if (pathname.startsWith("/dashboard/vault")) return "vault";
@@ -34,7 +40,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const { status, account } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const { ordersBadge, markOrderKindsRead } = useNotifications();
+  const { ordersBadge, unreadCount, markOrderKindsRead } = useNotifications();
   const [chooserOpen, setChooserOpen] = useState(false);
 
   // Auth guard: the dashboard is the authenticated app (web-implementation
@@ -47,7 +53,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   // MI-16: the Orders badge clears on tab visit. Marking flips the badge to
   // 0, so the guard prevents re-runs (no loop despite the changing callback).
-  const onOrdersTab = pathname.startsWith("/dashboard/orders");
+  const onOrdersTab =
+    pathname.startsWith("/dashboard/orders") ||
+    pathname.startsWith("/dashboard/messages");
   useEffect(() => {
     if (onOrdersTab && ordersBadge > 0) {
       void markOrderKindsRead();
@@ -57,8 +65,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const items = useMemo(
     () =>
       DEFAULT_NAV_ITEMS.map((item) => {
-        if (item.key === "orders") {
-          return { ...item, badge: ordersBadge > 0 ? ordersBadge : undefined };
+        if (item.key === "messages") {
+          return { ...item, dot: ordersBadge > 0 };
+        }
+        if (item.key === "notifications") {
+          return { ...item, dot: unreadCount > 0 };
         }
         if (item.key === "profile" && account) {
           return { ...item, href: `/dashboard/${account.username}` };
@@ -69,7 +80,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         }
         return item;
       }),
-    [ordersBadge, account],
+    [ordersBadge, unreadCount, account],
   );
 
   const activeKey = activeKeyFor(pathname, account?.username ?? null);
@@ -92,7 +103,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         {/* Only one rail is displayed per breakpoint, but both are in the
             DOM — landmark labels stay distinct (landmark rules,
             2026-07-21 audit: 2× "Primary"). */}
-        <div className="sticky top-0 h-screen shrink-0 min-[1264px]:hidden">
+        <div className="sticky top-0 hidden h-screen shrink-0 md:block min-[1264px]:hidden">
           <NavRail
             activeKey={activeKey}
             items={items}
@@ -104,9 +115,24 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </div>
         {/* id + tabIndex: the SkipLink (root layout) targets #main and
             focus must land programmatically. */}
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1">
-          {children}
-        </main>
+        <ShellChromeProvider
+          value={{ openCreate: () => setChooserOpen(true), unread: unreadCount > 0 }}
+        >
+          <main
+            id="main"
+            tabIndex={-1}
+            className="min-w-0 flex-1 pb-24 md:pb-0"
+          >
+            {children}
+          </main>
+        </ShellChromeProvider>
+        <PhoneTabBar
+          activeKey={activeKey === "profile" ? "profile" : activeKey}
+          messagesDot={ordersBadge > 0}
+          profileHref={account ? `/dashboard/${account.username}` : "/dashboard/profile"}
+          avatarUrl={account?.avatar_url ?? null}
+          name={account?.display_name ?? "You"}
+        />
         <CreateChooserSheet open={chooserOpen} onOpenChange={setChooserOpen} />
       </div>
     </ToastProvider>

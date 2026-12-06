@@ -46,6 +46,7 @@ export function useFeed(
   mode: "feed" | "explore" = "feed",
   filters?: ExploreFilters,
   tab: FeedTab = "following",
+  enabled = true,
 ) {
   const [state, setState] = useState<FeedState>({
     posts: [],
@@ -90,8 +91,8 @@ export function useFeed(
   }, [mode, filtersKey, tab]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (enabled) void load();
+  }, [load, enabled]);
 
   /** Event-handler refresh: shows the skeleton again, then refetches. */
   const reload = useCallback(() => {

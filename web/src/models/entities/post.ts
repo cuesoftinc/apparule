@@ -18,6 +18,8 @@ export interface PostDesigner {
   display_name: string;
   avatar_url: string | null;
   verified: boolean;
+  /** City shown in the post header ("Abuja · Made to Measure"). */
+  city?: string;
 }
 
 export interface Post {
