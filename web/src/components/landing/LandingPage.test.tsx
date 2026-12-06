@@ -54,6 +54,24 @@ describe("LandingPage", () => {
     ]);
   });
 
+  it("the motion layer adds only attributes: every section has a ground, the page a progress hairline, and nothing is hidden before script sets the mode", () => {
+    const { container } = render(<LandingPage today="2026-12-06" />);
+    const sections = [...container.querySelectorAll("main > section")].filter(
+      (s) => s.id !== "fashion-weeks",
+    );
+    for (const section of sections)
+      expect(section, section.id).toHaveAttribute("data-section");
+    expect(container.querySelectorAll(".ln-progress")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-reveal]").length).toBeGreaterThan(
+      40,
+    );
+    expect(
+      container.querySelector(".landing")?.getAttribute("data-motion") ?? "off",
+    ).toBe("off");
+    for (const el of container.querySelectorAll<HTMLElement>("[data-reveal]"))
+      expect(el.style.opacity).toBe("");
+  });
+
   it("every in-page link lands on a section that exists", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
     const anchors = [

@@ -3,7 +3,7 @@
     python render_blender.py BODY.glb OUT_PREFIX --hdri studio.hdr [--hair BODY_hair.npz] [--views front,side,back,face,face_side,face_back]
         [--samples 192] [--size 1000x1400] [--preview]
 
-Runs under `bpy` (pip install bpy, Python 3.13). The .glb carries the body, brows, lashes and underwear; the hair
+Runs under `bpy` (pip install bpy, Python 3.13). The .glb carries the body, brows, lashes and clothes; the hair
 strands come from the exporter's .npz (`python -m body3d export --hair-npz`).
 """
 
@@ -116,7 +116,7 @@ def main() -> None:
     for mat in list(bpy.data.materials):
         if mat.name.startswith("cloth"):
             pm.build_cloth(mat)
-    for name in ("briefs", "bandeau"):
+    for name in ("tee", "shorts"):
         garment = bpy.data.objects.get(name)
         if garment is not None:
             import bmesh

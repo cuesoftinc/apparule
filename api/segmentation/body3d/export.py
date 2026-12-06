@@ -14,7 +14,7 @@ from .assets import makehuman_dir
 from .body import BodyGeometry, build_geometry, compute_tangents, split_uv_vertices, vertex_normals
 from .garments import build_garments, knit_tile
 from .gltf import GltfBuilder
-from .params import HAIR_COLOURS, SKIN_TONES, UNDERWEAR_COLOURS, BodyParams
+from .params import CLOTHING_COLOURS, HAIR_COLOURS, SKIN_TONES, BodyParams
 from .proxies import Proxy, fit_proxy, load_proxy
 from .rings import RING_LABELS, measure_rings, ribbon_mesh
 from .textures import SkinMaps, make_skin_maps, srgb_to_linear
@@ -145,9 +145,10 @@ def build_glb(
     )
     children = [gltf.add_node("body", mesh=body_mesh)]
 
-    # --- underwear: real garment meshes with a knit fabric ---
+    # --- clothes: real garment meshes with a jersey fabric ---
+    cloth_pieces: list = []
     if garments:
-        fab_albedo, fab_normal, fab_orm = knit_tile(colour_srgb=UNDERWEAR_COLOURS[params.underwear])
+        fab_albedo, fab_normal, fab_orm = knit_tile(colour_srgb=CLOTHING_COLOURS[params.clothing])
         fab_a = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_albedo)), "image/png", "fabric_albedo"))
         fab_n = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_normal)), "image/png", "fabric_normal"))
         fab_o = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_orm)), "image/png", "fabric_occlusion_roughness"))
@@ -161,7 +162,8 @@ def build_glb(
                 "doubleSided": True,
             }
         )
-        for piece in build_garments(geom, ring_map, params):
+        cloth_pieces = build_garments(geom, ring_map, params)
+        for piece in cloth_pieces:
             uv_g = piece.uv.copy()
             tangents_g = compute_tangents(piece.positions, piece.normals, uv_g, piece.faces)
             uv_g[:, 1] = 1.0 - uv_g[:, 1]
@@ -299,7 +301,7 @@ def build_glb(
         )
         ring_nodes = []
         for name, ring in ring_map.items():
-            verts, tris = ribbon_mesh(ring)
+            verts, tris = ribbon_mesh(ring, ring_offset(ring, cloth_pieces))
             rn = ring_normals(verts, tris)
             attributes = {"POSITION": verts.astype(np.float32), "NORMAL": rn.astype(np.float32)}
             mesh = gltf.add_mesh(f"ring_{name}", [{"attributes": attributes, "indices": tris.astype(np.uint32), "material": ring_mat}])
@@ -323,6 +325,21 @@ def build_glb(
     root = gltf.add_node("apparule_body", children=children, extras={"apparule": info})
     gltf.write(path, [root], {"apparule": info})
     return {**info, "path": str(path), "bytes": Path(path).stat().st_size, "anthropometry": geom.anthropometry}
+
+
+def ring_offset(ring, pieces) -> np.ndarray:
+    """Per-point distance of a measurement ring from the skin: clear of the cloth that covers it, else 3.5 mm."""
+    from scipy.spatial import cKDTree
+
+    base = 0.0035
+    if not pieces:
+        return np.full(len(ring.loop), base)
+    cloth = np.concatenate([p.positions for p in pieces])
+    gap, _ = cKDTree(cloth).query(ring.loop)
+    offset = np.where(gap < 0.03, np.minimum(gap, 0.02), 0.0) + base
+    for _ in range(3):
+        offset = (np.roll(offset, 1) + offset + np.roll(offset, -1)) / 3.0
+    return np.maximum(offset, base)
 
 
 def ring_normals(verts: np.ndarray, tris: np.ndarray) -> np.ndarray:

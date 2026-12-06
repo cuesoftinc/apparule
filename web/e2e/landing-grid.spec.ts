@@ -6,6 +6,7 @@
 // equally wide in every row, every column ends on the grid's bottom edge, and
 // no row is left ragged (it fills the width, or sits centred).
 import { expect, test, type Page } from "@playwright/test";
+import { motionOff } from "./slideshow-helpers";
 
 const WIDTHS = [1440, 1280, 1024, 834, 744, 393, 360] as const;
 const THEMES = ["light", "dark"] as const;
@@ -181,6 +182,7 @@ for (const theme of THEMES) {
         (t) => localStorage.setItem("apparule.theme", t),
         theme,
       );
+      await motionOff(page);
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
       await page.evaluate(() => document.fonts.ready);

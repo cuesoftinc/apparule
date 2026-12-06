@@ -9,6 +9,7 @@ import { LandingNav } from "./LandingNav";
 import { Marketplace } from "./Marketplace";
 import { ScrollScenes } from "./ScrollScenes";
 import { Trust } from "./Trust";
+import { LandingMotion } from "./motion/LandingMotion";
 import { landingBody, landingDisplay } from "./landing-fonts";
 
 // apparule.com, Figma file A, page Landing · apparule.com: nav, hero, the
@@ -37,6 +38,7 @@ export function LandingPage({ today }: { today: string }) {
         <GetTheApp />
       </main>
       <LandingFooter />
+      <LandingMotion />
     </div>
   );
 }

@@ -1,6 +1,8 @@
 import clsx from "clsx";
-import { PhoneScreen } from "./PhoneScreen";
+import type { CSSProperties } from "react";
 import { CheckMark } from "./landing-glyphs";
+import { Reveal } from "./motion/Reveal";
+import { LivePhone } from "./motion/LivePhone";
 import { SECTION_COPY, TRUST_CHECKS, TRUST_PHONES } from "./landing-content";
 import { TYPE } from "./landing-type";
 import { Section, SectionHeader } from "./parts";
@@ -19,16 +21,32 @@ export function Trust() {
           data-grid="trust-screens"
           className="m-0 mx-auto flex w-full max-w-[342px] list-none justify-center gap-4 p-0 max-[743px]:max-w-[287px] max-[743px]:gap-[13px]"
         >
-          {TRUST_PHONES.map((phone) => (
-            <li key={phone.screen} className="min-w-0 flex-1">
-              <PhoneScreen
+          {TRUST_PHONES.map((phone, index) => (
+            <Reveal
+              as="li"
+              key={phone.screen}
+              from="fan"
+              style={
+                { "--ln-fr": `${(index * 2 - 1) * 5}deg` } as CSSProperties
+              }
+              className="min-w-0 flex-1"
+            >
+              <LivePhone
                 {...phone}
+                index={index}
                 sizes="(min-width: 1280px) 163px, (min-width: 744px) 200px, 140px"
               />
-            </li>
+            </Reveal>
           ))}
         </ul>
-        <ul className="m-0 flex list-none flex-col gap-2 rounded-[20px] border border-ln-line bg-ln-raised p-4">
+        <Reveal
+          as="ul"
+          from="left"
+          stagger
+          tilt
+          radius={20}
+          className="m-0 flex list-none flex-col gap-2 rounded-[20px] border border-ln-line bg-ln-raised p-4"
+        >
           {TRUST_CHECKS.map((check, index) => (
             <li
               key={check.title}
@@ -37,7 +55,10 @@ export function Trust() {
                 index > 0 && "border-t border-ln-line",
               )}
             >
-              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-ln-fits-tint">
+              <span
+                data-pop=""
+                className="grid size-6 shrink-0 place-items-center rounded-full bg-ln-fits-tint"
+              >
                 <CheckMark className="text-ln-fits" />
               </span>
               <span className={clsx(TYPE.bodyStrong, "min-w-0 flex-1")}>
@@ -48,7 +69,7 @@ export function Trust() {
               </span>
             </li>
           ))}
-        </ul>
+        </Reveal>
       </div>
     </Section>
   );
