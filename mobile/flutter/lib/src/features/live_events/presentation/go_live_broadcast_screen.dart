@@ -114,8 +114,8 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
           });
         }
         return;
-      } on ApiFailure catch (error) {
-        if (error.code != 'stream_not_ready') rethrow;
+      } on Object catch (error) {
+        if (error is! ApiFailure || error.code != 'stream_not_ready') rethrow;
         await Future<void>.delayed(const Duration(seconds: 1));
       }
     }

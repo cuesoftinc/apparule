@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Where a Reel being posted is: the file going up, then the rules check.
 enum ReelPostStage { uploading, checking }
 
-/// Reels: the viewer lists, like, repost and save toggles, share counts, posting and the view
-/// counts a profile shows.
+/// Reels: the viewer lists, like, repost and save toggles, share counts,
+/// posting and the view counts a profile shows.
 abstract class ReelRepository {
   /// Newest first; [following] limits to designers the viewer follows.
   Future<List<Reel>> reels({bool following = false});

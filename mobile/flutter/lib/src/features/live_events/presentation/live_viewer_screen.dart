@@ -14,8 +14,8 @@ import 'package:apparule/src/core/ui/live_chat_parts.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
@@ -113,9 +113,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         _loading = false;
         _error = null;
         _ended = _endedState(stream);
-        for (final kind in newHearts) {
-          _spawn(kind);
-        }
+        newHearts.forEach(_spawn);
       });
       if (_ended) _timer?.cancel();
     } on Object catch (error) {
@@ -174,8 +172,9 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       final comment = await ref
           .read(liveRepositoryProvider)
           .sendComment(id, text);
-      if (mounted)
+      if (mounted) {
         setState(() => _comments = <LiveComment>[..._comments, comment]);
+      }
     });
     if (ok && mounted) _composer.clear();
   }
@@ -223,7 +222,8 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
               : stream.startsAt == null
               ? l10n.liveViewerNotLiveBodyNoTime
               : l10n.liveViewerNotLiveBody(
-                  '${liveDay(stream.startsAt!)} at ${liveTime(stream.startsAt!)}',
+                  '${liveDay(stream.startsAt!)} at '
+                  '${liveTime(stream.startsAt!)}',
                 ),
           actionLabel: stream.eventId == null ? null : l10n.liveViewerRemind,
           onAction: stream.eventId == null || _reminded

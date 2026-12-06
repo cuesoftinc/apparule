@@ -6,8 +6,8 @@ import 'package:material_ui/material_ui.dart';
 enum Rsvp { notGoing, interested, going }
 
 /// RsvpControl — the Figma `RSVP Control` (282:1886): Interested and
-/// Going as two compact pills; the chosen one fills and swaps its label in 150 ms
-/// (SI-5), choosing it again returns to Not Going.
+/// Going as two compact pills; the chosen one fills and swaps its label in
+/// 150 ms (SI-5), choosing it again returns to Not Going.
 class RsvpControl extends StatelessWidget {
   const RsvpControl({
     required this.value,

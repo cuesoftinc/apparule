@@ -17,33 +17,35 @@ import 'package:apparule/src/features/live_events/presentation/live_providers.da
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:material_ui/material_ui.dart';
 
-typedef _Summary = ({LiveStream stream, LiveSummary summary});
+typedef LiveSummaryData = ({LiveStream stream, LiveSummary summary});
 
-final summaryProvider = FutureProvider.autoDispose.family<_Summary, String>((
-  ref,
-  id,
-) async {
-  final repo = ref.watch(liveRepositoryProvider);
-  final summary = await repo.summary(id);
-  final stream = await repo
-      .stream(id)
-      .catchError(
-        (Object _) => LiveStream(
-          id: id,
-          host: '',
-          hostName: '',
-          hostAvatarAsset: '',
-          title: '',
-          state: LiveState.ended,
-          posterAsset: '',
-          watching: 0,
-          peak: 0,
-        ),
-      );
-  return (stream: stream, summary: summary);
-});
+final FutureProviderFamily<LiveSummaryData, String> summaryProvider =
+    FutureProvider.autoDispose.family<LiveSummaryData, String>((
+      ref,
+      id,
+    ) async {
+      final repo = ref.watch(liveRepositoryProvider);
+      final summary = await repo.summary(id);
+      final stream = await repo
+          .stream(id)
+          .catchError(
+            (Object _) => LiveStream(
+              id: id,
+              host: '',
+              hostName: '',
+              hostAvatarAsset: '',
+              title: '',
+              state: LiveState.ended,
+              posterAsset: '',
+              watching: 0,
+              peak: 0,
+            ),
+          );
+      return (stream: stream, summary: summary);
+    });
 
 /// Go Live · Summary (Figma 419:9465 and its Loading and Error frames): who
 /// went live and for how long, the viewer, comment and heart totals, the
@@ -179,7 +181,7 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
     }
   }
 
-  Widget _content(BuildContext context, _Summary data) {
+  Widget _content(BuildContext context, LiveSummaryData data) {
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
@@ -233,7 +235,6 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
             children: <Widget>[
               Avatar(
                 name: stream.hostName,
-                size: AvatarSize.s44,
                 image: livePicture(stream.hostAvatarAsset),
               ),
               const SizedBox(width: AppSpaceTokens.s12),

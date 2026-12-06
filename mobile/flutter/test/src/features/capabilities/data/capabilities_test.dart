@@ -60,7 +60,7 @@ void main() {
     });
 
     test('reads the six flags the server sends', () {
-      final capabilities = Capabilities.fromJson(<String, dynamic>{
+      final capabilities = Capabilities.fromJson(const <String, dynamic>{
         'uploads_images': true,
         'uploads_video': false,
         'reels': false,
@@ -79,7 +79,7 @@ void main() {
     });
 
     test('only an explicit false turns a part off', () {
-      final capabilities = Capabilities.fromJson(<String, dynamic>{
+      final capabilities = Capabilities.fromJson(const <String, dynamic>{
         'reels': 'no',
         'live': null,
       });
