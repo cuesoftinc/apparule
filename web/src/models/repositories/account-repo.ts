@@ -5,6 +5,7 @@ import type {
   Account,
   ConsentRecord,
   NotificationPrefs,
+  PrivacyPrefs,
   ProfileLocation,
 } from "../entities/account";
 import type { MeasurementTemplate } from "../entities/measurement";
@@ -12,8 +13,10 @@ import type { MeasurementTemplate } from "../entities/measurement";
 export interface AccountPatch {
   username?: string;
   display_name?: string;
+  bio?: string;
   profile_location?: ProfileLocation | null;
   notification_prefs?: Partial<NotificationPrefs>;
+  privacy_prefs?: Partial<PrivacyPrefs>;
   /** A-10 one-time chooser / settings edit — persists the manual field set. */
   measurement_template?: MeasurementTemplate;
 }
