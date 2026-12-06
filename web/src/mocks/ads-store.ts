@@ -188,6 +188,20 @@ function seedCampaigns(now: number): Stored[] {
       { reached: 940, clicks: 52, saves: 18 },
       [80, 140, 210, 170, 320, 110, 60],
     ),
+    make(
+      "camp-peplum-top",
+      "Peplum Top Launch",
+      "ended",
+      img("w16"),
+      1_250_000,
+      {
+        starts_at: new Date(now - 40 * DAY).toISOString(),
+        ends_at: new Date(now - 33 * DAY).toISOString(),
+        remaining_minor: 0,
+      },
+      { reached: 740, clicks: 40, saves: 9 },
+      [60, 110, 150, 120, 190, 70, 40],
+    ),
   ];
 }
 
