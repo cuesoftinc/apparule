@@ -128,9 +128,9 @@ export function CreativeStep() {
                 ? "Picture for the story ad"
                 : "Look to promote"
             }
-            className="mt-4 grid grid-cols-3 gap-y-4"
+            className="mt-4 grid max-w-[352px] grid-cols-3 gap-2"
           >
-            {posts.map((post, index) => {
+            {posts.map((post) => {
               const selected = draft.postId === post.id;
               const media = post.media[0];
               return (
@@ -142,10 +142,7 @@ export function CreativeStep() {
                   aria-label={post.caption}
                   onClick={() => choose(post)}
                   className={clsx(
-                    "relative aspect-[4/5] w-[112px] cursor-pointer overflow-hidden rounded-[6px] bg-raised",
-                    index % 3 === 0 && "justify-self-start",
-                    index % 3 === 1 && "justify-self-center",
-                    index % 3 === 2 && "justify-self-end",
+                    "relative aspect-[4/5] w-full cursor-pointer overflow-hidden rounded-[6px] bg-raised",
                     "outline-offset-2 transition-shadow duration-120 ease-standard motion-reduce:transition-none",
                     selected
                       ? "ring-2 ring-accent"

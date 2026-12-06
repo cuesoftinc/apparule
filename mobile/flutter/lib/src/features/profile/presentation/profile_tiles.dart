@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -176,11 +175,9 @@ class ProfileTabSliver extends ConsumerWidget {
     return SliverPadding(
       padding: appScrollPadding(context, EdgeInsets.zero),
       sliver: SliverGrid(
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
-          mainAxisSpacing: AppSpaceTokens.s2,
-          crossAxisSpacing: AppSpaceTokens.s2,
-          childAspectRatio: _aspectOf(context, pane: pane),
+        gridDelegate: photoGridDelegate(
+          columns: 3,
+          aspectRatio: _aspectOf(context, pane: pane),
         ),
         delegate: SliverChildBuilderDelegate(childCount: tiles.length, (
           context,
@@ -193,7 +190,6 @@ class ProfileTabSliver extends ConsumerWidget {
             kind: tile.reel ? ReelGridKind.reel : ReelGridKind.post,
             views: tile.views,
             reposted: tile.reposted,
-            fill: !context.windowClass.isCompact,
             onPressed: () => tile.reel
                 ? const ReelsRoute().go(context)
                 : PostDetailRoute(id: tile.id).push<void>(context),
@@ -251,11 +247,9 @@ class ProfileTilesSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SliverGrid(
-    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: 3,
-      mainAxisSpacing: AppSpaceTokens.s2,
-      crossAxisSpacing: AppSpaceTokens.s2,
-      childAspectRatio: _aspectOf(context, pane: pane),
+    gridDelegate: photoGridDelegate(
+      columns: 3,
+      aspectRatio: _aspectOf(context, pane: pane),
     ),
     delegate: SliverChildBuilderDelegate(
       childCount: 6,

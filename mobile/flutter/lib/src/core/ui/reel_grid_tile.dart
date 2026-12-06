@@ -6,10 +6,40 @@ import 'package:material_ui/material_ui.dart';
 /// The Figma `Reel Grid Tile` Kind axis (277:1143).
 enum ReelGridKind { reel, post }
 
-/// ReelGridTile — the Figma `Reel Grid Tile` set (277:1143): a 4:5 tile in
-/// the profile and Discover grids. A Reel shows its view count with a play
-/// glyph, a Post its photo; [reposted] adds the small repost glyph on the
-/// Reposts tab. [views] arrives formatted.
+/// The photo grids' one gap: between columns, between rows and under the
+/// last row alike (Figma `Grid` frames, 2 px on every platform).
+const double photoGridGap = AppSpaceTokens.s2;
+
+/// A photo grid's delegate: [columns] cells on [photoGridGap] both ways, sized
+/// by exactly one of [tileHeight] (a fixed row height) or [aspectRatio]
+/// (cell width over height).
+SliverGridDelegateWithFixedCrossAxisCount photoGridDelegate({
+  required int columns,
+  double? tileHeight,
+  double? aspectRatio,
+}) {
+  assert(
+    (tileHeight == null) != (aspectRatio == null),
+    'Give a photo grid a tileHeight or an aspectRatio, not both or neither.',
+  );
+  return SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: columns,
+    mainAxisSpacing: photoGridGap,
+    crossAxisSpacing: photoGridGap,
+    mainAxisExtent: tileHeight,
+    childAspectRatio: aspectRatio ?? 1,
+  );
+}
+
+/// The cell width of [columns] across [width] on [photoGridGap].
+double photoGridCellWidth(double width, int columns) =>
+    (width - (columns - 1) * photoGridGap) / columns;
+
+/// ReelGridTile — the Figma `Reel Grid Tile` set (277:1143): the tile in the
+/// profile and Discover grids. It always fills the grid cell, so the picture
+/// meets the cell edges and the grid's gaps are the cell gaps. A Reel shows
+/// its view count with a play glyph, a Post its photo; [reposted] adds the
+/// small repost glyph on the Reposts tab. [views] arrives formatted.
 class ReelGridTile extends StatelessWidget {
   const ReelGridTile({
     required this.image,
@@ -18,7 +48,6 @@ class ReelGridTile extends StatelessWidget {
     this.kind = ReelGridKind.reel,
     this.views,
     this.reposted = false,
-    this.fill = false,
     super.key,
   });
 
@@ -28,10 +57,6 @@ class ReelGridTile extends StatelessWidget {
   final ReelGridKind kind;
   final String? views;
   final bool reposted;
-
-  /// The tile takes the whole grid cell instead of its own 4:5 shape (the
-  /// iPad grids size the cell from the frames).
-  final bool fill;
 
   @override
   Widget build(BuildContext context) {
@@ -75,9 +100,7 @@ class ReelGridTile extends StatelessWidget {
               ),
           ],
         );
-        return fill
-            ? SizedBox.expand(child: stack)
-            : AspectRatio(aspectRatio: 118 / 148, child: stack);
+        return SizedBox.expand(child: stack);
       },
     );
   }
