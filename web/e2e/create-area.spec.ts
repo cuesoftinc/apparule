@@ -284,9 +284,7 @@ test("Reel creator: a clip shorter than 3 seconds is turned away", async ({
   await expect(page.getByTestId("reel-details")).toBeHidden();
 });
 
-test("the story creator closes with Escape", async ({
-  page,
-}) => {
+test("the story creator closes with Escape", async ({ page }) => {
   await signIn(page, DESIGNER);
   await openCreate(page, "Story");
   await cameraReady(page);
