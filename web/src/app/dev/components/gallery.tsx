@@ -12,7 +12,6 @@ import type {
   Notification,
   OrderStatus,
   Post,
-  Report,
 } from "@/models";
 import { ActionRow } from "@/components/ui/ActionRow";
 import { AddressFieldset } from "@/components/ui/AddressFieldset";
@@ -48,7 +47,16 @@ import { Input } from "@/components/ui/Input";
 import { ManualMeasureRow } from "@/components/ui/ManualMeasureRow";
 import { MeasurementCard } from "@/components/ui/MeasurementCard";
 import { MediaDropzone, MediaUploadTile } from "@/components/ui/MediaDropzone";
-import { ModerationQueueRow } from "@/components/ui/ModerationQueueRow";
+import { BannerRow } from "@/components/dashboard/safety/BannerRow";
+import {
+  ChoiceList,
+  ChoiceListSkeleton,
+} from "@/components/dashboard/safety/ChoiceList";
+import {
+  MessagingRestrictedBanner,
+  RestrictedComposer,
+} from "@/components/dashboard/safety/MessagingRestricted";
+import { StatePanel } from "@/components/dashboard/safety/StatePanel";
 import { NavRail } from "@/components/ui/NavRail";
 import { NotificationRow } from "@/components/ui/NotificationRow";
 import { OrderTimelineRow } from "@/components/ui/OrderTimelineRow";
@@ -224,25 +232,6 @@ const sampleNotification: Notification = {
   thumb_url: "/demo/outfit-w00.jpg",
   read_at: null,
   created_at: daysAgo(0.2),
-};
-
-const sampleReport: Report = {
-  id: "rep-1",
-  reporter: { id: "acc-tunde", username: "tunde.o" },
-  subject_kind: "comment",
-  subject_id: "cmt-spam-1",
-  subject_preview: {
-    text: "🔥🔥 Buy followers cheap — link in bio",
-    thumb_url: null,
-    author_username: null,
-  },
-  reason: "spam",
-  detail: null,
-  status: "open",
-  action: null,
-  actioned_by: null,
-  actioned_at: null,
-  created_at: daysAgo(1),
 };
 
 const sampleEarnings: Earnings = {
@@ -864,18 +853,30 @@ export function ComponentGallery() {
         </div>
       </Section>
 
-      <Section title="ModerationQueueRow">
-        <div className="flex max-w-xl flex-col gap-3">
-          <ModerationQueueRow report={sampleReport} />
-          <ModerationQueueRow
-            report={{
-              ...sampleReport,
-              id: "rep-2",
-              status: "actioned",
-              action: "hide_post",
-              actioned_by: { id: "acc-staff", username: "staff.ops" },
-              actioned_at: daysAgo(0.5),
-            }}
+      <Section title="Safety parts">
+        <div className="flex max-w-xl flex-col gap-4">
+          <BannerRow tone="error" title="Couldn’t send your report">
+            Check your connection and try again.
+          </BannerRow>
+          <MessagingRestrictedBanner
+            until="2026-12-12T09:00:00Z"
+            onAskForReview={() => {}}
+          />
+          <RestrictedComposer />
+          <ChoiceList
+            label="Reason"
+            choices={[
+              { key: "a", label: "Not fashion" },
+              { key: "b", label: "Spam or scam" },
+            ]}
+            value="b"
+            onChange={() => {}}
+          />
+          <ChoiceListSkeleton rows={2} />
+          <StatePanel
+            kind="empty"
+            title="No open reports"
+            body="New reports show up here."
           />
         </div>
       </Section>
