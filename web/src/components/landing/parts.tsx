@@ -476,7 +476,7 @@ export function Section({
       id={id}
       aria-labelledby={labelledBy}
       className={clsx(
-        "scroll-mt-(--landing-nav-h) py-20",
+        "scroll-mt-(--landing-nav-h) py-10 min-[744px]:py-20",
         TONES[tone],
         className,
       )}
