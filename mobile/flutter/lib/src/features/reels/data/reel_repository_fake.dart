@@ -2,8 +2,8 @@ import 'dart:async' show Completer;
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
-import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
+import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 
 /// The TEST_MODE Reel fake over the sample world.
