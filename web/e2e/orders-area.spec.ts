@@ -174,8 +174,8 @@ test.describe("a request goes through its steps", () => {
   }) => {
     const order = await openRequest(
       request,
-      "post-ankara-gown",
-      "e2e-area6-ankara",
+      "post-fabric-drop",
+      "e2e-area6-fabric",
     );
     // the designer quotes through the actor seam
     const quote = await request.post(
