@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
+import { isOpenSourceEdition } from "@/lib/edition";
 import { NAV_LINKS } from "./landing-content";
 import { FOCUS, MOTION, TYPE } from "./landing-type";
+import { OPEN_SOURCE_NAV_LINKS } from "./open-source-links";
 import { LandingButton } from "./parts";
 
 // Landing Nav Bar (Figma): the wordmark, four text links from 834 px wide,
-// and Get the App. Top sits on the hero ground; once the page scrolls the bar
+// and Get the App (the open-source edition adds four links from 1280 px). Top sits on the hero ground; once the page scrolls the bar
 // takes the surface and a hairline.
 export function LandingNav({
   homeHref = "",
@@ -21,6 +23,12 @@ export function LandingNav({
 }) {
   const [scrolledBy, setScrolled] = useState(false);
   const scrolled = solid || scrolledBy;
+  const links = [
+    ...NAV_LINKS.map((link) => ({ ...link, extra: false })),
+    ...(isOpenSourceEdition()
+      ? OPEN_SOURCE_NAV_LINKS.map((link) => ({ ...link, extra: true }))
+      : []),
+  ];
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
@@ -49,8 +57,11 @@ export function LandingNav({
           <BrandWordmark className="block h-7 w-auto" />
         </a>
         <ul className="m-0 hidden list-none items-center gap-2 p-0 min-[834px]:flex">
-          {NAV_LINKS.map((link) => (
-            <li key={link.label}>
+          {links.map((link) => (
+            <li
+              key={link.label}
+              className={link.extra ? "hidden min-[1280px]:block" : undefined}
+            >
               <a
                 href={`${homeHref}${link.href}`}
                 className={clsx(

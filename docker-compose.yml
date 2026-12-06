@@ -462,6 +462,9 @@ services:
       # /docs/api); pruned by web/Dockerfile.dockerignore.
       context: .
       dockerfile: web/Dockerfile
+      args:
+        # The local stack is the open-source edition: the landing plus the open-source sections.
+        NEXT_PUBLIC_EDITION: ${NEXT_PUBLIC_EDITION:-open-source}
     ports:
       - "3000:3000"
     environment:

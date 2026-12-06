@@ -30,6 +30,7 @@ so only a few values matter locally:
 | `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | common, commerce | Paystack test keys. Empty: checkout is off and commerce runs notify-only. |
 | `BREVO_*` | commerce | Optional email delivery. |
 | `CORS_ORIGINS` | common, uploads | Browser origins allowed. |
+| `NEXT_PUBLIC_EDITION` | web (build) | `open-source` appends the open-source sections (developers, self-host, FAQ, community, final call to action) after the landing and adds their nav and footer links; unset or any other value is the commercial edition (apparule.com). Compose builds `open-source` by default. |
 
 Each service's `.env.example` lists its full set (names follow
 system-design.md §10.3).
@@ -51,7 +52,9 @@ make down      # stop and remove
 
 The web reaches the API through its `/api/v1` proxy, so the browser only
 ever talks to :3000. `NEXT_PUBLIC_*` values are inlined into the web image at
-build time, so `make up` rebuilds the web image when they change.
+build time, so `make up` rebuilds the web image when they change. One
+landing serves both editions: the open-source deployment (apparule.cuesoft.io)
+builds with `NEXT_PUBLIC_EDITION=open-source`, apparule.com leaves it unset.
 
 `make seed-local` fills the running stack with an international synthetic
 seed: 15 designers and 25 shoppers across Africa, the UK and Europe, North

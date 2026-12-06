@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import clsx from "clsx";
 import { FashionCalendar } from "@/components/home/FashionCalendar";
 import { ForDesigners } from "./ForDesigners";
@@ -16,8 +17,15 @@ import { landingBody, landingDisplay } from "./landing-fonts";
 // marketplace feed, how it works, scroll scenes (or their Reduced Motion
 // stills), for designers, the fashion weeks slideshow, trust, get the app and
 // the footer. Scoped by `.landing` (design/landing-tokens.css): the page's own
-// colours, in Light and Dark.
-export function LandingPage({ today }: { today: string }) {
+// colours, in Light and Dark. `children` are the open-source edition's extra
+// sections, after Get the App.
+export function LandingPage({
+  today,
+  children,
+}: {
+  today: string;
+  children?: ReactNode;
+}) {
   return (
     <div
       className={clsx(
@@ -36,6 +44,7 @@ export function LandingPage({ today }: { today: string }) {
         <FashionCalendar today={today} />
         <Trust />
         <GetTheApp />
+        {children}
       </main>
       <LandingFooter />
       <LandingMotion />

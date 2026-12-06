@@ -22,6 +22,10 @@ COPY docs/api/openapi.yaml /app/docs/api/openapi.yaml
 # by default, so production images are byte-identical to before.
 ARG NEXT_PUBLIC_TEST_MODE
 ENV NEXT_PUBLIC_TEST_MODE=$NEXT_PUBLIC_TEST_MODE
+# EDITION is build-time too: `open-source` appends the open-source home
+# sections after the landing; unset is the commercial edition.
+ARG NEXT_PUBLIC_EDITION
+ENV NEXT_PUBLIC_EDITION=$NEXT_PUBLIC_EDITION
 RUN mkdir -p public
 RUN npm run build
 

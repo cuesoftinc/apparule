@@ -23,6 +23,11 @@ So: merge, check the site still works in TEST_MODE, and only remove the
 flag in §9. The Flutter app stays on its fake repositories until its
 remote set ships.
 
+One landing serves both deployments. **`NEXT_PUBLIC_EDITION=open-source`**
+(build variable) appends the open-source sections after the landing on
+apparule.cuesoft.io; apparule.com leaves it unset and shows the landing alone.
+A build variable is read at build time, so changing it needs a new rollout.
+
 ## 1. What runs where
 
 | Unit                                             | Runs on                                                   | Image / source                      | Notes                                                                                                                                                     |
@@ -297,6 +302,7 @@ the money flow has run end to end on the sandbox.
 | Variable                | Available at | Value                               |
 | ----------------------- | ------------ | ----------------------------------- |
 | `NEXT_PUBLIC_TEST_MODE` | build        | `true` until §9, then remove        |
+| `NEXT_PUBLIC_EDITION`   | build        | `open-source` on apparule.cuesoft.io; leave unset on apparule.com |
 | `API_URL`               | runtime      | the common URL (`https://…run.app`) |
 | `UPLOADS_URL`           | runtime      | the uploads URL                     |
 
