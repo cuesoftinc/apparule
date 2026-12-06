@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/video/clip_preview.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
@@ -137,9 +138,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
         }
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.reelTooShort)));
+      showAppToast(context, context.l10n.reelTooShort, kind: ToastKind.error);
       return;
     }
     final clip = took > _limit ? _limit : took;
@@ -183,13 +182,9 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     if (length == null) {
       setState(() => _camera = _CameraState.failed);
     } else if (length > _limit + const Duration(milliseconds: 500)) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.reelTooLong)));
+      showAppToast(context, context.l10n.reelTooLong, kind: ToastKind.error);
     } else if (length < _least) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.reelTooShort)));
+      showAppToast(context, context.l10n.reelTooShort, kind: ToastKind.error);
     } else {
       _open(null, length, video: picked.url);
     }

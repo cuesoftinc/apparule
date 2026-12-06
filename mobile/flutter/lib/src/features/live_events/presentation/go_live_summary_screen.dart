@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
@@ -169,8 +170,10 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
     if (!mounted) return;
     setState(() => _posting = false);
     if (ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.summaryPosted)),
+      showAppToast(
+        context,
+        context.l10n.summaryPosted,
+        kind: ToastKind.success,
       );
       ref.invalidate(summaryProvider(widget.id));
     }
