@@ -181,9 +181,8 @@ void main() {
       ) async {
         Widget withBar(double bar) => Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(padding: EdgeInsets.only(bottom: bar)),
+            data: MediaQuery.of(context)
+                .copyWith(padding: EdgeInsets.only(bottom: bar)),
             child: const MessagesScreen(),
           ),
         );
