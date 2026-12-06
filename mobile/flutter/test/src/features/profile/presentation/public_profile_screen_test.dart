@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
+import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
@@ -103,6 +104,17 @@ void main() {
       expect(find.text(person.displayName), findsOneWidget);
       expect(find.byType(Avatar), findsWidgets, reason: person.username);
     }
+  });
+
+  testWidgets('a medium window shows the side rail, not the bottom bar', (
+    tester,
+  ) async {
+    await pump(tester, 'maisonadaora');
+    expect(find.byType(AppTabBar), findsOneWidget);
+
+    tester.view.physicalSize = const Size(744, 1133);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppTabBar), findsNothing);
   });
 
   testWidgets('MI-7: Follow morphs to Following through the graph', (
