@@ -3,6 +3,9 @@ package service
 import (
 	"strings"
 	"testing"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // Every address a reader would tap is replaced, whatever script or invisible
@@ -42,5 +45,28 @@ func TestStripLinksFoldsWhatReadersTakeForAnAddress(t *testing.T) {
 	}
 	if got := stripLinks("a evil.example.com/x b"); got != "a [link removed] b" {
 		t.Errorf("surrounding text lost: %q", got)
+	}
+}
+
+// Any character whose compatibility form is one dot a reader takes for a full
+// stop dots a host as that dot does: found by composing every code point.
+func TestStripLinksHidesEveryCharacterThatComposesToADot(t *testing.T) {
+	dots := map[rune]bool{'.': true, 0x3002: true, 0xFF0E: true, 0xFF61: true, 0x2024: true, 0xFE52: true, 0x0701: true, 0x0702: true}
+	found := 0
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		if r >= 0xD800 && r <= 0xDFFF {
+			continue
+		}
+		if folded := []rune(norm.NFKC.String(string(r))); len(folded) != 1 || !dots[folded[0]] {
+			continue
+		}
+		found++
+		in := "pay at shop" + string(r) + "com/login now"
+		if out := stripLinks(in); !strings.Contains(out, linkRemoved) || strings.Contains(out, "com") || strings.Contains(out, "login") {
+			t.Errorf("U+%04X: %q was left as %q", r, in, out)
+		}
+	}
+	if found < 8 {
+		t.Fatalf("only %d code points compose to a dot", found)
 	}
 }

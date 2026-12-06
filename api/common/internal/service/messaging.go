@@ -336,15 +336,24 @@ func (s *Services) PatchConversation(ctx context.Context, p *Principal, id strin
 }
 
 // putMember writes a member row. Another account put straight into Active (a
-// follower or an order partner, checked by the caller) is written with row-level
-// security lifted: the database lets an owner write only a request for someone else.
-func (s *Services) putMember(ctx context.Context, tx pgx.Tx, conv, account, role, state, addedBy string) error {
-	if state == conversationStateActive && account != addedBy {
+// follower or an order partner, checked by the caller), or put back after it
+// left or was removed (the cooldown, the mute and the request rules checked by
+// the caller), is written with row-level security lifted: the database lets an
+// owner write only a first request for someone else.
+func (s *Services) putMember(ctx context.Context, tx pgx.Tx, conv, account, role, state, addedBy string, again bool) error {
+	if account != addedBy && (state == conversationStateActive || again) {
 		return repository.Bypass(ctx, tx, func() error {
 			return repository.PutMember(ctx, tx, conv, account, role, state, addedBy)
 		})
 	}
 	return repository.PutMember(ctx, tx, conv, account, role, state, addedBy)
+}
+
+// lockRequests holds the sender's request-creating writes one at a time until
+// the transaction ends, so the checks that precede each write (one request per
+// stranger, the day's and the hour's caps) are read after the last one landed.
+func (s *Services) lockRequests(ctx context.Context, tx pgx.Tx, sender string, strangers ...string) error {
+	return repository.LockRequests(ctx, tx, sender, strangers...)
 }
 
 // setMemberState moves a member row where the database lets no member move it
@@ -703,6 +712,9 @@ func (s *Services) conversationRow(p *Principal, c repository.InboxConv, others 
 	switch {
 	case c.Kind == conversationKindDirect && len(others) > 0:
 		item.Title, item.AvatarURL = others[0].DisplayName, others[0].AvatarURL
+		if requests {
+			item.Title = stripLinks(item.Title) // a name is text the sender chose: no link is live in Requests
+		}
 	case c.Kind == conversationKindDirect:
 		item.Title = "Deleted account"
 	case c.Title != nil && *c.Title != "":
@@ -712,6 +724,9 @@ func (s *Services) conversationRow(p *Principal, c repository.InboxConv, others 
 		}
 	default:
 		item.Title = groupName(others)
+		if requests {
+			item.Title = stripLinks(item.Title)
+		}
 	}
 	if c.LastID != nil && c.LastAt != nil {
 		item.LastMessage = &model.LastMessage{
@@ -934,6 +949,9 @@ func (s *Services) CreateConversation(ctx context.Context, p *Principal, key str
 // openDirect finds or creates the direct conversation between the caller and
 // another account, applying every rule for a first message (D71, D72, D81).
 func (s *Services) openDirect(ctx context.Context, tx pgx.Tx, p *Principal, otherID string) (*repository.ConvRow, bool, error) {
+	if err := s.lockRequests(ctx, tx, p.AccountID, otherID); err != nil {
+		return nil, false, err
+	}
 	peers, err := repository.PeersByID(ctx, tx, []string{p.AccountID, otherID})
 	if err != nil {
 		return nil, false, err
@@ -986,6 +1004,9 @@ func (s *Services) openDirect(ctx context.Context, tx pgx.Tx, p *Principal, othe
 	if err != nil {
 		return nil, false, err
 	}
+	if err := s.startLimits(ctx, tx, p.AccountID); err != nil {
+		return nil, false, err
+	}
 	if err := s.requestRules(ctx, tx, p.AccountID, otherID, state, !followsMe[otherID]); err != nil {
 		return nil, false, err
 	}
@@ -993,10 +1014,10 @@ func (s *Services) openDirect(ctx context.Context, tx pgx.Tx, p *Principal, othe
 	if err != nil {
 		return nil, false, err
 	}
-	if err := s.putMember(ctx, tx, id, p.AccountID, "member", conversationStateActive, p.AccountID); err != nil {
+	if err := s.putMember(ctx, tx, id, p.AccountID, "member", conversationStateActive, p.AccountID, false); err != nil {
 		return nil, false, err
 	}
-	if err := s.putMember(ctx, tx, id, otherID, "member", state, p.AccountID); err != nil {
+	if err := s.putMember(ctx, tx, id, otherID, "member", state, p.AccountID, false); err != nil {
 		return nil, false, err
 	}
 	c, err = repository.ConversationOf(ctx, tx, id, p.AccountID)
@@ -1016,15 +1037,21 @@ func (s *Services) startLimits(ctx context.Context, tx pgx.Tx, me string) error 
 	return nil
 }
 
-// requestRules holds what putting one account into Requests takes in a direct
-// conversation: one request waiting per person across direct and group, and the
-// one hourly cap on strangers.
+// requestRules holds what putting one account into Requests takes, for a direct
+// conversation, a group and a story reply alike: one request waiting per person
+// across direct and group, a pause after the sender had them removed or they
+// left, and the one hourly cap on strangers.
 func (s *Services) requestRules(ctx context.Context, tx pgx.Tx, from, to, state string, stranger bool) error {
 	if state == conversationStateRequest {
 		if open, err := s.requestOpen(ctx, tx, from, to); err != nil {
 			return err
 		} else if open {
 			return errRequestPending()
+		}
+		if gone, err := s.recentlyRemoved(ctx, tx, from, to); err != nil {
+			return err
+		} else if gone {
+			return rateLimited(readdCooldown, "Too soon to add them again; try again later")
 		}
 	}
 	if stranger {
@@ -1044,6 +1071,9 @@ func (s *Services) recentlyRemoved(ctx context.Context, tx pgx.Tx, from, account
 }
 
 func (s *Services) openGroup(ctx context.Context, tx pgx.Tx, p *Principal, members []string, title string, first *MessageInput, ping *pingList) (*model.Conversation, error) {
+	if err := s.lockRequests(ctx, tx, p.AccountID, members...); err != nil {
+		return nil, err
+	}
 	all := append([]string{p.AccountID}, members...)
 	peers, err := repository.PeersByID(ctx, tx, all)
 	if err != nil {
@@ -1064,12 +1094,12 @@ func (s *Services) openGroup(ctx context.Context, tx pgx.Tx, p *Principal, membe
 	if err != nil {
 		return nil, err
 	}
-	if err := s.putMember(ctx, tx, id, p.AccountID, "owner", conversationStateActive, p.AccountID); err != nil {
+	if err := s.putMember(ctx, tx, id, p.AccountID, "owner", conversationStateActive, p.AccountID, false); err != nil {
 		return nil, err
 	}
 	names := make([]string, 0, len(members))
 	for _, m := range members {
-		if err := s.putMember(ctx, tx, id, m, "member", states[m], p.AccountID); err != nil {
+		if err := s.putMember(ctx, tx, id, m, "member", states[m], p.AccountID, false); err != nil {
 			return nil, err
 		}
 		names = append(names, peers[m].DisplayName)
@@ -1130,20 +1160,10 @@ func (s *Services) memberStates(ctx context.Context, tx pgx.Tx, p *Principal, pe
 		if err != nil {
 			return nil, err
 		}
-		if state == conversationStateRequest {
-			// One request waiting per person: a stranger is not put into a second group or
-			// chat of the adder's while the first sits unanswered in their Requests, and one
-			// the adder had removed is not added again within the cooldown.
-			if open, err := s.requestOpen(ctx, tx, p.AccountID, m); err != nil {
-				return nil, err
-			} else if open {
-				return nil, errRequestPending()
-			}
-			if gone, err := s.recentlyRemoved(ctx, tx, p.AccountID, m); err != nil {
-				return nil, err
-			} else if gone {
-				return nil, rateLimited(readdCooldown, "Too soon to add them again; try again later")
-			}
+		// One request waiting per person, and a pause after a removal; the one hourly
+		// cap on strangers is held once for everyone added, below.
+		if err := s.requestRules(ctx, tx, p.AccountID, m, state, false); err != nil {
+			return nil, err
 		}
 		if !followsMe[m] {
 			strangers++
@@ -1206,6 +1226,9 @@ func (s *Services) AddMembers(ctx context.Context, p *Principal, id string, acco
 	var out *model.Conversation
 	var ping pingList
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		if err := s.lockRequests(ctx, tx, p.AccountID, members...); err != nil {
+			return err
+		}
 		c, err := s.loadConversation(ctx, tx, p, id)
 		if err != nil {
 			return err
@@ -1227,9 +1250,12 @@ func (s *Services) AddMembers(ctx context.Context, p *Principal, id string, acco
 			return err
 		}
 		in := map[string]bool{}
+		gone := map[string]bool{}
 		for _, m := range current {
 			if m.State == conversationStateActive || m.State == conversationStateRequest {
 				in[m.AccountID] = true
+			} else {
+				gone[m.AccountID] = true
 			}
 		}
 		var fresh []string
@@ -1252,7 +1278,7 @@ func (s *Services) AddMembers(ctx context.Context, p *Principal, id string, acco
 			}
 			names := make([]string, 0, len(fresh))
 			for _, m := range fresh {
-				if err := s.putMember(ctx, tx, c.ID, m, "member", states[m], p.AccountID); err != nil {
+				if err := s.putMember(ctx, tx, c.ID, m, "member", states[m], p.AccountID, gone[m]); err != nil {
 					return err
 				}
 				names = append(names, peers[m].DisplayName)
@@ -1349,6 +1375,17 @@ func (s *Services) RemoveMember(ctx context.Context, p *Principal, id, account s
 		}
 		if err := repository.SetMemberState(ctx, tx, c.ID, account, state); err != nil {
 			return err
+		}
+		if leaving && target.State == conversationStateRequest {
+			// Leaving a request is declining it: the account that put them there is muted.
+			if err := repository.ReadConversationNotifications(ctx, tx, account, c.ID); err != nil {
+				return err
+			}
+			if sender := requesterOf(c, members, account); sender != "" && sender != account {
+				if err := repository.PutMute(ctx, tx, account, sender, s.now().Add(declineMute)); err != nil {
+					return err
+				}
+			}
 		}
 		peers, err := repository.PeersByID(ctx, tx, []string{p.AccountID, account})
 		if err != nil {

@@ -404,7 +404,8 @@ func TestStoryRepliesAreDirectMessages(t *testing.T) {
 	}
 }
 
-// Every reason a message cannot be sent answers the same code, so a block is never revealed.
+// Every reason a message cannot be sent answers the same code, so a block is never revealed;
+// a mute or a decline answers as a request still waiting does (TestSecurity4StoryReplyShowsNoMuteOrDecline).
 func TestStoryReplyRefusalsShareOneCode(t *testing.T) {
 	e := srSetup(t)
 	ada := e.designer(t, "ada")
@@ -412,9 +413,6 @@ func TestStoryReplyRefusalsShareOneCode(t *testing.T) {
 	cases := map[string]func(*service.Principal){
 		"restricted sender": func(p *service.Principal) {
 			e.exec(t, `UPDATE account SET messaging_restricted_until = now() + interval '7 days' WHERE id = $1`, p.AccountID)
-		},
-		"muted by a declined request": func(p *service.Principal) {
-			e.exec(t, `INSERT INTO message_mute (account_id, muted_id, until) VALUES ($1, $2, now() + interval '30 days')`, ada.AccountID, p.AccountID)
 		},
 		"an adult writing to a minor who does not follow": func(p *service.Principal) { e.adult(t, p) },
 		"blocked": func(p *service.Principal) { e.block(t, ada, p) },

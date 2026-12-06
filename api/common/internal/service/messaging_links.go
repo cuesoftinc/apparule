@@ -27,20 +27,34 @@ var linkRe = regexp.MustCompile(`(?i)(?:[a-z][a-z0-9+.-]{1,15}://\S+` +
 	`|(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?:[/?#]\S*)?` +
 	`|` + hostRe + `(?:[/?#:]\S*)?)`)
 
+// invisibleRune reports a rune a reader never sees: a format character, a
+// combining grapheme joiner or a variation selector.
+func invisibleRune(r rune) bool {
+	return unicode.Is(unicode.Cf, r) || r == 0x034F || (r >= 0xFE00 && r <= 0xFE0F)
+}
+
+// dotRune reports a rune a reader takes for a full stop: the dots of other
+// scripts, which NFKC leaves as they are or composes to one another.
+func dotRune(r rune) bool {
+	switch r {
+	case 0x3002, 0xFF0E, 0xFF61, 0x2024, 0xFE52, 0xFE12, 0x0701, 0x0702:
+		return true
+	}
+	return false
+}
+
 // foldLinkText returns the runes a reader sees as the text's ASCII equivalent
 // and, for each, the span of input runes it came from: invisible characters are
-// dropped, the dots of other scripts become '.', and decomposed, full-width and
-// other compatibility forms take their composed plain shape, a base letter and
-// its marks together.
+// dropped, decomposed, full-width and other compatibility forms take their
+// composed plain shape, a base letter and its marks together, and the dots of
+// other scripts become '.' on the composed text, so a character that only
+// composes to a dot is one too.
 func foldLinkText(in []rune) (folded []rune, start, end []int) {
 	pre := make([]rune, 0, len(in))
 	at := make([]int, 0, len(in))
 	for i, r := range in {
-		switch {
-		case unicode.Is(unicode.Cf, r) || r == 0x034F || (r >= 0xFE00 && r <= 0xFE0F):
+		if invisibleRune(r) {
 			continue
-		case r == 0x3002 || r == 0xFF0E || r == 0xFF61 || r == 0x2024 || r == 0xFE52 || r == 0x0701 || r == 0x0702:
-			r = '.'
 		}
 		pre, at = append(pre, r), append(at, i)
 	}
@@ -55,6 +69,12 @@ func foldLinkText(in []rune) (folded []rune, start, end []int) {
 		runes := utf8.RuneCountInString(chunk)
 		from, to := at[idx], at[idx+runes-1]+1
 		for _, f := range norm.NFKC.String(chunk) {
+			switch {
+			case invisibleRune(f):
+				continue
+			case f == '.' || dotRune(f):
+				f = '.'
+			}
 			folded, start, end = append(folded, f), append(start, from), append(end, to)
 		}
 		pos += n

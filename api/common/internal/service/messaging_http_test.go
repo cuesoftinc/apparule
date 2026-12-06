@@ -331,6 +331,7 @@ func TestDeclineHidesAndMutesWithoutTellingTheSender(t *testing.T) {
 	}
 	// After the 30 days the sender may ask once more.
 	c.sql(t, `UPDATE message_mute SET until = now() - interval '1 minute' WHERE account_id = $1`, nneka.AccountID)
+	c.sql(t, `UPDATE conversation_member SET left_at = now() - interval '31 days' WHERE conversation_id = $1 AND account_id = $2`, conv, nneka.AccountID)
 	c.say(t, kiki, conv, "Hello again, a month on")
 	if _, out := c.do(t, nneka, "GET", "/inbox?folder=requests", nil); len(items(t, out)) != 1 {
 		t.Fatalf("a new request after the mute: %v", out)

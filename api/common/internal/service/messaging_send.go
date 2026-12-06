@@ -222,16 +222,28 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 			return nil, err
 		}
 	}
+	members, err := repository.MembersOf(ctx, tx, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	// Every check below counts what the sender already wrote (one message to a
+	// request, the minute's cap, the hour's caps, the day's): they are read one
+	// send at a time, before the first write.
+	var waiting []string
+	for _, m := range members {
+		if m.AccountID != p.AccountID && m.State != conversationStateActive {
+			waiting = append(waiting, m.AccountID)
+		}
+	}
+	if err := s.lockRequests(ctx, tx, p.AccountID, waiting...); err != nil {
+		return nil, err
+	}
 	if c.Kind == conversationKindDirect && (c.MyState == conversationStateLeft || c.MyState == conversationStateRemoved) {
 		// Someone who declined sees only their own row until they are back in.
 		if err := s.reopen(ctx, tx, p, c); err != nil {
 			return nil, err
 		}
 		c.MyState = conversationStateActive
-	}
-	members, err := repository.MembersOf(ctx, tx, c.ID)
-	if err != nil {
-		return nil, err
 	}
 	ids := make([]string, len(members))
 	for i, m := range members {
@@ -545,7 +557,7 @@ func (s *Services) notifyMembers(ctx context.Context, tx pgx.Tx, from repository
 		push := false
 		switch o.State {
 		case conversationStateRequest:
-			kind, text = "message_request", fmt.Sprintf("%s wants to message you", from.DisplayName)
+			kind, text = "message_request", fmt.Sprintf("%s wants to message you", stripLinks(from.DisplayName))
 		case conversationStateActive:
 			kind = "message"
 			if c.Kind == conversationKindGroup {
