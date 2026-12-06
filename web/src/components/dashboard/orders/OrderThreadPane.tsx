@@ -9,12 +9,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format, isToday } from "date-fns";
-import { ArrowUp, ChevronLeft, MoreHorizontal } from "lucide-react";
+import {
+  ArrowUp,
+  ChevronLeft,
+  MessageSquare,
+  MoreHorizontal,
+} from "lucide-react";
 import type { CommissionRequest, OrderEvent } from "@/models";
 import { formatMoney } from "@/lib/format";
 import { useOrder } from "@/controllers/use-orders";
 import { useThread, type OutgoingMessage } from "@/controllers/use-thread";
 import { Avatar } from "@/components/ui/Avatar";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { MenuItem, Popover } from "@/components/ui/Popover";
 import { RequestCard } from "@/components/ui/RequestCard";
 import { StatusPill } from "@/components/ui/StatusPill";
@@ -200,14 +206,13 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
             }}
           />
         ) : empty && items.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-1 py-16 text-center">
-            <h3 className="font-display text-body-lg font-bold text-text">
-              No messages yet
-            </h3>
-            <p className="max-w-80 text-body text-text-2">
-              Say hello to {counterparty}. Messages about this order stay here.
-            </p>
-          </div>
+          <EmptyState
+            context="profile"
+            icon={MessageSquare}
+            title="No messages yet"
+            line={`Say hello to ${counterparty}. Messages about this order stay here.`}
+            className="flex-1 justify-center"
+          />
         ) : (
           <>
             {items.map((item, i) => {

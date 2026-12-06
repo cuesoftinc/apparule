@@ -5,6 +5,12 @@ import { render, screen, within } from "@testing-library/react";
 import { LandingPage } from "./LandingPage";
 import { StoreBadge, STORE_URLS } from "./StoreBadge";
 import {
+  SCENE_CARD_CLASS,
+  SCENE_PHOTO_CLASS,
+  SCENE_PHOTO_FLIP_CLASS,
+  SCENE_TEXT_CLASS,
+} from "./ScrollScenes";
+import {
   DESIGNER_PHONES,
   FOOTER,
   GET_PHONES,
@@ -171,6 +177,31 @@ describe("LandingPage", () => {
     expect(container.textContent).not.toMatch(
       /Scroll \d+%|Scene \d|Scene Rules/,
     );
+  });
+
+  it("a scene card stacks photo over text up to 1023 px and fills the pinned stage on iPad portrait", () => {
+    const { container } = render(<LandingPage today="2026-12-06" />);
+    const stages = container.querySelectorAll("section[data-scene]");
+    stages.forEach((stage, index) => {
+      const card = stage.querySelector("canvas")!.parentElement!.parentElement!;
+      expect(card.className).toBe(SCENE_CARD_CLASS);
+      const photo = stage.querySelector("canvas")!.parentElement!;
+      const flip = index === 1 ? ` ${SCENE_PHOTO_FLIP_CLASS}` : "";
+      expect(photo.className).toBe(`${SCENE_PHOTO_CLASS}${flip}`);
+      expect(photo.nextElementSibling!.className).toBe(SCENE_TEXT_CLASS);
+    });
+    // The two columns of the desktop master start at 1024, never at 744.
+    expect(SCENE_CARD_CLASS).toContain(
+      "min-[1024px]:grid-cols-[minmax(0,520fr)_minmax(0,582fr)]",
+    );
+    expect(SCENE_CARD_CLASS).not.toMatch(/min-\[744px\]:grid-cols/);
+    expect(SCENE_PHOTO_FLIP_CLASS).toBe("min-[1024px]:order-2");
+    // The stacked photo keeps the master's 520:512 ratio and never outgrows the stage.
+    expect(SCENE_PHOTO_CLASS).toContain("min-[744px]:aspect-[520/512]");
+    expect(SCENE_PHOTO_CLASS).toContain(
+      "min-[744px]:w-[min(100%,calc((100svh-var(--landing-nav-h)-11rem)*520/512))]",
+    );
+    expect(SCENE_PHOTO_CLASS).toContain("min-[1024px]:w-full");
   });
 
   it("How It Works carries its five steps and only app screens, no scene stills", () => {

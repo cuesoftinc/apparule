@@ -4,7 +4,7 @@
 // pinned over the stream, comments on or off and Go Live. Designers aged 18
 // and over only; the preview is the browser's camera, else the host's still.
 import clsx from "clsx";
-import { CircleAlert, Lock, MessageSquare, RefreshCw } from "lucide-react";
+import { CircleAlert, MessageSquare, Radio, RefreshCw } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -165,7 +165,7 @@ export function GoLiveScreen() {
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="denied"
-          icon={Lock}
+          icon={Radio}
           className="my-auto"
           title="Live is for designers"
           body="Designer accounts aged 18 and over can go live. You can still watch and comment."

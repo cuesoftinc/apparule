@@ -3,7 +3,7 @@
 // Event Create (LV7, pages.md D-7): cover, name, date and time, location,
 // fashion week, guest list switch and Publish. Designer accounts only. While
 // the event is being saved the form shows as skeleton fields.
-import { Camera, CircleAlert, Lock, Users } from "lucide-react";
+import { Calendar, Camera, CircleAlert, Users } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -106,7 +106,7 @@ export function EventCreateScreen() {
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="denied"
-          icon={Lock}
+          icon={Calendar}
           className="my-auto"
           title="Events are for designers"
           body="Designer accounts and staff can host events. You can still go to them."

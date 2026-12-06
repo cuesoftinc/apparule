@@ -1,3 +1,5 @@
+import { expectGlyph } from "@/components/ui/test-glyph";
+import { Lock } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -107,6 +109,7 @@ describe("ProfileGrid states", () => {
   it("a private account lists nothing", () => {
     renderGrid({ state: { status: "private" } });
     expect(screen.getByText("This account is private")).toBeInTheDocument();
+    expectGlyph(document.body, Lock);
     expect(
       screen.getByText("Follow this designer to see their looks."),
     ).toBeInTheDocument();

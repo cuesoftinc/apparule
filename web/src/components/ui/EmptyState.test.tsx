@@ -1,7 +1,9 @@
+import { Bell, Home, Ruler, Search, ShoppingBag } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EmptyState, type EmptyStateContext } from "./EmptyState";
+import { expectGlyph } from "./test-glyph";
 
 const CONTEXTS: EmptyStateContext[] = [
   "feed",
@@ -26,6 +28,20 @@ describe("EmptyState (§8.2 — 5 contexts)", () => {
       screen.getByText("Follow designers to fill your feed"),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    ["feed", Home],
+    ["vault", Ruler],
+    ["orders", ShoppingBag],
+    ["explore", Search],
+    ["notifications", Bell],
+  ] as const)(
+    "context=%s draws the glyph its Figma frame draws",
+    (context, Icon) => {
+      const { container } = render(<EmptyState context={context} />);
+      expectGlyph(container, Icon);
+    },
+  );
 
   it("CTA fires + copy overrides apply", async () => {
     const onCta = vi.fn();

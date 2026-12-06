@@ -1,3 +1,5 @@
+import { expectGlyph } from "@/components/ui/test-glyph";
+import { Calendar } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -179,6 +181,7 @@ describe("EventDetail", () => {
   it("no access reads in plain words with one way forward", () => {
     setup({ status: "denied", reason: "not_found" });
     expect(screen.getByText("This event isn't available")).toBeInTheDocument();
+    expectGlyph(document.body, Calendar);
     expect(screen.getByRole("link", { name: "Browse Events" })).toHaveAttribute(
       "href",
       "/dashboard/events",

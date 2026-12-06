@@ -8,7 +8,7 @@
 // modal (MI-10). States: skeleton · empty · error · caught up.
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Users } from "lucide-react";
+import { Sparkles, Users } from "lucide-react";
 import type { Post, StoryTrayItem } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useFeed } from "@/controllers/use-feed";
@@ -204,6 +204,7 @@ export function FeedView() {
               <EmptyState
                 context="feed"
                 title="Nothing to show yet"
+                icon={Sparkles}
                 line="Looks from designers across Apparule show up here."
                 ctaLabel="Discover"
                 tonal

@@ -15,7 +15,7 @@ vi.mock("@/models/repositories/github-repo", async (importOriginal) => {
 
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
 import { CodeSnippet } from "./CodeSnippet";
-import { CommunitySection } from "./CommunitySection";
+import { CommunitySection, ROADMAP_LINK_CLASS } from "./CommunitySection";
 import { DevelopersSection } from "./DevelopersSection";
 import { FaqSection } from "./FaqSection";
 import { FinalCallSection } from "./FinalCallSection";
@@ -249,6 +249,15 @@ describe("CommunitySection", () => {
     expect(
       screen.getByText("An open-source product by CueLABS™"),
     ).toBeInTheDocument();
+  });
+
+  it("pulls the roadmap link back by its 20px padding so its label lines up with the note", () => {
+    render(<CommunitySection />);
+    expect(ROADMAP_LINK_CLASS).toBe("-ml-5");
+    expect(screen.getByRole("link", { name: "Roadmap →" })).toHaveClass(
+      "-ml-5",
+      "px-5",
+    );
   });
 });
 

@@ -4,7 +4,7 @@
 // viewer count over the camera, the chat, and the control bar (flip, mute,
 // camera, End). Ending asks first, then opens the summary.
 import clsx from "clsx";
-import { Lock, Mic, MicOff, RefreshCw, Video, VideoOff } from "lucide-react";
+import { Mic, MicOff, Radio, RefreshCw, Video, VideoOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AdsHeader } from "@/components/ads/AdsHeader";
@@ -56,7 +56,7 @@ export function BroadcastScreen({ id }: { id: string }) {
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="denied"
-          icon={Lock}
+          icon={Radio}
           className="my-auto"
           title="Live is for designers"
           body="Designer accounts aged 18 and over can go live. You can still watch and comment."

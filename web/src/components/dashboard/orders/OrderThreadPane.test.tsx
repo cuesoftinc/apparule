@@ -1,5 +1,7 @@
 // Order thread (Figma Web 06 · Order Thread): header, summary, bubbles, notes
 // and the composer; loading, error and empty states.
+import { expectGlyph } from "@/components/ui/test-glyph";
+import { MessageSquare } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -144,7 +146,9 @@ describe("OrderThreadPane", () => {
 
   it("an empty thread invites the first message", () => {
     show(orderAt("requested", { events: [] }));
-    expect(screen.getByText("No messages yet")).toBeInTheDocument();
+    const title = screen.getByText("No messages yet");
+    expect(title).toBeInTheDocument();
+    expectGlyph(title.closest("[data-context]")!, MessageSquare);
   });
 
   it("the back arrow returns to the order", async () => {

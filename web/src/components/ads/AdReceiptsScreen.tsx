@@ -3,7 +3,7 @@
 // AD15 · Ad Receipts: one row per payment, in the currency it was paid in,
 // filtered by currency.
 import { useState } from "react";
-import { Receipt } from "lucide-react";
+import { CreditCard, Megaphone, Receipt } from "lucide-react";
 import { useAdReceipts } from "@/controllers/use-ads";
 import { currencySymbol } from "@/lib/format";
 import { AdsHeader } from "./AdsHeader";
@@ -58,6 +58,7 @@ export function AdReceiptsScreen() {
         {header}
         <AdsStateMessage
           kind="denied"
+          icon={Megaphone}
           title="Ads are for designers and brands"
           body="Switch to a designer or brand account to promote your work."
           actionLabel="Switch Account"
@@ -74,6 +75,7 @@ export function AdReceiptsScreen() {
         {header}
         <AdsStateMessage
           kind="empty"
+          icon={CreditCard}
           title="No receipts yet"
           body="A receipt shows up here for every ad you pay for."
         />

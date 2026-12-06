@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
-import { liveHome, stream, week } from "./fixtures";
+import { CapabilitiesProvider } from "@/controllers/use-capabilities";
+import { ALL_CAPABILITIES } from "@/models/entities/capabilities";
+import { ade, liveHome, stream, week } from "./fixtures";
 
 const home = vi.fn();
 const weeks = vi.fn();
@@ -16,6 +18,114 @@ import { RunwaysScreen } from "./RunwaysScreen";
 beforeEach(() => {
   home.mockReset().mockResolvedValue(liveHome());
   weeks.mockReset().mockResolvedValue({ items: [week()] });
+});
+
+const replay = {
+  id: "reel-9",
+  caption: "Aso Oke Runway Show",
+  designer: ade,
+  view_count: 640,
+  created_at: "2026-12-04T18:00:00.000Z",
+  playback: { poster_url: null },
+};
+
+const liveOff = { ...ALL_CAPABILITIES, live: false };
+
+describe("RunwaysScreen with live off", () => {
+  it("keeps the replays and the fashion week, drops Live Now and Upcoming, and says live is not available", async () => {
+    home.mockResolvedValue(
+      liveHome({
+        upcoming: [stream({ id: "up-1", status: "scheduled" })],
+        replays: [replay],
+      }),
+    );
+    render(
+      <CapabilitiesProvider initial={liveOff}>
+        <RunwaysScreen />
+      </CapabilitiesProvider>,
+    );
+    const tiles = await screen.findAllByTestId("live-tile");
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0]).toHaveAttribute("data-kind", "replay");
+    expect(tiles[0]).toHaveAttribute("href", "/p/reel-9");
+    expect(
+      screen.getByRole("heading", {
+        name: "Live isn’t available on this site yet",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Live Now" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Upcoming" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Live Now" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Upcoming" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Replays" })).toBeInTheDocument();
+    expect(screen.getByTestId("fashion-week-card")).toBeInTheDocument();
+  });
+
+  it("an address that asks for Live Now opens on All, not on a part that is off", async () => {
+    home.mockResolvedValue(liveHome({ replays: [replay] }));
+    render(
+      <CapabilitiesProvider initial={liveOff}>
+        <RunwaysScreen initial="live" />
+      </CapabilitiesProvider>,
+    );
+    await screen.findAllByTestId("live-tile");
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByTestId("live-tile")).not.toHaveAttribute(
+      "data-kind",
+      "live",
+    );
+  });
+
+  it("the Replays chip lists only replays, with no quiet state above them", async () => {
+    const user = userEvent.setup();
+    home.mockResolvedValue(liveHome({ replays: [replay] }));
+    render(
+      <CapabilitiesProvider initial={liveOff}>
+        <RunwaysScreen />
+      </CapabilitiesProvider>,
+    );
+    await screen.findAllByTestId("live-tile");
+    await user.click(screen.getByRole("button", { name: "Replays" }));
+    expect(screen.getAllByTestId("live-tile")).toHaveLength(1);
+    expect(
+      screen.queryByText("Live isn’t available on this site yet"),
+    ).toBeNull();
+  });
+
+  it("with no replay and no week the page is the quiet state, not No runways right now", async () => {
+    home.mockResolvedValue(liveHome());
+    weeks.mockResolvedValue({ items: [] });
+    render(
+      <CapabilitiesProvider initial={liveOff}>
+        <RunwaysScreen />
+      </CapabilitiesProvider>,
+    );
+    expect(
+      await screen.findByRole("heading", {
+        name: "Live isn’t available on this site yet",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No runways right now")).toBeNull();
+    expect(screen.queryByTestId("live-tile")).toBeNull();
+  });
+
+  it("with live on nothing changes: Live Now tiles and both chips stay", async () => {
+    render(
+      <CapabilitiesProvider initial={ALL_CAPABILITIES}>
+        <RunwaysScreen />
+      </CapabilitiesProvider>,
+    );
+    expect(await screen.findAllByTestId("live-tile")).toHaveLength(2);
+    expect(
+      screen.getByRole("button", { name: "Live Now" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Live isn’t available on this site yet"),
+    ).toBeNull();
+  });
 });
 
 describe("RunwaysScreen", () => {

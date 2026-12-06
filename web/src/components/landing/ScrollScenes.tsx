@@ -7,6 +7,18 @@ import { TYPE } from "./landing-type";
 import { Section, SectionHeader } from "./parts";
 import { registerSurface, type SurfaceStatus } from "./scenes/sceneManager";
 
+// Phone and tablet stack the photo over its text; the two-column card of the
+// desktop master starts where the container can hold its 520 + 582 columns
+// (1024). The stacked photo keeps the master's 520:512 ratio and is capped to
+// the pinned stage height, so the card fills the stage on iPad portrait
+// (744 and 834) without overflowing a short window.
+export const SCENE_CARD_CLASS =
+  "grid w-full grid-cols-1 gap-5 rounded-[20px] border border-ln-line bg-ln-raised p-[17px] min-[744px]:gap-6 min-[744px]:p-6 min-[1024px]:grid-cols-[minmax(0,520fr)_minmax(0,582fr)] min-[1024px]:items-center min-[1024px]:gap-12";
+export const SCENE_PHOTO_CLASS =
+  "relative aspect-[327/360] overflow-hidden rounded-[14px] min-[744px]:mx-auto min-[744px]:aspect-[520/512] min-[744px]:w-[min(100%,calc((100svh-var(--landing-nav-h)-11rem)*520/512))] min-[1024px]:w-full";
+export const SCENE_PHOTO_FLIP_CLASS = "min-[1024px]:order-2";
+export const SCENE_TEXT_CLASS = "flex min-w-0 flex-col gap-2 min-[1024px]:px-4";
+
 // One scene: a tall track whose scroll position plays a three.js scene in a
 // sticky canvas. Only the title and the caption of the moment show.
 function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
@@ -34,12 +46,9 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
       className="relative h-[300svh] max-[743px]:h-[240svh] motion-reduce:h-auto"
     >
       <div className="sticky top-(--landing-nav-h) flex h-[calc(100svh-var(--landing-nav-h))] items-center motion-reduce:static motion-reduce:h-auto">
-        <div className="grid w-full grid-cols-1 gap-5 rounded-[20px] border border-ln-line bg-ln-raised p-[17px] min-[744px]:grid-cols-[minmax(0,520fr)_minmax(0,582fr)] min-[744px]:items-center min-[744px]:gap-12 min-[744px]:p-6">
+        <div className={SCENE_CARD_CLASS}>
           <div
-            className={clsx(
-              "relative aspect-[327/360] overflow-hidden rounded-[14px] min-[744px]:aspect-[520/512]",
-              flip && "min-[744px]:order-2",
-            )}
+            className={clsx(SCENE_PHOTO_CLASS, flip && SCENE_PHOTO_FLIP_CLASS)}
           >
             <canvas
               ref={canvas}
@@ -65,7 +74,7 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
               </div>
             ) : null}
           </div>
-          <div className="flex min-w-0 flex-col gap-2 min-[744px]:px-4">
+          <div className={SCENE_TEXT_CLASS}>
             <h3 className={TYPE.heading}>{scene.title}</h3>
             <p className={TYPE.body}>{scene.description}</p>
           </div>

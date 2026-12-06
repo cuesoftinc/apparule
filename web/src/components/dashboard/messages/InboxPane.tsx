@@ -138,7 +138,7 @@ export function InboxPane({
       <MessagesHeader onCompose={onCompose} />
       {bare ? (
         <StateBlock
-          icon={<Bell size={28} aria-hidden />}
+          icon={<Send size={28} aria-hidden />}
           title="No messages yet"
           body="Start a conversation with a designer, or reply when a shop writes to you."
           action={

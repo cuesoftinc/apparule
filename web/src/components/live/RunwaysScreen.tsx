@@ -8,7 +8,9 @@ import { useState, type ReactNode } from "react";
 import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
+import { CapabilityState } from "@/components/ui/CapabilityState";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
+import { useCapability } from "@/controllers/use-capabilities";
 import { useRunways, type RunwaysData } from "@/controllers/use-live";
 import {
   FashionWeekCard,
@@ -27,6 +29,10 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "replays", label: "Replays" },
 ];
 
+// Live Now and Upcoming tiles open the live viewer, which needs the live
+// provider; Replays are finished recordings opened as posts and stay.
+const NEEDS_LIVE: Filter[] = ["live", "upcoming"];
+
 const NONE: Record<Exclude<Filter, "all">, string> = {
   live: "Nobody is live right now",
   upcoming: "No upcoming runways yet",
@@ -37,10 +43,12 @@ function Chips({
   filter,
   onChange,
   disabled,
+  liveOn = true,
 }: {
   filter: Filter;
   onChange: (next: Filter) => void;
   disabled?: boolean;
+  liveOn?: boolean;
 }) {
   return (
     <div
@@ -48,7 +56,7 @@ function Chips({
       aria-label="Filter runways"
       className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none]"
     >
-      {FILTERS.map((f) => (
+      {FILTERS.filter((f) => liveOn || !NEEDS_LIVE.includes(f.key)).map((f) => (
         <ChoiceChip
           key={f.key}
           label={f.label}
@@ -81,10 +89,12 @@ function Loaded({
   data,
   filter,
   onFilter,
+  liveOn,
 }: {
   data: RunwaysData;
   filter: Filter;
   onFilter: (next: Filter) => void;
+  liveOn: boolean;
 }) {
   const { now, upcoming, replays } = data.home;
   const all = filter === "all";
@@ -127,8 +137,12 @@ function Loaded({
   ];
   return (
     <>
-      <Chips filter={filter} onChange={onFilter} />
+      <Chips filter={filter} onChange={onFilter} liveOn={liveOn} />
+      {!liveOn && filter !== "replays" ? (
+        <CapabilityState name="live" className="py-8" />
+      ) : null}
       {sections
+        .filter((s) => liveOn || !NEEDS_LIVE.includes(s.key))
         .filter((s) => (all ? s.count > 0 : filter === s.key))
         .map((s) => (
           <section key={s.key} aria-label={s.title}>
@@ -169,12 +183,15 @@ const initialFilter = (show: string | undefined): Filter =>
 
 export function RunwaysScreen({ initial }: { initial?: string }) {
   const { state, reload } = useRunways();
-  const [filter, setFilter] = useState<Filter>(initialFilter(initial));
+  const liveOn = useCapability("live");
+  const [picked, setFilter] = useState<Filter>(initialFilter(initial));
+  const filter = !liveOn && NEEDS_LIVE.includes(picked) ? "all" : picked;
 
   const noRunways =
     state.status === "ready" &&
-    state.data.home.now.length +
-      state.data.home.upcoming.length +
+    (liveOn
+      ? state.data.home.now.length + state.data.home.upcoming.length
+      : 0) +
       state.data.home.replays.length ===
       0 &&
     state.data.weeks.length === 0;
@@ -203,7 +220,8 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
           onAction={reload}
         />
       ) : null}
-      {noRunways ? (
+      {noRunways && !liveOn ? <CapabilityState name="live" /> : null}
+      {noRunways && liveOn ? (
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="empty"
@@ -216,7 +234,12 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
         />
       ) : null}
       {state.status === "ready" && !noRunways ? (
-        <Loaded data={state.data} filter={filter} onFilter={setFilter} />
+        <Loaded
+          data={state.data}
+          filter={filter}
+          onFilter={setFilter}
+          liveOn={liveOn}
+        />
       ) : null}
     </LiveColumn>
   );

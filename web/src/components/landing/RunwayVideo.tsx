@@ -64,7 +64,9 @@ interface RunwayVideoProps {
 // Runway Walk: a real, silent clip over the walk picture with its Motion Cue
 // as the controls. It starts muted and inline once half the tile is in view
 // (never under Reduce Motion, which keeps the still until Play is pressed),
-// pauses out of view, and the cue plays, pauses and scrubs it. Place it inside
+// pauses out of view, and the cue plays, pauses and scrubs it. The still and the
+// clip's first frame are different compositions, so the clip replaces the still
+// in one step: a fade would show both models at once. Place it inside
 // a `relative overflow-hidden` tile that already shows the poster picture.
 export function RunwayVideo({
   poster,
@@ -244,7 +246,7 @@ export function RunwayVideo({
         data-shown={shown}
         style={{ objectPosition: position }}
         className={clsx(
-          "pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-300 ease-standard motion-reduce:transition-none",
+          "pointer-events-none absolute inset-0 size-full object-cover",
           shown ? "opacity-100" : "opacity-0",
         )}
         onLoadedMetadata={(event) => {

@@ -1,3 +1,5 @@
+import { expectGlyph } from "@/components/ui/test-glyph";
+import { CreditCard } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -466,6 +468,7 @@ describe("AdReceiptsScreen (AD15)", () => {
     receipts.mockResolvedValue({ items: [], next_cursor: null });
     render(<AdReceiptsScreen />);
     expect(await screen.findByText("No receipts yet")).toBeInTheDocument();
+    expectGlyph(document.body, CreditCard);
   });
 
   it("receipts that fail to load offer Try Again", async () => {
