@@ -45,7 +45,9 @@ test.describe("runways at 1440", () => {
     await expect(page.getByText("Fashion Weeks").first()).toBeVisible();
     const filter = page.getByRole("group", { name: "Filter runways" });
     await filter.getByRole("button", { name: "Upcoming" }).click();
-    await expect(page.getByText("Opening Runway").first()).toBeVisible();
+    await expect(page.getByText("No upcoming runways yet")).toBeVisible();
+    await filter.getByRole("button", { name: "Live Now" }).click();
+    await expect(page.getByTestId("live-tile")).toHaveCount(2);
     expect(await docOverflow(page)).toBeLessThanOrEqual(0);
   });
 
@@ -130,7 +132,7 @@ test.describe("events at 1440", () => {
   }) => {
     await openAs(page, "/dashboard/events/evt-ankara-night-market");
     await expect(
-      page.getByRole("heading", { name: "Ankara Night Market" }),
+      page.getByRole("heading", { name: "Ankara Night Market", level: 1 }),
     ).toBeVisible();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Add to Calendar" }).first().click();
@@ -153,7 +155,7 @@ test.describe("events at 1440", () => {
     await page.getByRole("button", { name: "Publish Event" }).click();
     await page.waitForURL(/\/dashboard\/events\/evt-/);
     await expect(
-      page.getByRole("heading", { name: "Studio Night" }),
+      page.getByRole("heading", { name: "Studio Night", level: 1 }),
     ).toBeVisible();
   });
 
