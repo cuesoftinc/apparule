@@ -1,6 +1,7 @@
 import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Counter } from "./Counter";
+import { FAST_SCROLL_SETTLE_MS, LandingMotion } from "./LandingMotion";
 import { LivePhone } from "./LivePhone";
 import { Magnetic } from "./Magnetic";
 import { Parallax } from "./Parallax";
@@ -706,7 +707,7 @@ describe("slide out", () => {
 });
 
 describe("LivePhone", () => {
-  it("renders the picture and a story layer that stays unstarted until seen", () => {
+  it("renders the picture and a story layer that is laid out paused until seen", () => {
     belowTheFold();
     const { container, unmount } = render(
       <LivePhone screen="measurements" alt="Measurements" sizes="200px" />,
@@ -720,7 +721,7 @@ describe("LivePhone", () => {
       "aria-hidden",
       "true",
     );
-    expect(phone.dataset.live).toBeUndefined();
+    expect(phone.dataset.live).toBe("off");
     act(() => observer().emit([{ target: phone }]));
     expect(phone.dataset.live).toBe("on");
     unmount();
@@ -787,5 +788,57 @@ describe("LivePhone", () => {
       ).toBeGreaterThan(1);
       unmount();
     }
+  });
+});
+
+describe("fast scroll", () => {
+  it("marks the page while it is flicked and clears it once it settles", () => {
+    vi.useFakeTimers();
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const { container, unmount } = render(
+      <div className="landing">
+        <LandingMotion />
+      </div>,
+    );
+    const root = container.firstElementChild as HTMLElement;
+    const scroll = (y: number, t: number) => {
+      Object.defineProperty(window, "scrollY", {
+        configurable: true,
+        value: y,
+      });
+      now = t;
+      fireEvent.scroll(window);
+    };
+    scroll(10, 1016);
+    expect(root.dataset.scrolling).toBeUndefined();
+    scroll(80, 1032);
+    expect(root.dataset.scrolling).toBe("fast");
+    act(() => {
+      vi.advanceTimersByTime(FAST_SCROLL_SETTLE_MS);
+    });
+    expect(root.dataset.scrolling).toBeUndefined();
+    unmount();
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+    vi.useRealTimers();
+  });
+
+  it("does nothing under Reduce Motion", () => {
+    setMedia({ reduced: true });
+    const { container, unmount } = render(
+      <div className="landing">
+        <LandingMotion />
+      </div>,
+    );
+    Object.defineProperty(window, "scrollY", {
+      configurable: true,
+      value: 900,
+    });
+    fireEvent.scroll(window);
+    expect(
+      (container.firstElementChild as HTMLElement).dataset.scrolling,
+    ).toBeUndefined();
+    unmount();
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
   });
 });

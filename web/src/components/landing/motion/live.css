@@ -36,7 +36,9 @@
 .landing[data-motion="on"] .ln-live[data-live] .ln-live__fx {
   display: block;
 }
-.landing .ln-live[data-live="off"] .ln-live__fx * {
+.landing .ln-live[data-live="off"] .ln-live__fx *,
+.landing[data-scrolling="fast"] .ln-live,
+.landing[data-scrolling="fast"] .ln-live__fx * {
   animation-play-state: paused !important;
 }
 

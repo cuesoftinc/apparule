@@ -477,6 +477,9 @@ html[data-ln-motion="off"] .landing [data-reveal] * {
       opacity 480ms var(--ln-ease),
       rotate 640ms var(--ln-spring);
   }
+  .landing[data-motion="on"][data-scrolling="fast"] [data-leave] {
+    transition-duration: 0s !important;
+  }
   .landing[data-motion="on"] [data-leave][data-exit="out"] {
     opacity: 0;
     translate: calc(var(--ln-fx, 0px) * 0.8) -44px;

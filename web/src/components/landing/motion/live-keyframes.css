@@ -1,16 +1,16 @@
 /* Story keyframes (only the ones the stories use) for the live phone screens (generated): one 10 s loop, an event at slot N (0.3 s + 0.6 s x N), rest until 9.2 s, reset by 9.8 s. */
 @keyframes lp-hd-0{  0%,3%{opacity:1;}6%{opacity:0;}92%{opacity:0;}98%,100%{opacity:1;}}
-@keyframes lp-up-0{  0%,3%{opacity:0;--i:0;--t:0;}5%{opacity:1;}17%{--i:var(--ti);--t:var(--tt);}92%{opacity:1;--i:var(--ti);--t:var(--tt);}98%,100%{opacity:0;--i:var(--ti);--t:var(--tt);}}
+@keyframes lp-up-0{0%,3%{opacity:0;--i:0;--t:0}5%{opacity:1;--i:0;--t:0;animation-timing-function:steps(8,end)}17%{--i:var(--ti);--t:var(--tt)}92%{opacity:1;--i:var(--ti);--t:var(--tt)}98%,100%{opacity:0;--i:var(--ti);--t:var(--tt)}}
 @keyframes lp-wp-0{  0%,3%{scale:1 1;}9%{scale:0 1;}92%{scale:0 1;}98%,100%{scale:1 1;}}
 @keyframes lp-hd-1{  0%,9%{opacity:1;}12%{opacity:0;}92%{opacity:0;}98%,100%{opacity:1;}}
 @keyframes lp-sc-1{  0%,9%{scale:0;opacity:0;}11.5%{scale:1.28;opacity:1;}13.5%{scale:.94;}15%{scale:1;}92%{scale:1;opacity:1;}98%,100%{scale:.5;opacity:0;}}
 @keyframes lp-dr-1{  0%,11%{stroke-dashoffset:1;}16%{stroke-dashoffset:0;}92%{stroke-dashoffset:0;}98%,100%{stroke-dashoffset:1;}}
-@keyframes lp-up-1{  0%,9%{opacity:0;--i:0;--t:0;}11%{opacity:1;}23%{--i:var(--ti);--t:var(--tt);}92%{opacity:1;--i:var(--ti);--t:var(--tt);}98%,100%{opacity:0;--i:var(--ti);--t:var(--tt);}}
+@keyframes lp-up-1{0%,9%{opacity:0;--i:0;--t:0}11%{opacity:1;--i:0;--t:0;animation-timing-function:steps(8,end)}23%{--i:var(--ti);--t:var(--tt)}92%{opacity:1;--i:var(--ti);--t:var(--tt)}98%,100%{opacity:0;--i:var(--ti);--t:var(--tt)}}
 @keyframes lp-tp-1{  0%,9%{opacity:0;scale:.5;}11%{opacity:1;scale:1;}13%{scale:.72;}16%{opacity:0;scale:1.1;}100%{opacity:0;}}
 @keyframes lp-wp-1{  0%,9%{scale:1 1;}15%{scale:0 1;}92%{scale:0 1;}98%,100%{scale:1 1;}}
 @keyframes lp-pk-1{  0%,9%{opacity:0;}12%{opacity:1;}18%{opacity:0;}100%{opacity:0;}}
 @keyframes lp-hd-2{  0%,15%{opacity:1;}18%{opacity:0;}92%{opacity:0;}98%,100%{opacity:1;}}
-@keyframes lp-up-2{  0%,15%{opacity:0;--i:0;--t:0;}17%{opacity:1;}29%{--i:var(--ti);--t:var(--tt);}92%{opacity:1;--i:var(--ti);--t:var(--tt);}98%,100%{opacity:0;--i:var(--ti);--t:var(--tt);}}
+@keyframes lp-up-2{0%,15%{opacity:0;--i:0;--t:0}17%{opacity:1;--i:0;--t:0;animation-timing-function:steps(8,end)}29%{--i:var(--ti);--t:var(--tt)}92%{opacity:1;--i:var(--ti);--t:var(--tt)}98%,100%{opacity:0;--i:var(--ti);--t:var(--tt)}}
 @keyframes lp-tp-2{  0%,15%{opacity:0;scale:.5;}17%{opacity:1;scale:1;}19%{scale:.72;}22%{opacity:0;scale:1.1;}100%{opacity:0;}}
 @keyframes lp-wp-2{  0%,15%{scale:1 1;}21%{scale:0 1;}92%{scale:0 1;}98%,100%{scale:1 1;}}
 @keyframes lp-nd-2{  0%,15%{translate:0 0;}18%{translate:30% 0;}23%{translate:0 0;}100%{translate:0 0;}}
@@ -18,20 +18,20 @@
 @keyframes lp-hd-3{  0%,21%{opacity:1;}24%{opacity:0;}92%{opacity:0;}98%,100%{opacity:1;}}
 @keyframes lp-sc-3{  0%,21%{scale:0;opacity:0;}23.5%{scale:1.28;opacity:1;}25.5%{scale:.94;}27%{scale:1;}92%{scale:1;opacity:1;}98%,100%{scale:.5;opacity:0;}}
 @keyframes lp-dr-3{  0%,23%{stroke-dashoffset:1;}28%{stroke-dashoffset:0;}92%{stroke-dashoffset:0;}98%,100%{stroke-dashoffset:1;}}
-@keyframes lp-up-3{  0%,21%{opacity:0;--i:0;--t:0;}23%{opacity:1;}35%{--i:var(--ti);--t:var(--tt);}92%{opacity:1;--i:var(--ti);--t:var(--tt);}98%,100%{opacity:0;--i:var(--ti);--t:var(--tt);}}
+@keyframes lp-up-3{0%,21%{opacity:0;--i:0;--t:0}23%{opacity:1;--i:0;--t:0;animation-timing-function:steps(8,end)}35%{--i:var(--ti);--t:var(--tt)}92%{opacity:1;--i:var(--ti);--t:var(--tt)}98%,100%{opacity:0;--i:var(--ti);--t:var(--tt)}}
 @keyframes lp-wp-3{  0%,21%{scale:1 1;}27%{scale:0 1;}92%{scale:0 1;}98%,100%{scale:1 1;}}
 @keyframes lp-op-4{  0%,27%{opacity:0;}31%{opacity:1;}92%{opacity:1;}98%,100%{opacity:0;}}
 @keyframes lp-hd-4{  0%,27%{opacity:1;}30%{opacity:0;}92%{opacity:0;}98%,100%{opacity:1;}}
 @keyframes lp-sc-4{  0%,27%{scale:0;opacity:0;}29.5%{scale:1.28;opacity:1;}31.5%{scale:.94;}33%{scale:1;}92%{scale:1;opacity:1;}98%,100%{scale:.5;opacity:0;}}
 @keyframes lp-dr-4{  0%,29%{stroke-dashoffset:1;}34%{stroke-dashoffset:0;}92%{stroke-dashoffset:0;}98%,100%{stroke-dashoffset:1;}}
-@keyframes lp-up-4{  0%,27%{opacity:0;--i:0;--t:0;}29%{opacity:1;}41%{--i:var(--ti);--t:var(--tt);}92%{opacity:1;--i:var(--ti);--t:var(--tt);}98%,100%{opacity:0;--i:var(--ti);--t:var(--tt);}}
+@keyframes lp-up-4{0%,27%{opacity:0;--i:0;--t:0}29%{opacity:1;--i:0;--t:0;animation-timing-function:steps(8,end)}41%{--i:var(--ti);--t:var(--tt)}92%{opacity:1;--i:var(--ti);--t:var(--tt)}98%,100%{opacity:0;--i:var(--ti);--t:var(--tt)}}
 @keyframes lp-tp-4{  0%,27%{opacity:0;scale:.5;}29%{opacity:1;scale:1;}31%{scale:.72;}34%{opacity:0;scale:1.1;}100%{opacity:0;}}
 @keyframes lp-wp-4{  0%,27%{scale:1 1;}33%{scale:0 1;}92%{scale:0 1;}98%,100%{scale:1 1;}}
 @keyframes lp-pk-4{  0%,27%{opacity:0;}30%{opacity:1;}36%{opacity:0;}100%{opacity:0;}}
 @keyframes lp-hd-5{  0%,33%{opacity:1;}36%{opacity:0;}92%{opacity:0;}98%,100%{opacity:1;}}
 @keyframes lp-sc-5{  0%,33%{scale:0;opacity:0;}35.5%{scale:1.28;opacity:1;}37.5%{scale:.94;}39%{scale:1;}92%{scale:1;opacity:1;}98%,100%{scale:.5;opacity:0;}}
 @keyframes lp-dr-5{  0%,35%{stroke-dashoffset:1;}40%{stroke-dashoffset:0;}92%{stroke-dashoffset:0;}98%,100%{stroke-dashoffset:1;}}
-@keyframes lp-up-5{  0%,33%{opacity:0;--i:0;--t:0;}35%{opacity:1;}47%{--i:var(--ti);--t:var(--tt);}92%{opacity:1;--i:var(--ti);--t:var(--tt);}98%,100%{opacity:0;--i:var(--ti);--t:var(--tt);}}
+@keyframes lp-up-5{0%,33%{opacity:0;--i:0;--t:0}35%{opacity:1;--i:0;--t:0;animation-timing-function:steps(8,end)}47%{--i:var(--ti);--t:var(--tt)}92%{opacity:1;--i:var(--ti);--t:var(--tt)}98%,100%{opacity:0;--i:var(--ti);--t:var(--tt)}}
 @keyframes lp-tp-5{  0%,33%{opacity:0;scale:.5;}35%{opacity:1;scale:1;}37%{scale:.72;}40%{opacity:0;scale:1.1;}100%{opacity:0;}}
 @keyframes lp-nd-5{  0%,33%{translate:0 0;}36%{translate:30% 0;}41%{translate:0 0;}100%{translate:0 0;}}
 @keyframes lp-sc-6{  0%,39%{scale:0;opacity:0;}41.5%{scale:1.28;opacity:1;}43.5%{scale:.94;}45%{scale:1;}92%{scale:1;opacity:1;}98%,100%{scale:.5;opacity:0;}}
@@ -44,7 +44,7 @@
 @keyframes lp-hd-7{  0%,45%{opacity:1;}48%{opacity:0;}92%{opacity:0;}98%,100%{opacity:1;}}
 @keyframes lp-sc-7{  0%,45%{scale:0;opacity:0;}47.5%{scale:1.28;opacity:1;}49.5%{scale:.94;}51%{scale:1;}92%{scale:1;opacity:1;}98%,100%{scale:.5;opacity:0;}}
 @keyframes lp-dr-7{  0%,47%{stroke-dashoffset:1;}52%{stroke-dashoffset:0;}92%{stroke-dashoffset:0;}98%,100%{stroke-dashoffset:1;}}
-@keyframes lp-tk-7{  0%,45%{--i:var(--fi);--t:var(--ft);}53%{--i:var(--ti);--t:var(--tt);}92%{--i:var(--ti);--t:var(--tt);}98%,100%{--i:var(--fi);--t:var(--ft);}}
+@keyframes lp-tk-7{0%,45%{--i:var(--fi);--t:var(--ft);animation-timing-function:steps(3,end)}53%{--i:var(--ti);--t:var(--tt)}92%{--i:var(--ti);--t:var(--tt)}98%,100%{--i:var(--fi);--t:var(--ft)}}
 @keyframes lp-tp-7{  0%,45%{opacity:0;scale:.5;}47%{opacity:1;scale:1;}49%{scale:.72;}52%{opacity:0;scale:1.1;}100%{opacity:0;}}
 @keyframes lp-pu-7{  0%,45%{scale:1;}48%{scale:.97;}51%{scale:1.03;}55%{scale:1;}100%{scale:1;}}
 @keyframes lp-zm-7{  0%,45%{scale:1;}50%{scale:1.14;}57%{scale:1;}100%{scale:1;}}
