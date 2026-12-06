@@ -84,15 +84,23 @@ const List<(String, String)> _ctas = <(String, String)>[
   ('view_profile', 'View Profile'),
 ];
 
-const Map<String, String> _currencyNames = <String, String>{
-  'NGN': 'Naira',
-  'USD': 'Dollar',
-  'GBP': 'Pound',
-  'EUR': 'Euro',
-  'GHS': 'Cedi',
-  'KES': 'Shilling',
-  'ZAR': 'Rand',
-};
+const List<CurrencyChoice> _currencyChoices = <CurrencyChoice>[
+  CurrencyChoice(currency: 'NGN', name: 'Naira'),
+  CurrencyChoice(currency: 'USD', name: 'Dollar'),
+  CurrencyChoice(currency: 'GBP', name: 'Pound'),
+  CurrencyChoice(currency: 'EUR', name: 'Euro'),
+  CurrencyChoice(currency: 'GHS', name: 'Cedi'),
+  CurrencyChoice(currency: 'KES', name: 'Shilling'),
+  CurrencyChoice(currency: 'ZAR', name: 'Rand'),
+];
+
+/// The currency's name as the picker shows it, or its symbol when unnamed.
+String _currencyName(String code) => _currencyChoices
+    .firstWhere(
+      (c) => c.currency == code,
+      orElse: () => CurrencyChoice(currency: code, name: currencySymbol(code)),
+    )
+    .name;
 
 /// New Campaign: four steps in one screen. Creative (a post of yours, or a
 /// photo for a story ad, a headline and a button), Audience (everyone,
@@ -269,7 +277,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           in card?.currencies.where((c) => c.available) ?? const <AdCurrency>[])
         CurrencyChoice(
           currency: c.code,
-          name: _currencyNames[c.code] ?? c.code,
+          name: _currencyName(c.code),
         ),
     ];
     final picked = await Sheet.show<String>(
@@ -797,7 +805,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       UnderlineSelect(
         label: 'Currency',
         value:
-            '${_currencyNames[_currency] ?? _currency} '
+            '${_currencyName(_currency)} '
             '(${currencySymbol(_currency)})',
         onPressed: _pickCurrency,
       ),

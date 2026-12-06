@@ -242,6 +242,36 @@ void main() {
         'It may have been removed or made private.',
         'Back',
       ),
+      EmptyStateKind.adsNoCampaigns: (
+        'No campaigns yet',
+        'Boost a look to put it in front of more people.',
+        'Boost a Look',
+      ),
+      EmptyStateKind.adsDesignerOnly: (
+        'Ads are for designer accounts',
+        'Become a designer to promote your looks to more people.',
+        'Become a Designer',
+      ),
+      EmptyStateKind.adsMinor: (
+        'Ads aren’t available for your account',
+        'Ads are for accounts aged 18 and over.',
+        null,
+      ),
+      EmptyStateKind.adsNoPosts: (
+        'No posts to promote yet',
+        'Post a look first, then promote it to reach more people.',
+        'Create a Post',
+      ),
+      EmptyStateKind.adReceipts: (
+        'No receipts yet',
+        'A receipt shows here each time you pay for an ad.',
+        null,
+      ),
+      EmptyStateKind.campaignNoResults: (
+        'No results yet',
+        'Results appear here once your ad starts running.',
+        null,
+      ),
       EmptyStateKind.orderUnavailable: (
         'You can’t view this order',
         'Only the buyer and the designer can see an order.',
