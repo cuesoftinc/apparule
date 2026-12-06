@@ -38,7 +38,7 @@ export const DEVELOPERS = {
     },
     {
       icon: "user",
-      title: "SMPL Body Modeling",
+      title: "Anny Body Modeling",
       body: "Fit a parametric body mesh from two views, then turn vertices into tape-measure girths. CV that ships to real tailors, not a paper demo.",
     },
     {

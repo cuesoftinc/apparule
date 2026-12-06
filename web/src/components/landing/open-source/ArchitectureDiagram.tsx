@@ -24,7 +24,7 @@ export function ArchitectureDiagram() {
     <div
       data-testid="architecture-diagram"
       role="img"
-      aria-label="Architecture: the Flutter app and Next.js web talk to the Go API (api/common), which calls the Python CV service (MediaPipe + SMPL) and stores data in Postgres and S3 media storage"
+      aria-label="Architecture: the Flutter app and Next.js web talk to the Go API (api/common), which calls the Python CV service (MediaPipe + Anny) and stores data in Postgres and S3 media storage"
       className="w-full"
     >
       <div className="grid grid-cols-2 gap-5">
@@ -39,7 +39,7 @@ export function ArchitectureDiagram() {
       <div className="flex justify-center">
         <Connector />
       </div>
-      <Node>Python CV · MediaPipe + SMPL</Node>
+      <Node>Python CV · MediaPipe + Anny</Node>
       <div className="flex justify-center">
         <Connector />
       </div>

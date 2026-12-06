@@ -87,7 +87,7 @@ describe("DevelopersSection", () => {
     render(<DevelopersSection />);
     expect(screen.getAllByTestId("dev-topic-card")).toHaveLength(3);
     expect(screen.getByText("MediaPipe Pose QC")).toBeInTheDocument();
-    expect(screen.getByText("SMPL Body Modeling")).toBeInTheDocument();
+    expect(screen.getByText("Anny Body Modeling")).toBeInTheDocument();
     expect(screen.getByText("Escrow Order Lifecycle")).toBeInTheDocument();
     expect(screen.getByTestId("dev-star-badge")).toHaveTextContent(
       "Star on GitHub",
@@ -195,7 +195,7 @@ describe("ArchitectureDiagram", () => {
       "Flutter app",
       "Next.js web",
       "Go API · api/common",
-      "Python CV · MediaPipe + SMPL",
+      "Python CV · MediaPipe + Anny",
       "Postgres",
       "S3 media",
     ])
