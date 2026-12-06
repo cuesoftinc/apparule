@@ -72,16 +72,11 @@ func (s *Services) ReplyToStory(ctx context.Context, p *Principal, storyID strin
 		if blocked {
 			return messagingUnavailable()
 		}
-		if h.Audience == "followers" {
-			follows := false
-			if h.DesignerID != nil {
-				if follows, err = repository.Follows(ctx, tx, p.AccountID, *h.DesignerID); err != nil {
-					return err
-				}
-			}
-			if !follows {
-				return repository.ErrNotFound
-			}
+		// The audience is storyVisible's: a story of an author who is not 18 and over is followers only.
+		if open, err := repository.StoryAudienceOpen(ctx, tx, p.AccountID, storyID); err != nil {
+			return err
+		} else if !open {
+			return repository.ErrNotFound
 		}
 		if h.Expired {
 			return newErr(http.StatusGone, "story_expired", "This story has expired")
@@ -105,18 +100,25 @@ func (s *Services) sendStoryReply(ctx context.Context, tx pgx.Tx, p *Principal, 
 	if err := s.lockRequests(ctx, tx, p.AccountID, recipientID); err != nil {
 		return nil, err
 	}
-	facts, err := repository.LoadSenderFacts(ctx, tx, p.AccountID, recipientID)
+	peers, err := repository.PeersByID(ctx, tx, []string{p.AccountID, recipientID})
 	if err != nil {
 		return nil, err
 	}
-	if facts.Muted {
-		return nil, errRequestPending() // a mute never shows: it answers as a request still waiting does
+	me, ok1 := peers[p.AccountID]
+	other, ok2 := peers[recipientID]
+	if !ok1 || !ok2 || other.Unavailable {
+		return nil, messagingUnavailable()
 	}
+	followsMe, err := repository.FollowersAmong(ctx, tx, []string{recipientID}, p.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	follows := followsMe[recipientID]
 	conv, err := repository.FindDirectConversation(ctx, tx, p.AccountID, recipientID)
 	if err != nil {
 		return nil, err
 	}
-	recipientActive := facts.RecipientFollowsSender
+	recipientActive := follows
 	switch {
 	case conv != nil:
 		if conv.SenderState != "active" {
@@ -131,31 +133,27 @@ func (s *Services) sendStoryReply(ctx context.Context, tx pgx.Tx, p *Principal, 
 			}
 			recipientActive = false
 		default:
-			return nil, errRequestPending() // the recipient declined or hid it: the sender must not learn of it
+			// The recipient declined or hid it: while their mute lasts the sender is told what a
+			// request still waiting gets, and once it has lapsed a reply reopens the chat as a message does.
+			state, err := s.reopenDeclined(ctx, tx, me, other, follows, conv.ID)
+			if err != nil {
+				return nil, err
+			}
+			recipientActive = state == conversationStateActive
 		}
-		if facts.SenderRestricted && !facts.RecipientFollowsSender {
+		if conv.RecipientState != "left" && conv.RecipientState != "removed" && me.Restricted(s.now()) && !follows {
 			return nil, messagingUnavailable()
 		}
 	default:
-		if facts.SenderRestricted {
-			return nil, messagingUnavailable()
-		}
-		// A message to someone who does not follow the sender is a request; a
-		// minor receives requests only from other minors (D72).
-		if !facts.RecipientFollowsSender && !facts.RecipientAdult && facts.SenderAdult {
-			return nil, messagingUnavailable()
-		}
-		state := conversationStateActive
-		if !facts.RecipientFollowsSender {
-			state = conversationStateRequest
-		}
-		if err := s.startLimits(ctx, tx, p.AccountID); err != nil {
+		shared, err := repository.OrderPartners(ctx, tx, p.AccountID, []string{recipientID})
+		if err != nil {
 			return nil, err
 		}
-		if err := s.requestRules(ctx, tx, p.AccountID, recipientID, state, !facts.RecipientFollowsSender); err != nil {
+		state, err := s.admitRequest(ctx, tx, me, other, follows, shared[recipientID])
+		if err != nil {
 			return nil, err
 		}
-		id, err := repository.CreateDirectConversation(ctx, tx, p.AccountID, recipientID, !facts.RecipientFollowsSender)
+		id, err := repository.CreateDirectConversation(ctx, tx, p.AccountID, recipientID, state == conversationStateRequest)
 		if errors.Is(err, repository.ErrConflict) {
 			return nil, messagingUnavailable()
 		}
@@ -163,6 +161,7 @@ func (s *Services) sendStoryReply(ctx context.Context, tx pgx.Tx, p *Principal, 
 			return nil, err
 		}
 		conv = &repository.DirectConversation{ID: id}
+		recipientActive = state == conversationStateActive
 	}
 	msg, err := repository.InsertStoryReply(ctx, tx, conv.ID, p.AccountID, storyID, body, reaction)
 	if err != nil {

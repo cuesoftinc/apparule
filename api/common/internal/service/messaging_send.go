@@ -311,35 +311,9 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 				return nil, errRequestPending()
 			}
 		default: // the other side declined or hid it
-			created, until, found, err := s.muteOf(ctx, tx, o.AccountID, p.AccountID)
+			state, err := s.reopenDeclined(ctx, tx, me, peer, followsMe[o.AccountID], c.ID)
 			if err != nil {
 				return nil, err
-			}
-			if found && until.After(now) {
-				_ = created
-				return nil, errRequestPending() // the sender must not learn of the decline
-			}
-			shared, err := repository.OrderPartners(ctx, tx, p.AccountID, otherIDs)
-			if err != nil {
-				return nil, err
-			}
-			state, err := directState(me, peer, followsMe[o.AccountID], shared[o.AccountID], now)
-			if err != nil {
-				return nil, err
-			}
-			if err := s.startLimits(ctx, tx, p.AccountID); err != nil {
-				return nil, err
-			}
-			if err := s.requestRules(ctx, tx, p.AccountID, o.AccountID, state, !followsMe[o.AccountID]); err != nil {
-				return nil, err
-			}
-			if err := s.setMemberState(ctx, tx, c.ID, o.AccountID, state); err != nil {
-				return nil, err
-			}
-			if found {
-				if err := s.dropMute(ctx, tx, o.AccountID, p.AccountID); err != nil {
-					return nil, err
-				}
 			}
 			for i := range others {
 				others[i].State = state
@@ -348,7 +322,7 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 	} else {
 		switch c.MyState {
 		case conversationStateRequest:
-			if err := repository.SetMemberState(ctx, tx, c.ID, p.AccountID, conversationStateActive); err != nil {
+			if err := s.acceptOwn(ctx, tx, c.ID, p.AccountID); err != nil {
 				return nil, err
 			}
 			if err := repository.ReadConversationNotifications(ctx, tx, p.AccountID, c.ID); err != nil {
@@ -412,6 +386,19 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 	return row, nil
 }
 
+// acceptOwn moves the caller's own request to Active: a request answered by
+// another call in the meantime is a conflict, never a failed write.
+func (s *Services) acceptOwn(ctx context.Context, tx pgx.Tx, conv, account string) error {
+	moved, err := repository.MoveMember(ctx, tx, conv, account, []string{conversationStateRequest}, conversationStateActive)
+	if err != nil {
+		return err
+	}
+	if !moved {
+		return conflict("request_changed", "That request just changed; try again")
+	}
+	return nil
+}
+
 // reopen brings a direct conversation back for a caller who hid it by
 // declining, and makes a reply to a request accept it.
 func (s *Services) reopen(ctx context.Context, tx pgx.Tx, p *Principal, c *repository.ConvRow) error {
@@ -421,7 +408,7 @@ func (s *Services) reopen(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 			return err
 		}
 	case conversationStateRequest:
-		if err := repository.SetMemberState(ctx, tx, c.ID, p.AccountID, conversationStateActive); err != nil {
+		if err := s.acceptOwn(ctx, tx, c.ID, p.AccountID); err != nil {
 			return err
 		}
 		return repository.ReadConversationNotifications(ctx, tx, p.AccountID, c.ID)
@@ -548,6 +535,7 @@ func (s *Services) notifyMembers(ctx context.Context, tx pgx.Tx, from repository
 		return err
 	}
 	actor := &model.Actor{Username: from.Username, AvatarURL: from.AvatarURL}
+	plain := &model.Actor{Username: stripLinks(from.Username), AvatarURL: from.AvatarURL} // no link is live in Requests
 	now := s.now()
 	for _, o := range others {
 		if blocked[o.AccountID] {
@@ -555,9 +543,10 @@ func (s *Services) notifyMembers(ctx context.Context, tx pgx.Tx, from repository
 		}
 		var kind, text string
 		push := false
+		who := actor
 		switch o.State {
 		case conversationStateRequest:
-			kind, text = "message_request", fmt.Sprintf("%s wants to message you", stripLinks(from.DisplayName))
+			kind, text, who = "message_request", fmt.Sprintf("%s wants to message you", stripLinks(from.DisplayName)), plain
 		case conversationStateActive:
 			kind = "message"
 			if c.Kind == conversationKindGroup {
@@ -575,7 +564,7 @@ func (s *Services) notifyMembers(ctx context.Context, tx pgx.Tx, from repository
 				return err
 			}
 			id, at, err := repository.PutMessageNotification(ctx, tx, repository.NewNotification{
-				AccountID: o.AccountID, Kind: kind, PayloadRef: c.ID, Text: text, Actor: actor})
+				AccountID: o.AccountID, Kind: kind, PayloadRef: c.ID, Text: text, Actor: who})
 			if err != nil || !push {
 				return err
 			}
@@ -629,7 +618,7 @@ func (s *Services) hydrate(ctx context.Context, tx pgx.Tx, viewer string, withho
 	if err != nil {
 		return nil, nil, err
 	}
-	available, err := repository.SharedAvailable(ctx, tx, refs)
+	available, err := repository.SharedAvailable(ctx, tx, viewer, refs)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -638,13 +627,16 @@ func (s *Services) hydrate(ctx context.Context, tx pgx.Tx, viewer string, withho
 	for i, r := range rows {
 		m := model.ChatMessage{ID: r.ID, ConversationID: r.ConversationID, Kind: r.Kind, Body: r.Body, Reaction: r.Reaction,
 			ReplyToID: r.ReplyToID, CreatedAt: r.CreatedAt, Deleted: r.DeletedAt != nil}
+		mine := r.SenderID != nil && *r.SenderID == viewer
 		if r.SenderID != nil {
 			if peer, ok := peers[*r.SenderID]; ok {
 				ref := peer.AccountRef
+				if withhold && !mine {
+					ref = plainRef(ref)
+				}
 				m.Sender = &ref
 			}
 		}
-		mine := r.SenderID != nil && *r.SenderID == viewer
 		if withhold && !mine {
 			if m.Body != nil {
 				b := stripLinks(*m.Body)

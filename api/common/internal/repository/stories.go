@@ -90,14 +90,32 @@ func storyLook(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*model.
 	return &l, nil
 }
 
+// storyAudience is who may see a story: followers only, or everyone for a
+// story whose author is 18 and over; an author who is not (or has no band) is
+// followers only whatever the story says (D72). $1 is the viewer.
+var storyAudience = storyAudienceFor("$1")
+
+// storyAudienceFor is storyAudience with the viewer read from another placeholder.
+func storyAudienceFor(viewer string) string {
+	return `((s.audience = 'everyone' AND a.age_band = '18_plus')
+		OR EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = ` + viewer + ` AND f.designer_id = d.id))`
+}
+
 // storyVisible is the rule every read of someone else's story shares: not
 // deleted, not expired, not hidden for review, the author active and not
-// blocked either way, and a followers-only story only for the author's
-// followers; an author who is not 18 and over (or has no band) is followers
-// only whatever the story says (D72). $1 is the viewer. The author's own reads skip it.
-const storyVisible = `s.deleted_at IS NULL AND s.expires_at > now() AND NOT s.hidden_by_moderation AND a.suspended_at IS NULL
-	AND NOT app_blocked($1, a.id) AND ((s.audience = 'everyone' AND a.age_band = '18_plus')
-		OR EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id))`
+// blocked either way, and the story's audience (storyAudience). $1 is the
+// viewer. The author's own reads skip it.
+var storyVisible = `s.deleted_at IS NULL AND s.expires_at > now() AND NOT s.hidden_by_moderation AND a.suspended_at IS NULL
+	AND NOT app_blocked($1, a.id) AND ` + storyAudience
+
+// StoryAudienceOpen reports that the story's audience includes the viewer,
+// whatever else is the matter with the story: the rule a reply and a report
+// share with every read.
+func StoryAudienceOpen(ctx context.Context, tx pgx.Tx, viewerID, id string) (bool, error) {
+	var open bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1`+storyFrom+` WHERE s.id::text = $2 AND `+storyAudience+`)`, viewerID, id).Scan(&open)
+	return open, err
+}
 
 // StoriesOf reads one account's stories oldest first for a viewer: an
 // author sees their own live stories (including one under review); anyone

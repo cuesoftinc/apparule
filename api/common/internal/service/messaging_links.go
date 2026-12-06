@@ -27,10 +27,12 @@ var linkRe = regexp.MustCompile(`(?i)(?:[a-z][a-z0-9+.-]{1,15}://\S+` +
 	`|(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?:[/?#]\S*)?` +
 	`|` + hostRe + `(?:[/?#:]\S*)?)`)
 
-// invisibleRune reports a rune a reader never sees: a format character, a
-// combining grapheme joiner or a variation selector.
+// invisibleRune reports a rune a reader never sees: any default-ignorable code
+// point (a format character, a combining grapheme joiner, a variation selector of
+// any plane, a Khmer inherent vowel, a Hangul filler), which a browser's address
+// bar ignores as well.
 func invisibleRune(r rune) bool {
-	return unicode.Is(unicode.Cf, r) || r == 0x034F || (r >= 0xFE00 && r <= 0xFE0F)
+	return unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Variation_Selector, r) || unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r)
 }
 
 // dotRune reports a rune a reader takes for a full stop: the dots of other
