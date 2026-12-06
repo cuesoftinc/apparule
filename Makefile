@@ -6,6 +6,9 @@ DEPS   ?= postgres kafka kafka-init redis seaweedfs
 KEY_ID ?= $(shell date +%Y-%m)
 JOB    ?= captures
 
+# LIVE_PUBLIC_HOST is where a phone reaches MediaMTX (RTMP 1935, HLS 8888) on this machine; compose reads it from the environment.
+export LIVE_PUBLIC_HOST ?= $(shell ipconfig getifaddr en0 2>/dev/null || echo localhost)
+
 # seed-local reaches the compose stack through its published ports; SEED_HOST is where phones reach this machine.
 SEED_HOST         ?= $(shell ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | cut -d' ' -f1)
 SEED_DATABASE_URL ?= postgres://apparule_app:apparule_app@localhost:5432/apparule?sslmode=disable
