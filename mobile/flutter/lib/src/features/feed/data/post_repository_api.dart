@@ -4,7 +4,6 @@ import 'package:apparule/src/features/feed/domain/designer_summary.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
-import 'package:apparule/src/features/feed/domain/report_reason.dart';
 import 'package:apparule/src/features/feed/domain/story_rail_entry.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:dio/dio.dart';
@@ -190,23 +189,6 @@ class PostRepositoryApi implements PostRepository {
         ? await _dio.post<Map<String, dynamic>>(path)
         : await _dio.delete<Map<String, dynamic>>(path);
     return _remember(_comment(response.data!));
-  }
-
-  @override
-  Future<void> reportPost(
-    String postId,
-    ReportReason reason, {
-    String? detail,
-  }) async {
-    await _dio.post<void>(
-      '/api/v1/reports',
-      data: <String, Object?>{
-        'subject_kind': 'post',
-        'subject_id': postId,
-        'reason': reason.name,
-        'detail': ?detail,
-      },
-    );
   }
 
   @override

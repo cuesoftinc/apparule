@@ -172,6 +172,8 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
         showPostOptionsSheet(
           context,
           postId: post.id,
+          authorUsername: post.designer.username,
+          authorName: post.designer.displayName,
           onRequest: widget.onRequest,
         ),
       ),
