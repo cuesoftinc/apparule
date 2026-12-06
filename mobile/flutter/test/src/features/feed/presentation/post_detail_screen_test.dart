@@ -50,6 +50,32 @@ void main() {
     expect(find.text('Add a comment…'), findsOneWidget);
   });
 
+  testWidgets('a post priced in pounds also reads in naira, with its counts', (
+    tester,
+  ) async {
+    await bootToPost(tester, postId: 'post-ifeoma-lace-gown');
+
+    expect(find.text('£1,850'), findsOneWidget);
+    expect(find.text('about ₦3.1m'), findsOneWidget);
+    expect(find.bySemanticsLabel('Repost'), findsOneWidget);
+    expect(find.bySemanticsLabel('Share'), findsOneWidget);
+  });
+
+  testWidgets('reposting counts on the post and sharing is counted', (
+    tester,
+  ) async {
+    final repository = PostRepositoryFake();
+    await bootToPost(tester, postRepository: repository);
+
+    await tester.tap(find.bySemanticsLabel('Repost'));
+    await tester.pumpAndSettle();
+    final post = await repository.post('post-iyabo-agbada-royal');
+    expect(post.reposted, isTrue);
+    expect(post.repostCount, 7);
+
+    expect(await repository.countShare('post-iyabo-agbada-royal'), 21);
+  });
+
   testWidgets('liking on C4 mutates the same repository truth C2 reads', (
     tester,
   ) async {

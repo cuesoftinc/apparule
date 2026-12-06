@@ -255,8 +255,13 @@ paths:
     post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Save (idempotent), responses: { "204": { description: OK } } }
     delete: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Unsave, responses: { "204": { description: OK } } }
   /api/v1/posts/{id}/comments:
-    post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Comment (<=500 chars), responses: { "201": { description: Comment } } }
+    post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Comment (<=500 chars); body {body, parent_id?} makes a reply", responses: { "201": { description: Comment } } }
     get: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], summary: List comments, responses: { "200": { description: Page } } }
+  /api/v1/comments/{id}/like:
+    post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Like a comment (idempotent), responses: { "200": { description: Comment } } }
+    delete: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Unlike a comment, responses: { "200": { description: Comment } } }
+  /api/v1/posts/{id}/share:
+    post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Count one share of a post, responses: { "200": { description: "{share_count}" } } }
   /api/v1/follows/{designer}:
     post: { tags: [social], parameters: [{ name: designer, in: path, required: true, schema: { type: string } }], summary: Follow (idempotent), responses: { "204": { description: OK } } }
     delete: { tags: [social], parameters: [{ name: designer, in: path, required: true, schema: { type: string } }], summary: Unfollow, responses: { "204": { description: OK } } }

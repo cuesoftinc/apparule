@@ -43,6 +43,13 @@ abstract class PostRepository {
   /// MI-3 save toggle.
   Future<Post> toggleSave(String id);
 
+  /// Repost toggle — returns the updated post.
+  Future<Post> toggleRepost(String id);
+
+  /// Counts one share of a post (the share sheet's send or copy) and returns
+  /// the new total.
+  Future<int> countShare(String id);
+
   /// MI-7 follow morph — feed and story rail re-derive from the graph.
   Future<void> setFollow(String username, {required bool follow});
 

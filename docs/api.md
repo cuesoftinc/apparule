@@ -72,7 +72,9 @@ account-scoped with row-level security behind it; cross-account access is
 | `POST/DELETE /posts/{id}/like` · `POST/DELETE /posts/{id}/save` | idempotent toggles |
 | `POST/DELETE /posts/{id}/repost` **[Built 2026-12-05]** | Repost after comment (C43): idempotent toggle, any signed-in account, on a post or a Reel that is `ready` and visible to the caller (`404 not_found` otherwise, as for a block); answers `{reposted, repost_count}`. A story, an ad serve, a message and a live have no repost route, and a sponsored card carries no control, so the app never calls it from one; a `serve_id` is never accepted here. No notification is sent (D82 has no repost kind) |
 | `GET /profiles/{username}/reposts?cursor` **[Built 2026-12-05]** | the account's Reposts tab: posts and Reels it reposted, newest repost first, as tiles |
-| `GET/POST /posts/{id}/comments` | comments (≤ 500 chars) |
+| `GET/POST /posts/{id}/comments` | comments (≤ 500 chars); `POST` takes `{body, parent_id?}`: a reply names a comment of the same post and is stored under its top-level comment (`404` otherwise); each comment carries `parent_id`, `like_count` and `liked` **[Built 2026-12-06]** |
+| `POST/DELETE /comments/{id}/like` | idempotent toggle on a comment of a post the caller can see; answers the comment as the caller now sees it **[Built 2026-12-06]** |
+| `POST /posts/{id}/share` | counts one share (the share sheet opened to copy or send the link); answers `{share_count}`; a post carries `share_count` **[Built 2026-12-06]** |
 | `POST/DELETE /follows/{designer}` | follow a designer (idempotent) |
 | `GET /profiles/{username}` · `/posts` · `/followers` · `/following` | public profiles with derived counts (a regular user's `account` carries `bio`, `location`, `followers_count` 0, `following_count` and `posts_count` 0); the profile, `/posts`, `/followers` and `/following` share one visibility rule: `404` for a missing, suspended or blocked profile, otherwise `200`, with an empty `items` for a profile with nothing to list (a regular user has no posts and no followers) |
 | `GET /designers?q=` · `GET /designers/suggested` | designer search and suggestions |

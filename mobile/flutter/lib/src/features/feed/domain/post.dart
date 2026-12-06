@@ -50,6 +50,9 @@ abstract class Post with _$Post {
     /// Viewer-scoped engagement (web `viewPost` parity).
     @Default(false) bool liked,
     @Default(false) bool saved,
+    @Default(0) int repostCount,
+    @Default(0) int shareCount,
+    @Default(false) bool reposted,
 
     /// The measurement-snapshot ref a C15 composer post carries when the
     /// attach toggle is ON (M-11: posts carry the fit data this look was

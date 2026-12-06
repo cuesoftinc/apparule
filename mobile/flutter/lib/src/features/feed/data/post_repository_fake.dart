@@ -80,6 +80,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   final List<DesignerSummary> _designers = <DesignerSummary>[];
   final Set<String> _likedPostIds = <String>{};
   final Set<String> _savedPostIds = <String>{};
+  final Set<String> _repostedPostIds = <String>{};
   final Set<String> _likedCommentIds = <String>{};
   final Set<String> _follows = <String>{};
   final Set<String> _seenStories = <String>{};
@@ -297,6 +298,8 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
       ],
       likeCount: (json['like_count'] as num).toInt(),
       commentCount: (json['comment_count'] as num).toInt(),
+      repostCount: (json['like_count'] as num).toInt() ~/ 4,
+      shareCount: (json['like_count'] as num).toInt() * 3 ~/ 4,
       basePriceCents: (json['base_price_cents'] as num?)?.toInt(),
       currency: json['currency'] as String? ?? 'NGN',
       turnaroundDays: (json['turnaround_days'] as num?)?.toInt() ?? 0,
@@ -324,6 +327,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   Post _view(Post post) => post.copyWith(
     liked: _likedPostIds.contains(post.id),
     saved: _savedPostIds.contains(post.id),
+    reposted: _repostedPostIds.contains(post.id),
   );
 
   Post _postById(String id) => _posts.firstWhere(
@@ -481,6 +485,30 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     if (!_savedPostIds.add(id)) _savedPostIds.remove(id);
     await _persist((p) => p.writeFakeSavedPostIds(_savedPostIds.toList()));
     return _view(post);
+  }
+
+  @override
+  Future<Post> toggleRepost(String id) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    final post = _postById(id);
+    final on = _repostedPostIds.add(id);
+    if (!on) _repostedPostIds.remove(id);
+    final updated = post.copyWith(
+      repostCount: post.repostCount + (on ? 1 : -1),
+    );
+    _posts[_posts.indexOf(post)] = updated;
+    return _view(updated);
+  }
+
+  @override
+  Future<int> countShare(String id) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    final post = _postById(id);
+    final updated = post.copyWith(shareCount: post.shareCount + 1);
+    _posts[_posts.indexOf(post)] = updated;
+    return updated.shareCount;
   }
 
   @override

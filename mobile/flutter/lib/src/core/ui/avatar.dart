@@ -22,6 +22,27 @@ enum AvatarSize {
   final double dimension;
 }
 
+/// The photo layer over an avatar's initials: nothing until the first frame
+/// is ready, and nothing when the picture fails, so the initials show.
+class AvatarPhoto extends StatelessWidget {
+  const AvatarPhoto({required this.image, super.key});
+
+  final ImageProvider<Object> image;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image(
+      image: image,
+      fit: BoxFit.cover,
+      excludeFromSemantics: true,
+      gaplessPlayback: true,
+      frameBuilder: (context, child, frame, synchronous) =>
+          frame == null && !synchronous ? const SizedBox.shrink() : child,
+      errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+    );
+  }
+}
+
 /// The `ring` axis — MI-8 story ring and MI-11 vault-freshness ring share
 /// this atom (gradient <30d · amber 30–90d · gray >90d/none).
 enum AvatarRing { none, gradient, amber, gray }
@@ -104,10 +125,13 @@ class Avatar extends StatelessWidget {
       ),
     };
 
+    // Initials sit under the photo, so a photo that is slow or fails to load
+    // leaves the person's initials, never a blank circle.
     Widget photo = Container(
       width: photoDimension,
       height: photoDimension,
       alignment: Alignment.center,
+      clipBehavior: Clip.antiAlias,
       foregroundDecoration: hairline
           ? BoxDecoration(
               shape: BoxShape.circle,
@@ -117,19 +141,23 @@ class Avatar extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.lineHairline,
         shape: BoxShape.circle,
-        image: image == null
-            ? null
-            : DecorationImage(image: image!, fit: BoxFit.cover),
       ),
       // Presentational — the enclosing Semantics announces [name].
-      child: image == null
-          ? ExcludeSemantics(
+      child: Stack(
+        fit: StackFit.expand,
+        alignment: Alignment.center,
+        children: <Widget>[
+          Center(
+            child: ExcludeSemantics(
               child: Text(
                 _initials(name),
                 style: initialsStyle.copyWith(color: colors.textSecondary),
               ),
-            )
-          : null,
+            ),
+          ),
+          if (image != null) AvatarPhoto(image: image!),
+        ],
+      ),
     );
 
     if (ringed) {
