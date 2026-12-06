@@ -850,3 +850,65 @@ func TestEventAndLiveCoversAreAdoptedOnce(t *testing.T) {
 	}
 	_ = ctx
 }
+
+func TestFashionWeekCoverFromStaffUpload(t *testing.T) {
+	e := socialSetup(t)
+	staff := e.shopper(t, "staff")
+	e.makeStaff(t, staff)
+	other := e.shopper(t, "other")
+	media := func(owner *service.Principal, kind, name string) string {
+		var id string
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			batch, err := repository.InsertMediaBatch(ctx, tx, owner.AccountID, kind, nil)
+			if err != nil {
+				return err
+			}
+			if _, err := repository.FillMediaBatch(ctx, tx, batch, []repository.MediaRow{{AccountID: owner.AccountID, Kind: kind, Key: "apparule/test/tmp/" + name + ".jpg", Width: 1200, Height: 476, Size: 5}}); err != nil {
+				return err
+			}
+			return tx.QueryRow(ctx, `SELECT id FROM media WHERE batch_id = $1`, batch).Scan(&id)
+		})
+		e.store.objects["apparule/test/tmp/"+name+".jpg"] = []byte("jpeg")
+		return id
+	}
+	day := e.clock.now().Add(24 * time.Hour).Format("2006-01-02")
+	body := func(extra map[string]any) map[string]any {
+		b := map[string]any{"slug": "cover-week", "name": "Cover Week", "city": "Lagos", "country": "Nigeria", "starts_on": day, "ends_on": day, "source_url": "https://example.com/cover-week"}
+		for k, v := range extra {
+			b[k] = v
+		}
+		return b
+	}
+	if r := e.call(t, staff, "POST", "/staff/fashion-weeks", body(map[string]any{"cover_media_id": media(other, "event_cover", "o1")})); r.Status != 422 {
+		t.Fatalf("someone else's cover: %d %s", r.Status, r.Body)
+	}
+	if n := e.count(t, `SELECT count(*) FROM fashion_week`); n != 0 {
+		t.Fatalf("a refused cover left %d weeks", n)
+	}
+	r := e.call(t, staff, "POST", "/staff/fashion-weeks", body(nil))
+	if m := r.json(t); r.Status != 201 || m["cover_url"] != nil {
+		t.Fatalf("a week with no cover: %d %s", r.Status, r.Body)
+	}
+	id := r.json(t)["id"].(string)
+	cover := media(staff, "event_cover", "c1")
+	r = e.call(t, staff, "PATCH", "/staff/fashion-weeks/"+id, map[string]any{"cover_media_id": cover})
+	if r.Status != 200 || !contains(r.json(t)["cover_url"].(string), "/media/covers/"+cover+".jpg") {
+		t.Fatalf("patch cover: %d %s", r.Status, r.Body)
+	}
+	if _, ok := e.store.objects["apparule/test/media/covers/"+cover+".jpg"]; !ok {
+		t.Fatalf("the cover was not copied")
+	}
+	// The hub and the page read it back; a later edit of another field keeps it.
+	if r := e.call(t, staff, "PATCH", "/staff/fashion-weeks/"+id, map[string]any{"name": "Cover Week Two"}); r.Status != 200 || r.json(t)["cover_url"] == nil {
+		t.Fatalf("an edit dropped the cover: %d %s", r.Status, r.Body)
+	}
+	for _, path := range []string{"/fashion-weeks/cover-week"} {
+		if r := e.call(t, nil, "GET", path, nil); r.Status != 200 || r.json(t)["cover_url"] == nil {
+			t.Fatalf("%s: %d %s", path, r.Status, r.Body)
+		}
+	}
+	hub := e.call(t, nil, "GET", "/fashion-weeks", nil).json(t)["items"].([]any)
+	if len(hub) != 1 || hub[0].(map[string]any)["cover_url"] == nil {
+		t.Fatalf("hub: %v", hub)
+	}
+}

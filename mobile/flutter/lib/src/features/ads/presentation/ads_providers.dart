@@ -1,6 +1,8 @@
+import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
+import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 
@@ -40,3 +42,18 @@ final FutureProviderFamily<RateCard, String?> adsRateCardProvider =
       (ref, currency) =>
           ref.watch(adsRepositoryProvider).rateCard(currency: currency),
     );
+
+/// The line under an advertiser's name on Ad Why ("Lagos · 12.4k
+/// followers"): the city and the follower count of the advertiser's profile;
+/// null when the profile has neither.
+final FutureProviderFamily<String?, String> adAdvertiserLineProvider =
+    FutureProvider.autoDispose.family<String?, String>((ref, username) async {
+      final profile = await ref
+          .watch(postRepositoryProvider)
+          .publicProfile(username);
+      return <String>[
+        if ((profile.locality ?? '').isNotEmpty) profile.locality!,
+        if (profile.followersCount > 0)
+          '${formatCount(profile.followersCount)} followers',
+      ].join(' · ');
+    });

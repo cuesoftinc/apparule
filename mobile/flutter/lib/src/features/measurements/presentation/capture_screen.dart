@@ -697,6 +697,7 @@ class _CameraStep extends StatelessWidget {
     return Sheet.show<void>(
       context,
       title: context.l10n.captureHeightLabel,
+      bodyPadding: EdgeInsets.zero,
       child: _HeightSheet(viewModel: viewModel),
     );
   }
@@ -746,12 +747,17 @@ class _HeightSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    // Figma: 32 px under Save Height on a phone, the home indicator inset
+    // included; the iPad card carries its own bottom gap.
+    final below = context.windowClass.isCompact
+        ? math.max<double>(0, 32 - MediaQuery.paddingOf(context).bottom)
+        : 0.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpaceTokens.s16,
         AppSpaceTokens.s4,
         AppSpaceTokens.s16,
-        AppSpaceTokens.s20,
+        below,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

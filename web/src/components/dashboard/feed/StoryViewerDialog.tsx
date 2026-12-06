@@ -25,23 +25,15 @@ import {
   useStoryViewer,
   useStoryViewers,
 } from "@/controllers/use-story-viewer";
-import { useReport } from "@/controllers/use-moderation";
-import type { ReportReason } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { Avatar } from "@/components/ui/Avatar";
 import { StoryRing } from "@/components/ui/StoryRing";
 import { useToasts } from "../toast-context";
+import { ReportDialog } from "../safety/ReportDialog";
 import { StoryViewersSheet } from "./StoryViewersSheet";
 
 const PHOTO_MS = 5000;
 const TICK_MS = 50;
-
-const REPORT_REASONS: { value: ReportReason; label: string }[] = [
-  { value: "spam", label: "Spam" },
-  { value: "inappropriate", label: "Inappropriate content" },
-  { value: "harassment", label: "Harassment" },
-  { value: "other", label: "Other" },
-];
 
 export interface StoryViewerDialogProps {
   /** The account whose stories are open; null closes the modal. */
@@ -158,6 +150,7 @@ function ViewerBody({
   }, []);
   const [held, setHeld] = useState(false);
   const [viewersOpen, setViewersOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [replyText, setReplyText] = useState("");
   const [replyFocused, setReplyFocused] = useState(false);
@@ -170,7 +163,7 @@ function ViewerBody({
   const safeIndex = Math.min(index, Math.max(stories.length - 1, 0));
   const story: Story | undefined = stories[safeIndex];
   const viewers = useStoryViewers(isOwn && story ? story.id : null);
-  const paused = held || viewersOpen || menuOpen || replyFocused;
+  const paused = held || viewersOpen || menuOpen || reportOpen || replyFocused;
 
   // Seen marks (POST /stories/views) for others' stories.
   const storyId = story?.id;
@@ -235,7 +228,7 @@ function ViewerBody({
   // Keyboard: arrows step (Escape closes through the dialog).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (viewersOpen || menuOpen) return;
+      if (viewersOpen || menuOpen || reportOpen) return;
       const target = e.target as HTMLElement;
       if (target.tagName === "INPUT") return;
       if (e.key === "ArrowRight") next();
@@ -243,7 +236,7 @@ function ViewerBody({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [next, prev, viewersOpen, menuOpen]);
+  }, [next, prev, viewersOpen, menuOpen, reportOpen]);
 
   const touchStart = useRef<number | null>(null);
 
@@ -375,12 +368,15 @@ function ViewerBody({
             </header>
             {menuOpen ? (
               <StoryMenu
-                story={story}
                 isOwn={isOwn}
                 onClose={() => setMenuOpen(false)}
                 onViewers={() => {
                   setMenuOpen(false);
                   setViewersOpen(true);
+                }}
+                onReport={() => {
+                  setMenuOpen(false);
+                  setReportOpen(true);
                 }}
               />
             ) : null}
@@ -573,6 +569,18 @@ function ViewerBody({
         </button>
       ) : null}
 
+      {!isOwn && story && username ? (
+        <ReportDialog
+          open={reportOpen}
+          onOpenChange={setReportOpen}
+          subject={{ kind: "story", id: story.id }}
+          blockTarget={{
+            username,
+            name: self?.display_name ?? username,
+            avatarUrl: self?.avatar_url,
+          }}
+        />
+      ) : null}
       {isOwn && story ? (
         <StoryViewersSheet
           open={viewersOpen}
@@ -702,28 +710,16 @@ function SideCard({
 }
 
 function StoryMenu({
-  story,
   isOwn,
   onClose,
   onViewers,
+  onReport,
 }: {
-  story: Story;
   isOwn: boolean;
   onClose: () => void;
   onViewers: () => void;
+  onReport: () => void;
 }) {
-  const { showToast } = useToasts();
-  const { submitting, fileReport } = useReport();
-  const [reporting, setReporting] = useState(false);
-  const submit = async (reason: ReportReason) => {
-    try {
-      await fileReport("story", story.id, reason);
-      showToast({ kind: "success", message: "Report sent — thank you" });
-      onClose();
-    } catch {
-      showToast({ kind: "error", message: "Couldn't send the report" });
-    }
-  };
   const item =
     "flex h-11 w-full cursor-pointer items-center px-4 text-left text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
   return (
@@ -741,25 +737,12 @@ function StoryMenu({
         >
           Viewers
         </button>
-      ) : reporting ? (
-        REPORT_REASONS.map((r) => (
-          <button
-            key={r.value}
-            role="menuitem"
-            type="button"
-            disabled={submitting}
-            className={item}
-            onClick={() => void submit(r.value)}
-          >
-            {r.label}
-          </button>
-        ))
       ) : (
         <button
           role="menuitem"
           type="button"
           className={clsx(item, "text-error")}
-          onClick={() => setReporting(true)}
+          onClick={onReport}
         >
           Report Story
         </button>

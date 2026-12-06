@@ -14,7 +14,7 @@ export function Trust() {
         <div className="min-[744px]:col-span-2 lg:col-span-1">
           <SectionHeader {...SECTION_COPY.trust} titleId="trust-heading" />
         </div>
-        <div className="aspect-[240/194] overflow-hidden rounded-2xl min-[744px]:aspect-auto min-[744px]:min-h-[194px] lg:min-h-0">
+        <div className="aspect-[361/200] overflow-hidden rounded-2xl min-[744px]:aspect-auto min-[744px]:min-h-[194px] lg:min-h-0">
           <LandingImage
             picture="runway-turn"
             sizes="(min-width: 1024px) 240px, (min-width: 744px) 320px, 361px"

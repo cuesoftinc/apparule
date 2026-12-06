@@ -19,6 +19,7 @@ import type {
   OrderStatus,
   Post,
   Report,
+  ReviewStatus,
 } from "@/models";
 
 export const NOW = () => new Date();
@@ -477,7 +478,7 @@ export const seedPosts: Post[] = [
       },
     ],
     likes: 34,
-    comments: 3,
+    comments: 5,
     createdDaysAgo: 2,
   }),
   makePost({
@@ -682,6 +683,28 @@ export const seedComments: Comment[] = [
     liked: false,
     hidden_by_moderation: false,
     created_at: daysAgo(0.8),
+  },
+  {
+    id: "cmt-3r",
+    post_id: "post-ankara-gown",
+    author: { id: "acc-amara", username: "amara.designs", avatar_url: null },
+    body: "@funmi.b Yes, I can cut it to midi or full length. Request it and I will quote both.",
+    like_count: 2,
+    liked: false,
+    parent_id: "cmt-3",
+    hidden_by_moderation: false,
+    created_at: daysAgo(0.7),
+  },
+  {
+    id: "cmt-3rr",
+    post_id: "post-ankara-gown",
+    author: { id: "acc-funmi", username: "funmi.b", avatar_url: null },
+    body: "@amara.designs Full length please, I will request it tonight.",
+    like_count: 1,
+    liked: false,
+    parent_id: "cmt-3",
+    hidden_by_moderation: false,
+    created_at: daysAgo(0.6),
   },
   {
     id: "cmt-4",
@@ -2027,47 +2050,79 @@ export const seedNotifications: Notification[] = [
   },
 ];
 
-// The B7a queue narrative (canvas shape): two open reports — a spam
-// comment and a reported post with its thumb — plus one actioned exemplar
-// so the audit-trail row state renders from boot. Reported comments exist
-// as previews only (the spam one was never a seeded comment; the actioned
-// one is hidden), so post comment_counts stay honest.
+// The B7a queue narrative (Figma Web 12): three open reports (a look reported
+// by three people, an account with five spam reports, a harassing comment)
+// plus one actioned exemplar so the audit trail renders from boot. Reported
+// comments exist as previews only, so post comment_counts stay honest.
 export const seedReports: Report[] = [
   {
+    id: "rep-2",
+    reporter: { id: "acc-ada", username: "ada.eze" },
+    subject_kind: "post",
+    subject_id: "post-agbada",
+    subject_preview: {
+      text: "Ceremonial robe set — traditional cut, made for movement.",
+      thumb_url: "/demo/outfit-w17.jpg",
+      author_username: "tunde.o",
+      author_display_name: "Tunde Studio",
+      author_city: "Lagos",
+      author_prior_actions: 0,
+      subject_title: "Ceremonial Robe Set",
+      price_cents: 5_500_000,
+      currency: "NGN",
+      fits_you: true,
+    },
+    reason: "other",
+    detail: "Misleading price: the price shown does not match the quote",
+    status: "open",
+    report_count: 3,
+    action: null,
+    actioned_by: null,
+    actioned_at: null,
+    created_at: hoursAgo(2),
+  },
+  {
     id: "rep-1",
+    reporter: { id: "acc-chidi", username: "chidi.n" },
+    subject_kind: "account",
+    subject_id: "fastfabrics",
+    subject_preview: {
+      text: "Buy followers cheap — link in bio",
+      thumb_url: null,
+      author_username: "fastfabrics",
+      author_city: "Lagos",
+      author_prior_actions: 1,
+    },
+    reason: "spam",
+    detail: "Spam messages: unsolicited direct messages to new followers",
+    status: "open",
+    report_count: 5,
+    action: null,
+    actioned_by: null,
+    actioned_at: null,
+    created_at: hoursAgo(5),
+  },
+  {
+    id: "rep-4",
     reporter: { id: "acc-tunde", username: "tunde.o" },
     subject_kind: "comment",
     subject_id: "cmt-spam-1",
     subject_preview: {
-      text: "🔥🔥 Buy followers cheap — link in bio",
+      text: "Nobody asked for this ugly skirt, delete your page.",
       thumb_url: null,
-      author_username: null,
+      author_username: "emeka.u",
+      author_city: "Abuja",
+      author_prior_actions: 0,
+      subject_title: "Ankara Maxi Skirt Set",
     },
-    reason: "spam",
+    reason: "harassment",
     detail: null,
     status: "open",
+    report_count: 1,
     action: null,
     actioned_by: null,
     actioned_at: null,
-    created_at: daysAgoAt(1, "21:37"),
-  },
-  {
-    id: "rep-2",
-    reporter: { id: "acc-chidi", username: "chidi.n" },
-    subject_kind: "post",
-    subject_id: "post-fabric-drop",
-    subject_preview: {
-      text: "New fabric drop — bring your vault measurements and pick a silhouette.",
-      thumb_url: "/demo/outfit-w14.jpg",
-      author_username: "amara.designs",
-    },
-    reason: "spam",
-    detail: "Reads like an ad, not an outfit post.",
-    status: "open",
-    action: null,
-    actioned_by: null,
-    actioned_at: null,
-    created_at: daysAgoAt(2, "08:19"),
+    created_at: hoursAgo(26),
   },
   {
     id: "rep-3",
@@ -2077,11 +2132,15 @@ export const seedReports: Report[] = [
     subject_preview: {
       text: "DM for the exact same aso-oke, half the price 👀",
       thumb_url: null,
-      author_username: null,
+      author_username: "tola.mak",
+      author_city: "Lagos",
+      author_prior_actions: 0,
+      subject_title: "Aso Oke Set",
     },
     reason: "counterfeit",
     detail: "Selling knockoffs of maisonbisi pieces in the comments.",
     status: "actioned",
+    report_count: 1,
     action: "hide_post", // comment subject — renders as hide_comment
     actioned_by: { id: "acc-sarah", username: "mod.sarah" },
     actioned_at: daysAgoAt(5, "09:12"),
@@ -2133,4 +2192,21 @@ export const seedFollows: [string, string][] = [
   ["acc-emeka", "amara.designs"],
   ["acc-emeka", "tunde.o"],
   ["acc-tola", "maisonbisi"],
+];
+
+/** Held posts by owner (the Under Review screen reads one as its author). */
+export const seedReviews: { owner: string; review: ReviewStatus }[] = [
+  {
+    owner: "kiki.adeyemi",
+    review: {
+      post_id: "post-review-1",
+      caption: "Strapless Ankara dress, cut to your measurements.",
+      thumb_url: "/demo/outfit-w01.jpg",
+      created_at: hoursAgo(1),
+      step: 2,
+      steps: 4,
+      reason:
+        "We could not confirm it is fashion, so a person is taking a look. Usually within a day.",
+    },
+  },
 ];

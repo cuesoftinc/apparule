@@ -1,14 +1,9 @@
 // LIVE, EVENT and FASHION WEEK entities — api.md §2.9 (openapi LiveStream,
 // Event, FashionWeek, Attendee, LiveSummary); D73, D74, D85 rules.
 
-export interface AccountRef {
-  id: string;
-  username: string;
-  display_name: string;
-  avatar_url: string | null;
-  is_designer?: boolean;
-  verified?: boolean;
-}
+import type { AccountRef } from "./reel";
+
+export type { AccountRef };
 
 export type LiveStatus = "scheduled" | "preparing" | "live" | "ended" | "cut";
 

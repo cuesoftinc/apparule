@@ -209,6 +209,9 @@ class EarningsRepositoryApi implements EarningsRepository {
   }
 
   @override
+  bool get canRequestPayout => false;
+
+  @override
   Future<Earnings> requestPayout() => throw UnsupportedError(
     'The API settles payouts on its own; there is no early-payout route',
   );

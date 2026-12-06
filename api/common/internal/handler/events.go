@@ -161,7 +161,7 @@ func decodeFashionWeek(w http.ResponseWriter, r *http.Request) (service.FashionW
 	in := service.FashionWeekInput{Has: map[string]bool{}}
 	ok := decodeKeys(w, r, func(k string, v json.RawMessage) error {
 		dst := map[string]*string{"slug": &in.Slug, "name": &in.Name, "city": &in.City, "country": &in.Country,
-			"starts_on": &in.StartsOn, "ends_on": &in.EndsOn, "source_url": &in.SourceURL}[k]
+			"starts_on": &in.StartsOn, "ends_on": &in.EndsOn, "source_url": &in.SourceURL, "cover_media_id": &in.CoverMediaID}[k]
 		if dst == nil {
 			return nil
 		}

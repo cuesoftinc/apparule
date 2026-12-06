@@ -108,6 +108,7 @@ type run struct {
 	account map[string]string     // username -> account id
 	design  map[string]string     // username -> designer profile id
 	avatar  map[string]*string
+	covers  map[string]*cover // by slot name (covers.go)
 	// walkerPhotos are the photographs of the walker's own stories (social.go).
 	walkerPhotos []photo
 	// chatsAdult is set once the walkers' age bands are written.
@@ -153,6 +154,9 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 		return nil, err
 	}
 	if err := r.putSocialObjects(store); err != nil {
+		return nil, err
+	}
+	if err := r.putCoverObjects(store); err != nil {
 		return nil, err
 	}
 	var retiredKeys []string

@@ -101,6 +101,7 @@ func (s *Services) VerifyPayment(ctx context.Context, p *Principal, requestID, r
 	if len(reference) < 5 || len(reference) > 100 || !strings.HasPrefix(reference, "apr_") {
 		return "", invalid("Invalid payment reference")
 	}
+	var provider, session string
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		o, err := repository.OrderByReference(ctx, tx, reference)
 		if err != nil {
@@ -112,7 +113,16 @@ func (s *Services) VerifyPayment(ctx context.Context, p *Principal, requestID, r
 		if o.ID != requestID || o.Status != "quoted" || o.Payment == nil || o.Payment.State != "pending" || o.Reference == nil || *o.Reference != reference {
 			return conflict("payment_not_pending", "This payment is not pending")
 		}
-		claimed, err := repository.ClaimPaymentVerification(ctx, tx, reference)
+		provider, session, err = repository.PaymentAttemptCheckout(ctx, tx, reference)
+		if err != nil {
+			return err
+		}
+		// Stripe's session read is cheap and the app polls it every few seconds.
+		window := time.Minute
+		if provider == "stripe" {
+			window = 2 * time.Second
+		}
+		claimed, err := repository.ClaimPaymentVerificationWithin(ctx, tx, reference, window)
 		if err != nil {
 			return err
 		}
@@ -123,6 +133,9 @@ func (s *Services) VerifyPayment(ctx context.Context, p *Principal, requestID, r
 	})
 	if err != nil {
 		return "", err
+	}
+	if provider == "stripe" {
+		return s.verifyStripeOrder(ctx, reference, session)
 	}
 	data, err := s.verifyReference(ctx, reference)
 	if err != nil {

@@ -18,8 +18,9 @@ import { SECCOMP_FD } from "./seccomp-filter";
  * Video before the upload gate (ruling C25): the gate only ever sees a clip
  * this gateway re-encoded itself. The container header is never believed:
  * the clip is decoded and re-encoded to one video stream at a constant frame
- * rate and bounded size, with audio, subtitles, data streams, chapters and
- * every metadata block dropped, and the length is what the decoder counted,
+ * rate and bounded size, with the original audio kept as one AAC stream
+ * (ruling D68) and subtitles, data streams, chapters and every metadata block
+ * dropped, and the length is what the decoder counted,
  * measured again on the output. Anything that will not decode cleanly, or
  * runs past the limit, is refused: nothing is judged on a part of a clip.
  *
@@ -66,9 +67,24 @@ export const DEFAULT_VIDEO_LIMITS: VideoLimits = {
   sandbox: "bwrap",
 };
 
+/** The part of the clip the person kept and the still they chose, in seconds. */
+export interface ClipEdit {
+  /** Where the kept part starts in the source; 0 when absent. */
+  start?: number;
+  /** Where it ends in the source; the source's end when absent. */
+  end?: number;
+  /** The cover still, counted from the start of the kept part; the first second when absent. */
+  cover?: number;
+}
+
 export interface NormalisedVideo {
-  /** MP4, one H.264 video stream, no audio, no metadata. */
+  /** MP4, one H.264 video stream, at most one AAC audio stream, no metadata: what is stored. */
   data: Buffer;
+  /**
+   * The same video stream copied bit for bit into an MP4 of its own, no audio:
+   * the gate takes one video stream and nothing else, so this is what it judges.
+   */
+  silent: Buffer;
   /** A JPEG still taken from the output, for the poster. */
   poster: Buffer;
   /** Counted by decoding the output. */
@@ -199,11 +215,32 @@ const unavailable = () =>
 const clean = (run: FfmpegResult): boolean =>
   run.stopped === null && run.exitCode === 0 && run.stderr.trim() === "";
 
+/** A kept part must be a real stretch of the source, never longer than the limit. */
+const keptPart = (edit: ClipEdit, limits: VideoLimits) => {
+  const start = edit.start ?? 0;
+  const { end } = edit;
+  if (!Number.isFinite(start) || start < 0) throw badEdit();
+  if (end === undefined) return { start, length: null };
+  if (!Number.isFinite(end) || end - start < 0.5) throw badEdit();
+  if (end - start > limits.maxSeconds) throw tooLong(limits);
+  return { start, length: end - start };
+};
+
+const badEdit = () =>
+  new ApiError(422, "invalid_clip_edit", "That trim can't be used");
+
 export const normaliseVideo = async (
   input: Buffer,
   limits: VideoLimits = DEFAULT_VIDEO_LIMITS,
   run: RunFfmpeg = runFfmpeg,
+  edit: ClipEdit = {},
 ): Promise<NormalisedVideo> => {
+  const kept = keptPart(edit, limits);
+  if (
+    edit.cover !== undefined &&
+    (!Number.isFinite(edit.cover) || edit.cover < 0)
+  )
+    throw badEdit();
   // Before anything is written or run: only a clip in an accepted container
   // gets to ffmpeg, and ffmpeg is told which demuxer to use.
   const container = detectVideoContainer(input);
@@ -212,6 +249,7 @@ export const normaliseVideo = async (
   const dir = await mkdtemp(join(tmpdir(), "apparule-video-"));
   const source = join(dir, "in.bin");
   const target = join(dir, "out.mp4");
+  const silent = join(dir, "silent.mp4");
   const stopAtUs = limits.maxSeconds * 1_000_000;
   const common = [
     "-hide_banner",
@@ -275,12 +313,15 @@ export const normaliseVideo = async (
     const edge = limits.maxEdge;
     const encoded = await execute([
       ...common,
+      ...(kept.start > 0 ? ["-ss", kept.start.toFixed(3)] : []),
       ...reading(demuxer, limits.maxInputPixels),
       "-i",
       source,
+      ...(kept.length === null ? [] : ["-t", kept.length.toFixed(3)]),
       "-map",
       "0:v:0",
-      "-an",
+      "-map",
+      "0:a:0?",
       "-sn",
       "-dn",
       "-map_metadata",
@@ -299,6 +340,14 @@ export const normaliseVideo = async (
       "main",
       "-pix_fmt",
       "yuv420p",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "96k",
+      "-ac",
+      "2",
+      "-ar",
+      "44100",
       "-movflags",
       "+faststart",
       "-fs",
@@ -315,12 +364,40 @@ export const normaliseVideo = async (
     if ((await stat(target)).size >= limits.maxOutputBytes)
       throw tooLarge(limits);
 
-    // The length is what a decoder counts on the clip we will hand over.
-    const decoded = await execute([
+    // The gate's copy: the same video stream, nothing else in the file.
+    const copied = await execute([
       ...common,
       ...reading("mov", 2 * limits.maxEdge * limits.maxEdge),
       "-i",
       target,
+      "-map",
+      "0:v:0",
+      "-c",
+      "copy",
+      "-sn",
+      "-dn",
+      "-map_metadata",
+      "-1",
+      "-map_chapters",
+      "-1",
+      "-movflags",
+      "+faststart",
+      "-fs",
+      String(limits.maxOutputBytes),
+      "-protocol_whitelist",
+      "file",
+      "-f",
+      "mp4",
+      silent,
+    ]);
+    if (!clean(copied)) throw unreadable();
+
+    // The length is what a decoder counts on the clip the gate will judge.
+    const decoded = await execute([
+      ...common,
+      ...reading("mov", 2 * limits.maxEdge * limits.maxEdge),
+      "-i",
+      silent,
       "-map",
       "0:v:0",
       "-f",
@@ -332,15 +409,19 @@ export const normaliseVideo = async (
     const seconds = decoded.outTimeUs / 1_000_000;
     if (seconds > limits.maxSeconds) throw tooLong(limits);
 
-    // The poster is one frame of our own output, taken about a second in.
+    // The poster is one frame of our own output: the chosen cover, else about a second in.
+    const stillAt =
+      edit.cover === undefined
+        ? Math.min(1, seconds / 2)
+        : Number(Math.min(edit.cover, Math.max(0, seconds - 0.1)).toFixed(3));
     const still = join(dir, "poster.jpg");
     const posterRun = await execute([
       ...common,
       "-ss",
-      String(Math.min(1, seconds / 2)),
+      String(stillAt),
       ...reading("mov", 2 * limits.maxEdge * limits.maxEdge),
       "-i",
-      target,
+      silent,
       "-map",
       "0:v:0",
       "-frames:v",
@@ -358,6 +439,7 @@ export const normaliseVideo = async (
 
     return {
       data: await readFile(target),
+      silent: await readFile(silent),
       poster: await readFile(still),
       seconds,
       frames: decoded.frames,

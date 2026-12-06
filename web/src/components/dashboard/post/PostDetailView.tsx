@@ -1,247 +1,576 @@
 "use client";
 
-// Post detail (B2 modal body + /p/{id} permalink): IG desktop pattern —
-// media left, detail right (header · caption · comments · action row ·
-// composer · request CTA). Render-only over usePost.
-import { useState, type FormEvent } from "react";
+// Post detail (B2 post dialog, the /p/{id} permalink and the phone post
+// page; Figma "Post Detail", "Post Permalink"): media left, detail right on
+// tablet and desktop (Post bar, author header, Like · Comment · Repost ·
+// Share · Save, price row, caption, comments, quick reactions, composer); one
+// column on a phone, where View all comments opens the comments sheet.
+// States: loading skeleton, error, and the signed-out permalink with its
+// Sign In to Request block. Render-only over usePost and use-reel-comments.
+import { useRef, useState, type ReactNode } from "react";
+import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { Post } from "@/models";
-import { formatAgo, formatMoney } from "@/lib/format";
-import { usePost } from "@/controllers/use-post";
 import { useAuth } from "@/auth/AuthContext";
+import { usePost } from "@/controllers/use-post";
+import {
+  COMMENT_MAX,
+  useReelComments,
+  type CommentAuthorSeed,
+} from "@/controllers/use-reel-comments";
+import { approxNaira, formatAgoLong, formatMoney } from "@/lib/format";
+import { MenuGlyph } from "@/components/icons/MenuGlyph";
+import { useMediaQuery } from "@/components/reels/use-media-query";
 import { ActionRow } from "@/components/ui/ActionRow";
 import { Avatar } from "@/components/ui/Avatar";
-import { Button } from "@/components/ui/Button";
-import { CommentRow } from "@/components/ui/CommentRow";
-import { IconButton } from "@/components/ui/IconButton";
-import { Input } from "@/components/ui/Input";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { maybeFirstSaveToast } from "../first-save";
 import { useToasts } from "../toast-context";
+import { CommentComposer } from "./CommentComposer";
+import { CommentList, CommentsSkeleton } from "./CommentList";
+
+export type PostDetailVariant = "dialog" | "page";
 
 export interface PostDetailViewProps {
   postId: string;
+  /** dialog: inside PostDialog; page: the permalink body. */
+  variant?: PostDetailVariant;
+  /** Page variant: the viewer has no session, so Sign In to Request leads. */
+  signedOut?: boolean;
+  onClose?: () => void;
+  onBack?: () => void;
   onRequest?: (post: Post) => void;
   onOverflow?: (post: Post) => void;
 }
 
+const ICON_BTN =
+  "grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+
+/** The Post bar: back chevron and a centred title (phone, permalink). */
+function PageBar({
+  onBack,
+  className,
+}: {
+  onBack?: () => void;
+  className?: string;
+}) {
+  return (
+    <div className={clsx("box-content flex h-11 items-center px-2", className)}>
+      <button
+        type="button"
+        aria-label="Back"
+        onClick={onBack}
+        className={ICON_BTN}
+      >
+        <ChevronLeft size={24} />
+      </button>
+      <h2 className="flex-1 pr-11 text-center font-display text-body-lg font-bold text-text">
+        Post
+      </h2>
+    </div>
+  );
+}
+
+/** The Dialog Header: left-aligned title and Close, hairline under it. */
+function DialogBar({
+  onClose,
+  className,
+}: {
+  onClose?: () => void;
+  className?: string;
+}) {
+  return (
+    <div
+      className={clsx(
+        "h-16 items-center gap-2 border-b border-border pl-4 pr-3 md:h-[88px] md:pt-6",
+        className,
+      )}
+    >
+      <h2 className="flex-1 truncate font-display text-[17px] font-bold leading-[22px] text-text">
+        Post
+      </h2>
+      <button
+        type="button"
+        aria-label="Close"
+        onClick={onClose}
+        className={ICON_BTN}
+      >
+        <X size={24} />
+      </button>
+    </div>
+  );
+}
+
+function MediaPane({ post, className }: { post: Post; className?: string }) {
+  const [slide, setSlide] = useState(0);
+  const media = post.media;
+  const index = Math.min(slide, media.length - 1);
+  return (
+    <div className={clsx("relative min-h-0", className)}>
+      <div
+        data-testid="post-detail-media"
+        className="relative aspect-[4/5] w-full overflow-hidden rounded-card bg-border/30 md:max-h-full"
+      >
+        <Image
+          src={media[index]?.url ?? ""}
+          alt={media[index]?.alt_text ?? ""}
+          fill
+          priority
+          sizes="(max-width: 768px) 100vw, 660px"
+          className="object-cover"
+        />
+        {media.length > 1 ? (
+          <>
+            <span
+              data-testid="carousel-count"
+              className="tnum absolute right-3 top-3 flex h-[22px] items-center rounded-pill bg-media-pill px-2 text-micro font-semibold text-on-media"
+            >
+              {index + 1}/{media.length}
+            </span>
+            {index > 0 ? (
+              <button
+                type="button"
+                aria-label="Previous image"
+                onClick={() => setSlide(index - 1)}
+                className="absolute left-2 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
+              >
+                <ChevronLeft size={18} />
+              </button>
+            ) : null}
+            {index < media.length - 1 ? (
+              <button
+                type="button"
+                aria-label="Next image"
+                onClick={() => setSlide(index + 1)}
+                className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
+              >
+                <ChevronRight size={18} />
+              </button>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function PostSkeleton({
+  variant,
+  signedOut,
+  onBack,
+  onClose,
+}: Pick<PostDetailViewProps, "variant" | "signedOut" | "onBack" | "onClose">) {
+  return (
+    <div
+      aria-busy="true"
+      data-testid="post-detail-loading"
+      className={layoutClasses(variant ?? "dialog", signedOut ?? false)}
+    >
+      {variant === "dialog" ? (
+        <>
+          <PageBar onBack={onClose} className="pt-6 md:hidden" />
+          <DialogBar
+            onClose={onClose}
+            className="hidden md:col-start-2 md:row-start-1 md:flex"
+          />
+        </>
+      ) : signedOut ? null : (
+        <PageBar
+          onBack={onBack}
+          className="pt-6 md:col-start-2 md:row-start-1"
+        />
+      )}
+      <div className="flex items-center gap-2 px-3 py-0.5 md:col-start-2 md:row-start-2">
+        <Skeleton kind="avatar" className="size-11" />
+        <div className="flex flex-1 flex-col gap-2">
+          <Skeleton kind="line" className="h-3 w-28" />
+          <Skeleton kind="line" className="h-3 w-20" />
+        </div>
+      </div>
+      <div className="md:col-start-1 md:row-span-4 md:row-start-1">
+        <div className="aspect-[4/5] w-full md:h-full md:max-h-full">
+          <Skeleton kind="media" className="h-full rounded-card" />
+        </div>
+      </div>
+      <div className="flex flex-col gap-3 px-4 py-4 md:col-start-2 md:row-start-3">
+        <Skeleton kind="line" className="h-3 w-full" />
+        <Skeleton kind="line" className="h-3 w-2/3" />
+        <div className="hidden md:block">
+          <h2 className="py-2 text-center font-display text-[18px] font-medium leading-[22px] text-text">
+            Comments
+          </h2>
+          <CommentsSkeleton />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The grid the three layouts share; children place themselves on it. */
+function layoutClasses(variant: PostDetailVariant, signedOut: boolean): string {
+  if (variant === "dialog") {
+    return "grid h-full min-h-0 grid-cols-1 md:grid-cols-[minmax(0,1fr)_420px] md:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
+  }
+  if (signedOut) {
+    return "mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-y-0 pb-10 md:max-[1263px]:grid-cols-[minmax(0,540px)_minmax(0,1fr)] md:max-[1263px]:px-8 min-[1264px]:grid-cols-[660px_420px] min-[1264px]:px-0";
+  }
+  return "grid min-h-[calc(100vh-6rem)] grid-cols-1 md:h-screen md:min-h-0 md:grid-cols-[579px_minmax(0,1fr)] md:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
+}
+
 export function PostDetailView({
   postId,
+  variant = "dialog",
+  signedOut = false,
+  onClose,
+  onBack,
   onRequest,
   onOverflow,
 }: PostDetailViewProps) {
-  const { post, comments, loading, error, toggleLike, toggleSave, addComment } =
-    usePost(postId);
+  const detail = usePost(postId);
   const { account } = useAuth();
   const { showToast } = useToasts();
-  const [slide, setSlide] = useState(0);
+  const wide = useMediaQuery("(min-width: 768px)");
+  const me: CommentAuthorSeed | null = account
+    ? {
+        id: account.id,
+        username: account.username,
+        avatar_url: account.avatar_url,
+      }
+    : null;
+  const thread = useReelComments(postId, me, (_id, delta) =>
+    detail.bumpComments(delta),
+  );
   const [draft, setDraft] = useState("");
-  const [posting, setPosting] = useState(false);
+  const [replyTo, setReplyTo] = useState<{
+    id: string;
+    username: string;
+  } | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { post } = detail;
 
-  if (loading) {
+  if (detail.loading) {
     return (
-      <div aria-busy="true" className="grid gap-4 md:grid-cols-2">
-        <Skeleton kind="media" />
-        <Skeleton kind="card" />
+      <PostSkeleton
+        variant={variant}
+        signedOut={signedOut}
+        onBack={onBack}
+        onClose={onClose}
+      />
+    );
+  }
+  if (detail.error || !post) {
+    return (
+      <div className="grid min-h-80 place-items-center">
+        <ErrorState
+          title="This post isn't available"
+          body="It may have been removed, or the connection dropped."
+          onRetry={detail.retry}
+        />
       </div>
     );
   }
-  if (error || !post) {
-    return (
-      <p role="alert" className="py-12 text-center text-body text-text-2">
-        This post isn&apos;t available anymore.
-      </p>
-    );
-  }
 
-  const media = post.media[Math.min(slide, post.media.length - 1)];
+  const name = post.designer.display_name;
+  const authorHref = `/dashboard/${post.designer.username}`;
+  const subline = [post.designer.city, "Made to Measure"]
+    .filter(Boolean)
+    .join(" · ");
+  const approx =
+    post.base_price_cents !== null
+      ? approxNaira(post.base_price_cents, post.currency)
+      : null;
 
-  const submitComment = async (e: FormEvent) => {
-    e.preventDefault();
-    const body = draft.trim();
-    if (!body || posting) return;
-    setPosting(true);
+  const sendComment = async () => {
+    const text = draft.trim();
+    if (!text || text.length > COMMENT_MAX) return;
+    const parent = replyTo?.id ?? null;
     setDraft("");
-    try {
-      await addComment(body);
-    } catch {
-      setDraft(body);
-      showToast({ kind: "error", message: "Couldn't post the comment" });
-    } finally {
-      setPosting(false);
-    }
+    setReplyTo(null);
+    const ok = await thread.send(text, parent);
+    if (!ok) setDraft(text);
   };
 
-  return (
-    <article className="grid gap-0 overflow-hidden rounded-card border border-border bg-bg-elev md:grid-cols-[1.2fr_1fr]">
-      <figure className="relative aspect-square bg-border/30">
-        <Image
-          src={media?.url ?? ""}
-          alt={media?.alt_text ?? ""}
-          fill
-          sizes="(max-width: 768px) 100vw, 640px"
-          className="object-cover"
-        />
-        {post.media.length > 1 ? (
-          <>
-            <IconButton
-              aria-label="Previous image"
-              className="absolute left-2 top-1/2 -translate-y-1/2 bg-bg/70"
-              onClick={() => setSlide((s) => Math.max(0, s - 1))}
-              disabled={slide === 0}
-            >
-              <ChevronLeft size={24} />
-            </IconButton>
-            <IconButton
-              aria-label="Next image"
-              className="absolute right-2 top-1/2 -translate-y-1/2 bg-bg/70"
-              onClick={() =>
-                setSlide((s) => Math.min(post.media.length - 1, s + 1))
-              }
-              disabled={slide === post.media.length - 1}
-            >
-              <ChevronRight size={24} />
-            </IconButton>
-            <figcaption className="sr-only">
-              Image {slide + 1} of {post.media.length}
-            </figcaption>
-          </>
-        ) : null}
-      </figure>
+  const startReply = (c: { id: string; author: { username: string } }) => {
+    setReplyTo({ id: c.id, username: c.author.username });
+    setDraft((d) => (d.trim() ? d : `@${c.author.username} `));
+    if (!wide) setSheetOpen(true);
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
 
-      <div className="flex max-h-[640px] min-w-0 flex-col">
-        <header className="flex items-center gap-2 border-b border-border px-4 py-3">
-          {/* Avatar + username share one profile link — the avatar is never
-              a dead zone (entity-navigation rule, Decided 2026-07-22). */}
-          <Link
-            href={`/dashboard/${post.designer.username}`}
-            data-testid="detail-author-link"
-            className="flex min-w-0 items-center gap-2"
-          >
+  const openComments = () => {
+    if (wide) inputRef.current?.focus();
+    else setSheetOpen(true);
+  };
+
+  const guard = (message: string, action: () => Promise<unknown>) =>
+    action().catch(() => showToast({ kind: "error", message }));
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/p/${post.id}`,
+      );
+    } catch {
+      // clipboard unavailable
+    }
+    showToast({ kind: "neutral", message: "Link copied" });
+    void detail.share().catch(() => undefined);
+  };
+
+  const composer = (
+    <CommentComposer
+      me={me}
+      draft={draft}
+      onDraftChange={setDraft}
+      replyingTo={replyTo?.username ?? null}
+      onCancelReply={() => setReplyTo(null)}
+      sendFailed={thread.sendFailed}
+      onSubmit={() => void sendComment()}
+      inputRef={inputRef}
+    />
+  );
+
+  const list = (
+    <CommentList
+      status={thread.status}
+      threads={thread.threads}
+      empty={thread.empty}
+      posting={thread.posting}
+      designerUsername={post.designer.username}
+      hasMore={thread.hasMore}
+      onLike={thread.toggleLike}
+      onReply={startReply}
+      onRetry={thread.retry}
+      onLoadMore={thread.loadMore}
+    />
+  );
+
+  const signedOutBlock: ReactNode = signedOut ? (
+    <div className="flex flex-col gap-3 px-4 pb-4 pt-6 md:col-start-2 md:row-start-1 md:pt-[44px]">
+      <p className="text-body text-text-2">
+        Sign in to request this outfit made to your measurements.
+      </p>
+      <Link
+        href="/signin"
+        className="grid h-11 cursor-pointer place-items-center rounded-pill bg-accent text-body font-semibold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+      >
+        Sign In to Request
+      </Link>
+    </div>
+  ) : null;
+
+  return (
+    <article
+      data-testid="post-detail"
+      data-variant={variant}
+      className={layoutClasses(variant, signedOut)}
+    >
+      {variant === "dialog" ? (
+        <>
+          <PageBar onBack={onClose} className="pt-6 md:hidden" />
+          <DialogBar
+            onClose={onClose}
+            className="hidden md:col-start-2 md:row-start-1 md:flex"
+          />
+        </>
+      ) : signedOut ? (
+        signedOutBlock
+      ) : (
+        <PageBar
+          onBack={onBack}
+          className="pt-6 md:col-start-2 md:row-start-1"
+        />
+      )}
+
+      <header className="flex items-center gap-2 py-0.5 pl-3 pr-1 md:col-start-2 md:row-start-2">
+        <Link
+          href={authorHref}
+          data-testid="detail-author-link"
+          className="flex min-w-0 flex-1 items-center gap-2"
+        >
+          <span className="grid size-11 shrink-0 place-items-center">
             <Avatar
               size={32}
-              name={post.designer.display_name}
+              ring="gradient"
+              name={name}
               src={post.designer.avatar_url}
-              verified={post.designer.verified}
             />
-            <span className="truncate text-body font-semibold text-text">
-              {post.designer.username}
+          </span>
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate font-display text-body font-bold text-text">
+              {name}
             </span>
-          </Link>
-          {onOverflow ? (
-            <IconButton
-              aria-label="More options"
-              size="sm"
-              className="ml-auto"
-              onClick={() => onOverflow(post)}
-            >
-              <MoreHorizontal size={24} />
-            </IconButton>
-          ) : null}
-        </header>
+            <span className="truncate text-micro text-text-2">{subline}</span>
+          </span>
+        </Link>
+        {onOverflow ? (
+          <button
+            type="button"
+            aria-label="More options"
+            onClick={() => onOverflow(post)}
+            className={ICON_BTN}
+          >
+            <MenuGlyph />
+          </button>
+        ) : null}
+      </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-          <p className="text-body text-text">
-            <Link
-              href={`/dashboard/${post.designer.username}`}
-              className="pr-1 font-semibold"
-            >
-              {post.designer.username}
-            </Link>
-            {post.caption}
-          </p>
-          <p className="pt-1 text-caption text-text-2">
-            {post.style_tags.map((t) => `#${t}`).join(" ")}
+      <MediaPane
+        post={post}
+        className={clsx(
+          "md:col-start-1 md:row-start-1 md:row-span-4",
+          variant === "page" && !signedOut && "md:flex md:items-center",
+          variant === "dialog" &&
+            "md:self-stretch md:border-r md:border-border",
+        )}
+      />
+
+      <div
+        className={clsx(
+          "min-h-0 md:col-start-2",
+          signedOut ? "md:row-start-3 md:row-span-2" : "md:row-start-3",
+          variant === "dialog" || !signedOut ? "md:overflow-y-auto" : "",
+        )}
+      >
+        <ActionRow
+          liked={post.liked}
+          saved={post.saved}
+          reposted={post.reposted ?? false}
+          likeCount={post.like_count}
+          commentCount={post.comment_count}
+          repostCount={post.repost_count ?? 0}
+          shareCount={post.share_count ?? 0}
+          onToggleLike={() =>
+            void guard("Couldn't like the post", detail.toggleLike)
+          }
+          onToggleSave={() => {
+            const wasSaved = post.saved;
+            void guard("Couldn't save the post", () =>
+              detail.toggleSave().then(() => {
+                if (!wasSaved) {
+                  maybeFirstSaveToast(showToast, account?.username ?? null);
+                }
+              }),
+            );
+          }}
+          onToggleRepost={() =>
+            void guard("Couldn't repost", detail.toggleRepost)
+          }
+          onComment={openComments}
+          onShare={() => void copyLink()}
+          className="px-1.5"
+        />
+
+        <div className="flex items-center gap-2 px-4 pb-2 pt-1">
+          <span className="tnum font-display text-body-lg font-bold text-text">
             {post.base_price_cents !== null
-              ? ` · from ${formatMoney(post.base_price_cents, post.currency)}`
-              : " · quote on request"}
-            {` · ${post.turnaround_days}d turnaround`}
-          </p>
-
-          {comments.length > 0 ? (
-            <ul className="flex flex-col pt-3" aria-label="Comments">
-              {comments.map((comment) => (
-                <li key={comment.id}>
-                  <CommentRow
-                    comment={comment}
-                    authorHref={`/dashboard/${comment.author.username}`}
-                    posting={comment.id.startsWith("optimistic-")}
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="pt-4 text-caption text-text-2">
-              No comments yet — start the conversation.
-            </p>
-          )}
-        </div>
-
-        <footer className="flex flex-col gap-3 border-t border-border px-4 py-3">
-          <ActionRow
-            liked={post.liked}
-            saved={post.saved}
-            likeCount={post.like_count}
-            onToggleLike={() =>
-              toggleLike().catch(() =>
-                showToast({
-                  kind: "error",
-                  message: "Couldn't like the post",
-                  onRetry: () => void toggleLike(),
-                }),
-              )
-            }
-            onToggleSave={() => {
-              const wasSaved = post.saved;
-              toggleSave()
-                .then(() => {
-                  if (!wasSaved) {
-                    maybeFirstSaveToast(showToast, account?.username ?? null);
-                  }
-                })
-                .catch(() =>
-                  showToast({
-                    kind: "error",
-                    message: "Couldn't save the post",
-                  }),
-                );
-            }}
-          />
-          <p className="text-caption text-text-2">
-            {formatAgo(post.created_at)}
-          </p>
-          {onRequest ? (
-            <Button
-              kind="gradient-primary"
-              onClick={() => onRequest(post)}
+              ? formatMoney(post.base_price_cents, post.currency)
+              : "Quote on request"}
+          </span>
+          {approx ? (
+            <span className="text-micro text-text-2">{approx}</span>
+          ) : null}
+          {post.fits_you ? (
+            <span
+              data-testid="fits-badge"
+              className="flex items-center gap-1.5 rounded-pill bg-fits-tint px-3 py-1 text-micro font-semibold text-fits"
+            >
+              <Check size={14} aria-hidden />
+              Fits You
+            </span>
+          ) : null}
+          {onRequest && !signedOut ? (
+            <button
+              type="button"
               data-testid="detail-request-cta"
+              onClick={() => onRequest(post)}
+              className="ml-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
             >
               Request this outfit
-            </Button>
+            </button>
           ) : null}
-          <form className="flex items-center gap-2" onSubmit={submitComment}>
-            <label htmlFor={`comment-${post.id}`} className="sr-only">
-              Add a comment
-            </label>
-            <Input
-              id={`comment-${post.id}`}
-              placeholder="Add a comment…"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              maxLength={500}
-            />
-            <Button
-              kind="link"
-              type="submit"
-              disabled={draft.trim().length === 0 || posting}
+        </div>
+
+        <CaptionBlock name={name} href={authorHref} caption={post.caption} />
+
+        {post.comment_count > 0 ? (
+          <div className="flex min-h-11 items-center px-4">
+            <button
+              type="button"
+              onClick={openComments}
+              className="cursor-pointer text-micro text-text-2 hover:text-text"
             >
-              Post
-            </Button>
-          </form>
-        </footer>
+              View all {post.comment_count} comments
+            </button>
+          </div>
+        ) : null}
+        <div className="px-4 pb-4">
+          <time
+            dateTime={post.created_at}
+            suppressHydrationWarning
+            className="text-micro text-text-2"
+          >
+            {formatAgoLong(post.created_at)}
+          </time>
+        </div>
+
+        {wide ? list : null}
       </div>
+
+      {wide && !signedOut ? (
+        <div className="md:col-start-2 md:row-start-4">{composer}</div>
+      ) : null}
+      {wide && signedOut ? (
+        <div className="px-4 py-3 text-caption text-text-2 md:col-start-2 md:row-start-4">
+          <Link href="/signin" className="font-semibold text-accent-text">
+            Sign in
+          </Link>{" "}
+          to comment, like or request this outfit.
+        </div>
+      ) : null}
+
+      {!wide ? (
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen} title="Comments">
+          <div className="-mx-4 -mb-4 flex max-h-[60vh] flex-col">
+            <div className="min-h-0 flex-1 overflow-y-auto">{list}</div>
+            {signedOut ? null : composer}
+          </div>
+        </Sheet>
+      ) : null}
     </article>
+  );
+}
+
+function CaptionBlock({
+  name,
+  href,
+  caption,
+}: {
+  name: string;
+  href: string;
+  caption: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <p className={clsx("px-4 text-body text-text", !open && "line-clamp-2")}>
+      <Link href={href}>{name}</Link> {caption}
+      {!open && caption.length > 80 ? (
+        <>
+          {" "}
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="cursor-pointer text-text-2"
+          >
+            more
+          </button>
+        </>
+      ) : null}
+    </p>
   );
 }

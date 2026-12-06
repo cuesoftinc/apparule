@@ -123,6 +123,13 @@ type AdReach struct {
 	Under *int64 `json:"under,omitempty"`
 }
 
+// AdAudienceSize is how many people an audience rule reaches: a figure
+// rounded to the nearest 100, or "under" 1,000 and no number (D78).
+type AdAudienceSize struct {
+	About *int64 `json:"about,omitempty"`
+	Under *int64 `json:"under,omitempty"`
+}
+
 type AdEstimate struct {
 	Impressions AdRange `json:"impressions"`
 	Reach       AdReach `json:"reach"`
@@ -135,6 +142,7 @@ type AdReportTotals struct {
 	Impressions  int64   `json:"impressions"`
 	Reach        int64   `json:"reach"`
 	Clicks       int64   `json:"clicks"`
+	Saves        int64   `json:"saves"`
 	CTR          float64 `json:"ctr"`
 	SpendMinor   int64   `json:"spend_minor"`
 	Remaining    int64   `json:"remaining_minor"`

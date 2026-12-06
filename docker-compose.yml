@@ -319,7 +319,10 @@ services:
       STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-minioadmin}
       STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
       # Empty = notify-only (self-host without payments, §10.2).
-      PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
+      # commerce alone talks to Paystack's emulator locally (bank resolve, payouts, refunds);
+      # common stays without a Paystack key so orders and ads pay through Stripe.
+      PAYSTACK_SECRET_KEY: ${COMMERCE_PAYSTACK_SECRET_KEY:-${PAYSTACK_SECRET_KEY:-}}
+      PAYSTACK_BASE_URL: ${PAYSTACK_BASE_URL:-https://api.paystack.co}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_BASE_URL: ${STRIPE_API_BASE:-https://api.stripe.com}
       GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
@@ -401,6 +404,16 @@ services:
   # Stripe's hosted Checkout for the local stack (no Stripe key here): the
   # pay page opens on the phone at STRIPE_EMULATOR_URL and posts the signed
   # webhook to common. Start with `make up-stripe-emulator`.
+  # Paystack's payout, refund and bank-resolve calls for the local stack (no Paystack key here).
+  paystack-emulator:
+    image: cuesoft/apparule-api-common:latest
+    pull_policy: never
+    entrypoint: ["./paystackemulator"]
+    profiles: ["stripe-emulator"]
+    environment:
+      PORT: "8092"
+    restart: unless-stopped
+
   stripe-emulator:
     image: cuesoft/apparule-api-common:latest
     pull_policy: never

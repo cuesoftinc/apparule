@@ -76,6 +76,10 @@ const List<String> _noRailPrefixes = <String>[
   '/request',
 ];
 
+/// New Campaign and Edit Ad are full-screen forms, as Create is.
+bool _isAdsForm(String path) =>
+    path == '/ads/new' || RegExp(r'^/ads/[^/]+/edit$').hasMatch(path);
+
 bool _under(String path, String prefix) =>
     path == prefix || path.startsWith('$prefix/');
 
@@ -101,7 +105,8 @@ AdaptiveDestination? _destinationOf(
       _under(path, '/orders') ||
       _under(path, '/settings') ||
       _under(path, '/vault') ||
-      _under(path, '/earnings')) {
+      _under(path, '/earnings') ||
+      _under(path, '/ads')) {
     return AdaptiveDestination.you;
   }
   return null;
@@ -129,7 +134,9 @@ AdaptiveSpec adaptiveSpecFor(
   if (windowClass.isCompact) return AdaptiveSpec.phone;
   final results = captureResults && _under(path, '/capture');
   final rail =
-      results || !_noRailPrefixes.any((prefix) => _under(path, prefix));
+      results ||
+      !(_noRailPrefixes.any((prefix) => _under(path, prefix)) ||
+          _isAdsForm(path));
   final expanded = windowClass.isExpanded;
   var kind = AdaptiveFrameKind.column;
   var column = AdaptiveColumn.standard;

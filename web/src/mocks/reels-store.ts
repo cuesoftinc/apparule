@@ -37,6 +37,15 @@ const DESIGNERS: Record<string, AccountRef> = {
     verified: true,
     viewer_follows: true,
   },
+  amara: {
+    id: "acc-amara",
+    username: "amara.designs",
+    display_name: "Amara Designs",
+    avatar_url: "/demo/outfit-w15.jpg",
+    is_designer: true,
+    verified: false,
+    viewer_follows: false,
+  },
   nneka: {
     id: "acc-reel-nneka",
     username: "nneka.obi",
@@ -62,6 +71,8 @@ interface ReelSeed {
   shares: number;
   views: number;
   hours: number;
+  /** false = a profile Reels grid only, never in the For You or Following lists. */
+  feed?: false;
 }
 
 const REEL_SEEDS: ReelSeed[] = [
@@ -122,6 +133,48 @@ const REEL_SEEDS: ReelSeed[] = [
     shares: 14,
     views: 2100,
     hours: 30,
+  },
+  {
+    id: "reel-amara-ankara-wrap",
+    designer: "amara",
+    caption: "An ankara wrap dress, pinned and pressed in the studio.",
+    poster: "/demo/outfit-w01.jpg",
+    duration_ms: 21_000,
+    likes: 640,
+    comments: 22,
+    reposts: 5,
+    shares: 18,
+    views: 12_400,
+    hours: 40,
+    feed: false,
+  },
+  {
+    id: "reel-amara-street-fit",
+    designer: "amara",
+    caption: "Street fitting for a two piece set, shot in Surulere.",
+    poster: "/demo/outfit-w06.jpg",
+    duration_ms: 17_000,
+    likes: 410,
+    comments: 12,
+    reposts: 2,
+    shares: 9,
+    views: 8100,
+    hours: 52,
+    feed: false,
+  },
+  {
+    id: "reel-amara-sketch-to-cut",
+    designer: "amara",
+    caption: "From sketch to cut in sixty seconds.",
+    poster: "/demo/outfit-w10.jpg",
+    duration_ms: 60_000,
+    likes: 980,
+    comments: 40,
+    reposts: 11,
+    shares: 30,
+    views: 21_000,
+    hours: 70,
+    feed: false,
   },
 ];
 
@@ -211,10 +264,28 @@ class ReelsStore {
         created_at: hoursAgo(s.hours),
       };
       this.reels.set(s.id, { reel });
-      this.order.push(s.id);
-      this.designerFollows.set(designer.username, !!designer.viewer_follows);
+      if (s.feed !== false) this.order.push(s.id);
+      // Follows of a profile-only designer belong to the main store.
+      if (s.feed !== false) {
+        this.designerFollows.set(designer.username, !!designer.viewer_follows);
+      }
     }
     this.comments = seedComments();
+  }
+
+  /** One designer's Reels, newest first, whether or not the feeds list them. */
+  profileReels(username: string): Reel[] {
+    return [...this.reels.values()]
+      .map((state) => this.project(state))
+      .filter((reel) => reel.designer.username === username)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  /** The Reels the viewer reposted (the own Reposts tab). */
+  repostedReels(): Reel[] {
+    return [...this.reels.values()]
+      .filter((state) => state.reel.reposted)
+      .map((state) => this.project(state));
   }
 
   knowsDesigner(username: string): boolean {

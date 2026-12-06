@@ -40,6 +40,7 @@ func TestAdsEveryRouteRefusesTheWrongPerson(t *testing.T) {
 	managerRoutes := []route{
 		{"GET", "/ads/rate-card", nil},
 		{"POST", "/ads/estimate", map[string]any{"placements": []string{"feed"}, "audience": map[string]any{"kind": "everyone"}, "budget_minor": 5000000, "currency": "NGN", "starts_at": window["starts_at"], "ends_at": window["ends_at"]}},
+		{"POST", "/ads/audience-size", map[string]any{"audience": map[string]any{"kind": "everyone"}}},
 		{"POST", "/ads/campaigns", campaignBody(post, nil)},
 		{"GET", "/ads/campaigns", nil},
 		{"GET", "/ads/receipts", nil},
@@ -52,6 +53,7 @@ func TestAdsEveryRouteRefusesTheWrongPerson(t *testing.T) {
 		{"POST", "/ads/campaigns/{id}/pay", nil},
 		{"POST", "/ads/campaigns/{id}/verify-payment", map[string]any{"reference": "adc_whatever"}},
 		{"POST", "/ads/campaigns/{id}/pause", nil},
+		{"POST", "/ads/campaigns/{id}/appeal", nil},
 		{"POST", "/ads/campaigns/{id}/resume", nil},
 		{"POST", "/ads/campaigns/{id}/end", nil},
 		{"POST", "/ads/campaigns/{id}/cancel", nil},

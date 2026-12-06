@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:apparule/src/core/data/api_viewer.dart';
+import 'package:apparule/src/core/ui/audience_selector.dart' show AdAudience;
 import 'package:apparule/src/features/ads/data/ads_repository_api.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
@@ -110,6 +111,74 @@ void main() {
     expect(e.impressionsHigh, 15000);
     expect(e.vat.amountMinor, 240000);
     expect(e.cpmMinor, 250000);
+  });
+
+  test(
+    'an edit patches the campaign without its currency; an appeal posts',
+    () async {
+      final rec = RecordingDio((o, body) {
+        if (o.method == 'PATCH') {
+          expect(o.path, '/api/v1/ads/campaigns/cmp-1');
+          final sent = jsonDecode(body) as Map<String, dynamic>;
+          expect(sent.containsKey('currency'), isFalse);
+          expect(sent['budget_minor'], 3200000);
+          expect((sent['creative'] as Map)['post_id'], 'post-1');
+          return jsonReply(200, campaignJson(status: 'draft'));
+        }
+        expect(o.path, '/api/v1/ads/campaigns/cmp-1/appeal');
+        return jsonReply(200, campaignJson(status: 'in_review'));
+      });
+      final repo = AdsRepositoryApi(dio: rec.dio);
+      final edited = await repo.update(
+        'cmp-1',
+        AdDraft(
+          name: 'Adire shirt',
+          placements: const <AdPlacement>[AdPlacement.feed],
+          audience: const AudienceDraft(),
+          currency: 'NGN',
+          budgetMinor: 3200000,
+          startsAt: DateTime.utc(2026, 12, 10, 8),
+          endsAt: DateTime.utc(2026, 12, 17, 8),
+          postId: 'post-1',
+        ),
+      );
+      expect(edited.status, CampaignStatus.draft);
+      expect(edited.audience?.kind, AdAudience.everyone);
+      expect((await repo.appeal('cmp-1')).status, CampaignStatus.inReview);
+    },
+  );
+
+  test('the audience size is a rounded figure or under 1,000', () async {
+    var under = false;
+    final rec = RecordingDio((o, body) {
+      expect(o.path, '/api/v1/ads/audience-size');
+      final sent = jsonDecode(body) as Map<String, dynamic>;
+      expect((sent['audience'] as Map)['kind'], 'followers');
+      return jsonReply(200, under ? {'under': 1000} : {'about': 18400});
+    });
+    const audience = AudienceDraft(kind: AdAudience.followers);
+    final repo = AdsRepositoryApi(dio: rec.dio);
+    final about = await repo.audienceSize(audience);
+    expect(about.about, 18400);
+    expect(about.isUnder, isFalse);
+    under = true;
+    final small = await repo.audienceSize(audience);
+    expect(small.under, 1000);
+    expect(small.isUnder, isTrue);
+  });
+
+  test('a report carries the saves of the promoted post', () async {
+    final rec = RecordingDio((o, body) {
+      expect(o.path, '/api/v1/ads/campaigns/cmp-1/report');
+      return jsonReply(200, {
+        'campaign_id': 'cmp-1',
+        'totals': {'impressions': 900, 'reach': 400, 'clicks': 12, 'saves': 7},
+        'rows': <Object?>[],
+      });
+    });
+    final report = await AdsRepositoryApi(dio: rec.dio).report('cmp-1');
+    expect(report.saves, 7);
+    expect(report.clicks, 12);
   });
 
   test('the checkout is the budget plus VAT through the hosted page', () async {

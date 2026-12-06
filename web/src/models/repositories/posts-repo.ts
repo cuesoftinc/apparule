@@ -49,6 +49,12 @@ export const postsRepo = {
       { method: "DELETE" },
     ),
 
+  /** POST /v1/posts/{id}/share — counts one share per account (the link copied or sent). */
+  share: (id: string) =>
+    apiFetch<{ share_count: number }>(`/v1/posts/${id}/share`, {
+      method: "POST",
+    }),
+
   /** GET /api/v1/posts/{id} — public permalink /p/{id}. */
   get: (id: string) => apiFetch<Post>(`/v1/posts/${id}`),
 

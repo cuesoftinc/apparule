@@ -13,20 +13,43 @@ import (
 // StartPayment creates the pending charge of an order, or points a pending
 // one at a new checkout reference, and records the attempt with its amount.
 func StartPayment(ctx context.Context, tx pgx.Tx, requestID, reference, currency string, amount int64) (string, error) {
+	return StartPaymentVia(ctx, tx, requestID, reference, currency, amount, "paystack")
+}
+
+// StartPaymentVia is StartPayment for a named provider; a pending payment
+// moves to the provider of its newest checkout.
+func StartPaymentVia(ctx context.Context, tx pgx.Tx, requestID, reference, currency string, amount int64, provider string) (string, error) {
 	var ref string
-	err := tx.QueryRow(ctx, `INSERT INTO payment (request_id, state, reference, currency, amount_cents) VALUES ($1, 'pending', $2, $3, $4)
+	err := tx.QueryRow(ctx, `INSERT INTO payment (request_id, state, reference, currency, amount_cents, provider) VALUES ($1, 'pending', $2, $3, $4, $5)
 		ON CONFLICT (request_id) DO UPDATE SET
 			reference = CASE WHEN payment.state = 'pending' THEN EXCLUDED.reference ELSE payment.reference END,
 			amount_cents = CASE WHEN payment.state = 'pending' THEN EXCLUDED.amount_cents ELSE payment.amount_cents END,
+			provider = CASE WHEN payment.state = 'pending' THEN EXCLUDED.provider ELSE payment.provider END,
 			last_verification_at = CASE WHEN payment.state = 'pending' THEN NULL ELSE payment.last_verification_at END,
 			updated_at = now()
-		RETURNING reference`, requestID, reference, currency, amount).Scan(&ref)
+		RETURNING reference`, requestID, reference, currency, amount, provider).Scan(&ref)
 	if err != nil || ref != reference {
 		return ref, err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO payment_attempt (reference, request_id, amount_cents, currency) VALUES ($1, $2, $3, $4)`,
-		reference, requestID, amount, currency)
+	_, err = tx.Exec(ctx, `INSERT INTO payment_attempt (reference, request_id, amount_cents, currency, provider) VALUES ($1, $2, $3, $4, $5)`,
+		reference, requestID, amount, currency, provider)
 	return ref, err
+}
+
+// SetPaymentCheckout records the hosted checkout a provider opened for an attempt.
+func SetPaymentCheckout(ctx context.Context, tx pgx.Tx, reference, checkoutID, checkoutURL string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment_attempt SET checkout_id = $2, checkout_url = $3 WHERE reference = $1`, reference, checkoutID, checkoutURL)
+	return err
+}
+
+// PaymentAttemptCheckout is the provider and hosted checkout id behind a reference.
+func PaymentAttemptCheckout(ctx context.Context, tx pgx.Tx, reference string) (provider, checkoutID string, err error) {
+	var id *string
+	err = tx.QueryRow(ctx, `SELECT provider, checkout_id FROM payment_attempt WHERE reference = $1`, reference).Scan(&provider, &id)
+	if id != nil {
+		checkoutID = *id
+	}
+	return provider, checkoutID, translate(err)
 }
 
 // CountPaymentAttempts counts an order's checkout references so far.
@@ -134,16 +157,23 @@ func PendingPaymentReferences(ctx context.Context, tx pgx.Tx, limit int) ([]stri
 // ClaimPaymentVerification atomically throttles a reference across return
 // requests, sweep workers and application instances.
 func ClaimPaymentVerification(ctx context.Context, tx pgx.Tx, reference string) (bool, error) {
+	return ClaimPaymentVerificationWithin(ctx, tx, reference, time.Minute)
+}
+
+// ClaimPaymentVerificationWithin is ClaimPaymentVerification with the window
+// the provider's own limits allow: Stripe's session read is cheap and the app
+// polls it every few seconds.
+func ClaimPaymentVerificationWithin(ctx context.Context, tx pgx.Tx, reference string, window time.Duration) (bool, error) {
 	tag, err := tx.Exec(ctx, `WITH claimed AS (
 			UPDATE payment_attempt a SET last_verification_at = now()
 			FROM payment p JOIN request r ON r.id = p.request_id
 			WHERE a.reference = $1 AND p.reference = a.reference AND p.request_id = a.request_id
-			AND p.provider = 'paystack' AND p.state = 'pending' AND r.status = 'quoted'
-			AND (a.last_verification_at IS NULL OR a.last_verification_at < now() - interval '1 minute')
+			AND p.state = 'pending' AND r.status = 'quoted'
+			AND (a.last_verification_at IS NULL OR a.last_verification_at < now() - make_interval(secs => $2))
 			RETURNING p.request_id
 		)
 		UPDATE payment p SET last_verification_at = now()
-		FROM claimed c WHERE p.request_id = c.request_id`, reference)
+		FROM claimed c WHERE p.request_id = c.request_id`, reference, window.Seconds())
 	return tag.RowsAffected() == 1, err
 }
 
@@ -321,31 +351,53 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string) (*model.Earning
 		return nil, err
 	}
 	defer rows.Close()
+	type line struct {
+		id, number, state, currency string
+		net, fee                    int64
+		transferRef                 *string
+		paidAt, releasedAt          time.Time
+	}
+	var lines []line
 	for rows.Next() {
-		var id, number, state, currency string
-		var amount, fee int64
-		var transferRef, payoutState *string
-		var paidAt, releasedAt time.Time
-		if err := rows.Scan(&id, &number, &state, &currency, &amount, &fee, &transferRef, &payoutState, &paidAt, &releasedAt); err != nil {
+		var l line
+		var amount int64
+		var payoutState *string
+		if err := rows.Scan(&l.id, &l.number, &l.state, &l.currency, &amount, &l.fee, &l.transferRef, &payoutState, &l.paidAt, &l.releasedAt); err != nil {
 			return nil, err
 		}
-		net := amount - fee
-		ref := "#" + number
-		if state == "held" {
-			e.PendingCents += net
-			e.Transactions = append(e.Transactions, model.EarningsEntry{ID: "txn-held-" + id, Kind: "escrow_held", AmountCents: net,
-				Currency: currency, OrderNumber: ref, CreatedAt: paidAt})
-			continue
-		}
-		e.BalanceCents += net
-		e.Transactions = append(e.Transactions,
-			model.EarningsEntry{ID: "txn-payout-" + id, Kind: "payout", AmountCents: net, Currency: currency, OrderNumber: ref,
-				ProviderRef: transferRef, CreatedAt: releasedAt},
-			model.EarningsEntry{ID: "txn-fee-" + id, Kind: "fee_line", AmountCents: -fee, Currency: currency, OrderNumber: ref,
-				CreatedAt: releasedAt})
+		l.net = amount - l.fee
+		lines = append(lines, l)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	// The headline totals are in the currency of the designer's newest
+	// payment; a ledger row in another currency keeps its own currency and
+	// joins no total.
+	var newest time.Time
+	for _, l := range lines {
+		if l.paidAt.After(newest) {
+			newest, e.Currency = l.paidAt, l.currency
+		}
+	}
+	for _, l := range lines {
+		ref := "#" + l.number
+		if l.state == "held" {
+			if l.currency == e.Currency {
+				e.PendingCents += l.net
+			}
+			e.Transactions = append(e.Transactions, model.EarningsEntry{ID: "txn-held-" + l.id, Kind: "escrow_held", AmountCents: l.net,
+				Currency: l.currency, OrderNumber: ref, CreatedAt: l.paidAt})
+			continue
+		}
+		if l.currency == e.Currency {
+			e.BalanceCents += l.net
+		}
+		e.Transactions = append(e.Transactions,
+			model.EarningsEntry{ID: "txn-payout-" + l.id, Kind: "payout", AmountCents: l.net, Currency: l.currency, OrderNumber: ref,
+				ProviderRef: l.transferRef, CreatedAt: l.releasedAt},
+			model.EarningsEntry{ID: "txn-fee-" + l.id, Kind: "fee_line", AmountCents: -l.fee, Currency: l.currency, OrderNumber: ref,
+				CreatedAt: l.releasedAt})
 	}
 	sortEntries(e.Transactions)
 	return e, nil

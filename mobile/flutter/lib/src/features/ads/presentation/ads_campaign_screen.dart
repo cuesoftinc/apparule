@@ -229,10 +229,15 @@ class _Body extends ConsumerWidget {
                 ),
               ),
               Expanded(
-                child: AppStat(
-                  label: 'Impressions',
-                  value: formatCount(report?.impressions ?? 0),
-                ),
+                child: c.postId == null
+                    ? AppStat(
+                        label: 'Impressions',
+                        value: formatCount(report?.impressions ?? 0),
+                      )
+                    : AppStat(
+                        label: 'Saves',
+                        value: formatCount(report?.saves ?? 0),
+                      ),
               ),
             ],
           ),

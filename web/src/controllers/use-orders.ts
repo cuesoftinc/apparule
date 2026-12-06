@@ -4,6 +4,7 @@
 // (order-lifecycle.md §2 permissions matrix drives which action fires).
 import { useCallback, useEffect, useState } from "react";
 import type { CommissionRequest, DeclineReason, DisputeReason } from "@/models";
+import { ApiError } from "@/lib/api";
 import { ordersRepo } from "@/models/repositories/orders-repo";
 
 export type OrdersRole = "customer" | "designer";
@@ -48,6 +49,7 @@ export function useOrder(id: string) {
   const [order, setOrder] = useState<CommissionRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [noAccess, setNoAccess] = useState(false);
 
   const load = useCallback(
     () =>
@@ -55,9 +57,14 @@ export function useOrder(id: string) {
         (fetched) => {
           setOrder(fetched);
           setError(null);
+          setNoAccess(false);
           setLoading(false);
         },
         (e: unknown) => {
+          // A party-only read answers 404 (or 403) to everyone else.
+          setNoAccess(
+            e instanceof ApiError && (e.status === 404 || e.status === 403),
+          );
           setError(e instanceof Error ? e.message : "Failed to load order");
           setLoading(false);
         },
@@ -85,6 +92,7 @@ export function useOrder(id: string) {
     order,
     loading,
     error,
+    noAccess,
     reload,
     quote: (quoteCents: number, dueAt: string) =>
       run(() => ordersRepo.quote(id, quoteCents, dueAt)),

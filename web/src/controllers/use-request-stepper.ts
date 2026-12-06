@@ -51,10 +51,18 @@ function isTurnaroundTight(
   return new Date(targetDate).getTime() < minimum;
 }
 
-export function useRequestStepper(post: Post | null) {
+export function useRequestStepper(
+  post: Post | null,
+  prefill: Partial<DeliveryAddress> = {},
+) {
+  // What the account already holds fills the form when there is no earlier
+  // order to copy; read once, when the stepper mounts.
+  const [accountDelivery] = useState(prefill);
   const [step, setStep] = useState<StepperStep>(0);
   const [sessions, setSessions] = useState<MeasurementSession[]>([]);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
+  const [sessionsError, setSessionsError] = useState(false);
+  const [sessionsAttempt, setSessionsAttempt] = useState(0);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
     null,
   );
@@ -91,32 +99,45 @@ export function useRequestStepper(post: Post | null) {
         const complete = page.items.filter((s) => s.status === "complete");
         setSessions(complete);
         setSelectedSessionId((prev) => prev ?? complete[0]?.id ?? null);
+        setSessionsError(false);
         setSessionsLoaded(true);
       },
       () => {
-        if (!cancelled) setSessionsLoaded(true);
+        if (cancelled) return;
+        setSessionsError(true);
+        setSessionsLoaded(true);
       },
     );
     ordersRepo.list("customer").then(
       (page) => {
         if (cancelled) return;
         const last = page.items[0];
-        if (last) {
-          setDetails((d) =>
-            Object.keys(d.delivery).length === 0
-              ? { ...d, delivery: last.delivery }
-              : d,
-          );
-        }
+        setDetails((d) =>
+          Object.keys(d.delivery).length === 0
+            ? { ...d, delivery: last ? last.delivery : accountDelivery }
+            : d,
+        );
       },
       () => {
-        // no previous orders — delivery stays blank
+        if (cancelled) return;
+        setDetails((d) =>
+          Object.keys(d.delivery).length === 0
+            ? { ...d, delivery: accountDelivery }
+            : d,
+        );
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [active]);
+  }, [active, sessionsAttempt, accountDelivery]);
+
+  /** Read the vault again after a failed read of the snapshots. */
+  const reloadSessions = useCallback(() => {
+    setSessionsLoaded(false);
+    setSessionsError(false);
+    setSessionsAttempt((n) => n + 1);
+  }, []);
 
   const selectedSession = useMemo(
     () => sessions.find((s) => s.id === selectedSessionId) ?? null,
@@ -214,6 +235,8 @@ export function useRequestStepper(post: Post | null) {
     step,
     sessions,
     sessionsLoading,
+    sessionsError,
+    reloadSessions,
     selectedSessionId,
     setSelectedSessionId,
     selectedSession,
