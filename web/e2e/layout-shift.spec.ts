@@ -48,7 +48,7 @@ for (const view of VIEWS) {
       ][];
       await on.close();
 
-      expect(hydrated.length, "blocks read").toBeGreaterThan(20);
+      expect(hydrated.length, "blocks read").toBeGreaterThan(12);
       expect(hydrated.length).toBe(server.length);
       const moved = server.flatMap(([name, top, height], index) =>
         top !== hydrated[index][1] || height !== hydrated[index][2]

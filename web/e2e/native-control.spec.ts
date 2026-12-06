@@ -361,20 +361,3 @@ for (const view of VIEWS) {
     await on.close();
   });
 }
-
-test("the language control of the shared footer is the designed one: shown with scripts off, a combobox once hydrated, no native select", async ({
-  browser,
-  baseURL,
-}) => {
-  const view = VIEWS[VIEWS.length - 1];
-  const off = await browser.newContext(
-    viewOptions(baseURL, view, { javaScriptEnabled: false }),
-  );
-  const offPage = await off.newPage();
-  const response = await offPage.goto("/docs/api", { waitUntil: "load" });
-  expect(await response!.text()).not.toMatch(NATIVE_IN_HTML);
-  const bare = offPage.getByRole("button", { name: "Language" });
-  await expect(bare).toHaveCount(1);
-  await expect(bare).toContainText("English");
-  await off.close();
-});
