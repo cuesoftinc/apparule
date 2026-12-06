@@ -170,6 +170,33 @@ void main() {
           expect(taps.length, 6);
         });
 
+        testWidgets('CommentRow author reply shows the tag and indents', (
+          tester,
+        ) async {
+          Future<double> left(bool indent) async {
+            await pump(
+              tester,
+              SizedBox(
+                width: 393,
+                child: CommentRow(
+                  name: 'Atelier Zainab',
+                  image: null,
+                  text: '@chidi Thank you',
+                  age: '2h',
+                  kind: CommentKind.author,
+                  indent: indent,
+                ),
+              ),
+            );
+            expect(find.text('Author'), findsOneWidget);
+            return tester.getTopLeft(find.text('Atelier Zainab')).dx;
+          }
+
+          final flat = await left(false);
+          final indented = await left(true);
+          expect(indented - flat, 44);
+        });
+
         testWidgets('ProfileHeader own and designer', (tester) async {
           final taps = <String>[];
           for (final kind in ProfileHeaderKind.values) {
