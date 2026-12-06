@@ -281,8 +281,26 @@ void main() {
       '/api/v1/profiles/maisonadaora/reposts',
     );
     expect(posts.map((p) => p.id), <String>['post-1']);
-    expect(await repository.taggedIn('maisonadaora'), isEmpty);
-    expect(adapter.requests, hasLength(1));
+  });
+
+  test('taggedIn reads the tagged endpoint', () async {
+    arrange(
+      (_, _) => _json(200, {
+        'items': [
+          {..._post(), 'id': 'post-7', 'kind': 'image'},
+          {..._post(), 'id': 'reel-2', 'kind': 'reel'},
+        ],
+        'next_cursor': null,
+      }),
+    );
+
+    final posts = await repository.taggedIn('ibukun');
+
+    expect(
+      adapter.requests.single.options.path,
+      '/api/v1/profiles/ibukun/tagged',
+    );
+    expect(posts.map((p) => p.id), <String>['post-7']);
   });
 
   test('stories have no endpoint and answer from the fallback', () async {
