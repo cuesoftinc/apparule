@@ -1,5 +1,3 @@
-import 'dart:ui' show Size;
-
 import 'package:apparule/src/core/ui/adaptive/orientation_policy.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
