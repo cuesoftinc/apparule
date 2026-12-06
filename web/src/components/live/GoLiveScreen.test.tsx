@@ -1,3 +1,5 @@
+import { expectGlyph } from "@/components/ui/test-glyph";
+import { Radio } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -66,6 +68,7 @@ describe("GoLiveScreen", () => {
     account.current = { username: "kiki", designer: { enabled: false } };
     render(<GoLiveScreen />);
     expect(screen.getByText("Live is for designers")).toBeVisible();
+    expectGlyph(document.body, Radio);
     expect(
       screen.getByRole("link", { name: "Browse Runways" }),
     ).toHaveAttribute("href", "/dashboard/live");

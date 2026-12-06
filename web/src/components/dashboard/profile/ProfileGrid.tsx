@@ -3,7 +3,7 @@
 // ProfileGrid — the content under the profile tabs: the 3 column tile grid
 // with 2px gaps, six skeleton tiles while a tab loads, the tab's empty state,
 // its error with Try Again, or the private-account message.
-import { Ban, Bookmark, Play, Repeat2, User } from "lucide-react";
+import { Bookmark, Lock, Play, Repeat2, User } from "lucide-react";
 import type { ProfileTab, ProfileTileData } from "@/models";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -118,7 +118,7 @@ export function ProfileGrid({
         <div className={centred}>
           <EmptyState
             context="profile"
-            icon={Ban}
+            icon={Lock}
             title="This account is private"
             line="Follow this designer to see their looks."
           />

@@ -1,4 +1,6 @@
 // New Message, New Group and Add People: selection rules and every state.
+import { expectGlyph } from "@/components/ui/test-glyph";
+import { Search, Users } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -133,6 +135,10 @@ describe("New Message", () => {
       "zz",
     );
     expect(screen.getByText("No accounts match")).toBeInTheDocument();
+    expectGlyph(
+      screen.getByText("No accounts match").closest("[role=status]")!,
+      Search,
+    );
   });
 
   it("Error offers Try Again", async () => {
@@ -203,6 +209,10 @@ describe("New Group", () => {
     recipientsMock.mockReturnValue(loaded([]));
     await openGroup();
     expect(screen.getByText("No people to add yet")).toBeInTheDocument();
+    expectGlyph(
+      screen.getByText("No people to add yet").closest("[role=status]")!,
+      Users,
+    );
   });
 
   it.each([

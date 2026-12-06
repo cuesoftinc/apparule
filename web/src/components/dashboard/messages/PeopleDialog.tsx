@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   Users,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Conversation, Recipient } from "@/models";
@@ -79,11 +80,14 @@ function Notice({
   body,
   action,
   tone = "accent",
+  icon: Glyph = Users,
 }: {
   title: string;
   body: string;
   action?: React.ReactNode;
   tone?: "accent" | "error";
+  /** The accent glyph; Figma draws Search for no match and Users for no one to add. */
+  icon?: LucideIcon;
 }) {
   return (
     <div
@@ -101,7 +105,7 @@ function Notice({
         {tone === "error" ? (
           <CircleAlert size={22} aria-hidden />
         ) : (
-          <Users size={22} aria-hidden />
+          <Glyph size={22} aria-hidden />
         )}
       </span>
       <p className="font-display text-body-lg font-bold text-text">{title}</p>
@@ -404,6 +408,7 @@ export function PeopleDialog({
                 ) : listed.length === 0 ? (
                   searching || designersOnly ? (
                     <Notice
+                      icon={Search}
                       title="No accounts match"
                       body="Check the spelling or try another name."
                     />

@@ -3,7 +3,7 @@
 // ReelStateMessage — the empty, error and loading states of the stage
 // (Figma `Reels · Empty`, `· Error`, `· Loading`). Text sits on the always
 // dark ground, so it takes the on-media colours in both themes.
-import { CircleAlert, Video } from "lucide-react";
+import { CircleAlert, Play } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import type { ReelsTab } from "@/models/entities/reel";
@@ -45,7 +45,7 @@ export function ReelsEmpty({ tab }: { tab: ReelsTab }) {
   return (
     <div className="absolute inset-x-0 top-[76px] flex flex-col items-center gap-3 px-8 text-center text-on-media">
       <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent-text">
-        <Video size={26} />
+        <Play size={26} />
       </span>
       <h2 className="font-display text-[18px] font-medium leading-[22px]">
         {following ? "Follow designers to see their Reels" : "No Reels yet"}

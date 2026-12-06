@@ -8,10 +8,10 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   Bell,
+  Calendar,
   CalendarDays,
   ChevronLeft,
   CircleAlert,
-  Lock,
   MapPin,
   Users,
 } from "lucide-react";
@@ -394,7 +394,7 @@ export function EventDetail({
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="denied"
-          icon={Lock}
+          icon={Calendar}
           className="my-auto"
           title="This event isn't available"
           body="It may have been removed, or it is not shared with you."

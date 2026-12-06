@@ -7,7 +7,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Megaphone, Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useAdCampaigns } from "@/controllers/use-ads";
 import { useCapability } from "@/controllers/use-capabilities";
@@ -101,6 +101,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
           ) : (
             <AdsStateMessage
               kind="denied"
+              icon={Megaphone}
               title="Ads are for designers and brands"
               body="Switch to a designer or brand account to promote your work."
               actionLabel="Switch Account"

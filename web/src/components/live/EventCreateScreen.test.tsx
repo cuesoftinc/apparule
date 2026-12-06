@@ -1,3 +1,5 @@
+import { expectGlyph } from "@/components/ui/test-glyph";
+import { Calendar } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -50,6 +52,7 @@ describe("EventCreateScreen", () => {
     account.current = { designer: { enabled: false } };
     renderScreen();
     expect(screen.getByText("Events are for designers")).toBeInTheDocument();
+    expectGlyph(document.body, Calendar);
     expect(screen.getByRole("link", { name: "Browse Events" })).toHaveAttribute(
       "href",
       "/dashboard/events",

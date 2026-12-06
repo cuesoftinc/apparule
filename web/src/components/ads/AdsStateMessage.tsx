@@ -7,7 +7,6 @@ import {
   CircleAlert,
   Lock,
   Megaphone,
-  Video,
   WifiOff,
   type LucideIcon,
 } from "lucide-react";
@@ -18,7 +17,7 @@ export type AdsStateKind = "empty" | "error" | "offline" | "denied" | "no-post";
 
 const ICON: Record<AdsStateKind, { icon: LucideIcon; circle: string }> = {
   empty: { icon: Megaphone, circle: "bg-accent-tint text-accent" },
-  "no-post": { icon: Video, circle: "bg-accent-tint text-accent" },
+  "no-post": { icon: Megaphone, circle: "bg-accent-tint text-accent" },
   error: { icon: CircleAlert, circle: "bg-raised text-error" },
   offline: { icon: WifiOff, circle: "bg-raised text-error" },
   denied: { icon: Lock, circle: "bg-accent-tint text-accent" },

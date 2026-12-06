@@ -7,9 +7,9 @@ import {
   Bell,
   Camera,
   Home,
-  Package,
   Ruler,
   Search,
+  ShoppingBag,
   User,
   type LucideIcon,
 } from "lucide-react";
@@ -50,7 +50,7 @@ const CONTEXT: Record<
     ctaKind: "gradient-primary",
   },
   orders: {
-    icon: Package,
+    icon: ShoppingBag,
     line: "No orders yet",
     cta: "Discover designers",
     ctaKind: "quiet",

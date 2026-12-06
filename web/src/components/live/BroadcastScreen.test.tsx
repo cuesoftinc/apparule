@@ -1,3 +1,5 @@
+import { expectGlyph } from "@/components/ui/test-glyph";
+import { Radio } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -136,6 +138,7 @@ describe("BroadcastScreen", () => {
     get.mockRejectedValue(new ApiError("not_found", "x", 404));
     render(<BroadcastScreen id="live-1" />);
     expect(await screen.findByText("Live is for designers")).toBeVisible();
+    expectGlyph(document.body, Radio);
   });
 
   it("a read that fails keeps the room and offers Try Again", async () => {

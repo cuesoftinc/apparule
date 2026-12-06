@@ -1,4 +1,6 @@
 // Inbox pane: the rows, Requests banner, and every state of DM1 and DM2.
+import { expectGlyph, expectNoGlyph } from "@/components/ui/test-glyph";
+import { Bell, Send } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -144,6 +146,8 @@ describe("InboxPane", () => {
   it("an empty Primary is the bare No messages yet with Find People", async () => {
     render(<InboxPane {...base} items={[]} bare />);
     expect(screen.getByText("No messages yet")).toBeInTheDocument();
+    expectGlyph(screen.getByTestId("inbox-pane"), Send);
+    expectNoGlyph(screen.getByTestId("inbox-pane"), Bell);
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.queryByRole("tab")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Find People" }));
