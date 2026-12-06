@@ -25,6 +25,7 @@ class LiveTile extends StatelessWidget {
     required this.image,
     required this.meta,
     required this.onPressed,
+    this.width = 170,
     super.key,
   });
 
@@ -36,6 +37,9 @@ class LiveTile extends StatelessWidget {
   final String meta;
   final VoidCallback? onPressed;
 
+  /// 170 in the component; the Runways frames stretch two tiles across.
+  final double width;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
@@ -46,7 +50,7 @@ class LiveTile extends StatelessWidget {
       radius: radius,
       semanticLabel: '$title, $host, $meta',
       builder: (context, state) => SizedBox(
-        width: 170,
+        width: width,
         height: 260,
         child: ClipRRect(
           borderRadius: radius,
@@ -117,7 +121,7 @@ class LiveTile extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpaceTokens.s8),
                     SizedBox(
-                      width: 112,
+                      width: width - 58,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,

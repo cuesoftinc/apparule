@@ -23,6 +23,7 @@ import (
 // Blobs is the slice of object storage a channel's state needs.
 type Blobs interface {
 	Prefix() string
+	Bucket() string
 	Put(ctx context.Context, key string, data []byte, contentType string) error
 	Get(ctx context.Context, key string) ([]byte, error)
 }
@@ -50,6 +51,18 @@ type StateMessage struct {
 	Ingest           *Ingest `json:"ingest,omitempty"`
 	PlaybackManifest string  `json:"playback_manifest,omitempty"`
 	Reason           string  `json:"reason,omitempty"`
+	// Recording and DurationS ride recording_ready.
+	Recording *ObjectRef `json:"recording,omitempty"`
+	DurationS int        `json:"duration_s,omitempty"`
+}
+
+// ObjectRef is an object in storage (defs.schema.json object_ref).
+type ObjectRef struct {
+	Bucket      string `json:"bucket"`
+	Key         string `json:"key"`
+	Size        int    `json:"size"`
+	ContentType string `json:"content_type"`
+	SHA256      string `json:"sha256"`
 }
 
 // Ingest is where the host's encoder publishes.
@@ -64,7 +77,12 @@ type Config struct {
 	PublicHost string
 	RTMPPort   int
 	HLSPort    int
-	Now        func() time.Time
+	// RecordingsDir is where MediaMTX writes each stream's recording; empty
+	// turns replays off.
+	RecordingsDir string
+	// RecordingWait is how long a closing recording is waited for after an end.
+	RecordingWait time.Duration
+	Now           func() time.Time
 	// NewSecret makes a stream key secret; random unless a test sets it.
 	NewSecret func() string
 }
@@ -76,6 +94,8 @@ type channel struct {
 	Secret    string `json:"secret"`
 	Ended     bool   `json:"ended"`
 	Connected bool   `json:"connected"`
+	// FirstConnected is when the encoder first sent media, for the replay's length.
+	FirstConnected time.Time `json:"first_connected,omitempty"`
 }
 
 // Provider answers live requests and watches the publishers.
@@ -92,6 +112,9 @@ type Provider struct {
 func New(cfg Config, blobs Blobs, media Media, out Emitter) *Provider {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.RecordingWait == 0 {
+		cfg.RecordingWait = 20 * time.Second
 	}
 	if cfg.NewSecret == nil {
 		cfg.NewSecret = func() string {
@@ -255,7 +278,10 @@ func (p *Provider) end(ctx context.Context, requestID string, req Request) error
 	default:
 		reason = "idle"
 	}
-	return p.emit(ctx, requestID, StateMessage{StreamID: ch.StreamID, State: "ended", Reason: reason})
+	if err := p.emit(ctx, requestID, StateMessage{StreamID: ch.StreamID, State: "ended", Reason: reason}); err != nil {
+		return err
+	}
+	return p.publishRecording(ctx, ch)
 }
 
 // Allow decides MediaMTX's auth callback: an encoder publishes to a stream's
@@ -311,6 +337,9 @@ func (p *Provider) Poll(ctx context.Context) error {
 		switch {
 		case on && !ch.Connected:
 			ch.Connected = true
+			if ch.FirstConnected.IsZero() {
+				ch.FirstConnected = p.cfg.Now().UTC()
+			}
 			rise = append(rise, ch)
 		case !on && ch.Connected:
 			ch.Connected = false

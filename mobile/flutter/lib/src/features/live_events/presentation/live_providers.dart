@@ -1,4 +1,7 @@
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
+import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
@@ -115,3 +118,32 @@ final guestListProvider = FutureProvider.autoDispose
 final liveRoomPollProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 3),
 );
+
+/// The host's own looks a live can pin.
+final FutureProvider<List<Post>> ownLooksProvider =
+    FutureProvider.autoDispose<List<Post>>((ref) async {
+      final viewer = await ref.watch(liveViewerProvider.future);
+      final posts = await ref
+          .watch(postRepositoryProvider)
+          .postsBy(viewer.username);
+      return <Post>[
+        for (final p in posts)
+          if (p.media.isNotEmpty) p,
+      ];
+    });
+
+/// One look by post id, for the pinned look chip of a live.
+// A family provider has no writable declared type.
+// ignore: specify_nonobvious_property_types
+final lookProvider = FutureProvider.autoDispose.family<Post, String>(
+  (ref, id) => ref.watch(postRepositoryProvider).post(id),
+);
+
+/// `Ankara Suit · £85`: the look's first caption line and its price.
+String lookLabel(Post look) {
+  final first = look.caption.split('\n').first.trim();
+  final name = first.length > 28 ? '${first.substring(0, 27)}…' : first;
+  final price = look.basePriceCents;
+  if (price == null) return name;
+  return '$name · ${formatMoney(price, currency: look.currency)}';
+}

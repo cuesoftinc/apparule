@@ -224,6 +224,9 @@ type LiveInput struct {
 	EventID      *string    `json:"event_id"`
 	ScheduledAt  *time.Time `json:"scheduled_at"`
 	CoverMediaID *string    `json:"cover_media_id"`
+	LookPostID   *string    `json:"look_post_id"`
+	// AllowComments is true unless the host sends false.
+	AllowComments *bool `json:"allow_comments"`
 }
 
 type liveRequest struct {
@@ -311,6 +314,9 @@ func (s *Services) createLive(ctx context.Context, p *Principal, in LiveInput) (
 	if in.CoverMediaID != nil && !validUUID(*in.CoverMediaID) {
 		return nil, invalid("cover_media_id must be an image you uploaded")
 	}
+	if in.LookPostID != nil && !validUUID(*in.LookPostID) {
+		return nil, invalid("look_post_id must be one of your looks")
+	}
 	// Reads that can refuse come before the cover is copied.
 	err := s.as(ctx, p, func(tx pgx.Tx) error { return s.checkLiveCreate(ctx, tx, p, in, status) })
 	if err != nil {
@@ -332,8 +338,16 @@ func (s *Services) createLive(ctx context.Context, p *Principal, in LiveInput) (
 				return err
 			}
 		}
+		if in.LookPostID != nil {
+			if own, err := repository.OwnLook(ctx, tx, *p.DesignerID, *in.LookPostID); err != nil {
+				return err
+			} else if !own {
+				return invalid("look_post_id must be one of your looks")
+			}
+		}
 		id, err := repository.InsertLive(ctx, tx, repository.NewLive{HostDesignerID: *p.DesignerID, Title: title, EventID: in.EventID,
-			CoverMediaID: in.CoverMediaID, ScheduledAt: in.ScheduledAt, Status: status})
+			CoverMediaID: in.CoverMediaID, ScheduledAt: in.ScheduledAt, Status: status, LookPostID: in.LookPostID,
+			CommentsOff: in.AllowComments != nil && !*in.AllowComments})
 		if errors.Is(err, repository.ErrConflict) {
 			return conflict("live_already_active", "You already have a live stream open")
 		}
@@ -700,6 +714,9 @@ func (s *Services) PostLiveComment(ctx context.Context, p *Principal, id, body s
 		default:
 			return streamNotReady("The live hasn't started")
 		}
+		if !host && !row.CommentsEnabled {
+			return conflict("comments_off", "The host turned comments off")
+		}
 		if !host {
 			if age, err := repository.LiveCommentAge(ctx, tx, row.ID, p.AccountID); err != nil {
 				return err
@@ -839,7 +856,11 @@ func (s *Services) LiveSummary(ctx context.Context, p *Principal, id string) (*m
 		if started.After(ended) {
 			started = ended
 		}
-		out = &model.LiveSummary{Status: row.Status, StartedAt: started, EndedAt: ended, DurationS: int(ended.Sub(started).Seconds()),
+		followers, err := repository.LiveNewFollowers(ctx, tx, row.HostDesignerID, started, ended)
+		if err != nil {
+			return err
+		}
+		out = &model.LiveSummary{Status: row.Status, StartedAt: started, EndedAt: ended, DurationS: int(ended.Sub(started).Seconds()), NewFollowers: followers,
 			PeakViewers: row.Peak, UniqueViewer: row.Unique, CommentCount: row.CommentCount, HeartCount: row.HeartCount, Replay: replayState(row, state)}
 		if row.StartedAt == nil {
 			out.DurationS = 0

@@ -1,10 +1,12 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' as ui;
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
@@ -104,6 +106,7 @@ class LivePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppHeaderPage(
+    background: liveGround(context),
     heading: title,
     backLabel: context.l10n.liveBack,
     onBack: onBack ?? () => leaveScreen(context),
@@ -153,3 +156,10 @@ Rsvp rsvpFromControl(ui.Rsvp value) => switch (value) {
   ui.Rsvp.interested => Rsvp.interested,
   ui.Rsvp.notGoing => Rsvp.notGoing,
 };
+
+/// The ground of the live and event pages: white on a phone, the app's grey
+/// Ground on an iPad (Figma 419 frames against the iPad frames).
+Color liveGround(BuildContext context) {
+  final colors = context.appColors;
+  return context.windowClass.isCompact ? colors.bgSurface : colors.bgGround;
+}
