@@ -413,8 +413,8 @@ class _SeenByStrip extends ConsumerWidget {
       onPressed: onPressed,
       radius: BorderRadius.circular(context.appRadii.md),
       semanticLabel: l10n.storySeenBy(count),
-      builder: (context, state) => SizedBox(
-        height: 44,
+      builder: (context, state) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
         child: Row(
           children: <Widget>[
             SizedBox(
@@ -435,19 +435,25 @@ class _SeenByStrip extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 16),
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  l10n.storySeenBy(count),
-                  style: type.bodyStrong.copyWith(color: colors.textOnMedia),
-                ),
-                Text(
-                  l10n.storyReactions(reactions),
-                  style: type.caption.copyWith(color: colors.textOnMediaSoft),
-                ),
-              ],
+            Flexible(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    l10n.storySeenBy(count),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.bodyStrong.copyWith(color: colors.textOnMedia),
+                  ),
+                  Text(
+                    l10n.storyReactions(reactions),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.caption.copyWith(color: colors.textOnMediaSoft),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

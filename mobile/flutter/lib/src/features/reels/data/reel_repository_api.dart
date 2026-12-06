@@ -59,11 +59,14 @@ class ReelRepositoryApi implements ReelRepository {
     required Duration duration,
     String? caption,
     String? lookPostId,
+    void Function(ReelPostStage stage, double? fraction)? onStage,
   }) async {
+    onStage?.call(ReelPostStage.uploading, null);
     final mediaId = await _uploader.upload(
       UploadSource(posterAsset),
       kind: 'reel',
     );
+    onStage?.call(ReelPostStage.checking, null);
     final response = await mapApiErrors(
       () => _dio.post<Map<String, dynamic>>(
         '/api/v1/posts',
@@ -78,6 +81,10 @@ class ReelRepositoryApi implements ReelRepository {
     );
     return reelFromJson(response.data!);
   }
+
+  @override
+  Future<void> delete(String id) =>
+      mapApiErrors(() => _dio.delete<void>('/api/v1/posts/$id'));
 
   @override
   Future<List<Reel>> viewsFor(String username) => mapApiErrors(

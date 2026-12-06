@@ -43,6 +43,7 @@ Widget _post({
       shareCount: '318',
       repostedBy: 'Reposted by Sartoria Marchetti',
       following: following,
+      onAuthor: () => taps?.add('author'),
       onFollow: () => taps?.add('follow'),
       onLike: () => taps?.add('like'),
       onComment: () => taps?.add('comment'),
@@ -215,6 +216,33 @@ void main() {
           final name = find.text('ibi.briggs');
           expect(tester.widget<Text>(name).style!.fontSize, 12);
           expect(tester.getSize(name).height, 16);
+        });
+
+        testWidgets('the author name opens the profile like the avatar', (
+          tester,
+        ) async {
+          final taps = <String>[];
+          await pump(tester, _post(taps: taps));
+          await tester.tap(find.text('Atelier Ifeoma'));
+          await tester.tap(find.text('Abuja · Made to Measure'));
+          expect(taps, <String>['author', 'author']);
+
+          var opened = 0;
+          await pump(
+            tester,
+            SizedBox(
+              width: 393,
+              child: CommentRow(
+                name: 'ibi.briggs',
+                image: null,
+                text: 'The pleats',
+                age: '1d',
+                onAuthor: () => opened++,
+              ),
+            ),
+          );
+          await tester.tap(find.text('ibi.briggs'));
+          expect(opened, 1);
         });
 
         testWidgets('ProfileHeader own and designer', (tester) async {

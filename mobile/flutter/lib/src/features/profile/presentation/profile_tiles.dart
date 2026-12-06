@@ -92,9 +92,11 @@ profileTilesProvider = FutureProvider.autoDispose
 /// gaps (Figma `Profile · Designer Looks`).
 const double _tileAspect = 129.667 / 172;
 
-/// The phone's tile, or the squarer tile of the iPad frames.
-double _aspectOf(BuildContext context) =>
-    context.windowClass.isCompact ? _tileAspect : AdaptiveMetrics.tileAspect;
+/// The phone's tile, or the tile of the iPad profile frames.
+double _aspectOf(BuildContext context, {required bool pane}) =>
+    context.windowClass.isCompact
+    ? _tileAspect
+    : AdaptiveMetrics.profileTileAspect(pane: pane);
 
 /// The content sliver of the selected tab: the grid, six skeleton tiles
 /// while the list loads, the tab's empty state, its error with Try Again, or
@@ -107,6 +109,7 @@ class ProfileTabSliver extends ConsumerWidget {
     required this.own,
     required this.shopperLooksAreSaved,
     this.isPrivate = false,
+    this.pane = false,
     super.key,
   });
 
@@ -122,6 +125,10 @@ class ProfileTabSliver extends ConsumerWidget {
 
   /// A private account the viewer does not follow: nothing is listed.
   final bool isPrivate;
+
+  /// The grid fills the looks pane beside the profile header (expanded own
+  /// profile), not a centred column.
+  final bool pane;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -144,7 +151,7 @@ class ProfileTabSliver extends ConsumerWidget {
           onAction: () => ref.invalidate(profileTilesProvider(key)),
         ),
       ),
-      _ => const ProfileTilesSkeleton(),
+      _ => ProfileTilesSkeleton(pane: pane),
     };
   }
 
@@ -164,7 +171,7 @@ class ProfileTabSliver extends ConsumerWidget {
           crossAxisCount: 3,
           mainAxisSpacing: AppSpaceTokens.s2,
           crossAxisSpacing: AppSpaceTokens.s2,
-          childAspectRatio: _aspectOf(context),
+          childAspectRatio: _aspectOf(context, pane: pane),
         ),
         delegate: SliverChildBuilderDelegate(childCount: tiles.length, (
           context,
@@ -177,6 +184,7 @@ class ProfileTabSliver extends ConsumerWidget {
             kind: tile.reel ? ReelGridKind.reel : ReelGridKind.post,
             views: tile.views,
             reposted: tile.reposted,
+            fill: !context.windowClass.isCompact,
             onPressed: () => tile.reel
                 ? const ReelsRoute().go(context)
                 : PostDetailRoute(id: tile.id).push<void>(context),
@@ -224,7 +232,9 @@ class _Centered extends StatelessWidget {
 
 /// The grid's loading drawing: six tiles in the loaded grid's geometry.
 class ProfileTilesSkeleton extends StatelessWidget {
-  const ProfileTilesSkeleton({super.key});
+  const ProfileTilesSkeleton({this.pane = false, super.key});
+
+  final bool pane;
 
   @override
   Widget build(BuildContext context) => SliverGrid(
@@ -232,7 +242,7 @@ class ProfileTilesSkeleton extends StatelessWidget {
       crossAxisCount: 3,
       mainAxisSpacing: AppSpaceTokens.s2,
       crossAxisSpacing: AppSpaceTokens.s2,
-      childAspectRatio: _aspectOf(context),
+      childAspectRatio: _aspectOf(context, pane: pane),
     ),
     delegate: SliverChildBuilderDelegate(
       childCount: 6,

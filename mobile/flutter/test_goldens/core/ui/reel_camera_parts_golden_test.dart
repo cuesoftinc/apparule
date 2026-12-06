@@ -124,7 +124,7 @@ void main() {
       'trim': () => TrimBar(
         start: 0.15,
         end: 0.8,
-        durationLabel: '0:24',
+        clip: const Duration(seconds: 30),
         onChanged: (_, _) {},
       ),
       'cover': () => CoverPicker(

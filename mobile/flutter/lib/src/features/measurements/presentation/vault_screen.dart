@@ -63,7 +63,8 @@ class VaultScreen extends ConsumerWidget {
     // An expanded window draws the 3D body beside the measurements.
     if (!context.windowClass.isExpanded) return scaffold;
     return SplitPanes(
-      primaryWidth: (width) => 420,
+      primaryWidth: (width) => 429,
+      divider: false,
       primary: YourBodyScreen(onBack: () => _goBack(context)),
       secondary: scaffold,
     );

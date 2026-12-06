@@ -18,6 +18,8 @@ class MoneyInput extends StatelessWidget {
     this.helperText,
     this.errorText,
     this.enabled = true,
+    this.readOnly = false,
+    this.leading = false,
     this.onChanged,
     super.key,
   });
@@ -31,6 +33,10 @@ class MoneyInput extends StatelessWidget {
   final String? helperText;
   final String? errorText;
   final bool enabled;
+  final bool readOnly;
+
+  /// The symbol stands before the amount (the iPad frames) instead of after.
+  final bool leading;
 
   /// Called with the amount in minor units, or null when empty.
   final ValueChanged<int?>? onChanged;
@@ -44,7 +50,9 @@ class MoneyInput extends StatelessWidget {
       helperText: helperText,
       errorText: errorText,
       unit: currencySymbol(currency),
+      unitLeading: leading,
       enabled: enabled,
+      readOnly: readOnly,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: <TextInputFormatter>[
         FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),

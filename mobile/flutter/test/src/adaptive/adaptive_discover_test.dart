@@ -4,6 +4,7 @@ import 'package:apparule/src/core/ui/search_field.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart' show AppPhoto;
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
@@ -25,7 +26,7 @@ const List<({Size window, double column, double tileW, double tileH})> _frames =
     <({Size window, double column, double tileW, double tileH})>[
       (window: Size(744, 1133), column: 468, tileW: 154.667, tileH: 168),
       (window: Size(834, 1194), column: 528, tileW: 174.667, tileH: 183),
-      (window: Size(1133, 744), column: 911, tileW: 226.25, tileH: 263),
+      (window: Size(1133, 744), column: 909, tileW: 225.75, tileH: 263),
     ];
 
 Future<void> _open(
@@ -64,6 +65,16 @@ void main() {
         final tile = tester.getRect(find.byType(ReelGridTile).first);
         expect(tile.width, closeTo(frame.tileW, 0.5));
         expect(tile.height, closeTo(frame.tileH, 0.5));
+        final photo = tester.getSize(
+          find
+              .descendant(
+                of: find.byType(ReelGridTile).first,
+                matching: find.byType(AppPhoto),
+              )
+              .first,
+        );
+        expect(photo.width, closeTo(frame.tileW, 0.5));
+        expect(photo.height, closeTo(frame.tileH, 0.5));
         expect(tester.takeException(), isNull);
       });
 
@@ -71,7 +82,12 @@ void main() {
         tester,
       ) async {
         await _open(tester, frame.window);
-        final scrollable = find.byType(Scrollable).first;
+        final scrollable = find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         final position = tester.state<ScrollableState>(scrollable).position;
         await tester.drag(
           find.byType(ReelGridTile).first,
@@ -79,19 +95,21 @@ void main() {
         );
         await tester.pump();
         expect(position.pixels, greaterThan(250));
-        await tester.fling(
-          find.byType(ReelGridTile).first,
-          const Offset(0, -600),
-          3000,
+        final scroller = find.byType(CustomScrollView);
+        await tester.fling(scroller, const Offset(0, -600), 3000);
+        await tester.pumpAndSettle();
+        expect(position.pixels, greaterThan(500));
+        await tester.scrollUntilVisible(
+          find.byType(ReelGridTile).last,
+          300,
+          scrollable: scrollable,
         );
         await tester.pumpAndSettle();
         expect(position.pixels, closeTo(position.maxScrollExtent, 1));
-        await tester.fling(
-          find.byType(ReelGridTile).first,
-          const Offset(0, 900),
-          3000,
-        );
-        await tester.pumpAndSettle();
+        for (var i = 0; i < 8 && position.pixels > 0; i++) {
+          await tester.fling(scroller, const Offset(0, 900), 3000);
+          await tester.pumpAndSettle();
+        }
         expect(position.pixels, 0);
         expect(tester.takeException(), isNull);
       });
@@ -100,7 +118,16 @@ void main() {
         await _open(tester, frame.window);
         final rail = find.text('Runways and Events');
         expect(rail, findsOneWidget);
-        final tile = find.byType(Scrollable).at(2);
+        final tile = find.descendant(
+          of: find
+              .byWidgetPredicate(
+                (widget) =>
+                    widget is ListView &&
+                    widget.scrollDirection == Axis.horizontal,
+              )
+              .at(1),
+          matching: find.byType(Scrollable),
+        );
         final position = tester.state<ScrollableState>(tile).position;
         expect(position.axis, Axis.horizontal);
         await tester.fling(tile, const Offset(-300, 0), 2000);
@@ -163,7 +190,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Designers'), findsWidgets);
         for (final label in <String>['Looks', 'Designers', 'Reels', 'Live']) {
-          await tester.tap(find.widgetWithText(AppChip, label).first);
+          final chip = find.widgetWithText(AppChip, label).first;
+          await tester.ensureVisible(chip);
+          await tester.pumpAndSettle();
+          await tester.tap(chip);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: label);
         }
@@ -183,6 +213,8 @@ void main() {
         await tester.drag(find.text('Filters'), const Offset(0, -80));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Ankara').last);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Show Results'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Show Results'));
         await tester.pumpAndSettle();

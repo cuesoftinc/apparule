@@ -63,8 +63,8 @@ class NotificationRow extends StatelessWidget {
       semanticLabel: '$name $detail${unread ? ', unread' : ''}',
       builder: (context, state) => DecoratedBox(
         decoration: BoxDecoration(
-          color: selected ? colors.bgGround : null,
-          borderRadius: BorderRadius.circular(context.appRadii.md),
+          color: selected ? colors.accentTint : null,
+          borderRadius: BorderRadius.circular(context.appRadii.xs),
         ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 72),
