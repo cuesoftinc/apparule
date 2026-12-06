@@ -12,6 +12,10 @@ import 'package:material_ui/material_ui.dart';
 /// The Figma `Feed Post` Kind axis (290:2491).
 enum FeedPostKind { organic, sponsored }
 
+/// Which part of the card is drawn: all of it, or on an expanded window the
+/// media beside the details (header, actions, price, caption, age).
+enum FeedPostPart { full, media, details }
+
 /// FeedPost — the Figma `Feed Post` set (290:2491), edge to edge. Header
 /// (small ring, name, "City · Made to Measure" or "Sponsored", optional
 /// Follow chip, menu), a 4:5 media slot with carousel dots, then the action
@@ -27,6 +31,7 @@ class FeedPost extends StatefulWidget {
     required this.caption,
     required this.age,
     this.kind = FeedPostKind.organic,
+    this.part = FeedPostPart.full,
     this.authorSubtitle,
     this.authorImage,
     this.ring = StoryRingKind.seen,
@@ -64,6 +69,7 @@ class FeedPost extends StatefulWidget {
   });
 
   final FeedPostKind kind;
+  final FeedPostPart part;
   final String authorName;
 
   /// Second header line; "Sponsored" is used when [kind] is sponsored.
@@ -127,12 +133,14 @@ class _FeedPostState extends State<FeedPost> {
     final type = context.appType;
     final sponsored = widget.kind == FeedPostKind.sponsored;
     final subtitle = sponsored ? 'Sponsored' : (widget.authorSubtitle ?? '');
+    final showMedia = widget.part != FeedPostPart.details;
+    final showDetails = widget.part != FeedPostPart.media;
     return ColoredBox(
       color: colors.bgSurface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          if (widget.repostedBy != null)
+          if (showDetails && widget.repostedBy != null)
             Container(
               constraints: const BoxConstraints(minHeight: 44),
               padding: const EdgeInsets.symmetric(
@@ -153,49 +161,54 @@ class _FeedPostState extends State<FeedPost> {
                 ],
               ),
             ),
-          _header(context, subtitle, sponsored),
-          Stack(
-            children: <Widget>[
-              AspectRatio(
-                aspectRatio: 393 / 491.25,
-                child: DoubleTapLike(
-                  enabled:
-                      widget.doubleTapToLike &&
-                      !sponsored &&
-                      widget.onLike != null,
-                  liked: widget.liked,
-                  onLike: widget.onLike,
-                  child: widget.media,
-                ),
-              ),
-              if (widget.mediaCount > 1)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: AppSpaceTokens.s12,
-                  child: Center(
-                    child: AppPageDots(
-                      page: widget.mediaIndex + 1,
-                      count: widget.mediaCount,
-                    ),
+          if (showDetails) _header(context, subtitle, sponsored),
+          if (showMedia)
+            Stack(
+              children: <Widget>[
+                AspectRatio(
+                  aspectRatio: 393 / 491.25,
+                  child: DoubleTapLike(
+                    enabled:
+                        widget.doubleTapToLike &&
+                        !sponsored &&
+                        widget.onLike != null,
+                    liked: widget.liked,
+                    onLike: widget.onLike,
+                    child: widget.media,
                   ),
                 ),
-              if (sponsored)
-                Positioned(
-                  left: AppSpaceTokens.s12,
-                  bottom: 0,
-                  child: SponsoredChip(onPressed: widget.onSponsored),
-                ),
-            ],
-          ),
-          if (sponsored && widget.ctaLabel != null) _cta(context),
-          _actions(context, sponsored),
-          if (widget.price != null) _priceRow(context),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-            child: _caption(context),
-          ),
-          if (widget.commentsLabel != null)
+                if (widget.mediaCount > 1)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: AppSpaceTokens.s12,
+                    child: Center(
+                      child: AppPageDots(
+                        page: widget.mediaIndex + 1,
+                        count: widget.mediaCount,
+                      ),
+                    ),
+                  ),
+                if (sponsored)
+                  Positioned(
+                    left: AppSpaceTokens.s12,
+                    bottom: 0,
+                    child: SponsoredChip(onPressed: widget.onSponsored),
+                  ),
+              ],
+            ),
+          if (showDetails && sponsored && widget.ctaLabel != null)
+            _cta(context),
+          if (showDetails) _actions(context, sponsored),
+          if (showDetails && widget.price != null) _priceRow(context),
+          if (showDetails)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
+              ),
+              child: _caption(context),
+            ),
+          if (showDetails && widget.commentsLabel != null)
             AppTapArea(
               onPressed: widget.onOpenComments,
               radius: BorderRadius.zero,
@@ -212,18 +225,19 @@ class _FeedPostState extends State<FeedPost> {
                 ),
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
-              0,
-              AppSpaceTokens.s16,
-              AppSpaceTokens.s16,
+          if (showDetails)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16,
+                0,
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s16,
+              ),
+              child: Text(
+                widget.age,
+                style: type.caption.copyWith(color: colors.textSecondary),
+              ),
             ),
-            child: Text(
-              widget.age,
-              style: type.caption.copyWith(color: colors.textSecondary),
-            ),
-          ),
         ],
       ),
     );

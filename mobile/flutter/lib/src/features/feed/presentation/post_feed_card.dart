@@ -52,8 +52,12 @@ class PostFeedCard extends ConsumerStatefulWidget {
     required this.ring,
     this.repostedBy,
     this.onRequest,
+    this.part = FeedPostPart.full,
     super.key,
   });
+
+  /// Which part of the card is drawn (the expanded Post Detail splits it).
+  final FeedPostPart part;
 
   /// Adds Request This Outfit to the post's ⋯ sheet.
   final VoidCallback? onRequest;
@@ -85,6 +89,7 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
             to: ref.watch(viewerCurrencyProvider),
           );
     return FeedPost(
+      part: widget.part,
       authorName: post.designer.displayName,
       authorSubtitle: city == null
           ? l10n.feedMadeToMeasure

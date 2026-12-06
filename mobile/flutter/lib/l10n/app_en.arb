@@ -781,6 +781,14 @@
     "description": "Post Detail Error State title."
   },
   "notificationsTitle": "Notifications",
+  "notificationsSelectTitle": "Select a Notification",
+  "@notificationsSelectTitle": {
+    "description": "Detail pane of Notifications on a wide tablet while nothing is open: title."
+  },
+  "notificationsSelectBody": "Open a post from the list to see it here.",
+  "@notificationsSelectBody": {
+    "description": "Detail pane of Notifications on a wide tablet while nothing is open: body."
+  },
   "notificationsNew": "New",
   "@notificationsNew": {
     "description": "Notifications group header for rows not yet seen."

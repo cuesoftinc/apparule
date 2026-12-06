@@ -44,13 +44,6 @@ class CommentsScreen extends ConsumerStatefulWidget {
 }
 
 class _CommentsScreenState extends ConsumerState<CommentsScreen> {
-  final TextEditingController _composer = TextEditingController();
-  final FocusNode _composerFocus = FocusNode();
-  final ScrollController _scroll = ScrollController();
-
-  /// Armed reply target: the composer posts under this parent.
-  PostComment? _replyTo;
-
   /// Handle drag offset: the sheet follows the finger down.
   double _dragOffset = 0;
 
@@ -65,6 +58,174 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
   @override
   void dispose() {
     CNTabBarRouteObserver.markAnyModalInactive();
+    super.dispose();
+  }
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    setState(() {
+      _dragOffset = (_dragOffset + details.delta.dy).clamp(0, double.infinity);
+    });
+  }
+
+  void _handleDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (_dragOffset > 120 || velocity > 700) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _dragOffset = 0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final ios = AppPlatform.resolve(context).isIos;
+    final media = MediaQuery.of(context);
+    final keyboard = media.viewInsets.bottom;
+    // Figma sheet: 581 dp of content over the system inset (the frame's 24 dp
+    // safe area), never taller than the screen below the status bar.
+    // From medium windows up it is a centred card, 540 wide and 640 high with
+    // every corner round (the iPad frames).
+    final card = context.windowClass.hasRail;
+    final inset = keyboard > 0 || card ? 0.0 : media.padding.bottom;
+    final height = card
+        ? math.min(640.0, media.size.height - keyboard - 2 * 32)
+        : math.min(
+            581 + inset,
+            media.size.height -
+                keyboard -
+                media.padding.top -
+                AppSpaceTokens.s12,
+          );
+    final cardWidth = math.min(
+      540.0,
+      media.size.width - 2 * AppSpaceTokens.s16,
+    );
+    final cardLeft = card ? (media.size.width - cardWidth) / 2 : 0.0;
+    final cardBottom = card
+        ? keyboard + math.max(32.0, (media.size.height - keyboard - height) / 2)
+        : keyboard;
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        children: <Widget>[
+          Positioned(
+            top: media.padding.top,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.of(context).pop(),
+            ),
+          ),
+          Positioned(
+            left: cardLeft,
+            right: cardLeft,
+            bottom: cardBottom,
+            height: height,
+            child: Transform.translate(
+              offset: Offset(0, _dragOffset),
+              child: ClipRRect(
+                borderRadius: card
+                    ? BorderRadius.circular(32)
+                    : BorderRadius.vertical(
+                        top: Radius.circular(context.appRadii.xl),
+                      ),
+                child: ColoredBox(
+                  color: colors.bgSurface,
+                  child: Column(
+                    children: <Widget>[
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onVerticalDragUpdate: _handleDragUpdate,
+                        onVerticalDragEnd: _handleDragEnd,
+                        child: Column(
+                          children: <Widget>[
+                            SizedBox(
+                              height: ios ? 29 : 48,
+                              child: Align(
+                                alignment: Alignment.topCenter,
+                                child: Padding(
+                                  padding: EdgeInsets.only(top: ios ? 13 : 22),
+                                  child: Container(
+                                    width: ios ? 36 : 32,
+                                    height: ios ? 5 : 4,
+                                    decoration: BoxDecoration(
+                                      color: colors.lineStrong,
+                                      borderRadius: BorderRadius.circular(
+                                        context.appRadii.full,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Container(
+                              height: 38,
+                              alignment: ios
+                                  ? Alignment.center
+                                  : Alignment.centerLeft,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpaceTokens.s16,
+                              ),
+                              child: Text(
+                                l10n.commentsSheetTitle,
+                                style: type.heading.copyWith(
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: CommentsPanel(
+                          postId: widget.postId,
+                          bottomInset: inset,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The comment list with the reply strip, the quick reactions and the
+/// composer: the body of the comments sheet and the comments pane beside a
+/// post on an expanded window.
+class CommentsPanel extends ConsumerStatefulWidget {
+  const CommentsPanel({required this.postId, this.bottomInset = 0, super.key});
+
+  final String postId;
+
+  /// Space kept under the composer (the system inset inside a sheet).
+  final double bottomInset;
+
+  @override
+  ConsumerState<CommentsPanel> createState() => _CommentsPanelState();
+}
+
+class _CommentsPanelState extends ConsumerState<CommentsPanel> {
+  final TextEditingController _composer = TextEditingController();
+  final FocusNode _composerFocus = FocusNode();
+  final ScrollController _scroll = ScrollController();
+
+  /// Armed reply target: the composer posts under this parent.
+  PostComment? _replyTo;
+
+  @override
+  void dispose() {
     _composer.dispose();
     _composerFocus.dispose();
     _scroll.dispose();
@@ -115,21 +276,6 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
-  }
-
-  void _handleDragUpdate(DragUpdateDetails details) {
-    setState(() {
-      _dragOffset = (_dragOffset + details.delta.dy).clamp(0, double.infinity);
-    });
-  }
-
-  void _handleDragEnd(DragEndDetails details) {
-    final velocity = details.primaryVelocity ?? 0;
-    if (_dragOffset > 120 || velocity > 700) {
-      Navigator.of(context).pop();
-    } else {
-      setState(() => _dragOffset = 0);
-    }
   }
 
   /// Top-level rows oldest first, each followed by its replies.
@@ -237,9 +383,6 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
-    final ios = AppPlatform.resolve(context).isIos;
-    final media = MediaQuery.of(context);
-    final keyboard = media.viewInsets.bottom;
     final state = ref.watch(commentsViewModelProvider(widget.postId));
     final comments = _threaded(state.value ?? const <PostComment>[]);
     final authorUsername = ref
@@ -247,183 +390,67 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
         .value
         ?.designer
         .username;
-    // Figma sheet: 581 dp of content over the system inset (the frame's 24 dp
-    // safe area), never taller than the screen below the status bar.
-    // From medium windows up it is a centred card, 540 wide and 640 high with
-    // every corner round (the iPad frames).
-    final card = context.windowClass.hasRail;
-    final inset = keyboard > 0 || card ? 0.0 : media.padding.bottom;
-    final height = card
-        ? math.min(640.0, media.size.height - keyboard - 2 * 32)
-        : math.min(
-            581 + inset,
-            media.size.height -
-                keyboard -
-                media.padding.top -
-                AppSpaceTokens.s12,
-          );
-    final cardWidth = math.min(
-      540.0,
-      media.size.width - 2 * AppSpaceTokens.s16,
-    );
-    final cardLeft = card ? (media.size.width - cardWidth) / 2 : 0.0;
-    final cardBottom = card
-        ? keyboard + math.max(32.0, (media.size.height - keyboard - height) / 2)
-        : keyboard;
-
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      resizeToAvoidBottomInset: false,
-      body: Stack(
-        children: <Widget>[
-          Positioned(
-            top: media.padding.top,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => Navigator.of(context).pop(),
+    return Column(
+      children: <Widget>[
+        Expanded(child: _content(context, state, comments, authorUsername)),
+        if (_replyTo case final replyTo?)
+          Container(
+            padding: const EdgeInsets.only(
+              left: AppSpaceTokens.s16,
+              right: AppSpaceTokens.s4,
             ),
-          ),
-          Positioned(
-            left: cardLeft,
-            right: cardLeft,
-            bottom: cardBottom,
-            height: height,
-            child: Transform.translate(
-              offset: Offset(0, _dragOffset),
-              child: ClipRRect(
-                borderRadius: card
-                    ? BorderRadius.circular(32)
-                    : BorderRadius.vertical(
-                        top: Radius.circular(context.appRadii.xl),
-                      ),
-                child: ColoredBox(
-                  color: colors.bgSurface,
-                  child: Column(
-                    children: <Widget>[
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onVerticalDragUpdate: _handleDragUpdate,
-                        onVerticalDragEnd: _handleDragEnd,
-                        child: Column(
-                          children: <Widget>[
-                            SizedBox(
-                              height: ios ? 29 : 48,
-                              child: Align(
-                                alignment: Alignment.topCenter,
-                                child: Padding(
-                                  padding: EdgeInsets.only(top: ios ? 13 : 22),
-                                  child: Container(
-                                    width: ios ? 36 : 32,
-                                    height: ios ? 5 : 4,
-                                    decoration: BoxDecoration(
-                                      color: colors.lineStrong,
-                                      borderRadius: BorderRadius.circular(
-                                        context.appRadii.full,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Container(
-                              height: 38,
-                              alignment: ios
-                                  ? Alignment.center
-                                  : Alignment.centerLeft,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpaceTokens.s16,
-                              ),
-                              child: Text(
-                                l10n.commentsSheetTitle,
-                                style: type.heading.copyWith(
-                                  color: colors.textPrimary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: _content(
-                          context,
-                          state,
-                          comments,
-                          authorUsername,
-                        ),
-                      ),
-                      if (_replyTo case final replyTo?)
-                        Container(
-                          padding: const EdgeInsets.only(
-                            left: AppSpaceTokens.s16,
-                            right: AppSpaceTokens.s4,
-                          ),
-                          color: colors.bgGround,
-                          child: Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: Text(
-                                  l10n.commentsReplyingTo(
-                                    replyTo.author.username,
-                                  ),
-                                  style: type.caption.copyWith(
-                                    color: colors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                              AppIconButton(
-                                icon: LucideIcons.x,
-                                plain: true,
-                                size: AppIconButtonSize.s,
-                                semanticLabel: l10n.commentsCancelReply,
-                                onPressed: () =>
-                                    setState(() => _replyTo = null),
-                              ),
-                            ],
-                          ),
-                        ),
-                      // Figma: the reactions sit above the composer only with a
-                      // list of comments (not in Loading, Empty or Error).
-                      if (state.hasValue && comments.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpaceTokens.s16,
-                            vertical: AppSpaceTokens.s4,
-                          ),
-                          child: QuickReactions(
-                            reactions: const <String>[
-                              '❤️',
-                              '😂',
-                              '😮',
-                              '😍',
-                              '👏',
-                              '🔥',
-                              '😢',
-                              '🙌',
-                            ],
-                            emojiSize: 20,
-                            packed: true,
-                            onReact: _react,
-                          ),
-                        ),
-                      CommentComposer(
-                        controller: _composer,
-                        focusNode: _composerFocus,
-                        hint: l10n.postAddComment,
-                        sendLabel: l10n.commentsSendLabel,
-                        onSend: () => unawaited(_send()),
-                      ),
-                      SizedBox(height: inset),
-                    ],
+            color: colors.bgGround,
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    l10n.commentsReplyingTo(replyTo.author.username),
+                    style: type.caption.copyWith(color: colors.textSecondary),
                   ),
                 ),
-              ),
+                AppIconButton(
+                  icon: LucideIcons.x,
+                  plain: true,
+                  size: AppIconButtonSize.s,
+                  semanticLabel: l10n.commentsCancelReply,
+                  onPressed: () => setState(() => _replyTo = null),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        // Figma: the reactions sit above the composer only with a
+        // list of comments (not in Loading, Empty or Error).
+        if (state.hasValue && comments.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpaceTokens.s16,
+              vertical: AppSpaceTokens.s4,
+            ),
+            child: QuickReactions(
+              reactions: const <String>[
+                '❤️',
+                '😂',
+                '😮',
+                '😍',
+                '👏',
+                '🔥',
+                '😢',
+                '🙌',
+              ],
+              emojiSize: 20,
+              packed: true,
+              onReact: _react,
+            ),
+          ),
+        CommentComposer(
+          controller: _composer,
+          focusNode: _composerFocus,
+          hint: l10n.postAddComment,
+          sendLabel: l10n.commentsSendLabel,
+          onSend: () => unawaited(_send()),
+        ),
+        SizedBox(height: widget.bottomInset),
+      ],
     );
   }
 }

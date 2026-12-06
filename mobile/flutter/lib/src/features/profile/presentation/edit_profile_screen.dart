@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -85,6 +86,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) {
+      if (PaneBack.close(context)) return;
       if (context.canPop()) {
         context.pop();
       } else {
@@ -111,6 +113,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       heading: l10n.profileEditProfile,
       backLabel: l10n.settingsBack,
       onBack: () {
+        if (PaneBack.close(context)) return;
         if (context.canPop()) {
           context.pop();
         } else {

@@ -55,6 +55,7 @@ import 'package:apparule/src/features/profile/presentation/privacy_settings_scre
 import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_screen.dart';
+import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:apparule/src/features/reels/presentation/reel_details_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_posting_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_record_screen.dart';
@@ -513,7 +514,7 @@ class NotificationSettingsRoute extends GoRouteData
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const NotificationSettingsScreen();
+      const SettingsEntry(page: SettingsPage.notifications);
 }
 
 /// B7 sub-screen — privacy & consent.
@@ -523,7 +524,7 @@ class PrivacySettingsRoute extends GoRouteData with $PrivacySettingsRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const PrivacySettingsScreen();
+      const SettingsEntry(page: SettingsPage.privacy);
 }
 
 /// B7 sub-screen — account & data (the danger ladder lives here).
@@ -533,7 +534,7 @@ class AccountDataRoute extends GoRouteData with $AccountDataRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const AccountDataScreen();
+      const SettingsEntry(page: SettingsPage.accountData);
 }
 
 /// B7 sub-screen — appearance: theme, language and measurement set.
@@ -543,7 +544,7 @@ class AppearanceRoute extends GoRouteData with $AppearanceRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const AppearanceScreen();
+      const SettingsEntry(page: SettingsPage.appearance);
 }
 
 /// B7 sub-screen — help and support: the guide and the legal pages.
@@ -553,7 +554,7 @@ class HelpSupportRoute extends GoRouteData with $HelpSupportRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const HelpSupportScreen();
+      const SettingsEntry(page: SettingsPage.help);
 }
 
 /// C13 — designer onboarding intro (§5 route map).
