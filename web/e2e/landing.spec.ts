@@ -271,6 +271,88 @@ test.describe("Landing — states", () => {
   }
 });
 
+test.describe("Landing — cards match the in-app redesigns", () => {
+  test("feed post: solid 2 px story ring, hanger Save, tabular counts, the app's fonts", async ({
+    page,
+  }) => {
+    await open(page);
+    const post = page.locator(
+      "#marketplace article[aria-label^='Sample post']",
+    );
+    await post.scrollIntoViewIfNeeded();
+    const ring = post.locator("[data-story-ring]");
+    const ringStyle = await ring.evaluate((el) => {
+      const style = getComputedStyle(el);
+      const box = el.getBoundingClientRect();
+      const photo = el.firstElementChild!.getBoundingClientRect();
+      return {
+        border: style.borderTopStyle,
+        width: style.borderTopWidth,
+        box: box.width,
+        photo: photo.width,
+      };
+    });
+    expect(ringStyle).toEqual({
+      border: "solid",
+      width: "2px",
+      box: 32,
+      photo: 24,
+    });
+    await expect(post.locator("svg[data-glyph]")).toHaveCount(7);
+    await expect(post.locator("svg[data-glyph='hanger']")).toHaveCount(1);
+    await expect(post.locator("svg[data-glyph='menu']")).toHaveCount(1);
+    const type = await post.evaluate((el) => {
+      const find = (text: string) =>
+        [...el.querySelectorAll("span")].find(
+          (s) => s.textContent === text && s.children.length === 0,
+        )!;
+      const read = (node: Element) => {
+        const style = getComputedStyle(node);
+        return {
+          family: style.fontFamily,
+          numeric: style.fontVariantNumeric,
+        };
+      };
+      return { count: read(find("1.9k")), price: read(find("£720")) };
+    });
+    for (const role of [type.count, type.price]) {
+      expect(role.numeric).toContain("tabular-nums");
+      expect(role.family).toContain("Space Grotesk");
+    }
+    const caption = await post
+      .locator("p")
+      .first()
+      .evaluate((el) => {
+        return getComputedStyle(el).fontFamily;
+      });
+    expect(caption).toContain("Plus Jakarta Sans");
+  });
+
+  test("the feed post's controls are 44 px targets and the sample is not interactive", async ({
+    page,
+  }) => {
+    await open(page);
+    const post = page.locator(
+      "#marketplace article[aria-label^='Sample post']",
+    );
+    const sizes = await post
+      .locator("div[aria-hidden='true'] > span")
+      .evaluateAll((els) =>
+        els.map((el) => {
+          const box = el.getBoundingClientRect();
+          return [Math.round(box.width), Math.round(box.height)];
+        }),
+      );
+    expect(sizes.length).toBeGreaterThanOrEqual(5);
+    for (const [width, height] of sizes) {
+      if (width === 0) continue;
+      expect(width).toBeGreaterThanOrEqual(44);
+      expect(height).toBe(44);
+    }
+    await expect(post.locator("button, a")).toHaveCount(0);
+  });
+});
+
 test.describe("Landing — pictures and performance budget", () => {
   test("every picture loads and has its size on the tag", async ({ page }) => {
     const failed: string[] = [];

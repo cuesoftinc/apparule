@@ -1,19 +1,6 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
 import clsx from "clsx";
-import {
-  Bookmark,
-  Check,
-  Heart,
-  House,
-  MessageCircle,
-  Pencil,
-  Repeat2,
-  Search,
-  Send,
-  Shirt,
-  ShoppingBag,
-  User,
-} from "lucide-react";
+import { CheckMark, Glyph, type GlyphName } from "./landing-glyphs";
 import { LandingImage } from "./LandingImage";
 import { FOCUS, MOTION, TYPE } from "./landing-type";
 import type {
@@ -22,18 +9,20 @@ import type {
   LookContent,
 } from "./landing-content";
 
-// Stroke icons of the landing (the Figma icon set: 24 px, 1.5 px stroke).
+// Icons of the landing: the Figma Icon master's drawings (landing-glyphs.tsx).
+// "bookmark" is the Save glyph, which is the hanger.
 const ICONS = {
-  user: User,
-  check: Check,
-  search: Search,
-  shirt: Shirt,
-  bag: ShoppingBag,
-  send: Send,
-  pencil: Pencil,
-  home: House,
-  bookmark: Bookmark,
-} as const;
+  user: "user",
+  check: "check",
+  search: "search",
+  shirt: "shirt",
+  bag: "bag",
+  send: "send",
+  pencil: "pencil",
+  home: "home",
+  hanger: "hanger",
+  bookmark: "hanger",
+} as const satisfies Record<string, GlyphName>;
 export type IconName = keyof typeof ICONS;
 
 export function LandingIcon({
@@ -43,15 +32,7 @@ export function LandingIcon({
   name: IconName;
   className?: string;
 }) {
-  const Icon: ComponentType<{ className?: string; strokeWidth?: number }> =
-    ICONS[name];
-  return (
-    <Icon
-      aria-hidden="true"
-      strokeWidth={1.5}
-      className={clsx("size-6 text-ln-text", className)}
-    />
-  );
+  return <Glyph name={ICONS[name]} className={className} />;
 }
 
 /** A tinted round icon holder: 40 px on feature cards, 36 px on rules. */
@@ -88,10 +69,9 @@ export function Pill({
     <span
       className={clsx(
         "inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1",
-        TYPE.label,
         tone === "fits"
-          ? "bg-ln-fits-tint text-ln-fits"
-          : "bg-ln-ground text-ln-text",
+          ? clsx(TYPE.labelFits, "bg-ln-fits-tint")
+          : clsx(TYPE.label, "bg-ln-ground"),
         className,
       )}
     >
@@ -102,8 +82,8 @@ export function Pill({
 
 export function FitsYou() {
   return (
-    <Pill tone="fits" className="text-ln-fits">
-      <Check aria-hidden="true" strokeWidth={2} className="size-3.5" />
+    <Pill tone="fits">
+      <CheckMark />
       Fits You
     </Pill>
   );
@@ -176,16 +156,27 @@ export function SectionHeader({
 
 const CARD = "overflow-hidden rounded-2xl border border-ln-line bg-ln-surface";
 
-/** A story ring (the stitched ring of the logo) around a small avatar. */
-function StoryRing({ picture }: { picture: DesignerContent["picture"] }) {
+/**
+ * Story Ring, Unseen, size S (Figma Story Ring 276:892): a 44 px target, a
+ * separate 2 px solid ring 32 px across, a 2 px clear gap, then the 24 px
+ * photo with its 1 px hairline.
+ */
+function StoryRing({
+  picture,
+  name,
+}: {
+  picture: DesignerContent["picture"];
+  name: string;
+}) {
   return (
     <span
-      aria-hidden="true"
-      className="grid size-8 shrink-0 place-items-center rounded-full border-2 border-dashed border-ln-accent"
+      data-story-ring="unseen"
+      className="grid size-8 shrink-0 place-items-center rounded-full border-2 border-solid border-ln-accent"
     >
       <span className="size-6 overflow-hidden rounded-full border border-ln-line">
         <LandingImage
           picture={picture}
+          alt={`Photo of ${name}`}
           sizes="24px"
           className="size-full object-cover"
           position="50% 30%"
@@ -195,25 +186,14 @@ function StoryRing({ picture }: { picture: DesignerContent["picture"] }) {
   );
 }
 
-function Action({
-  icon: Icon,
-  count,
-}: {
-  icon: ComponentType<{ className?: string; strokeWidth?: number }>;
-  count?: string;
-}) {
+// Media Action, Inline (Figma 465:5080): 44 px target, 10 px padding, a 24 px
+// glyph, a 4 px gap, the count in Count (Space Grotesk 500, 14/20, tabular).
+// Display only: no hover, pressed, pointer or focus.
+function Action({ glyph, count }: { glyph: GlyphName; count?: string }) {
   return (
     <span className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full p-2.5">
-      <Icon
-        aria-hidden="true"
-        strokeWidth={1.5}
-        className="size-6 text-ln-text"
-      />
-      {count ? (
-        <span className="font-ln-display text-[14px] leading-5 font-medium text-ln-text">
-          {count}
-        </span>
-      ) : null}
+      <Glyph name={glyph} />
+      {count ? <span className={TYPE.count}>{count}</span> : null}
     </span>
   );
 }
@@ -244,7 +224,7 @@ export function FeedPost({
     >
       <header className="flex items-center gap-2 py-0.5 pr-1 pl-3">
         <span className="grid size-11 shrink-0 place-items-center">
-          <StoryRing picture="designer-red-gele" />
+          <StoryRing picture="designer-red-gele" name={post.designer} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className={clsx(TYPE.name, "truncate")}>{post.designer}</span>
@@ -254,22 +234,13 @@ export function FeedPost({
           aria-hidden="true"
           className="grid min-h-11 min-w-11 place-items-center"
         >
-          <svg
-            viewBox="0 0 24 24"
-            className="size-6 text-ln-text"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          >
-            <path d="M6 9h12M10 15h8" />
-          </svg>
+          <Glyph name="menu" />
         </span>
       </header>
       <div
         className={clsx(
           "w-full overflow-hidden",
-          peek ? "aspect-[320/334]" : "aspect-[393/491]",
+          peek ? "aspect-[320/334]" : "aspect-[393/491.25]",
         )}
       >
         <LandingImage
@@ -289,13 +260,13 @@ export function FeedPost({
 function PostFooter({ post }: { post: FeedPostContent }) {
   return (
     <>
-      <div className="flex items-center px-1.5">
-        <Action icon={Heart} count={post.likes} />
-        <Action icon={MessageCircle} count={post.comments} />
-        <Action icon={Repeat2} />
-        <Action icon={Send} />
+      <div aria-hidden="true" className="flex items-center px-1.5">
+        <Action glyph="heart" count={post.likes} />
+        <Action glyph="comment" count={post.comments} />
+        <Action glyph="repost" count={post.reposts} />
+        <Action glyph="share" count={post.shares} />
         <span className="flex-1" />
-        <Action icon={Bookmark} />
+        <Action glyph="hanger" />
       </div>
       <div className="flex items-center gap-2 px-4 pt-1 pb-2">
         <span className={TYPE.price}>{post.price}</span>
@@ -304,7 +275,7 @@ function PostFooter({ post }: { post: FeedPostContent }) {
         </span>
         <FitsYou />
       </div>
-      <p className={clsx(TYPE.body, "px-4 text-ln-text")}>{post.caption}</p>
+      <p className={clsx(TYPE.bodyPrimary, "px-4")}>{post.caption}</p>
       {post.commentsLink ? (
         <p className={clsx(TYPE.caption, "flex min-h-11 items-center px-4")}>
           {post.commentsLink}
@@ -340,7 +311,7 @@ export function LookCard({
           position={look.position}
         />
         {sponsored ? (
-          <Pill className="absolute bottom-2 left-2 px-2 py-[3px]">
+          <Pill className="absolute bottom-1.5 left-2 px-2 py-[3px]">
             Sponsored
           </Pill>
         ) : null}
@@ -359,7 +330,7 @@ export function LookCard({
   );
 }
 
-/** A designer card: picture, name, city, followers and a Follow pill (display only). */
+/** A designer card (Figma Designer Card): picture, name over city and speciality, followers, a Follow pill (display only). */
 export function DesignerCard({
   designer,
   imageHeight = 124,
@@ -381,18 +352,26 @@ export function DesignerCard({
         />
       </div>
       <div className="flex flex-1 flex-col items-start gap-1 p-3">
-        <h3 className={TYPE.bodyStrong}>{designer.name}</h3>
-        <p className={TYPE.caption}>Designer &middot; {designer.city}</p>
-        <p className={clsx(TYPE.caption, "text-ln-text")}>
+        <div className="flex w-full min-w-0 flex-col gap-0.5">
+          <h3 className={clsx(TYPE.name, "w-full truncate")}>
+            {designer.name}
+          </h3>
+          <p className={clsx(TYPE.caption, "w-full truncate")}>
+            {designer.city} &middot; {designer.speciality}
+          </p>
+        </div>
+        <p className={clsx(TYPE.captionPrimary, "w-full truncate")}>
           {designer.followers}
         </p>
-        <span
-          className={clsx(
-            TYPE.label,
-            "mt-1 inline-flex h-8 items-center rounded-full border border-ln-line px-3",
-          )}
-        >
-          Follow
+        <span className="flex h-11 items-center">
+          <span
+            className={clsx(
+              TYPE.label,
+              "inline-flex h-8 items-center rounded-full border border-ln-line px-3",
+            )}
+          >
+            Follow
+          </span>
         </span>
       </div>
     </article>
