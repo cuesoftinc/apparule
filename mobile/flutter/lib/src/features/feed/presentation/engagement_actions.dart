@@ -59,6 +59,19 @@ class EngagementActions extends _$EngagementActions {
     return updated;
   }
 
+  /// Repost toggle.
+  Future<Post> toggleRepost(String postId) async {
+    final updated = await ref.read(postRepositoryProvider).toggleRepost(postId);
+    _fanOut(postId);
+    return updated;
+  }
+
+  /// One more share of the post, counted when the share sheet sends or copies.
+  Future<void> countShare(String postId) async {
+    await ref.read(postRepositoryProvider).countShare(postId);
+    _fanOut(postId);
+  }
+
   /// MI-18 comment post — the count echoes into C2's "View all N
   /// comments" and C4 beneath the sheet (D33). [parentId] threads a
   /// reply under its parent row (C11 reply-indent, D27).

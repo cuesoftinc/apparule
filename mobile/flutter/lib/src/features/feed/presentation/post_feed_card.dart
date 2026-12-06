@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
@@ -76,6 +77,13 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
         .watch(designerLocalityProvider(post.designer.username))
         .value;
     final fits = ref.watch(feedFitDetailProvider).value;
+    final converted = post.basePriceCents == null
+        ? null
+        : convertedCompact(
+            post.basePriceCents!,
+            from: post.currency,
+            to: ref.watch(viewerCurrencyProvider),
+          );
     return FeedPost(
       authorName: post.designer.displayName,
       authorSubtitle: city == null
@@ -95,6 +103,7 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
       caption: post.caption,
       age: postAgeLabel(context, ref, post.createdAt),
       price: postPriceLabel(l10n, post),
+      convertedLine: converted == null ? null : l10n.feedPriceAbout(converted),
       fitsYouLabel: fits == null ? null : l10n.feedFitTitle,
       commentsLabel: post.commentCount == 0
           ? null
@@ -103,6 +112,9 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
       saved: post.saved,
       likeCount: formatCount(post.likeCount),
       commentCount: formatCount(post.commentCount),
+      reposted: post.reposted,
+      repostCount: formatCount(post.repostCount),
+      shareCount: formatCount(post.shareCount),
       moreLabel: l10n.homeCaptionMore,
       onAuthor: () => PublicProfileRoute(
         username: post.designer.username,
@@ -127,6 +139,14 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
           ref,
           postId: post.id,
           wasSaved: post.saved,
+        ),
+      ),
+      onRepost: () => unawaited(
+        runAction(
+          context,
+          () => ref
+              .read(engagementActionsProvider.notifier)
+              .toggleRepost(post.id),
         ),
       ),
       onComment: () => PostCommentsRoute(id: post.id).push<void>(context),

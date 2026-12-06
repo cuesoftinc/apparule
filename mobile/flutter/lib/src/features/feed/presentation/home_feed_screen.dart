@@ -744,6 +744,11 @@ Future<void> sharePostLink(
               onPressed: () {
                 Navigator.of(sheetContext).pop();
                 unawaited(
+                  ref
+                      .read(engagementActionsProvider.notifier)
+                      .countShare(postId),
+                );
+                unawaited(
                   _share(context, postPermalink(postId), l10n.feedShareCopied),
                 );
               },
@@ -755,6 +760,11 @@ Future<void> sharePostLink(
               expand: true,
               onPressed: () {
                 Navigator.of(sheetContext).pop();
+                unawaited(
+                  ref
+                      .read(engagementActionsProvider.notifier)
+                      .countShare(postId),
+                );
                 unawaited(_shareWithMeasurements(context, ref, postId));
               },
             ),

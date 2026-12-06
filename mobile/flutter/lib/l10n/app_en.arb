@@ -1570,6 +1570,13 @@
   "@feedFitTitle": {
     "description": "Fit Badge title on a feed look (Figma Fit Read-out)."
   },
+  "feedPriceAbout": "about {amount}",
+  "@feedPriceAbout": {
+    "description": "The price in the viewer's own currency, after the listed price.",
+    "placeholders": {
+      "amount": {"type": "String"}
+    }
+  },
   "feedMadeToMeasure": "Made to Measure",
   "@feedMadeToMeasure": {
     "description": "Badge beside the price on a feed look (Figma Video Plate)."

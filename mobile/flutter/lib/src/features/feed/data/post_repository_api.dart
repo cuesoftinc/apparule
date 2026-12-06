@@ -116,6 +116,21 @@ class PostRepositoryApi implements PostRepository {
     return post(id);
   }
 
+  @override
+  Future<Post> toggleRepost(String id) async {
+    final current = await post(id);
+    await _setEngagement(id, 'repost', on: !current.reposted);
+    return post(id);
+  }
+
+  @override
+  Future<int> countShare(String id) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/posts/$id/share',
+    );
+    return response.data!['share_count'] as int? ?? 0;
+  }
+
   Future<void> _setEngagement(
     String id,
     String kind, {
@@ -139,10 +154,19 @@ class PostRepositoryApi implements PostRepository {
     }
   }
 
+  /// The viewer's heart on each comment read so far, so a toggle knows
+  /// which way to go.
+  final Map<String, bool> _commentLiked = <String, bool>{};
+
+  PostComment _remember(PostComment comment) {
+    _commentLiked[comment.id] = comment.liked;
+    return comment;
+  }
+
   @override
   Future<List<PostComment>> comments(String postId) async => <PostComment>[
     for (final json in await _items('/api/v1/posts/$postId/comments'))
-      if (json['hidden_by_moderation'] != true) _comment(json),
+      if (json['hidden_by_moderation'] != true) _remember(_comment(json)),
   ];
 
   @override
@@ -153,9 +177,19 @@ class PostRepositoryApi implements PostRepository {
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/api/v1/posts/$postId/comments',
-      data: <String, Object?>{'body': body},
+      data: <String, Object?>{'body': body, 'parent_id': ?parentId},
     );
-    return _comment(response.data!).copyWith(parentId: parentId);
+    return _remember(_comment(response.data!));
+  }
+
+  @override
+  Future<PostComment> toggleCommentLike(String commentId) async {
+    final path = '/api/v1/comments/$commentId/like';
+    final on = !(_commentLiked[commentId] ?? false);
+    final response = on
+        ? await _dio.post<Map<String, dynamic>>(path)
+        : await _dio.delete<Map<String, dynamic>>(path);
+    return _remember(_comment(response.data!));
   }
 
   @override
@@ -262,10 +296,6 @@ class PostRepositoryApi implements PostRepository {
       _fallback.markStorySeen(username);
 
   @override
-  Future<PostComment> toggleCommentLike(String commentId) =>
-      _fallback.toggleCommentLike(commentId);
-
-  @override
   Future<List<Post>> likedPosts() => _fallback.likedPosts();
 
   @override
@@ -320,6 +350,9 @@ class PostRepositoryApi implements PostRepository {
       turnaroundDays: json['turnaround_days'] as int? ?? 0,
       liked: json['liked'] as bool? ?? false,
       saved: json['saved'] as bool? ?? false,
+      repostCount: json['repost_count'] as int? ?? 0,
+      shareCount: json['share_count'] as int? ?? 0,
+      reposted: json['reposted'] as bool? ?? false,
     );
   }
 
@@ -337,6 +370,7 @@ class PostRepositoryApi implements PostRepository {
       createdAt: DateTime.parse(json['created_at'] as String),
       likeCount: json['like_count'] as int? ?? 0,
       liked: json['liked'] as bool? ?? false,
+      parentId: json['parent_id'] as String?,
     );
   }
 
