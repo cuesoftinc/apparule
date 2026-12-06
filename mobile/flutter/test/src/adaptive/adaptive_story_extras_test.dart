@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -8,6 +9,8 @@ import 'package:apparule/src/features/measurements/data/camera_service_fake.dart
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
 import 'package:apparule/src/features/stories/presentation/story_player.dart';
 import 'package:apparule/src/features/stories/presentation/story_states.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,6 +35,8 @@ Future<void> _open(
   CameraServiceFake? camera,
 }) async {
   useWindow(tester, size);
+  debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+  addTearDown(() => debugDefaultTargetPlatformOverride = null);
   await pumpBootedApp(
     tester,
     authRepository: AuthRepositoryFake(
@@ -71,7 +76,29 @@ Size _storyCard(Size window) {
   return Size(w, h);
 }
 
+Future<void> _loadFonts() async {
+  const faces = <String, List<String>>{
+    'Space Grotesk': <String>[
+      'assets/fonts/SpaceGrotesk-Medium.ttf',
+      'assets/fonts/SpaceGrotesk-Bold.ttf',
+    ],
+    'Plus Jakarta Sans': <String>[
+      'assets/fonts/PlusJakartaSans-Regular.ttf',
+      'assets/fonts/PlusJakartaSans-SemiBold.ttf',
+      'assets/fonts/PlusJakartaSans-Bold.ttf',
+    ],
+  };
+  for (final MapEntry(:key, :value) in faces.entries) {
+    final loader = FontLoader(key);
+    for (final asset in value) {
+      loader.addFont(rootBundle.load(asset));
+    }
+    await loader.load();
+  }
+}
+
 void main() {
+  setUpAll(_loadFonts);
   for (final window in _windows) {
     final name = '${window.width.toInt()}x${window.height.toInt()}';
     final centre = Offset(window.width / 2, window.height / 2);
@@ -238,7 +265,7 @@ void main() {
       ) async {
         await _open(tester, window, '/stories/own', states: 'viewers-loading');
         await tester.tap(find.bySemanticsLabel(RegExp('Seen by')).first);
-        await tester.pump(const Duration(milliseconds: 600));
+        await _settle(tester);
         final card = tester.getRect(
           find
               .ancestor(
@@ -353,7 +380,7 @@ void main() {
           final column = window.width >= 840
               ? 561.0
               : (468 + (window.width - 744) * 2 / 3).roundToDouble();
-          final done = tester.getRect(find.widgetWithText(InkWell, 'Done'));
+          final done = tester.getRect(find.widgetWithText(Button, 'Done'));
           expect(done.width, closeTo(column - 32, 2));
           expect(done.center.dx, closeTo(centre.dx, 1));
           final note = tester.getRect(find.textContaining('You can leave'));
