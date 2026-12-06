@@ -18,6 +18,8 @@ export interface PostDesigner {
   display_name: string;
   avatar_url: string | null;
   verified: boolean;
+  /** City shown in the post header ("Abuja · Made to Measure"). */
+  city?: string;
 }
 
 export interface Post {
@@ -32,10 +34,31 @@ export interface Post {
   media: PostMedia[];
   like_count: number;
   comment_count: number;
+  /** Reposts and shares (feed action row, C43); absent counts read as 0. */
+  repost_count?: number;
+  share_count?: number;
+  /** The post fits the viewer's latest measurements (Fits You badge). */
+  fits_you?: boolean;
+  /** Following tab: reposted by a followed account (api.md §2.3, C43). */
+  reposted_by?: {
+    account: { username: string; display_name: string };
+    others: number;
+  };
+  /** Ad serve (D77): sponsored cards carry no repost control. */
+  sponsored?: Sponsored;
   /** Viewer state (optimistic toggles, MI-18). */
   liked: boolean;
   saved: boolean;
+  reposted?: boolean;
   created_at: string;
+}
+
+export interface Sponsored {
+  serve_id: string;
+  label: "Sponsored";
+  advertiser: string;
+  cta: string;
+  expires_at: string;
 }
 
 export interface Comment {
@@ -50,6 +73,8 @@ export interface Comment {
   body: string;
   like_count: number;
   liked: boolean;
+  /** A reply names its top-level comment; null or absent for a top-level one. */
+  parent_id?: string | null;
   hidden_by_moderation: boolean;
   created_at: string;
 }

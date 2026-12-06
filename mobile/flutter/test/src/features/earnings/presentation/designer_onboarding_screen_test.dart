@@ -1,5 +1,7 @@
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/earnings/presentation/designer_onboarding_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/button_state.dart';
+import '../../../../helpers/pump_app.dart';
+import '../../../../helpers/screen_variants.dart';
 
 /// C13 intro (D20): the create CTA is gated on the required identity
 /// fields and every repository failure surfaces through `runAction` —
@@ -19,6 +23,7 @@ void main() {
     final earnings = EarningsRepositoryFake();
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
@@ -34,17 +39,17 @@ void main() {
     await bootToOnboarding(tester);
 
     // Prefilled from the account: ready to go.
-    expect(buttonEnabled(tester, 'Create designer profile'), isTrue);
+    expect(buttonEnabled(tester, 'Create Designer Profile'), isTrue);
 
-    // Clearing the display name kills the CTA (web "Display name is
+    // Clearing the brand name kills the CTA (web "Display name is
     // required" parity, enforced by construction).
-    await tester.enterText(find.byType(TextField).at(1), '');
+    await tester.enterText(find.byType(TextField).at(0), '');
     await tester.pumpAndSettle();
-    expect(buttonEnabled(tester, 'Create designer profile'), isFalse);
+    expect(buttonEnabled(tester, 'Create Designer Profile'), isFalse);
 
-    await tester.enterText(find.byType(TextField).at(1), 'Kiki A.');
+    await tester.enterText(find.byType(TextField).at(0), 'Temitope A.');
     await tester.pumpAndSettle();
-    expect(buttonEnabled(tester, 'Create designer profile'), isTrue);
+    expect(buttonEnabled(tester, 'Create Designer Profile'), isTrue);
   });
 
   testWidgets('a repository failure surfaces the shared toast and the '
@@ -53,7 +58,7 @@ void main() {
     earnings.failNext = Exception('server 500');
 
     await tester.enterText(find.byType(TextField).at(2), 'Sustainable fits');
-    await tester.tap(find.text('Create designer profile'));
+    await tester.tap(find.text('Create Designer Profile'));
     await tester.pumpAndSettle();
 
     // The failure toasts; nothing navigates; the bio text survives.
@@ -62,11 +67,47 @@ void main() {
     expect(find.text('Sustainable fits'), findsOneWidget);
     expect((await earnings.status()).enabled, isFalse);
 
+    // The toast sits over the pinned button until it times out.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
     // Disarmed seam: the retry succeeds and hands off to the banking
     // form (B8 intro → banking).
-    await tester.tap(find.text('Create designer profile'));
+    await tester.tap(find.text('Create Designer Profile'));
     await tester.pumpAndSettle();
     expect(find.byType(PayoutAccountScreen), findsOneWidget);
     expect((await earnings.status()).enabled, isTrue);
   });
+
+  for (final variant in screenVariants) {
+    testWidgets('draws the ${variant.name} frame', (tester) async {
+      tester.view.physicalSize = const Size(390, 1800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpApp(
+        reducedMotion: true,
+        onPlatform(variant.platform, const DesignerOnboardingScreen()),
+        themeMode: variant.mode,
+        earningsRepository: EarningsRepositoryFake(),
+      );
+      await tester.pumpAndSettle();
+      final ios = variant.platform == TargetPlatform.iOS;
+      expect(
+        find.byIcon(ios ? AppIcons.chevronLeft : AppIcons.arrowBack),
+        findsOneWidget,
+      );
+      expect(find.text('Become a Designer'), findsOneWidget);
+      expect(
+        find.text(
+          'Tell us about your brand. Your designer profile opens as soon as '
+          'you create it.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Username'), findsOneWidget);
+      expect(find.text('Brand Name'), findsOneWidget);
+      expect(find.text('Bio'), findsOneWidget);
+      expectCleanFrame(tester);
+    });
+  }
 }

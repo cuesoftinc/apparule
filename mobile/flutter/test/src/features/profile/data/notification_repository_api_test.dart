@@ -1,0 +1,95 @@
+import 'dart:convert';
+
+import 'package:apparule/src/features/profile/data/notification_repository_api.dart';
+import 'package:apparule/src/features/profile/domain/app_notification.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../../helpers/recording_dio.dart';
+
+Map<String, Object?> _note(
+  String id,
+  String kind, {
+  String? readAt,
+  Map<String, Object?>? actor,
+}) => <String, Object?>{
+  'id': id,
+  'kind': kind,
+  'payload_ref': 'ref-$id',
+  'text': 'text $id',
+  'actor': actor,
+  'thumb_url': null,
+  'read_at': readAt,
+  'created_at': '2026-07-22T10:00:00Z',
+};
+
+void main() {
+  RecordingDio rig() => RecordingDio((options, body) {
+    if (options.method == 'POST') return jsonReply(204, <String, Object?>{});
+    if (options.queryParameters['cursor'] == 'next') {
+      return jsonReply(200, <String, Object?>{
+        'items': <Object?>[_note('n3', 'like')],
+        'next_cursor': null,
+      });
+    }
+    return jsonReply(200, <String, Object?>{
+      'items': <Object?>[
+        _note(
+          'n1',
+          'follow',
+          actor: <String, Object?>{
+            'username': 'iyabo.asooke',
+            'avatar_url': null,
+          },
+        ),
+        _note('n2', 'quote'),
+        _note('n9', 'deletion_cancelled'),
+      ],
+      'next_cursor': 'next',
+    });
+  });
+
+  test('lists every page and skips kinds the app has no row for', () async {
+    final server = rig();
+    final list = await NotificationRepositoryApi(
+      dio: server.dio,
+    ).notifications();
+
+    expect(list.map((note) => note.id), <String>['n1', 'n2', 'n3']);
+    expect(list.first.actorUsername, 'iyabo.asooke');
+    expect(list[1].actorUsername, 'Apparule');
+    expect(list.first.kind, NotificationKind.follow);
+    expect(list.first.unread, isTrue);
+  });
+
+  test(
+    'mark all read posts an empty body; order kinds post their ids',
+    () async {
+      final server = rig();
+      final repository = NotificationRepositoryApi(dio: server.dio);
+
+      await repository.markAllRead();
+      await repository.markOrderKindsRead();
+
+      final posts = server.requests
+          .where((request) => request.options.method == 'POST')
+          .toList();
+      expect(posts[0].options.path, '/api/v1/notifications/read');
+      expect(jsonDecode(posts[0].body), <String, Object?>{});
+      expect(jsonDecode(posts[1].body), <String, Object?>{
+        'ids': <String>['n2'],
+      });
+      expect(await repository.unreadOrderCount(), 1);
+    },
+  );
+
+  test('a cleared row stays hidden for the session', () async {
+    final repository = NotificationRepositoryApi(dio: rig().dio);
+
+    await repository.remove('n1');
+
+    expect((await repository.notifications()).map((note) => note.id), <String>[
+      'n2',
+      'n3',
+    ]);
+  });
+}

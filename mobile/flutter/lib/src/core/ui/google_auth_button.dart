@@ -1,8 +1,8 @@
 import 'package:apparule/src/core/ui/provider_auth_button.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// GoogleAuthButton — "Continue with Google", the Figma set 83:887; web
-/// sibling `GoogleAuthButton.tsx`. The chrome and states live in
+/// GoogleAuthButton — "Continue with Google", the Google provider of the
+/// Figma `Provider Button` set. The chrome and states live in
 /// `ProviderAuthButton`.
 class GoogleAuthButton extends StatelessWidget {
   const GoogleAuthButton({
@@ -19,7 +19,7 @@ class GoogleAuthButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ProviderAuthButton(
     label: label,
-    markAsset: 'assets/images/google_g.svg',
+    provider: AppAuthProvider.google,
     loading: loading,
     onPressed: onPressed,
   );

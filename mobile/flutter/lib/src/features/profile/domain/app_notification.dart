@@ -9,7 +9,15 @@ enum NotificationKind {
   like('like'),
   follow('follow'),
   statusChange('status_change'),
-  payout('payout');
+  payout('payout'),
+  storyReply('story_reply'),
+  eventReminder('event_reminder'),
+  liveStarted('live_started'),
+  message('message'),
+  messageRequest('message_request'),
+  adReview('ad_review'),
+  adBudgetUsed('ad_budget_used'),
+  adEnded('ad_ended');
 
   const NotificationKind(this.wireName);
 
@@ -26,7 +34,15 @@ enum NotificationKind {
     NotificationKind.payout => true,
     NotificationKind.comment ||
     NotificationKind.like ||
-    NotificationKind.follow => false,
+    NotificationKind.follow ||
+    NotificationKind.storyReply ||
+    NotificationKind.eventReminder ||
+    NotificationKind.liveStarted ||
+    NotificationKind.message ||
+    NotificationKind.messageRequest ||
+    NotificationKind.adReview ||
+    NotificationKind.adBudgetUsed ||
+    NotificationKind.adEnded => false,
   };
 }
 

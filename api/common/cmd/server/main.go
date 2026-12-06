@@ -52,6 +52,7 @@ func run() error {
 	for _, w := range cfg.AuthWarnings() {
 		slog.Warn(w)
 	}
+	slog.Info("capabilities", "report", cfg.CapabilityReport())
 	a, err := app.New(ctx, cfg)
 	if err != nil {
 		return err
@@ -68,21 +69,7 @@ func run() error {
 	}
 	defer producer.Close()
 	s := a.Services
-	consumers := map[string]map[string]kafka.Handler{
-		kafka.TopicUploads: {
-			kafka.EventCaptureUploaded: s.OnCaptureUploaded,
-			kafka.EventMediaUploaded:   s.OnMediaUploaded,
-		},
-		kafka.TopicResults: {
-			kafka.EventCaptureMeasured: s.OnCaptureMeasured,
-			kafka.EventPaymentsOutcome: s.OnPaymentOutcome,
-		},
-	}
-	failures := map[string]kafka.Failure{
-		kafka.EventCaptureUploaded: s.OnCaptureUploadedFailed,
-		kafka.EventCaptureMeasured: s.OnCaptureMeasuredFailed,
-		kafka.EventPaymentsOutcome: s.OnPaymentOutcomeFailed,
-	}
+	consumers, failures := a.Consumers()
 	var running []lane
 	for topic, handlers := range consumers {
 		c, err := kafka.NewConsumer(cfg.Kafka, "apparule-common", topic, handlers, failures, a.Contract, a.Store)

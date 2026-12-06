@@ -39,8 +39,18 @@ type Config struct {
 	// UploadsURL is the public URL of POST /api/v1/uploads, returned with
 	// every ticket so clients needn't know the routing (§7.1).
 	UploadsURL string
+	// RealtimeURL is the public wss URL of api/realtime, returned with every
+	// ws_ticket; empty means no sockets and the app polls (api.md §2.5).
+	RealtimeURL string
 
 	Paystack Paystack
+
+	// Ads is the ads domain's settings (flows/ads.md §5, api.md §2.11).
+	Ads Ads
+
+	// Capabilities are the switches for the parts a deployment may leave out
+	// (GET /api/v1/capabilities).
+	Capabilities Capabilities
 
 	Limits Limits
 
@@ -197,6 +207,46 @@ type Paystack struct {
 	PublicKey string
 }
 
+// Ads: which currencies Paystack takes (every other one is Stripe's, D76), whether
+// Stripe checkouts exist yet (the owner's keys, C37) and where the text policy
+// runs. No ModerationURL means an ad cannot be submitted: it is never approved
+// unchecked.
+type Ads struct {
+	PaystackCurrencies []string
+	StripePublicKey    string
+	Stripe             Stripe
+	PublicWebURL       string
+	ModerationURL      string
+	CampaignsPerDay    int
+	EstimatesPerMin    int
+	EventsPerMin       int
+}
+
+// Capabilities are the deployment switches behind the capability report beyond
+// MODERATION_URL and REALTIME_URL: VIDEO_UPLOADS_ENABLED (on unless false; set
+// the same on api/uploads), TRANSCODER (the api/media adapter; empty means
+// api/media is not deployed) and LIVE_PROVIDER (empty means no live channel
+// provider answers).
+type Capabilities struct {
+	VideoUploads bool
+	Transcoder   string
+	LiveProvider string
+}
+
+// Stripe is the Stripe account behind ad payments in the currencies Paystack
+// does not take (C37, L22): hosted Checkout, signed webhooks and refunds. APIBase
+// is only ever set to a local emulator; empty means Stripe's own API.
+type Stripe struct {
+	SecretKey     string
+	WebhookSecret string
+	APIBase       string
+}
+
+// PaystackTakes reports whether Paystack settles currency.
+func (a Ads) PaystackTakes(currency string) bool {
+	return slices.Contains(a.PaystackCurrencies, strings.ToUpper(currency))
+}
+
 // Limits cover request safeguards and bounded scheduled work.
 type Limits struct {
 	ImageMaxBytes                int64
@@ -205,6 +255,9 @@ type Limits struct {
 	CapturesPerDay               int
 	SocialPerMin                 int
 	CommentsPerMin               int
+	AppealsPerHour               int
+	RefusalsPerHour              int           // refused uploads in an hour that pause an account's uploads
+	RefusalPause                 time.Duration // how long the pause lasts
 	RequestsPerDay               int
 	OpenRequests                 int
 	PostsPerDay                  int
@@ -233,6 +286,7 @@ func Load() (*Config, error) {
 		CORSOrigins: split(or(os.Getenv("CORS_ORIGINS"), "http://localhost:3000")),
 		DatabaseURL: need("DATABASE_URL"),
 		UploadsURL:  or(os.Getenv("UPLOADS_URL"), "/api/v1/uploads"),
+		RealtimeURL: strings.TrimSpace(os.Getenv("REALTIME_URL")),
 
 		SchedulerAudience:     strings.TrimRight(strings.TrimSpace(os.Getenv("SCHEDULER_AUDIENCE")), "/"),
 		SchedulerInvokerEmail: strings.TrimSpace(os.Getenv("SCHEDULER_INVOKER_EMAIL")),
@@ -271,6 +325,25 @@ func Load() (*Config, error) {
 			SecretKey: strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY")),
 			PublicKey: strings.TrimSpace(os.Getenv("PAYSTACK_PUBLIC_KEY")),
 		},
+		Ads: Ads{
+			PaystackCurrencies: split(strings.ToUpper(or(os.Getenv("PAYSTACK_CURRENCIES"), "NGN,GHS,KES,ZAR,XOF,USD"))),
+			StripePublicKey:    strings.TrimSpace(os.Getenv("STRIPE_PUBLIC_KEY")),
+			Stripe: Stripe{
+				SecretKey:     strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY")),
+				WebhookSecret: strings.TrimSpace(os.Getenv("STRIPE_WEBHOOK_SECRET")),
+				APIBase:       strings.TrimRight(strings.TrimSpace(os.Getenv("STRIPE_API_BASE")), "/"),
+			},
+			PublicWebURL:    strings.TrimRight(or(os.Getenv("PUBLIC_WEB_URL"), "https://apparule.cuesoft.io"), "/"),
+			ModerationURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("MODERATION_URL")), "/"),
+			CampaignsPerDay: 10,
+			EstimatesPerMin: 60,
+			EventsPerMin:    600,
+		},
+		Capabilities: Capabilities{
+			VideoUploads: !strings.EqualFold(strings.TrimSpace(os.Getenv("VIDEO_UPLOADS_ENABLED")), "false"),
+			Transcoder:   strings.TrimSpace(os.Getenv("TRANSCODER")),
+			LiveProvider: strings.TrimSpace(os.Getenv("LIVE_PROVIDER")),
+		},
 		Limits: Limits{
 			ImageMaxBytes:                10 << 20, // flows/vault.md §1, pages.md B5
 			UploadBytesDay:               int64(atoi(os.Getenv("UPLOAD_BYTES_PER_DAY"), 100<<20)),
@@ -278,6 +351,9 @@ func Load() (*Config, error) {
 			CapturesPerDay:               100,
 			SocialPerMin:                 60,
 			CommentsPerMin:               10,
+			AppealsPerHour:               10,
+			RefusalsPerHour:              5,
+			RefusalPause:                 time.Hour,
 			RequestsPerDay:               20,
 			OpenRequests:                 10,
 			PostsPerDay:                  20,

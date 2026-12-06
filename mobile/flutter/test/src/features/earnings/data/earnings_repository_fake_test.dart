@@ -4,13 +4,13 @@ import 'package:apparule/src/features/earnings/domain/earnings_exception.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The designer-monetization fake: the amara C14 canvas ledger, the
+/// The designer-monetization fake: the adaora C14 canvas ledger, the
 /// scripted Paystack resolution, the 9999999999 KYC-lapse fixture, and
 /// HONEST payout-request mutation (balance moves, never resets).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  EarningsRepositoryFake fake({String viewer = 'kiki.adeyemi'}) =>
+  EarningsRepositoryFake fake({String viewer = 'temi.adeyemi'}) =>
       EarningsRepositoryFake(
         viewer: viewer,
         now: () => DateTime.utc(2026, 7, 22, 12),
@@ -39,16 +39,16 @@ void main() {
       );
     });
 
-    test('amara carries the C14 canvas story: ₦82,500 available / '
+    test('adaora carries the C14 canvas story: ₦82,500 available / '
         '₦45,000 escrow', () async {
-      final repository = fake(viewer: 'amara.designs');
+      final repository = fake(viewer: 'maisonadaora');
       final status = await repository.status();
       final earnings = await repository.earnings();
 
       expect(status.enabled, isTrue);
       expect(status.payoutAccount?.bankName, 'GTBank');
       expect(status.payoutAccount?.accountLast4, '4521');
-      expect(status.payoutAccount?.accountName, 'AMARA OKAFOR');
+      expect(status.payoutAccount?.accountName, 'ADAORA OKAFOR');
       expect(status.payoutAccount?.kycState, KycState.verified);
 
       expect(earnings.availableCents, 8250000);
@@ -64,7 +64,7 @@ void main() {
 
     test('a designer without an earnings story reads empty, not an '
         'error', () async {
-      final repository = fake(viewer: 'tunde.o');
+      final repository = fake(viewer: 'iyabo.asooke');
       final earnings = await repository.earnings();
 
       expect(earnings.availableCents, 0);
@@ -79,8 +79,8 @@ void main() {
       () async {
         final repository = fake();
         final status = await repository.enableDesigner(
-          username: 'kiki.adeyemi',
-          displayName: 'Kiki Adeyemi',
+          username: 'temi.adeyemi',
+          displayName: 'Temitope Adeyemi',
           bio: 'aso-ebi sets & bridal',
         );
 
@@ -105,12 +105,12 @@ void main() {
     test('a 10-digit number resolves to the holder name uppercased', () async {
       final repository = fake();
       await repository.enableDesigner(
-        username: 'kiki.adeyemi',
-        displayName: 'Kiki Adeyemi',
+        username: 'temi.adeyemi',
+        displayName: 'Temitope Adeyemi',
       );
       final resolution = await repository.resolveBank('058', '0123456789');
 
-      expect(resolution.accountName, 'KIKI ADEYEMI');
+      expect(resolution.accountName, 'TEMITOPE ADEYEMI');
     });
 
     test('a 00-prefixed number reproduces the failed state '
@@ -145,8 +145,8 @@ void main() {
       () async {
         final repository = fake();
         await repository.enableDesigner(
-          username: 'kiki.adeyemi',
-          displayName: 'Kiki Adeyemi',
+          username: 'temi.adeyemi',
+          displayName: 'Temitope Adeyemi',
         );
         final status = await repository.attachPayoutAccount(
           '058',
@@ -163,13 +163,10 @@ void main() {
     test('9999999999 attaches then lapses — the KYC-banner fixture', () async {
       final repository = fake();
       await repository.enableDesigner(
-        username: 'kiki.adeyemi',
-        displayName: 'Kiki Adeyemi',
+        username: 'temi.adeyemi',
+        displayName: 'Temitope Adeyemi',
       );
-      final status = await repository.attachPayoutAccount(
-        '058',
-        '9999999999',
-      );
+      final status = await repository.attachPayoutAccount('058', '9999999999');
 
       expect(status.payoutAccount?.kycState, KycState.lapsed);
 
@@ -198,16 +195,13 @@ void main() {
 
   group('payout request mutates honestly', () {
     test('the released balance MOVES into a processing row', () async {
-      final repository = fake(viewer: 'amara.designs');
+      final repository = fake(viewer: 'maisonadaora');
       final before = await repository.earnings();
       final after = await repository.requestPayout();
 
       expect(after.availableCents, 0);
       // Pending grew by exactly the moved balance.
-      expect(
-        after.pendingCents,
-        before.pendingCents + before.availableCents,
-      );
+      expect(after.pendingCents, before.pendingCents + before.availableCents);
       final requested = after.transactions.first;
       expect(requested.kind, EarningsEntryKind.payout);
       expect(requested.amountCents, -before.availableCents);
@@ -216,7 +210,7 @@ void main() {
     });
 
     test('an empty balance cannot be paid out', () async {
-      final repository = fake(viewer: 'tunde.o');
+      final repository = fake(viewer: 'iyabo.asooke');
       expect(
         repository.requestPayout,
         throwsA(
@@ -235,13 +229,13 @@ void main() {
     final repository = fake()..failNext = Exception('server 500');
 
     await expectLater(
-      repository.enableDesigner(username: 'kiki.adeyemi', displayName: 'K'),
+      repository.enableDesigner(username: 'temi.adeyemi', displayName: 'K'),
       throwsException,
     );
 
     // Disarmed: the retry lands.
     final status = await repository.enableDesigner(
-      username: 'kiki.adeyemi',
+      username: 'temi.adeyemi',
       displayName: 'K',
     );
     expect(status.enabled, isTrue);

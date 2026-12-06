@@ -31,7 +31,7 @@ const PRODUCTS: Record<string, SeoProfile> = {
     base: "https://apparule.cuesoft.io",
     sitemapRoutes: ["/", "/docs/api"],
     faviconSha256:
-      "d905511df70290da933430d8153127eb4a4e7e981495dfc9542891c202c4d2e0",
+      "4d4cc43b89358d045af10a188325e0c9e581459f8e02278d13b1d13c560e9091",
   },
   expendit: {
     base: "https://expendit.cuesoft.io",

@@ -7,8 +7,8 @@ import 'package:material_ui/material_ui.dart';
 /// thread shows designer 'responding…' three-dot pulse"): an incoming
 /// thread bubble carrying three dots that pulse in a staggered wave.
 ///
-/// The bubble chrome mirrors the C8 thread's incoming bubbles (bg-elev,
-/// hairline border, card radius). Reduced motion renders the dots
+/// The chrome is the Figma received bubble (hairline fill, 4 px tail
+/// corner) with violet dots. Reduced motion renders the dots
 /// statically (design.md §5 — a repeating pulse has no ≤150ms fallback).
 class TypingBubble extends StatefulWidget {
   const TypingBubble({super.key});
@@ -56,16 +56,20 @@ class _TypingBubbleState extends State<TypingBubble>
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: colors.bgElev,
-          border: Border.all(color: colors.border),
-          borderRadius: BorderRadius.circular(radii.card),
+          color: colors.lineHairline,
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(radii.xl),
+            topRight: Radius.circular(radii.xl),
+            bottomRight: Radius.circular(radii.xl),
+            bottomLeft: Radius.circular(radii.xs),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             for (var dot = 0; dot < 3; dot++) ...<Widget>[
               if (dot > 0) const SizedBox(width: 4),
-              _PulsingDot(wave: _wave, index: dot, color: colors.text2),
+              _PulsingDot(wave: _wave, index: dot, color: colors.accentDefault),
             ],
           ],
         ),
@@ -91,11 +95,7 @@ class _PulsingDot extends StatelessWidget {
     // apart — the classic wave.
     final animation = CurvedAnimation(
       parent: wave,
-      curve: Interval(
-        index * 0.2,
-        index * 0.2 + 0.4,
-        curve: Curves.easeInOut,
-      ),
+      curve: Interval(index * 0.2, index * 0.2 + 0.4, curve: Curves.easeInOut),
     );
     return FadeTransition(
       opacity: TweenSequence<double>(<TweenSequenceItem<double>>[

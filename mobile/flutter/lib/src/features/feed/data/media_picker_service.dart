@@ -36,6 +36,14 @@ abstract class MediaPickerService {
   /// room (10 − already picked) — pickers may still return more (the
   /// platform sheet can't always cap), so the composer re-gates count.
   Future<List<PickedMedia>> pickImages({required int limit});
+
+  /// Opens the photo and video picker for a story; resolves to the one item,
+  /// or null when the user cancels.
+  Future<PickedMedia?> pickMedia();
+
+  /// Opens the video picker; resolves to the clip, or null when the user
+  /// cancels.
+  Future<PickedMedia?> pickVideo();
 }
 
 /// Overridden per entrypoint (di.dart): fakes carry

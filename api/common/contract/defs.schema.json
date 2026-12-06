@@ -6,13 +6,13 @@
     "id": { "type": "string", "format": "uuid" },
     "pose": { "enum": ["front", "side"] },
     "template": { "enum": ["women", "men"], "description": "The A-10 measurement template (flows/vault.md §2)." },
-    "method": { "enum": ["mediapipe_2d", "mediapipe_2d_v2", "smpl_v1", "manual"] },
+    "method": { "enum": ["mediapipe_2d", "mediapipe_2d_v2", "anny_fit_v1", "smpl_v1", "manual"] },
     "qc_code": {
-      "description": "capture-qc.md §1-§2, plus pipeline_busy for a session that never finished.",
+      "description": "capture-qc.md §1-§2, plus not_measurable for a capture the estimator refused to read and pipeline_busy for a session that never finished.",
       "enum": [
         "undecodable_image", "low_resolution", "poor_lighting", "blurry",
         "no_body", "multiple_bodies", "partial_body", "not_frontal", "not_side_profile",
-        "camera_tilt", "arms_position", "too_far", "pipeline_busy"
+        "camera_tilt", "arms_position", "too_far", "not_measurable", "pipeline_busy"
       ]
     },
     "currency": { "enum": ["NGN"], "description": "ISO 4217. NGN only in v1 (A-1)." },
@@ -26,6 +26,19 @@
         "currency": { "$ref": "#/$defs/currency" }
       }
     },
+    "currency_code": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "ISO 4217 code of any currency (C37). `currency` above stays NGN-only until L22 widens the order and payout events; the social set's money uses this." },
+    "money_any": {
+      "type": "object",
+      "description": "An amount in minor units of any ISO 4217 currency (C37). Social-set events use this; order events keep `money`.",
+      "required": ["amount", "currency"],
+      "additionalProperties": false,
+      "properties": {
+        "amount": { "type": "integer", "minimum": 0 },
+        "currency": { "$ref": "#/$defs/currency_code" }
+      }
+    },
+    "ad_placement": { "enum": ["feed", "story"] },
+    "upload_target_kind": { "enum": ["post_media", "attachment", "story", "reel", "ad_creative", "event_cover", "live_cover"], "description": "What an upload batch is for (media_batch.kind). Added in 1.1: story, reel, ad_creative, event_cover, live_cover." },
     "object_ref": {
       "type": "object",
       "description": "A Cloud Storage (or MinIO) object. `key` is relative to the bucket and starts with the env prefix, e.g. apparule/stg/tmp/...",
@@ -48,6 +61,56 @@
         "object": { "$ref": "#/$defs/object_ref" },
         "width": { "type": "integer", "minimum": 1 },
         "height": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "video_ref": {
+      "type": "object",
+      "description": "A video after the gateway's re-encode: metadata stripped, duration and size read, poster frame taken.",
+      "required": ["object", "width", "height", "duration_ms"],
+      "additionalProperties": false,
+      "properties": {
+        "object": { "$ref": "#/$defs/object_ref" },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "duration_ms": { "type": "integer", "minimum": 1 },
+        "poster": { "$ref": "#/$defs/object_ref" }
+      }
+    },
+    "gate_kind": {
+      "enum": ["post", "video", "show", "product", "avatar", "attachment"],
+      "description": "What an upload is for; it decides which checks run (docs/flows/upload-gate.md). The two measurement photos never reach the gate."
+    },
+    "gate_outcome": { "enum": ["allowed", "refused_not_fashion", "refused_unsure", "refused_unsafe"] },
+    "gate_reason": {
+      "enum": ["not_fashion", "unsure", "nudity_sexual", "gore_violence", "hate_symbols"],
+      "description": "Why an upload was refused. Audit only: the person sees the message, never the category of a safety refusal."
+    },
+    "score": { "type": "number", "minimum": 0, "maximum": 1 },
+    "gate_item": {
+      "type": "object",
+      "description": "One uploaded file's result. A video is one item whose frames were sampled.",
+      "required": ["index", "media", "frames", "outcome", "fashion_score", "unsafe_scores"],
+      "additionalProperties": false,
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "media": { "enum": ["image", "video"] },
+        "frames": { "type": "integer", "minimum": 1, "description": "1 for an image; the sampled frames for a video." },
+        "outcome": { "$ref": "#/$defs/gate_outcome" },
+        "fashion_score": {
+          "anyOf": [{ "$ref": "#/$defs/score" }, { "type": "null" }],
+          "description": "Mean over frames; null when the fashion check did not run (avatar, attachment)."
+        },
+        "unsafe_scores": {
+          "type": "object",
+          "description": "Highest over frames.",
+          "required": ["nudity_sexual", "gore_violence", "hate_symbols"],
+          "additionalProperties": false,
+          "properties": {
+            "nudity_sexual": { "$ref": "#/$defs/score" },
+            "gore_violence": { "$ref": "#/$defs/score" },
+            "hate_symbols": { "$ref": "#/$defs/score" }
+          }
+        }
       }
     },
     "measure_spec": {
@@ -80,7 +143,7 @@
       "required": ["account", "amount"],
       "additionalProperties": false,
       "properties": {
-        "account": { "enum": ["customer_funds", "escrow", "platform_fee", "designer_payable", "refund"] },
+        "account": { "enum": ["customer_funds", "escrow", "platform_fee", "designer_payable", "refund", "ad_escrow", "ad_revenue", "ad_refund", "vat_payable"], "description": "ad_escrow, ad_revenue and ad_refund are the ad accounts (D76)." },
         "amount": { "type": "integer", "description": "Minor units; debit positive, credit negative." }
       }
     }

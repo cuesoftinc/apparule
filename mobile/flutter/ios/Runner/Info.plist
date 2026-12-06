@@ -26,8 +26,17 @@
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
+		<key>NSAppTransportSecurity</key>
+		<dict>
+			<key>NSAllowsLocalNetworking</key>
+			<true/>
+		</dict>
 		<key>NSCameraUsageDescription</key>
 		<string>Apparule uses the camera to take one full-body photo, which becomes your measurements. Photos stay private and are kept only for the 30-day retention window; measurements are shared only inside an order you place.</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>Apparule uses the microphone so viewers hear you when you go live and in the Reels and stories you record. Nothing is recorded unless you post it.</string>
+		<key>NSLocalNetworkUsageDescription</key>
+		<string>Apparule connects to the development server on your local network to load your account and looks.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Apparule opens your photo library so designers can pick outfit photos for a post. Only the photos you select are attached.</string>
 		<key>UIApplicationSceneManifest</key>
@@ -60,8 +69,6 @@
 		<key>UISupportedInterfaceOrientations</key>
 		<array>
 			<string>UIInterfaceOrientationPortrait</string>
-			<string>UIInterfaceOrientationLandscapeLeft</string>
-			<string>UIInterfaceOrientationLandscapeRight</string>
 		</array>
 		<key>UISupportedInterfaceOrientations~ipad</key>
 		<array>

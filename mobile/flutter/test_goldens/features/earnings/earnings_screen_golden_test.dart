@@ -7,7 +7,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import '../../helpers/golden_themes.dart';
 import '../../helpers/screen_frame.dart';
 
-/// C14 (canvas 267:8613) — the amara ledger story (₦82,500 available /
+/// C14 (canvas 267:8613) — the adaora ledger story (₦82,500 available /
 /// ₦45,000 escrow, tabular rows) and the non-designer empty state,
 /// both themes.
 void main() {
@@ -26,11 +26,11 @@ void main() {
       columns: 1,
       children: <GoldenTestScenario>[
         GoldenTestScenario(
-          name: 'designer ledger (amara)',
+          name: 'designer ledger (adaora)',
           child: screenFrame(
             const EarningsScreen(),
             earningsRepository: EarningsRepositoryFake(
-              viewer: 'amara.designs',
+              viewer: 'maisonadaora',
               now: () => pinned,
               resolveDelay: Duration.zero,
             ),

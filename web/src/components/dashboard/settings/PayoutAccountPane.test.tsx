@@ -1,0 +1,152 @@
+// Payout Account pane (B8, C13): the Figma states from empty to confirmed.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ApiError } from "@/lib/api";
+import { baseAccount, push, showToast } from "./settings-test-utils";
+
+const resolveBank = vi.fn();
+const attachPayoutAccount = vi.fn();
+const refreshAccount = vi.fn();
+let account = baseAccount({ designer: { enabled: true, kyc_complete: false } });
+vi.mock("@/models/repositories/designer-repo", () => ({
+  designerRepo: {
+    resolveBank: (...a: unknown[]) => resolveBank(...a),
+    attachPayoutAccount: (...a: unknown[]) => attachPayoutAccount(...a),
+  },
+}));
+vi.mock("@/auth/AuthContext", () => ({
+  useAuth: () => ({ account, refreshAccount }),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, replace: vi.fn(), back: vi.fn() }),
+}));
+vi.mock("../toast-context", () => ({ useToasts: () => ({ showToast }) }));
+
+import { PayoutAccountPane } from "./PayoutAccountPane";
+
+const resolved = {
+  account_name: "KIKI ADEYEMI",
+  bank_code: "058",
+  account_number: "0123456789",
+};
+
+async function fill(number = "0123456789") {
+  await userEvent.type(screen.getByLabelText("Account Number"), number);
+}
+
+beforeEach(() => {
+  resolveBank.mockReset();
+  attachPayoutAccount.mockReset();
+  refreshAccount.mockReset();
+  push.mockReset();
+  showToast.mockReset();
+  account = baseAccount({ designer: { enabled: true, kyc_complete: false } });
+});
+
+describe("PayoutAccountPane", () => {
+  it("starts with Continue off and a 10 digits hint", () => {
+    render(<PayoutAccountPane />);
+    expect(screen.getByText("10 digits")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(screen.getByLabelText("Bank")).toHaveTextContent(
+      "Guaranty Trust Bank",
+    );
+  });
+
+  it("keeps only digits, at most ten, and turns Continue on", async () => {
+    render(<PayoutAccountPane />);
+    await fill("01a2345-6789999");
+    expect(screen.getByLabelText("Account Number")).toHaveValue("0123456789");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
+  it("resolves, shows the account name and confirms to Earnings", async () => {
+    resolveBank.mockResolvedValue(resolved);
+    attachPayoutAccount.mockResolvedValue({ kyc_state: "verified" });
+    render(<PayoutAccountPane />);
+    await fill();
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(resolveBank).toHaveBeenCalledWith("058", "0123456789");
+    expect(await screen.findByTestId("resolved-name")).toHaveTextContent(
+      "Account name: KIKI ADEYEMI",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Confirm Account" }),
+    );
+    expect(attachPayoutAccount).toHaveBeenCalledWith("058", "0123456789");
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/dashboard/earnings"),
+    );
+    expect(refreshAccount).toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith({
+      kind: "success",
+      message: "Payout account saved",
+    });
+  });
+
+  it("shows the checking state while Paystack answers", async () => {
+    resolveBank.mockReturnValue(new Promise(() => {}));
+    render(<PayoutAccountPane />);
+    await fill();
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(
+      await screen.findByRole("status", {
+        name: "Checking this account with Paystack",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Account Number")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Loading" })).toBeDisabled();
+  });
+
+  it("shows the mismatch with Try Again and no support link yet", async () => {
+    resolveBank.mockRejectedValue(
+      new ApiError(
+        "bank_name_mismatch",
+        "This account name doesn't match your verified name. Check the number and try again.",
+        422,
+      ),
+    );
+    render(<PayoutAccountPane />);
+    await fill("1111111111");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByTestId("resolution-error")).toHaveTextContent(
+      "This account name doesn't match your verified name. Check the number and try again.",
+    );
+    expect(
+      screen.queryByRole("link", { name: "Contact Support" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(screen.queryByTestId("resolution-error")).not.toBeInTheDocument();
+  });
+
+  it("offers Contact Support after three failed tries", async () => {
+    resolveBank.mockRejectedValue(new Error("down"));
+    render(<PayoutAccountPane />);
+    await fill();
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+      await screen.findByTestId("resolution-error");
+      if (attempt < 3) {
+        await userEvent.click(
+          screen.getByRole("button", { name: "Try Again" }),
+        );
+      }
+    }
+    expect(await screen.findByTestId("resolution-error")).toHaveTextContent(
+      "We couldn't verify this account after 3 tries.",
+    );
+    expect(
+      screen.getByRole("link", { name: "Contact Support" }),
+    ).toHaveAttribute("href", "https://clients.cuesoft.io");
+  });
+
+  it("sends a customer to Become a Designer", async () => {
+    account = baseAccount();
+    render(<PayoutAccountPane />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Become a Designer" }),
+    );
+    expect(push).toHaveBeenCalledWith("/dashboard/settings/designer");
+  });
+});

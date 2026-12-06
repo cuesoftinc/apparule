@@ -15,6 +15,8 @@ export interface ToastProps {
   message: string;
   /** error toasts render a Retry action when provided (MI-18 rollback). */
   onRetry?: () => void;
+  /** Trailing action button (Reposted → Undo, C43). */
+  action?: { label: string; onClick: () => void };
   /** Trailing link action ("Saved to your looks" → View, MI-3). */
   link?: { href: string; label: string };
   onDismiss?: () => void;
@@ -33,6 +35,7 @@ export function Toast({
   kind = "neutral",
   message,
   onRetry,
+  action,
   link,
   onDismiss,
   autoDismissMs = 3000,
@@ -67,15 +70,24 @@ export function Toast({
         <button
           type="button"
           onClick={onRetry}
-          className="font-semibold text-accent-start underline-offset-2 hover:underline"
+          className="font-semibold text-bg underline underline-offset-2"
         >
           Retry
+        </button>
+      ) : null}
+      {action ? (
+        <button
+          type="button"
+          onClick={action.onClick}
+          className="cursor-pointer font-semibold text-bg underline underline-offset-2"
+        >
+          {action.label}
         </button>
       ) : null}
       {link ? (
         <Link
           href={link.href}
-          className="font-semibold text-accent-start underline-offset-2 hover:underline"
+          className="font-semibold text-bg underline underline-offset-2"
         >
           {link.label}
         </Link>

@@ -11,6 +11,7 @@
 import { useRef, useState } from "react";
 import clsx from "clsx";
 import { Check, Copy } from "lucide-react";
+import { copyText } from "@/lib/copy-text";
 
 export interface CodeSnippetTab {
   label: string;
@@ -36,7 +37,7 @@ export function CodeSnippetTabs({
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(tabs[active].code);
+      await copyText(tabs[active].code);
     } catch {
       // clipboard unavailable — morph anyway so the action never feels dead
     }

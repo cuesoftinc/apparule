@@ -51,6 +51,16 @@ abstract class MeasurementRepository {
   /// scored (capture-qc.md §4). Saves straight into the vault.
   Future<MeasurementSession> saveManualEntry(Map<String, double> valuesCm);
 
+  /// `PATCH /sessions/{id}/measurements`: appends a `manual_correction` row
+  /// for [name] and returns the session with that value replaced (no
+  /// confidence, so the Verify chip clears). Works on a `pending_save` or a
+  /// `complete` session.
+  Future<MeasurementSession> correctMeasurement({
+    required String sessionId,
+    required String name,
+    required double valueCm,
+  });
+
   /// Deletes a saved vault session (the C7 history sheet's per-session
   /// delete, pages.md C7 = B4). Unknown ids are a no-op — deletes are
   /// idempotent.

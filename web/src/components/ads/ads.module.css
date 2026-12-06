@@ -1,0 +1,87 @@
+/* Budget slider of the Boost dialog: a native range input drawn from the
+   tokens. The fill follows --fill (a percentage set by the component). */
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 100px;
+  background: linear-gradient(
+    to right,
+    var(--ap-accent-start) var(--fill),
+    var(--ap-border) var(--fill)
+  );
+}
+
+.slider::-moz-range-track {
+  height: 4px;
+  border-radius: 100px;
+  background: linear-gradient(
+    to right,
+    var(--ap-accent-start) var(--fill),
+    var(--ap-border) var(--fill)
+  );
+}
+
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 40px;
+  height: 22px;
+  margin-top: -9px;
+  border-radius: 100px;
+  border: 2px solid var(--ap-accent-start);
+  background: var(--ap-bg-elev);
+  transition: transform var(--ap-duration-fast) var(--ap-ease-standard);
+}
+
+.slider::-moz-range-thumb {
+  width: 36px;
+  height: 18px;
+  border-radius: 100px;
+  border: 2px solid var(--ap-accent-start);
+  background: var(--ap-bg-elev);
+  transition: transform var(--ap-duration-fast) var(--ap-ease-standard);
+}
+
+.slider:hover::-webkit-slider-thumb {
+  transform: scale(1.06);
+}
+
+.slider:active::-webkit-slider-thumb {
+  transform: scale(0.96);
+  background: var(--ap-accent-tint);
+}
+
+.slider:focus-visible {
+  outline: none;
+}
+
+.slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--ap-accent-start);
+  outline-offset: 2px;
+}
+
+.slider:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--ap-accent-start);
+  outline-offset: 2px;
+}
+
+.slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slider::-webkit-slider-thumb,
+  .slider::-moz-range-thumb {
+    transition: none;
+  }
+}

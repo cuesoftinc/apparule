@@ -1,5 +1,5 @@
 // Mock: POST /api/v1/moderation/reports/{id}/action — hide_post |
-// suspend_account | dismiss (A-6; audit via actioned_by).
+// hide_story | suspend_account | dismiss (A-6; audit via actioned_by).
 import {
   actorUsername,
   handle,
@@ -12,7 +12,12 @@ import type { ModerationAction } from "@/models";
 
 type Params = { params: Promise<{ id: string }> };
 
-const ACTIONS: ModerationAction[] = ["hide_post", "suspend_account", "dismiss"];
+const ACTIONS: ModerationAction[] = [
+  "hide_post",
+  "hide_story",
+  "suspend_account",
+  "dismiss",
+];
 
 export async function POST(request: Request, { params }: Params) {
   return handle(async () => {
@@ -21,7 +26,7 @@ export async function POST(request: Request, { params }: Params) {
     if (!body.action || !ACTIONS.includes(body.action)) {
       throw new MockApiError(
         "validation_failed",
-        "action must be hide_post, suspend_account or dismiss",
+        "action must be hide_post, hide_story, suspend_account or dismiss",
         422,
       );
     }

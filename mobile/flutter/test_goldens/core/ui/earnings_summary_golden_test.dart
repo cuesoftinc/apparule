@@ -18,6 +18,7 @@ void main() {
           child: const SizedBox(
             width: 390,
             child: EarningsSummary(
+              currency: 'NGN',
               balanceCents: 24300000,
               pendingCents: 4050000,
             ),

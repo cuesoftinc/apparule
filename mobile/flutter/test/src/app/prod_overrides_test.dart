@@ -7,15 +7,15 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// The prod entrypoint runs on [prodOverrides]: the real auth repository
-// over the fake set, so the emailed-code request carries the device check.
+// The prod entrypoint passes `apiAuth` when `API_URL` is set: the real auth
+// repository, so the emailed-code request carries the device check.
 
 void main() {
   test('prod auth is the API repository, not the fake', () {
     final container = ProviderContainer(
       overrides: [
         apiClientProvider.overrideWithValue(Dio()),
-        ...prodOverrides(),
+        ...fakeRepositoryOverrides(apiAuth: true),
       ],
     );
     addTearDown(container.dispose);
@@ -32,12 +32,5 @@ void main() {
     addTearDown(container.dispose);
 
     expect(container.read(authRepositoryProvider), isA<AuthRepositoryFake>());
-  });
-
-  test('prod keeps every other repository on the fake set', () {
-    final fake = fakeRepositoryOverrides();
-    final prod = prodOverrides();
-    // the real auth override takes the place of the fake one
-    expect(prod.length, fake.length);
   });
 }

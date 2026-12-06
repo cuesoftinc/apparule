@@ -10,9 +10,10 @@ void main() {
       r"^(?:import|export) 'package:flutter/(?:material|cupertino)\.dart'",
       multiLine: true,
     );
-    final sdkDelegates = ['AppLocalizations', 'localizationsDelegates'].join(
-      '.',
-    );
+    final sdkDelegates = [
+      'AppLocalizations',
+      'localizationsDelegates',
+    ].join('.');
     final offenders = <String>[];
     var scanned = 0;
     const dirs = ['lib', 'test', 'test_goldens', 'integration_test', 'tool'];

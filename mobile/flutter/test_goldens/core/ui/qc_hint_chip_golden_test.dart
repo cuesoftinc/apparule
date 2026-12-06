@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/golden_themes.dart';
 
-/// QCHintChip (Figma 62:634) — all 11 `code` cells (1:1 with the
+/// QCHintChip (Figma 62:634) — every `code` cell (1:1 with the
 /// capture-qc.md fail codes), both themes.
 void main() {
   themedGoldenTest(

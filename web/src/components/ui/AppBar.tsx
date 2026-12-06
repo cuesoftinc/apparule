@@ -12,6 +12,7 @@
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft } from "lucide-react";
+import { BrandWordmark } from "./BrandWordmark";
 
 export type AppBarKind = "root" | "sub" | "over-media";
 
@@ -60,9 +61,9 @@ export function AppBar({
         </button>
       ) : null}
       {kind === "root" ? (
-        // Figma master (85:994): root paints the gradient wordmark, left.
-        <div className="min-w-0 flex-1 truncate bg-accent-gradient bg-clip-text text-title font-semibold text-transparent">
-          {title}
+        // Figma master (85:994): root paints the wordmark, left.
+        <div className="min-w-0 flex-1">
+          <BrandWordmark title={title} className="block h-7 w-auto" />
         </div>
       ) : (
         // M-9: the 16px title centers on the full bar width — an absolute

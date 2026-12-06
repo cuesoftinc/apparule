@@ -3,6 +3,7 @@
 // Same anatomy as the EmptyState masters: icon · one-line · one CTA.
 import Link from "next/link";
 import { Compass } from "lucide-react";
+import { BrandWordmark } from "@/components/ui/BrandWordmark";
 
 export default function NotFound() {
   return (
@@ -11,9 +12,7 @@ export default function NotFound() {
       tabIndex={-1}
       className="flex min-h-screen flex-col items-center justify-center gap-4 bg-bg px-6 text-center"
     >
-      <span className="bg-accent-gradient bg-clip-text text-title font-bold text-transparent">
-        Apparule
-      </span>
+      <BrandWordmark className="block h-7 w-auto" />
       <span className="grid size-14 place-items-center rounded-pill border border-border text-text-2">
         <Compass size={28} aria-hidden />
       </span>

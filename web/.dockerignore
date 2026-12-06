@@ -1,6 +1,7 @@
 # Next.js web build context.
 node_modules
 .next
+dev-assets
 out
 .env
 .env.*

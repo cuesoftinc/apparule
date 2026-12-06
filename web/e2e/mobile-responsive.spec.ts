@@ -18,6 +18,9 @@ const DASHBOARD_ROUTES = [
   "/dashboard/explore",
   "/dashboard/orders",
   "/dashboard/orders/req-apr-1042",
+  "/dashboard/orders/req-apr-1042/thread",
+  "/dashboard/orders/req-apr-1042/details",
+  "/dashboard/orders/req-apr-1042/dispute",
   "/dashboard/vault",
   "/dashboard/create",
   "/dashboard/kiki.adeyemi",
@@ -122,31 +125,6 @@ test("wide elements (tables, code) sit in horizontal-scroll containers at 390", 
   }
 });
 
-test("comparison table scrolls within its card at 390 — CTAs reachable", async ({
-  page,
-}) => {
-  // Regression: the A9 Cloud-vs-OSS table clipped its "Self-host it" CTA
-  // behind overflow-hidden at 390 (P1 mobile pass).
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  const table = page.locator("table").first();
-  await table.scrollIntoViewIfNeeded();
-  const selfHost = page.getByRole("button", { name: "Self-host it" });
-  await expect(selfHost).toBeVisible();
-  // scroll the container to the end — the CTA must land inside the viewport
-  const reachable = await selfHost.evaluate((el) => {
-    let scroller: HTMLElement | null = el.parentElement;
-    while (scroller && getComputedStyle(scroller).overflowX !== "auto") {
-      scroller = scroller.parentElement;
-    }
-    if (!scroller) return getComputedStyle(el).visibility === "visible";
-    scroller.scrollLeft = scroller.scrollWidth;
-    const r = el.getBoundingClientRect();
-    return r.right <= document.documentElement.clientWidth + 1;
-  });
-  expect(reachable, "Self-host CTA reachable by in-card scroll").toBe(true);
-});
-
 test("request stepper snapshot picker fits the 390 viewport", async ({
   page,
 }) => {
@@ -181,7 +159,7 @@ test("order-thread image attachments stay inside the bubble at 390", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  await settle(page, "/dashboard/orders/req-apr-1042");
+  await settle(page, "/dashboard/orders/req-apr-1042/thread");
   const images = page.locator("[data-content='image']");
   // The thread hydrates after <main> paints (async fetch) — auto-wait for
   // the first attachment instead of racing settle()'s fixed delay.

@@ -38,7 +38,7 @@ def events(monkeypatch):
     monkeypatch.setattr(main, "Contract", lambda path: object())
     monkeypatch.setattr(main, "from_settings", lambda settings: object())
     monkeypatch.setattr(main, "PoseAnalyzer", lambda *a, **k: SimpleNamespace(close=lambda: None))
-    monkeypatch.setattr(main, "CapturePipeline", lambda *a, **k: object())
+    monkeypatch.setattr(main, "build_pipeline", lambda *a, **k: SimpleNamespace(warm=lambda: None))
     monkeypatch.setattr(main, "Producer", lambda *a, **k: FakeClient("producer", log))
     monkeypatch.setattr(main, "Consumer", lambda *a, **k: FakeClient("consumer", log))
 
@@ -105,7 +105,7 @@ async def test_the_real_gate_sits_in_front_of_aiokafka_while_the_app_runs(events
     monkeypatch.setattr(main, "Producer", lambda *a, **k: Spy("producer", events))
     monkeypatch.setattr(main, "Consumer", lambda *a, **k: Spy("consumer", events))
     monkeypatch.setattr(main, "PoseAnalyzer", lambda *a, **k: SimpleNamespace(close=lambda: None))
-    monkeypatch.setattr(main, "CapturePipeline", lambda *a, **k: object())
+    monkeypatch.setattr(main, "build_pipeline", lambda *a, **k: SimpleNamespace(warm=lambda: None))
     original = aiokafka.client.create_conn
     try:
         async with main.lifespan(main.app):

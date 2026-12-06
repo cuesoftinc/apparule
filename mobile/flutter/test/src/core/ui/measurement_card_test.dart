@@ -68,9 +68,7 @@ void main() {
       expect(find.text('Low confidence · 0.55'), findsOneWidget);
     });
 
-    testWidgets('history > 1 renders the sparkline painter', (
-      tester,
-    ) async {
+    testWidgets('history > 1 renders the sparkline painter', (tester) async {
       await tester.pumpApp(
         const Center(
           child: SizedBox(

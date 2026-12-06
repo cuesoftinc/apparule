@@ -4,26 +4,44 @@ import 'dart:math' show min;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/action_rail.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/caught_up_divider.dart';
+import 'package:apparule/src/core/ui/double_tap_like.dart';
 import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/feed_tabs.dart';
+import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
-import 'package:apparule/src/core/ui/post_card.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_rail_item.dart';
+import 'package:apparule/src/core/ui/video_plate.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/first_save_flag.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/story_rail_entry.dart';
+import 'package:apparule/src/features/feed/presentation/comments_screen.dart'
+    show showPostComments;
+import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
+import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/post_labels.dart';
 import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,195 +58,301 @@ const int feedPageSize = 4;
 /// the same value from the seed side).
 const Duration _freshWindow = Duration(hours: 48);
 
-/// C2 — the home feed (pages.md: = B1 minus the right column): story rail
-/// over the PostCard column, MI-1/2/3/4/5/6 active, all interactions
-/// mutating the seeded fake state.
-class HomeFeedScreen extends ConsumerWidget {
+/// C2 — the home feed in the Figma `Feed` frame: the Following, For You and
+/// Runways tabs over full-bleed look plates, one look per page. A still
+/// photo stands in for the video plate until video ships; a look with
+/// several photos swipes through them and the 3 px track follows the page.
+class HomeFeedScreen extends ConsumerStatefulWidget {
   const HomeFeedScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeFeedScreen> createState() => _HomeFeedScreenState();
+}
+
+class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
+  late FeedTab _tab;
+
+  @override
+  void initState() {
+    super.initState();
+    final landing = ref.read(feedLandingTabProvider);
+    _tab = landing ?? FeedTab.forYou;
+    if (landing != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => ref.read(feedLandingTabProvider.notifier).clear(),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(feedLandingTabProvider, (_, tab) {
+      if (tab == null) return;
+      setState(() => _tab = tab);
+      ref.read(feedLandingTabProvider.notifier).clear();
+    });
     final l10n = context.l10n;
-    final state = ref.watch(homeFeedViewModelProvider);
+    final colors = Theme.of(context).extension<AppColors>()!;
 
     return Scaffold(
-      appBar: AppTopBar(
-        title: l10n.appTitle,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
+      backgroundColor: colors.bgGround,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
           children: <Widget>[
-            _TopBarIcon(
-              icon: LucideIcons.bell,
-              label: l10n.feedNotificationsLabel,
-              onTap: () => const NotificationsRoute().push<void>(context),
+            SizedBox(
+              height: 48,
+              child: Stack(
+                alignment: Alignment.center,
+                children: <Widget>[
+                  AppFeedTabs<FeedTab>(
+                    tabs: <(FeedTab, String)>[
+                      (FeedTab.following, l10n.feedTabFollowing),
+                      (FeedTab.forYou, l10n.feedTabForYou),
+                      (FeedTab.runways, l10n.feedTabRunways),
+                    ],
+                    selected: _tab,
+                    onChanged: (tab) => setState(() => _tab = tab),
+                  ),
+                  Positioned(
+                    left: AppSpaceTokens.s8,
+                    child: AppIconButton(
+                      icon: LucideIcons.bell,
+                      plain: true,
+                      semanticLabel: l10n.feedNotificationsLabel,
+                      onPressed: () =>
+                          const NotificationsRoute().push<void>(context),
+                    ),
+                  ),
+                  // The send affordance lands on the Messages tab, where the
+                  // order threads live beside the chats.
+                  Positioned(
+                    right: AppSpaceTokens.s8,
+                    child: AppIconButton(
+                      icon: LucideIcons.send,
+                      plain: true,
+                      semanticLabel: l10n.feedMessagesLabel,
+                      onPressed: () => const MessagesRoute().go(context),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            // Order threads are the only messaging surface in v1
-            // (SOC-010: full DMs are Later) — the send affordance lands
-            // on the Orders tab.
-            _TopBarIcon(
-              icon: LucideIcons.send,
-              label: l10n.feedMessagesLabel,
-              onTap: () => const OrdersRoute().go(context),
+            Expanded(
+              child: _tab == FeedTab.following
+                  ? const _FollowingFeed()
+                  : _CuratedFeed(key: ValueKey<FeedTab>(_tab), tab: _tab),
             ),
           ],
         ),
       ),
-      // Value-preserving switch (CLASS 2): a refresh or an engagement
-      // fan-out flips the AsyncValue to loading WITH the previous value —
-      // the rendered feed must survive it, never swap to the skeleton
-      // mid-gesture (D28).
-      body: switch (state) {
-        AsyncValue(:final value?) => _FeedBody(state: value),
-        AsyncError() => Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: EmptyState(
-              kind: EmptyStateKind.feed,
-              line: l10n.feedErrorLine,
-              ctaLabel: l10n.feedRetry,
-              onCta: () => ref.invalidate(homeFeedViewModelProvider),
-            ),
-          ),
-        ),
-        _ => const _FeedSkeleton(),
-      },
     );
   }
 }
 
-class _TopBarIcon extends StatelessWidget {
-  const _TopBarIcon({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
+class _FollowingFeed extends ConsumerWidget {
+  const _FollowingFeed();
 
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(homeFeedViewModelProvider);
+    // Value-preserving switch (CLASS 2): a refresh or an engagement
+    // fan-out flips the AsyncValue to loading WITH the previous value —
+    // the rendered feed must survive it, never swap to the skeleton
+    // mid-gesture (D28).
+    return switch (state) {
+      AsyncValue(:final value?) => Column(
+        children: <Widget>[
+          if (value.stories.isNotEmpty) _StoryRail(stories: value.stories),
+          Expanded(
+            child: _FeedPages(
+              key: const ValueKey<FeedTab>(FeedTab.following),
+              posts: value.posts,
+              onRefresh: ref.read(homeFeedViewModelProvider.notifier).refresh,
+              emptyKind: _EmptyKind.followGraph,
+            ),
+          ),
+        ],
+      ),
+      AsyncError() => _FeedError(
+        onRetry: () => ref.invalidate(homeFeedViewModelProvider),
+      ),
+      _ => const _PlateSkeleton(),
+    };
+  }
+}
+
+class _CuratedFeed extends ConsumerWidget {
+  const _CuratedFeed({required this.tab, super.key});
+
+  final FeedTab tab;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(curatedFeedViewModelProvider(tab));
+    return switch (state) {
+      AsyncValue(:final value?) => _FeedPages(
+        posts: value,
+        onRefresh: () async {
+          ref.invalidate(curatedFeedViewModelProvider(tab));
+          await ref.read(curatedFeedViewModelProvider(tab).future);
+        },
+        emptyKind: _EmptyKind.curated,
+      ),
+      AsyncError() => _FeedError(
+        onRetry: () => ref.invalidate(curatedFeedViewModelProvider(tab)),
+      ),
+      _ => const _PlateSkeleton(),
+    };
+  }
+}
+
+class _FeedError extends StatelessWidget {
+  const _FeedError({required this.onRetry});
+
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: label,
-      button: true,
-      child: InkResponse(
-        onTap: onTap,
-        radius: 22,
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Icon(icon, size: 24),
+    final l10n = context.l10n;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpaceTokens.s16),
+        child: StateMessage(
+          kind: StateMessageKind.error,
+          icon: AppIcons.alert,
+          title: l10n.homeErrorTitle,
+          body: l10n.homeErrorBody,
+          actionLabel: l10n.homeTryAgain,
+          onAction: onRetry,
         ),
       ),
     );
   }
 }
 
-/// The C2-feed-loading frame: story-circle rail over PostCard skeletons.
-class _FeedSkeleton extends StatelessWidget {
-  const _FeedSkeleton();
+/// The loading frame mirrors the loaded one: a raised plate, the four rail
+/// circles on the right and the caption panel with its three lines.
+class _PlateSkeleton extends StatelessWidget {
+  const _PlateSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      physics: const NeverScrollableScrollPhysics(),
-      children: const <Widget>[
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: <Widget>[
-              Skeleton(kind: SkeletonKind.avatar),
-              SizedBox(width: 16),
-              Skeleton(kind: SkeletonKind.avatar),
-              SizedBox(width: 16),
-              Skeleton(kind: SkeletonKind.avatar),
-              SizedBox(width: 16),
-              Skeleton(kind: SkeletonKind.avatar),
-              SizedBox(width: 16),
-              Skeleton(kind: SkeletonKind.avatar),
-            ],
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final radii = theme.extension<AppRadii>()!;
+
+    return ColoredBox(
+      color: colors.bgRaised,
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          const Positioned(
+            right: AppSpaceTokens.s16,
+            bottom: AppVideoPlate.panelHeight + AppSpaceTokens.s16,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: AppSpaceTokens.s16,
+              children: <Widget>[
+                Skeleton(kind: SkeletonKind.avatar),
+                Skeleton(kind: SkeletonKind.avatar),
+                Skeleton(kind: SkeletonKind.avatar),
+                Skeleton(kind: SkeletonKind.avatar),
+              ],
+            ),
           ),
-        ),
-        PostCard(
-          username: '',
-          media: <ImageProvider<Object>>[],
-          liked: false,
-          saved: false,
-          likeCount: 0,
-          caption: '',
-          skeleton: true,
-        ),
-        PostCard(
-          username: '',
-          media: <ImageProvider<Object>>[],
-          liked: false,
-          saved: false,
-          likeCount: 0,
-          caption: '',
-          skeleton: true,
-        ),
-      ],
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: AppVideoPlate.panelHeight,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.bgSurface,
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(radii.xl),
+                ),
+              ),
+              child: const Padding(
+                padding: EdgeInsets.all(AppSpaceTokens.s16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s12,
+                  children: <Widget>[
+                    SizedBox(width: 140, child: Skeleton()),
+                    SizedBox(width: 276, child: Skeleton()),
+                    SizedBox(width: 200, child: Skeleton()),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _FeedBody extends ConsumerStatefulWidget {
-  const _FeedBody({required this.state});
+enum _EmptyKind { followGraph, curated }
 
-  final HomeFeedState state;
+class _FeedPages extends ConsumerStatefulWidget {
+  const _FeedPages({
+    required this.posts,
+    required this.onRefresh,
+    required this.emptyKind,
+    super.key,
+  });
+
+  final List<Post> posts;
+  final Future<void> Function() onRefresh;
+  final _EmptyKind emptyKind;
 
   @override
-  ConsumerState<_FeedBody> createState() => _FeedBodyState();
+  ConsumerState<_FeedPages> createState() => _FeedPagesState();
 }
 
-class _FeedBodyState extends ConsumerState<_FeedBody> {
+class _FeedPagesState extends ConsumerState<_FeedPages> {
   /// MI-6 window: how many posts the "loaded pages" cover. The repository
   /// seam stays whole-list until the API wave lands cursor pagination —
   /// the window is the honest prefetch surface over it.
   int _visible = feedPageSize;
   bool _loadingMore = false;
 
-  void _maybePrefetch(int postIndex, int visiblePosts, int total) {
-    // MI-6: prefetch at 3 cards from the end.
+  void _onPageChanged(int page, int visiblePosts, int total) {
+    // MI-6: prefetch at 3 looks from the end.
     if (_loadingMore || visiblePosts >= total) return;
-    if (postIndex < visiblePosts - 3) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_loadMore());
-    });
+    if (page < visiblePosts - 3) return;
+    unawaited(_loadMore());
   }
 
   Future<void> _loadMore() async {
-    if (_loadingMore || _visible >= widget.state.posts.length) return;
+    if (_loadingMore || _visible >= widget.posts.length) return;
     setState(() => _loadingMore = true);
     // The pagination seam (stubbed until the API wave): one async
-    // boundary, exactly where the cursor fetch will sit — the ×2 fetch
-    // skeletons render across it.
+    // boundary, exactly where the cursor fetch will sit — the skeleton
+    // plate renders across it.
     await Future<void>.delayed(Duration.zero);
     if (!mounted) return;
     setState(() {
-      _visible = min(_visible + feedPageSize, widget.state.posts.length);
+      _visible = min(_visible + feedPageSize, widget.posts.length);
       _loadingMore = false;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = widget.state;
-    if (state.posts.isEmpty) {
-      return Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: EmptyState(
-            kind: EmptyStateKind.feed,
-            onCta: () => const ExploreRoute().go(context),
-          ),
-        ),
+    final posts = widget.posts;
+    if (posts.isEmpty) {
+      return EmptyStateBody(
+        kind: switch (widget.emptyKind) {
+          _EmptyKind.followGraph => EmptyStateKind.followingFeed,
+          _EmptyKind.curated => EmptyStateKind.forYouFeed,
+        },
+        onCta: () => const ExploreRoute().go(context),
       );
     }
 
     final now = ref.watch(clockProvider)();
-    final posts = state.posts;
     final visiblePosts = min(_visible, posts.length);
     final caughtUp = visiblePosts >= posts.length;
     // MI-6: the divider sits after the <48h-fresh block (IG pattern) —
@@ -244,58 +368,61 @@ class _FeedBodyState extends ConsumerState<_FeedBody> {
       dividerAfter = caughtUp ? visiblePosts : null;
     }
 
-    final storyOffset = state.stories.isNotEmpty ? 1 : 0;
     final itemCount =
-        storyOffset +
-        visiblePosts +
-        (dividerAfter != null ? 1 : 0) +
-        (_loadingMore ? 2 : 0);
+        visiblePosts + (dividerAfter != null ? 1 : 0) + (_loadingMore ? 1 : 0);
 
     return GradientRefreshSpinner(
-      // MI-5 pull-to-refresh — failure keeps the rendered list and
+      // MI-5 pull-to-refresh — failure keeps the rendered feed and
       // toasts (MI-18).
-      onRefresh: () => runAction(
-        context,
-        ref.read(homeFeedViewModelProvider.notifier).refresh,
-      ),
-      child: ListView.builder(
+      onRefresh: () => runAction(context, widget.onRefresh),
+      child: PageView.builder(
+        scrollDirection: Axis.vertical,
         // Top-edge overscroll drives the MI-5 spinner on both platforms.
-        physics: const EdgeResistPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
+        physics: const PageScrollPhysics().applyTo(
+          const EdgeResistPhysics(parent: AlwaysScrollableScrollPhysics()),
         ),
         itemCount: itemCount,
+        onPageChanged: (page) =>
+            _onPageChanged(page, visiblePosts, posts.length),
         itemBuilder: (context, index) {
-          if (index < storyOffset) return _StoryRail(stories: state.stories);
-          var postIndex = index - storyOffset;
+          var postIndex = index;
           if (dividerAfter != null) {
             if (postIndex == dividerAfter) {
               // MI-6 — gated on the 48h freshness boundary.
-              return const CaughtUpDivider();
+              return const _CaughtUpPage();
             }
             if (postIndex > dividerAfter) postIndex -= 1;
           }
           if (postIndex < visiblePosts) {
-            _maybePrefetch(postIndex, visiblePosts, posts.length);
             final post = posts[postIndex];
-            return _FeedPostCard(
-              // Per-post widget state (carousel slide, open caption)
-              // rides the post identity, not the list position (D61).
+            return _FeedPlate(
+              // Per-post widget state (open photo, heart burst) rides the
+              // post identity, not the list position (D61).
               key: ValueKey<String>(post.id),
               post: post,
-              now: now,
             );
           }
-          // MI-6: skeleton ×2 during the page fetch.
-          return const PostCard(
-            username: '',
-            media: <ImageProvider<Object>>[],
-            liked: false,
-            saved: false,
-            likeCount: 0,
-            caption: '',
-            skeleton: true,
-          );
+          // MI-6: the skeleton plate during the page fetch.
+          return const _PlateSkeleton();
         },
+      ),
+    );
+  }
+}
+
+class _CaughtUpPage extends StatelessWidget {
+  const _CaughtUpPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+    return ColoredBox(
+      color: colors.bgGround,
+      child: const Center(
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+          child: CaughtUpDivider(),
+        ),
       ),
     );
   }
@@ -316,9 +443,13 @@ class _StoryRail extends ConsumerWidget {
         height: 96,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpaceTokens.s16,
+            vertical: AppSpaceTokens.s4,
+          ),
           itemCount: stories.length,
-          separatorBuilder: (context, index) => const SizedBox(width: 16),
+          separatorBuilder: (context, index) =>
+              const SizedBox(width: AppSpaceTokens.s16),
           itemBuilder: (context, index) {
             final story = stories[index];
             return StoryRailItem(
@@ -352,53 +483,165 @@ class _StoryRail extends ConsumerWidget {
   }
 }
 
-class _FeedPostCard extends ConsumerWidget {
-  const _FeedPostCard({required this.post, required this.now, super.key});
+/// One look on the feed: the Figma `Art · Video Plate` over a still photo.
+/// Double tap likes (MI-1), a long press opens the post options, a swipe
+/// moves between a look's photos, the designer name opens the profile and
+/// the caption opens the post.
+class _FeedPlate extends ConsumerStatefulWidget {
+  const _FeedPlate({required this.post, super.key});
 
   final Post post;
-  final DateTime now;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return PostCard(
-      username: post.designer.username,
-      avatarImage: seedMediaImageOrNull(post.designer.avatarUrl),
-      verified: post.designer.verified,
-      media: <ImageProvider<Object>>[
-        for (final media in post.media) seedMediaImage(media.url),
+  ConsumerState<_FeedPlate> createState() => _FeedPlateState();
+}
+
+class _FeedPlateState extends ConsumerState<_FeedPlate> {
+  // The caption panel's own padding and text rows (AppVideoPlate): the tap
+  // targets sit exactly on the designer row and the two caption lines.
+  static const double _designerRowHeight = 20;
+  static const double _captionHeight = 42;
+  static const double _railClearance = 76;
+  static const double _badgeClearance = 60;
+
+  int _photo = 0;
+
+  Post get _post => widget.post;
+
+  void _swipe(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity.abs() < 200) return;
+    final last = _post.media.length - 1;
+    setState(() {
+      _photo = (velocity < 0 ? _photo + 1 : _photo - 1).clamp(0, last);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final post = _post;
+    final photo = _photo.clamp(0, post.media.length - 1);
+    final media = post.media[photo];
+    final fitDetail = ref.watch(feedFitDetailProvider).value;
+    final city =
+        ref.watch(designerLocalityProvider(post.designer.username)).value ?? '';
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        AppVideoPlate(
+          designer: post.designer.displayName,
+          city: city,
+          caption: post.caption,
+          price: postPriceLabel(l10n, post),
+          madeLabel: l10n.feedMadeToMeasure,
+          progress: (photo + 1) / post.media.length,
+          image: seedMediaImage(media.url),
+          semanticLabel: media.altText,
+          fitReadout: fitDetail == null
+              ? null
+              : AppFitReadout(title: l10n.feedFitTitle, detail: fitDetail),
+          // Engagement routes through the façade (CLASS 1) inside
+          // runAction (CLASS 4) — a failed toggle toasts and every
+          // surface stays at the old truth.
+          actionRail: AppActionRail(
+            likes: formatCount(post.likeCount),
+            comments: formatCount(post.commentCount),
+            // The API carries no save or share counts yet.
+            saves: '',
+            shares: '',
+            likeLabel: post.liked ? l10n.feedUnlikeLabel : l10n.feedLikeLabel,
+            commentLabel: l10n.feedCommentsLabel,
+            saveLabel: post.saved ? l10n.feedUnsaveLabel : l10n.feedSaveLabel,
+            shareLabel: l10n.feedShareLabel,
+            liked: post.liked,
+            saved: post.saved,
+            onLike: () => unawaited(
+              runAction(
+                context,
+                () => ref
+                    .read(engagementActionsProvider.notifier)
+                    .toggleLike(post.id),
+              ),
+            ),
+            onSave: () => unawaited(
+              toggleSaveWithFirstSaveToast(
+                context,
+                ref,
+                postId: post.id,
+                wasSaved: post.saved,
+              ),
+            ),
+            onComment: () => showPostComments(context, post.id),
+            onShare: () => unawaited(sharePostLink(context, ref, post.id)),
+          ),
+        ),
+        // The media zone: the photo clear of the Fit Badge, the rail and the
+        // caption panel, so a double tap never delays their taps.
+        Positioned(
+          left: 0,
+          right: _railClearance,
+          top: _badgeClearance,
+          bottom: AppVideoPlate.panelHeight,
+          child: DoubleTapLike(
+            // MI-1: double-tap to like; the accessible like path stays
+            // the Action Rail heart (the media zone is a gesture zone).
+            liked: post.liked,
+            onLike: () => unawaited(
+              runAction(
+                context,
+                () => ref
+                    .read(engagementActionsProvider.notifier)
+                    .toggleLike(post.id),
+              ),
+            ),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onLongPress: () =>
+                  unawaited(showPostOptionsSheet(context, postId: post.id)),
+              onHorizontalDragEnd: post.media.length > 1 ? _swipe : null,
+            ),
+          ),
+        ),
+        Positioned(
+          left: AppSpaceTokens.s16,
+          bottom:
+              AppVideoPlate.panelHeight -
+              AppSpaceTokens.s16 -
+              _designerRowHeight,
+          width: 200,
+          height: _designerRowHeight,
+          child: Semantics(
+            button: true,
+            label: l10n.feedViewProfile(post.designer.username),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => PublicProfileRoute(
+                username: post.designer.username,
+              ).push<void>(context),
+            ),
+          ),
+        ),
+        Positioned(
+          left: AppSpaceTokens.s16,
+          bottom:
+              AppVideoPlate.panelHeight -
+              AppSpaceTokens.s16 -
+              _designerRowHeight -
+              AppSpaceTokens.s8 -
+              _captionHeight,
+          width: 276,
+          height: _captionHeight,
+          child: Semantics(
+            button: true,
+            label: l10n.feedOpenPost,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => PostDetailRoute(id: post.id).push<void>(context),
+            ),
+          ),
+        ),
       ],
-      liked: post.liked,
-      saved: post.saved,
-      likeCount: post.likeCount,
-      commentCount: post.commentCount,
-      caption: post.caption,
-      timestampLabel: formatAgo(post.createdAt, now: now),
-      // Engagement routes through the façade (CLASS 1) inside runAction
-      // (CLASS 4) — a failed toggle toasts and every surface stays at
-      // the old truth.
-      onToggleLike: () => unawaited(
-        runAction(
-          context,
-          () =>
-              ref.read(engagementActionsProvider.notifier).toggleLike(post.id),
-        ),
-      ),
-      onToggleSave: () => unawaited(
-        toggleSaveWithFirstSaveToast(
-          context,
-          ref,
-          postId: post.id,
-          wasSaved: post.saved,
-        ),
-      ),
-      onComment: () => PostCommentsRoute(id: post.id).push<void>(context),
-      onShare: () => unawaited(sharePostLink(context, ref, post.id)),
-      onOverflow: () =>
-          unawaited(showPostOptionsSheet(context, postId: post.id)),
-      onRequest: () => RequestRoute(postId: post.id).push<void>(context),
-      onProfileTap: () => PublicProfileRoute(
-        username: post.designer.username,
-      ).push<void>(context),
     );
   }
 }
@@ -459,51 +702,168 @@ Future<void> sharePostLink(
   WidgetRef ref,
   String postId,
 ) async {
+  if (!context.windowClass.isCompact) {
+    await _shareCard(context, ref, postId);
+    return;
+  }
   final l10n = context.l10n;
   final theme = Theme.of(context);
   final colors = theme.extension<AppColors>()!;
+  final radii = theme.extension<AppRadii>()!;
   final typography = theme.extension<AppTypography>()!;
+  final ios = AppPlatform.resolve(context).isIos;
   await showModalBottomSheet<void>(
     context: context,
-    showDragHandle: true,
+    useRootNavigator: true,
+    barrierColor: kModalDim,
+    backgroundColor: colors.bgSurface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(radii.xl)),
+    ),
     builder: (sheetContext) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          0,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s16,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            // Figma Sheet handle row: iOS 28 high with a 36 x 5 grabber,
+            // Android 48 high with a 32 x 4 drag handle.
+            SizedBox(
+              height: ios ? 28 : 48,
+              child: Center(
+                child: Container(
+                  width: ios ? 36 : 32,
+                  height: ios ? 5 : 4,
+                  decoration: BoxDecoration(
+                    color: colors.border,
+                    borderRadius: BorderRadius.circular(radii.full),
+                  ),
+                ),
+              ),
+            ),
             Button(
               label: l10n.shareLinkOnly,
-              kind: ButtonKind.quiet,
+              kind: ButtonKind.secondary,
               expand: true,
               onPressed: () {
                 Navigator.of(sheetContext).pop();
+                unawaited(
+                  ref
+                      .read(engagementActionsProvider.notifier)
+                      .countShare(postId),
+                );
                 unawaited(
                   _share(context, postPermalink(postId), l10n.feedShareCopied),
                 );
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpaceTokens.s12),
             Button(
               label: l10n.shareLinkWithMeasurements,
-              kind: ButtonKind.quiet,
+              kind: ButtonKind.secondary,
               expand: true,
               onPressed: () {
                 Navigator.of(sheetContext).pop();
+                unawaited(
+                  ref
+                      .read(engagementActionsProvider.notifier)
+                      .countShare(postId),
+                );
                 unawaited(_shareWithMeasurements(context, ref, postId));
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpaceTokens.s12),
             Text(
               l10n.shareWithMeasurementsHint,
-              style: typography.caption13.copyWith(color: colors.text2),
+              style: typography.caption.copyWith(color: colors.textSecondary),
             ),
           ],
         ),
       ),
     ),
   );
+}
+
+enum _ShareChoice { message, copyLink, measurements, report }
+
+/// The iPad Share Sheet Card (Figma "Share Look"): Send in Message, Copy
+/// Link and Report as 48 high rows on a frosted card; Share Link + My
+/// Measurements keeps the capability the phone sheet has. Send in Message
+/// goes through the platform share sheet, whose Messages target sends the
+/// link.
+Future<void> _shareCard(
+  BuildContext context,
+  WidgetRef ref,
+  String postId,
+) async {
+  final l10n = context.l10n;
+  final choice = await Sheet.show<_ShareChoice>(
+    context,
+    title: l10n.shareLookTitle,
+    glass: true,
+    bodyPadding: EdgeInsets.zero,
+    child: Builder(
+      builder: (context) {
+        void pick(_ShareChoice choice) => Navigator.of(context).pop(choice);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            MenuItem(
+              dense: true,
+              icon: LucideIcons.send,
+              label: l10n.shareSendInMessage,
+              onPressed: () => pick(_ShareChoice.message),
+            ),
+            MenuItem(
+              dense: true,
+              icon: LucideIcons.link,
+              label: l10n.postOptionsCopyLink,
+              onPressed: () => pick(_ShareChoice.copyLink),
+            ),
+            MenuItem(
+              dense: true,
+              icon: LucideIcons.ruler,
+              label: l10n.shareLinkWithMeasurements,
+              onPressed: () => pick(_ShareChoice.measurements),
+            ),
+            MenuItem(
+              dense: true,
+              icon: LucideIcons.flag,
+              label: l10n.shareReport,
+              kind: MenuItemKind.destructive,
+              onPressed: () => pick(_ShareChoice.report),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  if (choice == null || !context.mounted) return;
+  switch (choice) {
+    case _ShareChoice.message:
+      unawaited(
+        ref.read(engagementActionsProvider.notifier).countShare(postId),
+      );
+      await _share(context, postPermalink(postId), l10n.feedShareCopied);
+    case _ShareChoice.copyLink:
+      await copyPostPermalink(context, postId);
+    case _ShareChoice.measurements:
+      unawaited(
+        ref.read(engagementActionsProvider.notifier).countShare(postId),
+      );
+      await _shareWithMeasurements(context, ref, postId);
+    case _ShareChoice.report:
+      await showReportSheet(
+        context,
+        ReportSubject(ReportSubjectKind.post, postId),
+      );
+  }
 }
 
 Future<void> _share(

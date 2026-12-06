@@ -1,25 +1,28 @@
 import 'package:alchemist/alchemist.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 
 import '../../helpers/golden_themes.dart';
 import '../../helpers/screen_frame.dart';
 
-/// C1 — the auth screen (canvas 167:13): gradient wordmark + tagline, Google,
-/// Apple (iOS and web only), the emailed code and legal links; both themes.
+/// Welcome (Figma iOS 68:586 and Android 69:632): wordmark, hero photo with
+/// the Fit Read-out, promise, Apple, Google and Email in each platform's
+/// order, and the legal links; both themes.
 void main() {
   themedGoldenTest(
     'SignInScreen',
     fileName: 'sign_in_screen',
+    pumpBeforeTest: settleThenPrecache,
     builder: () => GoldenTestGroup(
       columns: 2,
       children: <GoldenTestScenario>[
         GoldenTestScenario(
-          name: 'Google + email (Android)',
-          child: screenFrame(const SignInScreen()),
+          name: 'iOS',
+          child: screenFrame(const SignInScreen(platform: AppPlatform.ios)),
         ),
         GoldenTestScenario(
-          name: 'Google + Apple + email (iOS, web)',
-          child: screenFrame(const SignInScreen(showApple: true)),
+          name: 'Android',
+          child: screenFrame(const SignInScreen(platform: AppPlatform.android)),
         ),
       ],
     ),

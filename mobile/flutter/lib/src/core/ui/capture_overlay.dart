@@ -1,29 +1,32 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/badge.dart';
+import 'package:apparule/src/core/ui/capture_outline_paths.dart';
 import 'package:apparule/src/core/ui/countdown_ring.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Figma `CaptureOverlay` set's `guide` axis (63:701).
-enum CaptureGuide { searching, aligned, countdown, qcHint }
+/// The capture guide states: searching (outline pulses gently, MI-12) /
+/// ready (camera live, dashed outline, "Ready to Capture") / aligned (outline
+/// turns green, "Ready to Capture") / countdown (CountdownRing slot) /
+/// qc-hint (QCHintChip slot, first-failure-only).
+enum CaptureGuide { searching, ready, aligned, countdown, qcHint }
 
-/// CaptureOverlay — the Figma `CaptureOverlay` set (63:701); web sibling
-/// `CaptureOverlay.tsx`. Guide states: searching (silhouette pulses
-/// gently, MI-12) / aligned (guide turns success, "Perfect — hold still")
-/// / countdown (CountdownRing slot) / qc-hint (QCHintChip slot,
-/// first-failure-only). `pose` axis (M-10, side variant 539:2): the code
-/// swaps the silhouette + hint per pose — front keeps the arms-out
-/// outline, side draws the right-profile silhouette (head forward, single
-/// hanging arm, overlapped legs) with "Turn your right side to the
-/// camera". 9:16 viewport, 40% scrim, viewfinder corner marks, top
-/// instruction line (y 112 of the 640 master — clears the over-media
-/// pose bar, two-photo pass).
-///
-/// On-media capture UI: raw #FFFFFF for the guide text/marks/silhouette
-/// over the camera feed is the documented token exception (c-series
-/// inventory).
+/// CaptureOverlay — the guide drawn over the camera viewport, after the
+/// Figma `Art · Camera View` (27:331): an unscrimmed viewport on a rounded
+/// hairline card, four 24 px corner marks in the secondary text colour, a
+/// dashed accent body outline and a neutral Guide Pill at the top ("Fit Your
+/// Whole Body in the Outline"). Ready, aligned and the countdown add the green
+/// "Ready to Capture" Ready Chip at the bottom (aligned and the countdown
+/// drop the pill); aligned turns the outline solid green and the countdown
+/// shows the ring.
+/// `pose` swaps the silhouette and the pill copy (side: the right-profile
+/// outline, "Turn your right side to the camera"). The silhouette is the
+/// Figma `Capture Guide` full-body outline (head to feet), placed by
+/// fractions of the viewport so it scales with it.
 class CaptureOverlay extends StatelessWidget {
   const CaptureOverlay({
     required this.guide,
@@ -32,19 +35,24 @@ class CaptureOverlay extends StatelessWidget {
     this.qcCode,
     this.child,
     this.expand = false,
+    this.card = false,
     super.key,
   });
 
   final CaptureGuide guide;
 
-  /// The Figma `pose` axis — picks the silhouette and the instruction
-  /// line (and the QC chip's pose-contextual `arms_position` copy).
+  /// Picks the silhouette and the pill copy (and the QC chip's
+  /// pose-contextual `arms_position` copy).
   final CapturePose pose;
 
-  /// Full-bleed screen use (the C6 camera frames 173:574/266:8419 run
-  /// the viewport edge-to-edge): fills the parent instead of the 9:16
-  /// card and drops the corner radius — the screen IS the viewport.
+  /// Full-bleed screen use: fills the parent instead of the 9:16 card and
+  /// drops the corner radius and border — the screen IS the viewport.
   final bool expand;
+
+  /// Framed use: fills the parent (a fixed-height camera block) as the
+  /// rounded hairline card of the Figma `Art · Camera View`, with the Guide
+  /// Pill 7 px from the top.
+  final bool card;
 
   /// `countdown` guide: the current tick.
   final CountdownCount countdown;
@@ -56,67 +64,67 @@ class CaptureOverlay extends StatelessWidget {
   /// guide.
   final Widget? child;
 
-  static const Color _onMediaWhite = Color(0xFFFFFFFF);
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
 
+    final aligned = guide == CaptureGuide.aligned;
+    final ready =
+        aligned ||
+        guide == CaptureGuide.ready ||
+        guide == CaptureGuide.countdown;
     final viewport = Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        const ColoredBox(color: Color(0xFF000000)),
+        ColoredBox(color: colors.bgRaised),
         ?child,
-        // 40% scrim.
-        const ColoredBox(color: Color(0x66000000)),
-        // Viewfinder corner marks.
-        const Positioned.fill(
-          child: CustomPaint(painter: _CornerMarksPainter()),
+        Positioned.fill(
+          child: CustomPaint(
+            painter: _CornerMarksPainter(color: colors.textSecondary),
+          ),
         ),
-        // Instruction line — 16px semibold white, top-centred at 17.5%
-        // of the viewport (y 112 of the 640 master: moved down from y 72
-        // in ALL variants to clear the over-media pose bar, two-photo
-        // pass; Alignment y = 2·0.175 − 1).
-        Align(
-          alignment: const Alignment(0, -0.65),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              guide == CaptureGuide.aligned
-                  ? 'Perfect — hold still'
-                  : pose == CapturePose.side
-                  ? 'Turn your right side to the camera'
-                  : 'Stand inside the outline',
-              textAlign: TextAlign.center,
-              style: typography.body16SemiBold.copyWith(
-                color: _onMediaWhite,
+        // Full-body outline placed by viewport fractions (Figma Capture
+        // Guide); dashed accent while searching, solid green when aligned
+        // (MI-12).
+        Positioned.fill(
+          child: _PulsingSilhouette(
+            pose: pose,
+            pulsing: guide == CaptureGuide.searching,
+            color: aligned ? colors.stateFits : colors.accentDefault,
+            dashed: !aligned,
+          ),
+        ),
+        // Below the over-media bar and clear of the notch (Alignment y =
+        // 2 * 0.175 - 1).
+        if (guide == CaptureGuide.searching || guide == CaptureGuide.ready)
+          Align(
+            alignment: card ? Alignment.topCenter : const Alignment(0, -0.65),
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: AppSpaceTokens.s16,
+                right: AppSpaceTokens.s16,
+                top: card ? 7 : 0,
+              ),
+              child: AppBadge(
+                label: pose == CapturePose.side
+                    ? 'Turn your right side to the camera'
+                    : 'Fit Your Whole Body in the Outline',
               ),
             ),
           ),
-        ),
-        // Standing silhouette, 70% of the viewport height; dashed while
-        // searching, solid success stroke when aligned (MI-12). Front:
-        // head → shoulders → arms-out → ankles; side (539:2): head
-        // forward, narrow torso, single hanging arm, overlapped legs.
-        Center(
-          child: FractionallySizedBox(
-            heightFactor: 0.7,
-            child: AspectRatio(
-              aspectRatio: 200 / 300,
-              child: _PulsingSilhouette(
-                pose: pose,
-                pulsing: guide == CaptureGuide.searching,
-                color: guide == CaptureGuide.aligned
-                    ? colors.success
-                    : _onMediaWhite,
-                dashed: guide != CaptureGuide.aligned,
+        if (ready)
+          const Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: AppSpaceTokens.s16),
+              child: AppBadge(
+                label: 'Ready to Capture',
+                kind: AppBadgeKind.fitsYou,
               ),
             ),
           ),
-        ),
         if (guide == CaptureGuide.countdown)
           Center(child: CountdownRing(count: countdown)),
         if (guide == CaptureGuide.qcHint && qcCode != null)
@@ -124,8 +132,7 @@ class CaptureOverlay extends StatelessWidget {
             left: 16,
             right: 16,
             bottom: 24,
-            // Centered regardless of code length (530:9017 — the master
-            // pins the chip x; code centers it instead).
+            // Centered regardless of code length.
             child: Center(
               child: QCHintChip(code: qcCode!, pose: pose),
             ),
@@ -134,9 +141,19 @@ class CaptureOverlay extends StatelessWidget {
     );
 
     if (expand) return viewport;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radii.card),
-      child: AspectRatio(aspectRatio: 9 / 16, child: viewport),
+    final radius = BorderRadius.circular(radii.xl);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.bgSurface,
+        border: Border.all(color: colors.lineHairline),
+        borderRadius: radius,
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: card
+            ? SizedBox.expand(child: viewport)
+            : AspectRatio(aspectRatio: 9 / 16, child: viewport),
+      ),
     );
   }
 }
@@ -222,8 +239,9 @@ class _PulsingSilhouetteState extends State<_PulsingSilhouette>
   }
 }
 
-/// The 200×300 guide-space silhouette paths (web sibling's SVG + the
-/// 539:2 side variant, MI-12) — 2.5 stroke, 6/6 dash when not aligned.
+/// The Figma Capture Guide outline: a full-body silhouette, 2 px stroke,
+/// 6/5 dash when not aligned, sized by the viewport's height fractions and
+/// centred across it.
 class _SilhouettePainter extends CustomPainter {
   const _SilhouettePainter({
     required this.pose,
@@ -235,84 +253,32 @@ class _SilhouettePainter extends CustomPainter {
   final Color color;
   final bool dashed;
 
+  static final Path _front = captureOutlinePath(captureOutlineFront);
+  static final Path _side = captureOutlinePath(captureOutlineSide);
+
   @override
   void paint(Canvas canvas, Size size) {
-    final scaleX = size.width / 200;
-    final scaleY = size.height / 300;
-    canvas.scale(scaleX, scaleY);
+    final front = pose == CapturePose.front;
+    final box = front ? captureOutlineFrontBox : captureOutlineSideBox;
+    final rect = captureOutlineRect(size, pose);
+    final scale = rect.height / box.height;
 
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5 / scaleX
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
+      ..strokeWidth = 2
+      ..strokeJoin = StrokeJoin.miter;
 
-    for (final path in pose == CapturePose.front ? _front() : _side()) {
-      canvas.drawPath(dashed ? _dashPath(path) : path, paint);
-    }
+    final path = (front ? _front : _side)
+        .transform(Matrix4.diagonal3Values(scale, scale, 1).storage)
+        .shift(rect.topLeft);
+    canvas.drawPath(dashed ? _dashPath(path) : path, paint);
   }
 
-  /// Front: head circle + torso/arms-out/legs (capture-qc.md arms
-  /// clearance).
-  static List<Path> _front() {
-    final head = Path()
-      ..addOval(Rect.fromCircle(center: const Offset(100, 38), radius: 22));
-    final body = Path()
-      // torso + arms slightly out (capture-qc.md arms clearance)
-      ..moveTo(100, 60)
-      ..cubicTo(78, 64, 68, 74, 66, 92)
-      ..lineTo(46, 148)
-      ..moveTo(100, 60)
-      ..cubicTo(122, 64, 132, 74, 134, 92)
-      ..lineTo(154, 148)
-      ..moveTo(72, 88)
-      ..cubicTo(72, 120, 76, 142, 80, 160)
-      ..lineTo(76, 232)
-      ..lineTo(72, 284)
-      ..moveTo(128, 88)
-      ..cubicTo(128, 120, 124, 142, 120, 160)
-      ..lineTo(124, 232)
-      ..lineTo(128, 284)
-      ..moveTo(80, 160)
-      ..cubicTo(92, 168, 108, 168, 120, 160);
-    return <Path>[head, body];
-  }
-
-  /// Side (539:2): right profile — head slightly forward of the torso
-  /// axis, one narrow torso capsule with the near arm hanging inside it,
-  /// overlapped legs reading as a single dashed column.
-  static List<Path> _side() {
-    final head = Path()
-      ..addOval(Rect.fromCircle(center: const Offset(102, 38), radius: 22));
-    final torso = Path()
-      // The foreshortened trunk — a tall capsule (not_side_profile's
-      // passing shape: shoulders stacked in depth, not spread in x).
-      ..moveTo(100, 62)
-      ..cubicTo(112, 62, 118, 72, 118, 88)
-      ..lineTo(116, 160)
-      ..cubicTo(116, 176, 110, 184, 100, 184)
-      ..cubicTo(90, 184, 84, 176, 84, 160)
-      ..lineTo(82, 88)
-      ..cubicTo(82, 72, 88, 62, 100, 62);
-    final arm = Path()
-      // The near arm hangs relaxed inside the trunk outline
-      // (capture-qc.md side arms rule: wrists within 5% of the hips).
-      ..moveTo(100, 78)
-      ..lineTo(100, 168);
-    final legs = Path()
-      // Overlapped legs — two near-vertical lines close together.
-      ..moveTo(97, 184)
-      ..lineTo(93, 284)
-      ..moveTo(103, 184)
-      ..lineTo(107, 284);
-    return <Path>[head, torso, arm, legs];
-  }
-
-  /// 6/6 dash pattern along the path.
+  /// 6 on / 5 off dash along the path.
   Path _dashPath(Path source) {
     const dash = 6.0;
-    const gap = 6.0;
+    const gap = 5.0;
     final dashed = Path();
     for (final metric in source.computeMetrics()) {
       var distance = 0.0;
@@ -332,41 +298,46 @@ class _SilhouettePainter extends CustomPainter {
       oldDelegate.dashed != dashed;
 }
 
-/// The viewfinder corner marks (web sibling's 360×640 path) — raw white,
-/// 3px stroke, round caps.
+/// The viewfinder corner marks (Figma `Art · Camera View`): four 24 px
+/// L-shaped marks 14 px in from the corners, 2 px, round caps.
 class _CornerMarksPainter extends CustomPainter {
-  const _CornerMarksPainter();
+  const _CornerMarksPainter({required this.color});
 
-  static const Color _onMediaWhite = Color(0xFFFFFFFF);
+  final Color color;
+
+  static const double _inset = 14;
+  static const double _length = 24;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scaleX = size.width / 360;
-    final scaleY = size.height / 640;
-    canvas.scale(scaleX, scaleY);
-
     final paint = Paint()
-      ..color = _onMediaWhite
+      ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3 / scaleX
-      ..strokeCap = StrokeCap.round;
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
 
+    const left = _inset;
+    const top = _inset;
+    final right = size.width - _inset;
+    final bottom = size.height - _inset;
     final marks = Path()
-      ..moveTo(24, 56)
-      ..lineTo(24, 32)
-      ..lineTo(48, 32)
-      ..moveTo(312, 32)
-      ..lineTo(336, 32)
-      ..lineTo(336, 56)
-      ..moveTo(336, 584)
-      ..lineTo(336, 608)
-      ..lineTo(312, 608)
-      ..moveTo(48, 608)
-      ..lineTo(24, 608)
-      ..lineTo(24, 584);
+      ..moveTo(left, top + _length)
+      ..lineTo(left, top)
+      ..lineTo(left + _length, top)
+      ..moveTo(right - _length, top)
+      ..lineTo(right, top)
+      ..lineTo(right, top + _length)
+      ..moveTo(right, bottom - _length)
+      ..lineTo(right, bottom)
+      ..lineTo(right - _length, bottom)
+      ..moveTo(left + _length, bottom)
+      ..lineTo(left, bottom)
+      ..lineTo(left, bottom - _length);
     canvas.drawPath(marks, paint);
   }
 
   @override
-  bool shouldRepaint(_CornerMarksPainter oldDelegate) => false;
+  bool shouldRepaint(_CornerMarksPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

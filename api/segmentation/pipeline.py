@@ -14,6 +14,7 @@ from app.config import CALIBRATION, QC, Calibration, QCThresholds
 from measurement.estimate import Estimator, View
 from pose.detector import PoseAnalyzer
 from qc import image as image_qc
+from qc import person as person_qc
 from qc import pose as pose_qc
 from storage import ObjectMissing, ObjectStore
 
@@ -23,7 +24,18 @@ METHOD = "mediapipe_2d_v2"
 POSES = ("front", "side")
 
 
+class Refusal(Exception):
+    """An estimator that will not answer for a capture it cannot read: the capture fails QC on `code`, `pose` is "front", "side" or "both"
+    (both photos are then failed, so either can be retaken), and `reason` is for the log."""
+
+    def __init__(self, code: str, pose: str, reason: str):
+        super().__init__(reason)
+        self.code, self.pose, self.reason = code, pose, reason
+
+
 class CapturePipeline:
+    method = METHOD
+
     def __init__(
         self,
         store: ObjectStore,
@@ -37,6 +49,9 @@ class CapturePipeline:
         self._qc = qc
         self._cal = calibration
         self._models = model_names
+
+    def warm(self) -> None:
+        """Load what the estimator needs before the first capture; the production estimator needs nothing."""
 
     async def run(self, msg: dict) -> dict:
         start = time.monotonic()
@@ -69,9 +84,13 @@ class CapturePipeline:
         return {
             "session_id": msg["session_id"],
             "attempt": msg["attempt"],
-            "method": METHOD,
+            "method": self.method,
             "thresholds_version": self._qc.version,
         }
+
+    def _estimator(self, views: dict[str, View], msg: dict):
+        """What answers for the measures once both poses passed QC: supports(name), estimate(name), confidence(est) and height_suspect()."""
+        return Estimator(views["front"], views["side"], float(msg["height_cm"]), self._cal, self._qc)
 
     def _measure(self, images: dict[str, bytes], msg: dict) -> dict:
         views: dict[str, View] = {}
@@ -79,11 +98,12 @@ class CapturePipeline:
         first_failure: tuple[str, str] | None = None
         for pose in POSES:
             # Table order (capture-qc.md §1-§2): decode and resolution, then
-            # lighting and blur judged on the person, then the pose rows.
+            # a pose that is no person counts as nobody found, then lighting and
+            # blur judged on the person, then the pose rows.
             pre = image_qc.precheck(images[pose], self._qc)
             code = pre.code
             if code is None:
-                detection = self._analyzer.analyze(pre.image)
+                detection = person_qc.only_a_figure(self._analyzer.analyze(pre.image), self._qc)
                 quality = image_qc.quality(pre.image, detection.mask, self._qc)
                 code = quality.code or pose_qc.check(detection, pose, self._qc)
                 if code is None:
@@ -96,7 +116,13 @@ class CapturePipeline:
             code, pose = first_failure
             return {"status": "failed_qc", "poses": verdicts, "qc": {"code": code, "pose": pose}}
 
-        estimator = Estimator(views["front"], views["side"], float(msg["height_cm"]), self._cal, self._qc)
+        try:
+            estimator = self._estimator(views, msg)
+        except Refusal as e:
+            log.warning("capture refused", extra={"step": "estimate", "reason": e.reason, "method": self.method})
+            failed = POSES if e.pose == "both" else (e.pose,)
+            verdicts = {p: "failed" if p in failed else v for p, v in verdicts.items()}
+            return {"status": "failed_qc", "poses": verdicts, "qc": {"code": e.code, "pose": failed[0]}}
         measurements = []
         for spec in msg["measures"]:
             name = spec["name"]

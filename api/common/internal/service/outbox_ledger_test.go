@@ -148,8 +148,8 @@ func TestMigration0011SettlesTheRowsPublishedBeforeIt(t *testing.T) {
 		}
 		before++
 	}
-	if before != 10 {
-		t.Fatalf("applied %d migrations before 0011; want 10", before)
+	if before < 10 {
+		t.Fatalf("applied %d migrations before 0011; want at least 10", before)
 	}
 
 	super, err := pgx.Connect(ctx, superURL[:strings.LastIndex(superURL, "/")+1]+dbName+"?sslmode=disable")

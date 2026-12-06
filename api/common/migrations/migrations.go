@@ -72,3 +72,10 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 	return nil
 }
+
+// Names lists the embedded migration files in the order they apply.
+func Names() []string {
+	names, _ := fs.Glob(files, "*.sql")
+	sort.Strings(names)
+	return names
+}

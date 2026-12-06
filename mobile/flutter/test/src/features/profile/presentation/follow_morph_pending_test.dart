@@ -19,7 +19,7 @@ void main() {
       'repository future is still pending', (tester) async {
     final gate = Completer<void>();
     await tester.pumpApp(
-      const Scaffold(body: Center(child: _FollowProbe('tunde.o'))),
+      const Scaffold(body: Center(child: _FollowProbe('iyabo.asooke'))),
       postRepository: _GatedPostRepository(gate),
     );
     expect(find.text('Follow'), findsOneWidget);

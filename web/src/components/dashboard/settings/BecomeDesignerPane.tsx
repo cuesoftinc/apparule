@@ -1,0 +1,197 @@
+"use client";
+
+// Become a Designer (B8, C13): brand name, location and link, the terms, then
+// Submit Application enables the designer profile. Submitted, Error and
+// Loading are states of the same pane.
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import clsx from "clsx";
+import { AlertCircle, Check } from "lucide-react";
+import { useAuth } from "@/auth/AuthContext";
+import { useDesignerApplication } from "@/controllers/use-designer-application";
+import { Button } from "@/components/ui/Button";
+import {
+  LineField,
+  lineInputClass,
+  ListSkeleton,
+  PaneHeader,
+} from "./PaneParts";
+import { SETTINGS_HOME } from "./settings-nav";
+
+function Sent({ line, onBack }: { line: string; onBack: () => void }) {
+  return (
+    <div
+      role="status"
+      className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center"
+    >
+      <span className="mb-2 grid size-16 place-items-center rounded-pill bg-accent-start/12 text-accent-start">
+        <Check size={28} strokeWidth={1.5} aria-hidden />
+      </span>
+      <p className="font-display text-body-lg font-semibold text-text">
+        Application sent
+      </p>
+      <p className="max-w-64 text-body text-text-2">{line}</p>
+      <div className="pt-2">
+        <Button kind="quiet" onClick={onBack}>
+          Back to Settings
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function BecomeDesignerPane() {
+  const { account, refreshAccount } = useAuth();
+  const router = useRouter();
+  const application = useDesignerApplication(refreshAccount);
+  const [brandName, setBrandName] = useState("");
+  const [location, setLocation] = useState("");
+  const [link, setLink] = useState("");
+  const [agreed, setAgreed] = useState(false);
+  const back = () => router.push(SETTINGS_HOME);
+  const alreadyDesigner = account?.designer.enabled ?? false;
+  const submitting = application.phase === "submitting";
+  const canSubmit = brandName.trim().length > 0 && agreed && !submitting;
+
+  return (
+    <section
+      aria-label="Become a Designer"
+      className="flex min-w-0 flex-1 flex-col"
+      data-testid="designer-pane"
+    >
+      <PaneHeader title="Become a Designer" onBack={back} hideBackOnWide />
+      {application.phase === "submitted" ? (
+        <Sent
+          line="We will email you in 2 business days with a decision."
+          onBack={back}
+        />
+      ) : alreadyDesigner ? (
+        <Sent
+          line="Your designer profile is active. Add a payout account to accept requests."
+          onBack={back}
+        />
+      ) : (
+        <form
+          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!canSubmit) return;
+            void application.submit({ brandName, location, link });
+          }}
+        >
+          <p className="text-body-lg text-text-2">
+            Tell us about your brand. We review applications in 2 business days.
+          </p>
+          {application.phase === "error" ? (
+            <div
+              role="alert"
+              data-testid="application-error"
+              className="flex items-start gap-3 border-b border-border py-3"
+            >
+              <AlertCircle
+                size={20}
+                aria-hidden
+                className="mt-0.5 shrink-0 text-error"
+              />
+              <span className="flex flex-col">
+                <span className="text-body-lg text-text">
+                  Couldn&apos;t send your application
+                </span>
+                <span className="text-caption text-text-2">
+                  Check your connection and try again.
+                </span>
+              </span>
+            </div>
+          ) : null}
+          {submitting ? (
+            <ListSkeleton />
+          ) : (
+            <>
+              <LineField
+                label="Brand Name"
+                error={application.fieldError ?? undefined}
+              >
+                {({ id, describedBy }) => (
+                  <input
+                    id={id}
+                    aria-describedby={describedBy}
+                    value={brandName}
+                    disabled={submitting}
+                    maxLength={60}
+                    autoComplete="organization"
+                    onChange={(e) => setBrandName(e.target.value)}
+                    className={lineInputClass(Boolean(application.fieldError))}
+                  />
+                )}
+              </LineField>
+              <LineField label="Location">
+                {({ id }) => (
+                  <input
+                    id={id}
+                    value={location}
+                    disabled={submitting}
+                    maxLength={80}
+                    onChange={(e) => setLocation(e.target.value)}
+                    className={lineInputClass()}
+                  />
+                )}
+              </LineField>
+              <LineField
+                label="Instagram or Website"
+                helper="Customers see this on your profile."
+              >
+                {({ id, describedBy }) => (
+                  <input
+                    id={id}
+                    aria-describedby={describedBy}
+                    value={link}
+                    disabled={submitting}
+                    maxLength={120}
+                    onChange={(e) => setLink(e.target.value)}
+                    className={lineInputClass()}
+                  />
+                )}
+              </LineField>
+              <div className="mt-2 flex items-center gap-3 border-y border-border px-3 py-4">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={agreed}
+                  aria-label="I agree to the Designer terms"
+                  disabled={submitting}
+                  onClick={() => setAgreed((v) => !v)}
+                  className={clsx(
+                    "grid size-5 shrink-0 cursor-pointer place-items-center rounded-[6px] border transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                    agreed
+                      ? "border-accent-start bg-accent-start text-on-accent"
+                      : "border-text-2/50 bg-transparent",
+                  )}
+                >
+                  {agreed ? (
+                    <Check size={14} strokeWidth={3} aria-hidden />
+                  ) : null}
+                </button>
+                <span className="text-body-lg text-text">
+                  I agree to the Designer terms
+                </span>
+              </div>
+            </>
+          )}
+          <div className="mt-auto pt-6">
+            <Button
+              type="submit"
+              kind={canSubmit || submitting ? "gradient-primary" : "quiet"}
+              disabled={!canSubmit}
+              loading={submitting}
+              className="w-full"
+            >
+              {application.phase === "error"
+                ? "Try Again"
+                : "Submit Application"}
+            </Button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

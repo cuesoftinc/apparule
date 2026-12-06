@@ -45,7 +45,10 @@ pose/                 pose landmarker + segmenter wrappers
 measurement/          landmark geometry, the two-view estimator
 kafka/ storage/ contract/ health/ telemetry/   shared service plumbing
 demo_pose.py demo_segment.py                     local model demos
-tests/                pytest suite (synthetic people; no model needed)
+benchmark/            scores the estimator against known measurements (not in the image)
+anny_fit/             the estimator anny_fit_v1: learned regression, arm and camera refinement, the 3D Anny body (not in the image)
+estimators.py         the estimators by name
+tests/                pytest suite (synthetic people; the benchmark tests also run the models on small fixtures)
 ```
 
 ## Run
@@ -55,3 +58,13 @@ From the repo root (recommended): `make up`. Natively, `make run-segmentation` c
 ## Test
 
 From the repo root: `make verify-segmentation` (pytest and ruff).
+
+The benchmark's Anny ground-truth tests need `requirements-benchmark.txt`: `make benchmark-test`.
+
+## Anny fit
+
+`anny_fit/` predicts the measures from the two photos by learned regression, refines the arms and cameras against the photos, fits the person's Anny body (`.obj`, `.glb`, shape parameters) and refuses a capture it cannot read (`arms_out_of_range` and `unfamiliar_view` from one photo alone, `low_confidence`, `body_unreadable`, `poor_fit`; the pipeline reports a refusal as QC code `not_measurable` on both photos). `python -m anny_fit.probe` pairs one photo with synthetic views and prints what the real pipeline does with each pair. Weights live outside the repository (`ANNY_FIT_MODELS`). `make up-measure` runs the service on it in the stack (`MEASURE_METHOD=anny_fit_v1`, image built with `SEGMENTATION_WITH_ANNY=true`, weights mounted from `ANNY_FIT_MODELS_DIR`). `make anny-fit-features` and `make anny-fit-train` build it from synthetic captures; `make benchmark METHOD=anny_fit_v1` scores it. Details: [docs/capture-qc.md §3](../../docs/capture-qc.md).
+
+## Benchmark
+
+`make benchmark DATA=<folder of subjects> OUT=<results folder>` scores the estimator per measure (mean absolute error, median absolute error and bias in cm and in) at each subject's exact height and at a typed height (off by up to 2 cm, rounded to a cm or an inch). `make benchmark-synth` generates synthetic Anny subjects (`ARGS="--profile heldout"` for the wider held-out bodies). Both run in the shared venv (`BENCH_PY`, default `~/work/venvs/apparule-ml`). Data format, truth definitions and the target: [docs/capture-qc.md §3](../../docs/capture-qc.md).

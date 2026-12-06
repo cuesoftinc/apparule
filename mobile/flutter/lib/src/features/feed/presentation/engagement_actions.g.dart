@@ -15,10 +15,15 @@ part of 'engagement_actions.dart';
 ///
 /// DECLARED invalidation fan-out — like/save/comment ⇒
 ///   · [homeFeedViewModelProvider] (C2 feed + rail),
+///   · [homeFeedListProvider] (the Home list, every tab),
+///   · [curatedFeedViewModelProvider] (the whole family — For You and
+///     Runways),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).
 /// DECLARED create fan-out — the C15 publish ⇒
 ///   · [homeFeedViewModelProvider] (the post leads the author's C2 feed),
+///   · [homeFeedListProvider] (the Home list, every tab),
+///   · [curatedFeedViewModelProvider] (the whole family),
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.
@@ -42,10 +47,15 @@ final engagementActionsProvider = EngagementActionsProvider._();
 ///
 /// DECLARED invalidation fan-out — like/save/comment ⇒
 ///   · [homeFeedViewModelProvider] (C2 feed + rail),
+///   · [homeFeedListProvider] (the Home list, every tab),
+///   · [curatedFeedViewModelProvider] (the whole family — For You and
+///     Runways),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).
 /// DECLARED create fan-out — the C15 publish ⇒
 ///   · [homeFeedViewModelProvider] (the post leads the author's C2 feed),
+///   · [homeFeedListProvider] (the Home list, every tab),
+///   · [curatedFeedViewModelProvider] (the whole family),
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.
@@ -67,10 +77,15 @@ final class EngagementActionsProvider
   ///
   /// DECLARED invalidation fan-out — like/save/comment ⇒
   ///   · [homeFeedViewModelProvider] (C2 feed + rail),
+  ///   · [homeFeedListProvider] (the Home list, every tab),
+  ///   · [curatedFeedViewModelProvider] (the whole family — For You and
+  ///     Runways),
   ///   · [postDetailViewModelProvider] for the mutated post (C4),
   ///   · [profileViewModelProvider] (C9 liked/saved grids).
   /// DECLARED create fan-out — the C15 publish ⇒
   ///   · [homeFeedViewModelProvider] (the post leads the author's C2 feed),
+  ///   · [homeFeedListProvider] (the Home list, every tab),
+  ///   · [curatedFeedViewModelProvider] (the whole family),
   ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
   ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
   /// no [postDetailViewModelProvider] member exists for a brand-new id.
@@ -110,7 +125,7 @@ final class EngagementActionsProvider
   }
 }
 
-String _$engagementActionsHash() => r'6fc986f4bae7b5722bb777ffbb0c36d3467cfd12';
+String _$engagementActionsHash() => r'a14e7d5e38a0bcdba5e6dc65492bb68b99a01f2a';
 
 /// The engagement mutation façade (the interaction audit's CLASS 1 lock):
 /// every like/save/comment/publish mutation on the post corpus routes
@@ -119,10 +134,15 @@ String _$engagementActionsHash() => r'6fc986f4bae7b5722bb777ffbb0c36d3467cfd12';
 ///
 /// DECLARED invalidation fan-out — like/save/comment ⇒
 ///   · [homeFeedViewModelProvider] (C2 feed + rail),
+///   · [homeFeedListProvider] (the Home list, every tab),
+///   · [curatedFeedViewModelProvider] (the whole family — For You and
+///     Runways),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).
 /// DECLARED create fan-out — the C15 publish ⇒
 ///   · [homeFeedViewModelProvider] (the post leads the author's C2 feed),
+///   · [homeFeedListProvider] (the Home list, every tab),
+///   · [curatedFeedViewModelProvider] (the whole family),
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.

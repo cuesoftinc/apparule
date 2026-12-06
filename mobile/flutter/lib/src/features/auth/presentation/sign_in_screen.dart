@@ -1,39 +1,41 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/google_auth_button.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/brand_mark.dart';
+import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/provider_auth_button.dart';
-import 'package:apparule/src/features/auth/domain/auth_exception.dart';
-import 'package:apparule/src/features/auth/presentation/email_code_form.dart';
+import 'package:apparule/src/features/auth/data/auth_providers.dart';
+import 'package:apparule/src/features/auth/presentation/auth_error_copy.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_view_model.dart';
-import 'package:flutter/foundation.dart';
+import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// C1 — the auth screen (flows/auth.md §5, pages.md C1; canvas 167:13):
-/// gradient wordmark + tagline, Google, Apple (iOS and web) and the emailed
-/// code (X-1: never a password), and the legal links — the same structure
-/// and copy as web's `/signin`.
+/// The Welcome screen (Figma `Welcome`, iOS 68:586 and Android 567:22985,
+/// Light and Dark): the full-width hero photo with its media pill, the mark,
+/// the promise, then Apple, Google and Email and the legal line. Google and
+/// Apple go through the system browser tab; Email pushes the emailed-code
+/// request (X-1: never a password).
 class SignInScreen extends ConsumerStatefulWidget {
-  const SignInScreen({this.showApple, super.key});
+  const SignInScreen({this.platform, super.key});
 
-  /// Shows the Apple CTA; null follows the platform (iOS and web).
-  final bool? showApple;
+  /// Override the platform drawing; the theme platform when null.
+  final AppPlatform? platform;
 
   @override
   ConsumerState<SignInScreen> createState() => _SignInScreenState();
 }
 
-/// Which provider CTA was tapped, so only its button shows the spinner.
+/// Which provider button was tapped, so only it shows the spinner.
 enum _Active { google, apple }
 
 class _SignInScreenState extends ConsumerState<SignInScreen> {
   _Active? _active;
-
-  bool get _showApple =>
-      widget.showApple ??
-      (kIsWeb || defaultTargetPlatform == TargetPlatform.iOS);
 
   Future<void> _run(_Active which, Future<void> Function() action) async {
     setState(() => _active = which);
@@ -46,180 +48,201 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final spacing = theme.extension<AppSpacing>()!;
     final typography = theme.extension<AppTypography>()!;
+    final platform = AppPlatform.resolve(context, widget.platform);
     final state = ref.watch(signInViewModelProvider);
-    final notice = state.hasError ? _noticeCopy(l10n, state.error) : null;
+    final notice = state.hasError ? authErrorCopy(l10n, state.error) : null;
+    final viewModel = ref.read(signInViewModelProvider.notifier);
+    // Until the server answers, no method is offered: a button that may
+    // lead to an error is never drawn.
+    final providers = ref.watch(authProvidersProvider).value;
+
+    final apple = ProviderAuthButton(
+      label: l10n.signInContinueWithApple,
+      provider: AppAuthProvider.apple,
+      platform: platform,
+      loading: state.isLoading && _active == _Active.apple,
+      onPressed: () => _run(_Active.apple, viewModel.continueWithApple),
+    );
+    final google = ProviderAuthButton(
+      label: l10n.signInContinueWithGoogle,
+      provider: AppAuthProvider.google,
+      platform: platform,
+      loading: state.isLoading && _active == _Active.google,
+      onPressed: () => _run(_Active.google, viewModel.continueWithGoogle),
+    );
+    final email = Button(
+      label: l10n.signInContinueWithEmail,
+      kind: ButtonKind.secondary,
+      expand: true,
+      platform: platform,
+      onPressed: () => const EmailRequestRoute().push<void>(context),
+    );
+
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: spacing.s6),
-          child: Column(
-            children: <Widget>[
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 400),
+        minimum: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
+        child: CustomScrollView(
+          slivers: <Widget>[
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  // The slot grows with the screen but reports a 180 px
+                  // intrinsic height, so a short screen scrolls instead of
+                  // sizing the hero to the photo's full height.
+                  Expanded(
+                    child: SizedOverflowBox(
+                      size: const Size(0, 180),
+                      child: _Hero(
+                        label: l10n.welcomeHeroLabel,
+                        pill: l10n.welcomeFitLabel,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s16,
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s8,
+                    ),
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
+                      spacing: AppSpaceTokens.s6,
+                      children: <Widget>[
+                        const BrandMark(size: 32),
+                        Text(
+                          l10n.welcomeHeading,
+                          textAlign: TextAlign.center,
+                          style: typography.title.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          l10n.welcomePromise,
+                          textAlign: TextAlign.center,
+                          style: typography.body.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s16,
+                      AppSpaceTokens.s8,
+                      AppSpaceTokens.s16,
+                      0,
+                    ),
+                    child: Column(
+                      spacing: AppSpaceTokens.s8,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        // Gradient wordmark — web signin header parity
-                        // (accentStart→accentEnd, the one gradient role);
-                        // the canvas C1 frame (167:13) opens on the
-                        // wordmark alone — no logo mark above it.
-                        ShaderMask(
-                          shaderCallback: (bounds) => LinearGradient(
-                            colors: <Color>[
-                              colors.accentStart,
-                              colors.accentEnd,
-                            ],
-                          ).createShader(bounds),
-                          child: Text(
-                            l10n.appTitle,
-                            style: typography.display32Bold.copyWith(
-                              color: Colors.white,
+                        if (providers != null) ...<Widget>[
+                          if (providers.apple) apple,
+                          if (providers.google) google,
+                          if (providers.email) email,
+                          if (!providers.any)
+                            Text(
+                              l10n.signInUnavailable,
+                              textAlign: TextAlign.center,
+                              style: typography.caption.copyWith(
+                                color: colors.textSecondary,
+                              ),
                             ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                        SizedBox(height: spacing.s2),
-                        Text(
-                          l10n.signInTagline,
-                          style: typography.body16.copyWith(
-                            color: colors.text2,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        SizedBox(height: spacing.s8),
-                        GoogleAuthButton(
-                          label: l10n.signInContinueWithGoogle,
-                          loading: state.isLoading && _active == _Active.google,
-                          onPressed: () => _run(
-                            _Active.google,
-                            ref
-                                .read(signInViewModelProvider.notifier)
-                                .continueWithGoogle,
-                          ),
-                        ),
-                        if (_showApple) ...<Widget>[
-                          SizedBox(height: spacing.s3),
-                          AppleAuthButton(
-                            label: l10n.signInContinueWithApple,
-                            loading:
-                                state.isLoading && _active == _Active.apple,
-                            onPressed: () => _run(
-                              _Active.apple,
-                              ref
-                                  .read(signInViewModelProvider.notifier)
-                                  .continueWithApple,
-                            ),
-                          ),
                         ],
-                        SizedBox(height: spacing.s4),
-                        Row(
-                          children: <Widget>[
-                            Expanded(child: Divider(color: colors.border)),
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: spacing.s3,
-                              ),
-                              child: Text(
-                                l10n.signInOr,
-                                style: typography.micro12.copyWith(
-                                  color: colors.text2,
-                                ),
-                              ),
-                            ),
-                            Expanded(child: Divider(color: colors.border)),
-                          ],
-                        ),
-                        SizedBox(height: spacing.s4),
-                        const EmailCodeForm(),
-                        if (notice != null) ...<Widget>[
-                          SizedBox(height: spacing.s2),
+                        if (notice != null)
                           Semantics(
                             liveRegion: true,
                             child: Text(
                               notice,
-                              style: typography.caption13.copyWith(
-                                color: colors.text2,
-                              ),
                               textAlign: TextAlign.center,
+                              style: typography.caption.copyWith(
+                                color: colors.stateDanger,
+                              ),
                             ),
                           ),
-                        ],
+                        const _LegalLine(),
                       ],
                     ),
                   ),
-                ),
+                ],
               ),
-              Padding(
-                padding: EdgeInsets.only(bottom: spacing.s6),
-                child: const _LegalLinks(),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
 
-  /// flows/auth.md §4 → copy. Under-CTA notice, matching web's
-  /// GoogleAuthButton status line; the CTA itself is the retry.
-  String _noticeCopy(AppLocalizations l10n, Object? error) {
-    final code = error is AuthException ? error.code : AuthErrorCode.unknown;
-    return switch (code) {
-      AuthErrorCode.network => l10n.signInErrorNetwork,
-      AuthErrorCode.userDisabled => l10n.signInErrorDisabled,
-      AuthErrorCode.accountConflict => l10n.signInErrorAccountConflict,
-      AuthErrorCode.codeInvalid => l10n.signInErrorCodeInvalid,
-      AuthErrorCode.rateLimited => l10n.signInErrorRateLimited,
-      AuthErrorCode.invalidEmail => l10n.signInErrorEmailFormat,
-      AuthErrorCode.proofRequired => l10n.signInErrorProofRequired,
-      AuthErrorCode.proofUnavailable => l10n.signInErrorProofUnavailable,
-      // canceled never reaches state (silent return); unknown falls back.
-      AuthErrorCode.canceled ||
-      AuthErrorCode.unknown => l10n.signInErrorGeneric,
-    };
+/// The hero (Figma `Hero`, 544:16243): the photo across the full width,
+/// cover-fitted from the top, with the media pill 16 px from the left and
+/// bottom edges.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.label, required this.pill});
+
+  static const String _asset = 'assets/images/welcome_hero.jpg';
+
+  final String label;
+  final String pill;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        Semantics(
+          image: true,
+          label: label,
+          child: ExcludeSemantics(
+            child: Image.asset(
+              _asset,
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+            ),
+          ),
+        ),
+        Positioned(
+          left: AppSpaceTokens.s16,
+          bottom: AppSpaceTokens.s16,
+          child: AppMediaPill(label: pill, icon: AppIcons.check),
+        ),
+      ],
+    );
   }
 }
 
-/// Legal footer per the legal-link canon: inline links carry a persistent
-/// underline (color alone can't distinguish them — WCAG 1.4.1, the same
-/// rule web's `/signin` footer follows) and point at the canonical
-/// Cuesoft policies.
-class _LegalLinks extends StatefulWidget {
-  const _LegalLinks();
+/// The legal line (Figma 544:16269): one centred caption sentence whose
+/// Terms of service and Privacy policy open the canonical Cuesoft policy in
+/// the browser.
+class _LegalLine extends StatefulWidget {
+  const _LegalLine();
 
   @override
-  State<_LegalLinks> createState() => _LegalLinksState();
+  State<_LegalLine> createState() => _LegalLineState();
 }
 
-class _LegalLinksState extends State<_LegalLinks> {
+class _LegalLineState extends State<_LegalLine> {
   static final Uri _termsUri = Uri.parse('https://terms.cuesoft.io');
   static final Uri _privacyUri = Uri.parse('https://privacy.cuesoft.io');
 
-  late final TapGestureRecognizer _termsRecognizer;
-  late final TapGestureRecognizer _privacyRecognizer;
-
-  @override
-  void initState() {
-    super.initState();
-    _termsRecognizer = TapGestureRecognizer()..onTap = () => _open(_termsUri);
-    _privacyRecognizer = TapGestureRecognizer()
-      ..onTap = () => _open(_privacyUri);
-  }
-
-  @override
-  void dispose() {
-    _termsRecognizer.dispose();
-    _privacyRecognizer.dispose();
-    super.dispose();
-  }
+  late final TapGestureRecognizer _terms = TapGestureRecognizer()
+    ..onTap = () => _open(_termsUri);
+  late final TapGestureRecognizer _privacy = TapGestureRecognizer()
+    ..onTap = () => _open(_privacyUri);
 
   Future<void> _open(Uri uri) =>
       launchUrl(uri, mode: LaunchMode.externalApplication);
+
+  @override
+  void dispose() {
+    _terms.dispose();
+    _privacy.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -227,28 +250,15 @@ class _LegalLinksState extends State<_LegalLinks> {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
-    final linkStyle = typography.micro12.copyWith(
-      color: colors.link,
-      decoration: TextDecoration.underline,
-      decorationColor: colors.link,
-    );
     return Text.rich(
       TextSpan(
-        style: typography.micro12.copyWith(color: colors.text2),
+        style: typography.caption.copyWith(color: colors.textSecondary),
         children: <InlineSpan>[
-          TextSpan(text: l10n.signInLegalPrefix),
-          TextSpan(
-            text: l10n.signInLegalTerms,
-            style: linkStyle,
-            recognizer: _termsRecognizer,
-          ),
-          TextSpan(text: l10n.signInLegalAnd),
-          TextSpan(
-            text: l10n.signInLegalPrivacy,
-            style: linkStyle,
-            recognizer: _privacyRecognizer,
-          ),
-          TextSpan(text: l10n.signInLegalSuffix),
+          TextSpan(text: '${l10n.welcomeLegalPrefix} '),
+          TextSpan(text: l10n.welcomeLegalTerms, recognizer: _terms),
+          TextSpan(text: ' ${l10n.welcomeLegalAnd} '),
+          TextSpan(text: l10n.welcomeLegalPrivacy, recognizer: _privacy),
+          TextSpan(text: l10n.welcomeLegalEnd),
         ],
       ),
       textAlign: TextAlign.center,

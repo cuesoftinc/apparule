@@ -1,5 +1,6 @@
 import copy
 
+import httpx
 import pytest
 
 import payouts
@@ -7,6 +8,7 @@ import reconcile
 from kafka import topics
 from payments import outcome_id, platform_fee, settle
 from payments.movements import Movements, payout_reference
+from stripe import Stripe
 from tests.conftest import FakePaystack, example, ok
 
 FEE = 1000  # A-1: 10%
@@ -223,6 +225,56 @@ async def test_refund_returns_the_whole_charge(contract):
     assert fake.calls[0][2] == {"transaction": "4099260516", "amount": 4_500_000}
 
 
+def _stripe_event(**changes) -> dict:
+    """A paid Stripe Checkout Session for the example order, as common hands it over."""
+    msg = _event()
+    reference = msg["payload"]["reference"]
+    msg["provider"] = "stripe"
+    msg["payload"] = {"id": "cs_test_1", "status": "success", "reference": reference, "amount": 4_500_000, "currency": "NGN", "domain": "test", "provider_ref": "pi_test_1"}
+    msg["payload"].update(changes)
+    return msg
+
+
+def test_a_paid_stripe_session_settles_the_order(contract):
+    out = settle.decide(_stripe_event(), FEE)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "charge_settled" and out["provider_ref"] == "pi_test_1"
+    assert out["amount"]["amount"] == 4_500_000 and out["fee"]["amount"] == 450_000
+    assert sum(line["amount"] for line in out["ledger"]) == 0
+    # The webhook and the verify call decide the same outcome id.
+    assert settle.decide(_stripe_event(), FEE)["outcome_id"] == out["outcome_id"]
+
+
+def test_a_stripe_session_with_the_wrong_amount_or_no_intent_is_rejected():
+    assert settle.decide(_stripe_event(amount=4_400_000), FEE)["reason"] == "amount_mismatch"
+    assert settle.decide(_stripe_event(currency="USD"), FEE)["reason"] == "currency_mismatch"
+    assert settle.decide(_stripe_event(provider_ref=""), FEE)["reason"] == "invalid_transaction_id"
+
+
+def _stripe_client(calls, status=200):
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.url.path, dict(httpx.QueryParams(request.content.decode())), request.headers.get("Idempotency-Key")))
+        return httpx.Response(status, json={"id": "re_1", "status": "succeeded"} if status < 400 else {"error": {"message": "no"}})
+
+    return Stripe("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), retries=1, backoff=0)
+
+
+async def test_a_stripe_paid_order_is_refunded_through_stripe(contract):
+    msg = _delivered() | {"to": "refunded", "from": "paid"}
+    msg["payment"] = msg["payment"] | {"provider": "stripe", "provider_transaction_id": "pi_test_1"}
+    calls: list = []
+    out = await Movements(None, FEE, _stripe_client(calls)).on_transition(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "refund_issued" and out["provider_ref"] == "re_1" and out["amount"]["amount"] == 4_500_000
+    assert calls == [("/v1/refunds", {"payment_intent": "pi_test_1", "amount": "4500000"}, f"refund-{msg['transition_id']}")]
+    refused = await Movements(None, FEE, _stripe_client([], 400)).on_transition(msg)
+    assert refused["kind"] == "refund_failed" and refused["reason"] == "provider_refused"
+
+
+async def test_a_payout_waits_while_there_is_no_paystack_key():
+    assert await Movements(None, FEE, _stripe_client([])).on_transition(_delivered()) is None
+
+
 async def test_other_transitions_move_no_money():
     msg = _delivered() | {"to": "shipped", "from": "in_progress"}
     assert await Movements(FakePaystack({}).client(), FEE).on_transition(msg) is None
@@ -396,3 +448,18 @@ async def test_reconciliation_checks_actual_payment_movement_references(movement
 def test_outcome_ids_differ_by_kind_and_source():
     assert outcome_id("charge_settled", "a") != outcome_id("charge_rejected", "a")
     assert outcome_id("charge_settled", "a") == outcome_id("charge_settled", "a")
+
+
+async def test_only_the_local_emulator_is_told_whose_account_it_resolves():
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(dict(request.url.params))
+        return httpx.Response(200, json={"status": True, "data": {"account_name": "ADAEZE OKAFOR"}})
+
+    from paystack import Paystack
+
+    for base, expected in (("https://api.paystack.co", False), ("http://paystack-emulator:8092", True)):
+        client = Paystack("sk_test", base, client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), backoff=0)
+        await client.resolve_account("0123456789", "058", "Adaeze Okafor")
+        assert ("holder" in seen[-1]) is expected

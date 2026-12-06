@@ -3,7 +3,7 @@
 // prefers-reduced-motion (static block).
 import clsx from "clsx";
 
-export type SkeletonKind = "line" | "avatar" | "media" | "card";
+export type SkeletonKind = "line" | "avatar" | "media" | "tile" | "card";
 
 export interface SkeletonProps {
   kind?: SkeletonKind;
@@ -16,13 +16,18 @@ function Shimmer({ className, kind }: { className?: string; kind: string }) {
       data-kind={kind}
       aria-hidden="true"
       className={clsx(
-        "relative overflow-hidden bg-border/50",
+        "relative overflow-hidden bg-border",
         "after:absolute after:inset-0 after:-translate-x-full after:bg-gradient-to-r after:from-transparent after:via-white/8 after:to-transparent",
         "after:animate-[shimmer_1.2s_linear_infinite] motion-reduce:after:animate-none",
         className,
       )}
     />
   );
+}
+
+/** A bare shimmer block: the caller sets every dimension (layout-matched skeletons). */
+export function SkeletonBlock({ className }: { className?: string }) {
+  return <Shimmer kind="block" className={className} />;
 }
 
 export function Skeleton({ kind = "line", className }: SkeletonProps) {
@@ -50,28 +55,33 @@ export function Skeleton({ kind = "line", className }: SkeletonProps) {
       />
     );
   }
-  // card: feed anatomy — header, square media, action circles, caption
-  // lines (mirrors the PostCard skeleton master, 52:288)
+  if (kind === "tile") {
+    // The profile grid's portrait tile (Figma Reel Grid Tile, 129.67 x 172).
+    return (
+      <Shimmer
+        kind={kind}
+        className={clsx("aspect-[129.667/172] w-full", className)}
+      />
+    );
+  }
+  // card: Feed Post anatomy — header, 4:5 media, caption lines (MI-19)
   return (
     <div
       data-kind="card"
       aria-hidden="true"
-      className={clsx("flex flex-col gap-3", className)}
+      className={clsx("flex w-full max-w-[630px] flex-col", className)}
     >
-      <div className="flex items-center gap-3 px-3 pt-2">
+      <div className="flex items-center gap-3 py-1 pl-4">
         <Shimmer kind="avatar" className="size-8 shrink-0 rounded-pill" />
-        <Shimmer kind="line" className="h-3 w-32 rounded-card" />
+        <div className="flex flex-col gap-1.5">
+          <Shimmer kind="line" className="h-2.5 w-32 rounded-pill" />
+          <Shimmer kind="line" className="h-2.5 w-20 rounded-pill" />
+        </div>
       </div>
-      <Shimmer kind="media" className="aspect-square w-full" />
-      <div className="flex items-center gap-4 px-4">
-        <Shimmer kind="line" className="size-6 rounded-pill" />
-        <Shimmer kind="line" className="size-6 rounded-pill" />
-        <Shimmer kind="line" className="size-6 rounded-pill" />
-      </div>
-      <div className="flex flex-col gap-2 px-4 pb-3">
-        <Shimmer kind="line" className="h-3 w-24 rounded-card" />
-        <Shimmer kind="line" className="h-3 w-3/4 rounded-card" />
-        <Shimmer kind="line" className="h-10 w-full rounded-card" />
+      <Shimmer kind="media" className="aspect-[4/5] w-full rounded-card" />
+      <div className="flex flex-col gap-2 px-4 pb-3 pt-3">
+        <Shimmer kind="line" className="h-3 w-24 rounded-pill" />
+        <Shimmer kind="line" className="h-3 w-3/4 rounded-pill" />
       </div>
     </div>
   );

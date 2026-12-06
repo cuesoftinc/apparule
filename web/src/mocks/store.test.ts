@@ -661,6 +661,30 @@ describe("capture path (two-photo upload, B4 — M-10/M-12)", () => {
     );
   });
 
+  it("the estimator's refusal reads as not_measurable on either pose (capture-qc.md §4)", () => {
+    for (const [front, side, pose] of [
+      ["fixture-not_measurable.jpg", "side.jpg", "front"],
+      ["front.jpg", "fixture-not_measurable.jpg", "side"],
+    ] as const) {
+      expect(() =>
+        store.createCaptureSession("kiki.adeyemi", {
+          input_height_cm: 168,
+          filenameFront: front,
+          filenameSide: side,
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          code: "not_measurable",
+          details: expect.objectContaining({
+            pose,
+            guidance:
+              "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background",
+          }),
+        }),
+      );
+    }
+  });
+
   it("multi-code fixtures report the FIRST failure by contract table order (pre-checks before pose rows)", () => {
     // capture-qc.md §2: "Multiple failures report the first by the table
     // order above" — undecodable_image (§1 pre-check) outranks no_body.
@@ -976,28 +1000,73 @@ describe("notification prefs + moderation gate + thread auto-reply", () => {
     );
   });
 
-  it("queue seeds the canvas narrative: open rows lead, actioned audit row renders, dismissed drop", () => {
+  it("queue seeds the Figma narrative: open rows lead, the answered audit row trails, dismissals stay listed", () => {
     const queue = store.moderationQueue("kiki.adeyemi");
-    expect(queue.length).toBe(3);
-    expect(queue.filter((r) => r.status === "open").length).toBe(2);
+    expect(queue.length).toBe(4);
+    expect(queue.filter((r) => r.status === "open").length).toBe(3);
     // Open rows lead; the actioned exemplar (audit trail) trails.
-    expect(queue[queue.length - 1].status).toBe("actioned");
     const actioned = queue[queue.length - 1];
+    expect(actioned.status).toBe("actioned");
     expect(actioned.actioned_by?.username).toBe("mod.sarah");
     expect(actioned.action).toBe("hide_post");
     expect(actioned.actioned_at).toBeTruthy();
-    // The reported-post row carries its author + thumb (canvas anatomy).
+    // The reported look carries its author, thumb and report count.
     const postReport = queue.find((r) => r.subject_kind === "post")!;
-    expect(postReport.subject_preview.author_username).toBe("amara.designs");
+    expect(postReport.subject_preview.author_username).toBe("tunde.o");
     expect(postReport.subject_preview.thumb_url).toMatch(/^\/demo\//);
-    // Acting writes the audit fields; dismissing removes the row.
+    expect(postReport.report_count).toBe(3);
+    // Acting writes the audit fields; a dismissed row moves to the answered side.
     const acted = store.actOnReport("rep-2", "kiki.adeyemi", "hide_post");
     expect(acted.actioned_by?.username).toBe("kiki.adeyemi");
     expect(acted.action).toBe("hide_post");
     store.actOnReport("rep-1", "kiki.adeyemi", "dismiss");
     const after = store.moderationQueue("kiki.adeyemi");
-    expect(after.some((r) => r.id === "rep-1")).toBe(false);
+    expect(after.find((r) => r.id === "rep-1")?.status).toBe("dismissed");
     expect(after.find((r) => r.id === "rep-2")?.status).toBe("actioned");
+    expect(after.filter((r) => r.status === "open").length).toBe(1);
+  });
+
+  it("acting twice on one report is already_actioned", () => {
+    store.actOnReport("rep-4", "kiki.adeyemi", "dismiss");
+    expect(() => store.actOnReport("rep-4", "kiki.adeyemi", "dismiss")).toThrow(
+      expect.objectContaining({ code: "already_actioned", status: 409 }),
+    );
+  });
+
+  it("a second report joins the open row; the same reporter twice is one report", () => {
+    const first = store.fileReport(
+      "kiki.adeyemi",
+      "post",
+      "post-ankara-gown",
+      "spam",
+    );
+    expect(first.report_count).toBe(1);
+    const same = store.fileReport(
+      "kiki.adeyemi",
+      "post",
+      "post-ankara-gown",
+      "spam",
+    );
+    expect(same.id).toBe(first.id);
+    expect(same.report_count).toBe(1);
+    const second = store.fileReport(
+      "tunde.o",
+      "post",
+      "post-ankara-gown",
+      "harassment",
+    );
+    expect(second.id).toBe(first.id);
+    expect(second.report_count).toBe(2);
+  });
+
+  it("only the owner reads a held post's review", () => {
+    expect(store.reviewStatus("kiki.adeyemi", "post-review-1").step).toBe(2);
+    expect(() => store.reviewStatus("tunde.o", "post-review-1")).toThrow(
+      expect.objectContaining({ code: "forbidden", status: 403 }),
+    );
+    expect(() => store.reviewStatus("kiki.adeyemi", "post-none")).toThrow(
+      expect.objectContaining({ code: "not_found", status: 404 }),
+    );
   });
 
   it("scripts one counterparty auto-reply per thread (MI-17)", () => {

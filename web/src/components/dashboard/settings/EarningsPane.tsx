@@ -1,0 +1,243 @@
+"use client";
+
+// Earnings (B9, C14): Released and Held in Escrow, the payout-account chip,
+// the KYC-lapse banner and the Transactions list. Render-only over useEarnings.
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { BarChart3, Bell, ChevronRight, CircleAlert } from "lucide-react";
+import type { EarningsEntry } from "@/models";
+import { useAuth } from "@/auth/AuthContext";
+import { useEarnings } from "@/controllers/use-earnings";
+import { Button } from "@/components/ui/Button";
+import { formatMoney, moneyOptionsFor } from "@/lib/format";
+import { Bone, PaneError, PaneHeader } from "./PaneParts";
+import { SETTINGS_HOME } from "./settings-nav";
+
+const PAYOUT_HREF = "/dashboard/settings/payout";
+
+const DAY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function EntrySubline(entry: EarningsEntry): string {
+  const date = DAY.format(new Date(entry.created_at));
+  if (entry.kind === "payout" && entry.provider_ref) {
+    return `${date} · Paystack ${entry.provider_ref.replace(/^PSTK-TRF-/, "PSK-")}`;
+  }
+  return `${date} · Order ${entry.order_number.replace(/^#/, "")}`;
+}
+
+function TransactionLine({
+  entry,
+  disambiguate,
+}: {
+  entry: EarningsEntry;
+  disambiguate: boolean;
+}) {
+  const negative = entry.amount_cents < 0;
+  const label =
+    entry.label ??
+    (entry.kind === "fee_line"
+      ? "Apparule fee 10%"
+      : entry.kind === "escrow_held"
+        ? "Held in escrow"
+        : "Payout");
+  const body = (
+    <>
+      <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-text/5 text-text-2">
+        <BarChart3 size={20} aria-hidden />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-body-lg font-medium text-text">{label}</span>
+        <span className="text-caption text-text-2">{EntrySubline(entry)}</span>
+      </span>
+      <span className="tnum shrink-0 text-body-lg font-medium text-text">
+        {formatMoney(entry.amount_cents, entry.currency, { disambiguate })}
+      </span>
+      {entry.request_id ? (
+        <ChevronRight size={20} aria-hidden className="shrink-0 text-text-2" />
+      ) : null}
+    </>
+  );
+  const classes =
+    "flex min-h-[68px] items-center gap-3 rounded-card px-3 py-2 transition-colors duration-120 ease-standard motion-reduce:transition-none";
+  return (
+    <li data-kind={entry.kind} data-negative={negative || undefined}>
+      {entry.request_id ? (
+        <Link
+          href={`/dashboard/orders/${entry.request_id}`}
+          className={`${classes} cursor-pointer hover:bg-text/5 active:bg-text/10`}
+        >
+          {body}
+        </Link>
+      ) : (
+        <div className={classes}>{body}</div>
+      )}
+    </li>
+  );
+}
+
+function EarningsSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading"
+      className="flex flex-col gap-4 px-4 pt-5"
+    >
+      <div className="flex gap-3">
+        <Bone className="h-[72px] flex-1 rounded-xl" />
+        <Bone className="h-[72px] flex-1 rounded-xl" />
+      </div>
+      <Bone className="h-[108px] rounded-xl" />
+      <Bone className="h-3.5 w-36 rounded-pill" />
+      {[0, 1, 2].map((i) => (
+        <Bone key={i} className="h-[60px] rounded-xl" />
+      ))}
+    </div>
+  );
+}
+
+export function EarningsPane() {
+  const { account } = useAuth();
+  const router = useRouter();
+  const { earnings, loading, error, errorCode, payoutAccount, reload } =
+    useEarnings(account?.designer.enabled ? account.username : null);
+  const money = moneyOptionsFor(
+    earnings
+      ? [earnings.currency, ...earnings.transactions.map((t) => t.currency)]
+      : [],
+  );
+  const lapsed = payoutAccount?.kyc_state === "lapsed";
+  const hasAccount = Boolean(payoutAccount?.provider_ref);
+
+  const chip = hasAccount ? (
+    <span
+      data-testid="payout-status-chip"
+      className="inline-flex h-8 items-center rounded-pill bg-text/5 px-3 text-caption font-medium text-text"
+    >
+      {lapsed
+        ? "Payout Account Needs Checking"
+        : `${payoutAccount?.bank_name} ••${payoutAccount?.account_last4}${
+            payoutAccount?.kyc_state === "verified" ? " Verified" : " Pending"
+          }`}
+    </span>
+  ) : null;
+
+  return (
+    <section
+      aria-label="Earnings"
+      className="flex min-w-0 flex-1 flex-col"
+      data-testid="earnings-pane"
+    >
+      <PaneHeader
+        title="Earnings"
+        onBack={() => router.push(SETTINGS_HOME)}
+        hideBackOnWide
+      />
+      {loading ? (
+        <EarningsSkeleton />
+      ) : errorCode === "designer_profile_required" ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+          <p className="text-body text-text-2">
+            Earnings are for designer profiles. Become a designer to start
+            earning.
+          </p>
+          <Button
+            kind="gradient-primary"
+            onClick={() => router.push("/dashboard/settings/designer")}
+          >
+            Become a Designer
+          </Button>
+        </div>
+      ) : error || !earnings ? (
+        <PaneError
+          title="Couldn't load earnings"
+          onRetry={() => void reload()}
+        />
+      ) : (
+        <div className="flex flex-col gap-4 px-4 pb-8 pt-5">
+          {lapsed ? (
+            <div
+              role="alert"
+              data-testid="kyc-lapse-banner"
+              className="flex items-start gap-3 border-b border-border py-3 text-body font-medium text-text"
+            >
+              <CircleAlert
+                size={20}
+                aria-hidden
+                className="mt-0.5 shrink-0 text-warn"
+              />
+              Verify your payout account again. New requests are paused and
+              payouts wait until you do.
+            </div>
+          ) : null}
+          <div className="grid grid-cols-2 gap-4 px-3">
+            <div data-testid="balance-card" className="flex flex-col">
+              <span className="text-caption text-text-2">Released</span>
+              <span className="tnum font-display text-title font-bold text-text">
+                {formatMoney(earnings.balance_cents, earnings.currency, money)}
+              </span>
+            </div>
+            <div data-testid="pending-card" className="flex flex-col">
+              <span className="text-caption text-text-2">Held in Escrow</span>
+              <span className="tnum font-display text-title font-bold text-text">
+                {formatMoney(earnings.pending_cents, earnings.currency, money)}
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {chip}
+            {lapsed ? (
+              <Link
+                href={PAYOUT_HREF}
+                className="cursor-pointer text-body-lg font-semibold text-link hover:underline"
+              >
+                Verify Now
+              </Link>
+            ) : !hasAccount ? (
+              <Link
+                href={PAYOUT_HREF}
+                className="cursor-pointer text-body-lg font-semibold text-link hover:underline"
+              >
+                Add Payout Account
+              </Link>
+            ) : null}
+          </div>
+          <h2 className="px-3 pt-2 text-body-lg font-semibold text-text">
+            Transactions
+          </h2>
+          {earnings.transactions.length === 0 ? (
+            <div
+              data-testid="earnings-empty"
+              className="flex flex-col items-center gap-2 px-6 py-10 text-center"
+            >
+              <span className="mb-2 grid size-16 place-items-center rounded-pill bg-accent-start/12 text-accent-start">
+                <Bell size={28} strokeWidth={1.5} aria-hidden />
+              </span>
+              <p className="font-display text-body-lg font-semibold text-text">
+                No earnings yet
+              </p>
+              <p className="max-w-64 text-body text-text-2">
+                When a customer pays for an outfit, it shows here.
+              </p>
+            </div>
+          ) : (
+            <ul data-testid="transactions-list" className="flex flex-col">
+              {earnings.transactions.map((entry) => (
+                <TransactionLine
+                  key={entry.id}
+                  entry={entry}
+                  disambiguate={Boolean(money.disambiguate)}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

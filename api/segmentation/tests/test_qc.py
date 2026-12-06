@@ -5,8 +5,9 @@ import pytest
 from app.config import QC
 from pose.detector import Detection
 from qc import image as image_qc
+from qc import person as person_qc
 from qc import pose as pose_qc
-from tests.conftest import person
+from tests.conftest import H, W, person
 
 
 def _jpeg(img: np.ndarray) -> bytes:
@@ -55,6 +56,16 @@ def test_a_well_lit_person_on_a_white_wall_passes():
 def test_blurry_person():
     smooth = cv2.GaussianBlur(_textured(800, 600, 128), (51, 51), 20)
     assert image_qc.quality(smooth, _person_mask(800, 600), QC).code == "blurry"
+
+
+@pytest.mark.parametrize("mask", [None, np.zeros((800, 600), dtype=bool)])
+def test_a_frame_with_nobody_in_it_is_never_called_blurry(mask):
+    """A landscape, a desktop picture or a fabric is smooth, and 'hold steady' would tell the user nothing: it fails no_body instead."""
+    smooth = cv2.GaussianBlur(_textured(800, 600, 128), (51, 51), 20)
+    assert image_qc.quality(smooth, mask, QC).code is None
+    assert pose_qc.check(Detection(600, 800, 0, [], None), "front", QC) == "no_body"
+    dark = np.full((800, 600, 3), 10, dtype=np.uint8)
+    assert image_qc.quality(dark, mask, QC).code == "poor_lighting"  # lighting is still judged on the whole frame
 
 
 def test_sharp_person_on_a_plain_wall_passes():
@@ -182,3 +193,129 @@ def test_real_models_mask_is_two_dimensional():
         assert image_qc.quality(img, d.mask, QC).code is None
     finally:
         analyzer.close()
+
+
+def _squashed(d: Detection, factor: float) -> Detection:
+    """The same figure with every landmark pulled toward the shoulder line, so it stands `factor` of its height."""
+    for lm in d.landmarks:
+        lm.y = 0.25 + (lm.y - 0.25) * factor
+    return d
+
+
+def test_a_standing_person_is_a_figure_in_both_poses():
+    for pose in ("front", "side"):
+        d = person(pose)
+        assert person_qc.is_figure(d, QC) and person_qc.only_a_figure(d, QC) is d
+
+
+@pytest.mark.parametrize("kept", ["legs_cut_off", "head_cut_off", "waist_up", "small_but_standing"])
+def test_a_cropped_or_distant_person_is_still_a_figure_so_partial_body_and_too_far_keep_their_copy(kept):
+    d = person("front")
+    if kept == "legs_cut_off":
+        d.landmarks[27].y = d.landmarks[28].y = 1.15  # guessed below the frame
+    elif kept == "head_cut_off":
+        d.landmarks[0].y = -0.05
+    elif kept == "waist_up":
+        for i in (23, 24, 25, 26, 27, 28):
+            d.landmarks[i].y = 1.2
+    else:
+        _squashed(d, 0.4)  # 0.32 of the frame: too_far, not nobody
+    assert person_qc.is_figure(d, QC)
+
+
+def _turned(d: Detection, degrees: float, scale: float = 0.6) -> Detection:
+    """The same figure and silhouette turned by `degrees` about the frame centre and scaled by `scale` (so it stays in the frame)."""
+    m = cv2.getRotationMatrix2D((W / 2, H / 2), degrees, scale)
+    mask = cv2.warpAffine(d.mask.astype(np.uint8), m, (W, H), flags=cv2.INTER_NEAREST).astype(bool)
+    for lm in d.landmarks:
+        lm.x, lm.y = ((m @ np.array([lm.x * W, lm.y * H, 1.0])) / (W, H)).tolist()
+    return Detection(W, H, 1, d.landmarks, mask)
+
+
+@pytest.mark.parametrize("pose", ["front", "side"])
+@pytest.mark.parametrize("degrees", [30, 80, 90, -90, 120, 180])
+def test_a_person_turned_or_tilted_in_the_frame_is_a_figure_and_is_told_camera_tilt(pose, degrees):
+    """A camera turned a quarter or tilted far is a person in a tilted photo, so the copy says so, never that nobody is in it."""
+    d = _turned(person(pose), degrees)
+    assert person_qc.is_figure(d, QC) and person_qc.only_a_figure(d, QC) is d
+    assert pose_qc.check(d, pose, QC) == "camera_tilt"
+
+
+@pytest.mark.parametrize("degrees", [0, 90, 180])
+def test_a_tiny_figure_is_nobody_found_in_any_rotation(degrees):
+    d = _turned(person("front"), degrees, scale=0.2)  # nose to ankle 16% of the frame height
+    assert not person_qc.is_figure(d, QC)
+    assert pose_qc.check(person_qc.only_a_figure(d, QC), "front", QC) == "no_body"
+
+
+def test_a_tilted_figure_must_be_as_long_as_the_too_far_limit_to_count_as_a_person():
+    """A lying pose in scenery (rocks on a beach) is 25% of the frame long; a person that long and upright is far away, one turned over is not found."""
+    assert person_qc.is_figure(_turned(person("front"), 0, scale=0.4), QC)  # 32% of the frame height
+    for degrees in (90, 180):
+        assert not person_qc.is_figure(_turned(person("front"), degrees, scale=0.4), QC)
+        assert person_qc.is_figure(_turned(person("front"), degrees, scale=0.6), QC)  # 48% of the frame height
+
+
+def test_the_figure_is_measured_to_the_farther_ankle_so_a_raised_foot_does_not_shorten_it():
+    d = person("front", **{"28": (0.42, 0.16)})  # one foot lifted to the nose's height
+    assert person_qc.figure_axis(d)[0] == pytest.approx(0.8, abs=0.03) and person_qc.is_figure(d, QC)
+
+
+@pytest.mark.parametrize("which", [(11,), (12,), (11, 12)])
+def test_a_shoulder_off_the_silhouette_makes_nobody_found_even_when_the_other_is_on_it(which):
+    """Each shoulder is its own condition: with the silhouette, the figure length and the other shoulder all fine, the pose is still no person."""
+    d = person("front")
+    assert person_qc.is_figure(d, QC)
+    for i in which:
+        d.landmarks[i].x = 0.9 if i == 11 else 0.1
+    assert not person_qc.is_figure(d, QC)
+    assert pose_qc.check(person_qc.only_a_figure(d, QC), "front", QC) == "no_body"
+
+
+def test_on_silhouette_reaches_only_as_far_as_the_edge_tolerance():
+    mask = np.zeros((100, 200), dtype=bool)
+    mask[:, 100:] = True  # the silhouette starts at column 100
+    assert person_qc.on_silhouette(mask, 95 / 199, 0.5, 5) and not person_qc.on_silhouette(mask, 94 / 199, 0.5, 5)
+
+
+def test_a_shoulder_just_off_the_silhouette_is_a_figure_within_the_edge_tolerance_and_nobody_beyond_it():
+    """The segmenter's edge sits a few pixels from the pose model's shoulder: the tolerance (2% of the longer side) absorbs that and no more."""
+    reach = int(QC.person_edge_tolerance * H)
+    d = person("front")
+    d.mask = np.zeros((H, W), dtype=bool)
+    d.mask[int(0.08 * H) : int(0.94 * H), int(0.38 * W) : int(0.62 * W)] = True  # a plain block, so no arm lies near the shoulder
+    right_edge = int(0.62 * W) - 1
+    d.landmarks[11].x = (right_edge + reach - 2) / (W - 1)
+    assert person_qc.is_figure(d, QC)
+    d.landmarks[11].x = (right_edge + reach + 10) / (W - 1)
+    assert not person_qc.is_figure(d, QC)
+
+
+@pytest.mark.parametrize("case", ["no_silhouette", "speck_of_silhouette", "shoulders_off_the_silhouette", "lying_flat", "tiny_figure"])
+def test_a_pose_that_is_no_person_counts_as_nobody_found(case):
+    d = person("front")
+    if case == "no_silhouette":
+        d.mask = np.zeros((H, W), dtype=bool)
+    elif case == "speck_of_silhouette":
+        d.mask = np.zeros((H, W), dtype=bool)  # a few pixels under each shoulder and nothing else
+        for i in (11, 12):
+            x, y = int(d.landmarks[i].x * (W - 1)), int(d.landmarks[i].y * (H - 1))
+            d.mask[y : y + 4, x : x + 4] = True
+    elif case == "shoulders_off_the_silhouette":
+        d.landmarks[11].x, d.landmarks[12].x = 0.95, 0.05
+    elif case == "lying_flat":
+        _squashed(d, 0.1)  # nose and ankles level: a figure 8% of the frame tall
+    else:
+        _squashed(d, 0.2)
+    assert not person_qc.is_figure(d, QC)
+    nobody = person_qc.only_a_figure(d, QC)
+    assert (nobody.people, nobody.landmarks, nobody.mask) == (0, [], None) and (nobody.width, nobody.height) == (d.width, d.height)
+    assert pose_qc.check(nobody, "front", QC) == "no_body"
+
+
+def test_no_pose_and_several_poses_are_left_to_the_pose_rows():
+    empty = Detection(W, H, 0, [], None)
+    assert person_qc.only_a_figure(empty, QC) is empty
+    two = person("front")
+    two.people, two.mask = 2, np.zeros((H, W), dtype=bool)
+    assert person_qc.only_a_figure(two, QC) is two and pose_qc.check(two, "front", QC) == "multiple_bodies"

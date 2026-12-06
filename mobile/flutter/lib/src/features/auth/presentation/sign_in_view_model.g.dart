@@ -8,24 +8,24 @@ part of 'sign_in_view_model.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// C1's ViewModel (1:1 with `SignInScreen`) — owns the sign-in action state:
-/// idle → loading → idle/error. Navigation is not its job: the router's
-/// auth redirect reacts to the session provider once the repository
-/// lands a session.
+/// The welcome screen's ViewModel (1:1 with `SignInScreen`) — owns the
+/// provider button state: idle → loading → idle/error. Navigation is not
+/// its job: the router's auth redirect reacts to the session provider once
+/// the repository lands a session.
 
 @ProviderFor(SignInViewModel)
 final signInViewModelProvider = SignInViewModelProvider._();
 
-/// C1's ViewModel (1:1 with `SignInScreen`) — owns the sign-in action state:
-/// idle → loading → idle/error. Navigation is not its job: the router's
-/// auth redirect reacts to the session provider once the repository
-/// lands a session.
+/// The welcome screen's ViewModel (1:1 with `SignInScreen`) — owns the
+/// provider button state: idle → loading → idle/error. Navigation is not
+/// its job: the router's auth redirect reacts to the session provider once
+/// the repository lands a session.
 final class SignInViewModelProvider
     extends $AsyncNotifierProvider<SignInViewModel, void> {
-  /// C1's ViewModel (1:1 with `SignInScreen`) — owns the sign-in action state:
-  /// idle → loading → idle/error. Navigation is not its job: the router's
-  /// auth redirect reacts to the session provider once the repository
-  /// lands a session.
+  /// The welcome screen's ViewModel (1:1 with `SignInScreen`) — owns the
+  /// provider button state: idle → loading → idle/error. Navigation is not
+  /// its job: the router's auth redirect reacts to the session provider once
+  /// the repository lands a session.
   SignInViewModelProvider._()
     : super(
         from: null,
@@ -45,12 +45,12 @@ final class SignInViewModelProvider
   SignInViewModel create() => SignInViewModel();
 }
 
-String _$signInViewModelHash() => r'98cfe460f39010897805461061228ffc4acbd30b';
+String _$signInViewModelHash() => r'd4f9076d88717e2addfa58c9030b87061a463bd3';
 
-/// C1's ViewModel (1:1 with `SignInScreen`) — owns the sign-in action state:
-/// idle → loading → idle/error. Navigation is not its job: the router's
-/// auth redirect reacts to the session provider once the repository
-/// lands a session.
+/// The welcome screen's ViewModel (1:1 with `SignInScreen`) — owns the
+/// provider button state: idle → loading → idle/error. Navigation is not
+/// its job: the router's auth redirect reacts to the session provider once
+/// the repository lands a session.
 
 abstract class _$SignInViewModel extends $AsyncNotifier<void> {
   FutureOr<void> build();

@@ -1,0 +1,110 @@
+import 'package:apparule/src/features/body/domain/body_profile.dart';
+import 'package:flutter/foundation.dart';
+
+/// The garment colours the design binds to variables (Figma `garment/*`).
+enum GarmentTone { indigo, rose, sage, ivory }
+
+@immutable
+class TryOnFabric {
+  const TryOnFabric({required this.id, required this.name});
+
+  final String id;
+  final String name;
+}
+
+@immutable
+class TryOnColour {
+  const TryOnColour({required this.id, required this.name, required this.tone});
+
+  final String id;
+
+  /// "Indigo Mist": shown beside the swatches when this colour is chosen.
+  final String name;
+  final GarmentTone tone;
+}
+
+/// How far the garment goes round one body region: a body at or under
+/// [garmentMaxCm] fits, a larger one is tight.
+@immutable
+class TryOnFitPoint {
+  const TryOnFitPoint({required this.region, required this.garmentMaxCm});
+
+  final BodyRegion region;
+  final double garmentMaxCm;
+}
+
+enum FitVerdict { fits, tight }
+
+/// [bodyCm] against the garment's room at that region.
+FitVerdict fitFor(double bodyCm, double garmentMaxCm) =>
+    bodyCm <= garmentMaxCm ? FitVerdict.fits : FitVerdict.tight;
+
+/// One garment draped on the customer: who made it, what it is called, the
+/// render, the options to choose and the made-to-measure terms.
+@immutable
+class TryOnLook {
+  const TryOnLook({
+    required this.id,
+    required this.designer,
+    required this.city,
+    required this.title,
+    required this.fabrics,
+    required this.colours,
+    required this.fitPoints,
+    required this.sizeLabel,
+    required this.sizeNote,
+    required this.leadDays,
+    required this.priceCents,
+    this.currency = 'NGN',
+    this.renderUrl = '/demo/try-on-render.jpg',
+  });
+
+  /// The post this look belongs to; the order request is made against it.
+  final String id;
+  final String designer;
+  final String city;
+  final String title;
+  final String renderUrl;
+  final List<TryOnFabric> fabrics;
+  final List<TryOnColour> colours;
+  final List<TryOnFitPoint> fitPoints;
+
+  /// "Size 12 · Custom Hips".
+  final String sizeLabel;
+
+  /// "Made to measure adds 1.0 in at the hips."
+  final String sizeNote;
+  final int leadDays;
+  final int priceCents;
+  final String currency;
+}
+
+/// One fit read-out: the customer's measurement at a region and whether the
+/// look fits it.
+@immutable
+class TryOnReadout {
+  const TryOnReadout({
+    required this.region,
+    required this.bodyCm,
+    required this.fit,
+  });
+
+  final BodyRegion region;
+  final double bodyCm;
+  final FitVerdict fit;
+}
+
+/// The Try On screen's content: the look with the fit read against the body.
+/// [body] is null before the customer has a scan.
+@immutable
+class TryOnData {
+  const TryOnData({
+    required this.look,
+    required this.body,
+    required this.readouts,
+  });
+
+  final TryOnLook look;
+  final BodyProfile? body;
+  final List<TryOnReadout> readouts;
+}

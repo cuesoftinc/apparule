@@ -26,6 +26,10 @@ ENV NEXT_PUBLIC_TEST_MODE=$NEXT_PUBLIC_TEST_MODE
 # human check on the email code form.
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
 ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY
+# EDITION is build-time too: `open-source` appends the open-source home
+# sections after the landing; unset is the commercial edition.
+ARG NEXT_PUBLIC_EDITION
+ENV NEXT_PUBLIC_EDITION=$NEXT_PUBLIC_EDITION
 RUN mkdir -p public
 RUN npm run build
 

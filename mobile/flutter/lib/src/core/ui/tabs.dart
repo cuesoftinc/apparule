@@ -1,4 +1,6 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Tabs` set's `active` axis — which of the two items is
@@ -81,39 +83,42 @@ class _TabCell extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
-    final color = active ? colors.text : colors.text2;
+    final color = active ? colors.textPrimary : colors.textSecondary;
 
     return Expanded(
-      child: Semantics(
-        button: true,
+      child: AppPressable(
+        onPressed: onTap,
+        semanticLabel: item.semanticLabel,
         selected: active,
-        label: item.semanticLabel,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: active ? colors.text : colors.border,
-                  width: active ? 2 : 1,
+        builder: (context, state) => Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: active ? colors.textPrimary : colors.lineHairline,
+                    width: active ? 2 : 1,
+                  ),
                 ),
               ),
+              child: Center(
+                child: item.icon != null
+                    ? Icon(item.icon, size: 22, color: color)
+                    : Text(
+                        item.label!,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            (active ? typography.bodyStrong : typography.body)
+                                .copyWith(color: color),
+                      ),
+              ),
             ),
-            child: item.icon != null
-                ? Icon(item.icon, size: 22, color: color)
-                : Text(
-                    item.label!,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: typography.body14.copyWith(
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                      color: color,
-                    ),
-                  ),
-          ),
+            ...appControlOverlays(context, state, radius: BorderRadius.zero),
+          ],
         ),
       ),
     );

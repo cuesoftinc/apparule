@@ -1,8 +1,13 @@
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/header_page.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_view_model.dart';
@@ -82,6 +87,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) {
+      if (PaneBack.close(context)) return;
       if (context.canPop()) {
         context.pop();
       } else {
@@ -99,19 +105,22 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     // accounts carry no bio edit, matching web.
     final isDesigner =
         ref.watch(designerStatusProvider).value?.enabled ?? false;
+    final profile = state.value;
+    // D54: a cleared display name never persists — the CTA disarms (web
+    // "Display name is required" parity).
+    final canSave = _displayName.text.trim().isNotEmpty || !_hydrated;
 
-    return Scaffold(
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: l10n.profileEditProfile,
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            const ProfileRoute().go(context);
-          }
-        },
-      ),
+    return AppHeaderPage(
+      heading: l10n.profileEditProfile,
+      backLabel: l10n.settingsBack,
+      onBack: () {
+        if (PaneBack.close(context)) return;
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          const ProfileRoute().go(context);
+        }
+      },
       body: switch (state) {
         AsyncData(:final value?) => _EditForm(
           profile: value,
@@ -120,17 +129,39 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           city: _city,
           state: _state,
           showBio: isDesigner,
-          saving: _saving,
-          // D54: a cleared display name never persists — the CTA
-          // disarms (web "Display name is required" parity).
-          canSave: _displayName.text.trim().isNotEmpty || !_hydrated,
           onHydrate: _hydrate,
-          onSave: _save,
         ),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
-        AsyncError(:final error) => Center(child: Text('$error')),
-        _ => const Center(child: CircularProgressIndicator()),
+        AsyncError() => AppLoadFailed(
+          message: l10n.screenLoadFailed,
+          retryLabel: l10n.screenRetry,
+          onRetry: () => ref.invalidate(editProfileViewModelProvider),
+        ),
+        _ => ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s24,
+            ),
+          ),
+          children: const <Widget>[SkeletonForm()],
+        ),
       },
+      actions: <Widget>[
+        if (profile == null && state.isLoading)
+          const SkeletonButton()
+        else if (profile != null)
+          Button(
+            label: l10n.editProfileSave,
+            loading: _saving,
+            expand: true,
+            onPressed: canSave ? _save : null,
+          ),
+      ],
     );
   }
 }
@@ -143,10 +174,7 @@ class _EditForm extends StatelessWidget {
     required this.city,
     required this.state,
     required this.showBio,
-    required this.saving,
-    required this.canSave,
     required this.onHydrate,
-    required this.onSave,
   });
 
   final Profile profile;
@@ -159,101 +187,53 @@ class _EditForm extends StatelessWidget {
   /// back unchanged.
   final bool showBio;
 
-  final bool saving;
-
-  /// D54: false while the display name is blank — Save disarms.
-  final bool canSave;
-
   final ValueChanged<Profile> onHydrate;
-  final VoidCallback onSave;
 
   @override
   Widget build(BuildContext context) {
     onHydrate(profile);
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
 
-    OutlineInputBorder border() => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radii.card),
-      borderSide: BorderSide(color: colors.border),
-    );
-
-    InputDecoration decoration({String? hint}) => InputDecoration(
-      hintText: hint,
-      hintStyle: typography.body14.copyWith(color: colors.text2),
-      isDense: true,
-      filled: true,
-      fillColor: colors.bgElev,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 12,
-      ),
-      border: border(),
-      enabledBorder: border(),
-    );
-
-    Widget label(String text) => Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 8),
-      child: Text(
-        text,
-        style: typography.body14.copyWith(
-          fontWeight: FontWeight.w600,
-          color: colors.text,
-        ),
-      ),
-    );
-
-    Widget helper(String text) => Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Text(
-        text,
-        style: typography.caption13.copyWith(color: colors.text2),
-      ),
-    );
-
-    final fieldStyle = typography.body14.copyWith(color: colors.text);
-
+    const gap = SizedBox(height: AppSpaceTokens.s16);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s8,
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s24,
+        ),
+      ),
       children: <Widget>[
-        label(l10n.editProfileDisplayName),
-        TextField(
+        AppTextField(
+          label: l10n.editProfileDisplayName,
           controller: displayName,
-          style: fieldStyle,
-          decoration: decoration(),
+          helperText: l10n.editProfileDisplayNameHelper,
+          textInputAction: TextInputAction.next,
         ),
-        helper(l10n.editProfileDisplayNameHelper),
+        gap,
         if (showBio) ...<Widget>[
-          label(l10n.editProfileBio),
-          TextField(
+          AppTextField(
+            label: l10n.editProfileBio,
             controller: bio,
-            style: fieldStyle,
-            decoration: decoration(hint: l10n.editProfileBioHint),
+            hintText: l10n.editProfileBioHint,
+            helperText: l10n.editProfileBioHelper,
+            textInputAction: TextInputAction.next,
           ),
-          helper(l10n.editProfileBioHelper),
+          gap,
         ],
-        label(l10n.editProfileCity),
-        TextField(
+        AppTextField(
+          label: l10n.editProfileCity,
           controller: city,
-          style: fieldStyle,
-          decoration: decoration(),
+          textInputAction: TextInputAction.next,
         ),
-        label(l10n.editProfileState),
-        TextField(
+        gap,
+        AppTextField(
+          label: l10n.editProfileState,
           controller: state,
-          style: fieldStyle,
-          decoration: decoration(),
-        ),
-        helper(l10n.editProfileLocationHelper),
-        const SizedBox(height: 24),
-        Button(
-          label: l10n.editProfileSave,
-          loading: saving,
-          expand: true,
-          onPressed: canSave ? onSave : null,
+          helperText: l10n.editProfileLocationHelper,
+          textInputAction: TextInputAction.done,
         ),
       ],
     );

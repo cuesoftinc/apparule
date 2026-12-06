@@ -1,0 +1,159 @@
+import 'dart:io';
+
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/api_json.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
+
+/// A file the person picked or the app bundles: absolute device path, bundled
+/// asset path, or a served `/social/` seed path.
+class UploadSource {
+  const UploadSource(this.path);
+
+  final String path;
+
+  Future<List<int>> bytes() async {
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      final response = await Dio().get<List<int>>(
+        path,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return response.data!;
+    }
+    if (path.startsWith('/social/') || path.startsWith('/demo/')) {
+      return (await rootBundle.load(
+        'assets/seed/dev$path',
+      )).buffer.asUint8List();
+    }
+    if (path.startsWith('/')) return File(path).readAsBytes();
+    return (await rootBundle.load(path)).buffer.asUint8List();
+  }
+
+  String get filename => path.split('/').last.split('?').first;
+
+  String get _extension {
+    final name = filename;
+    final dot = name.lastIndexOf('.');
+    return dot < 0 ? '' : name.substring(dot).toLowerCase();
+  }
+
+  String get mimeType => switch (_extension) {
+    '.png' => 'image/png',
+    '.webp' => 'image/webp',
+    '.mp4' => 'video/mp4',
+    '.mov' => 'video/quicktime',
+    _ => 'image/jpeg',
+  };
+}
+
+/// What the person chose for a clip: the part kept (seconds into the source),
+/// the cover frame (seconds into the kept part) or a cover picture of their
+/// own. The upload service cuts and takes the still; all null sends the whole
+/// clip with the default still.
+class ClipChoices {
+  const ClipChoices({this.start, this.end, this.coverAt, this.coverPath});
+
+  final Duration? start;
+  final Duration? end;
+  final Duration? coverAt;
+  final String? coverPath;
+
+  /// The text parts of the upload, in seconds with millisecond precision.
+  Map<String, String> get fields => <String, String>{
+    if (start != null) 'trim_start': _seconds(start!),
+    if (end != null) 'trim_end': _seconds(end!),
+    if (coverAt != null) 'cover_at': _seconds(coverAt!),
+  };
+
+  static String _seconds(Duration d) =>
+      (d.inMilliseconds / 1000).toStringAsFixed(3);
+}
+
+/// The media upload flow of the social set: reserve a batch with
+/// `POST /media/tickets`, send the file to the ticket's upload URL with the
+/// `Upload-Ticket` header, then poll `GET /media/batches/{id}` until the gate
+/// accepts it. Returns the ready media id.
+class MediaUploader {
+  MediaUploader(
+    this._dio, {
+    this.pollEvery = const Duration(seconds: 1),
+    Dio? uploadDio,
+  }) : _uploadDio = uploadDio ?? Dio();
+
+  final Dio _dio;
+  final Dio _uploadDio;
+  final Duration pollEvery;
+
+  static const int _maxPolls = 60;
+
+  /// [onProgress] gets the sent share (0 to 1) while the file goes up;
+  /// [onChecking] fires once it is up and the gate is judging it.
+  Future<String> upload(
+    UploadSource source, {
+    required String kind,
+    void Function(double fraction)? onProgress,
+    void Function()? onChecking,
+    ClipChoices? choices,
+  }) async {
+    final ticket = await mapApiErrors(
+      () => _dio.post<Map<String, dynamic>>(
+        '/api/v1/media/tickets',
+        data: <String, Object?>{'kind': kind, 'count': 1},
+      ),
+    );
+    final batch = ticket.data!;
+    final upload = mapOf(batch['upload']);
+    final fields = (upload['fields'] as List<dynamic>? ?? <dynamic>['images'])
+        .cast<String>();
+    final field = fields.isEmpty ? 'images' : fields.first;
+    // The upload service is a separate origin: no bearer, only the ticket.
+    await _uploadDio.post<void>(
+      upload['url']! as String,
+      data: FormData.fromMap(<String, Object?>{
+        ...?choices?.fields,
+        field: MultipartFile.fromBytes(
+          await source.bytes(),
+          filename: source.filename,
+          contentType: DioMediaType.parse(source.mimeType),
+        ),
+        if (choices?.coverPath != null)
+          'cover': MultipartFile.fromBytes(
+            await UploadSource(choices!.coverPath!).bytes(),
+            filename: UploadSource(choices.coverPath!).filename,
+            contentType: DioMediaType.parse(
+              UploadSource(choices.coverPath!).mimeType,
+            ),
+          ),
+      }),
+      options: Options(
+        headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
+        validateStatus: (status) => status != null && status < 300,
+      ),
+      onSendProgress: onProgress == null
+          ? null
+          : (sent, total) {
+              if (total > 0) onProgress(sent / total);
+            },
+    );
+    onChecking?.call();
+    return _ready(batch['id']! as String);
+  }
+
+  Future<String> _ready(String batchId) async {
+    for (var poll = 0; poll < _maxPolls; poll++) {
+      final response = await mapApiErrors(
+        () => _dio.get<Map<String, dynamic>>('/api/v1/media/batches/$batchId'),
+      );
+      final data = response.data!;
+      switch (data['status']) {
+        case 'ready':
+          final items = listOf(data['items']);
+          if (items.isNotEmpty) return items.first['id']! as String;
+        case 'refused':
+          throw ApiFailure('Upload refused', status: 422, code: 'refused');
+      }
+      await Future<void>.delayed(pollEvery);
+    }
+    throw ApiFailure('Upload still processing', status: 202, code: 'timeout');
+  }
+}

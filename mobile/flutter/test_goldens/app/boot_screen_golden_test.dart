@@ -4,8 +4,8 @@ import 'package:apparule/src/app/boot_screen.dart';
 import '../helpers/golden_themes.dart';
 import '../helpers/screen_frame.dart';
 
-/// The in-app boot frame gradient
-/// wordmark centered on the token background — splash→C1 brand
+/// The in-app boot frame: the standalone mark
+/// centered on the token background — splash→C1 brand
 /// continuity; the spinner only exists past ~300ms of pending restore
 /// (the second scenario pumps past the threshold).
 void main() {
@@ -16,7 +16,7 @@ void main() {
       columns: 1,
       children: <GoldenTestScenario>[
         GoldenTestScenario(
-          name: 'restoring — wordmark only, no spinner',
+          name: 'restoring — mark only, no spinner',
           child: screenFrame(const BootScreen()),
         ),
       ],

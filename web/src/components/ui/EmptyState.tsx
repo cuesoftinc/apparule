@@ -7,9 +7,10 @@ import {
   Bell,
   Camera,
   Home,
-  Package,
   Ruler,
   Search,
+  ShoppingBag,
+  User,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "./Button";
@@ -20,6 +21,7 @@ export type EmptyStateContext =
   | "orders"
   | "explore"
   | "notifications"
+  | "profile"
   | "camera-permission";
 
 // Figma masters (54:459): icon, copy and CTA kind per context; primary CTAs
@@ -29,7 +31,8 @@ const CONTEXT: Record<
   {
     icon: LucideIcon;
     line: string;
-    cta: string;
+    /** Absent: the context draws no button unless the screen passes one. */
+    cta?: string;
     ctaKind: "gradient-primary" | "quiet";
     cta2?: string;
   }
@@ -47,7 +50,7 @@ const CONTEXT: Record<
     ctaKind: "gradient-primary",
   },
   orders: {
-    icon: Package,
+    icon: ShoppingBag,
     line: "No orders yet",
     cta: "Discover designers",
     ctaKind: "quiet",
@@ -64,6 +67,12 @@ const CONTEXT: Record<
     cta: "Back to feed",
     ctaKind: "quiet",
   },
+  // Profile tabs, lists and dialogs: icon, title and one line, no button.
+  profile: {
+    icon: User,
+    line: "Nothing here yet",
+    ctaKind: "quiet",
+  },
   "camera-permission": {
     icon: Camera,
     line: "Camera access is off — enable it in Settings to measure automatically",
@@ -75,77 +84,94 @@ const CONTEXT: Record<
 
 export interface EmptyStateProps {
   context: EmptyStateContext;
+  /** Heading above the line (Figma Empty State title). */
+  title?: string;
   /** Override the default one-liner/CTA when a screen specs its own copy. */
   line?: string;
   ctaLabel?: string;
   onCta?: () => void;
   /** camera-permission carries a quiet secondary CTA (98:1274). */
   onSecondaryCta?: () => void;
+  /** Icon override (defaults to the context's glyph). */
+  icon?: LucideIcon;
+  /** Button weight override (Figma Feed empty uses the tonal button). */
+  tonal?: boolean;
   className?: string;
 }
 
+// Figma "Empty State": 60px accent-tint circle with a violet glyph, a title,
+// one muted line, one button.
 export function EmptyState({
   context,
+  title,
   line,
   ctaLabel,
   onCta,
   onSecondaryCta,
+  icon,
+  tonal = false,
   className,
 }: EmptyStateProps) {
   const spec = CONTEXT[context];
-  const Icon = spec.icon;
+  const Icon = icon ?? spec.icon;
+  const cta = ctaLabel ?? spec.cta;
+  // Figma "Empty State" master (284:2072): a 64px disc with a 28px glyph, an
+  // 18px medium title, a 280px body; the profile screens draw it.
+  const master = context === "profile";
   return (
     <div
       data-context={context}
       className={clsx(
-        "relative flex flex-col items-center gap-4 overflow-hidden rounded-card px-8 py-12 text-center",
+        "flex flex-col items-center text-center",
+        master ? "gap-3 px-6 py-8" : "gap-2 px-8 py-12",
         className,
       )}
     >
-      {/* pattern background — 4–6% opacity geometric lines (design.md §2) */}
-      <svg
-        aria-hidden="true"
-        className="absolute inset-0 size-full text-text opacity-5"
+      <span
+        className={clsx(
+          "grid place-items-center rounded-pill bg-accent-tint text-accent",
+          master ? "size-16" : "mb-1 size-[60px]",
+        )}
       >
-        <defs>
-          <pattern
-            id={`es-${context}`}
-            width="24"
-            height="24"
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              d="M0 24L24 0M-6 6L6 -6M18 30L30 18"
-              stroke="currentColor"
-              strokeWidth="1"
-              fill="none"
-            />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill={`url(#es-${context})`} />
-      </svg>
-      {/* Figma master: 88px dashed ring, 32px text-2 glyph, 13px text-2 line */}
-      <span className="relative grid size-[88px] place-items-center rounded-pill border border-dashed border-border bg-bg-elev">
-        <Icon size={32} className="text-text-2" />
+        <Icon size={master ? 28 : 24} aria-hidden />
       </span>
-      <p className="relative max-w-80 text-caption text-text-2">
+      {title ? (
+        <h2
+          className={clsx(
+            "font-display text-text",
+            master
+              ? "text-[18px] font-medium leading-[22px]"
+              : "text-body-lg font-bold",
+          )}
+        >
+          {title}
+        </h2>
+      ) : null}
+      <p
+        className={clsx(
+          "text-text-2",
+          master ? "w-[280px] max-w-full leading-[21px]" : "max-w-80",
+          title ? "text-body" : "font-display text-body-lg font-bold text-text",
+        )}
+      >
         {line ?? spec.line}
       </p>
-      <Button
-        kind={spec.ctaKind}
-        size="sm"
-        onClick={onCta}
-        className="relative"
-      >
-        {ctaLabel ?? spec.cta}
-      </Button>
-      {spec.cta2 ? (
+      {cta ? (
         <Button
-          kind="quiet"
+          kind={
+            spec.ctaKind === "gradient-primary" && !tonal
+              ? "gradient-primary"
+              : "tonal"
+          }
           size="sm"
-          onClick={onSecondaryCta}
-          className="relative"
+          onClick={onCta}
+          className="mt-2"
         >
+          {cta}
+        </Button>
+      ) : null}
+      {spec.cta2 ? (
+        <Button kind="tonal" size="sm" onClick={onSecondaryCta}>
           {spec.cta2}
         </Button>
       ) : null}

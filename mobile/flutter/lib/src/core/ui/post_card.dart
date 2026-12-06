@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -186,12 +187,12 @@ class _PostCardState extends State<PostCard> {
                               setState(() => _slide = index),
                           children: <Widget>[
                             for (final provider in media)
-                              Image(image: provider, fit: BoxFit.cover),
+                              SkeletonImage(image: provider),
                           ],
                         ),
                       )
                     else if (media.isNotEmpty)
-                      Image(image: media[slide], fit: BoxFit.cover),
+                      SkeletonImage(image: media[slide]),
                     if (_bigHeart)
                       const Center(
                         // MI-1 heart burst — on-media white by design.
@@ -308,7 +309,7 @@ class _PostCardState extends State<PostCard> {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Button(
-                        label: 'Request this outfit',
+                        label: 'Request This Outfit',
                         kind: ButtonKind.quiet,
                         onPressed: widget.onRequest,
                         expand: true,

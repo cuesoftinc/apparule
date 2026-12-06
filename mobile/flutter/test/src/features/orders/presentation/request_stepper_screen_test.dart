@@ -50,15 +50,13 @@ void main() {
     );
     routerOf(
       tester,
-    ).go(const RequestRoute(postId: 'post-ankara-gown').location);
+    ).go(const RequestRoute(postId: 'post-adaora-ivory-mermaid').location);
     await tester.pumpAndSettle();
     return orders;
   }
 
-  Finder pillText(String label) => find.descendant(
-    of: find.byType(StatusPill),
-    matching: find.text(label),
-  );
+  Finder pillText(String label) =>
+      find.descendant(of: find.byType(StatusPill), matching: find.text(label));
 
   testWidgets('step 1 lists the vault sessions across the freshness '
       'ladder with the newest PRESELECTED (D63); stale selections warn', (
@@ -66,8 +64,8 @@ void main() {
   ) async {
     await bootToStepper(tester);
 
-    expect(find.text('New request · 1 of 3'), findsOneWidget);
-    expect(find.text('Pick a measurement snapshot'), findsOneWidget);
+    expect(find.text('New Request · 1 of 3'), findsOneWidget);
+    expect(find.text('Pick a Measurement Snapshot'), findsOneWidget);
     // The three seeded sessions (web vault parity): fresh scan, aging
     // manual, stale scan.
     expect(pillText('Fresh'), findsOneWidget);
@@ -84,10 +82,7 @@ void main() {
     await tester.tap(pillText('Stale'));
     await tester.pumpAndSettle();
     expect(find.byType(AppBanner), findsOneWidget);
-    expect(
-      find.textContaining('over 90 days old'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('over 90 days old'), findsOneWidget);
   });
 
   testWidgets('the full journey: pick → details (pre-filled §6.3) → '
@@ -101,7 +96,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Step 2 — delivery pre-fills from the most recent order.
-    expect(find.text('New request · 2 of 3'), findsOneWidget);
+    expect(find.text('New Request · 2 of 3'), findsOneWidget);
     expect(find.text('14 Adeola Odeku St'), findsOneWidget);
     expect(find.text('Lagos'), findsWidgets);
     await tester.enterText(
@@ -112,10 +107,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // Step 3 — review.
-    expect(find.text('Review your request'), findsOneWidget);
+    expect(find.text('Review Your Request'), findsOneWidget);
     expect(
       find.text(
-        'Ankara maxi skirt with structured waistband — amara.designs',
+        'Ivory crepe mermaid with a hand-beaded illusion back, finished for a '
+        'Victoria Island ceremony last Saturday. Two fittings, one very happy '
+        'bride. Books open from February, made to your measurements only. — '
+        'maisonadaora',
       ),
       findsOneWidget,
     );
@@ -123,13 +121,10 @@ void main() {
     expect(find.text('Slightly longer sleeves, please'), findsOneWidget);
 
     // Submit — the snapshot freezes into a requested order.
-    await tester.tap(find.text('Submit request'));
+    await tester.tap(find.text('Submit Request'));
     await tester.pumpAndSettle();
-    expect(find.text('Request sent'), findsOneWidget);
-    expect(
-      find.textContaining('amara.designs usually replies'),
-      findsOneWidget,
-    );
+    expect(find.text('Request Sent'), findsOneWidget);
+    expect(find.textContaining('maisonadaora usually replies'), findsOneWidget);
 
     final created = (await orders.orders()).singleWhere(
       (order) => order.orderNumber == 'APR-1059',
@@ -140,11 +135,11 @@ void main() {
     expect(created.delivery?.line1, '14 Adeola Odeku St');
     // D15: the recipient rides the (pre-filled) form field, never a
     // hardcoded fallback.
-    expect(created.delivery?.recipientName, 'Kiki Adeyemi');
+    expect(created.delivery?.recipientName, 'Temitope Adeyemi');
     expect(created.notes, 'Slightly longer sleeves, please');
 
     // Success → C8 detail of the new order.
-    await tester.tap(find.text('View order'));
+    await tester.tap(find.text('View Order'));
     await tester.pumpAndSettle();
     expect(find.byType(OrderDetailScreen), findsOneWidget);
     expect(pillText('Requested'), findsOneWidget);
@@ -161,10 +156,14 @@ void main() {
     );
 
     expect(find.byType(EmptyState), findsOneWidget);
+    expect(find.text('No measurements yet'), findsOneWidget);
     expect(
-      find.textContaining('You need a measurement session'),
+      find.text(
+        'You need a measurement session before you can request an outfit.',
+      ),
       findsOneWidget,
     );
+    expect(find.text('Take Measurements'), findsOneWidget);
   });
 
   testWidgets('D14: with no pre-fill, step 2 Continue stays disabled '
@@ -178,19 +177,19 @@ void main() {
 
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('New request · 2 of 3'), findsOneWidget);
+    expect(find.text('New Request · 2 of 3'), findsOneWidget);
 
     // Blank form: the CTA is dead — a blank address can never submit.
     expect(buttonEnabled(tester, 'Continue'), isFalse);
 
     // D15: the recipient field is part of the form now.
-    expect(find.text('Recipient name'), findsOneWidget);
+    expect(find.text('Recipient Name'), findsOneWidget);
 
     // Fill five of six — still gated.
     final fields = find.byType(TextField);
     // Order: notes · budget · recipient · line1 · city · state ·
     // country · phone.
-    await tester.enterText(fields.at(2), 'Kiki Adeyemi');
+    await tester.enterText(fields.at(2), 'Temitope Adeyemi');
     await tester.enterText(fields.at(3), '14 Adeola Odeku St');
     await tester.enterText(fields.at(4), 'Lagos');
     await tester.enterText(fields.at(5), 'Lagos');
@@ -211,16 +210,13 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    // post-ankara-gown's base price is ₦45,000 — 40,000 undercuts it.
+    // post-adaora-ivory-mermaid's base price is ₦2,450,000; 40,000 is below.
     await tester.enterText(find.byType(TextField).at(1), '40,000');
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('below the designer'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('below the designer'), findsOneWidget);
     expect(buttonEnabled(tester, 'Continue'), isTrue); // soft — not a gate
 
-    await tester.enterText(find.byType(TextField).at(1), '50,000');
+    await tester.enterText(find.byType(TextField).at(1), '3,000,000');
     await tester.pumpAndSettle();
     expect(find.textContaining('below the designer'), findsNothing);
   });
@@ -264,22 +260,22 @@ void main() {
 
     // Generic failure first: the shared "try again" banner.
     orders.failNext = Exception('network down');
-    await tester.tap(find.text('Submit request'));
+    await tester.tap(find.text('Submit Request'));
     await tester.pumpAndSettle();
     expect(find.text('Something went wrong — try again.'), findsOneWidget);
-    expect(find.text('Review your request'), findsOneWidget); // state kept
+    expect(find.text('Review Your Request'), findsOneWidget); // state kept
 
     // duplicate_request (flows/request.md §1): named copy + the jump.
     orders.failNext = const OrderException(OrderErrorCode.duplicateRequest);
-    await tester.tap(find.text('Submit request'));
+    await tester.tap(find.text('Submit Request'));
     await tester.pumpAndSettle();
     expect(
       find.text('You already have an open request for this outfit.'),
       findsOneWidget,
     );
-    expect(find.text('View orders'), findsOneWidget);
+    expect(find.text('View Orders'), findsOneWidget);
 
-    await tester.tap(find.text('View orders'));
+    await tester.tap(find.text('View Orders'));
     await tester.pumpAndSettle();
     expect(find.byType(OrdersScreen), findsOneWidget);
   });

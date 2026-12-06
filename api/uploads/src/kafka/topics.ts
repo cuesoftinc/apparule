@@ -4,4 +4,5 @@
  */
 export const CAPTURE_UPLOADED = "apparule.capture.uploaded";
 export const MEDIA_UPLOADED = "apparule.media.uploaded";
+export const MODERATION_DECIDED = "apparule.moderation.decided";
 export const UPLOADS_TOPIC = "cuelabs.uploads";
