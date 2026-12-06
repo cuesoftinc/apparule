@@ -119,8 +119,9 @@ class ReelRepositoryFake implements ReelRepository {
 
   @override
   Future<Reel> post({
-    required String posterAsset,
     required Duration duration,
+    String? posterAsset,
+    String? videoPath,
     String? caption,
     String? lookPostId,
     void Function(ReelPostStage stage, double? fraction)? onStage,
@@ -151,7 +152,7 @@ class ReelRepositoryFake implements ReelRepository {
       displayName: person.displayName,
       avatarAsset: person.avatarAsset,
       caption: caption ?? '',
-      posterAsset: posterAsset,
+      posterAsset: posterAsset ?? '',
       durationMs: duration.inMilliseconds.clamp(3000, 90000),
       likes: 0,
       comments: 0,

@@ -10,8 +10,10 @@ import (
 )
 
 // StartMedia is POST /media/tickets: a composer batch (post, designers), a
-// story (any account, one item), a Reel (designers, one video) or an ad
-// creative (designers, one item). The gate runs on upload as for posts.
+// story (any account, one item), a Reel (designers, one video), an ad
+// creative (designers, one item), an event cover (designers and staff, one
+// image) or a live cover (designers, one image). The gate runs on upload as
+// for posts.
 func (s *Services) StartMedia(ctx context.Context, p *Principal, kind string, count int) (*model.MediaBatch, error) {
 	switch kind {
 	case "", "post":
@@ -26,8 +28,20 @@ func (s *Services) StartMedia(ctx context.Context, p *Principal, kind string, co
 			return nil, invalid("count must be 1 for a " + kind)
 		}
 		return s.startVideoBatch(ctx, p, kind)
+	case "event_cover", "live_cover":
+		if kind == "event_cover" {
+			if err := eventStaffOrDesigner(p); err != nil {
+				return nil, err
+			}
+		} else if _, err := requireDesigner(p, "Live streams are for designer accounts"); err != nil {
+			return nil, err
+		}
+		if count != 1 {
+			return nil, invalid("count must be 1 for a " + kind)
+		}
+		return s.startBatch(ctx, p, kind, nil, 1)
 	}
-	return nil, invalid("kind must be post, story, reel or ad_creative")
+	return nil, invalid("kind must be post, story, reel, ad_creative, event_cover or live_cover")
 }
 
 // startVideoBatch reserves a one-item batch of a social kind; its ticket

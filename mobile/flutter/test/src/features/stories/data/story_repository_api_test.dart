@@ -167,6 +167,8 @@ void main() {
       group.items.last.mediaAsset,
       'https://cdn.example.com/s2-poster.jpg',
     );
+    expect(group.items.first.videoUrl, isNull);
+    expect(group.items.last.videoUrl, 'https://cdn.example.com/s2.mp4');
     expect(group.items.first.caption, 'Fitting day');
     expect(group.items.first.lookPostId, 'post-9');
     expect(group.items.first.isOwn, isFalse);

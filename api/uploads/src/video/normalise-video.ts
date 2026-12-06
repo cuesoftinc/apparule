@@ -67,8 +67,10 @@ export const DEFAULT_VIDEO_LIMITS: VideoLimits = {
 };
 
 export interface NormalisedVideo {
-  /** MP4, one MPEG-4 video stream, no audio, no metadata. */
+  /** MP4, one H.264 video stream, no audio, no metadata. */
   data: Buffer;
+  /** A JPEG still taken from the output, for the poster. */
+  poster: Buffer;
   /** Counted by decoding the output. */
   seconds: number;
   frames: number;
@@ -288,9 +290,13 @@ export const normaliseVideo = async (
       "-vf",
       `scale='min(${edge},iw)':'min(${edge},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=${limits.fps}`,
       "-c:v",
-      "mpeg4",
-      "-q:v",
-      "5",
+      "libx264",
+      "-preset",
+      "veryfast",
+      "-crf",
+      "26",
+      "-profile:v",
+      "main",
       "-pix_fmt",
       "yuv420p",
       "-movflags",
@@ -326,7 +332,36 @@ export const normaliseVideo = async (
     const seconds = decoded.outTimeUs / 1_000_000;
     if (seconds > limits.maxSeconds) throw tooLong(limits);
 
-    return { data: await readFile(target), seconds, frames: decoded.frames };
+    // The poster is one frame of our own output, taken about a second in.
+    const still = join(dir, "poster.jpg");
+    const posterRun = await execute([
+      ...common,
+      "-ss",
+      String(Math.min(1, seconds / 2)),
+      ...reading("mov", 2 * limits.maxEdge * limits.maxEdge),
+      "-i",
+      target,
+      "-map",
+      "0:v:0",
+      "-frames:v",
+      "1",
+      "-q:v",
+      "3",
+      "-protocol_whitelist",
+      "file",
+      "-f",
+      "mjpeg",
+      still,
+    ]);
+    if (posterRun.stopped !== null || posterRun.exitCode !== 0)
+      throw unreadable();
+
+    return {
+      data: await readFile(target),
+      poster: await readFile(still),
+      seconds,
+      frames: decoded.frames,
+    };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

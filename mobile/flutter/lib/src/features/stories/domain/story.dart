@@ -27,6 +27,7 @@ class StoryItem {
     this.lookLabel,
     this.viewCount,
     this.video = false,
+    this.videoUrl,
     this.duration,
     this.seen = false,
     this.isOwn = false,
@@ -53,6 +54,10 @@ class StoryItem {
 
   /// A clip: [mediaAsset] is its poster and [duration] its length.
   final bool video;
+
+  /// The clip's file or manifest, when the repository serves one; null
+  /// shows the poster alone.
+  final String? videoUrl;
   final Duration? duration;
   final bool seen;
   final bool isOwn;
@@ -79,6 +84,7 @@ class StoryItem {
     lookLabel: lookLabel,
     viewCount: viewCount,
     video: video,
+    videoUrl: videoUrl,
     duration: duration,
     seen: seen ?? this.seen,
     isOwn: isOwn,

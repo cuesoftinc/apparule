@@ -55,18 +55,21 @@ class ReelRepositoryApi implements ReelRepository {
 
   @override
   Future<Reel> post({
-    required String posterAsset,
     required Duration duration,
+    String? posterAsset,
+    String? videoPath,
     String? caption,
     String? lookPostId,
     void Function(ReelPostStage stage, double? fraction)? onStage,
   }) async {
-    onStage?.call(ReelPostStage.uploading, null);
+    onStage?.call(ReelPostStage.uploading, 0);
     final mediaId = await _uploader.upload(
-      UploadSource(posterAsset),
+      UploadSource((videoPath ?? posterAsset)!),
       kind: 'reel',
+      onProgress: (fraction) =>
+          onStage?.call(ReelPostStage.uploading, fraction),
+      onChecking: () => onStage?.call(ReelPostStage.checking, null),
     );
-    onStage?.call(ReelPostStage.checking, null);
     final response = await mapApiErrors(
       () => _dio.post<Map<String, dynamic>>(
         '/api/v1/posts',

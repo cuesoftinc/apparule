@@ -18,10 +18,13 @@ abstract class ReelRepository {
 
   Future<Reel> toggleSave(String id);
 
-  /// Posts a Reel by the viewer (designer accounts only).
+  /// Posts a Reel by the viewer (designer accounts only): the recorded or
+  /// picked clip at [videoPath], or a still at [posterAsset] where no clip
+  /// exists (the sample world).
   Future<Reel> post({
-    required String posterAsset,
     required Duration duration,
+    String? posterAsset,
+    String? videoPath,
     String? caption,
     String? lookPostId,
     void Function(ReelPostStage stage, double? fraction)? onStage,

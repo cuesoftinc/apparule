@@ -71,9 +71,12 @@ describe("MarketingFooter (§8.2b marketing, parity canon 2026-07-19)", () => {
     );
   });
 
-  it("renders the language selector", () => {
-    render(<MarketingFooter />);
-    expect(screen.getByLabelText("Language")).toBeInTheDocument();
+  it("renders the language selector as the designed Select, never a native <select>", () => {
+    const { container } = render(<MarketingFooter />);
+    const trigger = screen.getByRole("combobox", { name: "Language" });
+    expect(trigger).toHaveTextContent("English");
+    expect(trigger).toHaveClass("cursor-pointer");
+    expect(container.querySelector("select, datalist, option")).toBeNull();
   });
 
   it("groups Security policy with the language selector in the legal bar's right cluster (Figma 98:1248)", () => {

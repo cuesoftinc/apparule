@@ -5,11 +5,11 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/coming_soon_screen.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/core/video/clip_preview.dart';
 import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,15 +19,13 @@ import 'package:material_ui/material_ui.dart';
 /// The Reel posting screen (Figma `Reel Creator · Posting`): the poster, a
 /// processing card that follows the file up and through the rules check, and
 /// Done, because the person may leave while it finishes. Loading is the
-/// check, Error the post that failed (Try Again). Medium and expanded
-/// windows only; the phone keeps its placeholder.
+/// check, Error the post that failed (Try Again). The same screen on every
+/// window.
 class ReelPostingScreen extends StatelessWidget {
   const ReelPostingScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => context.windowClass.isCompact
-      ? const ComingSoonScreen(title: 'Posting')
-      : const _ReelPosting();
+  Widget build(BuildContext context) => const _ReelPosting();
 }
 
 class _ReelPosting extends ConsumerStatefulWidget {
@@ -46,7 +44,7 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
     unawaited(
       Future<void>.microtask(() async {
         if (!mounted) return;
-        if (draft.draft.poster == null) draft.draft = ReelDraft.sample();
+        if (!draft.draft.hasMedia) draft.draft = ReelDraft.sample();
         if (ref.read(reelPostProvider).phase == ReelPostPhase.idle) {
           await post.start();
         }
@@ -123,21 +121,41 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
       );
     }
     final image = draft.poster == null ? null : seedMediaImage(draft.poster!);
+    // The phone pins the button; wider windows put it 24 under the note.
+    final compact = context.windowClass.isCompact;
+    final action = Button(
+      label: failed ? l10n.homeTryAgain : l10n.storyPostDone,
+      kind: failed ? ButtonKind.primary : ButtonKind.secondary,
+      expand: true,
+      onPressed: failed
+          ? () => unawaited(ref.read(reelPostProvider.notifier).start())
+          : _leave,
+    );
     return AppScreen(
       title: l10n.storyPostingTitle,
       backLabel: l10n.storyBackLabel,
       onBack: _back,
+      actions: compact ? <Widget>[action] : const <Widget>[],
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 40, 16, 0),
         child: Column(
           children: <Widget>[
             Center(
-              child: AppPhoto(
-                image: image,
-                width: 118,
-                height: 148,
-                radius: context.appRadii.sm,
-              ),
+              child: draft.poster == null && draft.video != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(context.appRadii.sm),
+                      child: SizedBox(
+                        width: 118,
+                        height: 148,
+                        child: ClipPreview(path: draft.video!),
+                      ),
+                    )
+                  : AppPhoto(
+                      image: image,
+                      width: 118,
+                      height: 148,
+                      radius: context.appRadii.sm,
+                    ),
             ),
             const SizedBox(height: AppSpaceTokens.s24),
             ProcessingCard(
@@ -170,15 +188,10 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
                 color: failed ? colors.stateDanger : colors.textSecondary,
               ),
             ),
-            const SizedBox(height: AppSpaceTokens.s24),
-            Button(
-              label: failed ? l10n.homeTryAgain : l10n.storyPostDone,
-              kind: failed ? ButtonKind.primary : ButtonKind.secondary,
-              expand: true,
-              onPressed: failed
-                  ? () => unawaited(ref.read(reelPostProvider.notifier).start())
-                  : _leave,
-            ),
+            if (!compact) ...<Widget>[
+              const SizedBox(height: AppSpaceTokens.s24),
+              action,
+            ],
           ],
         ),
       ),

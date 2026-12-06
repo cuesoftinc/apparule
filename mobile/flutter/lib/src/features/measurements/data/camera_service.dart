@@ -43,6 +43,31 @@ abstract class CameraService {
   Future<void> release();
 }
 
+/// A clip the camera recorded: the file on the device and how long it ran.
+class RecordedClip {
+  const RecordedClip({required this.path, required this.duration});
+
+  final String path;
+  final Duration duration;
+}
+
+/// A camera that can also record: story and Reel creators check for it.
+abstract interface class VideoCamera {
+  /// Starts recording; the preview keeps running.
+  Future<void> startVideo();
+
+  /// Stops recording and returns the clip.
+  Future<RecordedClip> stopVideo();
+}
+
+extension CameraVideo on CameraService {
+  /// This camera as a recorder, or null when it only takes photos.
+  VideoCamera? get recorder {
+    final camera = this;
+    return camera is VideoCamera ? camera as VideoCamera : null;
+  }
+}
+
 /// Overridden per entrypoint (di.dart): fakes carry `CameraServiceFake`;
 /// prod swaps in `CameraServiceLive` (hardware is not env-gated the way
 /// `*Remote` repositories are — the real viewfinder ships now, the real

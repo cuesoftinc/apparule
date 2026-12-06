@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
-/// One Reel (3 to 90 s, 9:16). The video asset is bundled later; until
-/// then the poster plays.
+/// One Reel (3 to 90 s, 9:16). [videoAsset] is the HLS manifest the API
+/// serves once the clip is ready; without it the poster shows alone.
 @immutable
 class Reel {
   const Reel({
@@ -63,6 +63,7 @@ class Reel {
     int? reposts,
     bool? saved,
     int? saves,
+    String? videoAsset,
   }) => Reel(
     id: id,
     designer: designer,
@@ -70,7 +71,7 @@ class Reel {
     avatarAsset: avatarAsset,
     caption: caption,
     posterAsset: posterAsset,
-    videoAsset: videoAsset,
+    videoAsset: videoAsset ?? this.videoAsset,
     durationMs: durationMs,
     likes: likes ?? this.likes,
     comments: comments,
