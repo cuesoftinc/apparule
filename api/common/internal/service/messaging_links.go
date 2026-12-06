@@ -9,13 +9,13 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// A host label is letters, digits, underscore and hyphen in any script; a bare
-// host is labels and a dot, then a two-letter-or-longer ending. The text is
-// folded first (foldLinkText), so the dots and letters a reader takes for ASCII
-// are ASCII here.
+// A host label is letters, digits, combining marks, underscore and hyphen in
+// any script; a bare host is labels and a dot, then an ending of two or more
+// letters (marks allowed) or a punycode ending. The text is folded first
+// (foldLinkText), so the dots and letters a reader takes for ASCII are ASCII here.
 const (
-	labelPart = `[\p{L}\p{N}_]`
-	hostRe    = `(?:` + labelPart + `(?:[\p{L}\p{N}_-]*` + labelPart + `)?\.)+\p{L}{2,}`
+	labelPart = `[\p{L}\p{N}\p{M}_]`
+	hostRe    = `(?:` + labelPart + `(?:[\p{L}\p{N}\p{M}_-]*` + labelPart + `)?\.)+(?:xn--[a-z0-9-]+|(?:\p{L}\p{M}*){2,})`
 )
 
 // linkRe matches what a reader would tap: a scheme, an email address, an IP
@@ -28,31 +28,51 @@ var linkRe = regexp.MustCompile(`(?i)(?:[a-z][a-z0-9+.-]{1,15}://\S+` +
 	`|` + hostRe + `(?:[/?#:]\S*)?)`)
 
 // foldLinkText returns the runes a reader sees as the text's ASCII equivalent
-// and, for each, the index of the rune it came from: invisible characters are
-// dropped, the dots of other scripts become '.', and full-width and other
-// compatibility forms take their plain shape.
-func foldLinkText(in []rune) (folded []rune, from []int) {
+// and, for each, the span of input runes it came from: invisible characters are
+// dropped, the dots of other scripts become '.', and decomposed, full-width and
+// other compatibility forms take their composed plain shape, a base letter and
+// its marks together.
+func foldLinkText(in []rune) (folded []rune, start, end []int) {
+	pre := make([]rune, 0, len(in))
+	at := make([]int, 0, len(in))
 	for i, r := range in {
 		switch {
 		case unicode.Is(unicode.Cf, r) || r == 0x034F || (r >= 0xFE00 && r <= 0xFE0F):
 			continue
 		case r == 0x3002 || r == 0xFF0E || r == 0xFF61 || r == 0x2024 || r == 0xFE52 || r == 0x0701 || r == 0x0702:
-			folded, from = append(folded, '.'), append(from, i)
-		case r < 0x80:
-			folded, from = append(folded, r), append(from, i)
-		default:
-			for _, f := range norm.NFKC.String(string(r)) {
-				folded, from = append(folded, f), append(from, i)
-			}
+			r = '.'
 		}
+		pre, at = append(pre, r), append(at, i)
 	}
-	return folded, from
+	text := string(pre)
+	pos, idx := 0, 0
+	for pos < len(text) {
+		n := norm.NFKC.NextBoundaryInString(text[pos:], true)
+		if n <= 0 {
+			n = len(text) - pos
+		}
+		chunk := text[pos : pos+n]
+		runes := utf8.RuneCountInString(chunk)
+		from, to := at[idx], at[idx+runes-1]+1
+		for _, f := range norm.NFKC.String(chunk) {
+			folded, start, end = append(folded, f), append(start, from), append(end, to)
+		}
+		pos += n
+		idx += runes
+	}
+	return folded, start, end
+}
+
+// linkTail reports a rune that would stay glued to the end of a link as
+// residue: the rest of a label the pattern stopped inside.
+func linkTail(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) || r == '_' || r == '-'
 }
 
 // stripLinks hides links in what a Requests folder shows (D71).
 func stripLinks(s string) string {
 	in := []rune(s)
-	folded, from := foldLinkText(in)
+	folded, start, end := foldLinkText(in)
 	text := string(folded)
 	spans := linkRe.FindAllStringIndex(text, -1)
 	if len(spans) == 0 {
@@ -70,16 +90,20 @@ func stripLinks(s string) string {
 	var b strings.Builder
 	last := 0
 	for _, sp := range spans {
-		start, end := from[runeAt[sp[0]]], from[runeAt[sp[1]-1]]+1
-		if start < last {
-			start = last
+		first, final := runeAt[sp[0]], runeAt[sp[1]-1]
+		for final+1 < len(folded) && linkTail(folded[final+1]) {
+			final++
 		}
-		if end <= start {
+		from, to := start[first], end[final]
+		if from < last {
+			from = last
+		}
+		if to <= from {
 			continue
 		}
-		b.WriteString(string(in[last:start]))
+		b.WriteString(string(in[last:from]))
 		b.WriteString(linkRemoved)
-		last = end
+		last = to
 	}
 	b.WriteString(string(in[last:]))
 	return b.String()
