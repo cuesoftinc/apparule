@@ -4,6 +4,7 @@ import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/coming_soon_screen.dart';
+import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -109,23 +110,6 @@ void _ipadTest(String name, Future<void> Function(WidgetTester) body) {
 ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(MaterialApp).first));
 
-/// Holds the shutter for [hold], then lets go.
-Future<void> _record(WidgetTester tester, Duration hold) async {
-  final gesture = await tester.startGesture(
-    tester.getCenter(find.bySemanticsLabel('Hold to record')),
-  );
-  for (var left = hold; left > Duration.zero; left -= const Duration(seconds: 1)) {
-    await tester.pump(const Duration(seconds: 1));
-  }
-  await gesture.up();
-  for (var i = 0; i < 8; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 250)),
-    );
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-}
-
 Future<void> _loadFonts() async {
   const faces = <String, List<String>>{
     'Space Grotesk': <String>[
@@ -227,7 +211,10 @@ void main() {
         await _open(tester, window, '/create/reel');
         await tester.tap(find.text('Story'));
         await _settle(tester);
-        expect(find.text('Tap for photo, hold for video · up to 15 s'), findsOneWidget);
+        expect(
+          find.text('Tap for photo, hold for video · up to 15 s'),
+          findsOneWidget,
+        );
         await tester.tap(find.bySemanticsLabel('Close'));
         await _settle(tester);
         expect(find.byType(CameraChrome), findsNothing);
@@ -242,12 +229,7 @@ void main() {
       });
 
       _ipadTest('Error is a State Card with Try Again', (tester) async {
-        await _open(
-          tester,
-          window,
-          '/create/reel',
-          camera: _BrokenCamera(),
-        );
+        await _open(tester, window, '/create/reel', camera: _BrokenCamera());
         expect(find.text('Couldn’t open the camera'), findsOneWidget);
         final card = tester.getRect(find.byType(StoryStateCard));
         expect(card.width, closeTo(409, 0.5));
@@ -360,18 +342,31 @@ void main() {
         await tester.enterText(find.byType(EditableText).first, 'Hello Reel');
         await tester.pump();
         expect(find.text('10 of 300 characters'), findsOneWidget);
-        expect(_container(tester).read(reelDraftProvider).caption, 'Hello Reel');
+        expect(
+          _container(tester).read(reelDraftProvider).caption,
+          'Hello Reel',
+        );
       });
 
       _ipadTest('tagging a look fills the price', (tester) async {
         await _open(tester, window, '/create/reel/details');
+        expect(find.text('Choose a look'), findsOneWidget);
         await tester.tap(find.bySemanticsLabel(RegExp('Tagged Look')));
         await _settle(tester);
-        final items = find.byIcon(Icons.checkroom);
         expect(find.text('Tag a look'), findsOneWidget);
-        expect(items, findsNothing);
-        await tester.tap(find.byType(InkWell).first);
+        await tester.tap(find.byType(MenuItem).first);
         await _settle(tester);
+        expect(find.text('Choose a look'), findsNothing);
+        final look = _container(tester).read(reelDraftProvider).look;
+        expect(look, isNotNull);
+        expect(
+          tester
+              .widgetList<EditableText>(find.byType(EditableText))
+              .last
+              .controller
+              .text,
+          isNotEmpty,
+        );
       });
 
       _ipadTest('scrolls to the end and back', (tester) async {
@@ -410,10 +405,9 @@ void main() {
 
       _ipadTest('Error shows the failed check and Try Again', (tester) async {
         await _open(tester, window, '/create/reel/details');
-        _container(tester).read(reelDraftProvider.notifier).draft =
-            _container(tester)
-                .read(reelDraftProvider)
-                .copyWith(checkFailed: true);
+        _container(tester).read(reelDraftProvider.notifier).draft = _container(
+          tester,
+        ).read(reelDraftProvider).copyWith(checkFailed: true);
         await _settle(tester);
         expect(find.text('Couldn’t check this Reel'), findsOneWidget);
         expect(find.text('Try Again'), findsOneWidget);
@@ -463,12 +457,7 @@ void main() {
       });
 
       _ipadTest('failed shows Try Again that posts again', (tester) async {
-        await _open(
-          tester,
-          window,
-          '/create/reel/posting',
-          post: 'post-error',
-        );
+        await _open(tester, window, '/create/reel/posting', post: 'post-error');
         expect(find.text('Couldn’t process this video'), findsOneWidget);
         expect(
           find.text(
