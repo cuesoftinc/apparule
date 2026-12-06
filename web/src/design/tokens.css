@@ -119,7 +119,7 @@
 /* Dark mode — manual override (theme provider sets data-theme on <html>) */
 [data-theme="dark"] {
   --ap-bg: #242b3b; /* true black dark mode, IG-style */
-  --ap-bg-elev: #2c3447;
+  --ap-bg-elev: #242b3b;
   --ap-border: #3a4358;
   --ap-text: #eef1f6;
   --ap-text-2: #aeb8cb;
@@ -214,7 +214,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
     --ap-bg: #242b3b;
-    --ap-bg-elev: #2c3447;
+    --ap-bg-elev: #242b3b;
     --ap-border: #3a4358;
     --ap-text: #eef1f6;
     --ap-text-2: #aeb8cb;

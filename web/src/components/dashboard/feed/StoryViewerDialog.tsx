@@ -426,7 +426,6 @@ function ViewerBody({
           </div>
         ) : (
           <div className="relative z-20 flex w-[min(389px,calc(100vw-32px))] flex-col items-center rounded-card bg-bg px-8 py-10 text-center">
-            <Segments count={5} current={2} progress={0.25} reduced floating />
             {status === "error" ? (
               <>
                 <span className="mb-2 grid size-[60px] place-items-center rounded-pill bg-raised text-error">
@@ -550,6 +549,14 @@ function ViewerBody({
         ) : null}
       </div>
 
+      {status === "error" || status === "unavailable" ? (
+        <div
+          className="absolute left-1/2 top-[calc(50%-var(--card-h)/2+8px)] w-[calc(var(--card-h)*0.5625-32px)] -translate-x-1/2 max-md:top-2 max-md:w-[calc(100%-32px)]"
+          aria-hidden
+        >
+          <Segments count={5} current={2} progress={0.25} reduced floating />
+        </div>
+      ) : null}
       {/* close for loading and error frames (no card header) */}
       {status !== "ready" ? (
         <button
@@ -607,9 +614,7 @@ function Segments({
       aria-valuenow={current + 1}
       className={clsx(
         "z-20 flex gap-1.5",
-        floating
-          ? "absolute -top-[calc(var(--card-h)/2-8px)] inset-x-0"
-          : "absolute inset-x-4 top-2",
+        floating ? "relative" : "absolute inset-x-4 top-2",
       )}
     >
       {Array.from({ length: count }, (_, i) => {

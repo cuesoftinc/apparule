@@ -55,12 +55,10 @@ export function SessionRow({
           data-testid="picker-radio"
           className={clsx(
             "grid size-5 shrink-0 place-items-center rounded-pill border-2",
-            selected ? "border-accent-start" : "border-border",
+            selected ? "border-accent" : "border-line-strong",
           )}
         >
-          {selected ? (
-            <span className="size-2.5 rounded-pill bg-accent-gradient" />
-          ) : null}
+          {selected ? <span className="size-2.5 rounded-pill bg-accent" /> : null}
         </span>
       ) : null}
       <div className="min-w-0 flex-1">
@@ -106,9 +104,9 @@ export function SessionRow({
         onClick={onSelect}
         data-context={context}
         className={clsx(
-          "flex w-full items-center gap-3 rounded-card border p-4 text-left",
+          "flex w-full cursor-pointer items-center gap-3 border-b border-border p-4 text-left",
           "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-          selected ? "border-accent-start" : "border-border",
+          selected ? "bg-accent-tint" : "hover:bg-hover active:bg-pressed",
           className,
         )}
       >
