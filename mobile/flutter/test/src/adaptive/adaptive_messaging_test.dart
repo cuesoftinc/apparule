@@ -59,7 +59,7 @@ class _Gone extends ConversationRepositoryFake {
 class _CreateFails extends ConversationRepositoryFake {
   _CreateFails(this.error);
 
-  final Object error;
+  final Error error;
 
   @override
   Future<ConversationSummary> create(
