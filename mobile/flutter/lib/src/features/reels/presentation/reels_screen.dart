@@ -13,8 +13,10 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/feed_tabs.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/reel_player.dart';
 import 'package:apparule/src/core/ui/reel_video.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -23,6 +25,9 @@ import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/core/video/reel_video_pool.dart';
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
+import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
+import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
@@ -203,6 +208,45 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     await ref
         .read(postRepositoryProvider)
         .setFollow(reel.designer, follow: true);
+  }
+
+  /// A Reel's ⋯: Report, and Boost Reel on a designer's own Reel.
+  Future<void> _menu(Reel reel) async {
+    AdViewer? viewer;
+    try {
+      viewer = await ref.read(adsViewerProvider.future);
+    } on Object {
+      viewer = null;
+    }
+    if (!mounted) return;
+    final own =
+        viewer != null && viewer.isDesigner && viewer.username == reel.designer;
+    if (own) {
+      final boost = await Sheet.show<bool>(
+        context,
+        title: 'Reel Options',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            MenuItem(
+              icon: AppIcons.megaphone,
+              label: 'Boost Reel',
+              onPressed: () => Navigator.of(context).pop(true),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (boost ?? false) {
+        await showBoostSheet(context, postId: reel.id);
+      }
+      return;
+    }
+    await showReportSheet(
+      context,
+      ReportSubject(ReportSubjectKind.reel, reel.id),
+      blockUsername: reel.designer,
+    );
   }
 
   Future<void> _share(Reel reel) async {
@@ -543,13 +587,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             onSave: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleSave(reel.id))),
             ),
-            onMenu: () => unawaited(
-              showReportSheet(
-                context,
-                ReportSubject(ReportSubjectKind.reel, reel.id),
-                blockUsername: reel.designer,
-              ),
-            ),
+            onMenu: () => unawaited(_menu(reel)),
             onToggleSound: () => setState(() => _muted = !_muted),
           ),
         );

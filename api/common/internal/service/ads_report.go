@@ -99,6 +99,39 @@ func (s *Services) EstimateAd(ctx context.Context, p *Principal, in AdEstimateIn
 	return out, err
 }
 
+// AdAudienceSizeOf answers POST /ads/audience-size: how many people the
+// audience rule reaches, rounded to 100 and never a number under 1,000 (D78).
+func (s *Services) AdAudienceSizeOf(ctx context.Context, p *Principal, in model.AdAudience) (*model.AdAudienceSize, error) {
+	designerID, err := s.adsEligible(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	if ok, wait := s.Limiter.Take(ctx, p.AccountID, 1, ratelimit.Rule{Name: "ad_estimate", Max: int64(s.Config.Ads.EstimatesPerMin), Window: time.Minute}); !ok {
+		return nil, rateLimited(wait, "Too many estimates; try again shortly")
+	}
+	audience, err := normalizeAudience(in)
+	if err != nil {
+		return nil, err
+	}
+	var size int64
+	err = s.DB.AsSystem(ctx, func(stx pgx.Tx) (err error) {
+		size, err = repository.AdAudienceSize(ctx, stx, p.AccountID, designerID, audience)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := &model.AdAudienceSize{}
+	if size < 1000 {
+		under := int64(1000)
+		out.Under = &under
+		return out, nil
+	}
+	about := (size + 50) / 100 * 100
+	out.About = &about
+	return out, nil
+}
+
 // AdCampaignReport is GET /ads/campaigns/{id}/report: from the rollups, in the campaign's currency, never converted.
 func (s *Services) AdCampaignReport(ctx context.Context, p *Principal, id, from, to, breakdown string) (*model.AdReport, error) {
 	if breakdown == "" {
@@ -176,6 +209,18 @@ func (s *Services) AdCampaignReport(ctx context.Context, p *Principal, id, from,
 			t.AvgFrequency = float64(t.Impressions) / float64(t.Reach)
 		}
 		t.SpendMinor = min(t.SpendMinor, c.BudgetMinor)
+		if c.Creative.PostID != nil {
+			end := c.EndsAt
+			if now := s.Now(); now.Before(end) {
+				end = now
+			}
+			if err := s.DB.AsSystem(ctx, func(stx pgx.Tx) (err error) {
+				t.Saves, err = repository.AdPostSaves(ctx, stx, *c.Creative.PostID, c.StartsAt, end)
+				return err
+			}); err != nil {
+				return err
+			}
+		}
 		t.Remaining = max(c.BudgetMinor-c.SpentMinor, 0)
 		return nil
 	})

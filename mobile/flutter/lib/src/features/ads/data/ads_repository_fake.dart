@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/sample/sample_world.dart';
+import 'package:apparule/src/core/ui/audience_selector.dart' show AdAudience;
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
@@ -57,6 +58,16 @@ class AdsRepositoryFake implements AdsRepository {
   @override
   Future<Campaign> campaign(String id) async =>
       _all.firstWhere((c) => c.id == id);
+
+  @override
+  Future<AudienceSize> audienceSize(AudienceDraft audience) async =>
+      switch (audience.kind) {
+        AdAudience.followers => const AudienceSize(under: 1000),
+        AdAudience.interests => AudienceSize(
+          about: 4200 * audience.styleTags.length.clamp(1, 5),
+        ),
+        AdAudience.everyone => const AudienceSize(about: 18400),
+      };
 
   @override
   Future<Estimate> estimate({
@@ -148,10 +159,52 @@ class AdsRepositoryFake implements AdsRepository {
       rejectionReasons: rejected
           ? const <String>['The ad needs a headline']
           : const <String>[],
+      postId: draft.postId,
+      placements: draft.placements,
+      audience: draft.audience,
+      ctaKey: draft.cta,
+      mediaId: draft.mediaId,
     );
     _all.add(campaign);
     return campaign;
   }
+
+  @override
+  Future<Campaign> update(String id, AdDraft draft) async => _swap(
+    id,
+    (c) => Campaign(
+      id: c.id,
+      owner: c.owner,
+      name: draft.name,
+      status: CampaignStatus.draft,
+      creative: Creative(
+        mediaAsset: draft.mediaId ?? c.creative.mediaAsset,
+        cta: adCtaLabel(draft.cta),
+        headline: draft.headline,
+      ),
+      budgetMinor: draft.budgetMinor,
+      spentMinor: 0,
+      currency: c.currency,
+      paid: false,
+      vat: _vatOf(draft.budgetMinor),
+      startsAt: draft.startsAt,
+      endsAt: draft.endsAt,
+      reached: 0,
+      clicks: 0,
+      saves: 0,
+      dailyReach: c.dailyReach,
+      paidAt: c.paidAt,
+      postId: draft.postId,
+      placements: draft.placements,
+      audience: draft.audience,
+      ctaKey: draft.cta,
+      mediaId: draft.mediaId,
+    ),
+  );
+
+  @override
+  Future<Campaign> appeal(String id) async =>
+      _swap(id, (c) => c.copyWith(status: CampaignStatus.inReview));
 
   @override
   Future<Campaign> submit(String id) async => _swap(
@@ -200,6 +253,7 @@ class AdsRepositoryFake implements AdsRepository {
       reach: c.reached,
       impressions: c.reached * 2,
       clicks: c.clicks,
+      saves: c.saves,
       days: <ReportDay>[
         for (var i = 0; i < c.dailyReach.length; i++)
           ReportDay(

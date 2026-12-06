@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
@@ -19,6 +20,17 @@ func (h *Handlers) AdEstimate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.EstimateAd(r.Context(), principal(r), in)
+	respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) AdAudienceSize(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Audience model.AdAudience `json:"audience"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.AdAudienceSizeOf(r.Context(), principal(r), in.Audience)
 	respond(w, r, http.StatusOK, out, err)
 }
 
@@ -77,6 +89,11 @@ func (h *Handlers) VerifyAdPayment(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) PauseAdCampaign(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.PauseAdCampaign(r.Context(), principal(r), r.PathValue("id"))
+	respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) AppealAdCampaign(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.AppealAdCampaign(r.Context(), principal(r), r.PathValue("id"))
 	respond(w, r, http.StatusOK, out, err)
 }
 

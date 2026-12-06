@@ -239,12 +239,14 @@ Flow, states and rules: [flows/ads.md](flows/ads.md). Advertisers are designer p
 | --- | --- |
 | `GET /ads/rate-card?currency=` | placements, price per 1,000, the minimum budget, supported currencies and the provider each routes to |
 | `POST /ads/estimate` | `{placements, audience, budget_minor, currency, starts_at, ends_at}` → `{impressions {low, high}, reach {low, high}, cpm_minor, vat, total_minor}`; a reach under 1,000 answers `{under: 1000}` |
+| `POST /ads/audience-size` | `{audience}` → `{about}` (rounded to 100) or `{under: 1000}` for an audience under 1,000 people (D78); 60 a minute with the estimates |
 | `POST /ads/campaigns` | create a draft: `{name, creative {kind: promoted_post, post_id} \| {kind: story_ad, media_id, headline, cta}, placements, audience, currency, budget_minor, daily_cap_minor?, frequency_cap_per_day?, starts_at, ends_at}`; `Idempotency-Key`; `422 budget_too_low`, `currency_unsupported`, `audience_invalid` |
 | `GET /ads/campaigns?status&cursor` · `GET /ads/campaigns/{id}` | the advertiser's own only |
 | `PATCH /ads/campaigns/{id}` | a draft: any field; a live campaign: `name`, `ends_at` (later), `budget_minor` (higher, via a top-up charge); an audience or creative edit pauses delivery and re-enters review (D79); `409 campaign_not_editable` |
 | `POST /ads/campaigns/{id}/submit` | `draft` → `in_review`; answers with the review state |
 | `POST /ads/campaigns/{id}/pay` | after `approved` only (`409 campaign_not_approved`): the same shape as `/requests/{id}/pay`: the campaign with `checkout {provider, reference, amount_minor (budget plus VAT), budget_minor, vat {rate_bps, amount_minor, reason}, currency, email, public_key, url}`; `url` is the provider's hosted page (Stripe Checkout, or Paystack's initialize page); `Idempotency-Key`; `502 provider_unavailable` when the currency's provider has no key |
 | `POST /ads/campaigns/{id}/verify-payment` | `{reference}`: as `/requests/{id}/verify-payment` |
+| `POST /ads/campaigns/{id}/appeal` | Ask for Another Look: a rejected ad the system refused goes to the staff queue unchanged (24 h) and staff decide as for an unsure ad; one a person refused answers `409 campaign_not_editable` and is edited (`PATCH`, back to a draft) and submitted again |
 | `POST /ads/campaigns/{id}/pause` · `/resume` · `/end` · `/cancel` | `end` stops now; `cancel` is for an approved campaign that has not run (a payment made is refunded); both refund the unspent remainder within 1 business day through `ads.refund_requested` |
 | `DELETE /ads/campaigns/{id}` | a draft only |
 | `GET /ads/campaigns/{id}/report?from&to&breakdown=day\|placement` | impressions, reach, clicks, CTR, spend, remaining, average frequency, from `AD_ROLLUP` |

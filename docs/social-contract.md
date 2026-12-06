@@ -93,9 +93,10 @@
 - `POST /staff/fashion-weeks`
 - `PATCH /staff/fashion-weeks/{id}`
 
-### ads (21)
+### ads (23)
 - `GET /ads/rate-card`
 - `POST /ads/estimate`
+- `POST /ads/audience-size`
 - `POST /ads/campaigns`
 - `GET /ads/campaigns`
 - `GET /ads/campaigns/{id}`
@@ -105,6 +106,7 @@
 - `POST /ads/campaigns/{id}/pay`
 - `POST /ads/campaigns/{id}/verify-payment`
 - `POST /ads/campaigns/{id}/pause`
+- `POST /ads/campaigns/{id}/appeal`
 - `POST /ads/campaigns/{id}/resume`
 - `POST /ads/campaigns/{id}/end`
 - `POST /ads/campaigns/{id}/cancel`
