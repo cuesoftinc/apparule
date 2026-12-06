@@ -19,7 +19,21 @@ import { ShellChromeProvider } from "./shell-chrome";
 
 function activeKeyFor(pathname: string, ownUsername: string | null): string {
   if (pathname === "/dashboard") return "home";
-  if (pathname.startsWith("/dashboard/explore")) return "explore";
+  // Hosting (Go Live, a new event) belongs to Create; watching belongs to Explore.
+  if (
+    pathname.startsWith("/dashboard/live/go") ||
+    pathname === "/dashboard/events/new"
+  ) {
+    return "create";
+  }
+  if (
+    pathname.startsWith("/dashboard/explore") ||
+    pathname.startsWith("/dashboard/live") ||
+    pathname.startsWith("/dashboard/events") ||
+    pathname.startsWith("/dashboard/fashion-weeks")
+  ) {
+    return "explore";
+  }
   if (pathname.startsWith("/dashboard/reels")) return "reels";
   if (pathname.startsWith("/dashboard/messages")) return "messages";
   if (pathname.startsWith("/dashboard/notifications")) return "notifications";

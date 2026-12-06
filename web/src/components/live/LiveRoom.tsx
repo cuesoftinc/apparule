@@ -1,0 +1,232 @@
+"use client";
+
+// The dark room of a live (LV2 and LV4): a card centred on the immersive
+// ground (the whole screen on a phone) with the host's still or video, the
+// header, the chat and a bottom bar. Both themes draw the same.
+import * as RadixDialog from "@radix-ui/react-dialog";
+import clsx from "clsx";
+import Image from "next/image";
+import { Radio } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { LiveComment } from "@/models/entities/live";
+import { useNativeHls } from "@/components/reels/use-media-query";
+
+/** Full-screen dialog on the immersive ground; Escape and `onClose` leave. */
+export function RoomDialog({
+  label,
+  onClose,
+  children,
+}: {
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <RadixDialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <RadixDialog.Portal>
+        <RadixDialog.Content
+          aria-describedby={undefined}
+          data-testid="live-room"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-immersive text-on-media outline-none"
+        >
+          <RadixDialog.Title className="sr-only">{label}</RadixDialog.Title>
+          {children}
+        </RadixDialog.Content>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+}
+
+/** The card: 462 px wide and the screen minus 80 px tall; a phone fills the screen. */
+export function RoomCard({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      data-testid="live-card"
+      className={clsx(
+        "relative isolate overflow-hidden bg-immersive-card",
+        "max-md:h-dvh max-md:w-full",
+        "md:h-[calc(100dvh-80px)] md:w-[462px] md:rounded-3xl",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** The still, or the video where the browser plays HLS, faded into the card at both ends. */
+export function RoomMedia({
+  poster,
+  manifest,
+  dim,
+  muted = true,
+  children,
+}: {
+  poster: string | null;
+  manifest?: string;
+  dim?: boolean;
+  muted?: boolean;
+  /** Drawn over the still: the host's camera. */
+  children?: ReactNode;
+}) {
+  const native = useNativeHls();
+  return (
+    <>
+      <div className="absolute inset-x-0 top-[72px] bottom-[210px]">
+        {manifest && native ? (
+          <video
+            src={manifest}
+            poster={poster ?? undefined}
+            autoPlay
+            playsInline
+            muted={muted}
+            className="size-full object-cover"
+          />
+        ) : poster ? (
+          <Image
+            src={poster}
+            alt=""
+            fill
+            priority
+            sizes="(max-width: 768px) 100vw, 462px"
+            className="object-cover"
+          />
+        ) : null}
+        {children}
+      </div>
+      <div
+        aria-hidden
+        className="absolute inset-x-0 top-0 h-[150px] bg-gradient-to-b from-immersive-card from-45% to-transparent"
+      />
+      <div
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 h-[330px] bg-gradient-to-t from-immersive-card from-35% via-immersive-card/70 to-transparent"
+      />
+      {dim ? (
+        <div aria-hidden className="absolute inset-0 bg-immersive/60" />
+      ) : null}
+    </>
+  );
+}
+
+/** A bar at the top of the card: "Connecting to the live…", "Reconnecting". */
+export function RoomBanner({ children }: { children: ReactNode }) {
+  return (
+    <div
+      role="status"
+      data-testid="room-banner"
+      className="absolute inset-x-4 top-[88px] z-20 flex h-10 items-center gap-2 rounded-xl bg-immersive-card/95 px-3 text-caption text-on-media"
+    >
+      <Radio size={16} className="shrink-0" aria-hidden />
+      {children}
+    </div>
+  );
+}
+
+/** The chat as the last few lines over the media, newest at the bottom. */
+export function RoomComments({
+  comments,
+  hostUsername,
+  className,
+}: {
+  comments: LiveComment[];
+  hostUsername: string;
+  className?: string;
+}) {
+  const ref = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    ref.current?.scrollTo({ top: ref.current.scrollHeight });
+  }, [comments.length]);
+  return (
+    <ul
+      ref={ref}
+      aria-label="Live chat"
+      aria-live="polite"
+      data-testid="live-comments"
+      className={clsx(
+        "absolute inset-x-4 z-10 flex max-h-[190px] flex-col gap-3 overflow-y-auto [scrollbar-width:none]",
+        className,
+      )}
+    >
+      {comments.slice(-6).map((c) => (
+        <li key={c.id} className="flex items-start gap-3">
+          <span className="relative mt-0.5 size-6 shrink-0 overflow-hidden rounded-pill bg-border">
+            {c.author.avatar_url ? (
+              <Image
+                src={c.author.avatar_url}
+                alt=""
+                fill
+                sizes="24px"
+                className="object-cover"
+              />
+            ) : null}
+          </span>
+          <div className="min-w-0 text-caption">
+            <p className="flex items-center gap-2 font-display font-medium text-on-media">
+              {c.author.display_name}
+              {c.author.username === hostUsername ? (
+                <span className="rounded-pill bg-accent px-2 text-micro font-semibold text-on-accent">
+                  Host
+                </span>
+              ) : null}
+            </p>
+            <p className="text-body text-on-media">{c.body}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export const REACTIONS = [
+  { kind: "heart", glyph: "\u{1F49C}", label: "Send a heart" },
+  { kind: "applause", glyph: "\u{1F44F}", label: "Send applause" },
+  { kind: "fire", glyph: "\u{1F525}", label: "Send fire" },
+] as const;
+
+export function useHearts() {
+  const [bursts, setBursts] = useState<number[]>([]);
+  return {
+    bursts,
+    add: () => {
+      const id = Date.now() + Math.random();
+      setBursts((b) => [...b.slice(-6), id]);
+      setTimeout(() => setBursts((b) => b.filter((x) => x !== id)), 1300);
+    },
+  };
+}
+
+/** The host's camera: shows the stream the hook opened. */
+export function CameraVideo({
+  stream,
+  className,
+}: {
+  stream: MediaStream | null;
+  className?: string;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.srcObject = stream;
+  }, [stream]);
+  return (
+    <video
+      ref={ref}
+      autoPlay
+      playsInline
+      muted
+      aria-label="Your camera"
+      className={className}
+    />
+  );
+}

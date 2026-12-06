@@ -1,0 +1,439 @@
+"use client";
+
+// Shared pieces of the live, events and fashion week screens: the section
+// head, the Live Tile, the Date Block, the Event Card and Event Row, the
+// Fashion Week Card, and the page column.
+import clsx from "clsx";
+import Image from "next/image";
+import Link from "next/link";
+import { ChevronRight, Eye } from "lucide-react";
+import type { ReactNode } from "react";
+import { Avatar } from "@/components/ui/Avatar";
+import { formatCount } from "@/lib/format";
+import type {
+  EventItem,
+  FashionWeek,
+  LiveReplay,
+  LiveStream,
+} from "@/models/entities/live";
+import {
+  dateBlock,
+  eventCardLine,
+  eventRowLine,
+  formatStamp,
+  weekCounts,
+  weekLine,
+} from "./live-format";
+
+/** The centred 648 px column of the single-purpose screens. */
+export function LiveColumn({
+  children,
+  testId,
+  state,
+  className,
+}: {
+  children: ReactNode;
+  testId: string;
+  state?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      data-testid={testId}
+      data-state={state}
+      className={clsx(
+        "mx-auto flex min-h-screen w-full max-w-[648px] flex-col px-4 pb-10",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function SectionHead({
+  title,
+  actionLabel,
+  onAction,
+  href,
+}: {
+  title: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  href?: string;
+}) {
+  const action = actionLabel ? (
+    <span className="inline-flex items-center gap-0.5">
+      {actionLabel}
+      <ChevronRight size={14} aria-hidden />
+    </span>
+  ) : null;
+  const classes =
+    "cursor-pointer rounded-card px-1 py-0.5 text-caption font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
+  return (
+    <div className="mt-6 flex items-center justify-between">
+      <h2 className="text-body font-medium text-text">{title}</h2>
+      {href && action ? (
+        <Link href={href} className={classes}>
+          {action}
+        </Link>
+      ) : onAction && action ? (
+        <button type="button" onClick={onAction} className={classes}>
+          {action}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+const PILL =
+  "inline-flex h-6 items-center gap-1 rounded-pill px-2 text-micro font-bold text-on-media";
+
+/** The red Live badge. */
+export function LiveBadge({ className }: { className?: string }) {
+  return (
+    <span className={clsx(PILL, "bg-live", className)}>
+      <span aria-hidden className="size-1.5 rounded-pill bg-on-media" />
+      LIVE
+    </span>
+  );
+}
+
+/** The viewer count chip: an eye and the count. */
+export function ViewerCount({
+  count,
+  className,
+}: {
+  count: number;
+  className?: string;
+}) {
+  return (
+    <span
+      className={clsx(PILL, "bg-media-pill font-semibold", className)}
+      aria-label={`${formatCount(count)} watching`}
+    >
+      <Eye size={13} aria-hidden />
+      {formatCount(count)}
+    </span>
+  );
+}
+
+type TileSource =
+  | { kind: "live"; stream: LiveStream }
+  | { kind: "upcoming"; stream: LiveStream }
+  | { kind: "replay"; replay: LiveReplay };
+
+/** A stream as a 260 px tile: badge and count over the still, host and title under it. */
+export function LiveTile({ source }: { source: TileSource }) {
+  const host =
+    source.kind === "replay" ? source.replay.designer : source.stream.host;
+  const title =
+    source.kind === "replay" ? source.replay.caption : source.stream.title;
+  const image =
+    source.kind === "replay"
+      ? source.replay.playback.poster_url
+      : source.stream.cover_url;
+  const href =
+    source.kind === "replay"
+      ? `/p/${source.replay.id}`
+      : `/dashboard/live/${source.stream.id}`;
+  return (
+    <Link
+      href={href}
+      data-testid="live-tile"
+      data-kind={source.kind}
+      aria-label={`${host.display_name}, ${title}`}
+      className="group relative isolate block h-[260px] min-w-0 cursor-pointer overflow-hidden rounded-2xl bg-immersive-card transition-transform duration-120 ease-standard active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
+    >
+      {image ? (
+        <Image
+          src={image}
+          alt=""
+          fill
+          sizes="(max-width: 768px) 50vw, 320px"
+          className="object-cover transition-transform duration-200 ease-standard group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+        />
+      ) : null}
+      <div
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-immersive-card via-immersive-card/70 to-transparent"
+      />
+      <div className="absolute inset-x-2.5 top-2.5 flex items-start justify-between">
+        {source.kind === "live" ? <LiveBadge /> : null}
+        {source.kind === "upcoming" ? (
+          <span className={clsx(PILL, "bg-media-pill font-semibold")}>
+            {formatStamp(
+              source.stream.scheduled_at ?? new Date().toISOString(),
+            )}
+          </span>
+        ) : null}
+        {source.kind === "replay" ? (
+          <span className={clsx(PILL, "bg-media-pill font-semibold")}>
+            Replay
+          </span>
+        ) : null}
+        {source.kind === "live" ? (
+          <ViewerCount count={source.stream.viewers} />
+        ) : null}
+        {source.kind === "replay" ? (
+          <ViewerCount count={source.replay.view_count} />
+        ) : null}
+      </div>
+      <div className="absolute inset-x-2.5 bottom-2.5 flex items-center gap-2">
+        <Avatar
+          size={32}
+          ring="gradient"
+          name={host.display_name}
+          src={host.avatar_url}
+        />
+        <div className="flex min-w-0 flex-col text-on-media">
+          <span className="truncate font-display text-caption font-bold">
+            {host.display_name}
+          </span>
+          <span className="truncate text-caption text-on-media-soft">
+            {title}
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+export function TileGrid({
+  children,
+  label,
+}: {
+  children: ReactNode;
+  label: string;
+}) {
+  return (
+    <div
+      role="list"
+      aria-label={label}
+      className="mt-3 grid grid-cols-2 gap-3 [&>*]:min-w-0"
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Month over day. */
+export function DateBlock({
+  iso,
+  timeZone,
+  tone = "plain",
+  className,
+}: {
+  iso: string;
+  timeZone?: string;
+  tone?: "plain" | "card";
+  className?: string;
+}) {
+  const { month, day } = dateBlock(iso, timeZone);
+  return (
+    <span
+      className={clsx(
+        "flex shrink-0 flex-col items-center justify-center text-center",
+        tone === "card" && "h-14 w-[52px] rounded-xl bg-bg-elev shadow-sm",
+        className,
+      )}
+    >
+      <span className="text-micro font-medium uppercase leading-4 text-text-2">
+        {month}
+      </span>
+      <span className="font-display text-title font-medium leading-6 text-text">
+        {day}
+      </span>
+    </span>
+  );
+}
+
+/** The next event as a card: cover with its Date Block, title, line, going count and the RSVP chips. */
+export function EventCard({
+  event,
+  href,
+  selected,
+  actions,
+}: {
+  event: EventItem;
+  href: string;
+  selected?: boolean;
+  actions?: ReactNode;
+}) {
+  return (
+    <article
+      data-testid="event-card"
+      aria-current={selected ? "true" : undefined}
+      className="flex flex-col"
+    >
+      <Link
+        href={href}
+        className="group relative block h-[189px] overflow-hidden rounded-2xl bg-raised"
+        aria-label={`${event.title}, ${eventCardLine(event)}`}
+      >
+        {event.cover_url ? (
+          <Image
+            src={event.cover_url}
+            alt=""
+            fill
+            sizes="(max-width: 768px) 100vw, 380px"
+            className="object-cover transition-transform duration-200 ease-standard group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          />
+        ) : null}
+        <DateBlock
+          iso={event.starts_at}
+          timeZone={event.timezone}
+          tone="card"
+          className="absolute left-3 top-3"
+        />
+      </Link>
+      <Link href={href} className="mt-3 px-1">
+        <h3 className="font-display text-body-lg font-medium text-text">
+          {event.title}
+        </h3>
+        <p className="mt-0.5 truncate text-caption text-text-2">
+          {eventCardLine(event)}
+        </p>
+      </Link>
+      <div className="mt-3 flex items-center justify-between gap-2 px-1">
+        <span className="tnum text-caption text-text-2">
+          {formatCount(event.going_count)} going
+        </span>
+        {actions}
+      </div>
+    </article>
+  );
+}
+
+/** An event as a row: Date Block, title and lines, a small cover. */
+export function EventRow({
+  event,
+  href,
+  selected,
+}: {
+  event: EventItem;
+  href: string;
+  selected?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      data-testid="event-row"
+      aria-current={selected ? "true" : undefined}
+      className={clsx(
+        "flex cursor-pointer items-center gap-3 rounded-card px-1 py-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+        selected && "bg-raised",
+      )}
+    >
+      <DateBlock
+        iso={event.starts_at}
+        timeZone={event.timezone}
+        className="w-11"
+      />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-body font-semibold text-text">
+          {event.title}
+        </span>
+        <span className="truncate text-caption text-text-2">
+          {eventRowLine(event)}
+        </span>
+        <span className="tnum text-caption text-text-2">
+          {formatCount(event.going_count)} going
+        </span>
+      </span>
+      <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-raised">
+        {event.cover_url ? (
+          <Image
+            src={event.cover_url}
+            alt=""
+            fill
+            sizes="56px"
+            className="object-cover"
+          />
+        ) : null}
+      </span>
+    </Link>
+  );
+}
+
+/** A fashion week as a card: cover, name, city and dates, counts and View Shows. */
+export function FashionWeekCard({
+  week,
+  href,
+  selected,
+  onShowRunways,
+  className,
+}: {
+  week: FashionWeek;
+  href?: string;
+  selected?: boolean;
+  /** Without a link, View Shows is a button that runs this. */
+  onShowRunways?: () => void;
+  className?: string;
+}) {
+  const viewShows = (
+    <>
+      View Shows
+      <ChevronRight size={14} aria-hidden />
+    </>
+  );
+  const body = (
+    <>
+      <span className="relative block h-[140px] overflow-hidden rounded-2xl bg-raised">
+        {week.cover_url ? (
+          <Image
+            src={week.cover_url}
+            alt=""
+            fill
+            sizes="(max-width: 768px) 100vw, 640px"
+            className="object-cover"
+          />
+        ) : null}
+      </span>
+      <span className="mt-3 block px-1">
+        <span className="block font-display text-body-lg font-medium text-text">
+          {week.name}
+        </span>
+        <span className="tnum mt-0.5 block text-caption text-text-2">
+          {weekLine(week)}
+        </span>
+      </span>
+      <span className="mt-3 flex items-center justify-between px-1">
+        <span className="tnum text-micro text-text-2">{weekCounts(week)}</span>
+        {href ? (
+          <span className="inline-flex items-center gap-0.5 text-caption font-semibold text-text">
+            {viewShows}
+          </span>
+        ) : onShowRunways ? (
+          <button
+            type="button"
+            onClick={onShowRunways}
+            className="inline-flex cursor-pointer items-center gap-0.5 rounded-card px-1 py-0.5 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          >
+            {viewShows}
+          </button>
+        ) : null}
+      </span>
+    </>
+  );
+  const classes = clsx(
+    "block rounded-2xl px-1 py-1 transition-colors duration-120 ease-standard motion-reduce:transition-none",
+    href && "cursor-pointer hover:bg-hover active:bg-pressed",
+    selected && "bg-raised",
+    className,
+  );
+  return href ? (
+    <Link
+      href={href}
+      data-testid="fashion-week-card"
+      aria-current={selected ? "true" : undefined}
+      className={classes}
+    >
+      {body}
+    </Link>
+  ) : (
+    <div data-testid="fashion-week-card" className={classes}>
+      {body}
+    </div>
+  );
+}

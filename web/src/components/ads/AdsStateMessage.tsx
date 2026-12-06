@@ -31,6 +31,7 @@ export function AdsStateMessage({
   actionLabel,
   onAction,
   actionHref,
+  icon,
   className,
 }: {
   kind: AdsStateKind;
@@ -39,9 +40,12 @@ export function AdsStateMessage({
   actionLabel?: string;
   onAction?: () => void;
   actionHref?: string;
+  /** Replaces the kind's glyph (live and events screens draw their own). */
+  icon?: LucideIcon;
   className?: string;
 }) {
-  const { icon: Icon, circle } = ICON[kind];
+  const { icon: kindIcon, circle } = ICON[kind];
+  const Icon = icon ?? kindIcon;
   const failing = kind === "error" || kind === "offline";
   return (
     <div
