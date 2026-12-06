@@ -140,7 +140,8 @@ describe("POST /api/v1/uploads", () => {
           ticket: string,
           name: string,
           extension = "jpg",
-        ) => `apparule/test/tmp/${kind}/${target}/${ticket}/${name}.${extension}`,
+        ) =>
+          `apparule/test/tmp/${kind}/${target}/${ticket}/${name}.${extension}`,
         reviewKey: (
           kind: string,
           target: string,
@@ -381,12 +382,12 @@ describe("POST /api/v1/uploads", () => {
         count: 1,
       });
       expect(asked).toEqual([{ kind: "video", files: 1 }]);
-      expect(stored.map((s) => [s.key.split("/").pop(), s.contentType])).toEqual(
-        [
-          ["0.mp4", "video/mp4"],
-          ["poster.jpg", "image/jpeg"],
-        ],
-      );
+      expect(
+        stored.map((s) => [s.key.split("/").pop(), s.contentType]),
+      ).toEqual([
+        ["0.mp4", "video/mp4"],
+        ["poster.jpg", "image/jpeg"],
+      ]);
       const media = sent.find((e) => e.topic === "apparule.media.uploaded");
       expect(media?.data.images).toBeUndefined();
       expect(media?.data.video).toMatchObject({
@@ -480,13 +481,11 @@ describe("POST /api/v1/uploads", () => {
   });
 
   it("passes on the re-encoder's refusal of a clip that is too long", async () => {
-    jest
-      .mocked(normaliseVideo)
-      .mockRejectedValueOnce(
-        new ApiError(422, "video_too_long", "That video is too long", {
-          max_seconds: 20,
-        }),
-      );
+    jest.mocked(normaliseVideo).mockRejectedValueOnce(
+      new ApiError(422, "video_too_long", "That video is too long", {
+        max_seconds: 20,
+      }),
+    );
     const res = await request(app.getHttpServer())
       .post("/api/v1/uploads")
       .set("Upload-Ticket", ticketFor("reel"))

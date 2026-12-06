@@ -231,7 +231,10 @@ export const normaliseVideo = async (
   edit: ClipEdit = {},
 ): Promise<NormalisedVideo> => {
   const kept = keptPart(edit, limits);
-  if (edit.cover !== undefined && (!Number.isFinite(edit.cover) || edit.cover < 0))
+  if (
+    edit.cover !== undefined &&
+    (!Number.isFinite(edit.cover) || edit.cover < 0)
+  )
     throw badEdit();
   // Before anything is written or run: only a clip in an accepted container
   // gets to ffmpeg, and ffmpeg is told which demuxer to use.
