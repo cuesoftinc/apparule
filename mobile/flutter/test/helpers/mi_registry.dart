@@ -33,6 +33,7 @@ Future<void> _bootToOrderDetail(WidgetTester tester, String orderId) async {
   addTearDown(tester.view.reset);
   await pumpBootedApp(
     tester,
+    reducedMotion: true,
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),
@@ -122,6 +123,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
       addTearDown(tester.view.reset);
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         authRepository: AuthRepositoryFake(
           initialSession: AuthRepositoryFake.seedSession,
         ),
@@ -156,6 +158,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
       addTearDown(tester.view.reset);
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         authRepository: AuthRepositoryFake(
           initialSession: AuthRepositoryFake.seedSession,
         ),
@@ -173,6 +176,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
       addTearDown(tester.view.reset);
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         authRepository: AuthRepositoryFake(
           initialSession: AuthRepositoryFake.seedSession,
         ),
@@ -256,6 +260,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
       addTearDown(tester.view.reset);
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         authRepository: AuthRepositoryFake(
           initialSession: AuthRepositoryFake.seedSession,
         ),

@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
@@ -136,10 +137,24 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           retryLabel: l10n.screenRetry,
           onRetry: () => ref.invalidate(editProfileViewModelProvider),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s24,
+            ),
+          ),
+          children: const <Widget>[SkeletonForm()],
+        ),
       },
       actions: <Widget>[
-        if (profile != null)
+        if (profile == null && state.isLoading)
+          const SkeletonButton()
+        else if (profile != null)
           Button(
             label: l10n.editProfileSave,
             loading: _saving,

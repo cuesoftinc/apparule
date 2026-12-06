@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/header.dart';
@@ -62,7 +63,7 @@ class AppHeaderPage extends StatelessWidget {
               eyebrow: eyebrow,
               heading: heading,
               subtitle: subtitle,
-              onBack: onBack,
+              onBack: PaneBack.inPane(context) ? null : onBack,
               backLabel: backLabel,
               trailing: trailing,
             ),

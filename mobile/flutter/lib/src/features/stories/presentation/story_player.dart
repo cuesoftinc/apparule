@@ -6,6 +6,8 @@ import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
 import 'package:apparule/src/core/ui/story_progress_bar.dart';
 import 'package:apparule/src/core/ui/story_reply_bar.dart';
@@ -255,11 +257,10 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
               child: Stack(
                 fit: StackFit.expand,
                 children: <Widget>[
-                  Image(
+                  SkeletonImage(
                     image: seedMediaImage(item.mediaAsset),
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                    excludeFromSemantics: true,
+                    tone: SkeletonTone.onMedia,
+                    gapless: true,
                   ),
                   const Positioned(
                     left: 0,
@@ -413,8 +414,8 @@ class _SeenByStrip extends ConsumerWidget {
       onPressed: onPressed,
       radius: BorderRadius.circular(context.appRadii.md),
       semanticLabel: l10n.storySeenBy(count),
-      builder: (context, state) => SizedBox(
-        height: 44,
+      builder: (context, state) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
         child: Row(
           children: <Widget>[
             SizedBox(
@@ -435,19 +436,25 @@ class _SeenByStrip extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 16),
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  l10n.storySeenBy(count),
-                  style: type.bodyStrong.copyWith(color: colors.textOnMedia),
-                ),
-                Text(
-                  l10n.storyReactions(reactions),
-                  style: type.caption.copyWith(color: colors.textOnMediaSoft),
-                ),
-              ],
+            Flexible(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    l10n.storySeenBy(count),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.bodyStrong.copyWith(color: colors.textOnMedia),
+                  ),
+                  Text(
+                    l10n.storyReactions(reactions),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.caption.copyWith(color: colors.textOnMediaSoft),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

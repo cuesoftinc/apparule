@@ -49,8 +49,8 @@ class SelectedSettingsPage extends Notifier<SettingsPage?> {
   void select(SettingsPage? page) => state = page;
 }
 
-/// Settings on an expanded window: the list at 380, and the chosen page
-/// beside it.
+/// Settings on an expanded window: the list at 389, and the chosen page
+/// beside it with no line between (the Figma landscape frame).
 class SettingsSplit extends ConsumerStatefulWidget {
   const SettingsSplit({this.openPage, super.key});
 
@@ -91,7 +91,8 @@ class _SettingsSplitState extends ConsumerState<SettingsSplit> {
     final page =
         ref.watch(selectedSettingsPageProvider) ?? SettingsPage.accountData;
     return SplitPanes(
-      primaryWidth: (width) => 380,
+      divider: false,
+      primaryWidth: (width) => 389,
       primary: const SettingsScreen(inPanes: true),
       secondary: PaneBack(
         onBack: () => ref

@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/reduced_motion.dart';
 import 'src/adaptive/adaptive_helpers.dart';
 
 void main() {
@@ -19,6 +20,7 @@ void main() {
   ) async {
     // The tab bar is the phone shell; a wider window gets the rail.
     useWindow(tester, const Size(393, 852));
+    disableTestAnimations(tester);
     // The composition uses the REAL PersistenceService; SharedPreferences
     // has no platform plugin in widget tests (an unmocked read hangs the
     // seed-fake engagement overlay), so the store is mocked empty.

@@ -103,6 +103,7 @@ void main() {
         'after the boot frame', (tester) async {
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         preferences: <String, Object>{'onboarding_seen': false},
         settle: false,
       );
@@ -121,6 +122,7 @@ void main() {
       final persistence = InMemoryPersistenceService();
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         persistenceService: persistence,
         preferences: <String, Object>{'onboarding_seen': false},
       );
@@ -135,6 +137,7 @@ void main() {
       expect(stored['onboarding_seen'], isTrue);
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         persistenceService: persistence,
         preferences: stored,
       );
@@ -149,6 +152,7 @@ void main() {
         ..sessionToken = AuthRepositoryFake.fakeSessionToken;
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         persistenceService: persistence,
         preferences: <String, Object>{
           'onboarding_seen': false,
@@ -165,6 +169,7 @@ void main() {
     ) async {
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         preferences: <String, Object>{'onboarding_seen': false},
       );
       for (var i = 0; i < 4; i++) {
@@ -185,6 +190,7 @@ void main() {
         'flag', (tester) async {
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         preferences: <String, Object>{'onboarding_seen': false},
       );
       await tester.tap(find.text('Next'));
@@ -204,6 +210,7 @@ void main() {
       testWidgets('runs end to end in the $mode theme', (tester) async {
         await pumpBootedApp(
           tester,
+          reducedMotion: true,
           preferences: <String, Object>{
             'onboarding_seen': false,
             'theme_mode': mode,
@@ -238,6 +245,7 @@ void main() {
     }) async {
       _useView(tester, size);
       await tester.pumpApp(
+        reducedMotion: true,
         OnboardingScreen(platform: platform),
         themeMode: mode,
       );
@@ -514,6 +522,7 @@ void main() {
               'sits under the pager', (tester) async {
             _useView(tester, size);
             await tester.pumpApp(
+              reducedMotion: true,
               Builder(
                 builder: (context) => MediaQuery(
                   data: MediaQuery.of(
@@ -570,7 +579,7 @@ void main() {
 
     testWidgets('keeps content clear of display-cutout insets', (tester) async {
       applyNotchedView(tester);
-      await tester.pumpApp(const OnboardingScreen());
+      await tester.pumpApp(reducedMotion: true, const OnboardingScreen());
       await expectContentClearOfTopInsets(tester);
     });
   });

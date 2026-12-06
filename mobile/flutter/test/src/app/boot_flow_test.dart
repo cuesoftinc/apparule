@@ -56,6 +56,7 @@ void main() {
 
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         persistenceService: persistence,
         preferences: <String, Object>{'first_action_seen': true},
       );
@@ -72,6 +73,7 @@ void main() {
 
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         persistenceService: persistence,
         preferences: <String, Object>{'first_action_seen': true},
       );
@@ -86,6 +88,7 @@ void main() {
       // "Relaunch": a fresh app over the SAME persistence.
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         persistenceService: persistence,
         preferences: <String, Object>{'first_action_seen': true},
       );
@@ -102,6 +105,7 @@ void main() {
 
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         persistenceService: persistence,
         preferences: <String, Object>{'first_action_seen': true},
       );
@@ -119,7 +123,11 @@ void main() {
       expect(persistence.sessionToken, isNull);
 
       // "Relaunch": still signed out.
-      await pumpBootedApp(tester, persistenceService: persistence);
+      await pumpBootedApp(
+        tester,
+        reducedMotion: true,
+        persistenceService: persistence,
+      );
       expect(find.byType(SignInScreen), findsOneWidget);
     });
   });

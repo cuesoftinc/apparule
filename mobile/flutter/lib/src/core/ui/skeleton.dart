@@ -133,6 +133,25 @@ class Skeleton extends StatelessWidget {
   }
 }
 
+/// SkeletonFill — the Figma `Skeleton` Media, Photo and Tile blocks without
+/// their ratio: a sweep that fills whatever box it is given, for a picture
+/// slot until its picture arrives (see `SkeletonImage`). Reduced motion
+/// renders it still.
+class SkeletonFill extends StatelessWidget {
+  const SkeletonFill({
+    this.tone = SkeletonTone.defaultTone,
+    this.radius = 0,
+    super.key,
+  });
+
+  final SkeletonTone tone;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) =>
+      _Shimmer(radius: radius, onMedia: tone == SkeletonTone.onMedia);
+}
+
 class _Shimmer extends StatefulWidget {
   const _Shimmer({
     required this.radius,

@@ -42,6 +42,7 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
   }
 
   Future<void> _delete() async {
+    FocusScope.of(context).unfocus();
     setState(() {
       _deleting = true;
       _failed = false;
@@ -69,7 +70,9 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
     return AppHeaderPage(
       heading: l10n.deleteAccountHeading,
       backLabel: l10n.settingsBack,
-      onBack: _deleting ? null : () => Navigator.of(context).pop(),
+      onBack: () {
+        if (!_deleting) Navigator.of(context).pop();
+      },
       body: SingleChildScrollView(
         padding: appScrollPadding(
           context,
@@ -93,7 +96,7 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
               controller: _confirm,
               helperText: l10n.deleteConfirmHelper,
               errorText: _failed ? l10n.deleteConfirmError : null,
-              enabled: !_deleting,
+              readOnly: _deleting,
               autofocus: true,
               textCapitalization: TextCapitalization.characters,
               textInputAction: TextInputAction.done,
@@ -111,13 +114,17 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
           label: l10n.deleteAccountDelete,
           kind: ButtonKind.destructive,
           expand: true,
+          loading: _deleting,
+          loadingLabel: l10n.deleteAccountDelete,
           onPressed: _armed && !_deleting ? _delete : null,
         ),
         Button(
           label: l10n.deleteAccountKeep,
           kind: ButtonKind.secondary,
           expand: true,
-          onPressed: _deleting ? null : () => Navigator.of(context).pop(false),
+          onPressed: () {
+            if (!_deleting) Navigator.of(context).pop(false);
+          },
         ),
       ],
     );

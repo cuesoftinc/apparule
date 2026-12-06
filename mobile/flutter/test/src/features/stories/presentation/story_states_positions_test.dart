@@ -31,6 +31,7 @@ Future<void> _pump(
     ..viewPadding = FakeViewPadding(top: ios ? 54 : 24, bottom: inset);
   addTearDown(tester.view.reset);
   await tester.pumpApp(
+    reducedMotion: true,
     screen,
     storyRepository: StoryRepositoryFake(states: states),
     cameraService: camera,

@@ -22,6 +22,7 @@ bool _enabled(WidgetTester tester) =>
 Future<void> _bootToAge(WidgetTester tester) async {
   await pumpBootedApp(
     tester,
+    reducedMotion: true,
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),
@@ -42,6 +43,7 @@ void main() {
       testWidgets('Age and Parent Consent renders the Figma copy '
           '(${platform.name} ${mode.name})', (tester) async {
         await tester.pumpApp(
+          reducedMotion: true,
           AgeConsentScreen(platform: platform),
           themeMode: mode,
         );
@@ -76,6 +78,7 @@ void main() {
       testWidgets('choosing 13 to 17 reveals the parent fields '
           '(${platform.name} ${mode.name})', (tester) async {
         await tester.pumpApp(
+          reducedMotion: true,
           AgeConsentScreen(platform: platform),
           themeMode: mode,
         );
@@ -160,7 +163,7 @@ void main() {
   testWidgets('switching back to 18 or older hides the parent fields', (
     tester,
   ) async {
-    await tester.pumpApp(const AgeConsentScreen());
+    await tester.pumpApp(reducedMotion: true, const AgeConsentScreen());
 
     await tester.tap(find.text('I am 13 to 17'));
     await tester.pump();
@@ -191,7 +194,7 @@ void main() {
     tester,
   ) async {
     applyNotchedView(tester);
-    await tester.pumpApp(const AgeConsentScreen());
+    await tester.pumpApp(reducedMotion: true, const AgeConsentScreen());
     await expectContentClearOfTopInsets(tester);
   });
 }

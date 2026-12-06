@@ -6,6 +6,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
+import 'package:apparule/src/core/ui/adaptive/orientation_policy.dart';
 import 'package:apparule/src/core/ui/splash_mark.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
@@ -103,15 +104,17 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         builder: (context, child) => AdaptiveHost(router: router, child: child),
       );
     }
-    return AnimatedSwitcher(
-      duration: _reduceMotion ? Duration.zero : kSplashHandOver,
-      switchInCurve: AppMotion.standard.standardEasing,
-      // Only the router fades in; the splash stays opaque underneath, so the
-      // ground never dips and the feed never shows through the mark.
-      transitionBuilder: (child, animation) => child.key == _bootKey
-          ? child
-          : FadeTransition(opacity: animation, child: child),
-      child: app,
+    return OrientationPolicyHost(
+      child: AnimatedSwitcher(
+        duration: _reduceMotion ? Duration.zero : kSplashHandOver,
+        switchInCurve: AppMotion.standard.standardEasing,
+        // Only the router fades in; the splash stays opaque underneath, so the
+        // ground never dips and the feed never shows through the mark.
+        transitionBuilder: (child, animation) => child.key == _bootKey
+            ? child
+            : FadeTransition(opacity: animation, child: child),
+        child: app,
+      ),
     );
   }
 }

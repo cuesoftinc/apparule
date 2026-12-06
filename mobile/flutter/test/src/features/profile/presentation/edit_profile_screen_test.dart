@@ -27,6 +27,7 @@ void main() {
     final repository = ProfileRepositoryFake(now: () => pinned);
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
@@ -101,6 +102,7 @@ void main() {
     applyNotchedView(tester);
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
@@ -115,6 +117,7 @@ void main() {
     for (final variant in kScreenVariants) {
       testWidgets(variant.name, (tester) async {
         await tester.pumpVariant(
+          reducedMotion: true,
           const EditProfileScreen(),
           variant,
           profileRepository: ProfileRepositoryFake(now: () => pinned),

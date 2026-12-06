@@ -79,7 +79,13 @@ const List<String> _noRailPrefixes = <String>[
 bool _under(String path, String prefix) =>
     path == prefix || path.startsWith('$prefix/');
 
-AdaptiveDestination? _destinationOf(String path) {
+AdaptiveDestination? _destinationOf(
+  String path, {
+  bool captureResults = false,
+}) {
+  if (captureResults && _under(path, '/capture')) {
+    return AdaptiveDestination.you;
+  }
   if (path == '/' || _under(path, '/post')) return AdaptiveDestination.home;
   if (_under(path, '/notifications')) return AdaptiveDestination.notifications;
   if (_under(path, '/reels')) return AdaptiveDestination.reels;
@@ -108,15 +114,26 @@ bool _onGround(String path) =>
     path.startsWith('/messages/order/');
 
 /// Resolves the frame for [path] in [windowClass]. Compact windows get the
-/// phone layout untouched.
-AdaptiveSpec adaptiveSpecFor(String path, WindowClass windowClass) {
+/// phone layout untouched. [captureResults] is the Capture flow showing its
+/// measurements: that step is a page of the You tab (rail, column or split
+/// panes), the camera steps stay full-screen.
+AdaptiveSpec adaptiveSpecFor(
+  String path,
+  WindowClass windowClass, {
+  bool captureResults = false,
+}) {
   if (windowClass.isCompact) return AdaptiveSpec.phone;
-  final rail = !_noRailPrefixes.any((prefix) => _under(path, prefix));
+  final results = captureResults && _under(path, '/capture');
+  final rail =
+      results || !_noRailPrefixes.any((prefix) => _under(path, prefix));
   final expanded = windowClass.isExpanded;
   var kind = AdaptiveFrameKind.column;
   var column = AdaptiveColumn.standard;
   var immersive = false;
-  if (_under(path, '/reels') || _under(path, '/stories')) {
+  if (_under(path, '/reels') ||
+      _under(path, '/stories') ||
+      _under(path, '/create/story') ||
+      path == '/create/reel') {
     kind = AdaptiveFrameKind.region;
     immersive = true;
   } else if (expanded && _under(path, '/messages') && path != '/messages/new') {
@@ -132,15 +149,17 @@ AdaptiveSpec adaptiveSpecFor(String path, WindowClass windowClass) {
     column = AdaptiveColumn.post;
   } else if (expanded && _isOrdersPanes(path)) {
     kind = AdaptiveFrameKind.region;
+  } else if (results) {
+    kind = expanded ? AdaptiveFrameKind.region : AdaptiveFrameKind.column;
   } else if (_under(path, '/capture')) {
     kind = AdaptiveFrameKind.region;
   }
   return AdaptiveSpec(
     rail: rail,
     kind: kind,
-    active: _destinationOf(path),
+    active: _destinationOf(path, captureResults: results),
     column: column,
     immersive: immersive,
-    grey: _under(path, '/capture') || _onGround(path),
+    grey: (_under(path, '/capture') && !results) || _onGround(path),
   );
 }

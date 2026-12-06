@@ -306,12 +306,14 @@ List<Override> fakeRepositoryOverrides({
   reelRepositoryProvider.overrideWith(
     (ref) =>
         reelRepository ??
-        (apiSocial && !_reelStates
+        (apiSocial && !_reelStates && _storyStates != 'file'
             ? ReelRepositoryApi(dio: _socialDio(ref))
             : ReelRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
                 // The define is invisible to the analyzer.
                 states: _reelStates,
+                // ignore: avoid_redundant_argument_values, an unset define hides nothing.
+                postStateOf: _storyStates == 'file' ? storyProofState : null,
               )),
   ),
   adsRepositoryProvider.overrideWith(

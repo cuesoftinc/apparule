@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import 'in_memory_persistence.dart';
+import 'reduced_motion.dart';
 
 /// Pumps [widget] inside the chrome every screen expects: a ProviderScope
 /// over the `*Fake` repositories (mobile-implementation.md §6), the token
@@ -31,7 +32,9 @@ import 'in_memory_persistence.dart';
 /// without duplicating their provider overrides;
 /// [postRepository]/[orderRepository]/[notificationRepository] likewise
 /// swap the feed/orders wave's fakes (pinned clock, empty bundle,
-/// role-switched viewer).
+/// role-switched viewer). [reducedMotion] runs under the platform's
+/// reduced-motion flag so skeleton sweeps of pictures that never decode in
+/// a widget test stand still and `pumpAndSettle` settles.
 extension PumpApp on WidgetTester {
   Future<void> pumpApp(
     Widget widget, {
@@ -50,7 +53,9 @@ extension PumpApp on WidgetTester {
     StoryRepository? storyRepository,
     PersistenceService? persistenceService,
     ThemeMode themeMode = ThemeMode.light,
+    bool reducedMotion = false,
   }) {
+    if (reducedMotion) disableTestAnimations(this);
     return pumpWidget(
       ProviderScope(
         retry: appProviderRetry,

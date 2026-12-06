@@ -60,6 +60,8 @@ class Sheet extends StatelessWidget {
     this.onClose,
     this.platform,
     this.glass = false,
+    this.cardWidth,
+    this.compactHead = false,
     this.bodyPadding = const EdgeInsets.all(16),
     super.key,
   });
@@ -80,6 +82,13 @@ class Sheet extends StatelessWidget {
   /// surface at 94% over a 24 blur with a hairline edge. Phones ignore it.
   final bool glass;
 
+  /// The iPad card's own width, where it is not the Sheet's 540 and 580.
+  final double? cardWidth;
+
+  /// The iPad card with its title on a 38 high head at the very top and a
+  /// 4 high tail: Look Sheet, Repost and Comments.
+  final bool compactHead;
+
   /// The padding around [child] inside the scrolling body.
   final EdgeInsetsGeometry bodyPadding;
 
@@ -99,30 +108,24 @@ class Sheet extends StatelessWidget {
     SheetStepper? stepper,
     SheetSize size = SheetSize.defaultSize,
     bool glass = false,
+    double? cardWidth,
+    bool compactHead = false,
     EdgeInsetsGeometry bodyPadding = const EdgeInsets.all(16),
   }) {
     // From medium windows up the sheet is a card on the window-wide host, so
     // it centres on the whole window and its scrim dims the rail too.
     if (!context.windowClass.isCompact) {
-      return showGeneralDialog<T>(
-        context: ModalHost.contextFor(context),
-        barrierDismissible: true,
-        barrierLabel: MaterialLocalizations.of(
-          context,
-        ).modalBarrierDismissLabel,
-        barrierColor: kModalDim,
-        transitionBuilder: (context, animation, secondaryAnimation, child) =>
-            FadeTransition(opacity: animation, child: child),
-        pageBuilder: (context, animation, secondaryAnimation) => Material(
-          type: MaterialType.transparency,
-          child: Sheet(
-            title: title,
-            stepper: stepper,
-            size: size,
-            glass: glass,
-            bodyPadding: bodyPadding,
-            child: child,
-          ),
+      return showCard<T>(
+        context,
+        (context) => Sheet(
+          title: title,
+          stepper: stepper,
+          size: size,
+          glass: glass,
+          cardWidth: cardWidth,
+          compactHead: compactHead,
+          bodyPadding: bodyPadding,
+          child: child,
         ),
       );
     }
@@ -141,6 +144,24 @@ class Sheet extends StatelessWidget {
       ),
     );
   }
+
+  /// Opens [builder] centred on the window-wide host of a medium or expanded
+  /// window, over [barrierColor] (clear for a menu), fading in; a tap on the
+  /// scrim closes it.
+  static Future<T?> showCard<T>(
+    BuildContext context,
+    WidgetBuilder builder, {
+    Color barrierColor = kModalDim,
+  }) => showGeneralDialog<T>(
+    context: ModalHost.contextFor(context),
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: barrierColor,
+    transitionBuilder: (context, animation, secondaryAnimation, child) =>
+        FadeTransition(opacity: animation, child: child),
+    pageBuilder: (context, animation, secondaryAnimation) =>
+        Material(type: MaterialType.transparency, child: builder(context)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -348,7 +369,7 @@ class _SheetCardState extends State<_SheetCard> {
           onVerticalDragUpdate: _update,
           onVerticalDragEnd: _end,
           child: Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: EdgeInsets.only(top: sheet.compactHead ? 0 : 12),
             child: SizedBox(
               height: 38,
               child: Center(
@@ -370,7 +391,7 @@ class _SheetCardState extends State<_SheetCard> {
             child: sheet.child,
           ),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: sheet.compactHead ? 4 : 12),
       ],
     );
     return Padding(
@@ -380,7 +401,7 @@ class _SheetCardState extends State<_SheetCard> {
           offset: Offset(0, _drag),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxWidth: sheetCardWidth(media.size),
+              maxWidth: sheet.cardWidth ?? sheetCardWidth(media.size),
               maxHeight: media.size.height * 0.85,
             ),
             child: ClipRRect(

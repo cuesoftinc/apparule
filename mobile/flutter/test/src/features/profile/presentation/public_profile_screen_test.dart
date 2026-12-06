@@ -31,6 +31,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpApp(
+      reducedMotion: true,
       PublicProfileScreen(username: username),
       postRepository: PostRepositoryFake(now: () => pinned),
       overrides: <Override>[
@@ -136,6 +137,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpApp(
+      reducedMotion: true,
       const PublicProfileScreen(username: 'iyabo.asooke'),
       postRepository: _GatedPostRepository(pinned),
       overrides: <Override>[
@@ -235,6 +237,7 @@ void main() {
     for (final variant in kScreenVariants) {
       testWidgets(variant.name, (tester) async {
         await tester.pumpVariant(
+          reducedMotion: true,
           const PublicProfileScreen(username: 'iyabo.asooke'),
           variant,
           postRepository: PostRepositoryFake(now: () => pinned),

@@ -3,12 +3,14 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_composer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_post.dart' show FeedPostPart;
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -62,6 +64,14 @@ class PostDetailScreen extends ConsumerWidget {
 
     if (!embedded && context.windowClass.isExpanded && state.hasValue) {
       return _PostPanes(post: state.requireValue);
+    }
+
+    if (!embedded &&
+        context.windowClass.isExpanded &&
+        state.isLoading &&
+        !state.hasValue &&
+        !state.hasError) {
+      return const _PostPanesLoading();
     }
 
     return Scaffold(
@@ -203,18 +213,21 @@ class _PostDetailFrameState extends ConsumerState<_PostDetailFrame> {
             child: widget.list,
           ),
         ),
-        ColoredBox(
-          color: context.appColors.bgSurface,
-          child: SafeArea(
-            top: false,
-            child: CommentComposer(
-              controller: _composer,
-              hint: l10n.postAddComment,
-              sendLabel: l10n.commentsSendLabel,
-              onSend: () => unawaited(_send()),
+        // The iPad frames draw no composer under the post: the comments card
+        // has one.
+        if (context.windowClass.isCompact)
+          ColoredBox(
+            color: context.appColors.bgSurface,
+            child: SafeArea(
+              top: false,
+              child: CommentComposer(
+                controller: _composer,
+                hint: l10n.postAddComment,
+                sendLabel: l10n.commentsSendLabel,
+                onSend: () => unawaited(_send()),
+              ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -257,10 +270,6 @@ class _PostPanes extends ConsumerWidget {
                 ),
               ),
             ),
-          ),
-          ColoredBox(
-            color: colors.lineHairline,
-            child: const SizedBox(width: 1, height: double.infinity),
           ),
           Expanded(
             child: Column(
@@ -305,7 +314,116 @@ class _PostPanes extends ConsumerWidget {
                 Expanded(
                   child: CommentsPanel(
                     postId: post.id,
+                    showComposer: false,
                     bottomInset: MediaQuery.paddingOf(context).bottom,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Post Detail loading on an expanded window (Figma Post Detail and Comments
+/// · Loading, 1047:156795): the 4:5 media block on the left, and on the right
+/// the header, the caption lines, the Comments title and loading comment
+/// rows.
+class _PostPanesLoading extends StatelessWidget {
+  const _PostPanesLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final width = MediaQuery.sizeOf(context).width;
+    final media =
+        (width *
+                AdaptiveMetrics.postMedia /
+                (AdaptiveMetrics.postMedia + AdaptiveMetrics.postDetails))
+            .roundToDouble();
+    return Scaffold(
+      backgroundColor: colors.bgSurface,
+      body: Row(
+        children: <Widget>[
+          SizedBox(
+            width: media,
+            child: Center(
+              child: Skeleton.block(
+                width: media,
+                height: media * 1.25,
+                radius: 0,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              children: <Widget>[
+                SafeArea(
+                  bottom: false,
+                  child: AppHeader(
+                    title: l10n.postDetailTitle,
+                    backLabel: l10n.screenBackLabel,
+                    onBack: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        const HomeRoute().go(context);
+                      }
+                    },
+                  ),
+                ),
+                const ExcludeSemantics(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s16,
+                      AppSpaceTokens.s12,
+                      AppSpaceTokens.s16,
+                      AppSpaceTokens.s12,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: AppSpaceTokens.s8,
+                      children: <Widget>[
+                        Row(
+                          spacing: AppSpaceTokens.s12,
+                          children: <Widget>[
+                            Skeleton.block(width: 36, height: 36, round: true),
+                            Skeleton.block(width: 120, height: 12),
+                          ],
+                        ),
+                        Skeleton.block(width: 96, height: 12),
+                        Skeleton.block(width: 240, height: 12),
+                        Skeleton.block(width: 180, height: 12),
+                      ],
+                    ),
+                  ),
+                ),
+                Container(
+                  height: 44,
+                  alignment: Alignment.center,
+                  child: Text(
+                    l10n.commentsSheetTitle,
+                    style: type.heading.copyWith(color: colors.textPrimary),
+                  ),
+                ),
+                const Expanded(
+                  child: ExcludeSemantics(
+                    child: SingleChildScrollView(
+                      physics: NeverScrollableScrollPhysics(),
+                      child: Column(
+                        children: <Widget>[
+                          SkeletonRow(kind: SkeletonRowKind.notification),
+                          SkeletonRow(kind: SkeletonRowKind.notification),
+                          SkeletonRow(kind: SkeletonRowKind.notification),
+                          SkeletonRow(kind: SkeletonRowKind.notification),
+                          SkeletonRow(kind: SkeletonRowKind.notification),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ],

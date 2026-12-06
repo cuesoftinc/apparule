@@ -1,6 +1,9 @@
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// Where a Reel being posted is: the file going up, then the rules check.
+enum ReelPostStage { uploading, checking }
+
 /// Reels: the viewer lists, like and repost toggles, posting and the view
 /// counts a profile shows.
 abstract class ReelRepository {
@@ -21,7 +24,11 @@ abstract class ReelRepository {
     required Duration duration,
     String? caption,
     String? lookPostId,
+    void Function(ReelPostStage stage, double? fraction)? onStage,
   });
+
+  /// Deletes an own Reel (a posting the person cancelled).
+  Future<void> delete(String id);
 
   /// The Reels of [username], newest first, with view counts.
   Future<List<Reel>> viewsFor(String username);

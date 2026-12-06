@@ -43,6 +43,7 @@ extension PumpVariant on WidgetTester {
     PostRepository? postRepository,
     List<Override> overrides = const <Override>[],
     Size size = const Size(400, 900),
+    bool reducedMotion = false,
   }) async {
     view
       ..physicalSize = size
@@ -56,6 +57,7 @@ extension PumpVariant on WidgetTester {
         ),
       ),
       themeMode: variant.mode,
+      reducedMotion: reducedMotion,
       profileRepository: profileRepository,
       notificationRepository: notificationRepository,
       postRepository: postRepository,

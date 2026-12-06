@@ -110,19 +110,35 @@ class SkeletonRow extends StatelessWidget {
           ),
         );
       case SkeletonRowKind.orderCard:
+        // The Figma Order Card row (112 px): a 64 px thumbnail and three
+        // lines.
         return Padding(
-          padding: pad,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpaceTokens.s16,
+            vertical: AppSpaceTokens.s24,
+          ),
           child: Row(
             children: <Widget>[
               SizedBox.square(
-                dimension: 72,
+                dimension: 64,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(context.appRadii.sm),
+                  borderRadius: BorderRadius.circular(context.appRadii.md),
                   child: const Skeleton(kind: SkeletonKind.media),
                 ),
               ),
               const SizedBox(width: AppSpaceTokens.s12),
-              Expanded(child: _lines(first: 160, second: 110)),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    Skeleton.block(width: 180, height: 12),
+                    Skeleton.block(width: 120, height: 12),
+                    Skeleton.block(width: 80, height: 12),
+                  ],
+                ),
+              ),
             ],
           ),
         );
@@ -247,5 +263,44 @@ class SkeletonRow extends StatelessWidget {
           ),
         );
     }
+  }
+}
+
+/// SkeletonMenuRows — [count] loading rows the shape of a `MenuItem`
+/// (52 px: a 24 px glyph, 16 px gap, one label line), for a sheet whose
+/// choices are still loading. Nothing here is announced.
+class SkeletonMenuRows extends StatelessWidget {
+  const SkeletonMenuRows({this.count = 4, super.key});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (var i = 0; i < count; i++)
+            const SizedBox(
+              height: 52,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+                child: Row(
+                  spacing: AppSpaceTokens.s16,
+                  children: <Widget>[
+                    Skeleton.block(width: 24, height: 24, radius: 6),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Skeleton.block(width: 140, height: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
