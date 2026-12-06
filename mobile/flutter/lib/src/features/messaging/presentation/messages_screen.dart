@@ -142,6 +142,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                 ),
                 AsyncError() => Center(
                   child: SingleChildScrollView(
+                    padding: _barClearance(context),
                     child: StateMessage(
                       kind: StateMessageKind.error,
                       icon: LucideIcons.circleAlert,
@@ -182,6 +183,10 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   }
 }
 
+/// Room under a state for the tab bar the body runs beneath, so it centres in the visible gap.
+EdgeInsets _barClearance(BuildContext context) =>
+    EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom);
+
 class _Rows extends ConsumerWidget {
   const _Rows({
     required this.inPanes,
@@ -202,6 +207,7 @@ class _Rows extends ConsumerWidget {
       final empty = nothingYet;
       return Center(
         child: SingleChildScrollView(
+          padding: _barClearance(context),
           child: StateMessage(
             kind: StateMessageKind.empty,
             icon: empty ? LucideIcons.mail : LucideIcons.searchX,
