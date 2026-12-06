@@ -6,7 +6,12 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/ui/app_switch.dart';
+import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/choice_row.dart';
+import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_broadcast_screen.dart';
@@ -61,6 +66,7 @@ Future<_Rig> _pump(
   bool designer = true,
   bool settle = true,
   Duration poll = Duration.zero,
+  List<Override> overrides = const <Override>[],
 }) async {
   disableTestAnimations(tester);
   tester.view
@@ -105,6 +111,7 @@ Future<_Rig> _pump(
         ),
       ),
       liveRoomPollProvider.overrideWithValue(poll),
+      ...overrides,
       liveVideoBuilderProvider.overrideWithValue(
         (
           context, {
@@ -190,6 +197,22 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(live.calls, contains('comment Lovely'));
       expect(find.text('Lovely'), findsOneWidget);
+    });
+
+    testWidgets('a pinned look shows its chip and a quiet chat says so', (
+      tester,
+    ) async {
+      final live = StubLive()
+        ..streams = <LiveStream>[
+          aStream(
+            's1',
+            commentsEnabled: false,
+            lookPostId: 'post-ifeoma-lace-gown',
+          ),
+        ];
+      await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
+      expect(find.byType(LookTagChip), findsOneWidget);
+      expect(find.text('Comments are off'), findsOneWidget);
     });
 
     testWidgets('a reaction is sent to the engine', (tester) async {
@@ -373,6 +396,32 @@ void main() {
       );
     });
 
+    testWidgets('a pinned look and the chat switch go to the engine', (
+      tester,
+    ) async {
+      final live = StubLive();
+      final looks = await PostRepositoryFake().postsBy('maisonadaora');
+      await _pump(
+        tester,
+        const GoLiveScreen(),
+        live: live,
+        overrides: <Override>[
+          ownLooksProvider.overrideWith((ref) async => looks),
+        ],
+      );
+      await tester.enterText(find.byType(EditableText).first, 'Show');
+      await tester.tap(find.text('Choose a look'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(AppChoiceRow).at(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(AppSwitch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Go Live').last);
+      await tester.pumpAndSettle();
+      expect(live.pinnedLook, isNotNull);
+      expect(live.commentsAllowed, isFalse);
+    });
+
     testWidgets('a denied camera says so and offers Try Again', (tester) async {
       await _pump(
         tester,
@@ -524,7 +573,12 @@ void main() {
       expect(find.text('318'), findsOneWidget);
       expect(find.text('4.1k'), findsOneWidget);
       expect(find.text('Processing the video'), findsOneWidget);
-      expect(find.text('Post as Reel'), findsNothing);
+      expect(find.text('New Followers'), findsOneWidget);
+      expect(find.text('86'), findsOneWidget);
+      final post = tester.widget<Button>(
+        find.widgetWithText(Button, 'Post as Reel'),
+      );
+      expect(post.onPressed, isNull);
       expect(find.text('Discard'), findsOneWidget);
     });
 

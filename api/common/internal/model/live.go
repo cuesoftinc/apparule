@@ -41,6 +41,9 @@ type LiveStream struct {
 	Followed          bool          `json:"followed"`
 	Playback          *LivePlayback `json:"playback,omitempty"`
 	CommentsSlowModeS int           `json:"comments_slow_mode_s"`
+	// CommentsEnabled is false when the host turned the chat off; LookPostID is the look pinned to the live.
+	CommentsEnabled bool    `json:"comments_enabled"`
+	LookPostID      *string `json:"look_post_id"`
 	// Reactions are the running totals by kind (heart, applause, fire) while the stream is live.
 	Reactions map[string]int `json:"reactions,omitempty"`
 
@@ -74,6 +77,7 @@ type LiveSummary struct {
 	UniqueViewer int        `json:"unique_viewers"`
 	CommentCount int        `json:"comment_count"`
 	HeartCount   int        `json:"heart_count"`
+	NewFollowers int        `json:"new_followers"`
 	Replay       LiveReplay `json:"replay"`
 }
 
@@ -167,6 +171,8 @@ type Attendee struct {
 	CreatedAt time.Time `json:"created_at"`
 	// Followed is true when the host reading the list follows this designer.
 	Followed bool `json:"followed"`
+	// City is where the person says they live, when they said.
+	City string `json:"city,omitempty"`
 }
 
 type FashionWeek struct {

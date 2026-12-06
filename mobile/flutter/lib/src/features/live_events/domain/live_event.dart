@@ -22,6 +22,7 @@ class LiveStream {
     this.manifestUrl,
     this.reactions = const <String, int>{},
     this.hostId = '',
+    this.commentsEnabled = true,
   });
 
   final String id;
@@ -49,6 +50,9 @@ class LiveStream {
   /// The host's account id; empty when the source does not say.
   final String hostId;
 
+  /// False when the host turned the chat off.
+  final bool commentsEnabled;
+
   /// This stream with [manifestUrl] set.
   LiveStream withManifest(String? manifestUrl) => LiveStream(
     id: id,
@@ -66,6 +70,7 @@ class LiveStream {
     manifestUrl: manifestUrl,
     reactions: reactions,
     hostId: hostId,
+    commentsEnabled: commentsEnabled,
   );
 }
 
@@ -228,8 +233,10 @@ class LiveIngest {
   String get publishUrl => '$url/$streamKey';
 }
 
-/// What a replay of an ended live is doing.
-enum ReplayState { none, processing, ready, failed }
+/// What a replay of an ended live is doing: [none] while the recording has
+/// not arrived, [ready] once it can be posted, [processing] while the posted
+/// replay is made, [published] once it is a Reel.
+enum ReplayState { none, ready, processing, published, failed }
 
 /// How a live went, read by its host once it ended (`GET /live/{id}/summary`).
 @immutable
@@ -240,6 +247,7 @@ class LiveSummary {
     required this.unique,
     required this.comments,
     required this.hearts,
+    this.newFollowers = 0,
     this.replay = ReplayState.none,
     this.replayPostId,
     this.cut = false,
@@ -250,6 +258,9 @@ class LiveSummary {
   final int unique;
   final int comments;
   final int hearts;
+
+  /// People who followed the host while the live ran.
+  final int newFollowers;
   final ReplayState replay;
   final String? replayPostId;
 
@@ -268,6 +279,7 @@ class EventAttendee {
     required this.going,
     this.isDesigner = false,
     this.following = false,
+    this.city = '',
   });
 
   final String id;
@@ -279,4 +291,7 @@ class EventAttendee {
   final bool going;
   final bool isDesigner;
   final bool following;
+
+  /// Where the person says they live; empty when they did not say.
+  final String city;
 }

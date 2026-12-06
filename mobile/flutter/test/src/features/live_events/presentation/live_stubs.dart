@@ -13,6 +13,8 @@ LiveStream aStream(
   DateTime? startsAt,
   Map<String, int> reactions = const <String, int>{},
   int watching = 1200,
+  bool commentsEnabled = true,
+  String? lookPostId,
 }) => LiveStream(
   id: id,
   host: 'zainab',
@@ -28,6 +30,8 @@ LiveStream aStream(
   startsAt: startsAt,
   reactions: reactions,
   hostId: 'acc-zainab',
+  commentsEnabled: commentsEnabled,
+  lookPostId: lookPostId,
 );
 
 Event event(
@@ -96,6 +100,8 @@ class StubLive implements LiveRepository {
   LiveSummary? summaryValue;
   Object? summaryError;
   final List<String> calls = <String>[];
+  String? pinnedLook;
+  bool? commentsAllowed;
 
   @override
   Future<List<LiveStream>> liveNow() async {
@@ -129,8 +135,14 @@ class StubLive implements LiveRepository {
   }
 
   @override
-  Future<LiveStream> goLive({required String title, String? lookPostId}) async {
+  Future<LiveStream> goLive({
+    required String title,
+    String? lookPostId,
+    bool allowComments = true,
+  }) async {
     calls.add('goLive $title');
+    pinnedLook = lookPostId;
+    commentsAllowed = allowComments;
     if (goLiveError != null) throw goLiveError!;
     return aStream('new', state: LiveState.upcoming);
   }
@@ -168,7 +180,7 @@ class StubLive implements LiveRepository {
           unique: 2400,
           comments: 318,
           hearts: 4100,
-          replay: ReplayState.processing,
+          newFollowers: 86,
         );
   }
 
@@ -232,6 +244,7 @@ class StubEvents implements EventRepository {
     String description = '',
     String? fashionWeekId,
     String timezone = 'UTC',
+    String country = '',
   }) async {
     calls.add('create $title');
     if (createError != null) throw createError!;
@@ -241,6 +254,7 @@ class StubEvents implements EventRepository {
       'venue': venue,
       'city': city,
       'week': fashionWeekId,
+      'country': country,
     };
     return event('made');
   }

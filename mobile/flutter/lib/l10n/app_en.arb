@@ -3171,5 +3171,10 @@
   "summaryCutBody": "Your live was stopped because it broke our rules.",
   "summaryErrorTitle": "Couldn’t load your summary",
   "eventCreateTimeConfirm": "Select Time",
-  "liveViewerTitle": "Live"
+  "liveViewerTitle": "Live",
+  "summaryNewFollowers": "New Followers",
+  "summaryReplayPublished": "Your replay is on your profile",
+  "goLivePinnedNone": "None",
+  "liveViewerCommentsOff": "Comments are off",
+  "goLivePinnedHint": "Choose a look"
 }

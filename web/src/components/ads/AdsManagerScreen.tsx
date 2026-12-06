@@ -31,7 +31,7 @@ function NewCampaignButton() {
   return (
     <Link
       href={NEW_CAMPAIGN}
-      className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+      className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
     >
       <Plus size={18} aria-hidden />
       New Campaign
@@ -131,7 +131,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
         />
         <p className="px-2 text-micro text-text-2">Last 30 Days</p>
         <AdStats
-          className="mt-8"
+          className="mt-14"
           items={[
             { label: "Reached", value: formatReach(stats.reached) },
             { label: "Clicks", value: formatCount(stats.clicks) },
@@ -169,7 +169,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
             ))
           )}
         </ul>
-        <div className="sticky bottom-0 bg-bg px-2 pb-4 pt-2 md:pb-6">
+        <div className="sticky bottom-0 bg-bg px-2 pb-4 pt-2 max-md:bottom-24 md:pb-6">
           <NewCampaignButton />
         </div>
       </section>

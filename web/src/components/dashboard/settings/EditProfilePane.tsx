@@ -93,7 +93,7 @@ export function EditProfilePane() {
         />
       ) : (
         <form
-          className="flex flex-col gap-3 px-4 pb-8 pt-4"
+          className="flex flex-col gap-3 px-4 pb-8 pt-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (dirty && valid && !saving) void save();
@@ -151,7 +151,7 @@ export function EditProfilePane() {
                   maxLength={BIO_MAX}
                   rows={2}
                   onChange={(e) => setBio(e.target.value)}
-                  className={`${lineInputClass()} h-auto min-h-12 resize-none py-3`}
+                  className={`${lineInputClass()} h-auto min-h-14 resize-none py-4`}
                 />
               )}
             </LineField>

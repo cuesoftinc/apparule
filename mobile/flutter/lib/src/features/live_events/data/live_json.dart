@@ -30,6 +30,8 @@ LiveStream liveStreamFromJson(Map<String, dynamic> json) {
         e.key: (e.value as num?)?.toInt() ?? 0,
     },
     hostId: host.id,
+    commentsEnabled: json['comments_enabled'] as bool? ?? true,
+    lookPostId: json['look_post_id'] as String?,
   );
 }
 
@@ -131,9 +133,11 @@ LiveSummary liveSummaryFromJson(Map<String, dynamic> json) {
     unique: (json['unique_viewers'] as num?)?.toInt() ?? 0,
     comments: (json['comment_count'] as num?)?.toInt() ?? 0,
     hearts: (json['heart_count'] as num?)?.toInt() ?? 0,
+    newFollowers: (json['new_followers'] as num?)?.toInt() ?? 0,
     replay: switch (replay['state']) {
+      'ready' => ReplayState.ready,
       'processing' => ReplayState.processing,
-      'ready' || 'published' => ReplayState.ready,
+      'published' => ReplayState.published,
       'failed' => ReplayState.failed,
       _ => ReplayState.none,
     },
@@ -153,6 +157,7 @@ EventAttendee eventAttendeeFromJson(Map<String, dynamic> json) {
     going: json['state'] == 'going',
     isDesigner: who.isDesigner,
     following: json['followed'] as bool? ?? false,
+    city: json['city'] as String? ?? '',
   );
 }
 

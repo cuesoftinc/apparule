@@ -58,7 +58,6 @@ export function CampaignRow({
       className={clsx(
         "group flex cursor-pointer items-center gap-3.5 rounded-card py-2 pl-3 pr-2",
         "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
-        selected && "bg-raised",
         className,
       )}
     >

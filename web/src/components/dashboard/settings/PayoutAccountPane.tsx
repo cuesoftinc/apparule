@@ -86,7 +86,7 @@ export function PayoutAccountPane() {
         </div>
       ) : (
         <form
-          className="flex flex-col gap-3 px-4 pb-8 pt-4"
+          className="flex flex-col gap-3 px-4 pb-8 pt-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (resolution.phase === "resolved") void confirm();

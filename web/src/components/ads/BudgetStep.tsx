@@ -79,7 +79,7 @@ export function BudgetStep() {
   return (
     <AdsStepFrame>
       <div data-testid="budget-step">
-        <h2 className="mt-8 text-title font-bold text-text">
+        <h2 className="mt-9 text-title font-bold text-text">
           Set Budget and Dates
         </h2>
         <DialogField

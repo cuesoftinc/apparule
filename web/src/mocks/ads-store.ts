@@ -188,6 +188,20 @@ function seedCampaigns(now: number): Stored[] {
       { reached: 940, clicks: 52, saves: 18 },
       [80, 140, 210, 170, 320, 110, 60],
     ),
+    make(
+      "camp-peplum-top",
+      "Peplum Top Launch",
+      "ended",
+      img("w16"),
+      1_250_000,
+      {
+        starts_at: new Date(now - 40 * DAY).toISOString(),
+        ends_at: new Date(now - 33 * DAY).toISOString(),
+        remaining_minor: 0,
+      },
+      { reached: 740, clicks: 40, saves: 9 },
+      [60, 110, 150, 120, 190, 70, 40],
+    ),
   ];
 }
 
@@ -693,9 +707,14 @@ export class AdsStore {
   report(username: string, id: string): AdReport {
     const stored = this.find(username, id);
     const c = stored.campaign;
-    const start = Date.parse(c.starts_at);
+    // The last seven days, the oldest first, ending today.
+    const today = Date.UTC(
+      new Date(this.now()).getUTCFullYear(),
+      new Date(this.now()).getUTCMonth(),
+      new Date(this.now()).getUTCDate(),
+    );
     const rows = stored.daily_reach.map((reach, i) => ({
-      day: new Date(start + i * DAY).toISOString().slice(0, 10),
+      day: new Date(today - (6 - i) * DAY).toISOString().slice(0, 10),
       reach,
       impressions: reach * 3,
     }));

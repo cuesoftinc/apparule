@@ -103,7 +103,7 @@ export function CreativeStep() {
         />
       ) : (
         <div data-testid="creative-step">
-          <h2 className="mt-8 text-title font-bold text-text">
+          <h2 className="mt-9 text-title font-bold text-text">
             Choose What to Promote
           </h2>
           <p className="text-body text-text-2">
@@ -128,9 +128,9 @@ export function CreativeStep() {
                 ? "Picture for the story ad"
                 : "Look to promote"
             }
-            className="mt-4 grid grid-cols-3 gap-3"
+            className="mt-4 grid grid-cols-3 gap-y-4"
           >
-            {posts.map((post) => {
+            {posts.map((post, index) => {
               const selected = draft.postId === post.id;
               const media = post.media[0];
               return (
@@ -142,7 +142,10 @@ export function CreativeStep() {
                   aria-label={post.caption}
                   onClick={() => choose(post)}
                   className={clsx(
-                    "relative aspect-[4/5] w-full cursor-pointer overflow-hidden rounded-[6px] bg-raised",
+                    "relative aspect-[4/5] w-[112px] cursor-pointer overflow-hidden rounded-[6px] bg-raised",
+                    index % 3 === 0 && "justify-self-start",
+                    index % 3 === 1 && "justify-self-center",
+                    index % 3 === 2 && "justify-self-end",
                     "outline-offset-2 transition-shadow duration-120 ease-standard motion-reduce:transition-none",
                     selected
                       ? "ring-2 ring-accent"

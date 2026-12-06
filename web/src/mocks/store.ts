@@ -355,7 +355,9 @@ export class MockStore {
   // -- auth & profile -------------------------------------------------------
 
   me(username: string): Account {
-    return deepClone(this.accountByUsername(username));
+    const account = this.accountByUsername(username);
+    const designer = this.designerByUsername(username);
+    return deepClone({ ...account, bio: account.bio ?? designer?.bio });
   }
 
   updateMe(

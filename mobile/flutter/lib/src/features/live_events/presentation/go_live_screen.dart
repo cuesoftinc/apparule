@@ -4,11 +4,15 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
+import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -38,6 +42,8 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
   bool _ready = false;
   bool _starting = false;
   bool _titleMissing = false;
+  String? _lookId;
+  bool _allowComments = true;
   _Denied _denied = _Denied.none;
   String? _pausedUntil;
   String? _failure;
@@ -160,7 +166,29 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
               if (_titleMissing) setState(() => _titleMissing = false);
             },
           ),
-          const SizedBox(height: AppSpaceTokens.s16),
+          const SizedBox(height: AppSpaceTokens.s12),
+          Builder(
+            builder: (context) {
+              final looks = ref.watch(ownLooksProvider).value ?? const <Post>[];
+              final chosen = looks.where((p) => p.id == _lookId).firstOrNull;
+              return UnderlineSelect(
+                label: l10n.goLivePinned,
+                value: chosen == null ? null : lookLabel(chosen),
+                hintText: l10n.goLivePinnedHint,
+                onPressed: looks.isEmpty
+                    ? null
+                    : () => unawaited(_pickLook(looks)),
+              );
+            },
+          ),
+          const SizedBox(height: AppSpaceTokens.s8),
+          _SwitchRow(
+            icon: AppIcons.comment,
+            label: l10n.goLiveComments,
+            value: _allowComments,
+            onChanged: (v) => setState(() => _allowComments = v),
+          ),
+          const SizedBox(height: AppSpaceTokens.s8),
           Text(
             l10n.goLiveNote,
             style: context.appType.caption.copyWith(
@@ -179,6 +207,23 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
     );
   }
 
+  Future<void> _pickLook(List<Post> looks) async {
+    final l10n = context.l10n;
+    final picked = await showAppSelectSheet<String>(
+      context,
+      title: l10n.goLivePinned,
+      selected: _lookId ?? '',
+      options: <AppSelectOption<String>>[
+        AppSelectOption<String>(value: '', label: l10n.goLivePinnedNone),
+        for (final p in looks)
+          AppSelectOption<String>(value: p.id, label: lookLabel(p)),
+      ],
+    );
+    if (picked != null && mounted) {
+      setState(() => _lookId = picked.isEmpty ? null : picked);
+    }
+  }
+
   Future<void> _goLive() async {
     final title = _title.text.trim();
     if (title.isEmpty) {
@@ -191,7 +236,11 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
     });
     final repo = ref.read(liveRepositoryProvider);
     try {
-      final stream = await repo.goLive(title: title);
+      final stream = await repo.goLive(
+        title: title,
+        lookPostId: _lookId,
+        allowComments: _allowComments,
+      );
       LiveIngest? ingest;
       for (var i = 0; i < 30 && mounted && ingest == null; i++) {
         ingest = await repo.ingest(stream.id);
@@ -224,6 +273,44 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
         }
       });
     }
+  }
+}
+
+/// An icon, a label and a switch, the shape of the Figma setup rows.
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+      child: Row(
+        children: <Widget>[
+          const SizedBox(width: AppSpaceTokens.s16),
+          Icon(icon, size: 20, color: colors.textPrimary),
+          const SizedBox(width: AppSpaceTokens.s12),
+          Expanded(
+            child: Text(
+              label,
+              style: context.appType.body.copyWith(color: colors.textPrimary),
+            ),
+          ),
+          AppSwitch(value: value, onChanged: onChanged, semanticLabel: label),
+          const SizedBox(width: AppSpaceTokens.s8),
+        ],
+      ),
+    );
   }
 }
 

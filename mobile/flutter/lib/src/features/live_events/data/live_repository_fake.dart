@@ -99,7 +99,11 @@ class LiveRepositoryFake implements LiveRepository {
   }
 
   @override
-  Future<LiveStream> goLive({required String title, String? lookPostId}) async {
+  Future<LiveStream> goLive({
+    required String title,
+    String? lookPostId,
+    bool allowComments = true,
+  }) async {
     final host = sampleOf(viewer);
     final stream = LiveStream(
       id: 'live-own-${_streams.length + 1}',
@@ -112,6 +116,7 @@ class LiveRepositoryFake implements LiveRepository {
       watching: 1,
       peak: 1,
       lookPostId: lookPostId,
+      commentsEnabled: allowComments,
     );
     _streams.add(stream);
     return stream;
@@ -135,7 +140,8 @@ class LiveRepositoryFake implements LiveRepository {
       unique: s.peak + 1000,
       comments: (_comments[id] ?? const <LiveComment>[]).length,
       hearts: _hearts[id] ?? 0,
-      replay: ReplayState.processing,
+      newFollowers: 86,
+      replay: ReplayState.none,
     );
   }
 
@@ -231,6 +237,7 @@ class EventRepositoryFake implements EventRepository {
     String description = '',
     String? fashionWeekId,
     String timezone = 'UTC',
+    String country = '',
   }) async {
     final host = sampleOf(viewer);
     final event = Event(
