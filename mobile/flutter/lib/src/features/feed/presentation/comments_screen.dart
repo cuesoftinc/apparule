@@ -5,6 +5,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -13,6 +14,7 @@ import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
+import 'package:apparule/src/core/ui/sheet.dart' show kModalDim, sheetCardWidth;
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -26,8 +28,25 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:cupertino_native_better/cupertino_native_better.dart'
     show CNTabBarRouteObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Opens the comments of a post: the full-height route on a phone, and from
+/// medium windows up a card on the window-wide modal host, centred on the
+/// whole window.
+Future<void> showPostComments(BuildContext context, String postId) {
+  if (context.windowClass.isCompact) {
+    return PostCommentsRoute(id: postId).push<void>(context);
+  }
+  return showGeneralDialog<void>(
+    context: ModalHost.contextFor(context),
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: kModalDim,
+    pageBuilder: (context, animation, secondaryAnimation) =>
+        CommentsScreen(postId: postId),
+  );
+}
 
 /// The Figma `Comments Sheet State` (Context Feed): a 20 dp top radius
 /// sheet over the dimmed screen with a handle, the title, the comment list
@@ -86,12 +105,13 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
     final keyboard = media.viewInsets.bottom;
     // Figma sheet: 581 dp of content over the system inset (the frame's 24 dp
     // safe area), never taller than the screen below the status bar.
-    // From medium windows up it is a centred card, 540 wide and 640 high with
-    // every corner round (the iPad frames).
+    // From medium windows up it is a centred card, 553 high with every
+    // corner 20 and no handle (the iPad frames), 540 wide at the mini and 580
+    // at the 11 inch.
     final card = context.windowClass.hasRail;
     final inset = keyboard > 0 || card ? 0.0 : media.padding.bottom;
     final height = card
-        ? math.min<double>(640, media.size.height - keyboard - 2 * 32)
+        ? math.min<double>(553, media.size.height - keyboard - 2 * 32)
         : math.min(
             581 + inset,
             media.size.height -
@@ -99,7 +119,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                 media.padding.top -
                 AppSpaceTokens.s12,
           );
-    final cardWidth = math.min(540, media.size.width - 2 * AppSpaceTokens.s16);
+    final cardWidth = sheetCardWidth(media.size);
     final cardLeft = card ? (media.size.width - cardWidth) / 2 : 0.0;
     final cardBottom = card
         ? keyboard + math.max(32.0, (media.size.height - keyboard - height) / 2)
@@ -129,7 +149,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
               offset: Offset(0, _dragOffset),
               child: ClipRRect(
                 borderRadius: card
-                    ? BorderRadius.circular(32)
+                    ? BorderRadius.circular(context.appRadii.xl)
                     : BorderRadius.vertical(
                         top: Radius.circular(context.appRadii.xl),
                       ),
@@ -144,23 +164,31 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                         child: Column(
                           children: <Widget>[
                             SizedBox(
-                              height: ios ? 29 : 48,
-                              child: Align(
-                                alignment: Alignment.topCenter,
-                                child: Padding(
-                                  padding: EdgeInsets.only(top: ios ? 13 : 22),
-                                  child: Container(
-                                    width: ios ? 36 : 32,
-                                    height: ios ? 5 : 4,
-                                    decoration: BoxDecoration(
-                                      color: colors.lineStrong,
-                                      borderRadius: BorderRadius.circular(
-                                        context.appRadii.full,
+                              height: card
+                                  ? 1
+                                  : ios
+                                  ? 29
+                                  : 48,
+                              child: card
+                                  ? null
+                                  : Align(
+                                      alignment: Alignment.topCenter,
+                                      child: Padding(
+                                        padding: EdgeInsets.only(
+                                          top: ios ? 13 : 22,
+                                        ),
+                                        child: Container(
+                                          width: ios ? 36 : 32,
+                                          height: ios ? 5 : 4,
+                                          decoration: BoxDecoration(
+                                            color: colors.lineStrong,
+                                            borderRadius: BorderRadius.circular(
+                                              context.appRadii.full,
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ),
-                              ),
                             ),
                             Container(
                               height: 38,
@@ -256,6 +284,17 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
     });
   }
 
+  /// Opens a commenter's profile; the card on the modal host closes first so
+  /// the profile is not left under it.
+  void _openProfile(String username) {
+    final router = GoRouter.of(context);
+    final navigator = Navigator.of(context);
+    if (navigator == ModalHost.navigatorKey.currentState) navigator.pop();
+    unawaited(
+      router.push<void>(PublicProfileRoute(username: username).location),
+    );
+  }
+
   void _armReply(PostComment comment) {
     setState(() => _replyTo = comment);
     _composer.text = '@${comment.author.username} ';
@@ -336,11 +375,7 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
             likeCount: comment.likeCount > 0
                 ? formatCount(comment.likeCount)
                 : null,
-            onAuthor: () => unawaited(
-              PublicProfileRoute(
-                username: comment.author.username,
-              ).push<void>(context),
-            ),
+            onAuthor: () => _openProfile(comment.author.username),
             onReply: () => _armReply(comment),
             onLike: () => unawaited(
               runAction(
