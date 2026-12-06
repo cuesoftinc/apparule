@@ -263,6 +263,9 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   }
 
   @override
+  bool get canRequestPayout => true;
+
+  @override
   Future<Earnings> requestPayout() async {
     await _ensureLoaded();
     maybeFailNext();
