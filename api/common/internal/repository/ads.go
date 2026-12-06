@@ -31,7 +31,8 @@ type AdCampaignRow struct {
 const adCampaignCols = `c.id, c.account_id, c.designer_id, c.name, c.status, c.paused_reason, c.placements, c.audience, c.currency,
 	c.budget_minor, c.spent_minor, c.pending_budget_minor, c.daily_cap_minor, c.frequency_cap_per_day,
 	c.cpm_feed_minor, c.cpm_story_minor, c.starts_at, c.ends_at, c.paid_at, c.commerce_state, c.refund_requested_at, c.created_at,
-	cr.id, cr.kind, cr.post_id, cr.media_id, m.object_key, cr.headline, cr.cta, cr.review_state, cr.rejection_reason`
+	cr.id, cr.kind, cr.post_id, cr.media_id,
+	coalesce(m.object_key, (SELECT pm.object_key FROM post_media pm WHERE pm.post_id = cr.post_id ORDER BY pm.position LIMIT 1)), cr.headline, cr.cta, cr.review_state, cr.rejection_reason`
 
 const adCampaignFrom = ` FROM ad_campaign c JOIN ad_creative cr ON cr.campaign_id = c.id LEFT JOIN media m ON m.id = cr.media_id`
 

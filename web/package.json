@@ -23,7 +23,8 @@
     "check:account-contract": "node scripts/check-account-contract.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:glyph": "GLYPH=1 playwright test"
   },
   "repository": {
     "type": "git",

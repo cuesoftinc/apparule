@@ -336,9 +336,9 @@ export const normaliseVideo = async (
     const still = join(dir, "poster.jpg");
     const posterRun = await execute([
       ...common,
-      ...reading("mov", 2 * limits.maxEdge * limits.maxEdge),
       "-ss",
       String(Math.min(1, seconds / 2)),
+      ...reading("mov", 2 * limits.maxEdge * limits.maxEdge),
       "-i",
       target,
       "-map",

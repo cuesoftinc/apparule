@@ -62,6 +62,9 @@ type StoryTrayItem struct {
 	LatestAt time.Time  `json:"latest_at"`
 	HasLive  bool       `json:"has_live,omitempty"`
 	Own      bool       `json:"own,omitempty"`
+	// Sponsored is set on the story ad group the ads domain places in the
+	// tray; the group has no stories of its own to fetch.
+	Sponsored *Sponsored `json:"sponsored,omitempty"`
 }
 
 type StoryViewer struct {
