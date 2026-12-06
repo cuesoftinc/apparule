@@ -127,7 +127,7 @@ class StoryViewersSheet extends ConsumerWidget {
               replied: v.replied,
               onPressed: v.replied
                   ? () => unawaited(_openChat(context, ref, v))
-                  : null,
+                  : () => unawaited(_openProfile(context, v)),
             ),
           MenuItem(
             icon: AppIcons.close,
@@ -212,6 +212,9 @@ class StoryViewersSheet extends ConsumerWidget {
     height: region,
     child: Center(child: child),
   );
+
+  Future<void> _openProfile(BuildContext context, StoryViewer viewer) =>
+      PublicProfileRoute(username: viewer.username).push<void>(context);
 
   Future<void> _openChat(
     BuildContext context,

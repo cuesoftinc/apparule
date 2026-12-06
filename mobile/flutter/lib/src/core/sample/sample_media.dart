@@ -50,14 +50,8 @@ const List<String> sampleLookStills = <String>[
   'ytc-varsity',
 ];
 
-/// The asset path of a person's own avatar. The seeded designers that
-/// already front their published work keep that photo.
-String sampleAvatarAsset(String username) => switch (username) {
-  'iyabo.asooke' => 'assets/seed/dev/social/looks/iyabo-asooke-jacket.jpg',
-  'aisha.garba.atelier' =>
-    'assets/seed/dev/social/looks/aisha-linen-kaftan.jpg',
-  _ => '$_social/avatars/$username.jpg',
-};
+/// The asset path of a person's own avatar.
+String sampleAvatarAsset(String username) => '$_social/avatars/$username.jpg';
 
 /// The asset path of a look still.
 String sampleLookAsset(String slug) => '$_social/looks/$slug.jpg';

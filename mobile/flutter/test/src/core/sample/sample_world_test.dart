@@ -205,6 +205,13 @@ void main() {
   test('avatars are distinct per person and exist', () {
     final assets = samplePeople.map((p) => p.avatarAsset).toList();
     expect(assets.toSet(), hasLength(assets.length));
+    for (final person in samplePeople) {
+      expect(
+        person.avatarAsset,
+        endsWith('/avatars/${person.username}.jpg'),
+        reason: person.username,
+      );
+    }
     for (final asset in assets) {
       expect(File(asset).existsSync(), isTrue, reason: asset);
     }

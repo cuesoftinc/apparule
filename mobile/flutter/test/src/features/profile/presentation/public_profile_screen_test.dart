@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/sample/sample_people.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
@@ -70,6 +72,37 @@ void main() {
     // temi follows adaora: the quiet Following button beside Message.
     expect(find.widgetWithText(Button, 'Following'), findsOneWidget);
     expect(find.widgetWithText(Button, 'Message'), findsOneWidget);
+  });
+
+  testWidgets('every seeded person opens a full profile with a face, bio '
+      'and counts that equal their lists', (tester) async {
+    final repository = PostRepositoryFake(now: () => pinned);
+    for (final person in samplePeople) {
+      final profile = await repository.publicProfile(person.username);
+      expect(profile.avatarUrl, isNotNull, reason: person.username);
+      expect(profile.bio, person.bio, reason: person.username);
+      expect(
+        (await repository.followersOf(person.username)).length,
+        profile.followersCount,
+        reason: person.username,
+      );
+      expect(
+        (await repository.followingOf(person.username)).length,
+        profile.followingCount,
+        reason: person.username,
+      );
+      if (profile.isDesigner) {
+        expect(
+          (await repository.postsBy(person.username)).length,
+          profile.postsCount,
+          reason: person.username,
+        );
+      }
+      await pump(tester, person.username);
+      expect(find.text('@${person.username}'), findsOneWidget);
+      expect(find.text(person.displayName), findsOneWidget);
+      expect(find.byType(Avatar), findsWidgets, reason: person.username);
+    }
   });
 
   testWidgets('MI-7: Follow morphs to Following through the graph', (
