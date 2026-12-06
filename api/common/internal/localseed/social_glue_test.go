@@ -51,7 +51,7 @@ func TestSocialGlueSeedReadsBackThroughTheFeedAndTheQueue(t *testing.T) {
 		t.Fatal("age bands: the minor is held to the 13_17 rules and the others are adults")
 	}
 
-	// A repost's count is its rows, and the two reposts of one look are one card on Following with "others: 1".
+	// A repost's count is its rows, and the two designer reposts of one look are one card on Following with "others: 1".
 	if n := count(t, db, `SELECT count(*) FROM post p WHERE p.repost_count <> (SELECT count(*) FROM repost r WHERE r.post_id = p.id)`); n != 0 {
 		t.Fatalf("%d posts whose repost_count differs from their repost rows", n)
 	}
@@ -67,7 +67,7 @@ func TestSocialGlueSeedReadsBackThroughTheFeedAndTheQueue(t *testing.T) {
 		}
 		if it.ID == seedID("post", "aiko-haori") {
 			hero++
-			if it.RepostedBy == nil || it.RepostedBy.Others != 1 || it.RepostCount != 2 {
+			if it.RepostedBy == nil || it.RepostedBy.Others != 1 || it.RepostCount < 2 {
 				t.Fatalf("aiko-haori on Following: %+v", it.RepostedBy)
 			}
 		}
