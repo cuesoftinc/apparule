@@ -220,18 +220,10 @@
   },
   {
    "key": "reel-salimata-runway",
-   "origin": "Mixkit",
-   "title": "Girl walking on the runway ",
-   "page_url": "https://mixkit.co/free-stock-video/girl-walking-on-the-runway-47779/",
-   "download_url": "https://assets.mixkit.co/videos/47779/47779-720.mp4",
-   "author": "olegbadak",
-   "licence": "Mixkit Stock Video Free License",
-   "licence_url": "https://mixkit.co/license/#videoFree",
-   "checked": "2026-12-06",
-   "downloaded": "2026-12-06",
-   "start_s": 0,
-   "length_s": 18,
-   "crop_x": 0.5
+   "origin": "generated",
+   "title": "Red gown runway walk",
+   "licence": "Owner-generated synthetic clip (Higgsfield Seedance 2.5); no third-party footage",
+   "note": "no download; built from reel-<key>.mp4 in SEED_REELS_SRC"
   },
   {
    "key": "reel-salimata-catwalk",
