@@ -105,13 +105,17 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                     onFilter: () => setState(() => _unreadOnly = !_unreadOnly),
                   ),
                   const SizedBox(height: AppSpaceTokens.s12),
-                  AppSegmentedControl<MessagesFolder>(
-                    segments: <(MessagesFolder, String)>[
-                      (MessagesFolder.primary, l10n.messagesTabPrimary),
-                      (MessagesFolder.requests, l10n.messagesTabRequests),
-                    ],
-                    selected: _folder,
-                    onChanged: (folder) => setState(() => _folder = folder),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: AppSegmentedControl<MessagesFolder>(
+                      segments: <(MessagesFolder, String)>[
+                        (MessagesFolder.primary, l10n.messagesTabPrimary),
+                        (MessagesFolder.requests, l10n.messagesTabRequests),
+                      ],
+                      selected: _folder,
+                      onChanged: (folder) => setState(() => _folder = folder),
+                    ),
                   ),
                 ],
               ),
