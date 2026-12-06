@@ -313,7 +313,9 @@ export function ReelsScreen() {
       data-testid="reels-screen"
       className={clsx(
         "relative flex h-dvh items-center justify-center overflow-hidden bg-bg",
-        phone ? "p-0" : "px-6 py-6",
+        // The shell leaves room for the floating tab bar below 768 px; the
+        // stage runs under it, as in the phone frame.
+        phone ? "-mb-24 p-0" : "px-6 py-6",
       )}
     >
       <h1 className="sr-only">Reels</h1>
