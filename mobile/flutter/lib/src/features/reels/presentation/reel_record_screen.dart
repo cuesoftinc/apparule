@@ -221,10 +221,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                 ),
               );
             }
-            return CameraCard(
-              portraitWidth: card.width,
-              builder: _stack,
-            );
+            return CameraCard(portraitWidth: card.width, builder: _stack);
           },
         ),
       ),
