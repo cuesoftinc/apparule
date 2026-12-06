@@ -76,8 +76,14 @@ test.describe("desktop 1440", () => {
 
   test("like and save persist across a reload", async ({ page }) => {
     await openReels(page);
-    await page.getByRole("button", { name: "Like", exact: true }).click();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/like") && r.ok()),
+      page.getByRole("button", { name: "Like", exact: true }).click(),
+    ]);
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/save") && r.ok()),
+      page.getByRole("button", { name: "Save", exact: true }).click(),
+    ]);
     await expect(page.getByRole("button", { name: "Unlike" })).toBeVisible();
     await expect(page.getByText("3.8k")).toBeVisible();
     await page.reload();
