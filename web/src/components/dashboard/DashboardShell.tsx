@@ -47,6 +47,9 @@ function activeKeyFor(pathname: string, ownUsername: string | null): string {
   ) {
     return "profile";
   }
+  // Another account's profile (`/dashboard/{username}`) keeps You lit, as the
+  // phone bar does (Figma Web 03).
+  if (/^\/dashboard\/[^/]+\/?$/.test(pathname)) return "profile";
   return "";
 }
 

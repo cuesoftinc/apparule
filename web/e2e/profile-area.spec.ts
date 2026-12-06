@@ -43,7 +43,9 @@ test.describe("desktop 1440", () => {
     await expect(
       page.getByRole("heading", { name: "@amara.designs" }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Create" })).toBeVisible();
+    await expect(
+      page.locator("#main").getByRole("button", { name: "Create" }),
+    ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Edit Profile" }),
     ).toBeVisible();
@@ -149,13 +151,13 @@ test.describe("desktop 1440", () => {
     request,
   }) => {
     const as = { headers: { "x-mock-actor": "ada.eze" } };
+    await signIn(page);
     const posts = await (
       await request.get("/api/mock/v1/profiles/amara.designs/posts", as)
     ).json();
     const id = posts.items[0].id as string;
     const res = await request.post(`/api/mock/v1/posts/${id}/repost`, as);
     expect(res.ok()).toBeTruthy();
-    await signIn(page);
     await page.goto("/dashboard/ada.eze");
     await page.getByRole("tab", { name: "Reposts" }).click();
     const grid = page.getByTestId("profile-grid");
@@ -194,7 +196,7 @@ test.describe("desktop 1440", () => {
       dialog.getByRole("tab", { name: "Following" }),
     ).toHaveAttribute("aria-selected", "true");
     const rows = dialog.getByTestId("following-list").locator("> li");
-    expect(await rows.count()).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(2);
     const box = await dialog.boundingBox();
     expect(Math.abs(box!.width - 408)).toBeLessThan(2);
 
@@ -202,7 +204,11 @@ test.describe("desktop 1440", () => {
     await expect(
       dialog.getByText("People who follow you show up here."),
     ).toBeVisible();
-    await dialog.getByRole("tab", { name: "Following" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(
+      dialog.getByRole("tab", { name: "Following" }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(dialog.getByRole("tab", { name: "Following" })).toBeFocused();
     await page.keyboard.press("ArrowLeft");
     await expect(
       dialog.getByRole("tab", { name: "Followers" }),
@@ -400,9 +406,10 @@ test.describe("phone 390", () => {
     await expect(page.getByTestId("profile-grid")).toBeVisible();
     const panel = await page.getByRole("tabpanel").boundingBox();
     expect(Math.abs(panel!.width - 390)).toBeLessThan(1);
+    await expect(page.getByRole("navigation", { name: "Tabs" })).toBeVisible();
     await expect(
-      page.getByRole("navigation", { name: /primary/i }).last(),
-    ).toBeVisible();
+      page.getByRole("navigation", { name: "Primary" }),
+    ).toBeHidden();
     await noSideScroll(page);
   });
 
