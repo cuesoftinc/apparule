@@ -69,9 +69,12 @@ class ChatThreadView extends StatelessWidget {
     this.todayLabel = 'Today',
     this.yesterdayLabel = 'Yesterday',
     this.platform,
+    this.ground,
     super.key,
   });
 
+  /// The page ground behind the composer when it is not the Surface.
+  final Color? ground;
   final List<ChatThreadItem> items;
   final DateTime now;
   final TextEditingController controller;
@@ -202,6 +205,7 @@ class ChatThreadView extends StatelessWidget {
             hint: composerHint,
             disabledHint: composerDisabledHint,
             platform: platform,
+            ground: ground,
           ),
       ],
     );

@@ -23,6 +23,7 @@ class AppTextField extends StatefulWidget {
     this.obscureText = false,
     this.autofocus = false,
     this.maxLines = 1,
+    this.minLines,
     this.maxLength,
     this.keyboardType,
     this.textInputAction,
@@ -52,6 +53,9 @@ class AppTextField extends StatefulWidget {
   final bool obscureText;
   final bool autofocus;
   final int maxLines;
+
+  /// The fewest lines shown; the field grows to [maxLines] as it fills.
+  final int? minLines;
   final int? maxLength;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
@@ -154,6 +158,7 @@ class _AppTextFieldState extends State<AppTextField> {
               readOnly: widget.readOnly,
               obscureText: widget.obscureText,
               autofocus: widget.autofocus,
+              minLines: widget.obscureText ? null : widget.minLines,
               maxLines: widget.obscureText ? 1 : widget.maxLines,
               maxLength: widget.maxLength,
               keyboardType: widget.keyboardType,

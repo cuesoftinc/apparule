@@ -73,6 +73,7 @@ const List<String> _noRailPrefixes = <String>[
   '/signin',
   '/welcome',
   '/onboarding',
+  '/request',
 ];
 
 bool _under(String path, String prefix) =>
@@ -95,6 +96,16 @@ AdaptiveDestination? _destinationOf(String path) {
   }
   return null;
 }
+
+/// The Orders list beside an order, its thread or its pages (expanded).
+bool _isOrdersPanes(String path) =>
+    _under(path, '/orders') || path.startsWith('/messages/order/');
+
+/// The order pages draw on the app's Ground, not the white Surface.
+bool _onGround(String path) =>
+    _under(path, '/orders') ||
+    _under(path, '/request') ||
+    path.startsWith('/messages/order/');
 
 /// Resolves the frame for [path] in [windowClass]. Compact windows get the
 /// phone layout untouched.
@@ -119,6 +130,8 @@ AdaptiveSpec adaptiveSpecFor(String path, WindowClass windowClass) {
     column = AdaptiveColumn.discover;
   } else if (expanded && _under(path, '/post')) {
     column = AdaptiveColumn.post;
+  } else if (expanded && _isOrdersPanes(path)) {
+    kind = AdaptiveFrameKind.region;
   } else if (_under(path, '/capture')) {
     kind = AdaptiveFrameKind.region;
   }
@@ -128,6 +141,6 @@ AdaptiveSpec adaptiveSpecFor(String path, WindowClass windowClass) {
     active: _destinationOf(path),
     column: column,
     immersive: immersive,
-    grey: _under(path, '/capture'),
+    grey: _under(path, '/capture') || _onGround(path),
   );
 }
