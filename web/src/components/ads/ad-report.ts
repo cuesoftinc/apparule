@@ -27,9 +27,7 @@ export interface WeekChart {
 export function weekChart(rows: AdReportRow[]): WeekChart {
   const values = [0, 0, 0, 0, 0, 0, 0];
   const labels = ["", "", "", "", "", "", ""];
-  const last = [...rows]
-    .sort((a, b) => a.day.localeCompare(b.day))
-    .slice(-7);
+  const last = [...rows].sort((a, b) => a.day.localeCompare(b.day)).slice(-7);
   for (const row of last) {
     const d = new Date(`${row.day}T00:00:00Z`);
     const index = (d.getUTCDay() + 6) % 7;

@@ -51,9 +51,10 @@ export function AddBudgetScreen({ id }: { id: string }) {
     };
   }, [currency]);
 
-  const minMinor = rate?.placements.find((p) => p.placement === "feed")?.min_budget_minor
-    ?? rate?.min_budget_minor
-    ?? 0;
+  const minMinor =
+    rate?.placements.find((p) => p.placement === "feed")?.min_budget_minor ??
+    rate?.min_budget_minor ??
+    0;
   const fallbackText = minMinor
     ? formatAmountPlain(minMinor, currency || "NGN")
     : "";
@@ -86,7 +87,10 @@ export function AddBudgetScreen({ id }: { id: string }) {
                 ? (error.details?.min_budget_minor as number | undefined)
                 : undefined;
             if (error instanceof ApiError && error.code === "budget_too_low") {
-              setEstimate({ status: "too_low", minBudgetMinor: min ?? minMinor });
+              setEstimate({
+                status: "too_low",
+                minBudgetMinor: min ?? minMinor,
+              });
             } else {
               setEstimate({ status: "error" });
             }
@@ -222,7 +226,9 @@ export function AddBudgetScreen({ id }: { id: string }) {
               currency={campaign.currency}
               budgetMinor={extra}
               extending
-              cpmMinor={rate?.placements.find((p) => p.placement === "feed")?.cpm_minor}
+              cpmMinor={
+                rate?.placements.find((p) => p.placement === "feed")?.cpm_minor
+              }
               onRetry={() => {
                 setEstimate({ status: "loading" });
                 setAttempt((n) => n + 1);
@@ -231,7 +237,10 @@ export function AddBudgetScreen({ id }: { id: string }) {
           </div>
           <SummaryRows className="mt-4" rows={rows} />
           {saveError ? (
-            <p role="alert" className="mt-4 text-center text-caption font-semibold text-error">
+            <p
+              role="alert"
+              className="mt-4 text-center text-caption font-semibold text-error"
+            >
               Couldn’t add the budget
             </p>
           ) : null}

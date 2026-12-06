@@ -13,7 +13,9 @@ describe("classifyAdsError", () => {
 
   it("a 403 for a minor is denied as minor", () => {
     expect(
-      classifyAdsError(new ApiError("forbidden", "x", 403, { reason: "minor" })),
+      classifyAdsError(
+        new ApiError("forbidden", "x", 403, { reason: "minor" }),
+      ),
     ).toEqual({ status: "denied", reason: "minor" });
   });
 

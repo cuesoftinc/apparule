@@ -10,11 +10,7 @@ import { openCheckout } from "@/lib/paystack";
 import { adsRepo } from "@/models/repositories/ads-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
 import type { Post } from "@/models/entities/post";
-import type {
-  AdCampaign,
-  AdReceipt,
-  AdReport,
-} from "@/models/entities/ads";
+import type { AdCampaign, AdReceipt, AdReport } from "@/models/entities/ads";
 
 export type AdsDenied = "designer_required" | "minor";
 

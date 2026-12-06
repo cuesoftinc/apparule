@@ -115,7 +115,11 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
   };
 
   return (
-    <div data-testid="boost-dialog" data-state="ready" className="flex flex-col gap-4">
+    <div
+      data-testid="boost-dialog"
+      data-state="ready"
+      className="flex flex-col gap-4"
+    >
       <div className="flex items-center gap-3">
         <span className="relative block size-[54px] shrink-0 overflow-hidden rounded-card bg-raised">
           {post.media[0] ? (
@@ -187,12 +191,17 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
         onRetry={() => setEstimate({ status: "loading" })}
       />
       {failure ? (
-        <p role="alert" className="text-center text-caption font-semibold text-error">
+        <p
+          role="alert"
+          className="text-center text-caption font-semibold text-error"
+        >
           {failure}
         </p>
       ) : null}
       <Button loading={busy} onClick={() => void boost()}>
-        {failure ? "Try Again" : `Boost for ${formatMoney(budget, rate.currency)}`}
+        {failure
+          ? "Try Again"
+          : `Boost for ${formatMoney(budget, rate.currency)}`}
       </Button>
     </div>
   );

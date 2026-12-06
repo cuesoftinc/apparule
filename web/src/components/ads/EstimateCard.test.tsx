@@ -38,9 +38,15 @@ describe("EstimateCard", () => {
 
   it("works out nothing while estimating and says so to a screen reader", () => {
     render(
-      <EstimateCard state={{ status: "loading" }} currency="NGN" budgetMinor={1} />,
+      <EstimateCard
+        state={{ status: "loading" }}
+        currency="NGN"
+        budgetMinor={1}
+      />,
     );
-    expect(screen.getByRole("status", { name: "Estimating" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: "Estimating" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Reach")).not.toBeInTheDocument();
   });
 

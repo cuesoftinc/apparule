@@ -52,9 +52,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
     return (
       <div
         data-testid="ads-manager"
-        data-state={
-          state.status === "ready" ? "empty" : state.status
-        }
+        data-state={state.status === "ready" ? "empty" : state.status}
         className="mx-auto flex min-h-screen w-full max-w-[640px] flex-col px-6"
       >
         <AdsHeader

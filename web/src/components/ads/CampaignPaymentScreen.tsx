@@ -36,7 +36,8 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
     let live = true;
     adsRepo.receipts().then(
       (page) => {
-        if (live) setReceipt(page.items.find((r) => r.campaign_id === id) ?? null);
+        if (live)
+          setReceipt(page.items.find((r) => r.campaign_id === id) ?? null);
       },
       () => undefined,
     );
@@ -107,7 +108,9 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
       <div className="mt-2 flex items-center justify-center gap-3">
         <CampaignThumb src={campaign.creative.media_url} alt="" />
         <span className="flex flex-col">
-          <span className="text-body font-semibold text-text">{campaign.name}</span>
+          <span className="text-body font-semibold text-text">
+            {campaign.name}
+          </span>
           <span className="tnum text-caption text-text-2">
             {formatMoneyExact(campaign.budget_minor, campaign.currency)} ·{" "}
             {formatDateSpan(campaign.starts_at, campaign.ends_at)}
@@ -137,7 +140,10 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
           {settled ? (
             <div className="mt-6 flex flex-col gap-6">
               {receipt ? (
-                <ReceiptRow receipt={receipt} href={`${ADS_HOME}/${campaign.id}`} />
+                <ReceiptRow
+                  receipt={receipt}
+                  href={`${ADS_HOME}/${campaign.id}`}
+                />
               ) : null}
               <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
                 View Campaign

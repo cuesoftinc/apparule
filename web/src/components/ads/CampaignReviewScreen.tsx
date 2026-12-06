@@ -19,12 +19,7 @@ import type { AdCampaign, AdRejectionReason } from "@/models/entities/ads";
 import { AdsHeader } from "./AdsHeader";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { ReviewSkeleton } from "./AdsSkeleton";
-import {
-  AdsPage,
-  ButtonLink,
-  IconList,
-  ResultHeader,
-} from "./AdsPage";
+import { AdsPage, ButtonLink, IconList, ResultHeader } from "./AdsPage";
 import { CampaignRow } from "./CampaignRow";
 import { formatClock, formatDayMonth } from "./ads-format";
 
@@ -60,9 +55,18 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         <IconList
           title="What We Check"
           items={[
-            { icon: <Shirt size={20} aria-hidden />, text: "The post shows fashion work" },
-            { icon: <Eye size={20} aria-hidden />, text: "The picture and words are clear and honest" },
-            { icon: <Users size={20} aria-hidden />, text: "The audience follows our ad rules" },
+            {
+              icon: <Shirt size={20} aria-hidden />,
+              text: "The post shows fashion work",
+            },
+            {
+              icon: <Eye size={20} aria-hidden />,
+              text: "The picture and words are clear and honest",
+            },
+            {
+              icon: <Users size={20} aria-hidden />,
+              text: "The audience follows our ad rules",
+            },
           ]}
         />
         <div className="mt-8">
@@ -93,9 +97,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
             </p>
           ) : null}
           <div className="mt-2 w-full max-w-[290px]">
-            <ButtonLink
-              href={`${ADS_HOME}/new/creative?edit=${campaign.id}`}
-            >
+            <ButtonLink href={`${ADS_HOME}/new/creative?edit=${campaign.id}`}>
               Edit Ad
             </ButtonLink>
           </div>
@@ -103,9 +105,18 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         <IconList
           title="How to Fix It"
           items={[
-            { icon: <Pencil size={20} aria-hidden />, text: "Use a picture of your own work" },
-            { icon: <Eye size={20} aria-hidden />, text: "Remove logos you do not own" },
-            { icon: <Send size={20} aria-hidden />, text: "Send the ad again for review" },
+            {
+              icon: <Pencil size={20} aria-hidden />,
+              text: "Use a picture of your own work",
+            },
+            {
+              icon: <Eye size={20} aria-hidden />,
+              text: "Remove logos you do not own",
+            },
+            {
+              icon: <Send size={20} aria-hidden />,
+              text: "Send the ad again for review",
+            },
           ]}
         />
         <div className="mt-8">
@@ -129,9 +140,18 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         <IconList
           title="What Happens Next"
           items={[
-            { icon: <Calendar size={20} aria-hidden />, text: "Pay the budget once to start your ad" },
-            { icon: <Megaphone size={20} aria-hidden />, text: "People see it labelled Sponsored" },
-            { icon: <ChartNoAxesColumn size={20} aria-hidden />, text: "Results appear here every day" },
+            {
+              icon: <Calendar size={20} aria-hidden />,
+              text: "Pay the budget once to start your ad",
+            },
+            {
+              icon: <Megaphone size={20} aria-hidden />,
+              text: "People see it labelled Sponsored",
+            },
+            {
+              icon: <ChartNoAxesColumn size={20} aria-hidden />,
+              text: "Results appear here every day",
+            },
           ]}
         />
         <div className="mt-8">
@@ -158,12 +178,20 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
             icon: <Calendar size={20} aria-hidden />,
             text: `Your ad goes live on ${formatDayMonth(campaign.starts_at)} at ${formatClock(campaign.starts_at)}`,
           },
-          { icon: <Megaphone size={20} aria-hidden />, text: "People see it labelled Sponsored" },
-          { icon: <ChartNoAxesColumn size={20} aria-hidden />, text: "Results appear here every day" },
+          {
+            icon: <Megaphone size={20} aria-hidden />,
+            text: "People see it labelled Sponsored",
+          },
+          {
+            icon: <ChartNoAxesColumn size={20} aria-hidden />,
+            text: "Results appear here every day",
+          },
         ]}
       />
       <div className="mt-8">
-        <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>View Campaign</ButtonLink>
+        <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
+          View Campaign
+        </ButtonLink>
       </div>
     </>
   );
@@ -171,7 +199,13 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
 
 export function CampaignReviewScreen({ id }: { id: string }) {
   const { state, campaign, reload } = useAdReview(id);
-  const back = <AdsHeader title="Campaign Review" backHref={ADS_HOME} backLabel="Back to campaigns" />;
+  const back = (
+    <AdsHeader
+      title="Campaign Review"
+      backHref={ADS_HOME}
+      backLabel="Back to campaigns"
+    />
+  );
 
   if (state.status === "loading") {
     return (

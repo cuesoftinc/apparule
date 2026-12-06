@@ -84,12 +84,15 @@ describe("ads mock store", () => {
   });
 
   it("validates a draft: budget, audience and dates", () => {
-    expect(code(() => store.create("amara.designs", input({ budget_minor: 100 })))).toBe(
-      "budget_too_low",
-    );
+    expect(
+      code(() => store.create("amara.designs", input({ budget_minor: 100 }))),
+    ).toBe("budget_too_low");
     expect(
       code(() =>
-        store.create("amara.designs", input({ audience: { kind: "interests" } })),
+        store.create(
+          "amara.designs",
+          input({ audience: { kind: "interests" } }),
+        ),
       ),
     ).toBe("audience_invalid");
     expect(
@@ -100,9 +103,9 @@ describe("ads mock store", () => {
         ),
       ),
     ).toBe("validation_failed");
-    expect(code(() => store.create("amara.designs", input({ currency: "XYZ" })))).toBe(
-      "currency_unsupported",
-    );
+    expect(
+      code(() => store.create("amara.designs", input({ currency: "XYZ" }))),
+    ).toBe("currency_unsupported");
   });
 
   it("submit, review, pay with VAT on top, then it is scheduled", () => {
@@ -131,7 +134,13 @@ describe("ads mock store", () => {
   it("a headline that breaks the rules is rejected with a reason", () => {
     const draft = store.create(
       "amara.designs",
-      input({ creative: { kind: "promoted_post", post_id: "p1", headline: "reject me" } }),
+      input({
+        creative: {
+          kind: "promoted_post",
+          post_id: "p1",
+          headline: "reject me",
+        },
+      }),
     );
     store.submit("amara.designs", draft.id);
     clock += REVIEW_DELAY_MS + 1;
@@ -141,8 +150,12 @@ describe("ads mock store", () => {
   });
 
   it("pause, resume and end move the status and end refunds the remainder", () => {
-    expect(store.pause("amara.designs", "camp-ankara-suit").status).toBe("paused");
-    expect(store.resume("amara.designs", "camp-ankara-suit").status).toBe("active");
+    expect(store.pause("amara.designs", "camp-ankara-suit").status).toBe(
+      "paused",
+    );
+    expect(store.resume("amara.designs", "camp-ankara-suit").status).toBe(
+      "active",
+    );
     const ended = store.end("amara.designs", "camp-ankara-suit");
     expect(ended.status).toBe("ended");
     expect(ended.remaining_minor).toBe(0);
@@ -154,7 +167,9 @@ describe("ads mock store", () => {
   it("adds budget as a second charge on the same campaign", () => {
     expect(
       code(() =>
-        store.update("amara.designs", "camp-aso-oke", { budget_minor: 1_750_000 }),
+        store.update("amara.designs", "camp-aso-oke", {
+          budget_minor: 1_750_000,
+        }),
       ),
     ).toBe("budget_too_low");
     const c = store.update("amara.designs", "camp-aso-oke", {
@@ -192,6 +207,8 @@ describe("ads mock store", () => {
   });
 
   it("an unknown campaign is 404", () => {
-    expect(code(() => store.campaign("amara.designs", "nope"))).toBe("not_found");
+    expect(code(() => store.campaign("amara.designs", "nope"))).toBe(
+      "not_found",
+    );
   });
 });

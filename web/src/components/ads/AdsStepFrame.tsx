@@ -36,7 +36,8 @@ export function AdsStepFrame({
   const index = stepIndexFor(usePathname());
   const step = AD_STEPS[index];
   const { rate, reloadRate } = useAdDraft();
-  const back = index === 0 ? "/dashboard/ads" : stepHref(AD_STEPS[index - 1].key);
+  const back =
+    index === 0 ? "/dashboard/ads" : stepHref(AD_STEPS[index - 1].key);
 
   let body: ReactNode = children;
   if (rate.status === "loading" || (loading && rate.status === "ready")) {

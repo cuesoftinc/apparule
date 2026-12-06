@@ -14,12 +14,7 @@ import {
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 
-export type AdsStateKind =
-  | "empty"
-  | "error"
-  | "offline"
-  | "denied"
-  | "no-post";
+export type AdsStateKind = "empty" | "error" | "offline" | "denied" | "no-post";
 
 const ICON: Record<AdsStateKind, { icon: LucideIcon; circle: string }> = {
   empty: { icon: Megaphone, circle: "bg-accent-tint text-accent" },

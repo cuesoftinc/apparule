@@ -112,9 +112,9 @@ beforeEach(() => {
 
 describe("headlineFrom", () => {
   it("takes the first sentence and keeps it within 40 characters", () => {
-    expect(headlineFrom("Ankara wrap dress, made to measure. Free shipping.")).toBe(
-      "Ankara wrap dress, made to measure",
-    );
+    expect(
+      headlineFrom("Ankara wrap dress, made to measure. Free shipping."),
+    ).toBe("Ankara wrap dress, made to measure");
     const long = headlineFrom(
       "A very long first sentence that goes on well past the limit",
     );
@@ -171,7 +171,9 @@ describe("CreativeStep (AD7)", () => {
   it("no looks yet asks for a post first", async () => {
     posts.mockResolvedValue({ items: [], next_cursor: null });
     mount(<CreativeStep />);
-    expect(await screen.findByText("Nothing to promote yet")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Nothing to promote yet"),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Create a Post" })).toHaveAttribute(
       "href",
       "/dashboard/create",
@@ -182,7 +184,9 @@ describe("CreativeStep (AD7)", () => {
     posts.mockRejectedValueOnce(new ApiError("internal", "x", 500));
     const user = userEvent.setup();
     mount(<CreativeStep />);
-    expect(await screen.findByText("Couldn’t load your posts")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Couldn’t load your posts"),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try Again" }));
     expect((await screen.findAllByRole("radio")).length).toBe(3);
   });
@@ -195,16 +199,19 @@ describe("CreativeStep (AD7)", () => {
     expect(
       await screen.findByText("Ads are for designers and brands"),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Continue" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows the four progress bars' caption and the step rail's back link", async () => {
     mount(<CreativeStep />);
-    expect(await screen.findByText("Step 1 of 4 · Creative")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to campaigns" })).toHaveAttribute(
-      "href",
-      "/dashboard/ads",
-    );
+    expect(
+      await screen.findByText("Step 1 of 4 · Creative"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Back to campaigns" }),
+    ).toHaveAttribute("href", "/dashboard/ads");
   });
 
   it("Copy to New Campaign prefills the draft from the ended campaign", async () => {
@@ -244,7 +251,9 @@ describe("AudienceStep (AD8)", () => {
 
   it("offers Everyone, Followers and Interests, and the people it reaches", async () => {
     mount(<AudienceStep />);
-    expect(await screen.findByText("About 18.4k people can see this")).toBeInTheDocument();
+    expect(
+      await screen.findByText("About 18.4k people can see this"),
+    ).toBeInTheDocument();
     const radios = screen.getAllByRole("radio");
     expect(radios.map((r) => r.textContent)).toEqual([
       "EveryoneAnyone who uses Apparule in your area.",
@@ -271,7 +280,9 @@ describe("AudienceStep (AD8)", () => {
     mount(<AudienceStep />);
     await screen.findByText("About 18.4k people can see this");
     await user.click(screen.getByRole("radio", { name: /^Everyone/ }));
-    expect(screen.queryByRole("group", { name: "Styles" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Styles" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });
 
@@ -286,7 +297,9 @@ describe("AudienceStep (AD8)", () => {
   it("an estimate that fails says audiences could not load", async () => {
     estimate.mockRejectedValue(new ApiError("internal", "x", 500));
     mount(<AudienceStep />);
-    expect(await screen.findByText("Couldn’t load audiences")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Couldn’t load audiences"),
+    ).toBeInTheDocument();
   });
 
   it("shows the bones of the audience size while it is worked out", () => {
@@ -311,7 +324,9 @@ describe("BudgetStep (AD9)", () => {
       screen.getByRole("button", { name: "Currency, Nigerian Naira (₦)" }),
     ).toBeInTheDocument();
     expect(await screen.findByText("1.0k")).toBeInTheDocument();
-    expect(screen.getByText("5k impressions at ₦2,500 per 1,000.")).toBeInTheDocument();
+    expect(
+      screen.getByText("5k impressions at ₦2,500 per 1,000."),
+    ).toBeInTheDocument();
   });
 
   it("a budget under the minimum is refused with the least it needs", async () => {
@@ -352,7 +367,9 @@ describe("BudgetStep (AD9)", () => {
     );
     mount(<BudgetStep />);
     await user.click(
-      await screen.findByRole("button", { name: "Currency, Nigerian Naira (₦)" }),
+      await screen.findByRole("button", {
+        name: "Currency, Nigerian Naira (₦)",
+      }),
     );
     await user.click(screen.getByRole("radio", { name: /Dollar/ }));
     expect(
@@ -395,7 +412,9 @@ describe("BudgetStep (AD9)", () => {
   it("opens the date dialog from the start date and the time dialog from the time", async () => {
     const user = userEvent.setup();
     mount(<BudgetStep />);
-    await user.click(await screen.findByRole("button", { name: /^Start Date:/ }));
+    await user.click(
+      await screen.findByRole("button", { name: /^Start Date:/ }),
+    );
     expect(screen.getByText("Select Dates")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByRole("button", { name: /^Start Time:/ }));
@@ -440,10 +459,14 @@ describe("ReviewStep (AD10)", () => {
 
   it("summarises the ad and adds 7.5% VAT on top of the budget for Nigeria", async () => {
     mount(<ReviewStep />);
-    expect(await screen.findByText("Ankara wrap dress, made to measure")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Ankara wrap dress, made to measure"),
+    ).toBeInTheDocument();
     const summary = screen.getByTestId("ad-summary");
     expect(summary).toHaveTextContent("Budget₦12,500.00");
-    expect(summary).toHaveTextContent("VAT 7.5% (advertiser in Nigeria)₦937.50");
+    expect(summary).toHaveTextContent(
+      "VAT 7.5% (advertiser in Nigeria)₦937.50",
+    );
     expect(summary).toHaveTextContent("Interests · Nigeria · 18 to 45");
     expect(summary).toHaveTextContent("10 to 17 Dec 2099, 09:00");
     expect(screen.getByText("₦13,437.50")).toBeInTheDocument();
@@ -464,8 +487,12 @@ describe("ReviewStep (AD10)", () => {
   it("Submit for Review saves the draft, submits it and opens the review", async () => {
     const user = userEvent.setup();
     mount(<ReviewStep />);
-    await user.click(await screen.findByRole("button", { name: "Submit for Review" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard/ads/camp-new/review"));
+    await user.click(
+      await screen.findByRole("button", { name: "Submit for Review" }),
+    );
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/dashboard/ads/camp-new/review"),
+    );
     expect(create).toHaveBeenCalledOnce();
     const body = create.mock.calls[0][0];
     expect(body).toMatchObject({
@@ -483,8 +510,12 @@ describe("ReviewStep (AD10)", () => {
     const user = userEvent.setup();
     submit.mockRejectedValueOnce(new ApiError("internal", "x", 500));
     mount(<ReviewStep />);
-    await user.click(await screen.findByRole("button", { name: "Submit for Review" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t submit");
+    await user.click(
+      await screen.findByRole("button", { name: "Submit for Review" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t submit",
+    );
     await user.click(screen.getByRole("button", { name: "Try Again" }));
     await waitFor(() => expect(push).toHaveBeenCalled());
     expect(create).toHaveBeenCalledOnce();
@@ -496,7 +527,9 @@ describe("ReviewStep (AD10)", () => {
     const user = userEvent.setup();
     create.mockRejectedValue(new ApiError("budget_too_low", "x", 422));
     mount(<ReviewStep />);
-    await user.click(await screen.findByRole("button", { name: "Submit for Review" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Submit for Review" }),
+    );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Your budget is under the minimum",
     );
@@ -505,13 +538,19 @@ describe("ReviewStep (AD10)", () => {
   it("with nothing chosen there is nothing to submit", async () => {
     window.sessionStorage.clear();
     mount(<ReviewStep />);
-    expect(await screen.findByText("Choose a look and a budget first.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Submit for Review" })).toBeDisabled();
+    expect(
+      await screen.findByText("Choose a look and a budget first."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Submit for Review" }),
+    ).toBeDisabled();
   });
 
   it("a summary that cannot load says so", async () => {
     rateCard.mockRejectedValue(new ApiError("internal", "x", 500));
     mount(<ReviewStep />);
-    expect(await screen.findByText("Couldn’t load your summary")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Couldn’t load your summary"),
+    ).toBeInTheDocument();
   });
 });

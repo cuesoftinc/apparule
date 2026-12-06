@@ -160,17 +160,10 @@ function seedCampaigns(now: number): Stored[] {
       { reached: 1000, clicks: 60, saves: 22 },
       [100, 160, 230, 190, 380, 120, 60],
     ),
-    make(
-      "camp-iro-buba",
-      "Iro and Buba Set",
-      "scheduled",
-      img("w14"),
-      0,
-      {
-        starts_at: new Date(now + 4 * DAY).toISOString(),
-        ends_at: new Date(now + 11 * DAY).toISOString(),
-      },
-    ),
+    make("camp-iro-buba", "Iro and Buba Set", "scheduled", img("w14"), 0, {
+      starts_at: new Date(now + 4 * DAY).toISOString(),
+      ends_at: new Date(now + 11 * DAY).toISOString(),
+    }),
     make(
       "camp-lace-kaftan",
       "Lace Kaftan Edit",
@@ -221,11 +214,25 @@ function seedReceipts(now: number): AdReceipt[] {
     issued_at: day(days),
   });
   return [
-    row("r1", "R-2041", "camp-ankara-suit", "Ankara Suit Promotion", 2, 1_250_000),
+    row(
+      "r1",
+      "R-2041",
+      "camp-ankara-suit",
+      "Ankara Suit Promotion",
+      2,
+      1_250_000,
+    ),
     row("r2", "R-2043", "camp-aso-oke", "Aso Oke Agbada", 5, 1_250_000),
     row("r3", "R-2038", "camp-iro-buba", "Iro and Buba Set", 8, 1_250_000),
     row("r4", "R-2031", "camp-lace-kaftan", "Lace Kaftan Edit", 14, 1_250_000),
-    row("r5", "R-2027", "camp-ankara-suit", "Ankara Suit Promotion", 21, 2_500_000),
+    row(
+      "r5",
+      "R-2027",
+      "camp-ankara-suit",
+      "Ankara Suit Promotion",
+      21,
+      2_500_000,
+    ),
   ];
 }
 
@@ -332,7 +339,11 @@ export class AdsStore {
     this.advertiser(username);
     const r = RATES[body.currency];
     if (!r) {
-      throw new MockApiError("currency_unsupported", "Unsupported currency", 422);
+      throw new MockApiError(
+        "currency_unsupported",
+        "Unsupported currency",
+        422,
+      );
     }
     const cpm = body.placements.includes("feed") ? r.feed : r.story;
     const min = this.minBudget(body.currency, body.placements);
@@ -400,7 +411,11 @@ export class AdsStore {
     >,
   ) {
     if (!RATES[input.currency]) {
-      throw new MockApiError("currency_unsupported", "Unsupported currency", 422);
+      throw new MockApiError(
+        "currency_unsupported",
+        "Unsupported currency",
+        422,
+      );
     }
     const min = this.minBudget(input.currency, input.placements);
     if (input.budget_minor < min) {
@@ -413,7 +428,11 @@ export class AdsStore {
       a.kind === "interests" &&
       !(a.style_tags?.length || a.regions?.length)
     ) {
-      throw new MockApiError("audience_invalid", "Pick a style or a region", 422);
+      throw new MockApiError(
+        "audience_invalid",
+        "Pick a style or a region",
+        422,
+      );
     }
     const start = Date.parse(input.starts_at);
     const end = Date.parse(input.ends_at);
@@ -661,7 +680,12 @@ export class AdsStore {
     );
   }
   cancel(username: string, id: string) {
-    return this.transition(username, id, ["approved", "scheduled"], "cancelled");
+    return this.transition(
+      username,
+      id,
+      ["approved", "scheduled"],
+      "cancelled",
+    );
   }
 
   // -- report and receipts --------------------------------------------------

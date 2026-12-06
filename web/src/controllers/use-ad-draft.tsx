@@ -91,7 +91,8 @@ export function defaultDraft(country: string | null | undefined): AdDraft {
     cta: "view_look",
     audienceKind: "interests",
     styleTags: [],
-    country: country && COUNTRIES.some((c) => c.value === country) ? country : "NG",
+    country:
+      country && COUNTRIES.some((c) => c.value === country) ? country : "NG",
     ageRange: "18-45",
     currency: country === "NG" || !country ? "NGN" : "USD",
     budgetText: "",
@@ -287,7 +288,9 @@ export function AdDraftProvider({ children }: { children: ReactNode }) {
     () => ({ draft, update, replace, reset, rate, reloadRate }),
     [draft, update, replace, reset, rate, reloadRate],
   );
-  return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
+  return (
+    <DraftContext.Provider value={value}>{children}</DraftContext.Provider>
+  );
 }
 
 export type EstimateState =

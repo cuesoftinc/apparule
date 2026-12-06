@@ -3,8 +3,7 @@
 // Loading skeletons of the console: bones in the loaded layout.
 import clsx from "clsx";
 
-const BONE =
-  "animate-pulse rounded-card bg-border motion-reduce:animate-none";
+const BONE = "animate-pulse rounded-card bg-border motion-reduce:animate-none";
 
 export function Bone({ className }: { className?: string }) {
   return <span aria-hidden className={clsx("block", BONE, className)} />;

@@ -68,8 +68,12 @@ describe("ads formats", () => {
 
   it("writes the row meta line per status", () => {
     expect(campaignMeta(base)).toBe("₦8,400 of ₦12,500");
-    expect(campaignMeta({ ...base, status: "scheduled" })).toBe("Starts 10 Dec");
-    expect(campaignMeta({ ...base, status: "budget_used" })).toBe("₦8,400 spent");
+    expect(campaignMeta({ ...base, status: "scheduled" })).toBe(
+      "Starts 10 Dec",
+    );
+    expect(campaignMeta({ ...base, status: "budget_used" })).toBe(
+      "₦8,400 spent",
+    );
   });
 
   it("measures spend and the remainder", () => {
@@ -79,7 +83,9 @@ describe("ads formats", () => {
   });
 
   it("writes date spans and the clock in UTC", () => {
-    expect(formatDateSpan(base.starts_at, base.ends_at)).toBe("10 to 17 Dec 2026");
+    expect(formatDateSpan(base.starts_at, base.ends_at)).toBe(
+      "10 to 17 Dec 2026",
+    );
     expect(formatDateSpan("2026-11-28T09:00:00Z", "2026-12-03T09:00:00Z")).toBe(
       "28 Nov to 3 Dec 2026",
     );

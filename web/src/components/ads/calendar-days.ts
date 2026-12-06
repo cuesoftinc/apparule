@@ -36,7 +36,11 @@ export function clockParts(hhmm: string): {
 } {
   const [h, m] = hhmm.split(":").map(Number);
   const hour = h ?? 9;
-  return { hour12: hour % 12 === 0 ? 12 : hour % 12, minute: m ?? 0, pm: hour >= 12 };
+  return {
+    hour12: hour % 12 === 0 ? 12 : hour % 12,
+    minute: m ?? 0,
+    pm: hour >= 12,
+  };
 }
 
 export function clockFrom(hour12: number, minute: number, pm: boolean): string {

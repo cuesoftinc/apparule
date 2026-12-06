@@ -52,10 +52,7 @@ export function DailyChart({
           );
         })}
       </div>
-      <div
-        aria-hidden
-        className="flex justify-around text-caption text-text-2"
-      >
+      <div aria-hidden className="flex justify-around text-caption text-text-2">
         {DAYS.map((day, i) => (
           <span key={i} className="w-6 text-center max-[767px]:w-9">
             {day}

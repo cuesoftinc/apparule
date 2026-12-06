@@ -39,7 +39,10 @@ export const campaigns = (): AdCampaign[] => [
     ...fixtureCampaign,
     id: "camp-aso-oke",
     name: "Aso Oke Agbada",
-    creative: { ...fixtureCampaign.creative, media_url: "/demo/outfit-w00.jpg" },
+    creative: {
+      ...fixtureCampaign.creative,
+      media_url: "/demo/outfit-w00.jpg",
+    },
   },
   {
     ...fixtureCampaign,
@@ -67,7 +70,9 @@ export const campaigns = (): AdCampaign[] => [
   },
 ];
 
-export const fixtureReport = (reach = [90, 130, 190, 150, 210, 70, 40]): AdReport => ({
+export const fixtureReport = (
+  reach = [90, 130, 190, 150, 210, 70, 40],
+): AdReport => ({
   campaign_id: "camp-ankara-suit",
   totals: {
     impressions: 2040,

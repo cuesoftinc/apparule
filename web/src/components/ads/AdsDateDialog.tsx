@@ -68,7 +68,11 @@ function RangeCalendar({
           <ChevronRight size={18} aria-hidden />
         </button>
       </div>
-      <div role="grid" aria-label="Choose the run dates" className="grid grid-cols-7">
+      <div
+        role="grid"
+        aria-label="Choose the run dates"
+        className="grid grid-cols-7"
+      >
         {WEEKDAYS.map((d, i) => (
           <span
             key={i}
@@ -85,7 +89,8 @@ function RangeCalendar({
           const isEnd = end !== null && id === end;
           const inside = end !== null && id > start && id < end;
           const disabled =
-            id < today || (lastAllowed !== null && id > lastAllowed && id !== start);
+            id < today ||
+            (lastAllowed !== null && id > lastAllowed && id !== start);
           return (
             <span
               key={id}

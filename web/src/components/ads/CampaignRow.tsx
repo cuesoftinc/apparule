@@ -27,13 +27,7 @@ export function CampaignThumb({
       )}
     >
       {src ? (
-        <Image
-          src={src}
-          alt={alt}
-          fill
-          sizes="54px"
-          className="object-cover"
-        />
+        <Image src={src} alt={alt} fill sizes="54px" className="object-cover" />
       ) : (
         <span className="absolute inset-0 grid place-items-center text-text-2">
           <ImageOff size={20} aria-hidden />

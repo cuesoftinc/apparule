@@ -96,14 +96,18 @@ describe("BoostDialog (AD6)", () => {
       "aria-pressed",
       "true",
     );
-    expect(await screen.findByText("12,800 impressions at ₦2,500 per 1,000.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("12,800 impressions at ₦2,500 per 1,000."),
+    ).toBeInTheDocument();
   });
 
   it("moving the slider changes the price on the button and asks for a new estimate", async () => {
     render(<BoostDialog postId="p1" onClose={vi.fn()} />);
     const slider = await screen.findByRole("slider", { name: "Total budget" });
     fireEvent.change(slider, { target: { value: "2500000" } });
-    expect(screen.getByRole("button", { name: "Boost for ₦25,000" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Boost for ₦25,000" }),
+    ).toBeInTheDocument();
     await waitFor(() =>
       expect(estimate).toHaveBeenLastCalledWith(
         expect.objectContaining({ budget_minor: 2_500_000 }),
@@ -132,29 +136,39 @@ describe("BoostDialog (AD6)", () => {
     create.mockRejectedValue(new ApiError("budget_too_low", "x", 422));
     render(<BoostDialog postId="p1" onClose={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: /^Boost for/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Budget is too low");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Budget is too low",
+    );
   });
 
   it("shows the bones of the dialog while the price loads", () => {
     rateCard.mockReturnValue(new Promise(() => undefined));
     render(<BoostDialog postId="p1" onClose={vi.fn()} />);
-    expect(screen.getByRole("status", { name: "Loading the price" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: "Loading the price" }),
+    ).toBeInTheDocument();
   });
 
   it("a price that cannot load offers Try Again", async () => {
     rateCard.mockRejectedValueOnce(new ApiError("internal", "x", 500));
     const user = userEvent.setup();
     render(<BoostDialog postId="p1" onClose={vi.fn()} />);
-    expect(await screen.findByText("Couldn’t load the price")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Couldn’t load the price"),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(await screen.findByRole("slider", { name: "Total budget" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("slider", { name: "Total budget" }),
+    ).toBeInTheDocument();
   });
 
   it("a post that is not yours cannot be boosted", async () => {
     const onClose = vi.fn();
     const user = userEvent.setup();
     render(<BoostDialog postId="someone-elses" onClose={onClose} />);
-    expect(await screen.findByText("Boost is for your own posts")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Boost is for your own posts"),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
   });
@@ -164,6 +178,8 @@ describe("BoostDialog (AD6)", () => {
       new ApiError("forbidden", "x", 403, { reason: "designer_required" }),
     );
     render(<BoostDialog postId="p1" onClose={vi.fn()} />);
-    expect(await screen.findByText("Boost is for your own posts")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Boost is for your own posts"),
+    ).toBeInTheDocument();
   });
 });

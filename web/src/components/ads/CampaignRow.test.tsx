@@ -36,7 +36,11 @@ describe("CampaignRow", () => {
     render(<CampaignRow campaign={fixtureCampaign} href="/x" selected />);
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("aria-current", "true");
-    expect(link).toHaveClass("cursor-pointer", "hover:bg-hover", "active:bg-pressed");
+    expect(link).toHaveClass(
+      "cursor-pointer",
+      "hover:bg-hover",
+      "active:bg-pressed",
+    );
   });
 
   it("a campaign with no picture shows a placeholder, not a broken image", () => {

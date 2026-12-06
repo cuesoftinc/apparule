@@ -113,7 +113,11 @@ export function matchesFilter(
     case "active":
       return status === "active" || status === "paused";
     case "scheduled":
-      return status === "scheduled" || status === "in_review" || status === "approved";
+      return (
+        status === "scheduled" ||
+        status === "in_review" ||
+        status === "approved"
+      );
     case "ended":
       return status === "ended" || status === "budget_used";
   }
@@ -184,7 +188,9 @@ export function campaignMeta(c: AdCampaign): string {
 }
 
 /** Percent of the budget spent, 0 to 100. */
-export function spendPercent(c: Pick<AdCampaign, "spent_minor" | "budget_minor">) {
+export function spendPercent(
+  c: Pick<AdCampaign, "spent_minor" | "budget_minor">,
+) {
   if (c.budget_minor <= 0) return 0;
   return Math.min(100, Math.round((c.spent_minor / c.budget_minor) * 100));
 }

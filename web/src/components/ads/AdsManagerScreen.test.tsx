@@ -36,9 +36,11 @@ beforeEach(() => {
       totals: { ...fixtureReport().totals, reach: 740, clicks: 42 },
     }),
   );
-  one.mockReset().mockImplementation((id: string) =>
-    Promise.resolve(campaigns().find((c) => c.id === id) ?? fixtureCampaign),
-  );
+  one
+    .mockReset()
+    .mockImplementation((id: string) =>
+      Promise.resolve(campaigns().find((c) => c.id === id) ?? fixtureCampaign),
+    );
   pause.mockReset();
   resume.mockReset();
 });
@@ -81,9 +83,7 @@ describe("AdsManagerScreen", () => {
   it("the open campaign is the one named in the address", async () => {
     render(<AdsManagerScreen selectedId="camp-lace-kaftan" />);
     await screen.findByRole("list", { name: "Campaigns" });
-    await waitFor(() =>
-      expect(one).toHaveBeenCalledWith("camp-lace-kaftan"),
-    );
+    await waitFor(() => expect(one).toHaveBeenCalledWith("camp-lace-kaftan"));
     expect(await screen.findByText("Your ad is paused")).toBeInTheDocument();
     const open = screen
       .getAllByTestId("campaign-row")
@@ -117,9 +117,13 @@ describe("AdsManagerScreen", () => {
     list.mockRejectedValueOnce(new ApiError("internal", "x", 500));
     const user = userEvent.setup();
     render(<AdsManagerScreen />);
-    expect(await screen.findByText("Couldn’t load your ads")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Couldn’t load your ads"),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(await screen.findByRole("list", { name: "Campaigns" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("list", { name: "Campaigns" }),
+    ).toBeInTheDocument();
     expect(list).toHaveBeenCalledTimes(2);
   });
 
@@ -141,8 +145,12 @@ describe("AdsManagerScreen", () => {
     expect(
       await screen.findByText("Ads are for designers and brands"),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Switch Account" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Receipts" })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Switch Account" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Receipts" }),
+    ).not.toBeInTheDocument();
   });
 
   it("a minor is told ads are not available, with no way to open them", async () => {
@@ -153,7 +161,9 @@ describe("AdsManagerScreen", () => {
     expect(
       await screen.findByText("Ads aren’t available for your account"),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Switch Account" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Switch Account" }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -162,7 +172,9 @@ describe("campaign detail actions", () => {
     const user = userEvent.setup();
     pause.mockResolvedValue({ ...fixtureCampaign, status: "paused" });
     render(<AdsManagerScreen selectedId="camp-ankara-suit" />);
-    await user.click(await screen.findByRole("button", { name: "Pause Campaign" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Pause Campaign" }),
+    );
     expect(pause).toHaveBeenCalledWith("camp-ankara-suit");
     expect(
       await screen.findByRole("button", { name: "Resume Campaign" }),
@@ -176,11 +188,15 @@ describe("campaign detail actions", () => {
     const user = userEvent.setup();
     pause.mockRejectedValue(new ApiError("internal", "x", 500));
     render(<AdsManagerScreen selectedId="camp-ankara-suit" />);
-    await user.click(await screen.findByRole("button", { name: "Pause Campaign" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Pause Campaign" }),
+    );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn't pause the campaign",
     );
-    expect(screen.getByRole("button", { name: "Pause Campaign" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Pause Campaign" }),
+    ).toBeInTheDocument();
   });
 
   it("an active campaign offers End, Add Budget and the daily chart", async () => {
@@ -218,12 +234,18 @@ describe("campaign detail actions", () => {
       await screen.findByText("Data appears once the ad runs"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("No reach yet. Numbers appear once your ad starts running."),
+      screen.getByText(
+        "No reach yet. Numbers appear once your ad starts running.",
+      ),
     ).toBeInTheDocument();
   });
 
   it("a budget-used campaign says so and offers Add Budget first", async () => {
-    one.mockResolvedValue({ ...fixtureCampaign, status: "budget_used", spent_minor: 1_250_000 });
+    one.mockResolvedValue({
+      ...fixtureCampaign,
+      status: "budget_used",
+      spent_minor: 1_250_000,
+    });
     render(<AdsManagerScreen selectedId="camp-ankara-suit" />);
     expect(await screen.findByText("Your budget is used")).toBeInTheDocument();
     expect(screen.getByText("100%")).toBeInTheDocument();
@@ -245,7 +267,9 @@ describe("campaign detail actions", () => {
       await screen.findByText("Couldn’t load this campaign"),
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(await screen.findByRole("link", { name: "Add Budget" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: "Add Budget" }),
+    ).toBeInTheDocument();
   });
 
   it("a detail that fails on the network reads You are offline", async () => {

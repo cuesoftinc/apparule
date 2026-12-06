@@ -21,7 +21,11 @@ export function AdReceiptsScreen() {
   const { state, reload } = useAdReceipts();
   const [currency, setCurrency] = useState<string>(ALL);
   const header = (
-    <AdsHeader title="Ad Receipts" backHref={ADS_HOME} backLabel="Back to campaigns" />
+    <AdsHeader
+      title="Ad Receipts"
+      backHref={ADS_HOME}
+      backLabel="Back to campaigns"
+    />
   );
 
   if (state.status === "loading") {

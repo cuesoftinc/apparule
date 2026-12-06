@@ -25,10 +25,7 @@ export function FieldShell({
 }) {
   return (
     <div className={clsx("flex flex-col", className)}>
-      <label
-        htmlFor={htmlFor}
-        className="text-caption font-semibold text-text"
-      >
+      <label htmlFor={htmlFor} className="text-caption font-semibold text-text">
         {label}
       </label>
       {children}

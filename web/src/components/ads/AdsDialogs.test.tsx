@@ -23,14 +23,12 @@ describe("AdsDateDialog", () => {
   it("opens on the month of the first day with the run marked", () => {
     open();
     expect(screen.getByText("December 2026")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "10 December 2026" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(screen.getByRole("button", { name: "17 December 2026" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(
+      screen.getByRole("button", { name: "10 December 2026" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("button", { name: "17 December 2026" }),
+    ).toHaveAttribute("aria-pressed", "true");
   });
 
   it("picks a first day, then a last day, and Done applies both", async () => {
@@ -45,8 +43,12 @@ describe("AdsDateDialog", () => {
 
   it("a day before today cannot be picked", () => {
     open();
-    expect(screen.getByRole("button", { name: "5 December 2026" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "6 December 2026" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "5 December 2026" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "6 December 2026" }),
+    ).toBeEnabled();
   });
 
   it("a run longer than thirty days cannot be picked", async () => {
@@ -54,8 +56,12 @@ describe("AdsDateDialog", () => {
     open();
     await user.click(screen.getByRole("button", { name: "10 December 2026" }));
     await user.click(screen.getByRole("button", { name: "Next month" }));
-    expect(screen.getByRole("button", { name: "9 January 2027" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "12 January 2027" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "9 January 2027" }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "12 January 2027" }),
+    ).toBeDisabled();
   });
 
   it("Cancel closes without applying", async () => {
@@ -83,7 +89,12 @@ describe("AdsTimeDialog", () => {
     const user = userEvent.setup();
     const onApply = vi.fn();
     render(
-      <AdsTimeDialog open onOpenChange={vi.fn()} value="09:00" onApply={onApply} />,
+      <AdsTimeDialog
+        open
+        onOpenChange={vi.fn()}
+        value="09:00"
+        onApply={onApply}
+      />,
     );
     expect(screen.getByRole("option", { name: "9 o’clock" })).toHaveAttribute(
       "aria-selected",
@@ -124,7 +135,10 @@ describe("AdsCurrencyDialog", () => {
   it("search narrows the list and picking one selects it", async () => {
     const user = userEvent.setup();
     const onSelect = setup();
-    await user.type(screen.getByRole("searchbox", { name: "Search currencies" }), "pou");
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search currencies" }),
+      "pou",
+    );
     expect(screen.getAllByRole("radio")).toHaveLength(1);
     await user.click(screen.getByRole("radio", { name: /Pound/ }));
     expect(onSelect).toHaveBeenCalledWith("GBP");
@@ -133,7 +147,12 @@ describe("AdsCurrencyDialog", () => {
   it("a search with no match says so", async () => {
     const user = userEvent.setup();
     setup();
-    await user.type(screen.getByRole("searchbox", { name: "Search currencies" }), "zzz");
-    expect(screen.getByText("No currency matches your search")).toBeInTheDocument();
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search currencies" }),
+      "zzz",
+    );
+    expect(
+      screen.getByText("No currency matches your search"),
+    ).toBeInTheDocument();
   });
 });

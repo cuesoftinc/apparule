@@ -24,11 +24,7 @@ import { adsRepo } from "@/models/repositories/ads-repo";
 import { AdsContinue } from "./AdsContinue";
 import { AdsStepFrame } from "./AdsStepFrame";
 import { SummaryRows, amountRows } from "./AdSummary";
-import {
-  CTA_LABELS,
-  formatClock,
-  formatDateSpan,
-} from "./ads-format";
+import { CTA_LABELS, formatClock, formatDateSpan } from "./ads-format";
 
 const KIND_LABEL = { feed: "Feed Post", story: "Story" } as const;
 const AUDIENCE_LABEL = {
@@ -39,8 +35,10 @@ const AUDIENCE_LABEL = {
 
 function submitMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.code === "budget_too_low") return "Your budget is under the minimum";
-    if (error.code === "audience_invalid") return "Pick a style or a region first";
+    if (error.code === "budget_too_low")
+      return "Your budget is under the minimum";
+    if (error.code === "audience_invalid")
+      return "Pick a style or a region first";
     if (error.code === "validation_failed")
       return "Check the dates: the ad starts at least an hour from now";
   }
@@ -56,7 +54,8 @@ export function ReviewStep() {
 
   const budget = budgetMinor(draft);
   const country = account?.profile_location?.country;
-  const amounts = budget === null ? null : amountRows(budget, draft.currency, country);
+  const amounts =
+    budget === null ? null : amountRows(budget, draft.currency, country);
   const ready = Boolean(draft.postId || draft.mediaId);
   const place =
     COUNTRIES.find((c) => c.value === draft.country)?.label ?? draft.country;
@@ -148,8 +147,8 @@ export function ReviewStep() {
               </span>
             </div>
             <p className="text-micro text-text-2">
-              You pay after the review passes. Nothing is charged for an ad
-              that is not accepted.
+              You pay after the review passes. Nothing is charged for an ad that
+              is not accepted.
             </p>
           </section>
         ) : (
@@ -158,7 +157,10 @@ export function ReviewStep() {
           </p>
         )}
         {failure ? (
-          <p role="alert" className="mt-4 text-center text-caption font-semibold text-error">
+          <p
+            role="alert"
+            className="mt-4 text-center text-caption font-semibold text-error"
+          >
             {failure}
           </p>
         ) : null}

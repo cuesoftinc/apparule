@@ -46,7 +46,9 @@ export function BudgetStep() {
   // The field starts on the minimum, the least a campaign can run on.
   const defaultText =
     minMinor > 0 ? formatAmountPlain(minMinor, draft.currency) : "";
-  const budgetText = touched ? draft.budgetText : draft.budgetText || defaultText;
+  const budgetText = touched
+    ? draft.budgetText
+    : draft.budgetText || defaultText;
   const shown = { ...draft, budgetText };
   const { state, retry } = useAdEstimate(shown, { needBudget: true });
   const budget = budgetMinor(shown);
@@ -69,7 +71,10 @@ export function BudgetStep() {
           ? `A campaign runs up to ${MAX_RUN_DAYS} days`
           : null;
   const valid =
-    budget !== null && budget >= minMinor && budgetError === null && datesError === null;
+    budget !== null &&
+    budget >= minMinor &&
+    budgetError === null &&
+    datesError === null;
 
   return (
     <AdsStepFrame>

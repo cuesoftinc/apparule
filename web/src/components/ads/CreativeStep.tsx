@@ -84,7 +84,8 @@ export function CreativeStep() {
   };
 
   const empty = state.status === "ready" && posts.length === 0;
-  const ready = Boolean(draft.postId || draft.mediaId) && draft.headline.trim() !== "";
+  const ready =
+    Boolean(draft.postId || draft.mediaId) && draft.headline.trim() !== "";
 
   return (
     <AdsStepFrame
@@ -108,11 +109,7 @@ export function CreativeStep() {
           <p className="text-body text-text-2">
             People see it labelled Sponsored.
           </p>
-          <div
-            role="group"
-            aria-label="Kind of ad"
-            className="mt-4 flex gap-2"
-          >
+          <div role="group" aria-label="Kind of ad" className="mt-4 flex gap-2">
             <ChoiceChip
               label="Feed Post"
               selected={draft.creativeKind === "feed"}

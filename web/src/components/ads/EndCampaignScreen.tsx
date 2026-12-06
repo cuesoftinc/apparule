@@ -81,7 +81,10 @@ export function EndCampaignScreen({ id }: { id: string }) {
   };
 
   return (
-    <AdsPage testId="end-campaign" state={acting === "end" ? "ending" : "ready"}>
+    <AdsPage
+      testId="end-campaign"
+      state={acting === "end" ? "ending" : "ready"}
+    >
       {header}
       <CampaignRow
         campaign={campaign}

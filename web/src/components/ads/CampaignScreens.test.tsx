@@ -71,9 +71,13 @@ beforeEach(() => {
       currency: "NGN",
     },
   });
-  verify.mockReset().mockResolvedValue({ ...fixtureCampaign, paid: true, status: "scheduled" });
+  verify
+    .mockReset()
+    .mockResolvedValue({ ...fixtureCampaign, paid: true, status: "scheduled" });
   end.mockReset();
-  receipts.mockReset().mockResolvedValue({ items: [fixtureReceipt], next_cursor: null });
+  receipts
+    .mockReset()
+    .mockResolvedValue({ items: [fixtureReceipt], next_cursor: null });
   rateCard.mockReset().mockResolvedValue(fixtureRateCard);
   estimate.mockReset().mockResolvedValue(fixtureEstimate);
 });
@@ -84,10 +88,9 @@ describe("CampaignReviewScreen (AD11)", () => {
     render(<CampaignReviewScreen id="camp-ankara-suit" />);
     expect(await screen.findByText("Under review")).toBeInTheDocument();
     expect(screen.getByText("The post shows fashion work")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to Campaigns" })).toHaveAttribute(
-      "href",
-      "/dashboard/ads",
-    );
+    expect(
+      screen.getByRole("link", { name: "Back to Campaigns" }),
+    ).toHaveAttribute("href", "/dashboard/ads");
   });
 
   it("Approved offers Pay Now before anything is charged", async () => {
@@ -108,13 +111,18 @@ describe("CampaignReviewScreen (AD11)", () => {
     expect(
       await screen.findByText("Your ad goes live on 10 Dec at 09:00"),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View Campaign" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "View Campaign" }),
+    ).toBeInTheDocument();
   });
 
   it("Rejected gives the reason in plain words and a way to edit", async () => {
     campaign.mockResolvedValue(
       withStatus("rejected", {
-        creative: { ...fixtureCampaign.creative, rejection_reason: "low_quality" },
+        creative: {
+          ...fixtureCampaign.creative,
+          rejection_reason: "low_quality",
+        },
       }),
     );
     render(<CampaignReviewScreen id="camp-ankara-suit" />);
@@ -144,15 +152,21 @@ describe("CampaignReviewScreen (AD11)", () => {
     campaign.mockRejectedValueOnce(new ApiError("internal", "x", 500));
     const user = userEvent.setup();
     render(<CampaignReviewScreen id="camp-ankara-suit" />);
-    expect(await screen.findByText("Couldn’t load the review")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Couldn’t load the review"),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(await screen.findByRole("link", { name: "View Campaign" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: "View Campaign" }),
+    ).toBeInTheDocument();
   });
 
   it("shows bones while the review loads", () => {
     campaign.mockReturnValue(new Promise(() => undefined));
     render(<CampaignReviewScreen id="camp-ankara-suit" />);
-    expect(screen.getByRole("status", { name: "Checking your ad" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: "Checking your ad" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -164,8 +178,12 @@ describe("CampaignPaymentScreen (AD12)", () => {
     render(<CampaignPaymentScreen id="camp-ankara-suit" />);
     const summary = await screen.findByTestId("ad-summary");
     expect(summary).toHaveTextContent("Budget₦12,500.00");
-    expect(summary).toHaveTextContent("VAT 7.5% (advertiser in Nigeria)₦937.50");
-    expect(screen.getByRole("button", { name: "Pay ₦13,437.50" })).toBeInTheDocument();
+    expect(summary).toHaveTextContent(
+      "VAT 7.5% (advertiser in Nigeria)₦937.50",
+    );
+    expect(
+      screen.getByRole("button", { name: "Pay ₦13,437.50" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Card details are entered with our payment provider."),
     ).toBeInTheDocument();
@@ -175,12 +193,18 @@ describe("CampaignPaymentScreen (AD12)", () => {
     const user = userEvent.setup();
     campaign.mockResolvedValue(approved());
     render(<CampaignPaymentScreen id="camp-ankara-suit" />);
-    await user.click(await screen.findByRole("button", { name: "Pay ₦13,437.50" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Pay ₦13,437.50" }),
+    );
     expect(pay).toHaveBeenCalledWith("camp-ankara-suit");
     expect(verify).toHaveBeenCalledWith("camp-ankara-suit", "adc_1");
     expect(await screen.findByText(/Payment received/)).toBeInTheDocument();
-    expect(await screen.findByTestId("receipt-row")).toHaveTextContent("R-2041");
-    expect(screen.getByRole("link", { name: "View Campaign" })).toBeInTheDocument();
+    expect(await screen.findByTestId("receipt-row")).toHaveTextContent(
+      "R-2041",
+    );
+    expect(
+      screen.getByRole("link", { name: "View Campaign" }),
+    ).toBeInTheDocument();
   });
 
   it("a payment that does not go through says so and can be tried again", async () => {
@@ -188,8 +212,12 @@ describe("CampaignPaymentScreen (AD12)", () => {
     campaign.mockResolvedValue(approved());
     verify.mockRejectedValueOnce(new ApiError("internal", "x", 500));
     render(<CampaignPaymentScreen id="camp-ankara-suit" />);
-    await user.click(await screen.findByRole("button", { name: "Pay ₦13,437.50" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Payment didn’t go through");
+    await user.click(
+      await screen.findByRole("button", { name: "Pay ₦13,437.50" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Payment didn’t go through",
+    );
     await user.click(screen.getByRole("button", { name: "Pay ₦13,437.50" }));
     expect(await screen.findByText(/Payment received/)).toBeInTheDocument();
   });
@@ -199,11 +227,15 @@ describe("CampaignPaymentScreen (AD12)", () => {
     campaign.mockResolvedValue(approved());
     pay.mockRejectedValue(new ApiError("provider_unavailable", "x", 502));
     render(<CampaignPaymentScreen id="camp-ankara-suit" />);
-    await user.click(await screen.findByRole("button", { name: "Pay ₦13,437.50" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Pay ₦13,437.50" }),
+    );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Payment isn’t available for Nigerian Naira (₦) yet",
     );
-    expect(screen.getByRole("button", { name: "Pay ₦13,437.50" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Pay ₦13,437.50" }),
+    ).toBeDisabled();
   });
 
   it("a campaign still in review has nothing to pay yet", async () => {
@@ -218,9 +250,14 @@ describe("CampaignPaymentScreen (AD12)", () => {
     campaign.mockResolvedValue(approved());
     pay.mockReturnValue(new Promise(() => undefined));
     render(<CampaignPaymentScreen id="camp-ankara-suit" />);
-    await user.click(await screen.findByRole("button", { name: "Pay ₦13,437.50" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Pay ₦13,437.50" }),
+    );
     await waitFor(() =>
-      expect(screen.getByTestId("pay-box")).toHaveAttribute("data-state", "paying"),
+      expect(screen.getByTestId("pay-box")).toHaveAttribute(
+        "data-state",
+        "paying",
+      ),
     );
     expect(screen.getByRole("button")).toBeDisabled();
   });
@@ -229,13 +266,17 @@ describe("CampaignPaymentScreen (AD12)", () => {
 describe("EndCampaignScreen (AD14)", () => {
   it("says what ending does, with the refund in the campaign's currency", async () => {
     render(<EndCampaignScreen id="camp-ankara-suit" />);
-    expect(await screen.findByText("Your ad stops showing right away")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Your ad stops showing right away"),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         "Unspent ₦4,100 is refunded to your original payment method within 1 business day.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("You cannot restart an ended campaign")).toBeInTheDocument();
+    expect(
+      screen.getByText("You cannot restart an ended campaign"),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Keep Running" })).toHaveAttribute(
       "href",
       "/dashboard/ads/camp-ankara-suit",
@@ -246,9 +287,13 @@ describe("EndCampaignScreen (AD14)", () => {
     const user = userEvent.setup();
     end.mockResolvedValue(withStatus("ended"));
     render(<EndCampaignScreen id="camp-ankara-suit" />);
-    await user.click(await screen.findByRole("button", { name: "End Campaign" }));
+    await user.click(
+      await screen.findByRole("button", { name: "End Campaign" }),
+    );
     expect(end).toHaveBeenCalledWith("camp-ankara-suit");
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard/ads/camp-ankara-suit"));
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/dashboard/ads/camp-ankara-suit"),
+    );
   });
 
   it("an end that fails says so and can be tried again", async () => {
@@ -256,8 +301,12 @@ describe("EndCampaignScreen (AD14)", () => {
     end.mockRejectedValueOnce(new ApiError("internal", "x", 500));
     end.mockResolvedValueOnce(withStatus("ended"));
     render(<EndCampaignScreen id="camp-ankara-suit" />);
-    await user.click(await screen.findByRole("button", { name: "End Campaign" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't end the campaign");
+    await user.click(
+      await screen.findByRole("button", { name: "End Campaign" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't end the campaign",
+    );
     await user.click(screen.getByRole("button", { name: "Try Again" }));
     await waitFor(() => expect(push).toHaveBeenCalled());
   });
@@ -265,8 +314,12 @@ describe("EndCampaignScreen (AD14)", () => {
   it("an ended campaign has nothing left to end", async () => {
     campaign.mockResolvedValue(withStatus("ended"));
     render(<EndCampaignScreen id="camp-ankara-suit" />);
-    expect(await screen.findByText("This campaign has already ended")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "End Campaign" })).not.toBeInTheDocument();
+    expect(
+      await screen.findByText("This campaign has already ended"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "End Campaign" }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -282,7 +335,9 @@ describe("AddBudgetScreen (AD14)", () => {
     await user.clear(field);
     await user.type(field, "5000");
     expect(screen.getByText("Enter at least 12,500")).toBeInTheDocument();
-    expect(await screen.findByText("Add at least ₦12,500 to extend your ad.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Add at least ₦12,500 to extend your ad."),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Pay ₦5,375" })).toBeDisabled();
   });
 
@@ -291,13 +346,17 @@ describe("AddBudgetScreen (AD14)", () => {
     campaign.mockResolvedValue(budgetCampaign());
     render(<AddBudgetScreen id="camp-ankara-suit" />);
     await screen.findByDisplayValue("12,500");
-    await user.click(await screen.findByRole("button", { name: "Pay ₦13,437.50" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Pay ₦13,437.50" }),
+    );
     expect(update).toHaveBeenCalledWith("camp-ankara-suit", {
       budget_minor: 2_500_000,
     });
     expect(pay).toHaveBeenCalledWith("camp-ankara-suit");
     expect(await screen.findByText(/Payment received/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View Campaign" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "View Campaign" }),
+    ).toBeInTheDocument();
   });
 
   it("a budget the server will not add says so and charges nothing", async () => {
@@ -306,8 +365,12 @@ describe("AddBudgetScreen (AD14)", () => {
     update.mockRejectedValue(new ApiError("budget_too_low", "x", 422));
     render(<AddBudgetScreen id="camp-ankara-suit" />);
     await screen.findByDisplayValue("12,500");
-    await user.click(await screen.findByRole("button", { name: "Pay ₦13,437.50" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t add the budget");
+    await user.click(
+      await screen.findByRole("button", { name: "Pay ₦13,437.50" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t add the budget",
+    );
     expect(pay).not.toHaveBeenCalled();
   });
 
@@ -325,7 +388,15 @@ describe("AdReceiptsScreen (AD15)", () => {
   const many = () => ({
     items: [
       fixtureReceipt,
-      { ...fixtureReceipt, id: "r2", number: "R-2043", currency: "USD", amount_minor: 2500, vat_rate_bp: 0, vat_minor: 0 },
+      {
+        ...fixtureReceipt,
+        id: "r2",
+        number: "R-2043",
+        currency: "USD",
+        amount_minor: 2500,
+        vat_rate_bp: 0,
+        vat_minor: 0,
+      },
     ],
     next_cursor: null,
   });
@@ -336,7 +407,9 @@ describe("AdReceiptsScreen (AD15)", () => {
     const rows = await screen.findAllByTestId("receipt-row");
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("₦13,437.50");
-    expect(rows[0]).toHaveTextContent("4 Dec 2026 · R-2041 · VAT 7.5% included");
+    expect(rows[0]).toHaveTextContent(
+      "4 Dec 2026 · R-2041 · VAT 7.5% included",
+    );
     expect(rows[1]).toHaveTextContent("$25");
     expect(rows[1]).toHaveTextContent("VAT 0% (zero-rated)");
   });
@@ -350,7 +423,9 @@ describe("AdReceiptsScreen (AD15)", () => {
     expect(screen.getAllByTestId("receipt-row")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Receipts in £" }));
     expect(screen.queryByTestId("receipt-row")).not.toBeInTheDocument();
-    expect(screen.getByText("No receipts in this currency")).toBeInTheDocument();
+    expect(
+      screen.getByText("No receipts in this currency"),
+    ).toBeInTheDocument();
   });
 
   it("no payments yet says so", async () => {
@@ -363,7 +438,9 @@ describe("AdReceiptsScreen (AD15)", () => {
     receipts.mockRejectedValueOnce(new ApiError("internal", "x", 500));
     const user = userEvent.setup();
     render(<AdReceiptsScreen />);
-    expect(await screen.findByText("Couldn’t load receipts")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Couldn’t load receipts"),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try Again" }));
     expect(await screen.findAllByTestId("receipt-row")).toHaveLength(1);
   });
@@ -371,6 +448,8 @@ describe("AdReceiptsScreen (AD15)", () => {
   it("shows bones while the receipts load", () => {
     receipts.mockReturnValue(new Promise(() => undefined));
     render(<AdReceiptsScreen />);
-    expect(screen.getByRole("status", { name: "Loading receipts" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: "Loading receipts" }),
+    ).toBeInTheDocument();
   });
 });

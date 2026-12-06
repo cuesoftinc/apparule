@@ -146,12 +146,7 @@ export function AdsTimeDialog({
   onApply: (hhmm: string) => void;
 }) {
   return (
-    <Sheet
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Start Time"
-      centered
-    >
+    <Sheet open={open} onOpenChange={onOpenChange} title="Start Time" centered>
       {open ? (
         <TimeBody
           initial={value}

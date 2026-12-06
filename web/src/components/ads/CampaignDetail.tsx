@@ -4,7 +4,13 @@
 // Daily Chart, the details and the actions of one campaign.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, CircleAlert, Megaphone, Users, type LucideIcon } from "lucide-react";
+import {
+  Bell,
+  CircleAlert,
+  Megaphone,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { useAdCampaign } from "@/controllers/use-ads";
@@ -131,7 +137,9 @@ export function CampaignDetailPane({
         {header()}
         <AdsStateMessage
           kind={state.offline ? "offline" : "error"}
-          title={state.offline ? "You are offline" : "Couldn’t load this campaign"}
+          title={
+            state.offline ? "You are offline" : "Couldn’t load this campaign"
+          }
           body="Check your connection and try again."
           actionLabel="Try Again"
           onAction={reload}
@@ -302,11 +310,7 @@ function DetailActions({
       return (
         <>
           {addBudget("gradient-primary")}
-          <Button
-            kind="tonal"
-            loading={acting === "pause"}
-            onClick={onPause}
-          >
+          <Button kind="tonal" loading={acting === "pause"} onClick={onPause}>
             Pause Campaign
           </Button>
         </>
