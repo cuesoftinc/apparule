@@ -22,9 +22,9 @@ abstract class ReelRepository {
   /// picked clip at [videoPath], or a still at [posterAsset] where no clip
   /// exists (the sample world).
   Future<Reel> post({
+    required Duration duration,
     String? posterAsset,
     String? videoPath,
-    required Duration duration,
     String? caption,
     String? lookPostId,
     void Function(ReelPostStage stage, double? fraction)? onStage,

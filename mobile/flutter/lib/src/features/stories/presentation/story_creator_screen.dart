@@ -19,13 +19,13 @@ import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
-import 'package:apparule/src/core/video/clip_preview.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/core/video/clip_preview.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -73,7 +73,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   static const Duration _clipLimit = Duration(seconds: 15);
   static const Duration _clipLeast = Duration(seconds: 1);
   Timer? _ticker;
-  Stopwatch? _watch;
+  final Stopwatch _watch = Stopwatch();
   bool _recording = false;
   double _recorded = 0;
   String _text = '';
@@ -139,37 +139,39 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   }
 
   Future<void> _hold() async {
-    final camera = _cameraService;
-    if (_camera != _CameraState.ready || _recording || camera is! VideoCamera) {
-      return;
-    }
+    final camera = _cameraService.recorder;
+    if (_camera != _CameraState.ready || _recording || camera == null) return;
     try {
       await camera.startVideo();
     } on Object {
       if (mounted) setState(() => _camera = _CameraState.failed);
       return;
     }
-    _watch = Stopwatch()..start();
+    _watch
+      ..reset()
+      ..start();
     if (!mounted) return;
     setState(() {
       _recording = true;
       _recorded = 0;
     });
     _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      final took = _watch!.elapsed;
+      final took = _watch.elapsed;
       if (took >= _clipLimit) {
         unawaited(_letGo());
       } else {
-        setState(() => _recorded = took.inMilliseconds / _clipLimit.inMilliseconds);
+        setState(
+          () => _recorded = took.inMilliseconds / _clipLimit.inMilliseconds,
+        );
       }
     });
   }
 
   Future<void> _letGo() async {
-    final camera = _cameraService;
-    if (!_recording || camera is! VideoCamera) return;
+    final camera = _cameraService.recorder;
+    if (!_recording || camera == null) return;
     _ticker?.cancel();
-    final took = _watch!.elapsed;
+    final took = _watch.elapsed;
     setState(() {
       _recording = false;
       _recorded = 0;
@@ -655,28 +657,28 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 if (isVideoPath(_path!))
                   ClipPreview(path: _path!)
                 else
-                Image(
-                  image: seedMediaImage(_path!),
-                  fit: BoxFit.cover,
-                  frameBuilder: (context, child, frame, sync) =>
-                      frame == null && !sync
-                      ? Padding(
-                          padding: story != null
-                              ? EdgeInsets.zero
-                              : EdgeInsets.only(top: m.top + 60, bottom: 120),
-                          child: const Skeleton(
-                            kind: SkeletonKind.media,
-                            tone: SkeletonTone.onMedia,
-                          ),
-                        )
-                      : child,
-                  errorBuilder: (context, error, stack) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) setState(() => _photoFailed = true);
-                    });
-                    return const SizedBox.shrink();
-                  },
-                ),
+                  Image(
+                    image: seedMediaImage(_path!),
+                    fit: BoxFit.cover,
+                    frameBuilder: (context, child, frame, sync) =>
+                        frame == null && !sync
+                        ? Padding(
+                            padding: story != null
+                                ? EdgeInsets.zero
+                                : EdgeInsets.only(top: m.top + 60, bottom: 120),
+                            child: const Skeleton(
+                              kind: SkeletonKind.media,
+                              tone: SkeletonTone.onMedia,
+                            ),
+                          )
+                        : child,
+                    errorBuilder: (context, error, stack) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) setState(() => _photoFailed = true);
+                      });
+                      return const SizedBox.shrink();
+                    },
+                  ),
                 const Positioned(
                   left: 0,
                   right: 0,

@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
@@ -91,8 +90,8 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
   void _hold() {
     if (_camera != _CameraState.ready || _recording) return;
     _watch = Stopwatch()..start();
-    final camera = _service;
-    if (camera is VideoCamera) {
+    final camera = _service.recorder;
+    if (camera != null) {
       unawaited(
         camera.startVideo().catchError((Object _) {
           if (mounted) setState(() => _camera = _CameraState.failed);
@@ -131,8 +130,8 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     }
     final clip = took > _limit ? _limit : took;
     try {
-      final camera = _service;
-      if (camera is VideoCamera) {
+      final camera = _service.recorder;
+      if (camera != null) {
         final recorded = await camera.stopVideo();
         if (isVideoPath(recorded.path)) {
           _open(null, clip, video: recorded.path);

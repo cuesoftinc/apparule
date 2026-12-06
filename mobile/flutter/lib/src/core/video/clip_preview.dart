@@ -10,7 +10,8 @@ const Set<String> _videoExtensions = <String>{'mp4', 'mov', 'm4v', 'webm'};
 bool isVideoPath(String path) {
   final name = path.split('?').first;
   final dot = name.lastIndexOf('.');
-  return dot >= 0 && _videoExtensions.contains(name.substring(dot + 1).toLowerCase());
+  return dot >= 0 &&
+      _videoExtensions.contains(name.substring(dot + 1).toLowerCase());
 }
 
 /// How long the clip at [path] runs, or null when the platform cannot read it.

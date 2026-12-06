@@ -70,7 +70,9 @@ class CameraServiceLive implements CameraService, VideoCamera {
   @override
   Future<void> startVideo() async {
     final controller = _controller;
-    if (controller == null) throw StateError('startVideo() before initialize()');
+    if (controller == null) {
+      throw StateError('startVideo() before initialize()');
+    }
     await controller.startVideoRecording();
     _recording
       ..reset()
