@@ -507,7 +507,9 @@ func (s *Services) verifyStripeAd(ctx context.Context, reference, session string
 }
 
 // enqueueStripePaid hands a paid Checkout Session to commerce once, whichever
-// of the webhook and the verify call sees it first.
+// of the webhook and the verify call sees it first. The reference names an ad
+// charge (adc_) or an order's checkout (apr_); one that names neither is stored
+// and goes no further.
 func (s *Services) enqueueStripePaid(ctx context.Context, se *stripeSession) error {
 	raw, err := json.Marshal(stripeVerified(se))
 	if err != nil {
@@ -518,18 +520,70 @@ func (s *Services) enqueueStripePaid(ctx context.Context, se *stripeSession) err
 		if err != nil || !stored {
 			return err
 		}
-		adCharge, err := adChargeLookup(ctx, tx, se.ClientReference)
-		if err != nil || adCharge == nil {
-			return err
+		msg := map[string]any{"provider_event_id": id, "provider": "stripe", "event": "charge.success",
+			"received_at": received.UTC().Format(time.RFC3339Nano), "payload": json.RawMessage(raw)}
+		if strings.HasPrefix(se.ClientReference, "apr_") {
+			order, err := orderLookup(ctx, tx, se.ClientReference)
+			if err != nil {
+				return err
+			}
+			msg["order"] = order
+		} else {
+			adCharge, err := adChargeLookup(ctx, tx, se.ClientReference)
+			if err != nil || adCharge == nil {
+				return err
+			}
+			msg["ad_charge"] = adCharge
 		}
-		return repository.EnqueueRequest(ctx, tx, kafka.EventPaymentsProviderEvent, id, id, map[string]any{
-			"provider_event_id": id, "provider": "stripe", "event": "charge.success",
-			"received_at": received.UTC().Format(time.RFC3339Nano), "payload": json.RawMessage(raw), "ad_charge": adCharge})
+		return repository.EnqueueRequest(ctx, tx, kafka.EventPaymentsProviderEvent, id, id, msg)
 	})
 }
 
+// orderLookup is what common attaches to a provider event for an order: the
+// order its reference names and the amount that checkout was started for (a
+// lookup, not a decision). An unknown reference answers nil.
+func orderLookup(ctx context.Context, tx pgx.Tx, reference string) (any, error) {
+	o, err := repository.OrderByReference(ctx, tx, reference)
+	if errors.Is(err, repository.ErrNotFound) || err == nil && o.QuoteCents == nil {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	amount, currency, err := repository.PaymentAttemptAmount(ctx, tx, reference)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"request_id": o.ID, "status": o.Status, "reference": deref(o.Reference), "provider_ref": deref(o.ProviderRef),
+		"quote": money{Amount: *o.QuoteCents, Currency: o.Currency}, "payment": money{Amount: amount, Currency: currency}}, nil
+}
+
+// verifyStripeOrder asks Stripe about the session behind an order's checkout
+// and hands a paid one to commerce, as a webhook would.
+func (s *Services) verifyStripeOrder(ctx context.Context, reference, session string) (string, error) {
+	if session == "" {
+		return "", conflict("payment_not_pending", "This payment is not pending")
+	}
+	se, err := s.stripeSessionByID(ctx, session)
+	if err != nil {
+		slog.WarnContext(ctx, "Stripe order session verification failed", "reference", reference, "error", err)
+		return "", newErr(http.StatusBadGateway, "provider_unavailable", "Payment status could not be confirmed")
+	}
+	if se.ClientReference != reference {
+		return "", conflict("payment_reference_mismatch", "Payment reference did not match")
+	}
+	if se.PaymentStatus != "paid" {
+		return "pending", nil
+	}
+	if err := s.enqueueStripePaid(ctx, se); err != nil {
+		return "", err
+	}
+	return "verification_started", nil
+}
+
 // ReceiveStripeWebhook takes a signed Stripe event: a paid Checkout Session
-// settles its ad charge; every other event is acknowledged and ignored.
+// settles its ad charge or its order; every other event is acknowledged and
+// ignored.
 func (s *Services) ReceiveStripeWebhook(ctx context.Context, body []byte, signature string) error {
 	if !verifyStripeSignature(body, signature, s.Config.Ads.Stripe.WebhookSecret, s.Now()) {
 		return ErrBadSignature
@@ -545,7 +599,7 @@ func (s *Services) ReceiveStripeWebhook(ctx context.Context, body []byte, signat
 	}
 	se := evt.Data.Object
 	if (evt.Type != "checkout.session.completed" && evt.Type != "checkout.session.async_payment_succeeded") || se.PaymentStatus != "paid" ||
-		!strings.HasPrefix(se.ClientReference, "adc_") {
+		!strings.HasPrefix(se.ClientReference, "adc_") && !strings.HasPrefix(se.ClientReference, "apr_") {
 		return nil
 	}
 	return s.enqueueStripePaid(ctx, &se)

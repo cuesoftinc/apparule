@@ -92,6 +92,22 @@ void main() {
     expect(find.textContaining('Processing'), findsOneWidget);
   });
 
+  testWidgets('no early-payout control when the engine pays out by itself', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      repository: _EnginePayouts(
+        viewer: 'maisonadaora',
+        now: () => pinned,
+        resolveDelay: Duration.zero,
+      ),
+    );
+
+    expect(find.text('₦82,500'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.ellipsis), findsNothing);
+  });
+
   testWidgets('non-designers get the become-a-designer empty state '
       '(web parity)', (tester) async {
     await pump(tester, viewer: 'temi.adeyemi');
@@ -201,4 +217,12 @@ void main() {
     await pump(tester);
     await expectContentClearOfTopInsets(tester);
   });
+}
+
+/// The fake with the engine's payout rule: no route to ask for one.
+class _EnginePayouts extends EarningsRepositoryFake {
+  _EnginePayouts({super.viewer, super.now, super.resolveDelay});
+
+  @override
+  bool get canRequestPayout => false;
 }

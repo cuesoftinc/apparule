@@ -42,6 +42,12 @@ Future<void> main() => bootstrap(
         const String.fromEnvironment('SOCIAL_FAKE') != 'true',
     // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
     apiMeasurements: const String.fromEnvironment('API_URL') != '',
+    // Orders and designer earnings ride the engine's /requests and
+    // /designer routes whenever the API is set.
+    // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
+    apiOrders: const String.fromEnvironment('API_URL') != '',
+    // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
+    apiEarnings: const String.fromEnvironment('API_URL') != '',
     apiSocial:
         // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
         const String.fromEnvironment('API_URL') != '' &&

@@ -271,6 +271,7 @@ void main() {
   });
 
   test('requestPayout is unsupported: payouts settle server-side', () {
+    expect(build().canRequestPayout, isFalse);
     expect(() => build().requestPayout(), throwsUnsupportedError);
   });
 }
