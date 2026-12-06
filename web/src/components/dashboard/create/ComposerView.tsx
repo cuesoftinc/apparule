@@ -94,7 +94,7 @@ export function ComposerView() {
   // Creator-profile upsell for non-designers (pages.md B5).
   if (!account.designer.enabled) {
     return (
-      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-4 pb-6 md:pt-6 min-[1264px]:max-w-[935px] min-[1264px]:px-0 md:max-[1263px]:px-6">
+      <div className="mx-auto flex w-full max-w-[760px] md:max-[1263px]:max-w-[808px] flex-col gap-6 px-4 pb-6 md:pt-6 min-[1264px]:max-w-[935px] min-[1264px]:px-0 md:max-[1263px]:px-6">
         <PhoneHeader />
         <PageHeader />
         <CreatorState
@@ -119,9 +119,9 @@ export function ComposerView() {
   const count = composer.photos.length;
 
   return (
-    <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 min-[1264px]:max-w-[935px] max-md:gap-0">
+    <div className="mx-auto flex w-full max-w-[760px] md:max-[1263px]:max-w-[808px] flex-col gap-4 min-[1264px]:max-w-[935px] max-md:gap-0">
       <PhoneHeader />
-      <div className="flex flex-col gap-4 px-4 pb-6 md:pt-6 md:max-[1263px]:px-6 min-[1264px]:px-0">
+      <div className="flex flex-col gap-4 px-4 pb-6 max-md:pt-1 md:pt-6 md:max-[1263px]:px-6 min-[1264px]:px-0">
         <PageHeader />
 
         {kycPending ? (

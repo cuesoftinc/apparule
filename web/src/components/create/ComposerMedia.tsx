@@ -86,7 +86,7 @@ function DropTarget({
         onFiles([...event.dataTransfer.files]);
       }}
       className={clsx(
-        "flex cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-[16px] border-[1.5px] border-dashed px-4 text-center",
+        "flex cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-[16px] border-[1.5px] border-dashed text-center",
         "transition-colors duration-120 ease-standard motion-reduce:transition-none",
         dragging
           ? "border-accent bg-accent-tint"
@@ -134,7 +134,7 @@ export const ComposerMedia = forwardRef<
       {photos.length === 0 ? (
         <>
           <DropTarget
-            className="aspect-[408/350] w-full max-md:min-h-[240px] max-md:aspect-auto"
+            className="aspect-[408/350] w-full px-4 max-md:min-h-[240px] max-md:aspect-auto"
             dragging={dragging}
             onDragging={setDragging}
             onFiles={onFiles}
@@ -246,7 +246,7 @@ export const ComposerMedia = forwardRef<
             {!full ? (
               <li className="aspect-[3/4]">
                 <DropTarget
-                  className="size-full"
+                  className="size-full px-2"
                   dragging={dragging}
                   onDragging={setDragging}
                   onFiles={onFiles}
