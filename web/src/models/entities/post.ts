@@ -36,6 +36,8 @@ export interface Post {
   comment_count: number;
   /** Reposts and shares (feed action row, C43); absent counts read as 0. */
   repost_count?: number;
+  /** Accounts that saved it (the Reels rail and any save count). */
+  save_count?: number;
   share_count?: number;
   /** The post fits the viewer's latest measurements (Fits You badge). */
   fits_you?: boolean;

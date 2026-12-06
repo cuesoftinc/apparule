@@ -555,7 +555,7 @@ mixin _$Post {
 
  String get id; PostDesigner get designer; String get caption; List<String> get styleTags; List<PostMedia> get media; int get likeCount; int get commentCount; DateTime get createdAt;/// Base price in kobo; `null` = "quote on request".
  int? get basePriceCents; String get currency; int get turnaroundDays;/// Viewer-scoped engagement (web `viewPost` parity).
- bool get liked; bool get saved; int get repostCount; int get shareCount; bool get reposted;/// The measurement-snapshot ref a C15 composer post carries when the
+ bool get liked; bool get saved; int get repostCount; int get saveCount; int get shareCount; bool get reposted;/// The measurement-snapshot ref a C15 composer post carries when the
 /// attach toggle is ON (M-11: posts carry the fit data this look was
 /// tailored for) — the vault session's id at publish time. Seed
 /// posts and snapshot-less publishes carry `null`.
@@ -570,16 +570,16 @@ $PostCopyWith<Post> get copyWith => _$PostCopyWithImpl<Post>(this as Post, _$ide
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Post&&(identical(other.id, id) || other.id == id)&&(identical(other.designer, designer) || other.designer == designer)&&(identical(other.caption, caption) || other.caption == caption)&&const DeepCollectionEquality().equals(other.styleTags, styleTags)&&const DeepCollectionEquality().equals(other.media, media)&&(identical(other.likeCount, likeCount) || other.likeCount == likeCount)&&(identical(other.commentCount, commentCount) || other.commentCount == commentCount)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.basePriceCents, basePriceCents) || other.basePriceCents == basePriceCents)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.turnaroundDays, turnaroundDays) || other.turnaroundDays == turnaroundDays)&&(identical(other.liked, liked) || other.liked == liked)&&(identical(other.saved, saved) || other.saved == saved)&&(identical(other.repostCount, repostCount) || other.repostCount == repostCount)&&(identical(other.shareCount, shareCount) || other.shareCount == shareCount)&&(identical(other.reposted, reposted) || other.reposted == reposted)&&(identical(other.snapshotSessionId, snapshotSessionId) || other.snapshotSessionId == snapshotSessionId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Post&&(identical(other.id, id) || other.id == id)&&(identical(other.designer, designer) || other.designer == designer)&&(identical(other.caption, caption) || other.caption == caption)&&const DeepCollectionEquality().equals(other.styleTags, styleTags)&&const DeepCollectionEquality().equals(other.media, media)&&(identical(other.likeCount, likeCount) || other.likeCount == likeCount)&&(identical(other.commentCount, commentCount) || other.commentCount == commentCount)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.basePriceCents, basePriceCents) || other.basePriceCents == basePriceCents)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.turnaroundDays, turnaroundDays) || other.turnaroundDays == turnaroundDays)&&(identical(other.liked, liked) || other.liked == liked)&&(identical(other.saved, saved) || other.saved == saved)&&(identical(other.repostCount, repostCount) || other.repostCount == repostCount)&&(identical(other.saveCount, saveCount) || other.saveCount == saveCount)&&(identical(other.shareCount, shareCount) || other.shareCount == shareCount)&&(identical(other.reposted, reposted) || other.reposted == reposted)&&(identical(other.snapshotSessionId, snapshotSessionId) || other.snapshotSessionId == snapshotSessionId));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,designer,caption,const DeepCollectionEquality().hash(styleTags),const DeepCollectionEquality().hash(media),likeCount,commentCount,createdAt,basePriceCents,currency,turnaroundDays,liked,saved,repostCount,shareCount,reposted,snapshotSessionId);
+int get hashCode => Object.hash(runtimeType,id,designer,caption,const DeepCollectionEquality().hash(styleTags),const DeepCollectionEquality().hash(media),likeCount,commentCount,createdAt,basePriceCents,currency,turnaroundDays,liked,saved,repostCount,saveCount,shareCount,reposted,snapshotSessionId);
 
 @override
 String toString() {
-  return 'Post(id: $id, designer: $designer, caption: $caption, styleTags: $styleTags, media: $media, likeCount: $likeCount, commentCount: $commentCount, createdAt: $createdAt, basePriceCents: $basePriceCents, currency: $currency, turnaroundDays: $turnaroundDays, liked: $liked, saved: $saved, repostCount: $repostCount, shareCount: $shareCount, reposted: $reposted, snapshotSessionId: $snapshotSessionId)';
+  return 'Post(id: $id, designer: $designer, caption: $caption, styleTags: $styleTags, media: $media, likeCount: $likeCount, commentCount: $commentCount, createdAt: $createdAt, basePriceCents: $basePriceCents, currency: $currency, turnaroundDays: $turnaroundDays, liked: $liked, saved: $saved, repostCount: $repostCount, saveCount: $saveCount, shareCount: $shareCount, reposted: $reposted, snapshotSessionId: $snapshotSessionId)';
 }
 
 
@@ -590,7 +590,7 @@ abstract mixin class $PostCopyWith<$Res>  {
   factory $PostCopyWith(Post value, $Res Function(Post) _then) = _$PostCopyWithImpl;
 @useResult
 $Res call({
- String id, PostDesigner designer, String caption, List<String> styleTags, List<PostMedia> media, int likeCount, int commentCount, DateTime createdAt, int? basePriceCents, String currency, int turnaroundDays, bool liked, bool saved, int repostCount, int shareCount, bool reposted, String? snapshotSessionId
+ String id, PostDesigner designer, String caption, List<String> styleTags, List<PostMedia> media, int likeCount, int commentCount, DateTime createdAt, int? basePriceCents, String currency, int turnaroundDays, bool liked, bool saved, int repostCount, int saveCount, int shareCount, bool reposted, String? snapshotSessionId
 });
 
 
@@ -607,7 +607,7 @@ class _$PostCopyWithImpl<$Res>
 
 /// Create a copy of Post
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? designer = null,Object? caption = null,Object? styleTags = null,Object? media = null,Object? likeCount = null,Object? commentCount = null,Object? createdAt = null,Object? basePriceCents = freezed,Object? currency = null,Object? turnaroundDays = null,Object? liked = null,Object? saved = null,Object? repostCount = null,Object? shareCount = null,Object? reposted = null,Object? snapshotSessionId = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? designer = null,Object? caption = null,Object? styleTags = null,Object? media = null,Object? likeCount = null,Object? commentCount = null,Object? createdAt = null,Object? basePriceCents = freezed,Object? currency = null,Object? turnaroundDays = null,Object? liked = null,Object? saved = null,Object? repostCount = null,Object? saveCount = null,Object? shareCount = null,Object? reposted = null,Object? snapshotSessionId = freezed,}) {
   return _then(Post(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,designer: null == designer ? _self.designer : designer // ignore: cast_nullable_to_non_nullable
@@ -623,6 +623,7 @@ as String,turnaroundDays: null == turnaroundDays ? _self.turnaroundDays : turnar
 as int,liked: null == liked ? _self.liked : liked // ignore: cast_nullable_to_non_nullable
 as bool,saved: null == saved ? _self.saved : saved // ignore: cast_nullable_to_non_nullable
 as bool,repostCount: null == repostCount ? _self.repostCount : repostCount // ignore: cast_nullable_to_non_nullable
+as int,saveCount: null == saveCount ? _self.saveCount : saveCount // ignore: cast_nullable_to_non_nullable
 as int,shareCount: null == shareCount ? _self.shareCount : shareCount // ignore: cast_nullable_to_non_nullable
 as int,reposted: null == reposted ? _self.reposted : reposted // ignore: cast_nullable_to_non_nullable
 as bool,snapshotSessionId: freezed == snapshotSessionId ? _self.snapshotSessionId : snapshotSessionId // ignore: cast_nullable_to_non_nullable
@@ -720,10 +721,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  PostDesigner designer,  String caption,  List<String> styleTags,  List<PostMedia> media,  int likeCount,  int commentCount,  DateTime createdAt,  int? basePriceCents,  String currency,  int turnaroundDays,  bool liked,  bool saved,  int repostCount,  int shareCount,  bool reposted,  String? snapshotSessionId)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  PostDesigner designer,  String caption,  List<String> styleTags,  List<PostMedia> media,  int likeCount,  int commentCount,  DateTime createdAt,  int? basePriceCents,  String currency,  int turnaroundDays,  bool liked,  bool saved,  int repostCount,  int saveCount,  int shareCount,  bool reposted,  String? snapshotSessionId)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Post() when $default != null:
-return $default(_that.id,_that.designer,_that.caption,_that.styleTags,_that.media,_that.likeCount,_that.commentCount,_that.createdAt,_that.basePriceCents,_that.currency,_that.turnaroundDays,_that.liked,_that.saved,_that.repostCount,_that.shareCount,_that.reposted,_that.snapshotSessionId);case _:
+return $default(_that.id,_that.designer,_that.caption,_that.styleTags,_that.media,_that.likeCount,_that.commentCount,_that.createdAt,_that.basePriceCents,_that.currency,_that.turnaroundDays,_that.liked,_that.saved,_that.repostCount,_that.saveCount,_that.shareCount,_that.reposted,_that.snapshotSessionId);case _:
   return orElse();
 
 }
@@ -741,10 +742,10 @@ return $default(_that.id,_that.designer,_that.caption,_that.styleTags,_that.medi
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  PostDesigner designer,  String caption,  List<String> styleTags,  List<PostMedia> media,  int likeCount,  int commentCount,  DateTime createdAt,  int? basePriceCents,  String currency,  int turnaroundDays,  bool liked,  bool saved,  int repostCount,  int shareCount,  bool reposted,  String? snapshotSessionId)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  PostDesigner designer,  String caption,  List<String> styleTags,  List<PostMedia> media,  int likeCount,  int commentCount,  DateTime createdAt,  int? basePriceCents,  String currency,  int turnaroundDays,  bool liked,  bool saved,  int repostCount,  int saveCount,  int shareCount,  bool reposted,  String? snapshotSessionId)  $default,) {final _that = this;
 switch (_that) {
 case _Post():
-return $default(_that.id,_that.designer,_that.caption,_that.styleTags,_that.media,_that.likeCount,_that.commentCount,_that.createdAt,_that.basePriceCents,_that.currency,_that.turnaroundDays,_that.liked,_that.saved,_that.repostCount,_that.shareCount,_that.reposted,_that.snapshotSessionId);case _:
+return $default(_that.id,_that.designer,_that.caption,_that.styleTags,_that.media,_that.likeCount,_that.commentCount,_that.createdAt,_that.basePriceCents,_that.currency,_that.turnaroundDays,_that.liked,_that.saved,_that.repostCount,_that.saveCount,_that.shareCount,_that.reposted,_that.snapshotSessionId);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -761,10 +762,10 @@ return $default(_that.id,_that.designer,_that.caption,_that.styleTags,_that.medi
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  PostDesigner designer,  String caption,  List<String> styleTags,  List<PostMedia> media,  int likeCount,  int commentCount,  DateTime createdAt,  int? basePriceCents,  String currency,  int turnaroundDays,  bool liked,  bool saved,  int repostCount,  int shareCount,  bool reposted,  String? snapshotSessionId)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  PostDesigner designer,  String caption,  List<String> styleTags,  List<PostMedia> media,  int likeCount,  int commentCount,  DateTime createdAt,  int? basePriceCents,  String currency,  int turnaroundDays,  bool liked,  bool saved,  int repostCount,  int saveCount,  int shareCount,  bool reposted,  String? snapshotSessionId)?  $default,) {final _that = this;
 switch (_that) {
 case _Post() when $default != null:
-return $default(_that.id,_that.designer,_that.caption,_that.styleTags,_that.media,_that.likeCount,_that.commentCount,_that.createdAt,_that.basePriceCents,_that.currency,_that.turnaroundDays,_that.liked,_that.saved,_that.repostCount,_that.shareCount,_that.reposted,_that.snapshotSessionId);case _:
+return $default(_that.id,_that.designer,_that.caption,_that.styleTags,_that.media,_that.likeCount,_that.commentCount,_that.createdAt,_that.basePriceCents,_that.currency,_that.turnaroundDays,_that.liked,_that.saved,_that.repostCount,_that.saveCount,_that.shareCount,_that.reposted,_that.snapshotSessionId);case _:
   return null;
 
 }
@@ -776,7 +777,7 @@ return $default(_that.id,_that.designer,_that.caption,_that.styleTags,_that.medi
 
 
 class _Post implements Post {
-  const _Post({required this.id, required this.designer, required this.caption, required  List<String> styleTags, required  List<PostMedia> media, required this.likeCount, required this.commentCount, required this.createdAt, this.basePriceCents, this.currency = 'NGN', this.turnaroundDays = 0, this.liked = false, this.saved = false, this.repostCount = 0, this.shareCount = 0, this.reposted = false, this.snapshotSessionId}): _styleTags = styleTags,_media = media;
+  const _Post({required this.id, required this.designer, required this.caption, required  List<String> styleTags, required  List<PostMedia> media, required this.likeCount, required this.commentCount, required this.createdAt, this.basePriceCents, this.currency = 'NGN', this.turnaroundDays = 0, this.liked = false, this.saved = false, this.repostCount = 0, this.saveCount = 0, this.shareCount = 0, this.reposted = false, this.snapshotSessionId}): _styleTags = styleTags,_media = media;
   
 
 @override final  String id;
@@ -807,6 +808,7 @@ class _Post implements Post {
 @override@JsonKey() final  bool liked;
 @override@JsonKey() final  bool saved;
 @override@JsonKey() final  int repostCount;
+@override@JsonKey() final  int saveCount;
 @override@JsonKey() final  int shareCount;
 @override@JsonKey() final  bool reposted;
 /// The measurement-snapshot ref a C15 composer post carries when the
@@ -825,16 +827,16 @@ _$PostCopyWith<_Post> get copyWith => __$PostCopyWithImpl<_Post>(this, _$identit
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Post&&(identical(other.id, id) || other.id == id)&&(identical(other.designer, designer) || other.designer == designer)&&(identical(other.caption, caption) || other.caption == caption)&&const DeepCollectionEquality().equals(other._styleTags, _styleTags)&&const DeepCollectionEquality().equals(other._media, _media)&&(identical(other.likeCount, likeCount) || other.likeCount == likeCount)&&(identical(other.commentCount, commentCount) || other.commentCount == commentCount)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.basePriceCents, basePriceCents) || other.basePriceCents == basePriceCents)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.turnaroundDays, turnaroundDays) || other.turnaroundDays == turnaroundDays)&&(identical(other.liked, liked) || other.liked == liked)&&(identical(other.saved, saved) || other.saved == saved)&&(identical(other.repostCount, repostCount) || other.repostCount == repostCount)&&(identical(other.shareCount, shareCount) || other.shareCount == shareCount)&&(identical(other.reposted, reposted) || other.reposted == reposted)&&(identical(other.snapshotSessionId, snapshotSessionId) || other.snapshotSessionId == snapshotSessionId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Post&&(identical(other.id, id) || other.id == id)&&(identical(other.designer, designer) || other.designer == designer)&&(identical(other.caption, caption) || other.caption == caption)&&const DeepCollectionEquality().equals(other._styleTags, _styleTags)&&const DeepCollectionEquality().equals(other._media, _media)&&(identical(other.likeCount, likeCount) || other.likeCount == likeCount)&&(identical(other.commentCount, commentCount) || other.commentCount == commentCount)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.basePriceCents, basePriceCents) || other.basePriceCents == basePriceCents)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.turnaroundDays, turnaroundDays) || other.turnaroundDays == turnaroundDays)&&(identical(other.liked, liked) || other.liked == liked)&&(identical(other.saved, saved) || other.saved == saved)&&(identical(other.repostCount, repostCount) || other.repostCount == repostCount)&&(identical(other.saveCount, saveCount) || other.saveCount == saveCount)&&(identical(other.shareCount, shareCount) || other.shareCount == shareCount)&&(identical(other.reposted, reposted) || other.reposted == reposted)&&(identical(other.snapshotSessionId, snapshotSessionId) || other.snapshotSessionId == snapshotSessionId));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,designer,caption,const DeepCollectionEquality().hash(_styleTags),const DeepCollectionEquality().hash(_media),likeCount,commentCount,createdAt,basePriceCents,currency,turnaroundDays,liked,saved,repostCount,shareCount,reposted,snapshotSessionId);
+int get hashCode => Object.hash(runtimeType,id,designer,caption,const DeepCollectionEquality().hash(_styleTags),const DeepCollectionEquality().hash(_media),likeCount,commentCount,createdAt,basePriceCents,currency,turnaroundDays,liked,saved,repostCount,saveCount,shareCount,reposted,snapshotSessionId);
 
 @override
 String toString() {
-  return 'Post(id: $id, designer: $designer, caption: $caption, styleTags: $styleTags, media: $media, likeCount: $likeCount, commentCount: $commentCount, createdAt: $createdAt, basePriceCents: $basePriceCents, currency: $currency, turnaroundDays: $turnaroundDays, liked: $liked, saved: $saved, repostCount: $repostCount, shareCount: $shareCount, reposted: $reposted, snapshotSessionId: $snapshotSessionId)';
+  return 'Post(id: $id, designer: $designer, caption: $caption, styleTags: $styleTags, media: $media, likeCount: $likeCount, commentCount: $commentCount, createdAt: $createdAt, basePriceCents: $basePriceCents, currency: $currency, turnaroundDays: $turnaroundDays, liked: $liked, saved: $saved, repostCount: $repostCount, saveCount: $saveCount, shareCount: $shareCount, reposted: $reposted, snapshotSessionId: $snapshotSessionId)';
 }
 
 
@@ -845,7 +847,7 @@ abstract mixin class _$PostCopyWith<$Res> implements $PostCopyWith<$Res> {
   factory _$PostCopyWith(_Post value, $Res Function(_Post) _then) = __$PostCopyWithImpl;
 @override @useResult
 $Res call({
- String id, PostDesigner designer, String caption, List<String> styleTags, List<PostMedia> media, int likeCount, int commentCount, DateTime createdAt, int? basePriceCents, String currency, int turnaroundDays, bool liked, bool saved, int repostCount, int shareCount, bool reposted, String? snapshotSessionId
+ String id, PostDesigner designer, String caption, List<String> styleTags, List<PostMedia> media, int likeCount, int commentCount, DateTime createdAt, int? basePriceCents, String currency, int turnaroundDays, bool liked, bool saved, int repostCount, int saveCount, int shareCount, bool reposted, String? snapshotSessionId
 });
 
 
@@ -862,7 +864,7 @@ class __$PostCopyWithImpl<$Res>
 
 /// Create a copy of Post
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? designer = null,Object? caption = null,Object? styleTags = null,Object? media = null,Object? likeCount = null,Object? commentCount = null,Object? createdAt = null,Object? basePriceCents = freezed,Object? currency = null,Object? turnaroundDays = null,Object? liked = null,Object? saved = null,Object? repostCount = null,Object? shareCount = null,Object? reposted = null,Object? snapshotSessionId = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? designer = null,Object? caption = null,Object? styleTags = null,Object? media = null,Object? likeCount = null,Object? commentCount = null,Object? createdAt = null,Object? basePriceCents = freezed,Object? currency = null,Object? turnaroundDays = null,Object? liked = null,Object? saved = null,Object? repostCount = null,Object? saveCount = null,Object? shareCount = null,Object? reposted = null,Object? snapshotSessionId = freezed,}) {
   return _then(_Post(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,designer: null == designer ? _self.designer : designer // ignore: cast_nullable_to_non_nullable
@@ -878,6 +880,7 @@ as String,turnaroundDays: null == turnaroundDays ? _self.turnaroundDays : turnar
 as int,liked: null == liked ? _self.liked : liked // ignore: cast_nullable_to_non_nullable
 as bool,saved: null == saved ? _self.saved : saved // ignore: cast_nullable_to_non_nullable
 as bool,repostCount: null == repostCount ? _self.repostCount : repostCount // ignore: cast_nullable_to_non_nullable
+as int,saveCount: null == saveCount ? _self.saveCount : saveCount // ignore: cast_nullable_to_non_nullable
 as int,shareCount: null == shareCount ? _self.shareCount : shareCount // ignore: cast_nullable_to_non_nullable
 as int,reposted: null == reposted ? _self.reposted : reposted // ignore: cast_nullable_to_non_nullable
 as bool,snapshotSessionId: freezed == snapshotSessionId ? _self.snapshotSessionId : snapshotSessionId // ignore: cast_nullable_to_non_nullable

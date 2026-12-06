@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Where a Reel being posted is: the file going up, then the rules check.
 enum ReelPostStage { uploading, checking }
 
-/// Reels: the viewer lists, like and repost toggles, posting and the view
+/// Reels: the viewer lists, like, repost and save toggles, share counts, posting and the view
 /// counts a profile shows.
 abstract class ReelRepository {
   /// Newest first; [following] limits to designers the viewer follows.
@@ -18,6 +18,10 @@ abstract class ReelRepository {
   Future<Reel> toggleRepost(String id);
 
   Future<Reel> toggleSave(String id);
+
+  /// Counts the viewer's share of a Reel (once per account) and reads the
+  /// Reel back with its new total.
+  Future<Reel> countShare(String id);
 
   /// Posts a Reel by the viewer (designer accounts only): the recorded or
   /// picked clip at [videoPath], or a still at [posterAsset] where no clip

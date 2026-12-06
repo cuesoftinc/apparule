@@ -380,6 +380,8 @@ for the reaction and the replied flag; nothing more is stored, and the list ends
 
 ### 7.2 Reels and media jobs
 
+`POST` carries `like_count`, `comment_count`, `save_count` and `share_count`, each moved in the same transaction as its row (S-10); `save_count` counts `POST_SAVE` rows and `share_count` counts `POST_SHARE` rows.
+
 `POST` gains: `kind` (`image` \| `reel` \| `replay`, default `image`),
 `duration_ms` (null for images), `view_count` (qualifying views, §7.7),
 `playback_state` (`processing` \| `ready` \| `failed`, `ready` for images). A
@@ -467,7 +469,7 @@ in Redis only; an ad is never stored per impression (D80).
 | Live viewers now, peak and unique | Redis | at the end, and every minute for peak | the live number only |
 | Ad impressions, clicks, reach | Redis with the single-use `serve_id` | `AD_ROLLUP`, one-minute sweep | under-billed, never over-billed (D80) |
 | Frequency caps (per viewer, campaign, day) | Redis | not stored | a lost count fails closed: no ad is served |
-| Likes, saves, comments, follows, reposts (`POST.repost_count`) | Postgres, same transaction (S-10) | n/a | none |
+| Likes, saves, shares, comments, follows, reposts (`POST.like_count`, `save_count`, `share_count`, `repost_count`) | Postgres, same transaction (S-10) | n/a | none |
 | Story item, story views | `expires_at` + 1 h purge | n/a | n/a |
 | Live comments | `ended_at` + 7 days purge | n/a | n/a |
 | Evidence hold | 30 days | n/a | n/a |

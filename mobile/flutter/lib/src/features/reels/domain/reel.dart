@@ -63,6 +63,7 @@ class Reel {
     int? reposts,
     bool? saved,
     int? saves,
+    int? shares,
     String? videoAsset,
   }) => Reel(
     id: id,
@@ -76,7 +77,7 @@ class Reel {
     likes: likes ?? this.likes,
     comments: comments,
     reposts: reposts ?? this.reposts,
-    shares: shares,
+    shares: shares ?? this.shares,
     views: views,
     saves: saves ?? this.saves,
     createdAt: createdAt,

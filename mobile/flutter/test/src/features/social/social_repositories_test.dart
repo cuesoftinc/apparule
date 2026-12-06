@@ -92,6 +92,21 @@ void main() {
       expect((await fake.toggleRepost(id)).reposts, before.reposts + 1);
     });
 
+    test(
+      'save and share move the counts; a second share changes nothing',
+      () async {
+        final fake = ReelRepositoryFake();
+        const id = 'reel-ifeoma-studio';
+        final before = await fake.reel(id);
+        final saved = await fake.toggleSave(id);
+        expect(saved.saved, isTrue);
+        expect(saved.saves, before.saves + 1);
+        expect((await fake.toggleSave(id)).saves, before.saves);
+        expect((await fake.countShare(id)).shares, before.shares + 1);
+        expect((await fake.countShare(id)).shares, before.shares + 1);
+      },
+    );
+
     test('Following lists followed designers, newest first; duration is '
         'clamped to 3 to 20 s', () async {
       final fake = ReelRepositoryFake();

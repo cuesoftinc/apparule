@@ -15,6 +15,8 @@ Map<String, Object?> _reel(
   bool saved = false,
   bool reposted = false,
   int likes = 4,
+  int saves = 0,
+  int shares = 0,
   bool ready = true,
 }) => {
   'id': id,
@@ -40,6 +42,8 @@ Map<String, Object?> _reel(
   'like_count': likes,
   'comment_count': 2,
   'repost_count': 1,
+  'save_count': saves,
+  'share_count': shares,
   'view_count': 90,
   'liked': liked,
   'saved': saved,
@@ -70,6 +74,66 @@ void main() {
     expect(reel.reposts, 1);
     expect(reel.views, 90);
     expect(reel.lookLabel, '₦2,450,000');
+  });
+
+  test(
+    'the rail counts come from the API: saves and shares included',
+    () async {
+      final rig = RecordingDio(
+        (o, _) => jsonReply(200, _reel('r1', saves: 7, shares: 3)),
+      );
+      final reel = await ReelRepositoryApi(dio: rig.dio).reel('r1');
+      expect(reel.likes, 4);
+      expect(reel.comments, 2);
+      expect(reel.reposts, 1);
+      expect(reel.saves, 7);
+      expect(reel.shares, 3);
+    },
+  );
+
+  test('a payload without the counters reads zero', () async {
+    final json = _reel('r1')
+      ..remove('save_count')
+      ..remove('share_count');
+    final rig = RecordingDio((o, _) => jsonReply(200, json));
+    final reel = await ReelRepositoryApi(dio: rig.dio).reel('r1');
+    expect(reel.saves, 0);
+    expect(reel.shares, 0);
+  });
+
+  test('saving reads the new save count back', () async {
+    var saved = false;
+    final rig = RecordingDio((o, _) {
+      if (o.method == 'POST' && o.path.endsWith('/save')) {
+        saved = true;
+        return ResponseBody.fromString('', 204);
+      }
+      return jsonReply(200, _reel('r1', saved: saved, saves: saved ? 1 : 0));
+    });
+    final reel = await ReelRepositoryApi(dio: rig.dio).toggleSave('r1');
+    expect(reel.saved, isTrue);
+    expect(reel.saves, 1);
+  });
+
+  test('a share POSTs the share route and reads the new total', () async {
+    var shares = 2;
+    final rig = RecordingDio((o, _) {
+      if (o.method == 'POST' && o.path.endsWith('/share')) {
+        shares = 3;
+        return jsonReply(200, {'share_count': 3});
+      }
+      return jsonReply(200, _reel('r1', shares: shares));
+    });
+    final reel = await ReelRepositoryApi(dio: rig.dio).countShare('r1');
+    expect(reel.shares, 3);
+    expect(
+      rig.requests.any(
+        (r) =>
+            r.options.method == 'POST' &&
+            r.options.path == '/api/v1/posts/r1/share',
+      ),
+      isTrue,
+    );
   });
 
   test('a Reel still processing has no video yet', () async {

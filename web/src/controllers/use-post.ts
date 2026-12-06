@@ -67,11 +67,15 @@ export function usePost(id: string | null) {
   const toggleSave = useCallback(async () => {
     if (!post) return;
     const was = post;
-    setPost({ ...was, saved: !was.saved });
+    const saved = !was.saved;
+    const saveCount = Math.max(0, (was.save_count ?? 0) + (saved ? 1 : -1));
+    setPost({ ...was, saved, save_count: saveCount });
     try {
       await (was.saved ? postsRepo.unsave(was.id) : postsRepo.save(was.id));
     } catch {
-      setPost((p) => (p ? { ...p, saved: was.saved } : p));
+      setPost((p) =>
+        p ? { ...p, saved: was.saved, save_count: was.save_count } : p,
+      );
       throw new Error("save_failed");
     }
   }, [post]);
