@@ -13,10 +13,7 @@ vi.mock("@/models/repositories/designer-repo", () => ({
   },
 }));
 
-import {
-  MAX_RESOLUTION_FAILS,
-  usePayoutAccount,
-} from "./use-payout-account";
+import { MAX_RESOLUTION_FAILS, usePayoutAccount } from "./use-payout-account";
 
 const resolved = {
   account_name: "KIKI ADEYEMI",
