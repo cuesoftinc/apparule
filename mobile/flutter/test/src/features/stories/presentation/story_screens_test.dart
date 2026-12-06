@@ -102,10 +102,12 @@ void main() {
       findsOneWidget,
     );
     await tester.tap(find.bySemanticsLabel('Take photo'));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 500)),
-    );
-    await tester.pump(const Duration(milliseconds: 300));
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 250)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(find.text('Followers'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Post story'));

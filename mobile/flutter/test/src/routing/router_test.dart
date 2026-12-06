@@ -236,7 +236,13 @@ void main() {
     final router = routerOf(tester);
     for (final (route, screen) in routes) {
       router.go(route.location);
-      await tester.pumpAndSettle();
+      // A story plays on its own clock and closes at the end; stop before.
+      if (screen == StoryViewerScreen) {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      } else {
+        await tester.pumpAndSettle();
+      }
       expect(
         find.byType(screen),
         findsOneWidget,
