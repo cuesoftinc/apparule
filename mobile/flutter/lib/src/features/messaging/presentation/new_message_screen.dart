@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/empty_state.dart' show kHomeIndicatorZone;
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/member_row.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
@@ -148,12 +149,27 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
               child: switch (people) {
                 AsyncValue(:final value?) when value.isEmpty => Center(
                   child: SingleChildScrollView(
-                    child: StateMessage(
-                      kind: StateMessageKind.empty,
-                      icon: LucideIcons.search,
-                      title: l10n.newMessageEmptyTitle,
-                      body: l10n.newMessageEmptyBody,
+                    // The Figma home indicator zone is 40 dp: the state
+                    // centres above it whatever the system inset is.
+                    padding: EdgeInsets.only(
+                      bottom:
+                          (kHomeIndicatorZone -
+                                  MediaQuery.paddingOf(context).bottom)
+                              .clamp(0, kHomeIndicatorZone),
                     ),
+                    child: _group && !searching
+                        ? StateMessage(
+                            kind: StateMessageKind.empty,
+                            icon: AppIcons.users,
+                            title: l10n.newGroupEmptyTitle,
+                            body: l10n.newGroupEmptyBody,
+                          )
+                        : StateMessage(
+                            kind: StateMessageKind.empty,
+                            icon: LucideIcons.search,
+                            title: l10n.newMessageEmptyTitle,
+                            body: l10n.newMessageEmptyBody,
+                          ),
                   ),
                 ),
                 AsyncValue(:final value?) => ListView(

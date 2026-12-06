@@ -3,6 +3,10 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The Figma home indicator zone under a screen: an empty state centres in
+/// the body above it.
+const double kHomeIndicatorZone = 40;
+
 /// What an empty list says: the glyph, the title, the body and the one
 /// optional action. Copy is the Figma `Empty State` instances' own; a kind
 /// whose screen has no Figma frame keeps the same voice.
@@ -50,6 +54,31 @@ enum EmptyStateKind {
   ),
   comments(AppIcons.comment, 'No comments yet', 'Start the conversation.'),
   looks(AppIcons.play, 'No looks yet', 'Looks will appear here.'),
+  profileReels(
+    AppIcons.play,
+    'No Reels yet',
+    'Reels this designer posts show up here.',
+  ),
+  tagged(
+    AppIcons.user,
+    'No tagged looks yet',
+    'Looks designers tag you in show up here.',
+  ),
+  reposts(
+    AppIcons.repost,
+    'No reposts yet',
+    'Looks and Reels you repost show up here.',
+  ),
+  privateAccount(
+    AppIcons.block,
+    'This account is private',
+    'Follow this designer to see their looks.',
+  ),
+  orderThread(
+    AppIcons.comment,
+    'No messages yet',
+    'Send the first message about this order.',
+  ),
   liked(
     AppIcons.heart,
     'No liked looks yet',

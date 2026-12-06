@@ -236,7 +236,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     _step = step;
   });
 
-  ({Widget body, Widget cta}) _buildStep(
+  ({Widget body, Widget? cta}) _buildStep(
     BuildContext context,
     RequestContext requestContext,
   ) {
@@ -246,7 +246,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     final now = ref.watch(clockProvider)();
 
     final Widget body;
-    final Widget cta;
+    final Widget? cta;
     final l10n = context.l10n;
     switch (_step) {
       case 0:
@@ -255,11 +255,14 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
           selectedId: _sessionId,
           onSelect: (id) => setState(() => _sessionId = id),
         );
-        cta = Button(
-          label: l10n.requestContinue,
-          expand: true,
-          onPressed: session == null ? null : () => _goToStep(1),
-        );
+        // The Figma empty frame has no Continue: nothing to continue with.
+        cta = requestContext.sessions.isEmpty
+            ? null
+            : Button(
+                label: l10n.requestContinue,
+                expand: true,
+                onPressed: session == null ? null : () => _goToStep(1),
+              );
       case 1:
         final budgetKobo = parseAmountMinor(
           _budget.text,
@@ -312,6 +315,11 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
           expand: true,
           onPressed: () => _submit(requestContext),
         );
+    }
+
+    // The Figma empty frame is the state alone: no step indicator.
+    if (_step == 0 && requestContext.sessions.isEmpty) {
+      return (body: body, cta: null);
     }
 
     return (
@@ -424,6 +432,7 @@ class _SnapshotStep extends ConsumerWidget {
       return EmptyStateBody(
         kind: EmptyStateKind.measurements,
         onCta: () => launchCaptureFlow(context, ref),
+        padding: const EdgeInsets.only(bottom: kHomeIndicatorZone),
       );
     }
 

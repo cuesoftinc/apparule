@@ -64,9 +64,10 @@ class StoryViewersSheet extends ConsumerWidget {
         : media.size.height * 0.85;
     final list = viewers.value;
 
-    Widget body() {
+    Widget body(double region) {
       if (viewers.hasError) {
         return _centred(
+          region,
           StateMessage(
             kind: StateMessageKind.error,
             icon: LucideIcons.circleAlert,
@@ -96,6 +97,7 @@ class StoryViewersSheet extends ConsumerWidget {
       }
       if (list.isEmpty) {
         return _centred(
+          region,
           StateMessage(
             kind: StateMessageKind.empty,
             icon: AppIcons.eye,
@@ -183,12 +185,14 @@ class StoryViewersSheet extends ConsumerWidget {
                   ),
                 ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
+                  child: LayoutBuilder(
+                    builder: (context, box) => SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      child: body(box.maxHeight - 8),
                     ),
-                    child: body(),
                   ),
                 ),
                 SizedBox(
@@ -202,8 +206,10 @@ class StoryViewersSheet extends ConsumerWidget {
     );
   }
 
-  Widget _centred(Widget child) => Padding(
-    padding: const EdgeInsets.only(top: 60),
+  /// [child] centred in the sheet's content region (the Figma `Content`),
+  /// [region] tall.
+  Widget _centred(double region, Widget child) => SizedBox(
+    height: region,
     child: Center(child: child),
   );
 

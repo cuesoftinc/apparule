@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chat_composer.dart';
 import 'package:apparule/src/core/ui/chat_thread_view.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart' as ui;
@@ -302,7 +303,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final l10n = context.l10n;
     final now = ref.watch(clockProvider)();
     final request = thread.summary.kind == ConversationKind.request;
-    final real = thread.messages.any((m) => m.kind != MessageKind.system);
+    final order = thread.summary.kind == ConversationKind.order;
+    // An order thread holds its Order Card from the start: it is empty until
+    // someone writes.
+    final real = thread.messages.any(
+      (m) =>
+          m.kind != MessageKind.system &&
+          !(order && m.kind == MessageKind.orderCard),
+    );
     final all = <Message>[...thread.messages, ..._pending];
     final items = <ChatThreadItem>[
       for (final m in all) _item(context, thread, m),
@@ -385,7 +393,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               tone: BannerTone.error,
             )
           : null,
-      empty: real ? null : _Intro(thread: thread),
+      empty: real
+          ? null
+          : order
+          ? _OrderEmpty(orderId: thread.summary.orderId)
+          : _Intro(thread: thread),
     );
   }
 
@@ -553,6 +565,30 @@ class _Intro extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// An order thread with no messages: its Order Card, then the Figma
+/// `Order Thread` empty state under it.
+class _OrderEmpty extends StatelessWidget {
+  const _OrderEmpty({required this.orderId});
+
+  final String? orderId;
+
+  @override
+  Widget build(BuildContext context) {
+    final id = orderId;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (id != null)
+          Padding(
+            padding: const EdgeInsets.all(AppSpaceTokens.s16),
+            child: OrderMessageCard(orderId: id),
+          ),
+        const EmptyState(kind: EmptyStateKind.orderThread),
+      ],
     );
   }
 }

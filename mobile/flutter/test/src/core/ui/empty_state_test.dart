@@ -207,6 +207,31 @@ void main() {
         null,
       ),
       EmptyStateKind.looks: ('No looks yet', 'Looks will appear here.', null),
+      EmptyStateKind.profileReels: (
+        'No Reels yet',
+        'Reels this designer posts show up here.',
+        null,
+      ),
+      EmptyStateKind.tagged: (
+        'No tagged looks yet',
+        'Looks designers tag you in show up here.',
+        null,
+      ),
+      EmptyStateKind.reposts: (
+        'No reposts yet',
+        'Looks and Reels you repost show up here.',
+        null,
+      ),
+      EmptyStateKind.privateAccount: (
+        'This account is private',
+        'Follow this designer to see their looks.',
+        null,
+      ),
+      EmptyStateKind.orderThread: (
+        'No messages yet',
+        'Send the first message about this order.',
+        null,
+      ),
       EmptyStateKind.postUnavailable: (
         'This post is not available',
         'It may have been removed or made private.',
@@ -288,6 +313,16 @@ void main() {
         }
       });
     }
+
+    test('every kind but camera permission has its copy pinned', () {
+      final missing = <String>[
+        for (final kind in EmptyStateKind.values)
+          if (kind != EmptyStateKind.cameraPermission &&
+              !copy.containsKey(kind))
+            kind.name,
+      ];
+      expect(missing, isEmpty);
+    });
 
     test('every title is sentence case', () {
       const proper = <String>{'Reels', '3D'};
