@@ -82,8 +82,9 @@ AdaptiveDestination? _destinationOf(
   String path, {
   bool captureResults = false,
 }) {
-  if (captureResults && _under(path, '/capture'))
+  if (captureResults && _under(path, '/capture')) {
     return AdaptiveDestination.you;
+  }
   if (path == '/' || _under(path, '/post')) return AdaptiveDestination.home;
   if (_under(path, '/notifications')) return AdaptiveDestination.notifications;
   if (_under(path, '/reels')) return AdaptiveDestination.reels;

@@ -28,10 +28,10 @@ typedef MeasurementEntry = ({
 class MeasurementsView extends StatefulWidget {
   const MeasurementsView({
     required this.title,
-    this.eyebrow,
     required this.heading,
     required this.entries,
     required this.onBack,
+    this.eyebrow,
     this.trailingLabel,
     this.onTrailing,
     this.readout,

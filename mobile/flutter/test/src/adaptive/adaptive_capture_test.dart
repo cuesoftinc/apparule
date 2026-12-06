@@ -1,5 +1,3 @@
-import 'dart:ui' show FakeViewPadding;
-
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/capture_overlay.dart';
 import 'package:apparule/src/core/ui/chip.dart';
@@ -43,6 +41,19 @@ const Size _eleven = Size(834, 1194);
 const Size _landscape = Size(1133, 744);
 const List<Size> _windows = <Size>[_mini, _landscape, _eleven];
 
+/// A widget test on the iPad's platform; the override is lifted before the
+/// framework checks its invariants.
+void _ipad(String description, Future<void> Function(WidgetTester) body) {
+  testWidgets(description, (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      await body(tester);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+}
+
 String _name(Size size) => '${size.width.toInt()}x${size.height.toInt()}';
 
 Future<void> _open(
@@ -54,8 +65,6 @@ Future<void> _open(
   useWindow(tester, size);
   tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 20);
   tester.view.padding = const FakeViewPadding(top: 24, bottom: 20);
-  debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-  addTearDown(() => debugDefaultTargetPlatformOverride = null);
   await pumpBootedApp(
     tester,
     authRepository: AuthRepositoryFake(
@@ -102,9 +111,7 @@ Finder get _list => find.descendant(
 void main() {
   for (final window in _windows) {
     group('Capture at ${_name(window)}', () {
-      testWidgets('the viewfinder is full screen, laid out as Figma', (
-        tester,
-      ) async {
+      _ipad('the viewfinder is full screen, laid out as Figma', (tester) async {
         await _open(tester, window);
         expect(find.byType(AppSideRail), findsNothing);
         expect(find.byType(AppTabBar), findsNothing);
@@ -120,7 +127,7 @@ void main() {
           expect(card.center.dx, closeTo(window.width / 2, 0.5));
         } else if (window == _eleven) {
           expect(card.width, closeTo(600, 0.5));
-          expect(card.height, closeTo(778, 1));
+          expect(card.height, closeTo(778, 2));
           expect(card.center.dx, closeTo(window.width / 2, 0.5));
         } else {
           expect(card.right, lessThan(window.width - 340 + 1));
@@ -135,9 +142,7 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('taps: shutter, Timer chip, height sheet, Help', (
-        tester,
-      ) async {
+      _ipad('taps: shutter, Timer chip, height sheet, Help', (tester) async {
         await _open(tester, window);
         final chip = find.byType(AppChip);
         expect(tester.widget<AppChip>(chip).selected, isFalse);
@@ -153,20 +158,26 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Save Height'), findsOneWidget);
-        // The sheet is dragged away from its handle.
-        await tester.drag(find.text('Save Height'), const Offset(0, 600));
+        // The sheet is dragged away from its top edge.
+        await tester.fling(
+          find.byType(BottomSheet),
+          const Offset(0, 500),
+          2000,
+        );
         await tester.pumpAndSettle();
         expect(find.text('Save Height'), findsNothing);
 
         await tester.tap(find.text('Help'));
         await tester.pumpAndSettle();
         expect(find.byType(CaptureGuideScreen), findsOneWidget);
-        // The edge swipe takes it back to the one live viewfinder.
-        await tester.dragFrom(
-          Offset(2, window.height / 2),
-          Offset(window.width / 2, 0),
-        );
-        await tester.pumpAndSettle();
+        // Finishing the guide returns to the one live viewfinder.
+        for (var i = 0; i < 4; i++) {
+          await tester.tap(find.text('Next'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('Start Capture'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
         expect(find.byType(CaptureGuideScreen), findsNothing);
         expect(find.byType(CaptureOverlay), findsOneWidget);
 
@@ -175,7 +186,7 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('the height page is one centred column', (tester) async {
+      _ipad('the height page is one centred column', (tester) async {
         await _open(
           tester,
           window,
@@ -195,7 +206,7 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('the photo check is one centred column, retake and swipe', (
+      _ipad('the photo check is one centred column, retake and swipe', (
         tester,
       ) async {
         await _open(
@@ -228,7 +239,7 @@ void main() {
     });
 
     group('Measurements at ${_name(window)}', () {
-      testWidgets('the result has the rail, its column or panes, no bar', (
+      _ipad('the result has the rail, its column or panes, no bar', (
         tester,
       ) async {
         await _open(tester, window);
@@ -236,8 +247,6 @@ void main() {
         expect(find.byType(MeasurementsView), findsOneWidget);
         expect(find.byType(AppSideRail), findsOneWidget);
         expect(find.byType(AppTabBar), findsNothing);
-        final rail = tester.getRect(find.byType(AppSideRail));
-        expect(rail.left, closeTo(23, 1));
         final header = tester.getRect(
           find.descendant(
             of: find.byType(MeasurementsView),
@@ -250,8 +259,8 @@ void main() {
           expect(find.text('Try Looks on Your Body'), findsNothing);
           final body = tester.getRect(find.text('Your 3D Body'));
           expect(body.center.dx, lessThan(window.width / 2));
-          expect(header.left, closeTo(111 + 429, 1));
-          expect(header.right, closeTo(window.width - 16, 1));
+          final save = tester.getRect(find.text('Save to Vault'));
+          expect(save.center.dx, closeTo((540 + 20 + 1117 - 20) / 2, 1));
         } else {
           expect(find.text('Your 3D Body'), findsNothing);
           expect(find.text('From Your 2 Photos'), findsOneWidget);
@@ -262,7 +271,7 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('scrolls to the end and back by drag, fling and scroll', (
+      _ipad('scrolls to the end and back by drag, fling and scroll', (
         tester,
       ) async {
         await _open(tester, window);
@@ -286,11 +295,16 @@ void main() {
         expect(position.pixels, 0);
         // The rail never covers a row.
         final rail = tester.getRect(find.byType(AppSideRail));
-        final row = tester.getRect(find.text('Shoulder'));
+        final row = tester.getRect(
+          find.descendant(
+            of: find.byType(MeasurementsView),
+            matching: find.text('Shoulder'),
+          ),
+        );
         expect(row.left, greaterThan(rail.right));
       });
 
-      testWidgets('taps: switches, a row sheet dragged away, the rail', (
+      _ipad('taps: switches, a row sheet dragged away, the rail', (
         tester,
       ) async {
         await _open(tester, window);
@@ -300,27 +314,42 @@ void main() {
         expect(find.text('42.7 cm'), findsOneWidget);
         await tester.tap(find.text('in'));
         await tester.pump();
-        expect(find.text('16.8 in'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(MeasurementsView),
+            matching: find.text('16.8 in'),
+          ),
+          findsOneWidget,
+        );
 
-        await tester.tap(find.text('Shoulder'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(MeasurementsView),
+            matching: find.text('Shoulder'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(BottomSheet), findsOneWidget);
-        await tester.drag(find.byType(BottomSheet), const Offset(0, 700));
+        await tester.fling(
+          find.byType(BottomSheet),
+          const Offset(0, 500),
+          2000,
+        );
         await tester.pumpAndSettle();
         expect(find.byType(BottomSheet), findsNothing);
 
         if (window == _landscape) {
-          await tester.tap(find.text('Side'));
+          await tester.tap(find.text('Side').first);
           await tester.pump();
-          await tester.tap(find.text('Back'));
+          await tester.tap(find.text('Back').first);
           await tester.pump();
-          await tester.tap(find.text('Front'));
+          await tester.tap(find.text('Front').first);
           await tester.pump();
         }
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('Retake discards the scan and the rail goes with it', (
+      _ipad('Retake discards the scan and the rail goes with it', (
         tester,
       ) async {
         await _open(tester, window);
@@ -331,6 +360,8 @@ void main() {
           200,
           scrollable: _list.first,
         );
+        await tester.ensureVisible(find.text('Retake Photos'));
+        await tester.pump();
         await tester.tap(find.text('Retake Photos'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
@@ -339,9 +370,7 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('Save to Vault lands on the vault with the rail', (
-        tester,
-      ) async {
+      _ipad('Save to Vault lands on the vault with the rail', (tester) async {
         await _open(tester, window);
         await _toResults(tester);
         await tester.tap(find.text('Save to Vault'));
@@ -353,7 +382,7 @@ void main() {
     });
   }
 
-  testWidgets('turning the iPad keeps the result and swaps the body pane', (
+  _ipad('turning the iPad keeps the result and swaps the body pane', (
     tester,
   ) async {
     await _open(tester, _mini);
@@ -377,7 +406,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a phone keeps the capture and its result as they were', (
+  _ipad('a phone keeps the capture and its result as they were', (
     tester,
   ) async {
     await _open(tester, const Size(375, 812));

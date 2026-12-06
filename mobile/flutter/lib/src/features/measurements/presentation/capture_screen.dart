@@ -313,11 +313,7 @@ class _CameraStep extends StatelessWidget {
   /// The camera card's width over its height on the iPad frames (560 by 727,
   /// 478 by 620).
   static const double _cardAspect = 0.77;
-  static const double _minCardHeight = 260;
-
-  /// Medium: the step block (36), the gap above the card (12), the tips (77)
-  /// and the controls (122) around the card.
-  static const double _mediumChrome = 36 + 12 + 77 + 122;
+  static const double _minCardHeight = 120;
 
   /// Expanded: 22 above and below the card block, 12 of it inside.
   static const double _paneCardMargin = 22 + 22 + 12;
@@ -478,7 +474,8 @@ class _CameraStep extends StatelessWidget {
                                   SizedBox(
                                     width: 128,
                                     height: 44,
-                                    child: Align(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerRight,
                                       child: timer,
                                     ),
@@ -597,31 +594,33 @@ class _CameraStep extends StatelessWidget {
       children: <Widget>[
         header,
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final across = column - 2 * AppSpaceTokens.s20;
-              final room = box.maxHeight - _mediumChrome;
-              final cardHeight = math.min<double>(
-                across / _cardAspect,
-                math.max<double>(room, _minCardHeight),
-              );
-              return Align(
-                alignment: Alignment.topCenter,
-                child: SingleChildScrollView(
-                  child: SizedBox(
-                    width: column,
-                    child: Column(
-                      children: <Widget>[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpaceTokens.s20,
-                            AppSpaceTokens.s4,
-                            AppSpaceTokens.s20,
-                            0,
-                          ),
-                          child: stepIndicator,
-                        ),
-                        Padding(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: column,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s4,
+                      AppSpaceTokens.s20,
+                      0,
+                    ),
+                    child: stepIndicator,
+                  ),
+                  // The card takes its 0.77 aspect, or the room that is left.
+                  Flexible(
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        final across = column - 2 * AppSpaceTokens.s20;
+                        final room = box.maxHeight - AppSpaceTokens.s12;
+                        final cardHeight = math.min<double>(
+                          across / _cardAspect,
+                          math.max<double>(room, _minCardHeight),
+                        );
+                        return Padding(
                           padding: const EdgeInsets.only(
                             top: AppSpaceTokens.s12,
                           ),
@@ -630,66 +629,67 @@ class _CameraStep extends StatelessWidget {
                             height: cardHeight,
                             child: preview,
                           ),
+                        );
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s14,
+                      AppSpaceTokens.s20,
+                      0,
+                    ),
+                    child: Column(
+                      spacing: AppSpaceTokens.s10,
+                      children: <Widget>[
+                        Container(height: 1, color: colors.lineHairline),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: AppSpaceTokens.s12,
+                          children: <Widget>[
+                            Expanded(child: tips[0]),
+                            Expanded(child: tips[1]),
+                          ],
                         ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpaceTokens.s20,
-                            AppSpaceTokens.s14,
-                            AppSpaceTokens.s20,
-                            0,
-                          ),
-                          child: Column(
-                            spacing: AppSpaceTokens.s10,
-                            children: <Widget>[
-                              Container(height: 1, color: colors.lineHairline),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                spacing: AppSpaceTokens.s12,
-                                children: <Widget>[
-                                  Expanded(child: tips[0]),
-                                  Expanded(child: tips[1]),
-                                ],
-                              ),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                spacing: AppSpaceTokens.s12,
-                                children: <Widget>[
-                                  Expanded(child: tips[2]),
-                                  Expanded(child: tips[3]),
-                                ],
-                              ),
-                            ],
-                          ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: AppSpaceTokens.s12,
+                          children: <Widget>[
+                            Expanded(child: tips[2]),
+                            Expanded(child: tips[3]),
+                          ],
                         ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpaceTokens.s20,
-                            40,
-                            AppSpaceTokens.s20,
-                            AppSpaceTokens.s8,
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: <Widget>[
-                              SizedBox(width: 128, child: heightField),
-                              shutter,
-                              SizedBox(
-                                width: 128,
-                                height: 44,
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: timer,
-                                ),
-                              ),
-                            ],
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s20,
+                      40,
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s8,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: <Widget>[
+                        SizedBox(width: 128, child: heightField),
+                        shutter,
+                        SizedBox(
+                          width: 128,
+                          height: 44,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: timer,
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-              );
-            },
+                ],
+              ),
+            ),
           ),
         ),
       ],
