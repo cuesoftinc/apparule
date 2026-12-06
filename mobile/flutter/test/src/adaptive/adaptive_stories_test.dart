@@ -1,73 +1,375 @@
+import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
+import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
-import 'package:apparule/src/features/stories/presentation/own_story_screen.dart';
+import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
+import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
 import 'package:apparule/src/features/stories/presentation/story_player.dart';
 import 'package:apparule/src/features/stories/presentation/story_states.dart';
-import 'package:apparule/src/features/stories/presentation/story_viewer_screen.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
 
+/// Story viewer extras and the story creator on the iPad frames: the Own
+/// story with its neighbours, the Viewers card, the camera card, the Edit
+/// card, the State Cards and the Posting column, with every tap, scroll,
+/// drag, fling and swipe.
+const List<Size> _windows = <Size>[
+  Size(744, 1133),
+  Size(834, 1194),
+  Size(1133, 744),
+];
+
 Future<void> _open(
   WidgetTester tester,
   Size size,
-  String path,
-  double scale,
-) async {
-  useWindow(tester, size, textScale: scale);
+  String path, {
+  String states = '',
+  CameraServiceFake? camera,
+}) async {
+  useWindow(tester, size);
   await pumpBootedApp(
     tester,
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),
+    storyRepository: StoryRepositoryFake(states: states),
+    cameraService: camera,
     preferences: <String, Object>{'capture_guide_seen': true},
   );
   routerOf(tester).go(path);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _shoot(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel('Take photo'));
   for (var i = 0; i < 6; i++) {
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 250)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
   }
-  expect(tester.takeException(), isNull);
+}
+
+/// The 568 by 1010 story card of a window: the tall side less 123, nine
+/// sixteenths wide.
+Size _storyCard(Size window) {
+  final h = window.height - 123;
+  final w = h * 9 / 16;
+  return Size(w, h);
 }
 
 void main() {
-  for (final size in adaptiveSizes) {
-    final phone = size.size.width < 600;
-    for (final scale in <double>[1, 2]) {
-      group('${size.name} at ${scale}x text', () {
-        testWidgets('a person\'s stories: a 9:16 card, no rail', (
+  for (final window in _windows) {
+    final name = '${window.width.toInt()}x${window.height.toInt()}';
+    final centre = Offset(window.width / 2, window.height / 2);
+    final story = _storyCard(window);
+
+    group('Story Own at $name', () {
+      testWidgets('card, no rail, Seen by and the neighbour', (tester) async {
+        await _open(tester, window, '/stories/own');
+        expect(find.byType(AppSideRail), findsNothing);
+        expect(find.text('Seen by 3'), findsOneWidget);
+        final card = tester.getRect(find.byType(StoryCardFrame).first);
+        expect(card.width, closeTo(story.width, 1));
+        expect(card.center.dx, closeTo(centre.dx, 1));
+        expect(card.top, closeTo(window.height > window.width ? 30 : 24, 1));
+        expect(find.byType(PageView), findsOneWidget);
+      });
+
+      testWidgets('tap Seen by opens the Viewers card, a drag down closes it', (
+        tester,
+      ) async {
+        await _open(tester, window, '/stories/own');
+        await tester.tap(find.text('Seen by 3'));
+        await tester.pumpAndSettle();
+        expect(find.text('Viewers'), findsOneWidget);
+        expect(find.text('Delete This Story'), findsOneWidget);
+        final card = tester.getRect(
+          find
+              .ancestor(
+                of: find.text('Viewers'),
+                matching: find.byType(ClipRRect),
+              )
+              .first,
+        );
+        final shortest = window.shortestSide;
+        final wide = 540 + ((shortest - 744).clamp(0, 90)) * 40 / 90;
+        expect(card.width, closeTo(wide, 1));
+        expect(card.center.dx, closeTo(centre.dx, 1));
+        expect(card.center.dy, closeTo(centre.dy, 2));
+        // The card is inside the modal host, over the rail slot.
+        expect(find.byType(ModalHost), findsOneWidget);
+
+        await tester.drag(find.text('Viewers'), const Offset(0, 300));
+        await tester.pumpAndSettle();
+        expect(find.text('Viewers'), findsNothing);
+      });
+
+      testWidgets('a tap on the scrim closes the Viewers card', (tester) async {
+        await _open(tester, window, '/stories/own');
+        await tester.tap(find.text('Seen by 3'));
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
+        expect(find.text('Viewers'), findsNothing);
+      });
+
+      testWidgets('a swipe up opens the Viewers card', (tester) async {
+        await _open(tester, window, '/stories/own');
+        await tester.flingFrom(
+          Offset(centre.dx, window.height * 0.45),
+          const Offset(0, -300),
+          2000,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Viewers'), findsOneWidget);
+      });
+
+      testWidgets('a swipe sideways moves to the next person', (tester) async {
+        await _open(tester, window, '/stories/own');
+        final before = find.byType(StoryPlayer);
+        expect(before, findsOneWidget);
+        await tester.flingFrom(
+          Offset(centre.dx, window.height * 0.45),
+          const Offset(-300, 0),
+          1500,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Seen by 3'), findsNothing);
+      });
+
+      testWidgets('Viewers card scrolls its list and opens a viewer', (
+        tester,
+      ) async {
+        await _open(tester, window, '/stories/own');
+        await tester.tap(find.text('Seen by 3'));
+        await tester.pumpAndSettle();
+        final list = find.descendant(
+          of: find.ancestor(
+            of: find.text('Viewers'),
+            matching: find.byType(ClipRRect),
+          ),
+          matching: find.byType(SingleChildScrollView),
+        );
+        expect(list, findsOneWidget);
+        await tester.drag(list, const Offset(0, -200));
+        await tester.pumpAndSettle();
+        await tester.drag(list, const Offset(0, 200));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete This Story'));
+        await tester.pumpAndSettle();
+        expect(find.text('Delete this story?'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.text('Viewers'), findsOneWidget);
+      });
+
+      testWidgets('Own Error sits on a State Card centred on the window', (
+        tester,
+      ) async {
+        await _open(tester, window, '/stories/own', states: 'own-error');
+        expect(find.text('Couldn’t load your story'), findsOneWidget);
+        final card = tester.getRect(find.byType(StoryStateCard));
+        expect(card.width, closeTo(409, 0.5));
+        expect(card.height, closeTo(299, 1));
+        expect(card.center.dx, closeTo(centre.dx, 1));
+        expect(card.center.dy, closeTo(centre.dy, 1));
+        await tester.tap(find.text('Try Again'));
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('Own Loading fills the card with skeleton', (tester) async {
+        await _open(tester, window, '/stories/own', states: 'own-loading');
+        expect(find.byType(Skeleton), findsWidgets);
+        final media = tester.getRect(find.byType(Skeleton).first);
+        expect(media.width, closeTo(story.width, 1));
+        expect(media.height, closeTo(story.height, 1));
+      });
+    });
+
+    group('Story Viewers states at $name', () {
+      for (final (states, title) in <(String, String)>[
+        ('viewers-empty', 'No viewers yet'),
+        ('viewers-error', 'Couldn’t load viewers'),
+      ]) {
+        testWidgets('$states card is centred and content sized', (
           tester,
         ) async {
-          await _open(tester, size.size, '/stories/sartoria.marchetti', scale);
-          expect(find.byType(StoryViewerScreen), findsOneWidget);
-          expect(find.byType(StoryPlayer), findsOneWidget);
-          expect(find.byType(AppSideRail), findsNothing);
-          final frame = find.byType(StoryCardFrame);
-          if (phone) {
-            expect(frame, findsNothing);
-          } else {
-            final rect = tester.getRect(frame);
-            expect(
-              rect.width / (rect.height - StoryCard.replyBlock),
-              closeTo(9 / 16, 0.002),
-            );
-            expect(rect.center.dx, closeTo(size.size.width / 2, 1));
-            expect(rect.top, greaterThan(0));
-            expect(rect.bottom, lessThanOrEqualTo(size.size.height));
+          await _open(tester, window, '/stories/own', states: states);
+          await tester.tap(find.bySemanticsLabel(RegExp('Seen by')).first);
+          await tester.pumpAndSettle();
+          expect(find.text(title), findsOneWidget);
+          final card = tester.getRect(
+            find
+                .ancestor(
+                  of: find.text('Viewers'),
+                  matching: find.byType(ClipRRect),
+                )
+                .first,
+          );
+          expect(card.center.dx, closeTo(centre.dx, 1));
+          expect(card.center.dy, closeTo(centre.dy, 2));
+          expect(
+            card.height,
+            closeTo(states == 'viewers-empty' ? 263 : 298, 4),
+          );
+          if (states == 'viewers-error') {
+            await tester.tap(find.text('Try Again'));
+            await tester.pumpAndSettle();
           }
         });
+      }
 
-        testWidgets('your story: the card with Seen by', (tester) async {
-          await _open(tester, size.size, '/stories/own', scale);
-          expect(find.byType(OwnStoryScreen), findsOneWidget);
-          expect(find.byType(AppSideRail), findsNothing);
-          expect(
-            find.byType(StoryCardFrame),
-            phone ? findsNothing : findsOneWidget,
-          );
-        });
+      testWidgets('viewers-loading card shows five skeleton rows', (
+        tester,
+      ) async {
+        await _open(tester, window, '/stories/own', states: 'viewers-loading');
+        await tester.tap(find.bySemanticsLabel(RegExp('Seen by')).first);
+        await tester.pump(const Duration(milliseconds: 600));
+        final card = tester.getRect(
+          find
+              .ancestor(
+                of: find.text('Viewers'),
+                matching: find.byType(ClipRRect),
+              )
+              .first,
+        );
+        expect(card.height, closeTo(315, 4));
+        expect(card.center.dy, closeTo(centre.dy, 2));
       });
-    }
+    });
+
+    group('Story Creator at $name', () {
+      testWidgets('Capture is a camera card with no rail', (tester) async {
+        await _open(tester, window, '/create/story');
+        expect(find.byType(AppSideRail), findsNothing);
+        expect(find.byType(CameraChrome), findsOneWidget);
+        final portrait = window.height > window.width;
+        final card = tester.getRect(
+          find
+              .ancestor(
+                of: find.byType(CameraChrome),
+                matching: find.byType(ClipRRect),
+              )
+              .first,
+        );
+        final height = portrait ? 852.0 : window.height - 48;
+        expect(card.height, closeTo(height, 1));
+        expect(card.width, closeTo(portrait ? story.width : 321, 1.5));
+        expect(card.center.dx, closeTo(centre.dx, 1));
+        expect(card.center.dy, closeTo(centre.dy, 1));
+      });
+
+      testWidgets('Capture taps: mode, gallery, close', (tester) async {
+        await _open(tester, window, '/create/story');
+        expect(find.text('Story'), findsWidgets);
+        await tester.tap(find.bySemanticsLabel('Close'));
+        await tester.pumpAndSettle();
+        expect(find.byType(CameraChrome), findsNothing);
+      });
+
+      testWidgets('Capture denied is a State Card on the window centre', (
+        tester,
+      ) async {
+        await _open(
+          tester,
+          window,
+          '/create/story',
+          camera: CameraServiceFake(permissionDenied: true),
+        );
+        expect(find.byType(StateMessage), findsOneWidget);
+        final card = tester.getRect(find.byType(StoryStateCard));
+        expect(card.width, closeTo(409, 0.5));
+        expect(card.height, closeTo(320, 1));
+        expect(card.center.dx, closeTo(centre.dx, 1));
+        expect(card.center.dy, closeTo(centre.dy, 1));
+        await tester.tap(find.text('Open Settings'));
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel('Close'));
+        await tester.pumpAndSettle();
+        expect(find.byType(StoryStateCard), findsNothing);
+      });
+
+      testWidgets('Edit is a story card with the controls on it', (
+        tester,
+      ) async {
+        await _open(tester, window, '/create/story', states: 'post-uploading');
+        await _shoot(tester);
+        expect(find.text('Followers'), findsOneWidget);
+        final audience = tester.getRect(find.text('Followers'));
+        final card = tester.getRect(
+          find
+              .ancestor(
+                of: find.text('Followers'),
+                matching: find.byType(SizedBox),
+              )
+              .where(
+                (f) =>
+                    (tester.getSize(f).width - story.width).abs() < 1 &&
+                    (tester.getSize(f).height - story.height).abs() < 1,
+              )
+              .first,
+        );
+        expect(card.center.dx, closeTo(centre.dx, 1));
+        expect(card.top, closeTo(window.height > window.width ? 30 : 24, 1));
+        // 92 above the card bottom (the chip is 44 tall).
+        expect(card.bottom - audience.center.dy, closeTo(92 + 22, 6));
+        await tester.tap(find.bySemanticsLabel('Text'));
+        await tester.pump();
+        await tester.enterText(find.byType(TextField), 'Ready in five days');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.text('Ready in five days'), findsOneWidget);
+      });
+
+      testWidgets(
+        'Posting is a centred column with the button under the note',
+        (tester) async {
+          await _open(
+            tester,
+            window,
+            '/create/story',
+            states: 'post-uploading',
+          );
+          await _shoot(tester);
+          await tester.tap(find.bySemanticsLabel('Post story'));
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(find.text('Posting'), findsOneWidget);
+          expect(find.text('Uploading · 42%'), findsOneWidget);
+          final column = window.width >= 840
+              ? 561.0
+              : (468 + (window.width - 744) * 2 / 3).roundToDouble();
+          final done = tester.getRect(find.widgetWithText(InkWell, 'Done'));
+          expect(done.width, closeTo(column - 32, 2));
+          expect(done.center.dx, closeTo(centre.dx, 1));
+          final note = tester.getRect(find.textContaining('You can leave'));
+          expect(done.top - note.bottom, closeTo(24, 6));
+          await tester.tap(find.text('Done'));
+          await tester.pumpAndSettle();
+        },
+      );
+
+      testWidgets('Posting No Access is the empty state under the header', (
+        tester,
+      ) async {
+        await _open(tester, window, '/create/story', states: 'post-noaccess');
+        await _shoot(tester);
+        await tester.tap(find.bySemanticsLabel('Post story'));
+        for (var i = 0; i < 4; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 100)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text('Stories are not available'), findsOneWidget);
+        await tester.tap(find.text('Back to Home'));
+        await tester.pumpAndSettle();
+      });
+    });
   }
 }

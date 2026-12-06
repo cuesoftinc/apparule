@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -31,6 +34,22 @@ Future<bool> showStoryViewersSheet(
   BuildContext context, {
   required StoryItem item,
 }) async {
+  // From medium windows up it is a centred card on the window-wide host.
+  if (!context.windowClass.isCompact) {
+    final deleted = await showGeneralDialog<bool>(
+      context: ModalHost.contextFor(context),
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: kModalDim,
+      transitionBuilder: (context, animation, secondaryAnimation, child) =>
+          FadeTransition(opacity: animation, child: child),
+      pageBuilder: (context, animation, secondaryAnimation) => Material(
+        type: MaterialType.transparency,
+        child: StoryViewersSheet(item: item),
+      ),
+    );
+    return deleted ?? false;
+  }
   final deleted = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -64,10 +83,12 @@ class StoryViewersSheet extends ConsumerWidget {
         : media.size.height * 0.85;
     final list = viewers.value;
 
+    final card = context.windowClass.hasRail;
+
     Widget body(double region) {
+      Widget centred(Widget child) => card ? child : _centred(region, child);
       if (viewers.hasError) {
-        return _centred(
-          region,
+        return centred(
           StateMessage(
             kind: StateMessageKind.error,
             icon: LucideIcons.circleAlert,
@@ -96,8 +117,7 @@ class StoryViewersSheet extends ConsumerWidget {
         );
       }
       if (list.isEmpty) {
-        return _centred(
-          region,
+        return centred(
           StateMessage(
             kind: StateMessageKind.empty,
             icon: AppIcons.eye,
@@ -140,6 +160,9 @@ class StoryViewersSheet extends ConsumerWidget {
       );
     }
 
+    if (card) {
+      return _ViewersCard(title: l10n.storyViewersTitle, child: body(0));
+    }
     return Align(
       alignment: Alignment.bottomCenter,
       child: SizedBox(
@@ -273,5 +296,97 @@ class StoryViewersSheet extends ConsumerWidget {
       ..invalidate(storyGroupProvider)
       ..invalidate(ownStoryGroupProvider);
     if (context.mounted) Navigator.of(context).pop(true);
+  }
+}
+
+/// The iPad Viewers card (Figma Viewers Sheet): centred on the window, every
+/// corner 20, no grabber, the title on the head (a drag down on it
+/// dismisses), sized to its content up to 85% of the window height.
+class _ViewersCard extends StatefulWidget {
+  const _ViewersCard({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  State<_ViewersCard> createState() => _ViewersCardState();
+}
+
+class _ViewersCardState extends State<_ViewersCard> {
+  double _drag = 0;
+
+  void _update(DragUpdateDetails details) =>
+      setState(() => _drag = math.max(0, _drag + details.delta.dy));
+
+  void _end(DragEndDetails details) {
+    if (_drag > 120 || (details.primaryVelocity ?? 0) > 700) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _drag = 0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final media = MediaQuery.of(context);
+    final radius = BorderRadius.circular(context.appRadii.xl);
+    return Padding(
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: Center(
+        child: Transform.translate(
+          offset: Offset(0, _drag),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: sheetCardWidth(media.size),
+              maxHeight: media.size.height * 0.85,
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: ColoredBox(
+                color: colors.bgSurface,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onVerticalDragUpdate: _update,
+                      onVerticalDragEnd: _end,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Text(
+                            widget.title,
+                            textAlign: TextAlign.center,
+                            style: type.heading.copyWith(
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        child: widget.child,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
