@@ -228,12 +228,21 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
 /// composer: the body of the comments sheet and the comments pane beside a
 /// post on an expanded window.
 class CommentsPanel extends ConsumerStatefulWidget {
-  const CommentsPanel({required this.postId, this.bottomInset = 0, super.key});
+  const CommentsPanel({
+    required this.postId,
+    this.bottomInset = 0,
+    this.showComposer = true,
+    super.key,
+  });
 
   final String postId;
 
   /// Space kept under the composer (the system inset inside a sheet).
   final double bottomInset;
+
+  /// False beside a post on the iPad (the Figma pane has no composer): Reply
+  /// and the comments link open the card, which has one.
+  final bool showComposer;
 
   @override
   ConsumerState<CommentsPanel> createState() => _CommentsPanelState();
@@ -376,7 +385,9 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
                 ? formatCount(comment.likeCount)
                 : null,
             onAuthor: () => _openProfile(comment.author.username),
-            onReply: () => _armReply(comment),
+            onReply: () => widget.showComposer
+                ? _armReply(comment)
+                : unawaited(showPostComments(context, widget.postId)),
             onLike: () => unawaited(
               runAction(
                 context,
@@ -424,7 +435,7 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
     return Column(
       children: <Widget>[
         Expanded(child: _content(context, state, comments, authorUsername)),
-        if (_replyTo case final replyTo?)
+        if (_replyTo case final replyTo? when widget.showComposer)
           Container(
             padding: const EdgeInsets.only(
               left: AppSpaceTokens.s16,
@@ -451,7 +462,7 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
           ),
         // Figma: the reactions sit above the composer only with a
         // list of comments (not in Loading, Empty or Error).
-        if (state.hasValue && comments.isNotEmpty)
+        if (widget.showComposer && state.hasValue && comments.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpaceTokens.s16,
@@ -473,14 +484,16 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
               onReact: _react,
             ),
           ),
-        CommentComposer(
-          controller: _composer,
-          focusNode: _composerFocus,
-          hint: l10n.postAddComment,
-          sendLabel: l10n.commentsSendLabel,
-          onSend: () => unawaited(_send()),
-        ),
-        SizedBox(height: widget.bottomInset),
+        if (widget.showComposer) ...<Widget>[
+          CommentComposer(
+            controller: _composer,
+            focusNode: _composerFocus,
+            hint: l10n.postAddComment,
+            sendLabel: l10n.commentsSendLabel,
+            onSend: () => unawaited(_send()),
+          ),
+          SizedBox(height: widget.bottomInset),
+        ],
       ],
     );
   }
