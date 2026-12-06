@@ -51,7 +51,7 @@ class AppCheckRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(radii.full),
               ),
               child: Icon(
-                fix ? AppIcons.alert : AppIcons.check,
+                fix ? AppIcons.alertCircle : AppIcons.check,
                 size: 14,
                 color: fix ? colors.stateTight : colors.stateFits,
               ),

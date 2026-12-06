@@ -32,7 +32,7 @@ void main() {
           ),
           brightness: brightness,
         );
-        expect(find.byIcon(AppIcons.alert), findsOneWidget);
+        expect(find.byIcon(AppIcons.alertCircle), findsOneWidget);
         expect(
           tester.widget<Text>(find.text('Snug')).style!.color,
           colors.stateTight,

@@ -51,9 +51,9 @@ void main() {
           ),
           brightness: brightness,
         );
-        expect(find.byIcon(AppIcons.alert), findsOneWidget);
+        expect(find.byIcon(AppIcons.alertCircle), findsOneWidget);
         expect(
-          tester.widget<Icon>(find.byIcon(AppIcons.alert)).color,
+          tester.widget<Icon>(find.byIcon(AppIcons.alertCircle)).color,
           colors.stateTight,
         );
         expect(fillOf(colors.stateTightTint), findsOneWidget);
