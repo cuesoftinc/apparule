@@ -91,10 +91,9 @@ func commentTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*Report
 	}
 	t := &ReportTarget{SubjectID: strings.ToLower(id)}
 	err := tx.QueryRow(ctx, `SELECT c.body, a.username, a.id
-		FROM comment c JOIN account a ON a.id = c.author_id
+		FROM `+commentFrom+`
 		JOIN post p ON p.id = c.post_id JOIN designer_profile d ON d.id = p.designer_id JOIN account pa ON pa.id = d.account_id
-		WHERE c.id = $1 AND NOT c.hidden_by_moderation AND p.hidden_at IS NULL
-			AND NOT app_blocked($2, a.id) AND NOT app_blocked($2, pa.id)`, id, viewerID).
+		WHERE c.id = $2 AND `+commentVisible+` AND p.hidden_at IS NULL AND NOT app_blocked($1, pa.id)`, viewerID, id).
 		Scan(&t.Preview.Text, &t.Preview.AuthorUsername, &t.OwnerID)
 	return t, translate(err)
 }

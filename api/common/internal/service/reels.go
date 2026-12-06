@@ -567,15 +567,17 @@ type videoRef struct {
 	} `json:"poster"`
 }
 
+// objectInTmp reports whether an object sits in this environment's bucket under tmp/.
+func (s *Services) objectInTmp(bucket, key string) bool {
+	return bucket == s.Store.Bucket() && strings.HasPrefix(key, storage.TmpPrefix(s.Store))
+}
+
 // inTmp reports whether a clip's objects sit in this environment's tmp/.
 func (s *Services) inTmp(v *videoRef) bool {
-	ok := func(bucket, key string) bool {
-		return bucket == s.Store.Bucket() && strings.HasPrefix(key, storage.TmpPrefix(s.Store))
-	}
-	if !ok(v.Object.Bucket, v.Object.Key) {
+	if !s.objectInTmp(v.Object.Bucket, v.Object.Key) {
 		return false
 	}
-	return v.Poster == nil || ok(v.Poster.Bucket, v.Poster.Key)
+	return v.Poster == nil || s.objectInTmp(v.Poster.Bucket, v.Poster.Key)
 }
 
 // deleteLadder removes a deleted Reel's HLS files; a prefix is never empty or shared.

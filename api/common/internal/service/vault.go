@@ -535,6 +535,12 @@ func (s *Services) OnCaptureUploaded(ctx context.Context, raw json.RawMessage) e
 			return nil
 		}
 		for _, pose := range t.Poses {
+			if ref, ok := msg.Poses[pose]; ok && !s.objectInTmp(ref.Object.Bucket, ref.Object.Key) {
+				slog.Warn("upload dropped", "step", "capture.uploaded", "reason", "foreign_key", "session_id", msg.SessionID)
+				return nil
+			}
+		}
+		for _, pose := range t.Poses {
 			ref, ok := msg.Poses[pose]
 			if !ok {
 				continue
