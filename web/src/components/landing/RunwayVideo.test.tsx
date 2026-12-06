@@ -152,6 +152,7 @@ describe("RunwayVideo", () => {
     expect(playSpy).toHaveBeenCalledTimes(1);
     expect(play).toHaveAccessibleName("Pause Runway Walk");
     expect(video).toHaveClass("opacity-100");
+    expect(video.className).not.toMatch(/transition|duration-/);
     inView(false);
     expect(pauseSpy).toHaveBeenCalled();
     expect(play).toHaveAccessibleName("Play Runway Walk");
