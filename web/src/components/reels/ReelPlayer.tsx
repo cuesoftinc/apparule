@@ -42,7 +42,7 @@ const TABS: { key: ReelsTab; label: string }[] = [
   { key: "following", label: "Following" },
 ];
 
-const CAPTION_LIMIT = 56;
+const CAPTION_LIMIT = 52;
 const TICK_MS = 250;
 const SWIPE_PX = 60;
 
@@ -59,10 +59,11 @@ export function truncateCaption(text: string): {
   if (text.length <= CAPTION_LIMIT) return { head: text, truncated: false };
   const cut = text.slice(0, CAPTION_LIMIT);
   const space = cut.lastIndexOf(" ");
-  return {
-    head: (space > 24 ? cut.slice(0, space) : cut).trimEnd(),
-    truncated: true,
-  };
+  const head = (space > 24 ? cut.slice(0, space) : cut).replace(
+    /[\s,;:.\-–]+$/,
+    "",
+  );
+  return { head, truncated: true };
 }
 
 export interface ReelHeaderProps {

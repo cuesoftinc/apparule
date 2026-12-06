@@ -48,7 +48,7 @@ test.describe("desktop 1440", () => {
     await openReels(page);
     await page.keyboard.press("ArrowDown");
     await expect(
-      page.getByRole("link", { name: /Grey Agbada · ₦45,000/ }),
+      page.getByRole("link", { name: /Cream Agbada · ₦45,000/ }),
     ).toBeVisible();
     await page.keyboard.press("k");
     await expect(
@@ -57,7 +57,7 @@ test.describe("desktop 1440", () => {
     await page.getByTestId("reels-screen").hover();
     await page.mouse.wheel(0, 240);
     await expect(
-      page.getByRole("link", { name: /Grey Agbada · ₦45,000/ }),
+      page.getByRole("link", { name: /Cream Agbada · ₦45,000/ }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Next Reel" }).click();
     await expect(
@@ -218,7 +218,9 @@ test.describe("desktop 1440", () => {
   }) => {
     await openReels(page);
     await page.getByRole("tab", { name: "Following" }).click();
-    await expect(page.getByRole("link", { name: /Grey Agbada/ })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Cream Agbada/ }),
+    ).toBeVisible();
     await page.getByRole("tab", { name: "Reels" }).click();
     await Promise.all([
       page.waitForResponse((r) => r.url().includes("/follows/") && r.ok()),
