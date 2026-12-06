@@ -385,11 +385,7 @@ final List<OrdersCase> ordersCases = <OrdersCase>[
       dark: dark,
     ),
   ),
-  OrdersCase(
-    '7y',
-    'Request an Outfit Step 1',
-    (t, s, {dark = false}) => _request(t, s, dark: dark),
-  ),
+  const OrdersCase('7y', 'Request an Outfit Step 1', _request),
   OrdersCase('7z', 'Request an Outfit Step 1 Stale', (
     t,
     s, {
