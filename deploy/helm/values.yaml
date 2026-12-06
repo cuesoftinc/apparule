@@ -81,11 +81,10 @@ services:
     image: cuesoft/apparule-api-uploads:latest
     port: 8082
     runAsUser: 1000 # node user in the image
-    # No video route exists in this gateway yet (it answers 415), so the pod
-    # runs with the default security context. The video sandbox (bubblewrap,
-    # api/uploads/src/video/sandbox.ts) needs user namespaces and a Localhost
-    # seccomp profile; turn both on with `-f values-video-sandbox.yaml` once a
-    # video route is added. Without them every video re-encode answers 503.
+    # The pod runs with the default security context. The video sandbox
+    # (bubblewrap, api/uploads/src/video/sandbox.ts) needs user namespaces and a
+    # Localhost seccomp profile; turn both on with `-f values-video-sandbox.yaml`
+    # wherever clips are accepted. Without them every video re-encode answers 503.
     healthPath: /health
     readyPath: /ready
     env:

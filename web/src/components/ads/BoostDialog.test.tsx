@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
 import type { Post } from "@/models/entities/post";
@@ -169,7 +175,11 @@ describe("BoostDialog (AD6)", () => {
     expect(
       await screen.findByText("Boost is for your own posts"),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(
+      within(screen.getByTestId("boost-dialog")).getByRole("button", {
+        name: "Close",
+      }),
+    );
     expect(onClose).toHaveBeenCalled();
   });
 
