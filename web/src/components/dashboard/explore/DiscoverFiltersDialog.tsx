@@ -1,0 +1,226 @@
+"use client";
+
+// DiscoverFiltersDialog — the Filters card of Discover (ruling D93, Figma
+// "Discover · Filters"): Fits You switch, Category chips, Price (currency
+// chips then the three bands, written with the currency's symbol, C60), City
+// chips from the designers in the results, Sort By chips; Reset and Show
+// Results at the foot. Edits stay a draft until Show Results.
+import { useState } from "react";
+import { User } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
+import { Sheet } from "@/components/ui/Sheet";
+import { Switch } from "@/components/ui/Switch";
+import { currencySymbol, formatMoney } from "@/lib/format";
+import {
+  bandLabel,
+  CHIP_LABELS,
+  DEFAULT_FILTERS,
+  PRICE_CURRENCIES,
+  SORT_LABELS,
+  type DiscoverFilters,
+  type ExploreCategory,
+  type ExploreSort,
+  type PriceBand,
+} from "@/lib/discover-filters";
+
+const CATEGORIES: Exclude<ExploreCategory, "all">[] = [
+  "women",
+  "men",
+  "ankara",
+  "asoOke",
+];
+const CURRENCY_NAMES: Record<string, string> = {
+  NGN: "Naira",
+  USD: "Dollar",
+  GBP: "Pound",
+  EUR: "Euro",
+  GHS: "Cedi",
+};
+const BANDS: PriceBand[] = ["budget", "mid", "premium"];
+const SORTS = Object.keys(SORT_LABELS) as ExploreSort[];
+
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-3 pt-5">
+      <h3 className="font-display text-body-lg font-medium text-text">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+export interface DiscoverFiltersDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  filters: DiscoverFilters;
+  /** Cities of the designers in the loaded results. */
+  cities: string[];
+  /** The viewer's own city, the label of the place chip. */
+  viewerCity: string;
+  onApply: (filters: DiscoverFilters) => void;
+}
+
+export function DiscoverFiltersDialog({
+  open,
+  onOpenChange,
+  filters,
+  cities,
+  viewerCity,
+  onApply,
+}: DiscoverFiltersDialogProps) {
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Filters"
+      centered
+      size="filters"
+    >
+      {open ? (
+        <FiltersBody
+          // A fresh draft each time the card opens.
+          initial={filters}
+          cities={cities}
+          viewerCity={viewerCity}
+          onApply={(next) => {
+            onApply(next);
+            onOpenChange(false);
+          }}
+        />
+      ) : null}
+    </Sheet>
+  );
+}
+
+function FiltersBody({
+  initial,
+  cities,
+  viewerCity,
+  onApply,
+}: {
+  initial: DiscoverFilters;
+  cities: string[];
+  viewerCity: string;
+  onApply: (filters: DiscoverFilters) => void;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const set = (patch: Partial<DiscoverFilters>) =>
+    setDraft((d) => ({ ...d, ...patch }));
+
+  return (
+    <div className="flex flex-col">
+      <div className="flex items-center gap-3 pt-3">
+        <User size={24} className="shrink-0 text-text" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="text-body text-text">Fits You</p>
+          <p className="text-micro text-text-2">
+            Rank by your measurements and city
+          </p>
+        </div>
+        <Switch
+          checked={draft.fitsYou}
+          onCheckedChange={(fitsYou) => set({ fitsYou })}
+          aria-label="Fits You"
+        />
+      </div>
+
+      <Section title="Category">
+        <div className="flex flex-wrap gap-2">
+          {CATEGORIES.map((key) => (
+            <Chip
+              key={key}
+              label={CHIP_LABELS[key]}
+              kind={draft.category === key ? "selected" : "default"}
+              onClick={() =>
+                set({ category: draft.category === key ? null : key })
+              }
+            />
+          ))}
+          <Chip
+            label={viewerCity}
+            kind={draft.nearMe ? "selected" : "default"}
+            onClick={() => set({ nearMe: !draft.nearMe })}
+          />
+        </div>
+      </Section>
+
+      <Section title="Price">
+        <div
+          role="group"
+          aria-label="Currency"
+          className="flex flex-wrap gap-2"
+        >
+          {PRICE_CURRENCIES.map((code) => (
+            <button
+              key={code}
+              type="button"
+              aria-label={CURRENCY_NAMES[code] ?? code}
+              aria-pressed={draft.currency === code}
+              onClick={() => set({ currency: code })}
+              className={
+                draft.currency === code
+                  ? "grid size-8 min-w-8 cursor-pointer place-items-center rounded-pill bg-accent px-0 text-caption font-semibold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+                  : "grid size-8 min-w-8 cursor-pointer place-items-center rounded-pill border border-border bg-bg-elev px-0 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+              }
+            >
+              <span aria-hidden>{currencySymbol(code)}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {BANDS.map((band) => (
+            <Chip
+              key={band}
+              label={bandLabel(band, draft.currency, formatMoney)}
+              kind={draft.band === band ? "selected" : "default"}
+              onClick={() => set({ band: draft.band === band ? null : band })}
+            />
+          ))}
+        </div>
+      </Section>
+
+      {cities.length > 0 ? (
+        <Section title="City">
+          <div className="flex flex-wrap gap-2">
+            {cities.map((city) => (
+              <Chip
+                key={city}
+                label={city}
+                kind={draft.city === city ? "selected" : "default"}
+                onClick={() => set({ city: draft.city === city ? null : city })}
+              />
+            ))}
+          </div>
+        </Section>
+      ) : null}
+
+      <Section title="Sort By">
+        <div className="flex flex-wrap gap-2">
+          {SORTS.map((sort) => (
+            <Chip
+              key={sort}
+              label={SORT_LABELS[sort]}
+              kind={draft.sort === sort ? "selected" : "default"}
+              onClick={() => set({ sort })}
+            />
+          ))}
+        </div>
+      </Section>
+
+      <div className="grid grid-cols-2 gap-3 pt-6">
+        <Button kind="tonal" onClick={() => setDraft(DEFAULT_FILTERS)}>
+          Reset
+        </Button>
+        <Button onClick={() => onApply(draft)}>Show Results</Button>
+      </div>
+    </div>
+  );
+}

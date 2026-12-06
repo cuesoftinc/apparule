@@ -26,6 +26,8 @@ class Paystack:
     def __init__(self, secret_key: str, base_url: str = "https://api.paystack.co", client: httpx.AsyncClient | None = None, retries: int = 3, backoff: float = 1.0):
         self._client = client or httpx.AsyncClient(timeout=20.0)
         self._base = base_url.rstrip("/")
+        # Only the local emulator is told whose account it is resolving.
+        self._emulated = self._base != "https://api.paystack.co"
         self._headers = {"Authorization": f"Bearer {secret_key}", "Content-Type": "application/json"}
         self._retries = retries
         self._backoff = backoff
@@ -46,8 +48,11 @@ class Paystack:
             await asyncio.sleep(self._backoff * (2**attempt))
         raise PaystackUnavailable(path.split("?")[0])
 
-    async def resolve_account(self, account_number: str, bank_code: str) -> dict:
-        return await self._call("GET", "/bank/resolve", params={"account_number": account_number, "bank_code": bank_code})
+    async def resolve_account(self, account_number: str, bank_code: str, holder: str = "") -> dict:
+        params = {"account_number": account_number, "bank_code": bank_code}
+        if holder and self._emulated:
+            params["holder"] = holder
+        return await self._call("GET", "/bank/resolve", params=params)
 
     async def create_recipient(self, name: str, account_number: str, bank_code: str) -> dict:
         return await self._call("POST", "/transferrecipient", json={"type": "nuban", "name": name, "account_number": account_number, "bank_code": bank_code, "currency": "NGN"})

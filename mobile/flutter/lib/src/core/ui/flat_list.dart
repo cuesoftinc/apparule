@@ -115,6 +115,27 @@ class AppFlatRow extends StatelessWidget {
   }) : _kind = _FlatRowKind.navigate,
        selected = false,
        toggled = false,
+       onToggle = null,
+       trailing = null;
+
+  /// A row that ends in its own control (a segmented switch) in place of the
+  /// chevron.
+  const AppFlatRow.trailing({
+    required this.title,
+    required Widget this.trailing,
+    this.icon,
+    this.detail,
+    super.key,
+  }) : _kind = _FlatRowKind.trailing,
+       value = null,
+       onPressed = null,
+       chevron = false,
+       destructive = false,
+       plainIcon = false,
+       focusNode = null,
+       open = false,
+       selected = false,
+       toggled = false,
        onToggle = null;
 
   /// A switch row; [onChanged] `null` renders it disabled.
@@ -129,6 +150,7 @@ class AppFlatRow extends StatelessWidget {
   }) : _kind = _FlatRowKind.toggle,
        toggled = value,
        onToggle = onChanged,
+       trailing = null,
        value = null,
        onPressed = null,
        chevron = false,
@@ -154,7 +176,8 @@ class AppFlatRow extends StatelessWidget {
        plainIcon = false,
        open = false,
        toggled = false,
-       onToggle = null;
+       onToggle = null,
+       trailing = null;
 
   final String title;
   final IconData? icon;
@@ -176,6 +199,7 @@ class AppFlatRow extends StatelessWidget {
   final bool toggled;
   final ValueChanged<bool>? onToggle;
   final FocusNode? focusNode;
+  final Widget? trailing;
   final _FlatRowKind _kind;
 
   @override
@@ -189,9 +213,10 @@ class AppFlatRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
+          // A row ending in a 44 px control keeps the 56 px row (6 px sides).
+          padding: EdgeInsets.symmetric(
             horizontal: AppSpaceTokens.s16,
-            vertical: AppSpaceTokens.s8,
+            vertical: _kind == _FlatRowKind.trailing ? 6 : AppSpaceTokens.s8,
           ),
           child: Row(
             spacing: 14,
@@ -237,6 +262,8 @@ class AppFlatRow extends StatelessWidget {
     );
 
     switch (_kind) {
+      case _FlatRowKind.trailing:
+        return content(trailing);
       case _FlatRowKind.toggle:
         return content(
           AppSwitch(
@@ -281,7 +308,7 @@ class AppFlatRow extends StatelessWidget {
   }
 }
 
-enum _FlatRowKind { navigate, toggle, choice }
+enum _FlatRowKind { navigate, toggle, choice, trailing }
 
 class _Chevron extends StatelessWidget {
   const _Chevron({required this.color});

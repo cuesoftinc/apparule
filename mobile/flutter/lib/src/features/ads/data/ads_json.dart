@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/ui/audience_selector.dart' show AdAudience;
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 
@@ -55,6 +56,29 @@ Campaign campaignFromJson(Map<String, dynamic> json) {
     pausedReason: json['paused_reason'] as String?,
     paid: json['paid'] as bool? ?? false,
     vat: vatFromJson(json['vat']),
+    audience: audienceFromJson(json['audience']),
+    ctaKey: creative['cta'] as String?,
+    mediaId: creative['media_id'] as String?,
+  );
+}
+
+/// An `AdAudience` rule as the draft the create form edits.
+AudienceDraft audienceFromJson(Object? value) {
+  final json = mapOf(value);
+  final regions = listOf(json['regions']);
+  return AudienceDraft(
+    kind: switch (json['kind']) {
+      'followers' => AdAudience.followers,
+      'interests' => AdAudience.interests,
+      _ => AdAudience.everyone,
+    },
+    styleTags: <String>[
+      for (final tag in (json['style_tags'] as List<dynamic>? ?? <dynamic>[]))
+        tag as String,
+    ],
+    country: regions.isEmpty
+        ? 'NG'
+        : (regions.first['country'] as String? ?? 'NG'),
   );
 }
 

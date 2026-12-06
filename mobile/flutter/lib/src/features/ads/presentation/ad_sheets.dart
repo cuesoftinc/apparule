@@ -13,6 +13,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
+import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -269,11 +270,32 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      ad.advertiser,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.label.copyWith(color: colors.textPrimary),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          ad.advertiser,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: type.label.copyWith(color: colors.textPrimary),
+                        ),
+                        if (ref
+                                .watch(
+                                  adAdvertiserLineProvider(
+                                    ad.advertiserUsername,
+                                  ),
+                                )
+                                .value
+                            case final line? when line.isNotEmpty)
+                          Text(
+                            line,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   const SponsoredChip(),

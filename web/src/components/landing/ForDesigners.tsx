@@ -31,10 +31,10 @@ export function ForDesigners() {
             {cta}
           </LandingButton>
         </div>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 min-[744px]:gap-4">
           <ul
             data-grid="features"
-            className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[744px]:auto-rows-fr min-[744px]:grid-cols-2"
+            className="m-0 grid list-none grid-cols-1 gap-3 p-0 min-[744px]:auto-rows-fr min-[744px]:grid-cols-2 min-[744px]:gap-4"
           >
             {DESIGNER_FEATURES.map((feature) => (
               <li key={feature.title} className="flex">
@@ -49,10 +49,17 @@ export function ForDesigners() {
           >
             <ul
               data-grid="sponsored"
-              className="m-0 grid w-full list-none grid-cols-1 gap-4 p-0 min-[640px]:grid-cols-3"
+              className="m-0 grid w-full list-none grid-cols-2 gap-4 p-0 min-[640px]:grid-cols-3"
             >
-              {PROMOTED.looks.map((key) => (
-                <li key={key}>
+              {PROMOTED.looks.map((key, index) => (
+                <li
+                  key={key}
+                  className={
+                    index === 2
+                      ? "col-span-2 min-[640px]:col-span-1"
+                      : undefined
+                  }
+                >
                   <LookCard
                     look={LOOKS[key]}
                     sponsored

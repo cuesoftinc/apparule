@@ -1,12 +1,18 @@
+import 'dart:async' show unawaited;
+
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/top_toast.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/campaign_parts.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
@@ -35,7 +41,7 @@ class CampaignReviewScreen extends ConsumerWidget {
           ? context.pop()
           : const AdsManagerRoute().go(context),
       backLabel: AdsText.back,
-      actions: c == null ? const <Widget>[] : _actions(context, c),
+      actions: c == null ? const <Widget>[] : _actions(context, ref, c),
       body: switch (state) {
         AsyncData(:final value) => _Body(campaign: value),
         AsyncError() => AppLoadFailed(
@@ -61,7 +67,34 @@ class CampaignReviewScreen extends ConsumerWidget {
     );
   }
 
-  List<Widget> _actions(BuildContext context, Campaign c) {
+  /// Ask for Another Look: a rejection the system made goes to a person
+  /// unchanged; one a person made is edited instead.
+  Future<void> _appeal(BuildContext context, WidgetRef ref, Campaign c) async {
+    try {
+      await ref.read(adsRepositoryProvider).appeal(c.id);
+      ref
+        ..invalidate(adsCampaignProvider(c.id))
+        ..invalidate(adsCampaignsProvider);
+      if (context.mounted) {
+        showTopToast(
+          context,
+          message: 'Sent for another look. A person checks it within a day.',
+          kind: ToastKind.success,
+        );
+      }
+    } on Object catch (error) {
+      if (!context.mounted) return;
+      showTopToast(
+        context,
+        message: apiErrorCode(error) == 'campaign_not_editable'
+            ? 'A person already looked at this ad. Edit it and send it again.'
+            : 'We could not send this ad for another look. Try again.',
+        kind: ToastKind.error,
+      );
+    }
+  }
+
+  List<Widget> _actions(BuildContext context, WidgetRef ref, Campaign c) {
     final total = formatMoney(
       c.budgetMinor + c.vat.amountMinor,
       currency: c.currency,
@@ -78,7 +111,13 @@ class CampaignReviewScreen extends ConsumerWidget {
         Button(
           label: 'Edit Ad',
           expand: true,
-          onPressed: () => const AdsCreateRoute().push<void>(context),
+          onPressed: () => AdEditRoute(id: c.id).push<void>(context),
+        ),
+        Button(
+          label: 'Ask for Another Look',
+          kind: ButtonKind.secondary,
+          expand: true,
+          onPressed: () => unawaited(_appeal(context, ref, c)),
         ),
       ],
       CampaignStatus.inReview => <Widget>[

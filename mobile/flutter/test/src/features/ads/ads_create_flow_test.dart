@@ -31,6 +31,15 @@ void main() {
     expect(find.text('Ankara'), findsOneWidget);
     expect(find.text('Age Range'), findsOneWidget);
     expect(find.text('18 and over'), findsOneWidget);
+    expect(find.text('About 4.2k people can see this'), findsOneWidget);
+    await tester.tap(find.text('Followers'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Under 1,000 people can see this'), findsOneWidget);
+    await tester.tap(find.text('Interests'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('About 4.2k people can see this'), findsOneWidget);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 

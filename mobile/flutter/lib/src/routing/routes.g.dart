@@ -56,6 +56,7 @@ List<RouteBase> get $appRoutes => [
   $adReceiptsRoute,
   $adsCampaignRoute,
   $campaignReviewRoute,
+  $adEditRoute,
   $adPaymentRoute,
   $adEndRoute,
   $adAddBudgetRoute,
@@ -1760,6 +1761,36 @@ mixin $CampaignReviewRoute on GoRouteData {
   @override
   String get location =>
       GoRouteData.$location('/ads/${Uri.encodeComponent(_self.id)}/review');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $adEditRoute => GoRouteData.$route(
+  path: '/ads/:id/edit',
+  hasOverriddenOnExit: false,
+  factory: $AdEditRoute._fromState,
+);
+
+mixin $AdEditRoute on GoRouteData {
+  static AdEditRoute _fromState(GoRouterState state) =>
+      AdEditRoute(id: state.pathParameters['id']!);
+
+  AdEditRoute get _self => this as AdEditRoute;
+
+  @override
+  String get location =>
+      GoRouteData.$location('/ads/${Uri.encodeComponent(_self.id)}/edit');
 
   @override
   void go(BuildContext context) => context.go(location);

@@ -327,6 +327,37 @@ func (s *Services) DecideAd(ctx context.Context, p *Principal, creativeID, outco
 	return s.adOut(ctx, row), nil
 }
 
+// AppealAdCampaign is POST /ads/campaigns/{id}/appeal: Ask for Another Look.
+// An ad the system rejected goes to the staff queue (24 h) unchanged; a person
+// settles it with the same decision as an unsure ad. An ad a person rejected
+// is edited and submitted again instead.
+func (s *Services) AppealAdCampaign(ctx context.Context, p *Principal, id string) (*model.AdCampaign, error) {
+	return s.adCampaign(ctx, p, id, func(tx pgx.Tx, c *repository.AdCampaignRow) error {
+		if c.Status != "rejected" {
+			return adNotEditable("Only a rejected ad can be sent for another look")
+		}
+		var by string
+		if err := repository.Bypass(ctx, tx, func() (err error) {
+			by, err = repository.AdLastReviewBy(ctx, tx, c.CreativeID)
+			return err
+		}); err != nil {
+			return err
+		}
+		if by != "system" {
+			return adNotEditable("A person has already looked at this ad. Edit it and send it again")
+		}
+		c.Status, c.Creative.ReviewState, c.Creative.RejectionReason = "in_review", "pending", nil
+		if err := repository.Bypass(ctx, tx, func() error {
+			return repository.OpenAdReport(ctx, tx, c.CreativeID, map[string]any{
+				"campaign": c.Name, "kind": c.Creative.Kind, "headline": deref(c.Creative.Headline), "appeal": true,
+			})
+		}); err != nil {
+			return err
+		}
+		return repository.SaveAdCampaign(ctx, tx, c)
+	})
+}
+
 // ── Pause, resume, end, cancel ──────────────────────────────────────────
 
 func (s *Services) PauseAdCampaign(ctx context.Context, p *Principal, id string) (*model.AdCampaign, error) {

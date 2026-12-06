@@ -851,6 +851,7 @@ class _ReviewStepState extends State<_ReviewStep> {
             message: switch (failure) {
               OrderErrorCode.duplicateRequest => l10n.requestDuplicateFailed,
               OrderErrorCode.snapshotInvalid ||
+              OrderErrorCode.paymentFailed ||
               OrderErrorCode.networkFailed => l10n.requestSubmitFailed,
             },
             tone: BannerTone.error,

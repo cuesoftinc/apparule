@@ -842,6 +842,17 @@ class CampaignReviewRoute extends GoRouteData with $CampaignReviewRoute {
       CampaignReviewScreen(id: id);
 }
 
+@TypedGoRoute<AdEditRoute>(path: '/ads/:id/edit')
+class AdEditRoute extends GoRouteData with $AdEditRoute {
+  const AdEditRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      AdsCreateScreen(editId: id);
+}
+
 @TypedGoRoute<AdPaymentRoute>(path: '/ads/:id/pay')
 class AdPaymentRoute extends GoRouteData with $AdPaymentRoute {
   const AdPaymentRoute({required this.id});

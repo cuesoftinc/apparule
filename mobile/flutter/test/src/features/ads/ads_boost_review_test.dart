@@ -1,8 +1,10 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/ui/audience_selector.dart' show AdAudience;
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
+import 'package:flutter/widgets.dart' show EditableText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
 
@@ -62,6 +64,65 @@ void main() {
       expect(find.text('Needs changes'), findsOneWidget);
       expect(find.text('How to Fix It'), findsOneWidget);
       expect(find.text('Edit Ad'), findsOneWidget);
+    });
+
+    testWidgets('Edit Ad puts the ad back in the form and sends it again', (
+      tester,
+    ) async {
+      final ads = await open(tester, '/ads');
+      final made = await ads.create(
+        AdDraft(
+          name: 'Story',
+          placements: const <AdPlacement>[AdPlacement.story],
+          audience: const AudienceDraft(
+            kind: AdAudience.interests,
+            styleTags: <String>['Aso Oke'],
+          ),
+          currency: 'NGN',
+          budgetMinor: 3200000,
+          startsAt: DateTime.now().add(const Duration(days: 3)),
+          endsAt: DateTime.now().add(const Duration(days: 10)),
+          mediaId: 'assets/seed/dev/social/looks/adaora-lace-aso-ebi.jpg',
+          headline: '',
+          cta: 'view_profile',
+        ),
+      );
+      expect(made.status, CampaignStatus.rejected);
+      await open(tester, '/ads/${made.id}/review', ads: ads);
+      await tester.tap(find.text('Edit Ad'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Ad'), findsOneWidget);
+      await tester.enterText(find.byType(EditableText).first, 'Aso Oke week');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Who Should See It'), findsOneWidget);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Submit for Review'));
+      await tester.pumpAndSettle();
+      final sent = await ads.campaign(made.id);
+      expect(sent.status, CampaignStatus.inReview);
+      expect(sent.creative.headline, 'Aso Oke week');
+      expect(sent.audience?.styleTags, <String>['Aso Oke']);
+      expect(find.text('In Review'), findsWidgets);
+    });
+
+    testWidgets('Ask for Another Look sends the ad to a person', (
+      tester,
+    ) async {
+      final ads = await open(tester, '/ads/cmp-adaora-corset/review');
+      await tester.tap(find.text('Ask for Another Look'));
+      await tester.pumpAndSettle();
+      expect(
+        (await ads.campaign('cmp-adaora-corset')).status,
+        CampaignStatus.inReview,
+      );
+      expect(find.text('In Review'), findsWidgets);
+      await tester.pump(const Duration(seconds: 4));
     });
 
     testWidgets('Approved and unpaid asks for the total with VAT', (

@@ -32,7 +32,7 @@ class CameraServiceFiles implements CameraService {
   bool get isReady => true;
 
   @override
-  Future<void> initialize() async {}
+  Future<void> initialize({bool audio = false}) async {}
 
   @override
   Widget buildPreview({CapturePose pose = CapturePose.front}) {

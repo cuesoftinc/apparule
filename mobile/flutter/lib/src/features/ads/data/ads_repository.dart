@@ -32,6 +32,9 @@ abstract class AdsRepository {
     DateTime? startsAt,
   });
 
+  /// How many people [audience] reaches: a figure, or "under 1,000".
+  Future<AudienceSize> audienceSize(AudienceDraft audience);
+
   /// Uploads a story ad's photo (a device path or a bundled asset) through
   /// the gate and answers its media id.
   Future<String> uploadCreative(
@@ -42,6 +45,13 @@ abstract class AdsRepository {
   /// Saves a draft and submits it for review; a deterministic check approves
   /// or rejects it.
   Future<Campaign> create(AdDraft draft);
+
+  /// Saves an edit of a draft or rejected campaign (a rejected one becomes a
+  /// draft again); [submit] sends it for review.
+  Future<Campaign> update(String id, AdDraft draft);
+
+  /// Ask for Another Look: a rejected ad goes to a person unchanged.
+  Future<Campaign> appeal(String id);
 
   /// Submits a draft (or a rejected campaign after an edit) for review.
   Future<Campaign> submit(String id);

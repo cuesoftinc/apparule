@@ -1,4 +1,6 @@
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
@@ -15,6 +17,17 @@ Future<void> _pump(WidgetTester tester, ReelRepository repository) async {
   await tester.pumpApp(const ReelsScreen(), reelRepository: repository);
   // The track repeats, so never settle.
   await tester.pump(const Duration(milliseconds: 400));
+}
+
+/// An ads fake whose signed-in account is the designer [username].
+class _DesignerAds extends AdsRepositoryFake {
+  _DesignerAds(this.username);
+
+  final String username;
+
+  @override
+  Future<AdViewer> viewer() async =>
+      AdViewer(username: username, isDesigner: true);
 }
 
 void main() {
@@ -35,6 +48,29 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Like').first);
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.bySemanticsLabel('Unlike'), findsWidgets);
+  });
+
+  testWidgets('the ⋯ of a designer\'s own Reel offers Boost Reel', (
+    tester,
+  ) async {
+    final first = (await ReelRepositoryFake().reels()).first;
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      const ReelsScreen(),
+      reelRepository: ReelRepositoryFake(),
+      adsRepository: _DesignerAds(first.designer),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.bySemanticsLabel('More options').first);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Boost Reel'), findsOneWidget);
+    await tester.tap(find.text('Boost Reel'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Boost Post'), findsOneWidget);
   });
 
   testWidgets('reposting shows the Reposted toast under the header', (

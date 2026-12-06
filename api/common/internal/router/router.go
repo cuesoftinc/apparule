@@ -148,6 +148,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		// Ads (flows/ads.md, api.md §2.10).
 		"GET /api/v1/ads/rate-card":                          h.AdRateCard,
 		"POST /api/v1/ads/estimate":                          h.AdEstimate,
+		"POST /api/v1/ads/audience-size":                     h.AdAudienceSize,
 		"POST /api/v1/ads/campaigns":                         h.CreateAdCampaign,
 		"GET /api/v1/ads/campaigns":                          h.AdCampaigns,
 		"GET /api/v1/ads/campaigns/{id}":                     h.AdCampaign,
@@ -157,6 +158,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"POST /api/v1/ads/campaigns/{id}/pay":                h.PayAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/verify-payment":     h.VerifyAdPayment,
 		"POST /api/v1/ads/campaigns/{id}/pause":              h.PauseAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/appeal":             h.AppealAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/resume":             h.ResumeAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/end":                h.EndAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/cancel":             h.CancelAdCampaign,
