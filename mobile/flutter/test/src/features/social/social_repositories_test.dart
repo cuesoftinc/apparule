@@ -282,7 +282,10 @@ void main() {
         await fake.verifyPayment(accepted.id, checkout.reference),
         AdPaymentState.settled,
       );
-      expect((await fake.campaign(accepted.id)).status, CampaignStatus.scheduled);
+      expect(
+        (await fake.campaign(accepted.id)).status,
+        CampaignStatus.scheduled,
+      );
       expect(
         (await fake.pause('cmp-adaora-mermaid')).status,
         CampaignStatus.paused,

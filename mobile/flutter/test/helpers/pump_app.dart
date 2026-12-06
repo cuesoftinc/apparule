@@ -3,6 +3,7 @@ import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -53,6 +54,7 @@ extension PumpApp on WidgetTester {
     ReelRepository? reelRepository,
     StoryRepository? storyRepository,
     SafetyRepository? safetyRepository,
+    AdsRepository? adsRepository,
     PersistenceService? persistenceService,
     ThemeMode themeMode = ThemeMode.light,
     bool reducedMotion = false,
@@ -80,6 +82,7 @@ extension PumpApp on WidgetTester {
             reelRepository: reelRepository,
             storyRepository: storyRepository,
             safetyRepository: safetyRepository,
+            adsRepository: adsRepository,
           ),
           ...overrides,
         ],

@@ -107,7 +107,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
         for (final r in shown)
           ReceiptRow(
             title: r.title,
-            date: '${_dateOf(r)}${r.number == null ? '' : ' · ${r.number}'}',
+            date: _dateLine(r),
             amount: formatMoney(
               r.totalMinor,
               currency: r.currency,
@@ -194,3 +194,9 @@ String _dateOf(Receipt r) {
   final at = r.paidAt.toLocal();
   return '${formatDayMonth(at)} ${at.year}';
 }
+
+/// `APR-AD-202612-00017` as the row shows it: `R-00017`.
+String _shortNumber(String number) => 'R-${number.split('-').last}';
+
+String _dateLine(Receipt r) =>
+    '${_dateOf(r)}${r.number == null ? '' : ' · ${_shortNumber(r.number!)}'}';
