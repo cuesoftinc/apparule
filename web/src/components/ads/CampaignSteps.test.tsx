@@ -302,11 +302,11 @@ describe("AudienceStep (AD8)", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the bones of the audience size while it is worked out", () => {
+  it("shows the bones of the audience size while it is worked out", async () => {
     estimate.mockReturnValue(new Promise(() => undefined));
     mount(<AudienceStep />);
     expect(
-      screen.getByRole("status", { name: "Estimating the audience" }),
+      await screen.findByRole("status", { name: "Estimating the audience" }),
     ).toBeInTheDocument();
   });
 });

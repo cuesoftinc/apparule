@@ -71,13 +71,17 @@ describe("AdsManagerScreen", () => {
       "aria-pressed",
       "true",
     );
-    const rows = screen.getAllByTestId("campaign-row");
+    const rows = within(
+      screen.getByRole("list", { name: "Campaigns" }),
+    ).getAllByTestId("campaign-row");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent("Iro and Buba Set");
     await user.click(screen.getByRole("button", { name: "Ended" }));
-    expect(screen.getAllByTestId("campaign-row")[0]).toHaveTextContent(
-      "Blue Ankara Gown",
-    );
+    expect(
+      within(screen.getByRole("list", { name: "Campaigns" })).getAllByTestId(
+        "campaign-row",
+      )[0],
+    ).toHaveTextContent("Blue Ankara Gown");
   });
 
   it("the open campaign is the one named in the address", async () => {

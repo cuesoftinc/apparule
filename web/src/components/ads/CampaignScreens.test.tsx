@@ -42,6 +42,10 @@ vi.mock("@/auth/AuthContext", () => ({
   }),
 }));
 const push = vi.fn();
+const openCheckout = vi.fn();
+vi.mock("@/lib/paystack", () => ({
+  openCheckout: (...a: unknown[]) => openCheckout(...a),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
 }));
@@ -60,6 +64,7 @@ const withStatus = (status: string, extra = {}) => ({
 
 beforeEach(() => {
   push.mockReset();
+  openCheckout.mockReset().mockResolvedValue("paid");
   campaign.mockReset().mockResolvedValue(fixtureCampaign);
   update.mockReset().mockResolvedValue(fixtureCampaign);
   pay.mockReset().mockResolvedValue({
@@ -96,7 +101,9 @@ describe("CampaignReviewScreen (AD11)", () => {
   it("Approved offers Pay Now before anything is charged", async () => {
     campaign.mockResolvedValue(withStatus("approved", { paid: false }));
     render(<CampaignReviewScreen id="camp-ankara-suit" />);
-    expect(await screen.findByText("Approved")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Approved" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Pay Now" })).toHaveAttribute(
       "href",
       "/dashboard/ads/camp-ankara-suit/pay",
@@ -126,7 +133,9 @@ describe("CampaignReviewScreen (AD11)", () => {
       }),
     );
     render(<CampaignReviewScreen id="camp-ankara-suit" />);
-    expect(await screen.findByText("Needs changes")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Needs changes" }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId("rejection-reason")).toHaveTextContent(
       "The picture is too blurry or too small.",
     );
@@ -144,7 +153,9 @@ describe("CampaignReviewScreen (AD11)", () => {
     render(<CampaignReviewScreen id="camp-ankara-suit" />);
     expect(await screen.findByText("Under review")).toBeInTheDocument();
     await vi.advanceTimersByTimeAsync(2100);
-    expect(await screen.findByText("Approved")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Approved" }),
+    ).toBeInTheDocument();
     vi.useRealTimers();
   });
 
@@ -205,6 +216,26 @@ describe("CampaignPaymentScreen (AD12)", () => {
     expect(
       screen.getByRole("link", { name: "View Campaign" }),
     ).toBeInTheDocument();
+  });
+
+  it("opens the provider's checkout with the amount to pay, and a closed popup charges nothing", async () => {
+    const user = userEvent.setup();
+    campaign.mockResolvedValue(approved());
+    openCheckout.mockResolvedValueOnce("cancelled");
+    render(<CampaignPaymentScreen id="camp-ankara-suit" />);
+    await user.click(
+      await screen.findByRole("button", { name: "Pay ₦13,437.50" }),
+    );
+    await waitFor(() => expect(openCheckout).toHaveBeenCalled());
+    expect(openCheckout.mock.calls[0][0]).toMatchObject({
+      reference: "adc_1",
+      amount_cents: 1_343_750,
+      currency: "NGN",
+    });
+    expect(verify).not.toHaveBeenCalled();
+    expect(
+      await screen.findByRole("button", { name: "Pay ₦13,437.50" }),
+    ).toBeEnabled();
   });
 
   it("a payment that does not go through says so and can be tried again", async () => {
@@ -334,7 +365,9 @@ describe("AddBudgetScreen (AD14)", () => {
     const field = await screen.findByRole("textbox", { name: "Extra Budget" });
     await user.clear(field);
     await user.type(field, "5000");
-    expect(screen.getByText("Enter at least 12,500")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Enter at least 12,500"),
+    ).toBeInTheDocument();
     expect(
       await screen.findByText("Add at least ₦12,500 to extend your ad."),
     ).toBeInTheDocument();
