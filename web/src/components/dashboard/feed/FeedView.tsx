@@ -39,6 +39,7 @@ import {
 import { PostOptionsSheet } from "./PostOptionsSheet";
 import { RequestStepperSheet } from "./RequestStepperSheet";
 import { useToasts } from "../toast-context";
+import { copyText } from "@/lib/copy-text";
 
 const TABS = [
   { key: "following", label: "Following" },
@@ -119,7 +120,7 @@ export function FeedView() {
       }
     }
     try {
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
     } catch {
       // clipboard unavailable
     }

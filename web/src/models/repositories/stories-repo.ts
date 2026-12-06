@@ -2,6 +2,7 @@
 // viewers (author only), delete, reply.
 import { apiFetch, type Page } from "@/lib/api";
 import type { Story, StoryTrayItem, StoryViewers } from "../entities/story";
+import { uuid } from "@/lib/uuid";
 
 export const storiesRepo = {
   /** GET /v1/stories/tray — own ring first, then unseen and live. */
@@ -23,7 +24,7 @@ export const storiesRepo = {
     apiFetch<Story>("/v1/stories", {
       method: "POST",
       json: input,
-      headers: { "Idempotency-Key": crypto.randomUUID() },
+      headers: { "Idempotency-Key": uuid() },
     }),
 
   /** POST /v1/stories/views — marks seen, idempotent. */

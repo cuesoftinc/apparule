@@ -16,6 +16,7 @@ import { freshnessOf } from "@/models";
 import { ApiError } from "@/lib/api";
 import { ordersRepo } from "@/models/repositories/orders-repo";
 import { vaultRepo } from "@/models/repositories/vault-repo";
+import { uuid } from "@/lib/uuid";
 
 export type StepperStep = 0 | 1 | 2;
 
@@ -79,7 +80,7 @@ export function useRequestStepper(
   );
   // One idempotency key per stepper session (flows/request.md submit rule).
   const [idempotencyKey, setIdempotencyKey] = useState(() =>
-    crypto.randomUUID(),
+    uuid(),
   );
 
   const active = post !== null;
@@ -185,7 +186,7 @@ export function useRequestStepper(
     setFailure(null);
     setCreatedOrder(null);
     setSubmitting(false);
-    setIdempotencyKey(crypto.randomUUID());
+    setIdempotencyKey(uuid());
   }, []);
 
   const submit = useCallback(async () => {

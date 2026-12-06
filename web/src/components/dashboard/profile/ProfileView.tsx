@@ -45,6 +45,7 @@ import { FollowListDialog, type FollowListKind } from "./FollowListDialog";
 import { ProfileBar } from "./ProfileBar";
 import { ProfileGrid, type ProfileGridState } from "./ProfileGrid";
 import { ProfileMenuSheet, type ProfileMenuEntry } from "./ProfileMenuSheet";
+import { copyText } from "@/lib/copy-text";
 
 export function ProfileView({ username }: { username: string }) {
   const { account } = useAuth();
@@ -106,7 +107,7 @@ export function ProfileView({ username }: { username: string }) {
         await navigator.share({ url });
         return;
       }
-      await navigator.clipboard.writeText(url);
+      await copyText(url);
       showToast({ message: "Link copied" });
     } catch {
       // a dismissed share sheet is not an error

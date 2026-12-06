@@ -32,6 +32,7 @@ import { maybeFirstSaveToast } from "../first-save";
 import { useToasts } from "../toast-context";
 import { CommentComposer } from "./CommentComposer";
 import { CommentList, CommentsSkeleton } from "./CommentList";
+import { copyText } from "@/lib/copy-text";
 
 export type PostDetailVariant = "dialog" | "page";
 
@@ -317,7 +318,7 @@ export function PostDetailView({
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(
+      await copyText(
         `${window.location.origin}/p/${post.id}`,
       );
     } catch {

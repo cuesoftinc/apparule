@@ -12,6 +12,7 @@ import type {
 import { lookTitle } from "@/lib/look-title";
 import { MockApiError } from "./http";
 import type { MockStore } from "./store";
+import { uuid } from "@/lib/uuid";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -308,7 +309,7 @@ export function createStory(
   }
   const now = new Date().toISOString();
   const row: StoryRow = {
-    id: `story-${crypto.randomUUID()}`,
+    id: `story-${uuid()}`,
     author: username,
     media_url: `/api/mock/v1/media/${input.media_id}`,
     media_kind: media.contentType.startsWith("video/") ? "video" : "photo",

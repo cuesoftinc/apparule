@@ -10,6 +10,7 @@ import { ApiError } from "@/lib/api";
 import { inputToMinor } from "@/lib/format";
 import { GATE_REFUSALS, postsRepo } from "@/models/repositories/posts-repo";
 import type { Post } from "@/models";
+import { uuid } from "@/lib/uuid";
 
 /**
  * Why the upload gate refused a photo (docs/flows/upload-gate.md). `message`
@@ -150,7 +151,7 @@ export function useComposer({
           continue;
         }
         accepted.push({
-          localId: crypto.randomUUID(),
+          localId: uuid(),
           file,
           previewUrl: URL.createObjectURL(file),
           uploaded: null,

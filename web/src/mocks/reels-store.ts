@@ -8,6 +8,7 @@ import type {
   RepostResult,
 } from "@/models/entities/reel";
 import { MockApiError } from "./http";
+import { uuid } from "@/lib/uuid";
 
 export const REEL_ID_PREFIX = "reel-";
 
@@ -316,7 +317,7 @@ class ReelsStore {
     poster_url?: string;
     duration_ms: number;
   }): Reel {
-    const id = `${REEL_ID_PREFIX}${crypto.randomUUID()}`;
+    const id = `${REEL_ID_PREFIX}${uuid()}`;
     const reel: Reel = {
       id,
       kind: "reel",
