@@ -3,7 +3,7 @@
 // Motion). Sample designers, looks and prices are rulings D1 and D15; prices
 // show the currency symbol (C60). Fixed content: the landing makes no network
 // call.
-import type { LandingPicture } from "./landing-pictures";
+import type { LandingPicture, PhoneScreen } from "./landing-pictures";
 
 export const NAV_LINKS = [
   { label: "How It Works", href: "#how-it-works" },
@@ -71,6 +71,7 @@ export interface FeedPostContent {
   handle: string;
   picture: LandingPicture;
   position?: string;
+  alt: string;
   likes: string;
   comments: string;
   price: string;
@@ -86,6 +87,7 @@ export const HERO_POST: FeedPostContent = {
   handle: "@atelierzainab",
   picture: "feed-ankara-dress",
   position: "50% 30%",
+  alt: "A woman with braided hair in a strapless Ankara dress",
   likes: "2.4k",
   comments: "86",
   price: "£720",
@@ -102,6 +104,7 @@ export const MARKET_POST: FeedPostContent = {
   handle: "@atelierzainab",
   picture: "couple-agbada",
   position: "50% 30%",
+  alt: "A couple in matching olive agbada and gele",
   likes: "1.9k",
   comments: "52",
   price: "£720",
@@ -116,6 +119,7 @@ export interface LookContent {
   price: string;
   picture: LandingPicture;
   position?: string;
+  alt: string;
 }
 
 export const LOOKS: Record<string, LookContent> = {
@@ -124,30 +128,59 @@ export const LOOKS: Record<string, LookContent> = {
     designer: "Kola Studio",
     city: "Lagos",
     price: "₦142,000",
-    picture: "look-ankara-suit",
+    picture: "market-ankara-suit",
+    position: "50% 12%",
+    alt: "A woman in a yellow and blue Ankara co-ord set on a beach",
   },
   iro: {
     name: "Iro and Buba Set",
     designer: "House of Adé",
     city: "Ibadan",
     price: "₦98,000",
-    picture: "look-iro-buba",
+    picture: "market-iro-buba",
+    position: "50% 22%",
+    alt: "A woman in a navy iro and buba with a matching head wrap",
   },
   kaftan: {
     name: "Embroidered Kaftan",
     designer: "Atelier Zainab",
     city: "Abuja",
     price: "₦76,000",
-    picture: "look-kaftan",
-    position: "50% 28%",
+    picture: "market-kaftan",
+    position: "50% 12%",
+    alt: "A woman in a linen kaftan with red embroidery on the shoulders",
   },
+};
+
+// The promoted posts of For Designers: their own photographs, so no picture
+// of the page is shown twice.
+export const SPONSORED: Record<string, LookContent> = {
   agbada: {
     name: "Aso Oke Agbada",
     designer: "Atelier Zainab",
     city: "Abuja",
     price: "₦186,000",
-    picture: "couple-agbada",
-    position: "50% 30%",
+    picture: "sponsored-agbada",
+    position: "50% 18%",
+    alt: "A man in a blue agbada with gold embroidery and a cap",
+  },
+  ankara: {
+    name: "Ankara Suit",
+    designer: "Kola Studio",
+    city: "Lagos",
+    price: "₦142,000",
+    picture: "sponsored-ankara",
+    position: "50% 14%",
+    alt: "A man in an orange and teal Ankara bomber jacket",
+  },
+  iro: {
+    name: "Iro and Buba Set",
+    designer: "House of Adé",
+    city: "Ibadan",
+    price: "₦98,000",
+    picture: "sponsored-iro-buba",
+    position: "50% 12%",
+    alt: "A woman in a printed wax-cloth blouse and long skirt",
   },
 };
 
@@ -157,6 +190,7 @@ export interface DesignerContent {
   followers: string;
   picture: LandingPicture;
   position?: string;
+  alt: string;
 }
 
 export const HERO_DESIGNER: DesignerContent = {
@@ -164,13 +198,16 @@ export const HERO_DESIGNER: DesignerContent = {
   city: "Lagos",
   followers: "12.4k followers",
   picture: "look-ankara-suit",
+  alt: "A man in a bright Ankara two-piece suit",
 };
 
 export const MARKET_DESIGNER: DesignerContent = {
   name: "Atelier Zainab",
   city: "Abuja",
   followers: "8.1k followers",
-  picture: "designer-red-gele",
+  picture: "designer-atelier",
+  position: "50% 40%",
+  alt: "A tailor pinning a bodice on a dress form",
 };
 
 export const STEPS = [
@@ -201,15 +238,65 @@ export const STEPS = [
   },
 ] as const;
 
-// The four runway pictures under the steps, in the order the frame shows them.
-export const RUNWAY_STRIP: readonly {
-  picture: LandingPicture;
-  position?: string;
-}[] = [
-  { picture: "runway-entrance" },
-  { picture: "runway-walk", position: "50% 20%" },
-  { picture: "runway-pose", position: "50% 20%" },
-  { picture: "runway-turn", position: "50% 20%" },
+export interface PhoneContent {
+  screen: PhoneScreen;
+  alt: string;
+}
+
+// The three app screens under the steps, in the order of the steps.
+export const HOW_PHONES: readonly PhoneContent[] = [
+  {
+    screen: "capture-front",
+    alt: "The Body Capture screen: a front photo with the outline guide and Ready to Capture",
+  },
+  {
+    screen: "capture-checking",
+    alt: "The quality check screen: front and side photos with a list of what was checked",
+  },
+  {
+    screen: "request-review",
+    alt: "The Request an Outfit screen: the request to review and a Submit Request button",
+  },
+];
+
+// The two screens beside the For Designers copy.
+export const DESIGNER_PHONES: readonly PhoneContent[] = [
+  {
+    screen: "designer-profile",
+    alt: "A designer profile: counts, Follow and Message buttons and a grid of looks",
+  },
+  {
+    screen: "orders",
+    alt: "The Orders screen: a list of made-to-measure orders with their status",
+  },
+];
+
+// The two screens beside the Trust checks.
+export const TRUST_PHONES: readonly PhoneContent[] = [
+  {
+    screen: "account-and-data",
+    alt: "The Account and Data screen: download my data, Measurement Vault and delete account",
+  },
+  {
+    screen: "age-and-parent-consent",
+    alt: "The age screen: choose 18 or older, or 13 to 17 with a parent or guardian email",
+  },
+];
+
+// The three screens above the store badges.
+export const GET_PHONES: readonly PhoneContent[] = [
+  {
+    screen: "feed",
+    alt: "The Apparule feed: stories and a designer's post",
+  },
+  {
+    screen: "reels",
+    alt: "A Reel of a man in an Ankara suit with the Follow button and look tag",
+  },
+  {
+    screen: "measurements",
+    alt: "The Your Measurements screen: a list of measurements and Save to Vault",
+  },
 ];
 
 export interface Keyframe {
@@ -428,12 +515,6 @@ export const TRUST_CHECKS = [
   { title: "You choose what a designer sees", trailing: "Consent" },
   { title: "Ages 13 and over, with a parent", trailing: "13+" },
 ] as const;
-
-export const GET_FACES: readonly LandingPicture[] = [
-  "runway-entrance",
-  "runway-pose",
-  "runway-turn",
-];
 
 // Footer links reuse the targets the site already links to (the legal
 // pages, the docs, support); the ones with no page yet are in

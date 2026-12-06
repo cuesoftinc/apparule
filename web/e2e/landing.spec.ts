@@ -328,7 +328,7 @@ test.describe("Landing — pictures and performance budget", () => {
       .map((tag) => tag.src);
     expect(eager.sort()).toEqual([
       "/landing/feed-ankara-dress.w960.webp",
-      "/landing/runway-walk.w960.webp",
+      "/landing/look-red-carpet.w960.webp",
     ]);
     expect(tags.filter((tag) => tag.priority === "high").length).toBe(2);
   });

@@ -1,9 +1,11 @@
 import {
   DESIGNER_FEATURES,
-  LOOKS,
+  DESIGNER_PHONES,
   PROMOTED,
   SECTION_COPY,
+  SPONSORED,
 } from "./landing-content";
+import { PhoneScreen } from "./PhoneScreen";
 import {
   FeatureCard,
   LandingButton,
@@ -15,8 +17,9 @@ import {
 const SPONSORED_SIZES =
   "(min-width: 1024px) 226px, (min-width: 640px) 180px, 311px";
 
-// For Designers: copy and the join button beside a two-column feature grid;
-// the promoted-posts card spans both columns and holds three equal cards.
+// For Designers: copy, the join button and two app screens beside a
+// two-column feature grid; the promoted-posts card spans both columns and
+// holds three equal cards.
 export function ForDesigners() {
   const { cta, ...copy } = SECTION_COPY.designers;
   return (
@@ -30,6 +33,16 @@ export function ForDesigners() {
           >
             {cta}
           </LandingButton>
+          <ul className="m-0 flex w-full list-none gap-4 p-0">
+            {DESIGNER_PHONES.map((phone) => (
+              <li key={phone.screen} className="w-[45%] max-w-[183px]">
+                <PhoneScreen
+                  {...phone}
+                  sizes="(min-width: 744px) 183px, 162px"
+                />
+              </li>
+            ))}
+          </ul>
         </div>
         <div className="flex flex-col gap-3 min-[744px]:gap-4">
           <ul
@@ -61,7 +74,7 @@ export function ForDesigners() {
                   }
                 >
                   <LookCard
-                    look={LOOKS[key]}
+                    look={SPONSORED[key]}
                     sponsored
                     sizes={SPONSORED_SIZES}
                   />

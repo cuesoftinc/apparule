@@ -1,11 +1,11 @@
 import clsx from "clsx";
-import { LandingImage } from "./LandingImage";
-import { RUNWAY_STRIP, SECTION_COPY, STEPS } from "./landing-content";
+import { HOW_PHONES, SECTION_COPY, STEPS } from "./landing-content";
+import { PhoneScreen } from "./PhoneScreen";
 import { FeatureCard, Section, SectionHeader } from "./parts";
 
 // Five equal step cards on one grid: five tracks from lg; on tablets six
-// tracks, three cards then two centred; one column on phones. The runway
-// strip is four equal pictures (the first two on phones).
+// tracks, three cards then two centred; one column on phones. Three phones
+// of the app (capture, check, request) sit under the steps.
 export function HowItWorks() {
   const copy = SECTION_COPY.how;
   return (
@@ -36,21 +36,13 @@ export function HowItWorks() {
         </ol>
         <ul
           data-grid="strip"
-          className="m-0 grid list-none grid-cols-2 gap-4 p-0 min-[744px]:grid-cols-4"
+          className="m-0 mx-auto flex w-full max-w-[830px] list-none justify-center gap-[13px] p-0 min-[744px]:gap-8 lg:gap-[49px]"
         >
-          {RUNWAY_STRIP.map((photo, index) => (
-            <li
-              key={index}
-              className={clsx(
-                "aspect-[172/200] overflow-hidden rounded-2xl min-[744px]:aspect-[288/220]",
-                index > 1 && "max-[743px]:hidden",
-              )}
-            >
-              <LandingImage
-                picture={photo.picture}
-                sizes="(min-width: 1024px) 288px, (min-width: 744px) 162px, 172px"
-                className="size-full object-cover"
-                position={photo.position ?? "50% 20%"}
+          {HOW_PHONES.map((phone) => (
+            <li key={phone.screen} className="min-w-0 flex-1">
+              <PhoneScreen
+                {...phone}
+                sizes="(min-width: 1024px) 244px, (min-width: 744px) 200px, 112px"
               />
             </li>
           ))}
