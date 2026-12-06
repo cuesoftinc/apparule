@@ -1572,7 +1572,7 @@
   },
   "feedPriceAbout": "about {amount}",
   "@feedPriceAbout": {
-    "description": "The price in the viewer's own currency, after the listed price.",
+    "description": "The price in the viewer’s own currency, after the listed price.",
     "placeholders": {
       "amount": {"type": "String"}
     }
