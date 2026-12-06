@@ -13,9 +13,19 @@ function renderRail(props: Partial<Parameters<typeof NavRail>[0]> = {}) {
 }
 
 describe("NavRail (§8.2b)", () => {
-  it("renders the seven items", () => {
+  it("renders the nine items in Figma order", () => {
     renderRail({ expanded: true });
-    expect(DEFAULT_NAV_ITEMS).toHaveLength(7);
+    expect(DEFAULT_NAV_ITEMS.map((i) => i.label)).toEqual([
+      "Home",
+      "Explore",
+      "Reels",
+      "Messages",
+      "Notifications",
+      "Create",
+      "Orders",
+      "Vault",
+      "Profile",
+    ]);
     for (const item of DEFAULT_NAV_ITEMS) {
       expect(
         screen.getByRole("link", { name: item.label }),
@@ -61,17 +71,47 @@ describe("NavRail (§8.2b)", () => {
     );
   });
 
-  it("footer slot carries theme toggle + support link", () => {
+  it("footer: Settings, Appearance (theme cycle), Help and Support", () => {
     renderRail({ expanded: true });
     // Tri-state cycle (theme contract 2026-07-20): the label announces
     // the active mode and the next one.
     expect(
       screen.getByRole("button", { name: /^Theme: .* — switch to .*/ }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /support/i })).toHaveAttribute(
+    expect(screen.getByText("Appearance")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
       "href",
-      "https://clients.cuesoft.io",
+      "/dashboard/settings",
     );
+    expect(
+      screen.getByRole("link", { name: "Help and Support" }),
+    ).toHaveAttribute("href", "https://clients.cuesoft.io");
+  });
+
+  it("Settings is active from the footer", () => {
+    renderRail({ expanded: true, activeKey: "settings" });
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("unread dots on Messages and Notifications", () => {
+    renderRail({
+      expanded: true,
+      items: DEFAULT_NAV_ITEMS.map((i) =>
+        i.key === "messages" || i.key === "notifications"
+          ? { ...i, dot: true }
+          : i,
+      ),
+    });
+    expect(screen.getAllByTestId("nav-dot")).toHaveLength(2);
+  });
+
+  it("collapsed rail shows glyphs only, labels stay in the accessible names", () => {
+    renderRail();
+    expect(screen.queryByText("Appearance")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Reels" })).toBeInTheDocument();
   });
 
   it("renders the Orders badge (MI-16)", () => {
