@@ -4,6 +4,8 @@ import { LandingImage } from "./LandingImage";
 import { StoreBadges } from "./StoreBadge";
 import { HERO, HERO_DESIGNER, HERO_POST } from "./landing-content";
 import { TYPE } from "./landing-type";
+import { Parallax } from "./motion/Parallax";
+import { Reveal } from "./motion/Reveal";
 import { DesignerCard, FeedPost, LandingButton, Pill, Section } from "./parts";
 
 // Runway Tile: the walk picture with its Runway Walk badge and Motion Cue
@@ -32,7 +34,7 @@ function RunwayTile() {
       >
         <Play className="size-4 text-ln-text" strokeWidth={1.5} />
         <span className="h-1 w-14 overflow-hidden rounded-full bg-ln-line">
-          <span className="block h-1 w-[34px] bg-ln-accent" />
+          <span className="ln-cue block h-1 w-[34px] origin-left bg-ln-accent" />
         </span>
         0:12
       </span>
@@ -45,40 +47,80 @@ export function Hero() {
     <Section id="top" tone="ground" labelledBy="hero-heading">
       <div className="grid items-center gap-8 min-[744px]:gap-10 lg:grid-cols-[520px_minmax(0,1fr)]">
         <div className="flex flex-col items-start gap-6">
-          <p className={TYPE.eyebrow}>{HERO.eyebrow}</p>
-          <h1 id="hero-heading" className={TYPE.hero}>
+          <Reveal as="p" on="load" index={0} className={TYPE.eyebrow}>
+            {HERO.eyebrow}
+          </Reveal>
+          <Reveal
+            as="h1"
+            on="load"
+            from="group"
+            index={1}
+            words
+            id="hero-heading"
+            className={TYPE.hero}
+          >
             {HERO.headline}
-          </h1>
-          <p className={TYPE.lead}>{HERO.lead}</p>
-          <StoreBadges />
-          <LandingButton
-            href={HERO.secondary.href}
-            variant="secondary"
+          </Reveal>
+          <Reveal as="p" on="load" index={3} className={TYPE.lead}>
+            {HERO.lead}
+          </Reveal>
+          <Reveal on="load" index={4}>
+            <StoreBadges />
+          </Reveal>
+          <Reveal
+            on="load"
+            index={5}
             className="max-lg:w-full min-[744px]:max-lg:w-auto"
           >
-            {HERO.secondary.label}
-          </LandingButton>
+            <LandingButton
+              href={HERO.secondary.href}
+              variant="secondary"
+              className="max-lg:w-full min-[744px]:max-lg:w-auto"
+            >
+              {HERO.secondary.label}
+            </LandingButton>
+          </Reveal>
         </div>
-        <div
+        <Parallax
+          amplitude={44}
+          origin="top"
           data-testid="hero-art"
           data-grid="hero"
           className="grid grid-cols-1 gap-4 min-[744px]:grid-cols-2"
         >
-          <RunwayTile />
-          <FeedPost
-            post={HERO_POST}
-            peek
-            eager
-            sizes="(min-width: 1024px) 320px, (min-width: 744px) 332px, 361px"
-          />
-          <div className="min-[744px]:col-start-2">
+          <Reveal
+            on="load"
+            index={2}
+            from="left"
+            tilt
+            fill
+            className="min-[744px]:row-span-2"
+          >
+            <RunwayTile />
+          </Reveal>
+          <Reveal on="load" index={3} from="right" tilt radius={0} fill>
+            <FeedPost
+              post={HERO_POST}
+              peek
+              eager
+              sizes="(min-width: 1024px) 320px, (min-width: 744px) 332px, 361px"
+            />
+          </Reveal>
+          <Reveal
+            on="load"
+            index={4}
+            from="right"
+            tilt
+            fill
+            className="min-[744px]:col-start-2"
+          >
             <DesignerCard
               designer={HERO_DESIGNER}
               imageHeight={144}
               sizes="(min-width: 744px) 332px, 361px"
             />
-          </div>
-        </div>
+          </Reveal>
+        </Parallax>
       </div>
     </Section>
   );

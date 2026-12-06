@@ -16,6 +16,11 @@ import {
 } from "lucide-react";
 import { LandingImage } from "./LandingImage";
 import { FOCUS, MOTION, TYPE } from "./landing-type";
+import { Counter } from "./motion/Counter";
+import { Magnetic } from "./motion/Magnetic";
+import { Parallax } from "./motion/Parallax";
+import { Reveal } from "./motion/Reveal";
+import { SplitWords } from "./motion/SplitWords";
 import type {
   DesignerContent,
   FeedPostContent,
@@ -86,6 +91,7 @@ export function Pill({
 }) {
   return (
     <span
+      data-pop=""
       className={clsx(
         "inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1",
         TYPE.label,
@@ -122,7 +128,7 @@ export function LandingButton({
   className?: string;
 }) {
   return (
-    <a
+    <Magnetic
       href={href}
       className={clsx(
         "inline-flex h-[52px] min-w-11 items-center justify-center gap-2 rounded-xl px-5",
@@ -137,7 +143,7 @@ export function LandingButton({
       )}
     >
       {children}
-    </a>
+    </Magnetic>
   );
 }
 
@@ -157,18 +163,19 @@ export function SectionHeader({
   headingLevel?: "h1" | "h2";
 }) {
   return (
-    <div
+    <Reveal
+      from="group"
       className={clsx(
         "flex flex-col gap-3",
         center ? "items-center text-center" : "items-start",
       )}
     >
       <p className={TYPE.eyebrow}>{eyebrow}</p>
-      <Heading id={titleId} className={TYPE.section}>
-        {title}
+      <Heading id={titleId} data-words="" className={TYPE.section}>
+        <SplitWords text={title} />
       </Heading>
       <p className={clsx(TYPE.lead, "max-w-[900px]")}>{subtitle}</p>
-    </div>
+    </Reveal>
   );
 }
 
@@ -210,9 +217,10 @@ function Action({
         className="size-6 text-ln-text"
       />
       {count ? (
-        <span className="font-ln-display text-[14px] leading-5 font-medium text-ln-text">
-          {count}
-        </span>
+        <Counter
+          text={count}
+          className="font-ln-display text-[14px] leading-5 font-medium text-ln-text"
+        />
       ) : null}
     </span>
   );
@@ -298,7 +306,7 @@ function PostFooter({ post }: { post: FeedPostContent }) {
         <Action icon={Bookmark} />
       </div>
       <div className="flex items-center gap-2 px-4 pt-1 pb-2">
-        <span className={TYPE.price}>{post.price}</span>
+        <Counter text={post.price} className={TYPE.price} />
         <span className={clsx(TYPE.caption, "whitespace-nowrap")}>
           {post.aboutPrice}
         </span>
@@ -352,7 +360,7 @@ export function LookCard({
         <p className={clsx(TYPE.caption, "w-full truncate")}>
           {look.designer} &middot; {look.city}
         </p>
-        <p className={TYPE.money}>{look.price}</p>
+        <Counter as="p" text={look.price} className={TYPE.money} />
         <FitsYou />
       </div>
     </article>
@@ -383,10 +391,13 @@ export function DesignerCard({
       <div className="flex flex-1 flex-col items-start gap-1 p-3">
         <h3 className={TYPE.bodyStrong}>{designer.name}</h3>
         <p className={TYPE.caption}>Designer &middot; {designer.city}</p>
-        <p className={clsx(TYPE.caption, "text-ln-text")}>
-          {designer.followers}
-        </p>
+        <Counter
+          as="p"
+          text={designer.followers}
+          className={clsx(TYPE.caption, "text-ln-text")}
+        />
         <span
+          data-pop=""
           className={clsx(
             TYPE.label,
             "mt-1 inline-flex h-8 items-center rounded-full border border-ln-line px-3",
@@ -475,16 +486,23 @@ export function Section({
   className?: string;
 }) {
   return (
-    <section
+    <Reveal
+      as="section"
+      from="ground"
       id={id}
       aria-labelledby={labelledBy}
+      data-section=""
+      data-tone={tone}
       className={clsx(
         "scroll-mt-(--landing-nav-h) py-10 min-[744px]:py-20",
         TONES[tone],
         className,
       )}
     >
+      <div className="ln-backdrop" aria-hidden="true">
+        <Parallax amplitude={90} className="ln-glow" />
+      </div>
       <Container>{children}</Container>
-    </section>
+    </Reveal>
   );
 }

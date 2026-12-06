@@ -1,6 +1,8 @@
 import clsx from "clsx";
 import { HOW_PHONES, SECTION_COPY, STEPS } from "./landing-content";
+import type { CSSProperties } from "react";
 import { PhoneScreen } from "./PhoneScreen";
+import { Reveal } from "./motion/Reveal";
 import { FeatureCard, Section, SectionHeader } from "./parts";
 
 // Five equal step cards on one grid: five tracks from lg; on tablets six
@@ -17,10 +19,14 @@ export function HowItWorks() {
           className="m-0 grid list-none grid-cols-1 gap-3 p-0 min-[744px]:grid-cols-6 min-[744px]:gap-4 lg:grid-cols-5"
         >
           {STEPS.map((step, index) => (
-            <li
+            <Reveal
+              as="li"
               key={step.title}
+              tilt
+              radius={20}
+              fill
               className={clsx(
-                "flex min-[744px]:col-span-2 lg:col-span-1",
+                "min-[744px]:col-span-2 lg:col-span-1",
                 index === 3 && "min-[744px]:col-start-2 lg:col-start-auto",
               )}
             >
@@ -31,20 +37,26 @@ export function HowItWorks() {
                 body={step.body}
                 className="w-full"
               />
-            </li>
+            </Reveal>
           ))}
         </ol>
         <ul
           data-grid="strip"
           className="m-0 mx-auto flex w-full max-w-[830px] list-none justify-center gap-[13px] p-0 min-[744px]:gap-8 lg:gap-[49px]"
         >
-          {HOW_PHONES.map((phone) => (
-            <li key={phone.screen} className="min-w-0 flex-1">
+          {HOW_PHONES.map((phone, index) => (
+            <Reveal
+              as="li"
+              key={phone.screen}
+              from="fan"
+              style={{ "--ln-fr": `${(index - 1) * 6}deg` } as CSSProperties}
+              className="min-w-0 flex-1"
+            >
               <PhoneScreen
                 {...phone}
                 sizes="(min-width: 1024px) 244px, (min-width: 744px) 200px, 112px"
               />
-            </li>
+            </Reveal>
           ))}
         </ul>
       </div>

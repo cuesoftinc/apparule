@@ -4,6 +4,7 @@ import {
   MARKET_POST,
   SECTION_COPY,
 } from "./landing-content";
+import { Reveal } from "./motion/Reveal";
 import {
   DesignerCard,
   FeedPost,
@@ -26,16 +27,30 @@ export function Marketplace() {
           data-grid="market"
           className="grid grid-cols-2 gap-4 min-[744px]:auto-rows-fr min-[744px]:grid-cols-[280px_1fr_1fr]"
         >
-          <FeedPost
-            post={MARKET_POST}
-            sizes="(min-width: 744px) 280px, 361px"
-            span
+          <Reveal
+            tilt
+            radius={0}
+            fill
             className="col-span-2 min-[744px]:col-span-1 min-[744px]:row-span-2"
-          />
-          <LookCard look={LOOKS.ankara} sizes={LOOK_SIZES} />
-          <LookCard look={LOOKS.iro} sizes={LOOK_SIZES} />
-          <LookCard look={LOOKS.kaftan} sizes={LOOK_SIZES} />
-          <DesignerCard designer={MARKET_DESIGNER} sizes={LOOK_SIZES} />
+          >
+            <FeedPost
+              post={MARKET_POST}
+              sizes="(min-width: 744px) 280px, 361px"
+              span
+            />
+          </Reveal>
+          <Reveal tilt fill>
+            <LookCard look={LOOKS.ankara} sizes={LOOK_SIZES} />
+          </Reveal>
+          <Reveal tilt fill>
+            <LookCard look={LOOKS.iro} sizes={LOOK_SIZES} />
+          </Reveal>
+          <Reveal tilt fill>
+            <LookCard look={LOOKS.kaftan} sizes={LOOK_SIZES} />
+          </Reveal>
+          <Reveal tilt fill>
+            <DesignerCard designer={MARKET_DESIGNER} sizes={LOOK_SIZES} />
+          </Reveal>
         </div>
       </div>
     </Section>

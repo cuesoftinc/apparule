@@ -1,6 +1,21 @@
 // Shared by the slideshow's rendered specs: the five widths, a page opened on the pinned stage, scrolling to a point of the slideshow, and raw pixels of a clip.
-import type { Browser, BrowserContextOptions, Page } from "@playwright/test";
+import type {
+  Browser,
+  BrowserContext,
+  BrowserContextOptions,
+  Page,
+} from "@playwright/test";
 import sharp from "sharp";
+
+// The landing's motion layer hides and moves things until they scroll in; geometry specs measure the page at rest.
+export async function motionOff(target: Page | BrowserContext) {
+  await target.addInitScript(() => {
+    const off = () =>
+      document.documentElement?.setAttribute("data-ln-motion", "off");
+    off();
+    new MutationObserver(off).observe(document, { childList: true });
+  });
+}
 
 export const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";

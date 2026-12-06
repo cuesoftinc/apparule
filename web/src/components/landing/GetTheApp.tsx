@@ -1,4 +1,6 @@
+import type { CSSProperties } from "react";
 import { PhoneScreen } from "./PhoneScreen";
+import { Reveal } from "./motion/Reveal";
 import { StoreBadges } from "./StoreBadge";
 import { GET_PHONES, SECTION_COPY } from "./landing-content";
 import { Section, SectionHeader } from "./parts";
@@ -12,10 +14,16 @@ export function GetTheApp() {
           data-grid="faces"
           className="m-0 flex w-full max-w-[677px] list-none justify-center gap-[13px] p-0 min-[744px]:gap-8"
         >
-          {GET_PHONES.map((phone) => (
-            <li key={phone.screen} className="min-w-0 flex-1">
+          {GET_PHONES.map((phone, index) => (
+            <Reveal
+              as="li"
+              key={phone.screen}
+              from="fan"
+              style={{ "--ln-fr": `${(index - 1) * 6}deg` } as CSSProperties}
+              className="min-w-0 flex-1"
+            >
               <PhoneScreen {...phone} sizes="(min-width: 744px) 205px, 112px" />
-            </li>
+            </Reveal>
           ))}
         </ul>
         <SectionHeader
@@ -23,7 +31,9 @@ export function GetTheApp() {
           titleId="get-heading"
           center
         />
-        <StoreBadges className="justify-center" />
+        <Reveal>
+          <StoreBadges className="justify-center" />
+        </Reveal>
       </div>
     </Section>
   );

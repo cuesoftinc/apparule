@@ -5,7 +5,9 @@ import {
   SECTION_COPY,
   SPONSORED,
 } from "./landing-content";
+import type { CSSProperties } from "react";
 import { PhoneScreen } from "./PhoneScreen";
+import { Reveal } from "./motion/Reveal";
 import {
   FeatureCard,
   LandingButton,
@@ -27,20 +29,30 @@ export function ForDesigners() {
       <div className="grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]">
         <div className="flex flex-col items-start gap-6 lg:self-start">
           <SectionHeader {...copy} titleId="designers-heading" />
-          <LandingButton
-            href="/signin"
-            className="max-lg:w-full min-[744px]:max-lg:w-auto"
-          >
-            {cta}
-          </LandingButton>
+          <Reveal className="max-lg:w-full min-[744px]:max-lg:w-auto">
+            <LandingButton
+              href="/signin"
+              className="max-lg:w-full min-[744px]:max-lg:w-auto"
+            >
+              {cta}
+            </LandingButton>
+          </Reveal>
           <ul className="m-0 flex w-full list-none gap-4 p-0">
-            {DESIGNER_PHONES.map((phone) => (
-              <li key={phone.screen} className="w-[45%] max-w-[183px]">
+            {DESIGNER_PHONES.map((phone, index) => (
+              <Reveal
+                as="li"
+                key={phone.screen}
+                from="fan"
+                style={
+                  { "--ln-fr": `${(index * 2 - 1) * 5}deg` } as CSSProperties
+                }
+                className="w-[45%] max-w-[183px]"
+              >
                 <PhoneScreen
                   {...phone}
                   sizes="(min-width: 744px) 183px, 162px"
                 />
-              </li>
+              </Reveal>
             ))}
           </ul>
         </div>
@@ -50,38 +62,43 @@ export function ForDesigners() {
             className="m-0 grid list-none grid-cols-1 gap-3 p-0 min-[744px]:auto-rows-fr min-[744px]:grid-cols-2 min-[744px]:gap-4"
           >
             {DESIGNER_FEATURES.map((feature) => (
-              <li key={feature.title} className="flex">
+              <Reveal as="li" key={feature.title} tilt radius={20} fill>
                 <FeatureCard {...feature} className="w-full" />
-              </li>
+              </Reveal>
             ))}
           </ul>
-          <FeatureCard
-            icon={PROMOTED.icon}
-            title={PROMOTED.title}
-            body={PROMOTED.body}
-          >
-            <ul
-              data-grid="sponsored"
-              className="m-0 grid w-full list-none grid-cols-2 gap-4 p-0 min-[640px]:grid-cols-3"
+          <Reveal fill>
+            <FeatureCard
+              icon={PROMOTED.icon}
+              title={PROMOTED.title}
+              body={PROMOTED.body}
             >
-              {PROMOTED.looks.map((key, index) => (
-                <li
-                  key={key}
-                  className={
-                    index === 2
-                      ? "col-span-2 min-[640px]:col-span-1"
-                      : undefined
-                  }
-                >
-                  <LookCard
-                    look={SPONSORED[key]}
-                    sponsored
-                    sizes={SPONSORED_SIZES}
-                  />
-                </li>
-              ))}
-            </ul>
-          </FeatureCard>
+              <ul
+                data-grid="sponsored"
+                className="m-0 grid w-full list-none grid-cols-2 gap-4 p-0 min-[640px]:grid-cols-3"
+              >
+                {PROMOTED.looks.map((key, index) => (
+                  <Reveal
+                    as="li"
+                    key={key}
+                    tilt
+                    fill
+                    className={
+                      index === 2
+                        ? "col-span-2 min-[640px]:col-span-1"
+                        : undefined
+                    }
+                  >
+                    <LookCard
+                      look={SPONSORED[key]}
+                      sponsored
+                      sizes={SPONSORED_SIZES}
+                    />
+                  </Reveal>
+                ))}
+              </ul>
+            </FeatureCard>
+          </Reveal>
         </div>
       </div>
     </Section>
