@@ -17,6 +17,7 @@ class AppTextField extends StatefulWidget {
     this.hintText,
     this.helperText,
     this.errorText,
+    this.invalid = false,
     this.unit,
     this.unitLeading = false,
     this.enabled = true,
@@ -45,6 +46,10 @@ class AppTextField extends StatefulWidget {
 
   /// Replaces [helperText] and draws the Error state.
   final String? errorText;
+
+  /// Draws the Error state without a helper line (a row of fields sharing one
+  /// message).
+  final bool invalid;
 
   /// Unit suffix (Figma `showUnit`), for example `in`.
   final String? unit;
@@ -112,7 +117,7 @@ class _AppTextFieldState extends State<AppTextField> {
     final typography = theme.extension<AppTypography>()!;
 
     final disabled = !widget.enabled;
-    final error = widget.errorText != null;
+    final error = widget.errorText != null || widget.invalid;
     final focused = _focused && !disabled;
     final hovered = _hovered && !disabled && !focused;
 

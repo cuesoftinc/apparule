@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -16,9 +17,8 @@ import 'package:apparule/src/core/ui/countdown_ring.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
-import 'package:apparule/src/core/ui/manual_measure_row.dart';
-import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/processing_constellation.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -26,7 +26,6 @@ import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/tip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
-import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
@@ -278,12 +277,6 @@ class _CaptureColumn extends StatelessWidget {
 double captureColumnWidth(double windowWidth) =>
     (600 + (windowWidth - 744) * 4 / 9).clamp(600, 640).roundToDouble();
 
-/// "5 ft 8 in" of a canonical cm height.
-String _feetInches(double cm) {
-  final inches = (cm / cmPerInch).round();
-  return '${inches ~/ 12} ft ${inches % 12} in';
-}
-
 /// Viewfinder step (Figma `Capture · Front`, 27:291 and 37:439): inline
 /// header with Help, the step indicator, the camera card with the Capture
 /// Kit outline and guide pill, four numbered tips and the capture controls
@@ -366,10 +359,13 @@ class _CameraStep extends StatelessWidget {
           ),
       ],
     );
-    final heightField = _HeightField(
-      heightCm: state.heightCm,
-      radius: radii.md,
-      onPressed: () => _editHeight(context),
+    final heightField = Consumer(
+      builder: (context, ref, _) => HeightReadout(
+        unit: ref.watch(heightUnitControllerProvider),
+        heightCm: state.heightCm,
+        radius: radii.md,
+        onPressed: () => _editHeight(context),
+      ),
     );
     final shutter = AppShutterButton(
       semanticLabel: l10n.captureShutterLabel,
@@ -706,100 +702,10 @@ class _CameraStep extends StatelessWidget {
   }
 }
 
-/// The Figma `Height Input` of the capture controls: label, then a 52 px
-/// field on a hairline with the height in feet and inches and in cm. A tap
-/// opens the height sheet. (AppTextField pads 16 px, which would clip both
-/// readings in the 128 px slot, so this is the Input's chrome at 12 px.)
-class _HeightField extends StatelessWidget {
-  const _HeightField({
-    required this.heightCm,
-    required this.radius,
-    required this.onPressed,
-  });
-
-  final double? heightCm;
-  final double radius;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-    final shape = BorderRadius.circular(radius);
-    final cm = heightCm;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          l10n.captureHeightLabel,
-          style: typography.label.copyWith(color: colors.textPrimary),
-        ),
-        const SizedBox(height: AppSpaceTokens.s6),
-        AppPressable(
-          onPressed: onPressed,
-          semanticLabel: cm == null
-              ? '${l10n.captureHeightLabel}, ${l10n.captureHeightAdd}'
-              : '${l10n.captureHeightLabel}, ${_feetInches(cm)}, '
-                    '${cm.round()} cm',
-          excludeSemantics: true,
-          builder: (context, state) => Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              Container(
-                height: 52,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s12,
-                ),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: colors.lineHairline),
-                  ),
-                ),
-                child: Row(
-                  spacing: AppSpaceTokens.s8,
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        cm == null ? l10n.captureHeightAdd : _feetInches(cm),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: typography.body.copyWith(
-                          color: cm == null
-                              ? colors.textSecondary
-                              : colors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    if (cm != null)
-                      Flexible(
-                        child: Text(
-                          '${cm.round()} cm',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: typography.body.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              ...appControlOverlays(context, state, radius: shape),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The ruler row for the account height; Save checks the 100–230 cm band.
-class _HeightSheet extends ConsumerWidget {
-  const _HeightSheet({required this.viewModel});
+/// The height entry shared by the height step and the sheet: the Unit Switch
+/// over the Height Field (Figma `Capture · Height`).
+class _HeightEntry extends ConsumerWidget {
+  const _HeightEntry({required this.viewModel});
 
   final CaptureViewModel viewModel;
 
@@ -807,34 +713,52 @@ class _HeightSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final state = ref.watch(captureViewModelProvider);
+    final unit = ref.watch(heightUnitControllerProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        HeightUnitSwitch(
+          unit: unit,
+          onChanged: (next) => unawaited(
+            ref.read(heightUnitControllerProvider.notifier).set(next),
+          ),
+        ),
+        const SizedBox(height: AppSpaceTokens.s12),
+        HeightField(
+          label: l10n.heightFieldLabel,
+          unit: unit,
+          valueCm: state.heightCm,
+          onChanged: viewModel.setHeight,
+          invalid: state.heightInvalid,
+        ),
+      ],
+    );
+  }
+}
+
+/// The height sheet: Unit Switch, Height Field and Save on the 100–230 cm
+/// gate.
+class _HeightSheet extends StatelessWidget {
+  const _HeightSheet({required this.viewModel});
+
+  final CaptureViewModel viewModel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s20,
+        AppSpaceTokens.s16,
         AppSpaceTokens.s4,
-        AppSpaceTokens.s20,
+        AppSpaceTokens.s16,
         AppSpaceTokens.s20,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          ManualMeasureRow(
-            name: 'height',
-            valueCm: state.heightCm,
-            min: kMinHeightCm,
-            max: kMaxHeightCm,
-            unit: state.unit,
-            onChanged: viewModel.setHeight,
-            onUnitChanged: viewModel.setUnit,
-            error: state.heightInvalid
-                ? l10n.captureHeightError(
-                    displayBound(kMinHeightCm, state.unit),
-                    displayBound(kMaxHeightCm, state.unit),
-                    state.unit == MeasureUnit.cm ? 'cm' : 'in',
-                  )
-                : null,
-          ),
-          const SizedBox(height: AppSpaceTokens.s16),
+          _HeightEntry(viewModel: viewModel),
+          const SizedBox(height: AppSpaceTokens.s14),
           Button(
             label: l10n.captureHeightSave,
             expand: true,
@@ -880,31 +804,18 @@ class _HeightStep extends StatelessWidget {
         ),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
-            child: ManualMeasureRow(
-              name: 'height',
-              valueCm: state.heightCm,
-              min: kMinHeightCm,
-              max: kMaxHeightCm,
-              unit: state.unit,
-              onChanged: viewModel.setHeight,
-              onUnitChanged: viewModel.setUnit,
-              // The gate stays canonical cm (100–230); the error copy
-              // renders the band in the active display unit (39–91 in by
-              // default, A-9).
-              error: state.heightInvalid
-                  ? l10n.captureHeightError(
-                      displayBound(kMinHeightCm, state.unit),
-                      displayBound(kMaxHeightCm, state.unit),
-                      state.unit == MeasureUnit.cm ? 'cm' : 'in',
-                    )
-                  : null,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s16,
+              0,
             ),
+            child: _HeightEntry(viewModel: viewModel),
           ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s20,
+            horizontal: AppSpaceTokens.s16,
             vertical: AppSpaceTokens.s4,
           ),
           child: Button(

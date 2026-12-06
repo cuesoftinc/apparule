@@ -344,21 +344,24 @@
   "@captureHeightBody": {
     "description": "Height-step explainer (capture-qc.md §3 scale; flows/vault.md §1) — unit-neutral canvas copy (typographic apostrophes are canvas-exact); the pipeline stays canonical cm internally."
   },
-  "captureHeightError": "Enter a height between {min}–{max} {unit}.",
-  "@captureHeightError": {
-    "description": "Height validation copy — the flows/vault.md §1 bounds (canonical 100–230 cm), rendered in the active display unit (39–91 in by default, A-9).",
+  "heightFieldLabel": "Height",
+  "heightHelper": "Enter a height from {range}.",
+  "@heightHelper": {
+    "description": "Height Field helper and out-of-range copy (C68) — range is the 100–230 cm gate in the active unit: `3 ft 3 in to 7 ft 7 in` or `100 to 230 cm`.",
     "placeholders": {
-      "min": {
-        "type": "int"
-      },
-      "max": {
-        "type": "int"
-      },
-      "unit": {
+      "range": {
         "type": "String"
       }
     }
   },
+  "heightUnitFtIn": "ft in",
+  "heightUnitCm": "cm",
+  "heightFeetSuffix": "ft",
+  "heightInchesSuffix": "in",
+  "heightFeetA11y": "Height, feet",
+  "heightInchesA11y": "Height, inches",
+  "heightCmA11y": "Height, centimetres",
+  "heightUnitSwitchA11y": "Height unit",
   "captureHeightContinue": "Continue",
   "captureCountdownA11y": "Hold still — capturing in 3",
   "@captureCountdownA11y": {
@@ -1242,6 +1245,8 @@
   "settingsEditProfileRowMeta": "Name, bio and photo",
   "settingsAppSection": "App",
   "settingsAppearanceRow": "Appearance",
+  "settingsHeightUnitRow": "Height Unit",
+  "settingsHeightUnitMeta": "Enter and show your height",
   "settingsHelpRow": "Help and Support",
   "settingsLoadFailedTitle": "Couldn’t load settings",
   "settingsLoadFailedBody": "Check your connection and try again.",

@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -8,6 +9,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
+import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -155,6 +157,17 @@ class _SettingsBody extends ConsumerWidget {
           open: shown == SettingsPage.appearance,
           onPressed: () =>
               open(SettingsPage.appearance, const AppearanceRoute()),
+        ),
+        AppFlatRow.trailing(
+          icon: AppIcons.ruler,
+          title: l10n.settingsHeightUnitRow,
+          detail: l10n.settingsHeightUnitMeta,
+          trailing: HeightUnitSwitch(
+            unit: ref.watch(heightUnitControllerProvider),
+            onChanged: (unit) => unawaited(
+              ref.read(heightUnitControllerProvider.notifier).set(unit),
+            ),
+          ),
         ),
         AppFlatRow(
           icon: AppIcons.help,
