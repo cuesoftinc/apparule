@@ -31,7 +31,7 @@ function Storyboard({ scene }: { scene: Scene }) {
       >
         {scene.keyframes.map((frame) => (
           <li key={frame.scroll} className="flex flex-col items-start gap-2">
-            <div className="aspect-[24/25] w-full overflow-hidden rounded-2xl">
+            <div className="aspect-[172/200] w-full overflow-hidden rounded-2xl min-[744px]:aspect-[24/25]">
               <LandingImage
                 picture={frame.picture}
                 sizes={KEYFRAME_SIZES}
@@ -40,7 +40,14 @@ function Storyboard({ scene }: { scene: Scene }) {
               />
             </div>
             <Pill>{frame.scroll}</Pill>
-            <p className={clsx(TYPE.body, "w-full")}>{frame.caption}</p>
+            <p
+              className={clsx(
+                TYPE.body,
+                "w-full max-[743px]:text-[12px] max-[743px]:leading-4",
+              )}
+            >
+              {frame.caption}
+            </p>
           </li>
         ))}
       </ol>
