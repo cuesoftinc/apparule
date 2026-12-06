@@ -13,6 +13,7 @@ class SplitPanes extends StatelessWidget {
     required this.secondary,
     required this.primaryWidth,
     this.platform,
+    this.divider = true,
     super.key,
   });
 
@@ -20,6 +21,9 @@ class SplitPanes extends StatelessWidget {
   final Widget secondary;
   final double Function(double width) primaryWidth;
   final AppPlatform? platform;
+
+  /// Whether a hairline separates the panes.
+  final bool divider;
 
   /// The left inset that puts the panes at [AdaptiveMetrics.splitStart].
   static double leftInset(BuildContext context, {AppPlatform? platform}) {
@@ -30,15 +34,16 @@ class SplitPanes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Padding(
-      padding: EdgeInsets.only(
-        left: leftInset(context, platform: platform),
-        right: AdaptiveMetrics.splitEndGap,
-      ),
-      child: ColoredBox(
-        color: colors.bgSurface,
+    return ColoredBox(
+      color: colors.bgSurface,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: leftInset(context, platform: platform),
+          right: AdaptiveMetrics.splitEndGap,
+        ),
         child: LayoutBuilder(
           builder: (context, constraints) {
+            final line = divider ? 1.0 : 0.0;
             final width = primaryWidth(constraints.maxWidth);
             final inner = MediaQuery.of(context);
             return Row(
@@ -50,15 +55,16 @@ class SplitPanes extends StatelessWidget {
                     child: primary,
                   ),
                 ),
-                ColoredBox(
-                  color: colors.lineHairline,
-                  child: const SizedBox(width: 1, height: double.infinity),
-                ),
+                if (divider)
+                  ColoredBox(
+                    color: colors.lineHairline,
+                    child: SizedBox(width: line, height: double.infinity),
+                  ),
                 Expanded(
                   child: MediaQuery(
                     data: inner.copyWith(
                       size: Size(
-                        constraints.maxWidth - width - 1,
+                        constraints.maxWidth - width - line,
                         inner.size.height,
                       ),
                     ),

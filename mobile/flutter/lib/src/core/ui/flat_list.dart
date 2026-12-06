@@ -178,7 +178,7 @@ class AppFlatRow extends StatelessWidget {
     final ink = destructive ? colors.stateDanger : colors.textPrimary;
 
     Widget content(Widget? end) => DecoratedBox(
-      decoration: BoxDecoration(color: open ? colors.bgGround : null),
+      decoration: BoxDecoration(color: open ? colors.accentTint : null),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
