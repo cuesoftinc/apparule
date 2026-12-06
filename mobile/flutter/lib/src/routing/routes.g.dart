@@ -1380,8 +1380,9 @@ mixin $GoLiveBroadcastRoute on GoRouteData {
   GoLiveBroadcastRoute get _self => this as GoLiveBroadcastRoute;
 
   @override
-  String get location =>
-      GoRouteData.$location('/live/go/broadcast/${Uri.encodeComponent(_self.id)}');
+  String get location => GoRouteData.$location(
+    '/live/go/broadcast/${Uri.encodeComponent(_self.id)}',
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -1410,8 +1411,9 @@ mixin $GoLiveSummaryRoute on GoRouteData {
   GoLiveSummaryRoute get _self => this as GoLiveSummaryRoute;
 
   @override
-  String get location =>
-      GoRouteData.$location('/live/go/summary/${Uri.encodeComponent(_self.id)}');
+  String get location => GoRouteData.$location(
+    '/live/go/summary/${Uri.encodeComponent(_self.id)}',
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -1466,8 +1468,9 @@ mixin $EventAttendeesRoute on GoRouteData {
   EventAttendeesRoute get _self => this as EventAttendeesRoute;
 
   @override
-  String get location =>
-      GoRouteData.$location('/events/${Uri.encodeComponent(_self.id)}/attendees');
+  String get location => GoRouteData.$location(
+    '/events/${Uri.encodeComponent(_self.id)}/attendees',
+  );
 
   @override
   void go(BuildContext context) => context.go(location);

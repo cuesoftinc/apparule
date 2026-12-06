@@ -5,7 +5,6 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -48,7 +47,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
     final l10n = context.l10n;
     final event = ref.watch(eventDetailProvider(widget.id));
     return Scaffold(
-      backgroundColor: context.pageGround,
+      backgroundColor: liveGround(context),
       body: SafeArea(
         bottom: false,
         child: switch (event) {

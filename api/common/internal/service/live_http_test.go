@@ -840,3 +840,51 @@ func TestLiveReactionsAddUpAndRideOnTheStream(t *testing.T) {
 		t.Fatalf("summary hearts: %d %s", sum.Status, sum.Body)
 	}
 }
+
+func TestLiveLookCommentsSwitchAndNewFollowers(t *testing.T) {
+	e := socialSetup(t)
+	host := e.designer(t, "host", true)
+	other := e.designer(t, "other", true)
+	fan := e.shopper(t, "fan")
+	late := e.shopper(t, "late")
+	var mine, theirs string
+	e.exec(t, `INSERT INTO post (designer_id, caption, turnaround_days) VALUES ($1, 'Ankara Suit', 14)`, *host.DesignerID)
+	e.exec(t, `INSERT INTO post (designer_id, caption, turnaround_days) VALUES ($1, 'Not yours', 14)`, *other.DesignerID)
+	mine = e.text(t, `SELECT id::text FROM post WHERE designer_id = $1 LIMIT 1`, *host.DesignerID)
+	theirs = e.text(t, `SELECT id::text FROM post WHERE designer_id = $1 LIMIT 1`, *other.DesignerID)
+
+	if r := e.call(t, host, "POST", "/live", map[string]any{"title": "Fittings", "look_post_id": theirs}); r.Status != 422 {
+		t.Fatalf("pinning someone else's look: %d %s", r.Status, r.Body)
+	}
+	r := e.call(t, host, "POST", "/live", map[string]any{"title": "Fittings", "look_post_id": mine, "allow_comments": false})
+	if m := r.json(t); r.Status != 201 || m["look_post_id"] != mine || m["comments_enabled"] != false {
+		t.Fatalf("create with a look and the chat off: %d %s", r.Status, r.Body)
+	}
+	id := r.json(t)["id"].(string)
+	e.channelReady(t, id, id+":create", "key-"+id[:8]+"-0123456789")
+	e.state(t, "", map[string]any{"stream_id": id, "state": "ingest_connected"})
+	if r := e.call(t, host, "POST", "/live/"+id+"/start", nil); r.Status != 200 {
+		t.Fatalf("start: %d %s", r.Status, r.Body)
+	}
+	if r := e.call(t, fan, "POST", "/live/"+id+"/join", nil); r.Status != 200 {
+		t.Fatalf("join: %d %s", r.Status, r.Body)
+	}
+	if m := e.call(t, fan, "GET", "/live/"+id, nil).json(t); m["look_post_id"] != mine || m["comments_enabled"] != false {
+		t.Fatalf("a viewer reads the pinned look and the chat switch: %v", m)
+	}
+	if r := e.call(t, fan, "POST", "/live/"+id+"/comments", map[string]any{"body": "hi"}); r.Status != 409 || r.errCode(t) != "comments_off" {
+		t.Fatalf("a viewer comments with the chat off: %d %s", r.Status, r.Body)
+	}
+	if r := e.call(t, host, "POST", "/live/"+id+"/comments", map[string]any{"body": "chat is off, ask me later"}); r.Status != 201 {
+		t.Fatalf("the host can still write: %d %s", r.Status, r.Body)
+	}
+
+	e.follow(t, late, host)
+	if r := e.call(t, host, "POST", "/live/"+id+"/end", nil); r.Status != 200 {
+		t.Fatalf("end: %d %s", r.Status, r.Body)
+	}
+	sum := e.call(t, host, "GET", "/live/"+id+"/summary", nil)
+	if m := sum.json(t); sum.Status != 200 || m["new_followers"] != float64(1) {
+		t.Fatalf("summary new followers: %d %s", sum.Status, sum.Body)
+	}
+}

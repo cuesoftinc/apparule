@@ -101,16 +101,7 @@ class _Loaded extends StatelessWidget {
           actionLabel: filter == RunwaysFilter.all ? l10n.liveSeeAll : null,
           onAction: filter == RunwaysFilter.all ? () => onFilter(target) : null,
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-          child: Wrap(
-            spacing: AppSpaceTokens.s8,
-            runSpacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              for (final s in streams) RunwayStreamTile(stream: s),
-            ],
-          ),
-        ),
+        RunwayTiles(streams: streams),
       ],
     );
 
@@ -169,11 +160,38 @@ class _Loaded extends StatelessWidget {
   }
 }
 
+/// Streams as Live Tiles two or more across, the row filled edge to edge.
+class RunwayTiles extends StatelessWidget {
+  const RunwayTiles({required this.streams, super.key});
+
+  final List<LiveStream> streams;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+    child: LayoutBuilder(
+      builder: (context, box) {
+        const gap = AppSpaceTokens.s8;
+        final across = (box.maxWidth / (170 + gap)).floor().clamp(2, 8);
+        final width = (box.maxWidth - gap * (across - 1)) / across;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: <Widget>[
+            for (final s in streams) RunwayStreamTile(stream: s, width: width),
+          ],
+        );
+      },
+    ),
+  );
+}
+
 /// One stream as a Live Tile; a replay opens its post, a stream the viewer.
 class RunwayStreamTile extends StatelessWidget {
-  const RunwayStreamTile({required this.stream, super.key});
+  const RunwayStreamTile({required this.stream, this.width = 170, super.key});
 
   final LiveStream stream;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -183,6 +201,7 @@ class RunwayStreamTile extends StatelessWidget {
       _ => LiveTileKind.replay,
     };
     return LiveTile(
+      width: width,
       kind: kind,
       title: stream.title,
       host: stream.hostName,

@@ -104,16 +104,7 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
         ),
         const SizedBox(height: AppSpaceTokens.s12),
         if (showRunways && detail.runways.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-            child: Wrap(
-              spacing: AppSpaceTokens.s8,
-              runSpacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                for (final s in detail.runways) RunwayStreamTile(stream: s),
-              ],
-            ),
-          ),
+          RunwayTiles(streams: detail.runways),
         if ((!showRunways || detail.runways.isEmpty) &&
             detail.events.isNotEmpty) ...<Widget>[
           if (showRunways) AppSectionHead(l10n.fashionWeekEventsHead),
