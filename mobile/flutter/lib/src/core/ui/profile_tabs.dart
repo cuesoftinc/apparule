@@ -43,6 +43,7 @@ class ProfileTabs extends StatelessWidget {
               semanticLabel: tab.label,
               selected: tab == selected,
               builder: (context, state) => SizedBox(
+                width: double.infinity,
                 height: 48,
                 child: Stack(
                   alignment: Alignment.center,
