@@ -53,7 +53,7 @@ void main() {
     (ReportSubjectKind.story, 'Report Story'),
     (ReportSubjectKind.account, 'Report Profile'),
     (ReportSubjectKind.message, 'Report Message'),
-    (ReportSubjectKind.live, 'Report Live'),
+    (ReportSubjectKind.live, 'Report Live Stream'),
     (ReportSubjectKind.event, 'Report Event'),
   ]) {
     testWidgets('the Report Sheet for a ${kind.name} files its report', (
