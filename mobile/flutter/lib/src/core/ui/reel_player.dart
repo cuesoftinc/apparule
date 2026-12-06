@@ -42,6 +42,7 @@ class ReelPlayer extends StatelessWidget {
     this.muted = true,
     this.paused = false,
     this.progress = 0,
+    this.smoothProgress = false,
     this.moreLabel = 'more',
     this.followLabel = 'Follow',
     this.soundOffLabel = 'Sound off',
@@ -83,6 +84,10 @@ class ReelPlayer extends StatelessWidget {
 
   /// 0 to 1 along the bottom track.
   final double progress;
+
+  /// The progress arrives in steps (a video reports twice a second): glide
+  /// between them.
+  final bool smoothProgress;
   final String moreLabel;
   final String followLabel;
   final String soundOffLabel;
@@ -382,15 +387,54 @@ class ReelPlayer extends StatelessWidget {
                   color: colors.overlayMediaTrack,
                   borderRadius: BorderRadius.circular(1),
                 ),
-                child: FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: progress.clamp(0, 1),
-                  child: ColoredBox(color: colors.textOnMedia),
+                child: _Track(
+                  progress: progress.clamp(0, 1),
+                  smooth: smoothProgress,
+                  color: colors.textOnMedia,
                 ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The filled part of the track; glides between reported steps when
+/// [smooth], and jumps back at once when the clip loops.
+class _Track extends StatefulWidget {
+  const _Track({
+    required this.progress,
+    required this.smooth,
+    required this.color,
+  });
+
+  final double progress;
+  final bool smooth;
+  final Color color;
+
+  @override
+  State<_Track> createState() => _TrackState();
+}
+
+class _TrackState extends State<_Track> {
+  double _last = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final glide =
+        widget.smooth &&
+        widget.progress >= _last &&
+        !MediaQuery.disableAnimationsOf(context);
+    _last = widget.progress;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: widget.progress),
+      duration: glide ? const Duration(milliseconds: 500) : Duration.zero,
+      builder: (context, value, _) => FractionallySizedBox(
+        alignment: Alignment.centerLeft,
+        widthFactor: value,
+        child: ColoredBox(color: widget.color),
       ),
     );
   }
