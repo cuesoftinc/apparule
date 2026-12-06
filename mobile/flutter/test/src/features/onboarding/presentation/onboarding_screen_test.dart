@@ -29,7 +29,7 @@ const List<({String eyebrow, String title, String body, String? badge})>
 _pages = <({String eyebrow, String title, String body, String? badge})>[
   (
     eyebrow: 'The Fashion Social App',
-    title: 'Where Nigerian Fashion Walks',
+    title: 'Where Fashion Walks',
     body:
         'Follow designers, like their looks and watch their runway walks, '
         'then try any look on your own 3D body before you order.',
@@ -441,7 +441,7 @@ void main() {
             colors.textSecondary,
           );
           expect(
-            _labelColor(tester, 'Where Nigerian Fashion Walks'),
+            _labelColor(tester, 'Where Fashion Walks'),
             colors.textPrimary,
           );
           expect(_labelColor(tester, _pages[0].body), colors.textSecondary);
