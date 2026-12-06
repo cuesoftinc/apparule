@@ -170,6 +170,15 @@ jobs:
             exit 1
           fi
 
+      # Not a gate: the kernel, the AppArmor switches and a nested user and mount
+      # namespace with a tmpfs mount on the host, so a failing control in the next
+      # step can be read against what this runner allows.
+      - name: Show what this runner allows a nested namespace to do
+        run: |
+          uname -r
+          grep -H . /proc/sys/kernel/apparmor_* /proc/sys/user/max_user_namespaces 2>/dev/null || true
+          unshare --user --map-root-user unshare --user --mount --map-root-user mount -t tmpfs none /mnt && echo "nested mount: ok" || echo "nested mount: refused"
+
       # Docker's default AppArmor profile denies the mounts bubblewrap makes,
       # so the container runs without it (SANDBOX_APPARMOR); its seccomp
       # profile, dropped capabilities and masked paths are the ones shipped.
