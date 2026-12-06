@@ -148,30 +148,28 @@ function ViewerBody({
   const prevCover = useCoverOf(prevName);
   const nextCover = useCoverOf(nextName);
 
-  const [index, setIndex] = useState(0);
-  const [progress, setProgress] = useState(0);
+  const [stepped, setIndex] = useState<number | null>(null);
+  const [progress, setProgressState] = useState(0);
+  const progressRef = useRef(0);
+  const setProgress = useCallback((value: number) => {
+    progressRef.current = value;
+    setProgressState(value);
+  }, []);
   const [held, setHeld] = useState(false);
   const [viewersOpen, setViewersOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [replyText, setReplyText] = useState("");
   const [replyFocused, setReplyFocused] = useState(false);
   const [hearted, setHearted] = useState(false);
-  const startedAt = useRef(false);
 
+  // Start at the first unseen story of another account's set.
+  const firstUnseen = isOwn ? -1 : stories.findIndex((s) => !s.seen);
+  const startAt = firstUnseen > 0 && stepped === null ? firstUnseen : 0;
+  const index = stepped ?? startAt;
   const safeIndex = Math.min(index, Math.max(stories.length - 1, 0));
   const story: Story | undefined = stories[safeIndex];
   const viewers = useStoryViewers(isOwn && story ? story.id : null);
   const paused = held || viewersOpen || menuOpen || replyFocused;
-
-  // Start at the first unseen story of the account (once).
-  useEffect(() => {
-    if (status !== "ready" || startedAt.current) return;
-    startedAt.current = true;
-    if (!isOwn) {
-      const firstUnseen = stories.findIndex((s) => !s.seen);
-      if (firstUnseen > 0) setIndex(firstUnseen);
-    }
-  }, [status, stories, isOwn]);
 
   // Seen marks (POST /stories/views) for others' stories.
   const storyId = story?.id;
@@ -195,28 +193,36 @@ function ViewerBody({
       onAccountSeen(username);
       goAccount(nextName);
     }
-  }, [safeIndex, stories.length, onAccountSeen, username, goAccount, nextName]);
+  }, [
+    safeIndex,
+    stories.length,
+    onAccountSeen,
+    username,
+    goAccount,
+    nextName,
+    setProgress,
+  ]);
 
   const prev = useCallback(() => {
     setProgress(0);
     if (safeIndex > 0) setIndex(safeIndex - 1);
     else goAccount(prevName);
-  }, [safeIndex, goAccount, prevName]);
+  }, [safeIndex, goAccount, prevName, setProgress]);
 
   // Photo timer: 5 s a story, paused while held, replying or a sheet is open.
+  const nextRef = useRef(next);
+  useEffect(() => {
+    nextRef.current = next;
+  }, [next]);
   useEffect(() => {
     if (status !== "ready" || paused || !storyId) return;
     const timer = setInterval(() => {
-      setProgress((p) => {
-        const nextProgress = p + TICK_MS / PHOTO_MS;
-        return nextProgress >= 1 ? 1 : nextProgress;
-      });
+      const value = progressRef.current + TICK_MS / PHOTO_MS;
+      if (value >= 1) nextRef.current();
+      else setProgress(value);
     }, TICK_MS);
     return () => clearInterval(timer);
-  }, [status, paused, storyId]);
-  useEffect(() => {
-    if (progress >= 1) next();
-  }, [progress, next]);
+  }, [status, paused, storyId, setProgress]);
 
   // Pause while the tab is hidden.
   useEffect(() => {

@@ -230,11 +230,17 @@ export function accountStories(
   ) {
     throw new MockApiError("not_found", "Story not found", 404);
   }
-  return rows.map(({ author: _author, deleted: _deleted, ...s }) => ({
-    ...s,
+  return rows.map((row) => ({
+    id: row.id,
+    media_url: row.media_url,
+    media_kind: row.media_kind,
+    text_overlay: row.text_overlay,
+    look: row.look,
+    created_at: row.created_at,
+    expires_at: row.expires_at,
     seen:
       username === viewerUsername ||
-      store.storySeen.has(`${viewer.id}:${s.id}`),
+      store.storySeen.has(`${viewer.id}:${row.id}`),
   }));
 }
 
