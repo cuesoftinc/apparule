@@ -9,7 +9,8 @@ while True:
     ok, f = cap.read()
     if not ok: break
     frames.append(f)
-frames = frames[:161]
+# The skirt edge of the matte shreds after frame 137, so the cut-out stops there.
+frames = frames[:138]
 N = len(frames); H, W = frames[0].shape[:2]
 print(N, W, H)
 def smooth(x):

@@ -189,7 +189,7 @@ export async function createBodyScene(kit: SceneKit): Promise<LandingScene> {
   (wire.material as MeshBasicMaterial).clippingPlanes = [wirePlane];
 
   const ringSpecs = [
-    { y: 1.2, limit: 0.19 },
+    { y: 1.2, limit: 0.22 },
     { y: 1.0, limit: 0.26 },
     { y: 0.82, limit: 0.28 },
   ];
@@ -249,6 +249,7 @@ export async function createBodyScene(kit: SceneKit): Promise<LandingScene> {
     camera,
     activate() {
       body.reset();
+      body.clothes.forEach((c) => (c.visible = true));
       body.clip.constant = 0;
       garment.pivot.removeFromParent();
       pivot.add(body.root);
@@ -263,9 +264,10 @@ export async function createBodyScene(kit: SceneKit): Promise<LandingScene> {
       // Photos slide in from the sides, then leave.
       const slide = ease(p, 0.0, 0.16);
       const leave = ease(p, 0.36, 0.5);
-      const photoOpacity = ease(p, 0, 0.07) * (1 - leave);
+      const photoOpacity = (0.55 + 0.45 * ease(p, 0, 0.07)) * (1 - leave);
       photos.forEach((ph) => {
-        const x = lerp(ph.sign * 2.9, ph.homeX, slide) + ph.sign * 0.45 * leave;
+        const x =
+          lerp(ph.sign * 1.45, ph.homeX, slide) + ph.sign * 0.45 * leave;
         ph.group.position.x = x;
         ph.group.rotation.y =
           ph.sign * -0.25 * (1 - slide) + ph.sign * 0.2 * leave;
@@ -308,7 +310,7 @@ export async function createBodyScene(kit: SceneKit): Promise<LandingScene> {
 
       // The finished body steps aside and is shown from the side and the back too.
       const spread = ease(p, 0.86, 0.95);
-      pivot.position.x = -0.55 * spread;
+      pivot.position.x = -0.5 * spread;
       // Side view above, back view below, both at half size beside the front view.
       const place = [
         { x: 0.8, y: 0.9 },
@@ -322,7 +324,7 @@ export async function createBodyScene(kit: SceneKit): Promise<LandingScene> {
 
       // Camera: wide for the photos, close on the body, wide again for the three views.
       const close = ease(p, 0.38, 0.7);
-      const halfW = lerp(lerp(1.7, 0.78, close), 1.25, spread);
+      const halfW = lerp(lerp(1.7, 0.78, close), 1.42, spread);
       const halfH = lerp(1.05, 0.98, close);
       const distance = fitDistance(FOV, aspect, halfW, halfH);
       const cy = lerp(0.86, 0.87, close) + 0.0;

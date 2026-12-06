@@ -3,7 +3,6 @@
 import {
   Bone,
   BufferAttribute,
-  CanvasTexture,
   Group,
   Material,
   Mesh,
@@ -11,7 +10,6 @@ import {
   Plane,
   Skeleton,
   SkinnedMesh,
-  Texture,
   Vector3,
 } from "three";
 import {
@@ -21,48 +19,6 @@ import {
   tuneSkin,
 } from "@/components/body-viewer/bodyScene";
 import { smooth } from "./scene-math";
-
-// The skin texture paints the base layer pale; the design shows it charcoal.
-function darkenBaseLayer(map: Texture): Texture {
-  const image = map.image as CanvasImageSource & {
-    width: number;
-    height: number;
-  };
-  const width = Math.min(2048, image.width);
-  const height = Math.round((width * image.height) / image.width);
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return map;
-  ctx.drawImage(image, 0, 0, width, height);
-  const data = ctx.getImageData(0, 0, width, height);
-  const d = data.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const r = d[i];
-    const g = d[i + 1];
-    const b = d[i + 2];
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    const lum = (0.3 * r + 0.59 * g + 0.11 * b) / 255;
-    const sat = max === 0 ? 0 : (max - min) / max;
-    const w = smoothstep(0.4, 0.58, lum) * (1 - smoothstep(0.12, 0.26, sat));
-    if (w <= 0) continue;
-    const dark = 46 + 70 * Math.max(0, lum - 0.62);
-    d[i] = r + (dark - r) * w;
-    d[i + 1] = g + (dark - g) * w;
-    d[i + 2] = b + (dark * 1.02 - b) * w;
-  }
-  ctx.putImageData(data, 0, 0);
-  const next = new CanvasTexture(canvas);
-  next.colorSpace = map.colorSpace;
-  next.flipY = map.flipY;
-  next.wrapS = map.wrapS;
-  next.wrapT = map.wrapT;
-  next.anisotropy = map.anisotropy;
-  next.channel = map.channel;
-  return next;
-}
 
 export interface BodyBones {
   hips: Bone;
@@ -92,9 +48,11 @@ export interface Body {
   parts: SkinnedMesh[];
   /** The skin mesh. */
   skin: SkinnedMesh;
+  /** The fitted t-shirt and shorts. */
+  clothes: SkinnedMesh[];
   height: number;
   measurements: Record<string, number>;
-  /** Rest positions of the skin mesh. */
+  /** Rest positions of the skin and the clothes over it. */
   rest: Float32Array;
   /** Extent of the torso and legs in a thin band of the skin at height `y`. */
   band(y: number): Band;
@@ -318,6 +276,7 @@ export async function loadBody(
   const scratch = new Vector3();
 
   const parts: SkinnedMesh[] = [];
+  const clothes: SkinnedMesh[] = [];
   let skin: SkinnedMesh | null = null;
   let rest = new Float32Array(0);
   for (const mesh of meshes) {
@@ -327,7 +286,10 @@ export async function loadBody(
       const physical = toPhysical(m);
       if (physical.name === "skin") {
         tuneSkin(physical);
-        if (physical.map) physical.map = darkenBaseLayer(physical.map);
+      }
+      if (physical.name === "cloth") {
+        physical.color.multiplyScalar(0.82);
+        physical.roughness = 0.88;
       }
       if (physical.name.startsWith("hair")) tuneHair(physical);
       return physical;
@@ -338,12 +300,19 @@ export async function loadBody(
     });
     mesh.material = materials.length === 1 ? materials[0] : materials;
     const isSkin = mesh.name === "body";
+    const isCloth = mesh.name === "tee" || mesh.name === "shorts";
     const position = mesh.geometry.getAttribute("position");
-    if (isSkin) rest = new Float32Array(position.array as Float32Array);
+    if (isSkin || isCloth) {
+      const own = new Float32Array(position.array as Float32Array);
+      const merged = new Float32Array(rest.length + own.length);
+      merged.set(rest);
+      merged.set(own, rest.length);
+      rest = merged;
+    }
     const bound = bindPart(
       mesh,
       skeleton,
-      isSkin
+      isSkin || isCloth
         ? (i) =>
             skinWeights(
               position.getX(i),
@@ -359,6 +328,7 @@ export async function loadBody(
     bound.bind(skeleton);
     parts.push(bound);
     if (isSkin) skin = bound;
+    if (isCloth) clothes.push(bound);
   }
   if (!skin) throw new Error("The body model has no skin mesh.");
   const skinMesh = skin;
@@ -451,6 +421,7 @@ export async function loadBody(
     bones,
     parts,
     skin: skinMesh,
+    clothes,
     height,
     measurements: apparule.measurements ?? {},
     rest,

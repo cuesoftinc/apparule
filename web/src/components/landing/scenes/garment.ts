@@ -405,10 +405,11 @@ export async function createGarment(opts: GarmentOptions): Promise<Garment> {
     roughness: 0.6,
     normalMap: weaveNormal(),
     normalScale: new Vector2(0.45, 0.45),
-    sheen: 0.3,
+    sheen: 0.12,
     sheenRoughness: 0.55,
     sheenColor: new Color(0.5, 0.58, 0.9),
-    envMapIntensity: 0.85,
+    envMapIntensity: 0.7,
+    color: new Color(0.82, 0.82, 0.86),
   });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSketchMap = uniforms.uSketchMap;
@@ -544,7 +545,6 @@ export async function createGarment(opts: GarmentOptions): Promise<Garment> {
         positions[i * 3 + 1] = py;
         positions[i * 3 + 2] = pz;
       });
-    },
     },
     dispose() {
       geometry.dispose();

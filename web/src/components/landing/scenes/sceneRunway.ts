@@ -39,6 +39,7 @@ const LENGTH = 17;
 const RUNWAY_Z0 = 4.8;
 const CAMERA = { x: 0, y: 1.05, z: 4.4 };
 const HUMAN_H = 1.78;
+const STILL = 0.8;
 const CLIP = {
   webm: "/landing/runway/walker.webm",
   mov: "/landing/runway/walker.mov",
@@ -108,6 +109,13 @@ function createClip(onFrame: () => void) {
   video.setAttribute("aria-hidden", "true");
   const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
   video.src = safari ? CLIP.mov : CLIP.webm;
+  // A browser that claims Safari but cannot play the HEVC file falls back to the webm.
+  video.addEventListener("error", () => {
+    if (video.src.endsWith(".mov")) {
+      video.src = CLIP.webm;
+      video.load();
+    }
+  });
   const texture = new VideoTexture(video);
   texture.colorSpace = SRGBColorSpace;
   texture.minFilter = LinearFilter;
@@ -229,7 +237,10 @@ export function createRunwayScene(kit: SceneKit): LandingScene {
   const back = add(curtain(wallX * 2 + 0.4, 6.4, 20, 200, 0.2), curtainMat);
   back.position.set(0, 3.1, backZ);
   // A warm glow where the models enter, in front of the far curtain.
-  const glowTexture = radialTexture("rgba(255,236,232,1)", "rgba(255,236,232,0)");
+  const glowTexture = radialTexture(
+    "rgba(255,236,232,1)",
+    "rgba(255,236,232,0)",
+  );
   textures.push(glowTexture);
   const glowMat = track$(
     new MeshBasicMaterial({
@@ -289,6 +300,8 @@ export function createRunwayScene(kit: SceneKit): LandingScene {
           }`,
         );
     };
+    material.customProgramCacheKey = () =>
+      reflection ? "walker-echo" : "walker";
     materials.push(material);
     return material;
   };
@@ -350,7 +363,11 @@ export function createRunwayScene(kit: SceneKit): LandingScene {
 
     walker.scale.set(quadW, quadH, 1);
     // Her torso stays on the runway's centre line; the clip's sideways drift is dropped.
-    walker.position.set((width / 2 - cx) * s, (hem - (cropTop + height) / 2) * s, z);
+    walker.position.set(
+      (width / 2 - cx) * s,
+      (hem - (cropTop + height) / 2) * s,
+      z,
+    );
     if (echo) {
       echo.scale.set(quadW, -quadH, 1);
       echo.position.set(
@@ -368,15 +385,23 @@ export function createRunwayScene(kit: SceneKit): LandingScene {
     camera,
     activate() {
       if (clip) return;
-      clip = createClip(() => kit.invalidate());
-      walkerMat.map = clip.texture;
-      walkerMat.needsUpdate = true;
-      if (echoMat) {
-        echoMat.map = clip.texture;
-        echoMat.needsUpdate = true;
-      }
+      clip = createClip(() => {
+        if (!walkerMat.map && clip) {
+          walkerMat.map = clip.texture;
+          walkerMat.needsUpdate = true;
+          if (echoMat) {
+            echoMat.map = clip.texture;
+            echoMat.needsUpdate = true;
+          }
+        }
+        kit.invalidate();
+      });
     },
-    update(p: number, aspect: number, theme: SceneTheme) {
+    update(progress: number, aspect: number, theme: SceneTheme) {
+      // Reduce Motion shows one still: mid-stride, before the skirt edge frays.
+      const p = matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? STILL
+        : progress;
       camera.aspect = aspect;
       const dark = theme.mode === "dark";
       background.set(dark ? 0x0d0a10 : 0x2a2025);
@@ -402,7 +427,7 @@ export function createRunwayScene(kit: SceneKit): LandingScene {
 
       const seconds = clamp01(p) * CLIP.seconds;
       if (clip) clip.seek(seconds);
-      const ready = clip?.ready ?? false;
+      const ready = (clip?.ready ?? false) && walkerMat.map !== null;
       walker.visible = ready;
       shadow.visible = ready;
       if (echo) echo.visible = ready;

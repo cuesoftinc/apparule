@@ -168,7 +168,9 @@ describe("LandingPage", () => {
       expect(stage.querySelector("img")).toBeNull();
       expect(stage).toHaveTextContent(scene.description);
     });
-    expect(container.textContent).not.toMatch(/Scroll \d+%|Scene \d|Scene Rules/);
+    expect(container.textContent).not.toMatch(
+      /Scroll \d+%|Scene \d|Scene Rules/,
+    );
   });
 
   it("How It Works carries its five steps and only app screens, no scene stills", () => {
