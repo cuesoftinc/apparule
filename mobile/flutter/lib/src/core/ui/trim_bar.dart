@@ -144,17 +144,29 @@ class TrimBar extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            Text(
-              startText(clock(startAt)),
-              style: type.caption.copyWith(color: colors.textSecondary),
+            Flexible(
+              child: Text(
+                startText(clock(startAt)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type.caption.copyWith(color: colors.textSecondary),
+              ),
             ),
-            Text(
-              keptText(kept),
-              style: type.label.copyWith(color: colors.accentText),
+            Flexible(
+              child: Text(
+                keptText(kept),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type.label.copyWith(color: colors.accentText),
+              ),
             ),
-            Text(
-              endText(clock(endAt)),
-              style: type.caption.copyWith(color: colors.textSecondary),
+            Flexible(
+              child: Text(
+                endText(clock(endAt)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type.caption.copyWith(color: colors.textSecondary),
+              ),
             ),
           ],
         ),
