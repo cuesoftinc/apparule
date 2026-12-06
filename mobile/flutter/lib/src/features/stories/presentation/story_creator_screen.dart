@@ -12,8 +12,8 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/loading_state.dart';
-import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
+import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
@@ -365,7 +365,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   Widget _captureCard(BuildContext context, StoryCard story) {
     final window = story.window;
     final portrait = window.height > window.width;
-    final height = math.min(852.0, window.height - 48);
+    final height = math.min<double>(852, window.height - 48);
     final width = portrait ? story.width : height * 9 / 19.5;
     final body = portrait
         ? _captureStack(context, Size(width, height), topInset: 54)
