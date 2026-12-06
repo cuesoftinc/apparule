@@ -40,9 +40,12 @@ const base: ChatMessage = {
   },
 };
 
-const entry = (
-  over: Partial<ChatEntry> & { message?: Partial<ChatMessage> } = {},
-): ChatEntry => ({
+type EntryOver = {
+  mine?: boolean;
+  state?: ChatEntry["state"];
+  message?: Partial<ChatMessage>;
+};
+const entry = (over: EntryOver = {}): ChatEntry => ({
   message: { ...base, ...over.message },
   state: over.state ?? "sent",
   mine: over.mine ?? false,

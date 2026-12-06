@@ -60,44 +60,48 @@ export function useConversation(id: string, viewerId: string | null) {
   const [pending, setPending] = useState<Pending[]>([]);
   const [reactions, setReactions] = useState<Record<string, string>>({});
   const readUpTo = useRef<string | null>(null);
+  const everLoaded = useRef(false);
   const replyCheck = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const [conv, page] = await Promise.all([
-        messagesRepo.get(id),
-        messagesRepo.messages(id),
-      ]);
-      const messages = [...page.items].reverse();
-      saved.set(id, { conversation: conv, messages });
-      setConversation(conv);
-      setLatest(messages);
-      setBefore((prev) => (loaded ? prev : page.next_cursor));
-      setLoaded(true);
-      setLoadFailed(false);
-      setStale(false);
-      const last = messages.at(-1);
-      if (last && last.id !== readUpTo.current) {
-        readUpTo.current = last.id;
-        if (last.sender?.id !== viewerId) {
-          messagesRepo
-            .markRead(id, last.id)
-            .then(refreshInbox, () => undefined);
-        }
-      }
-    } catch (e) {
-      const keep = saved.get(id);
-      if (keep) {
-        setConversation((prev) => prev ?? keep.conversation);
-        setLatest((prev) => (prev.length > 0 ? prev : keep.messages));
-        setLoaded(true);
-        setStale(true);
-      } else {
-        setLoadFailed(true);
-      }
-      void e;
-    }
-  }, [id, viewerId, loaded]);
+  const load = useCallback(
+    () =>
+      Promise.all([messagesRepo.get(id), messagesRepo.messages(id)]).then(
+        ([conv, page]) => {
+          const messages = [...page.items].reverse();
+          saved.set(id, { conversation: conv, messages });
+          setConversation(conv);
+          setLatest(messages);
+          if (!everLoaded.current) {
+            everLoaded.current = true;
+            setBefore(page.next_cursor);
+          }
+          setLoaded(true);
+          setLoadFailed(false);
+          setStale(false);
+          const last = messages.at(-1);
+          if (last && last.id !== readUpTo.current) {
+            readUpTo.current = last.id;
+            if (last.sender?.id !== viewerId) {
+              messagesRepo
+                .markRead(id, last.id)
+                .then(refreshInbox, () => undefined);
+            }
+          }
+        },
+        () => {
+          const keep = saved.get(id);
+          if (keep) {
+            setConversation((prev) => prev ?? keep.conversation);
+            setLatest((prev) => (prev.length > 0 ? prev : keep.messages));
+            setLoaded(true);
+            setStale(true);
+          } else {
+            setLoadFailed(true);
+          }
+        },
+      ),
+    [id, viewerId],
+  );
 
   useEffect(() => {
     void load();
