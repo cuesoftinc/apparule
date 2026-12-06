@@ -4,7 +4,7 @@
 // and only when the scroll position, size or theme changed.
 import { webglAvailable } from "@/components/body-viewer/webgl";
 import type { Engine } from "./engine";
-import { captionIndex, trackProgress, type SceneId } from "./scene-math";
+import { trackProgress, type SceneId } from "./scene-math";
 
 export type SurfaceStatus = "loading" | "ready" | "unavailable";
 
@@ -13,15 +13,12 @@ export interface Surface {
   /** The tall element whose scroll position plays the scene. */
   track: HTMLElement;
   canvas: HTMLCanvasElement;
-  steps: readonly { at: number }[];
-  onCaption(index: number): void;
   onStatus(status: SurfaceStatus): void;
 }
 
 export const SCENE_ASSETS = {
   model: "/landing/models/amara.glb",
   hdri: "/landing/models/studio.hdr",
-  walk: "/landing/models/walk.json",
   fabric: "/landing/models/ankara-print.webp",
   photoFront: "/landing/models/photo-front.jpg",
   photoSide: "/landing/models/photo-side.jpg",
@@ -33,7 +30,6 @@ interface Live {
   current: number;
   target: number;
   dirty: boolean;
-  caption: number;
 }
 
 const live = new Set<Live>();
@@ -101,11 +97,6 @@ function frame(now: number) {
     if (!item.dirty) continue;
     item.dirty = false;
     engine.render(item.surface.id, item.current, item.surface.canvas);
-    const index = captionIndex(item.surface.steps, item.current);
-    if (index !== item.caption) {
-      item.caption = index;
-      item.surface.onCaption(index);
-    }
   }
   if (again) schedule();
 }
@@ -130,6 +121,7 @@ async function startEngine() {
     const created = await createEngine({
       assets: SCENE_ASSETS,
       lite: matchMedia("(max-width: 743px)").matches,
+      onDirty: markAllDirty,
       signal: abort.signal,
     });
     if (abort.signal.aborted) {
@@ -216,7 +208,6 @@ export function registerSurface(surface: Surface): () => void {
     current: reduced() ? 1 : 0,
     target: reduced() ? 1 : 0,
     dirty: true,
-    caption: -1,
   };
   live.add(item);
   if (!teardown) start();

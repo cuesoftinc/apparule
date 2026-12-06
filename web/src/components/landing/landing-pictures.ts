@@ -3,17 +3,10 @@
 // and .w960.webp). Generated photographs of fictional people and illustrations
 // of the product; no real person or garment is shown as someone's work.
 export const LANDING_PICTURES = {
-  "ankara-cloths": [960, 1060],
-  "body-mesh": [960, 1000],
-  "body-outline": [960, 1000],
-  "body-still": [960, 738],
-  "body-two-photos": [960, 1000],
-  "body-your-body": [960, 1000],
   "couple-agbada": [960, 1200],
   "designer-atelier": [960, 1200],
   "designer-red-gele": [960, 683],
   "feed-ankara-dress": [960, 1445],
-  "garment-3d": [960, 1000],
   "gele-portrait": [960, 1440],
   "look-ankara-suit": [960, 369],
   "look-kaftan": [960, 1440],
@@ -21,15 +14,9 @@ export const LANDING_PICTURES = {
   "market-ankara-suit": [960, 1200],
   "market-iro-buba": [960, 1200],
   "market-kaftan": [960, 1200],
-  "runway-entrance": [960, 960],
-  "runway-pose": [960, 960],
-  "runway-turn": [960, 958],
-  "runway-walk": [960, 962],
   "sponsored-agbada": [960, 1200],
   "sponsored-ankara": [960, 1200],
   "sponsored-iro-buba": [960, 1200],
-  sketch: [960, 1280],
-  "tailor-seams": [960, 1280],
 } as const;
 
 export type LandingPicture = keyof typeof LANDING_PICTURES;

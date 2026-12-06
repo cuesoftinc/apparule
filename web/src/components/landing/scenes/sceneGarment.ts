@@ -116,6 +116,7 @@ export function createGarmentScene(kit: SceneKit): LandingScene {
     camera,
     activate() {
       body.reset();
+      body.clothes.forEach((c) => (c.visible = true));
       pivot.add(body.root);
       pivot.add(garment.pivot);
       stitches.forEach((st) => {
@@ -140,6 +141,8 @@ export function createGarmentScene(kit: SceneKit): LandingScene {
       const approach = ease(p, 0.2, 0.4);
       const wrap = ease(p, 0.3, 0.54);
       garment.wrap(approach, wrap);
+      // The gown replaces the tee and shorts once it has closed round the body.
+      body.clothes.forEach((c) => (c.visible = wrap < 0.8));
       garment.setFabric(ease(p, 0.4, 0.52));
 
       // The seam is sewn from the waist down once the sheet has closed.

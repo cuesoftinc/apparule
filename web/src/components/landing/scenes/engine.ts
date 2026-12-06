@@ -17,7 +17,6 @@ import { createGarment } from "./garment";
 import { createBodyScene } from "./sceneBody";
 import { createGarmentScene } from "./sceneGarment";
 import { createRunwayScene } from "./sceneRunway";
-import { loadWalk } from "./walk";
 import type { SceneId } from "./scene-math";
 import {
   readTheme,
@@ -29,7 +28,6 @@ import {
 export interface EngineAssets {
   model: string;
   hdri: string;
-  walk: string;
   fabric: string;
   photoFront: string;
   photoSide: string;
@@ -39,6 +37,8 @@ export interface EngineOptions {
   assets: EngineAssets;
   /** Phones: fewer vertices, smaller shadow maps, lower pixel ratio. */
   lite: boolean;
+  /** A scene has new content (a video frame) and needs drawing. */
+  onDirty(): void;
   signal?: AbortSignal;
 }
 
@@ -76,10 +76,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   let body: Awaited<ReturnType<typeof loadBody>> | null = null;
   let garment: Awaited<ReturnType<typeof createGarment>> | null = null;
   try {
-    const [hdri, loaded, walk] = await Promise.all([
+    const [hdri, loaded] = await Promise.all([
       loadHdri(assets.hdri, options.signal),
       loadBody(assets.model, options.signal),
-      loadWalk(assets.walk, options.signal),
     ]);
     body = loaded;
     hdri.mapping = EquirectangularReflectionMapping;
@@ -99,8 +98,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       env: envTexture,
       body,
       garment,
-      walk,
       lite,
+      invalidate: options.onDirty,
       urls: {
         fabric: assets.fabric,
         photoFront: assets.photoFront,

@@ -30,15 +30,3 @@ export function trackProgress(
   if (travel <= 0) return 1;
   return clamp01((stickyTop - top) / travel);
 }
-
-/** Index of the caption that applies at `progress`: the last step whose `at` has been reached. */
-export function captionIndex(
-  steps: readonly { at: number }[],
-  progress: number,
-): number {
-  let index = 0;
-  steps.forEach((step, i) => {
-    if (progress >= step.at) index = i;
-  });
-  return index;
-}

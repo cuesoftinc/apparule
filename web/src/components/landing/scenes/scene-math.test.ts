@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SCENES } from "../landing-content";
-import { captionIndex, ease, segment, trackProgress } from "./scene-math";
+import { ease, segment, trackProgress } from "./scene-math";
 import { maskOutline } from "./silhouette";
 
 describe("scene progress", () => {
@@ -16,23 +15,6 @@ describe("scene progress", () => {
     expect(segment(0.1, 0.2, 0.4)).toBe(0);
     expect(segment(0.5, 0.2, 0.4)).toBe(1);
     expect(ease(0.3, 0.2, 0.4)).toBeCloseTo(0.5, 5);
-  });
-
-  it("picks the last caption whose start has been reached", () => {
-    const steps = [{ at: 0 }, { at: 0.3 }, { at: 0.7 }];
-    expect(captionIndex(steps, 0)).toBe(0);
-    expect(captionIndex(steps, 0.3)).toBe(1);
-    expect(captionIndex(steps, 0.69)).toBe(1);
-    expect(captionIndex(steps, 1)).toBe(2);
-  });
-
-  it("every scene starts at 0 with captions in order", () => {
-    for (const scene of SCENES) {
-      expect(scene.steps[0].at).toBe(0);
-      const marks = scene.steps.map((s) => s.at);
-      expect([...marks].sort((a, b) => a - b)).toEqual(marks);
-      expect(Math.max(...marks)).toBeLessThan(1);
-    }
   });
 });
 
