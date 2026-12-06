@@ -127,11 +127,12 @@ func (e *emulator) page(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	price := currency.Format(s.Amount, strings.ToUpper(s.Currency))
 	body := fmt.Sprintf(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Pay</title>
 <body style="font:17px -apple-system,system-ui;margin:0;padding:32px 24px;background:#f6f6fb;color:#1b1b2f">
 <p style="color:#6b6b80;margin:0 0 4px">Stripe test mode (local emulator)</p>
 <h2 style="margin:0 0 4px">%s</h2><p style="margin:0 0 24px;color:#6b6b80">%s</p>
-<p style="font-size:34px;margin:0 0 24px"><b>%s</b></p>`, html.EscapeString(s.Name), html.EscapeString(s.Email), html.EscapeString(currency.Format(s.Amount, strings.ToUpper(s.Currency))))
+<p style="font-size:34px;margin:0 0 24px"><b>%s</b></p>`, html.EscapeString(s.Name), html.EscapeString(s.Email), html.EscapeString(price))
 	if s.Paid {
 		body += `<p style="padding:16px;border-radius:12px;background:#e3f6ec;color:#1b6b45"><b>Payment received.</b> Go back to Apparule.</p>`
 	} else {
