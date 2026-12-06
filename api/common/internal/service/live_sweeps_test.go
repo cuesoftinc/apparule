@@ -99,7 +99,7 @@ func TestLiveReaper(t *testing.T) {
 
 	// The minute flush stores the peak and unique viewers.
 	for i, who := range []string{"v1", "v2", "v3"} {
-		if r := e.call(t, e.shopper(t, who), "POST", "/live/"+fresh+"/join", nil); r.Status != 204 {
+		if r := e.call(t, e.shopper(t, who), "POST", "/live/"+fresh+"/join", nil); r.Status != 200 {
 			t.Fatalf("join %d: %d", i, r.Status)
 		}
 	}

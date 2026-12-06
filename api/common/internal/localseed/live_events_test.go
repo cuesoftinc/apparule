@@ -71,8 +71,12 @@ func TestLiveAndEventSeedReadsBackThroughTheService(t *testing.T) {
 	if len(live.Now) != 1 || live.Now[0].Title != "Ankara Fittings Live" || live.Now[0].Host.Username != liveHost || live.Now[0].Status != "live" {
 		t.Fatalf("live now: %+v", live.Now)
 	}
-	if m := live.Now[0].Playback; m == nil || !strings.HasPrefix(m.ManifestURL, "http://192.168.100.30:8888/live/ankara-fittings-live/") {
-		t.Fatalf("a stream on air has a playback address on the compose HLS port: %+v", live.Now[0].Playback)
+	if live.Now[0].Playback != nil {
+		t.Fatalf("the list hands a viewer the playback address: %+v", live.Now[0].Playback)
+	}
+	joined, err := s.JoinLive(ctx, phoneP, live.Now[0].ID)
+	if err != nil || joined.Playback == nil || !strings.HasPrefix(joined.Playback.ManifestURL, "http://192.168.100.30:8888/live/ankara-fittings-live/") {
+		t.Fatalf("a stream on air has a playback address on the compose HLS port: %+v %v", joined, err)
 	}
 	if len(live.Upcoming) != 1 || live.Upcoming[0].Title != "Aso Oke Runway Live" || live.Upcoming[0].ScheduledAt == nil || !live.Upcoming[0].ScheduledAt.After(time.Now()) {
 		t.Fatalf("upcoming: %+v", live.Upcoming)

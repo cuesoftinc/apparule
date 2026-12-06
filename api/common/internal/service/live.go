@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -111,18 +112,20 @@ func (s *Services) manifestURL(ctx context.Context, manifest string) string {
 }
 
 // liveOut turns rows into the response after the transaction closed: it
-// signs the cover and the manifest and reads the viewer count.
-func (s *Services) liveOut(ctx context.Context, rows ...*repository.LiveRow) []model.LiveStream {
+// signs the cover and reads the viewer count. The playback manifest goes only
+// to the host and to staff; a viewer is handed it by POST /live/{id}/join.
+func (s *Services) liveOut(ctx context.Context, p *Principal, rows ...*repository.LiveRow) []model.LiveStream {
 	out := make([]model.LiveStream, len(rows))
 	for i, r := range rows {
 		l := r.LiveStream
 		l.CoverURL = s.thumb(ctx, l.CoverKey)
+		l.Playback = nil
 		if r.Status == "live" {
 			if n, err := s.presence().Count(ctx, r.ID); err == nil {
 				l.Viewers = n
 			}
-			if r.Manifest != nil && *r.Manifest != "" {
-				l.Playback = &model.LivePlayback{ManifestURL: s.manifestURL(ctx, *r.Manifest)}
+			if r.HostAccountID == p.AccountID || p.IsStaff {
+				l.Playback = s.playbackOf(ctx, r)
 			}
 		}
 		out[i] = l
@@ -130,8 +133,16 @@ func (s *Services) liveOut(ctx context.Context, rows ...*repository.LiveRow) []m
 	return out
 }
 
-func (s *Services) liveOne(ctx context.Context, r *repository.LiveRow) *model.LiveStream {
-	out := s.liveOut(ctx, r)
+// playbackOf signs the manifest of a stream that is live and has one.
+func (s *Services) playbackOf(ctx context.Context, r *repository.LiveRow) *model.LivePlayback {
+	if r.Status != "live" || r.Manifest == nil || *r.Manifest == "" {
+		return nil
+	}
+	return &model.LivePlayback{ManifestURL: s.manifestURL(ctx, *r.Manifest)}
+}
+
+func (s *Services) liveOne(ctx context.Context, p *Principal, r *repository.LiveRow) *model.LiveStream {
+	out := s.liveOut(ctx, p, r)
 	return &out[0]
 }
 
@@ -150,7 +161,7 @@ func (s *Services) Live(ctx context.Context, p *Principal, id string) (*model.Li
 		return nil, liveEnded()
 	}
 	_ = s.presence().Touch(ctx, row.ID, p.AccountID)
-	return s.liveOne(ctx, row), nil
+	return s.liveOne(ctx, p, row), nil
 }
 
 // LiveList is GET /live. The first page carries the streams live now (followed
@@ -182,7 +193,7 @@ func (s *Services) LiveList(ctx context.Context, p *Principal, pg Paging) (*mode
 	if err != nil {
 		return nil, err
 	}
-	out := &model.LiveList{Now: s.liveOut(ctx, now...), Upcoming: s.liveOut(ctx, upcoming...), Replays: []model.ReplayReel{}}
+	out := &model.LiveList{Now: s.liveOut(ctx, p, now...), Upcoming: s.liveOut(ctx, p, upcoming...), Replays: []model.ReplayReel{}}
 	for i := range upcoming { // an upcoming stream has no playback or viewers
 		out.Upcoming[i].Viewers = 0
 	}
@@ -261,6 +272,8 @@ func (s *Services) liveHostRefusal(ctx context.Context, tx pgx.Tx, accountID str
 	switch {
 	case f.Suspended:
 		return forbiddenReason("suspended", "This account is suspended", nil)
+	case f.Deleting:
+		return forbiddenReason("account_disabled", "This account is being deleted", nil)
 	case f.AgeBand != "18_plus":
 		return forbiddenReason("age_band", "Live is for designers aged 18 and over", nil)
 	case f.SuspendedUntil != nil && f.SuspendedUntil.After(s.Now()):
@@ -347,7 +360,7 @@ func (s *Services) createLive(ctx context.Context, p *Principal, in LiveInput) (
 		cover.finish(ctx, s)
 		row.CoverKey = &cover.dst
 	}
-	return s.liveOne(ctx, row), nil
+	return s.liveOne(ctx, p, row), nil
 }
 
 // checkLiveCreate holds the rules of POST /live that read the database.
@@ -476,7 +489,7 @@ func (s *Services) StartLive(ctx context.Context, p *Principal, id string) (*mod
 	if started {
 		s.pingState(ctx, row)
 	}
-	return s.liveOne(ctx, row), nil
+	return s.liveOne(ctx, p, row), nil
 }
 
 // announceLive pushes to the host's followers (at most once an hour per host)
@@ -548,7 +561,7 @@ func (s *Services) EndLive(ctx context.Context, p *Principal, id string) (*model
 	if ended {
 		s.afterEnd(ctx, row)
 	}
-	return s.liveOne(ctx, row), nil
+	return s.liveOne(ctx, p, row), nil
 }
 
 // liveCounts reads the room's counters; an unreadable room counts as zero.
@@ -586,26 +599,29 @@ func (s *Services) pingState(ctx context.Context, row *repository.LiveRow) {
 	_ = s.presence().Publish(ctx, row.ID, map[string]any{"t": "live.state", "live_id": row.ID, "status": row.Status, "viewers": viewers})
 }
 
-// JoinLive is POST /live/{id}/join: the viewer counts once.
-func (s *Services) JoinLive(ctx context.Context, p *Principal, id string) error {
+// JoinLive is POST /live/{id}/join: the viewer counts once and is handed the
+// playback manifest, which no read of the stream gives a viewer.
+func (s *Services) JoinLive(ctx context.Context, p *Principal, id string) (*model.LiveJoin, error) {
 	var row *repository.LiveRow
 	var host bool
 	if err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
 		row, host, err = s.liveFor(ctx, tx, p, id)
 		return err
 	}); err != nil {
-		return err
+		return nil, err
 	}
 	switch {
 	case row.Status == "ended" || row.Status == "cut":
-		return liveEnded()
+		return nil, liveEnded()
 	case row.Status != "live":
-		return repository.ErrNotFound
+		return nil, repository.ErrNotFound
 	case host:
-		return nil
+		return &model.LiveJoin{Playback: s.playbackOf(ctx, row)}, nil
 	}
-	_, err := s.presence().Join(ctx, row.ID, p.AccountID)
-	return err
+	if _, err := s.presence().Join(ctx, row.ID, p.AccountID); err != nil {
+		return nil, err
+	}
+	return &model.LiveJoin{Playback: s.playbackOf(ctx, row)}, nil
 }
 
 // ── Comments ────────────────────────────────────────────────────────────
@@ -926,6 +942,20 @@ func (s *Services) cutLive(ctx context.Context, tx pgx.Tx, row *repository.LiveR
 	return row.RecordingKey, nil
 }
 
+// SuspendAccount suspends an account and ends every stream its host has open or
+// scheduled: a suspended host airs nothing, whichever route suspended them.
+func (s *Services) SuspendAccount(ctx context.Context, tx pgx.Tx, accountID string) error {
+	if err := repository.SuspendAccount(ctx, tx, accountID); err != nil {
+		return err
+	}
+	return s.endHostStreams(ctx, tx, accountID)
+}
+
+// EndHostStreams ends the streams of a host who leaves (an account being deleted).
+func (s *Services) EndHostStreams(ctx context.Context, tx pgx.Tx, accountID string) error {
+	return s.endHostStreams(ctx, tx, accountID)
+}
+
 // endHostStreams ends every other stream a host has open or scheduled, asking
 // the provider to close the channels of those that had one: a host who was cut
 // or suspended airs nothing else.
@@ -970,8 +1000,27 @@ type liveStateMsg struct {
 		StreamKey string `json:"stream_key"`
 	} `json:"ingest"`
 	Recording *struct {
-		Key string `json:"key"`
+		Bucket string `json:"bucket"`
+		Key    string `json:"key"`
 	} `json:"recording"`
+}
+
+// liveObjectOwned is true for a key in the store's own bucket under
+// <store prefix>/live/<stream>/: all a stream's provider may have written.
+func (s *Services) liveObjectOwned(streamID, bucket, key string) bool {
+	return bucket == s.Store.Bucket() && strings.HasPrefix(key, fmt.Sprintf("%s/live/%s/", s.Store.Prefix(), streamID)) &&
+		!strings.Contains(key, "..")
+}
+
+// liveManifestOwned is true for a playback manifest that is a plain http(s)
+// address with no credentials, or an object key under the stream's own prefix
+// (a key is signed on read, so it must never name another object).
+func (s *Services) liveManifestOwned(streamID, manifest string) bool {
+	if strings.HasPrefix(manifest, "http://") || strings.HasPrefix(manifest, "https://") {
+		u, err := url.Parse(manifest)
+		return err == nil && u.Host != "" && u.User == nil && !strings.Contains(u.Path, "..")
+	}
+	return manifest != "" && s.liveObjectOwned(streamID, s.Store.Bucket(), manifest)
 }
 
 // OnLiveState applies what api/media reports about a channel (live.state).
@@ -1006,6 +1055,11 @@ func (s *Services) OnLiveState(ctx context.Context, raw json.RawMessage) error {
 			if m.Ingest == nil || (row.Status != "scheduled" && row.Status != "preparing" && row.Status != "live") {
 				return nil
 			}
+			if !s.liveManifestOwned(row.ID, m.PlaybackManifest) {
+				slog.WarnContext(ctx, "live channel ready with a manifest outside the stream's prefix", "stream", row.ID)
+				ended, err = s.endLive(ctx, tx, row, "provider_error", "reaper", peak, unique)
+				return err
+			}
 			if first, err := s.firstResult(ctx, tx, kafka.EventLiveState); err != nil || !first {
 				return err
 			}
@@ -1031,6 +1085,10 @@ func (s *Services) OnLiveState(ctx context.Context, raw json.RawMessage) error {
 			cut = err == nil
 			return err
 		case "recording_ready":
+			if m.Recording != nil && !s.liveObjectOwned(row.ID, m.Recording.Bucket, m.Recording.Key) {
+				slog.WarnContext(ctx, "live recording outside the stream's prefix ignored", "stream", row.ID)
+				return nil
+			}
 			if m.Recording == nil || row.Status == "cut" || row.Status == "preparing" || row.Status == "scheduled" {
 				if m.Recording != nil && row.Status == "cut" {
 					if held, err := repository.LiveHasOpenReport(ctx, tx, row.ID); err != nil || !held {

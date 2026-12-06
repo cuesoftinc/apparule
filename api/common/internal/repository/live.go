@@ -378,6 +378,7 @@ type LiveHostFacts struct {
 	Strikes90      int
 	Suspended      bool
 	Staff          bool
+	Deleting       bool
 }
 
 // AgeBand is the account's band; an account with none is a minor (D72).
@@ -400,8 +401,8 @@ func LiveHostFactsOf(ctx context.Context, tx pgx.Tx, accountID string) (LiveHost
 	err := Bypass(ctx, tx, func() error {
 		return tx.QueryRow(ctx, `SELECT a.age_band, a.live_suspended_until,
 				(SELECT count(*) FROM account_strike s WHERE s.account_id = a.id AND s.kind = 'live_cut' AND s.created_at > now() - interval '90 days'),
-				a.suspended_at IS NOT NULL, a.is_staff
-			FROM account a WHERE a.id = $1`, accountID).Scan(&band, &f.SuspendedUntil, &f.Strikes90, &f.Suspended, &f.Staff)
+				a.suspended_at IS NOT NULL, a.is_staff, a.deletion_state = 'deletion_pending'
+			FROM account a WHERE a.id = $1`, accountID).Scan(&band, &f.SuspendedUntil, &f.Strikes90, &f.Suspended, &f.Staff, &f.Deleting)
 	})
 	if err != nil {
 		return f, translate(err)
