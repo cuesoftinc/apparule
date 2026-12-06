@@ -53,6 +53,7 @@ type Counts struct {
 	AgeBands int `json:"age_bands"`
 	Blocks   int `json:"blocks"`
 	Reposts  int `json:"reposts"`
+	Tags     int `json:"tags"`
 	Reports  int `json:"reports"`
 }
 

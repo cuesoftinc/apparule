@@ -215,3 +215,48 @@ func SetAgeBand(ctx context.Context, tx pgx.Tx, accountID, band string) error {
 	_, err := tx.Exec(ctx, `UPDATE account SET age_band = $2, age_checked_at = now() WHERE id = $1`, accountID, band)
 	return err
 }
+
+// TagPost tags accounts on a post, once each.
+func TagPost(ctx context.Context, tx pgx.Tx, postID string, accounts []string) error {
+	for _, a := range accounts {
+		if _, err := tx.Exec(ctx, `INSERT INTO post_tag (post_id, account_id) VALUES ($1::uuid, $2::uuid) ON CONFLICT DO NOTHING`, postID, a); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// UntagSelf takes the caller's own tag off a post; true when there was one.
+func UntagSelf(ctx context.Context, tx pgx.Tx, postID, account string) (bool, error) {
+	tag, err := tx.Exec(ctx, `DELETE FROM post_tag WHERE post_id = $1::uuid AND account_id = $2::uuid`, postID, account)
+	return tag.RowsAffected() == 1, err
+}
+
+// TaggedIDs lists the posts an account is tagged in that the viewer may see,
+// newest tag first, after the cursor.
+func TaggedIDs(ctx context.Context, tx pgx.Tx, viewerID, accountID string, after *RepostCursor, limit int) ([]string, []time.Time, error) {
+	at, id := time.Now().Add(24*time.Hour), "ffffffff-ffff-ffff-ffff-ffffffffffff"
+	if after != nil {
+		at, id = after.At, after.PostID
+	}
+	rows, err := tx.Query(ctx, `SELECT p.id::text, t.created_at FROM post_tag t
+		JOIN post p ON p.id = t.post_id JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
+		WHERE t.account_id = $2 AND `+visiblePost+` AND (t.created_at, p.id) < ($3, $4::uuid)
+		ORDER BY t.created_at DESC, p.id DESC LIMIT $5`, viewerID, accountID, at, id, limit)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	var out []string
+	var times []time.Time
+	for rows.Next() {
+		var pid string
+		var t time.Time
+		if err := rows.Scan(&pid, &t); err != nil {
+			return nil, nil, err
+		}
+		out = append(out, pid)
+		times = append(times, t)
+	}
+	return out, times, rows.Err()
+}

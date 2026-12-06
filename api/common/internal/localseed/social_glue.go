@@ -42,6 +42,19 @@ var glueReposts = []struct {
 	{"ibi.briggs", "kwabena-kente-suit", 8},
 }
 
+// glueTags are looks a designer tagged an account in, so a Tagged tab has rows;
+// every walker is tagged in the looks of glueWalkerTags too.
+var glueTags = []struct {
+	Account, Post string
+	Hours         float64
+}{
+	{"temi.adeyemi", "kemi-lace-asoebi", 40},
+	{"chinedu.ok", "adaora-ivory-mermaid", 30},
+	{"ibi.briggs", "kwabena-kente-suit", 20},
+}
+
+var glueWalkerTags = []string{"kemi-lace-asoebi", "adaora-ivory-mermaid"}
+
 // glueReports are open user reports for the staff queue; Subject is a post key
 // or an account username.
 var glueReports = []struct {
@@ -65,6 +78,11 @@ func (r *run) socialGlue(tx pgx.Tx) error {
 	}
 	for _, rp := range glueReposts {
 		if err := r.glueRepost(tx, rp.By, rp.Post, rp.Hours); err != nil {
+			return err
+		}
+	}
+	for _, tg := range glueTags {
+		if err := r.glueTag(tx, tg.Account, tg.Post, tg.Hours); err != nil {
 			return err
 		}
 	}
@@ -97,7 +115,33 @@ func (r *run) glueWalkers(tx pgx.Tx, walkers []walkerAccount) error {
 			return err
 		}
 		r.res.Created.AgeBands += int(tag.RowsAffected())
+		for i, post := range glueWalkerTags {
+			if err := r.glueTagID(tx, w.id, post, float64(12+i*6)); err != nil {
+				return err
+			}
+		}
 	}
+	return nil
+}
+
+func (r *run) glueTag(tx pgx.Tx, account, postKey string, hours float64) error {
+	who := r.account[account]
+	if who == "" {
+		return fmt.Errorf("tag of %s: account not in the seed", account)
+	}
+	return r.glueTagID(tx, who, postKey, hours)
+}
+
+func (r *run) glueTagID(tx pgx.Tx, who, postKey string, hours float64) error {
+	st := r.posts[postKey]
+	if st == nil {
+		return nil // the photograph is not in ImagesDir: the post was left out
+	}
+	tag, err := tx.Exec(r.ctx, `INSERT INTO post_tag (post_id, account_id, created_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, st.id, who, r.ago(hours))
+	if err != nil {
+		return err
+	}
+	r.res.Created.Tags += int(tag.RowsAffected())
 	return nil
 }
 

@@ -114,12 +114,14 @@ func (s *Services) Post(ctx context.Context, p *Principal, id string) (*model.Po
 // the URL a media batch returned (the mock's {url, alt_text} shape).
 type PostInput struct {
 	// Kind is image (the default) or reel (docs/api.md §2.7).
-	Kind           string      `json:"kind"`
-	Price          *PriceInput `json:"price"`
-	Caption        string      `json:"caption"`
-	StyleTags      []string    `json:"style_tags"`
-	BasePriceCents *int64      `json:"base_price_cents"`
-	TurnaroundDays *int        `json:"turnaround_days"`
+	Kind      string      `json:"kind"`
+	Price     *PriceInput `json:"price"`
+	Caption   string      `json:"caption"`
+	StyleTags []string    `json:"style_tags"`
+	// Tagged are the usernames the look is made for or worn by (at most 10).
+	Tagged         []string `json:"tagged"`
+	BasePriceCents *int64   `json:"base_price_cents"`
+	TurnaroundDays *int     `json:"turnaround_days"`
 	Media          []struct {
 		MediaID string `json:"media_id"`
 		URL     string `json:"url"`
@@ -143,6 +145,9 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 	}
 	if len(in.Media) == 0 || len(in.Media) > 10 {
 		return nil, invalid("Posts carry 1-10 images")
+	}
+	if len(in.Tagged) > 10 {
+		return nil, invalid("A post tags at most 10 accounts")
 	}
 	turnaround := 14
 	if in.TurnaroundDays != nil {
@@ -249,7 +254,7 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 				return err
 			}
 		}
-		return nil
+		return s.tagAccounts(ctx, tx, p, postID, in.Tagged)
 	})
 	if err != nil {
 		// An ambiguous commit error may still have saved the post: only
@@ -763,4 +768,33 @@ func (s *Services) OnMediaUploaded(ctx context.Context, raw json.RawMessage) err
 		_, err = repository.FillMediaBatch(ctx, tx, msg.Target.ID, rows)
 		return err
 	})
+}
+
+// tagAccounts tags the named accounts on a new post. A name nobody holds is
+// refused; an account blocked either way is left out without a word.
+func (s *Services) tagAccounts(ctx context.Context, tx pgx.Tx, p *Principal, postID string, usernames []string) error {
+	var accounts []string
+	seen := map[string]bool{}
+	for _, name := range usernames {
+		name = strings.TrimPrefix(strings.TrimSpace(name), "@")
+		if name == "" {
+			continue
+		}
+		id, err := repository.AccountByUsername(ctx, tx, name)
+		if errors.Is(err, repository.ErrNotFound) {
+			return invalid("No account is named @" + name)
+		}
+		if err != nil {
+			return err
+		}
+		if id == p.AccountID || seen[id] {
+			continue
+		}
+		seen[id] = true
+		if err := hidden(repository.Blocked(ctx, tx, p.AccountID, id)); err != nil {
+			continue
+		}
+		accounts = append(accounts, id)
+	}
+	return repository.TagPost(ctx, tx, postID, accounts)
 }
