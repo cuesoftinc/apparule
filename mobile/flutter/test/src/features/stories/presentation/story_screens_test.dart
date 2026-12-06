@@ -101,7 +101,10 @@ void main() {
       find.text('Tap for photo, hold for video · up to 15 s'),
       findsOneWidget,
     );
-    await tester.tap(find.bySemanticsLabel('Post story'));
+    await tester.tap(find.bySemanticsLabel('Take photo'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 500)),
+    );
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Followers'), findsOneWidget);
 

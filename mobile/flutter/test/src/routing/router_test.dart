@@ -32,7 +32,6 @@ import 'package:apparule/src/features/reels/presentation/reel_details_screen.dar
 import 'package:apparule/src/features/reels/presentation/reel_posting_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_record_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
-import 'package:apparule/src/features/stories/presentation/own_story_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_viewer_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -214,7 +213,6 @@ void main() {
       (const NewMessageRoute(), NewMessageScreen),
       (const ChatRoute(id: 'conv-obi'), ChatScreen),
       (const OrderThreadRoute(orderId: 'req-apr-1042'), OrderThreadScreen),
-      (const OwnStoryRoute(), OwnStoryScreen),
       (
         const StoryViewerRoute(username: 'sartoria.marchetti'),
         StoryViewerScreen,

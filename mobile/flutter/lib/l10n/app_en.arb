@@ -2345,5 +2345,9 @@
   "storyBackLabel": "Back",
   "@storyBackLabel": {
     "description": "Posting back."
+  },
+  "storyShutterLabel": "Take photo",
+  "@storyShutterLabel": {
+    "description": "Story capture shutter."
   }
 }
