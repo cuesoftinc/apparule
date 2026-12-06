@@ -2453,6 +2453,141 @@
   "@storyShutterLabel": {
     "description": "Story capture shutter."
   },
+  "padOrdersFilterAll": "All",
+  "padOrdersFilterActive": "In Progress",
+  "padOrdersFilterDone": "Completed",
+  "padOrdersLoadFailedTitle": "Couldn’t load your orders",
+  "padOrdersLoadFailedBody": "Check your connection and try again.",
+  "padTryAgain": "Try Again",
+  "padOrderTitlePlain": "Order",
+  "padProgress": "Progress",
+  "padTimelineQuoted": "Quoted",
+  "padTimelinePaid": "Paid",
+  "padTimelineInProgress": "In Progress",
+  "padTimelineDisputed": "Disputed",
+  "padNoticeRequestedTitle": "Waiting for a quote",
+  "padNoticeQuotedTitle": "Quote received",
+  "padNoticeDeclinedTitle": "Request declined",
+  "padNoticePaidTitle": "Payment received",
+  "padNoticeInProgressTitle": "In progress",
+  "padNoticeShippedTitle": "On its way",
+  "padNoticeShippedBody": "Confirm delivery once it arrives.",
+  "padNoticeDeliveredTitle": "Delivered",
+  "padNoticeDeliveredBody": "Your outfit has arrived. Thank you for confirming.",
+  "padNoticeDisputedTitle": "Dispute open",
+  "padNoticeDisputedBody": "Our team is reviewing it and will message you.",
+  "padNoticeRefundedTitle": "Refund issued",
+  "padNoticeRefundedBody": "Your payment was returned to you.",
+  "padNoticeCancelledTitle": "Request cancelled",
+  "padNoticeCancelledBody": "This order was cancelled and no payment was taken.",
+  "padNoticeQuotedBody": "Pay in Apparule so your money stays protected.",
+  "padNoticeDRequestedTitle": "New request",
+  "padNoticeDRequestedBody": "Send a quote or decline this request.",
+  "padNoticeDQuotedTitle": "Quote sent",
+  "padNoticeDQuotedBody": "Waiting for the customer to pay.",
+  "padNoticeDPaidTitle": "Payment held",
+  "padNoticeDPaidBody": "Start work when you are ready.",
+  "padNoticeDInProgressTitle": "In progress",
+  "padNoticeDInProgressBody": "Mark it shipped when it is on its way.",
+  "padNoticeDShippedBody": "The customer will confirm delivery.",
+  "padNoticeDDeliveredBody": "Your payout has been released.",
+  "padNoticeDDeclinedBody": "You declined this request.",
+  "padMessageDesigner": "Message Designer",
+  "padMessageCustomer": "Message Customer",
+  "padMessageSupport": "Message Support",
+  "padCancelRequest": "Cancel Request",
+  "padDeclineQuote": "Decline Quote",
+  "padRequestAnother": "Request Another Outfit",
+  "padDetailsMeasurements": "Measurements",
+  "padDetailsDelivery": "Delivery",
+  "padDetailsNotes": "Notes",
+  "padDisputeTitle": "Open a Dispute",
+  "padDisputeReason": "Reason",
+  "padDisputeDetails": "Details",
+  "padDisputeHint": "The designer and Apparule support will both see this.",
+  "padDisputeAddPhotos": "Add Photos",
+  "padDisputeSubmit": "Submit Dispute",
+  "padDisputeFailedTitle": "Couldn’t submit your dispute",
+  "padDisputeFailedBody": "Check your connection and try again.",
+  "padRequestStep2Heading": "Delivery and Notes",
+  "padRequestSentTitle": "Request sent",
+  "padRequestDuplicateBody": "Open it from your orders to follow up.",
+  "padSelectOrderTitle": "Select an order",
+  "padSelectOrderBody": "Pick an order to see its progress here.",
+  "padOrderTitle": "Order {number}",
+  "@padOrderTitle": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "padNoticeRequestedBody": "{name} usually replies within a day.",
+  "@padNoticeRequestedBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "padNoticeDeclinedBody": "{name} can’t take this outfit. You can request another.",
+  "@padNoticeDeclinedBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "padNoticePaidBody": "{name} will start your outfit soon.",
+  "@padNoticePaidBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "padNoticeInProgressBody": "{name} is making your outfit.",
+  "@padNoticeInProgressBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "padRequestSentBody": "{name} usually replies within a day.",
+  "@padRequestSentBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "padRequestReviewDesigner": "{designer} · {price}",
+  "@padRequestReviewDesigner": {
+    "placeholders": {
+      "designer": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "padOrdersNoneTitle": "Nothing here yet",
+  "padRequestStep1Sub": "Choose the measurements the designer will use.",
+  "padRequestAddress": "Address",
+  "padRequestHintName": "Full name",
+  "padRequestHintAddress": "Street address",
+  "padRequestHintCity": "City",
+  "padRequestHintNotes": "Anything the designer should know",
+  "padRequestOptional": "Optional",
+  "padRequestBudgetBelow": "This is below the designer’s usual price. You can still continue.",
+  "padRequestSubmitting": "Submitting…",
+  "padRequestSendFailedTitle": "Couldn’t send your request",
+  "padRequestSendFailedBody": "Your request is saved. Nothing was sent.",
+  "requestStaleTitle": "This snapshot is over 90 days old",
+  "requestStaleBody": "Your fit may have changed. A new scan gives the best result.",
+  "padRequestLoadFailedTitle": "Couldn’t load your snapshots",
   "lookSheetRequest": "Request This Look",
   "@lookSheetRequest": {
     "description": "iPad Look Sheet: the request button."

@@ -1,0 +1,1028 @@
+import 'dart:async';
+
+import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
+import 'package:apparule/src/core/ui/badge.dart';
+import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/timeline_connector.dart';
+import 'package:apparule/src/core/ui/trailing_cap.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/orders/domain/order.dart';
+import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart';
+import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
+import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
+import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
+import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
+import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+enum _Page { order, details, dispute }
+
+/// An order on a medium or expanded window: the summary card, the state
+/// notice, the progress timeline and the actions that follow the content.
+/// The measurement, delivery and notes page and the dispute form open in
+/// place of it, and Back returns.
+class OrderDetailPad extends ConsumerStatefulWidget {
+  const OrderDetailPad({required this.orderId, super.key});
+
+  final String orderId;
+
+  @override
+  ConsumerState<OrderDetailPad> createState() => _OrderDetailPadState();
+}
+
+class _OrderDetailPadState extends ConsumerState<OrderDetailPad> {
+  _Page _page = _Page.order;
+
+  void _leave() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      const OrdersRoute().go(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final state = ref.watch(orderDetailViewModelProvider(widget.orderId));
+    final listed = ref
+        .watch(ordersViewModelProvider)
+        .value
+        ?.where((order) => order.id == widget.orderId)
+        .firstOrNull;
+    final number = state.value?.order.orderNumber ?? listed?.orderNumber;
+    final title = number == null
+        ? l10n.padOrderTitlePlain
+        : l10n.padOrderTitle(number);
+
+    if (_page == _Page.dispute && state.value != null) {
+      return OrderDisputePad(
+        orderId: widget.orderId,
+        onBack: () => setState(() => _page = _Page.order),
+        onDone: () => setState(() => _page = _Page.order),
+      );
+    }
+    if (_page == _Page.details && state.value != null) {
+      return PadPage(
+        title: title,
+        onBack: () => setState(() => _page = _Page.order),
+        body: PadScroll(
+          top: AppSpaceTokens.s16,
+          children: <Widget>[_Details(order: state.value!.order)],
+        ),
+      );
+    }
+
+    final pinned = context.windowClass.isExpanded;
+    final loaded = state.value;
+    return PadPage(
+      title: title,
+      onBack: _leave,
+      footer: pinned && loaded != null
+          ? PadFooter(
+              child: _Actions(
+                order: loaded.order,
+                paying: loaded.paying,
+                onDispute: () => setState(() => _page = _Page.dispute),
+                viewModel: ref.read(
+                  orderDetailViewModelProvider(widget.orderId).notifier,
+                ),
+              ),
+            )
+          : null,
+      body: switch (state) {
+        AsyncData(:final value) => _OrderPage(
+          state: value,
+          pinned: pinned,
+          onDetails: () => setState(() => _page = _Page.details),
+          onDispute: () => setState(() => _page = _Page.dispute),
+        ),
+        AsyncError(:final error) when isNotFound(error) || isNoAccess(error) =>
+          EmptyStateBody(
+            kind: EmptyStateKind.orderUnavailable,
+            onCta: () => const OrdersRoute().go(context),
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s40),
+          ),
+        AsyncError() => Center(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s40),
+            child: StateMessage(
+              kind: StateMessageKind.error,
+              icon: AppIcons.alertCircle,
+              title: l10n.screenLoadFailed,
+              actionLabel: l10n.padTryAgain,
+              onAction: () =>
+                  ref.invalidate(orderDetailViewModelProvider(widget.orderId)),
+            ),
+          ),
+        ),
+        _ => const _DetailSkeleton(),
+      },
+    );
+  }
+}
+
+/// The loading state in the loaded layout: three card blocks.
+class _DetailSkeleton extends StatelessWidget {
+  const _DetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        kPadInset,
+        AppSpaceTokens.s8,
+        kPadInset,
+        0,
+      ),
+      children: <Widget>[
+        for (var i = 0; i < 3; i++)
+          const Padding(
+            padding: EdgeInsets.only(bottom: AppSpaceTokens.s16),
+            child: PadCard(
+              child: Row(
+                spacing: AppSpaceTokens.s12,
+                children: <Widget>[
+                  AppBone(height: 64, width: 64),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSpaceTokens.s8,
+                    children: <Widget>[
+                      AppBone(height: 10, width: 180),
+                      AppBone(height: 10, width: 120),
+                      AppBone(height: 10, width: 80),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _OrderPage extends ConsumerWidget {
+  const _OrderPage({
+    required this.state,
+    required this.pinned,
+    required this.onDetails,
+    required this.onDispute,
+  });
+
+  final OrderDetailState state;
+
+  /// The actions sit pinned under the page (beside the list), not in it.
+  final bool pinned;
+  final VoidCallback onDetails;
+  final VoidCallback onDispute;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final order = state.order;
+    final l10n = context.l10n;
+    return PadScroll(
+      top: pinned ? AppSpaceTokens.s16 : AppSpaceTokens.s40,
+      children: <Widget>[
+        PadOrderSummary(order: order, onPressed: onDetails),
+        const SizedBox(height: AppSpaceTokens.s16),
+        _Notice(order: order),
+        const SizedBox(height: AppSpaceTokens.s24),
+        Text(
+          l10n.padProgress,
+          style: context.appType.bodyStrong.copyWith(
+            color: context.appColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppSpaceTokens.s16),
+        _Timeline(order: order),
+        if (!pinned) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s16),
+          _Actions(
+            order: order,
+            paying: state.paying,
+            onDispute: onDispute,
+            viewModel: ref.read(
+              orderDetailViewModelProvider(order.id).notifier,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+AppBadgeKind _badgeOf(OrderStatus status) => padBadgeOf(status);
+
+/// The order's look, title, who it is with, price and state badge.
+class PadOrderSummary extends StatelessWidget {
+  const PadOrderSummary({required this.order, this.onPressed, super.key});
+
+  final Order order;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final counterparty = order.viewerRole == OrderRole.customer
+        ? l10n.ordersDesignerLine(order.designer.username)
+        : l10n.ordersCustomerLine(order.customer.username);
+    final amount = order.displayAmountCents;
+    return PadCard(
+      onPressed: onPressed,
+      semanticLabel: '${order.orderNumber} ${order.post.caption}',
+      child: Row(
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(context.appRadii.md),
+            child: Image(
+              image: seedMediaImage(order.post.thumbUrl),
+              width: 64,
+              height: 64,
+              fit: BoxFit.cover,
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  order.post.caption,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.bodyStrong.copyWith(color: colors.textPrimary),
+                ),
+                Text(
+                  counterparty,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.caption.copyWith(color: colors.textSecondary),
+                ),
+                const SizedBox(height: AppSpaceTokens.s4),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        amount == null
+                            ? ''
+                            : formatMoney(amount, currency: order.currency),
+                        maxLines: 1,
+                        style: type.price.copyWith(
+                          color: colors.textPrimary,
+                          fontFeatures: const <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                      ),
+                    ),
+                    AppTrailingCap(
+                      child: AppBadge(
+                        label: statusPillOf(order.status).label,
+                        kind: _badgeOf(order.status),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The title and line under the summary: what the state means for this side.
+class _Notice extends StatelessWidget {
+  const _Notice({required this.order});
+
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final customer = order.viewerRole == OrderRole.customer;
+    final name = customer ? order.designer.username : order.customer.username;
+    final (
+      IconData icon,
+      Color? tone,
+      String title,
+      String body,
+    ) = switch (order.status) {
+      OrderStatus.requested =>
+        customer
+            ? (
+                AppIcons.bell,
+                null,
+                l10n.padNoticeRequestedTitle,
+                l10n.padNoticeRequestedBody(name),
+              )
+            : (
+                AppIcons.bell,
+                null,
+                l10n.padNoticeDRequestedTitle,
+                l10n.padNoticeDRequestedBody,
+              ),
+      OrderStatus.quoted =>
+        customer
+            ? (
+                AppIcons.bell,
+                null,
+                l10n.padNoticeQuotedTitle,
+                l10n.padNoticeQuotedBody,
+              )
+            : (
+                AppIcons.bell,
+                null,
+                l10n.padNoticeDQuotedTitle,
+                l10n.padNoticeDQuotedBody,
+              ),
+      OrderStatus.declined => (
+        AppIcons.alertCircle,
+        colors.stateTight,
+        l10n.padNoticeDeclinedTitle,
+        customer
+            ? l10n.padNoticeDeclinedBody(name)
+            : l10n.padNoticeDDeclinedBody,
+      ),
+      OrderStatus.paid =>
+        customer
+            ? (
+                AppIcons.check,
+                colors.stateFits,
+                l10n.padNoticePaidTitle,
+                l10n.padNoticePaidBody(name),
+              )
+            : (
+                AppIcons.check,
+                colors.stateFits,
+                l10n.padNoticeDPaidTitle,
+                l10n.padNoticeDPaidBody,
+              ),
+      OrderStatus.inProgress =>
+        customer
+            ? (
+                AppIcons.bell,
+                null,
+                l10n.padNoticeInProgressTitle,
+                l10n.padNoticeInProgressBody(name),
+              )
+            : (
+                AppIcons.bell,
+                null,
+                l10n.padNoticeDInProgressTitle,
+                l10n.padNoticeDInProgressBody,
+              ),
+      OrderStatus.shipped => (
+        AppIcons.bell,
+        null,
+        l10n.padNoticeShippedTitle,
+        customer ? l10n.padNoticeShippedBody : l10n.padNoticeDShippedBody,
+      ),
+      OrderStatus.delivered => (
+        AppIcons.check,
+        colors.stateFits,
+        l10n.padNoticeDeliveredTitle,
+        customer ? l10n.padNoticeDeliveredBody : l10n.padNoticeDDeliveredBody,
+      ),
+      OrderStatus.disputed => (
+        AppIcons.alertCircle,
+        colors.stateTight,
+        l10n.padNoticeDisputedTitle,
+        l10n.padNoticeDisputedBody,
+      ),
+      OrderStatus.refunded => (
+        AppIcons.check,
+        colors.stateFits,
+        l10n.padNoticeRefundedTitle,
+        l10n.padNoticeRefundedBody,
+      ),
+      OrderStatus.cancelled => (
+        AppIcons.bell,
+        null,
+        l10n.padNoticeCancelledTitle,
+        l10n.padNoticeCancelledBody,
+      ),
+    };
+    return PadNotice(icon: icon, tone: tone, title: title, body: body);
+  }
+}
+
+/// The progress timeline: every event so far and the steps still to come.
+class _Timeline extends StatelessWidget {
+  const _Timeline({required this.order});
+
+  final Order order;
+
+  static const List<OrderStatus> _happyPath = <OrderStatus>[
+    OrderStatus.requested,
+    OrderStatus.quoted,
+    OrderStatus.paid,
+    OrderStatus.inProgress,
+    OrderStatus.shipped,
+    OrderStatus.delivered,
+  ];
+
+  static const Set<String> _errorKinds = <String>{
+    'declined',
+    'disputed',
+    'refunded',
+    'cancelled',
+  };
+
+  static const Set<OrderStatus> _settled = <OrderStatus>{
+    OrderStatus.delivered,
+    OrderStatus.refunded,
+    OrderStatus.declined,
+    OrderStatus.cancelled,
+  };
+
+  TimelineDotState _dotOf(OrderEvent event, {required bool last}) {
+    if (!last) return TimelineDotState.done;
+    if (_errorKinds.contains(event.kind) &&
+        order.status != OrderStatus.disputed) {
+      return TimelineDotState.current;
+    }
+    return _settled.contains(order.status)
+        ? TimelineDotState.done
+        : TimelineDotState.current;
+  }
+
+  String _label(BuildContext context, String kind) {
+    final l10n = context.l10n;
+    return switch (kind) {
+      'requested' => l10n.timelineRequested,
+      'quoted' => l10n.padTimelineQuoted,
+      'paid' => l10n.padTimelinePaid,
+      'in_progress' => l10n.padTimelineInProgress,
+      'shipped' => l10n.timelineShipped,
+      'delivered' => l10n.timelineDelivered,
+      'disputed' => l10n.padTimelineDisputed,
+      'declined' => l10n.timelineDeclined,
+      'refunded' => l10n.timelineRefunded,
+      'cancelled' => l10n.timelineCancelled,
+      final other => other,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final index = _happyPath.indexOf(order.status);
+    final pending = index < 0
+        ? const <OrderStatus>[]
+        : _happyPath.sublist(index + 1);
+
+    Widget row({
+      required TimelineDotState dot,
+      required String label,
+      required String meta,
+      required bool last,
+      bool strong = false,
+      bool dim = false,
+    }) {
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            TimelineConnector(state: dot, last: last),
+            const SizedBox(width: AppSpaceTokens.s12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AppSpaceTokens.s10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      label,
+                      style: (strong ? type.bodyStrong : type.body).copyWith(
+                        color: dim ? colors.textSecondary : colors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      meta,
+                      style: type.caption.copyWith(
+                        color: colors.textSecondary,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final events = order.events;
+    return Column(
+      children: <Widget>[
+        for (final (i, event) in events.indexed)
+          row(
+            dot: _dotOf(event, last: i == events.length - 1),
+            label: _label(context, event.kind),
+            meta: formatDateClock(event.createdAt),
+            strong: i == events.length - 1,
+            last: i == events.length - 1 && pending.isEmpty,
+          ),
+        for (final (i, status) in pending.indexed)
+          row(
+            dot: TimelineDotState.upcoming,
+            label: _label(context, status.wireName),
+            meta: l10n.timelinePending,
+            last: i == pending.length - 1,
+            dim: true,
+          ),
+      ],
+    );
+  }
+}
+
+/// The actions each state offers this side, under the timeline.
+class _Actions extends StatelessWidget {
+  const _Actions({
+    required this.order,
+    required this.paying,
+    required this.onDispute,
+    required this.viewModel,
+  });
+
+  final Order order;
+  final bool paying;
+  final VoidCallback onDispute;
+  final OrderDetailViewModel viewModel;
+
+  Future<void> _message(BuildContext context) =>
+      OrderThreadRoute(orderId: order.id).push<void>(context);
+
+  Future<void> _withdraw(BuildContext context) async {
+    final l10n = context.l10n;
+    final quoted = order.status == OrderStatus.quoted;
+    final confirmed = await showOrderConfirmSheet(
+      context,
+      title: quoted ? l10n.rejectQuoteSheetTitle : l10n.withdrawSheetTitle,
+      body: quoted ? l10n.rejectQuoteSheetBody : l10n.withdrawSheetBody,
+      confirmLabel: quoted ? l10n.orderRejectQuote : l10n.orderWithdraw,
+      destructive: true,
+    );
+    if ((confirmed ?? false) && context.mounted) {
+      await runAction(context, viewModel.withdraw);
+    }
+  }
+
+  Future<void> _confirmDelivery(BuildContext context) async {
+    final l10n = context.l10n;
+    final confirmed = await showOrderConfirmSheet(
+      context,
+      title: l10n.confirmDeliveryTitle,
+      body: l10n.confirmDeliveryBody(order.designer.username),
+      confirmLabel: l10n.ordersConfirmDelivery,
+    );
+    if ((confirmed ?? false) && context.mounted) {
+      await runAction(context, viewModel.confirmDelivery);
+    }
+  }
+
+  Future<void> _quote(BuildContext context) async {
+    final result = await showQuoteSheet(
+      context,
+      suggestedCents: order.budgetCents,
+      currency: order.currency,
+    );
+    if (result != null && context.mounted) {
+      await runAction(
+        context,
+        () => viewModel.sendQuote(result.$1, dueAt: result.$2),
+      );
+    }
+  }
+
+  Future<void> _decline(BuildContext context) async {
+    final result = await showDeclineSheet(context);
+    if (result != null && context.mounted) {
+      await runAction(
+        context,
+        () => viewModel.decline(result.$1, note: result.$2),
+      );
+    }
+  }
+
+  Future<void> _ship(BuildContext context) async {
+    final result = await showShipSheet(context);
+    if (result != null && context.mounted) {
+      await runAction(context, () => viewModel.ship(tracking: result.tracking));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final customer = order.viewerRole == OrderRole.customer;
+    final amount = order.quoteCents == null
+        ? ''
+        : formatMoney(order.quoteCents!, currency: order.currency);
+
+    Button action(
+      String label,
+      VoidCallback onPressed, {
+      ButtonKind kind = ButtonKind.secondary,
+      bool loading = false,
+    }) => Button(
+      label: label,
+      kind: kind,
+      expand: true,
+      loading: loading,
+      onPressed: onPressed,
+    );
+
+    final buttons = <Button>[];
+    if (customer) {
+      switch (order.status) {
+        case OrderStatus.requested:
+          buttons.add(
+            action(l10n.padCancelRequest, () => unawaited(_withdraw(context))),
+          );
+        case OrderStatus.quoted:
+          buttons
+            ..add(
+              action(
+                l10n.ordersPayCta(amount),
+                () => unawaited(
+                  runAction(
+                    context,
+                    viewModel.pay,
+                    failureText: l10n.payFailedToast,
+                  ),
+                ),
+                kind: ButtonKind.primary,
+                loading: paying,
+              ),
+            )
+            ..add(
+              action(l10n.padDeclineQuote, () => unawaited(_withdraw(context))),
+            );
+        case OrderStatus.declined:
+          buttons.add(
+            action(
+              l10n.padRequestAnother,
+              () => unawaited(
+                RequestRoute(postId: order.post.id).push<void>(context),
+              ),
+              kind: ButtonKind.primary,
+            ),
+          );
+        case OrderStatus.shipped:
+          buttons
+            ..add(
+              action(
+                l10n.ordersConfirmDelivery,
+                () => unawaited(_confirmDelivery(context)),
+                kind: ButtonKind.primary,
+              ),
+            )
+            ..add(
+              action(
+                l10n.padMessageDesigner,
+                () => unawaited(_message(context)),
+              ),
+            );
+        case OrderStatus.disputed:
+          buttons.add(
+            action(l10n.padMessageSupport, () => unawaited(_message(context))),
+          );
+        case OrderStatus.paid ||
+            OrderStatus.inProgress ||
+            OrderStatus.delivered:
+          buttons.add(
+            action(l10n.padMessageDesigner, () => unawaited(_message(context))),
+          );
+        case OrderStatus.refunded || OrderStatus.cancelled:
+          break;
+      }
+    } else {
+      switch (order.status) {
+        case OrderStatus.requested:
+          buttons
+            ..add(
+              action(
+                l10n.ordersSendQuote,
+                () => unawaited(_quote(context)),
+                kind: ButtonKind.primary,
+              ),
+            )
+            ..add(
+              action(
+                l10n.declineSubmit,
+                () => unawaited(_decline(context)),
+                kind: ButtonKind.quietDanger,
+              ),
+            );
+        case OrderStatus.paid:
+          buttons
+            ..add(
+              action(
+                l10n.orderStartWork,
+                () => unawaited(runAction(context, viewModel.startProgress)),
+                kind: ButtonKind.primary,
+              ),
+            )
+            ..add(
+              action(
+                l10n.padMessageCustomer,
+                () => unawaited(_message(context)),
+              ),
+            );
+        case OrderStatus.inProgress:
+          buttons
+            ..add(
+              action(
+                l10n.orderMarkShipped,
+                () => unawaited(_ship(context)),
+                kind: ButtonKind.primary,
+              ),
+            )
+            ..add(
+              action(
+                l10n.padMessageCustomer,
+                () => unawaited(_message(context)),
+              ),
+            );
+        case OrderStatus.quoted || OrderStatus.shipped || OrderStatus.delivered:
+          buttons.add(
+            action(l10n.padMessageCustomer, () => unawaited(_message(context))),
+          );
+        case OrderStatus.disputed:
+          buttons.add(
+            action(l10n.padMessageSupport, () => unawaited(_message(context))),
+          );
+        case OrderStatus.declined ||
+            OrderStatus.refunded ||
+            OrderStatus.cancelled:
+          break;
+      }
+    }
+
+    final disputable = switch (order.status) {
+      OrderStatus.paid || OrderStatus.inProgress || OrderStatus.shipped => true,
+      _ => false,
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s12,
+      children: <Widget>[
+        ...buttons,
+        if (disputable)
+          Align(
+            child: Button(
+              label: l10n.orderSomethingWrong,
+              kind: ButtonKind.ghost,
+              size: ButtonSize.sm,
+              onPressed: onDispute,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The measurement snapshot, delivery address and notes of an order.
+class _Details extends StatelessWidget {
+  const _Details({required this.order});
+
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final delivery = order.delivery;
+
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+      child: Text(
+        text,
+        style: type.bodyStrong.copyWith(color: colors.textPrimary),
+      ),
+    );
+
+    Widget row(IconData icon, String title, String detail) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s10),
+      child: Row(
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          Icon(icon, size: 24, color: colors.textPrimary),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  title,
+                  style: type.body.copyWith(color: colors.textPrimary),
+                ),
+                Text(
+                  detail,
+                  style: type.caption.copyWith(color: colors.textSecondary),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final snapshot = order.snapshot;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        heading(l10n.padDetailsMeasurements),
+        row(
+          AppIcons.ruler,
+          l10n.requestSnapshotValues(snapshot.measurements.length),
+          '${formatMonthDayYear(snapshot.measuredAt)} · ${snapshot.method}',
+        ),
+        for (final measurement in snapshot.measurements)
+          row(
+            AppIcons.ruler,
+            humanizeMeasureName(measurement.name),
+            '${formatCm(measurement.valueCm)} · '
+            '${formatCm(measurement.valueCm, MeasureUnit.cm)}',
+          ),
+        if (delivery != null) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s8),
+          heading(l10n.padDetailsDelivery),
+          row(
+            AppIcons.mapPin,
+            delivery.recipientName,
+            '${delivery.line1}, ${delivery.city}',
+          ),
+        ],
+        if (order.notes.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s8),
+          heading(l10n.padDetailsNotes),
+          row(LucideIcons.fileText, l10n.padDetailsNotes, order.notes),
+        ],
+      ],
+    );
+  }
+}
+
+/// The Open a Dispute page: the reason, the details, the photos and the
+/// submit that follows them.
+class OrderDisputePad extends ConsumerStatefulWidget {
+  const OrderDisputePad({
+    required this.orderId,
+    required this.onBack,
+    required this.onDone,
+    super.key,
+  });
+
+  final String orderId;
+  final VoidCallback onBack;
+  final VoidCallback onDone;
+
+  @override
+  ConsumerState<OrderDisputePad> createState() => _OrderDisputePadState();
+}
+
+class _OrderDisputePadState extends ConsumerState<OrderDisputePad> {
+  DisputeReason? _reason;
+  final TextEditingController _detail = TextEditingController();
+  bool _failed = false;
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _detail.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final reason = _reason;
+    if (reason == null || _sending) return;
+    setState(() {
+      _sending = true;
+      _failed = false;
+    });
+    try {
+      await ref
+          .read(orderDetailViewModelProvider(widget.orderId).notifier)
+          .openDispute(
+            reason,
+            detail: _detail.text.trim().isEmpty ? null : _detail.text.trim(),
+          );
+      if (mounted) widget.onDone();
+    } on Object {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final pinned = context.windowClass.isExpanded;
+    final submit = Button(
+      label: l10n.padDisputeSubmit,
+      expand: true,
+      loading: _sending,
+      onPressed: _reason == null ? null : () => unawaited(_submit()),
+    );
+    return PadPage(
+      title: l10n.padDisputeTitle,
+      onBack: widget.onBack,
+      footer: pinned ? PadFooter(child: submit) : null,
+      body: PadScroll(
+        top: AppSpaceTokens.s16,
+        children: <Widget>[
+          if (_failed)
+            PadNotice(
+              icon: AppIcons.alertCircle,
+              tone: colors.stateDanger,
+              title: l10n.padDisputeFailedTitle,
+              body: l10n.padDisputeFailedBody,
+            ),
+          PadSelectField(
+            label: l10n.padDisputeReason,
+            value: _reason == null
+                ? null
+                : disputeReasonLabel(context, _reason!),
+            hintText: l10n.disputeReasonPlaceholder,
+            onPressed: () async {
+              final picked = await showAppSelectSheet<DisputeReason>(
+                context,
+                title: l10n.padDisputeReason,
+                selected: _reason,
+                options: <AppSelectOption<DisputeReason>>[
+                  for (final reason in DisputeReason.values)
+                    AppSelectOption<DisputeReason>(
+                      value: reason,
+                      label: disputeReasonLabel(context, reason),
+                    ),
+                ],
+              );
+              if (picked != null) setState(() => _reason = picked);
+            },
+          ),
+          const SizedBox(height: AppSpaceTokens.s16),
+          AppTextField(
+            label: l10n.padDisputeDetails,
+            controller: _detail,
+            minLines: 1,
+            maxLines: 4,
+            maxLength: 500,
+            hintText: l10n.disputeDetailHint,
+            helperText: l10n.padDisputeHint,
+          ),
+          const SizedBox(height: AppSpaceTokens.s16),
+          Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              Icon(AppIcons.camera, size: 24, color: colors.textSecondary),
+              Text(
+                l10n.padDisputeAddPhotos,
+                style: type.body.copyWith(color: colors.textPrimary),
+              ),
+            ],
+          ),
+          if (!pinned) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s24),
+            submit,
+          ],
+        ],
+      ),
+    );
+  }
+}

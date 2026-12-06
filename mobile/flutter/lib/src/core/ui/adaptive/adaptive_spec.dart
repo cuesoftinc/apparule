@@ -73,6 +73,7 @@ const List<String> _noRailPrefixes = <String>[
   '/signin',
   '/welcome',
   '/onboarding',
+  '/request',
 ];
 
 bool _under(String path, String prefix) =>
@@ -101,6 +102,16 @@ AdaptiveDestination? _destinationOf(
   }
   return null;
 }
+
+/// The Orders list beside an order, its thread or its pages (expanded).
+bool _isOrdersPanes(String path) =>
+    _under(path, '/orders') || path.startsWith('/messages/order/');
+
+/// The order pages draw on the app's Ground, not the white Surface.
+bool _onGround(String path) =>
+    _under(path, '/orders') ||
+    _under(path, '/request') ||
+    path.startsWith('/messages/order/');
 
 /// Resolves the frame for [path] in [windowClass]. Compact windows get the
 /// phone layout untouched. [captureResults] is the Capture flow showing its
@@ -136,6 +147,8 @@ AdaptiveSpec adaptiveSpecFor(
     column = AdaptiveColumn.discover;
   } else if (expanded && _under(path, '/post')) {
     column = AdaptiveColumn.post;
+  } else if (expanded && _isOrdersPanes(path)) {
+    kind = AdaptiveFrameKind.region;
   } else if (results) {
     kind = expanded ? AdaptiveFrameKind.region : AdaptiveFrameKind.column;
   } else if (_under(path, '/capture')) {
@@ -147,6 +160,6 @@ AdaptiveSpec adaptiveSpecFor(
     active: _destinationOf(path, captureResults: results),
     column: column,
     immersive: immersive,
-    grey: _under(path, '/capture') && !results,
+    grey: (_under(path, '/capture') && !results) || _onGround(path),
   );
 }

@@ -13,6 +13,7 @@ class SplitPanes extends StatelessWidget {
     required this.secondary,
     required this.primaryWidth,
     this.divider = true,
+    this.ground,
     this.platform,
     super.key,
   });
@@ -23,6 +24,9 @@ class SplitPanes extends StatelessWidget {
 
   /// The hairline between the panes; the profile frames draw none.
   final bool divider;
+
+  /// The ground under the panes: the Surface unless a frame draws the Ground.
+  final Color? ground;
   final AppPlatform? platform;
 
   /// The left inset that puts the panes at [AdaptiveMetrics.splitStart].
@@ -40,7 +44,7 @@ class SplitPanes extends StatelessWidget {
         right: AdaptiveMetrics.splitEndGap,
       ),
       child: ColoredBox(
-        color: colors.bgSurface,
+        color: ground ?? colors.bgSurface,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = primaryWidth(constraints.maxWidth);
