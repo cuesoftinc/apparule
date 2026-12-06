@@ -1,16 +1,21 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider, themeInitScript } from "@/design/ThemeProvider";
 import { AuthProvider } from "@/auth/AuthContext";
 import SkipLink from "@/components/ui/SkipLink";
 
-// Design-system type (design.md §2): Inter — the family the Figma library
-// renders — self-hosted via next/font (variable font, so the ramp's
-// 400/600/700 are all real weights, no synthetic bolding). Exposed as a CSS
-// variable consumed by the token layer (--ap-font-sans), which keeps the
-// system stack as fallback.
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+// Design-system type (Figma file A): Plus Jakarta Sans for body and labels,
+// Space Grotesk for names, titles, counts and prices; self-hosted via
+// next/font and exposed as CSS variables for the token layer.
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-jakarta",
+});
+const grotesk = Space_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-grotesk",
+});
 
 export const metadata: Metadata = {
   // Absolute base for og/twitter images, canonicals and other metadata
@@ -33,7 +38,7 @@ export default function RootLayout({
     // before React hydrates the <html> element.
     <html
       lang="en"
-      className={`${inter.variable} h-full antialiased`}
+      className={`${jakarta.variable} ${grotesk.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

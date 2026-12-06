@@ -1,25 +1,28 @@
 "use client";
 
-// B1 right column: own measurement-freshness card (MI-11) + suggested
-// designers (Follow, MI-7). Renders from the vault + suggestions
-// controllers; hidden below xl by the feed view.
+// B1 right column — Figma "Side Column" (320 px): Freshness Card (MI-11:
+// "Your Measurements · Measured Nd ago · Retake") and "Suggested Designers"
+// with See All and Person Rows (Follow, MI-7). Hidden below xl by the feed.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ChevronRight } from "lucide-react";
 import { formatAgoPhrase } from "@/lib/format";
 import { useVault } from "@/controllers/use-vault";
 import { useSuggestions } from "@/controllers/use-suggestions";
 import { useAuth } from "@/auth/AuthContext";
 import { Avatar, freshnessRing } from "@/components/ui/Avatar";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { Tooltip } from "@/components/ui/Tooltip";
 import { UserRow } from "@/components/ui/UserRow";
 import { useToasts } from "../toast-context";
 
 export function FeedSidebar({
   onUnfollow,
+  hideFreshness = false,
 }: {
   /** Unfollow goes through the view's confirm sheet (MI-7). */
   onUnfollow: (username: string, unfollow: () => Promise<void>) => void;
+  /** The feed failed to load: the card steps aside (Figma error frame). */
+  hideFreshness?: boolean;
 }) {
   const { account } = useAuth();
   const router = useRouter();
@@ -32,74 +35,90 @@ export function FeedSidebar({
   return (
     <aside
       aria-label="Your measurements and suggestions"
-      className="flex w-80 flex-col gap-6"
+      className="flex w-80 flex-col pt-3"
     >
-      {/* Figma 176:72: bordered freshness card — ring avatar + "Measured Nd
-          ago" + "Retake for sharper fit → Vault" link. */}
-      <section
-        aria-label="Measurement freshness"
-        className="flex items-center gap-3 rounded-card border border-border p-4"
-      >
-        {vault.loading ? (
-          <Skeleton kind="avatar" />
-        ) : (
-          <>
-            <Tooltip
-              label={
-                latestComplete
-                  ? `Measured ${formatAgoPhrase(latestComplete.created_at)} — retake?`
-                  : "No measurements yet"
-              }
-              placement="bottom"
-            >
+      {hideFreshness ? null : (
+        <section
+          aria-label="Measurement freshness"
+          className="flex min-h-[74px] items-center gap-3 rounded-card border border-border px-4 py-3"
+        >
+          {vault.loading ? (
+            <Skeleton kind="avatar" className="size-10" />
+          ) : (
+            <>
               <Link
                 href="/dashboard/vault"
                 aria-label="Open your measurement vault"
+                className="shrink-0"
               >
                 <Avatar
-                  size={56}
+                  size={40}
                   name={account?.display_name ?? "You"}
+                  src={account?.avatar_url}
                   ring={freshnessRing(vault.freshness)}
                 />
               </Link>
-            </Tooltip>
-            <div className="min-w-0">
-              <p className="text-body font-semibold text-text">
-                {latestComplete
-                  ? `Measured ${formatAgoPhrase(latestComplete.created_at)}`
-                  : "No measurements yet"}
-              </p>
-              <Link href="/dashboard/vault" className="text-caption text-link">
-                {vault.freshness === "fresh" || !latestComplete
-                  ? "Open vault →"
-                  : "Retake for sharper fit → Vault"}
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-display text-body font-semibold text-text">
+                  Your Measurements
+                </p>
+                <p className="truncate text-micro text-text-2">
+                  {latestComplete
+                    ? `Measured ${formatAgoPhrase(latestComplete.created_at)}`
+                    : "No measurements yet"}
+                </p>
+              </div>
+              <Link
+                href="/dashboard/vault"
+                className="rounded-card px-2 py-1 font-display text-body font-bold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+              >
+                {latestComplete ? "Retake" : "Measure"}
               </Link>
-            </div>
-          </>
-        )}
-      </section>
+            </>
+          )}
+        </section>
+      )}
 
-      <section aria-label="Suggested designers" className="flex flex-col gap-1">
-        <header>
-          <h2 className="text-body font-semibold text-text-2">
-            Suggested designers
+      <section aria-label="Suggested designers" className="flex flex-col">
+        <header className="flex h-12 items-center justify-between pl-1 pr-2 pt-1">
+          <h2 className="font-display text-body font-semibold text-text">
+            Suggested Designers
           </h2>
+          <Link
+            href="/dashboard/explore"
+            className="flex items-center gap-0.5 rounded-card px-1 text-micro text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none"
+          >
+            See All
+            <ChevronRight size={16} aria-hidden />
+          </Link>
         </header>
         {suggestions.loading ? (
-          <Skeleton kind="line" />
+          <ul aria-busy="true" className="flex flex-col">
+            {Array.from({ length: 4 }, (_, i) => (
+              <li key={i} className="flex h-16 items-center gap-3 px-1">
+                <Skeleton kind="avatar" className="size-10" />
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <Skeleton kind="line" className="h-2.5 w-full rounded-pill" />
+                  <Skeleton kind="line" className="h-2.5 w-20 rounded-pill" />
+                </div>
+              </li>
+            ))}
+          </ul>
         ) : suggestions.rows.length === 0 ? (
           <p className="text-caption text-text-2">
             You follow everyone we know — explore for more.
           </p>
         ) : (
           <ul>
-            {suggestions.rows.map((row) => (
+            {suggestions.rows.slice(0, 3).map((row) => (
               <li key={row.username}>
                 <UserRow
                   username={row.username}
+                  name={row.display_name}
                   meta={row.meta ?? undefined}
                   avatarUrl={row.avatar_url}
-                  verified={row.verified}
+                  avatarSize={40}
+                  className="h-16 px-1 py-0"
                   trailing={row.viewer_follows ? "following" : "follow"}
                   onFollow={() =>
                     suggestions.toggleFollow(row).catch(() =>

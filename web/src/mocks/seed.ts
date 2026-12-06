@@ -370,6 +370,13 @@ interface SeedPostInput {
   createdDaysAgo: number;
 }
 
+/** Posts that fit the seeded customer's latest measurements (Fits You). */
+const FITS_POSTS = new Set([
+  "post-ankara-gown",
+  "post-asooke-set",
+  "post-agbada",
+]);
+
 const designerById = new Map(seedDesigners.map((d) => [d.id, d]));
 
 function makePost(input: SeedPostInput): Post {
@@ -382,6 +389,7 @@ function makePost(input: SeedPostInput): Post {
       display_name: designer.display_name,
       avatar_url: designer.avatar_url,
       verified: designer.verified,
+      city: designer.location?.city,
     },
     caption: input.caption,
     style_tags: input.tags,
@@ -399,6 +407,9 @@ function makePost(input: SeedPostInput): Post {
     })),
     like_count: input.likes,
     comment_count: input.comments,
+    repost_count: Math.round(input.likes / 6),
+    share_count: Math.round(input.likes / 3),
+    fits_you: FITS_POSTS.has(input.id),
     liked: false,
     saved: false,
     created_at: daysAgo(input.createdDaysAgo),
