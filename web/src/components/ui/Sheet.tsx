@@ -137,7 +137,12 @@ export function Sheet({
             </RadixDialog.Close>
           </header>
           {stepper ? <StepperHeader stepper={stepper} /> : null}
-          <div className={clsx("overflow-y-auto", centered ? "px-5 pb-5 pt-1" : "p-4")}>
+          <div
+            className={clsx(
+              "overflow-y-auto",
+              centered ? "px-5 pb-5 pt-1" : "p-4",
+            )}
+          >
             {children}
           </div>
         </RadixDialog.Content>
@@ -154,7 +159,10 @@ function StepperHeader({ stepper }: { stepper: SheetStepper }) {
     <div data-testid="sheet-stepper" className="px-5 pt-2">
       <div className="flex gap-2" aria-hidden>
         {stepper.steps.map((name, i) => (
-          <span key={name} className="h-0.5 flex-1 overflow-hidden rounded-pill bg-border">
+          <span
+            key={name}
+            className="h-0.5 flex-1 overflow-hidden rounded-pill bg-border"
+          >
             <span
               className={clsx(
                 "block h-full bg-accent transition-[width] duration-300 ease-standard motion-reduce:transition-none",

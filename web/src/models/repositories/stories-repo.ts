@@ -1,11 +1,7 @@
 // Stories repository — api.md §2.6: tray, an account's stories, views,
 // viewers (author only), delete, reply.
 import { apiFetch, type Page } from "@/lib/api";
-import type {
-  Story,
-  StoryTrayItem,
-  StoryViewers,
-} from "../entities/story";
+import type { Story, StoryTrayItem, StoryViewers } from "../entities/story";
 
 export const storiesRepo = {
   /** GET /v1/stories/tray — own ring first, then unseen and live. */

@@ -57,7 +57,10 @@ export function StoryRing({
       data-kind={kind}
       data-size={size}
       style={{ width: size, height: size }}
-      className={clsx("relative inline-grid shrink-0 place-items-center", className)}
+      className={clsx(
+        "relative inline-grid shrink-0 place-items-center",
+        className,
+      )}
     >
       {ringed ? (
         <span

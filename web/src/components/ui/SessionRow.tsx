@@ -58,7 +58,9 @@ export function SessionRow({
             selected ? "border-accent" : "border-line-strong",
           )}
         >
-          {selected ? <span className="size-2.5 rounded-pill bg-accent" /> : null}
+          {selected ? (
+            <span className="size-2.5 rounded-pill bg-accent" />
+          ) : null}
         </span>
       ) : null}
       <div className="min-w-0 flex-1">

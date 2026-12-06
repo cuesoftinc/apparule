@@ -48,7 +48,9 @@ export function useStoryViewer(username: string) {
     if (seenSent.current.has(id)) return;
     seenSent.current.add(id);
     void storiesRepo.markSeen([id]).catch(() => undefined);
-    setStories((all) => all.map((s) => (s.id === id ? { ...s, seen: true } : s)));
+    setStories((all) =>
+      all.map((s) => (s.id === id ? { ...s, seen: true } : s)),
+    );
   }, []);
 
   const remove = useCallback(async (id: string) => {

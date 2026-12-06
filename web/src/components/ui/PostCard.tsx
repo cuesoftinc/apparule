@@ -100,7 +100,10 @@ export function PostCard({
   const media = post.media;
   const sponsored = post.sponsored !== undefined;
   const name = post.designer.display_name;
-  const subline = [sponsored ? "Sponsored" : post.designer.city, "Made to Measure"]
+  const subline = [
+    sponsored ? "Sponsored" : post.designer.city,
+    "Made to Measure",
+  ]
     .filter(Boolean)
     .join(" · ");
   const approx =
@@ -133,10 +136,7 @@ export function PostCard({
   return (
     <article
       data-testid="post-card"
-      className={clsx(
-        "flex w-full max-w-[630px] flex-col bg-bg",
-        className,
-      )}
+      className={clsx("flex w-full max-w-[630px] flex-col bg-bg", className)}
     >
       {post.reposted_by ? (
         <p
@@ -328,11 +328,7 @@ export function PostCard({
             !captionOpen && "line-clamp-2",
           )}
         >
-          {authorHref ? (
-            <Link href={authorHref}>{name}</Link>
-          ) : (
-            name
-          )}{" "}
+          {authorHref ? <Link href={authorHref}>{name}</Link> : name}{" "}
           {post.caption}
           {!captionOpen && post.caption.length > 80 ? (
             <>

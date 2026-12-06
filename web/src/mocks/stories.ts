@@ -157,10 +157,7 @@ function accountOf(store: MockStore, username: string): StoryAccount {
     username,
     display_name: account.display_name,
     avatar_url:
-      account.avatar_url ??
-      designer?.avatar_url ??
-      post?.media[0]?.url ??
-      null,
+      account.avatar_url ?? designer?.avatar_url ?? post?.media[0]?.url ?? null,
   };
 }
 
@@ -197,9 +194,7 @@ export function storyTray(
     ),
   ].filter((a) => store.follows.has(`${viewer.id}:${a}`));
   const rows = authors.map((author) => {
-    const own = store.stories.filter(
-      (s) => s.author === author && visible(s),
-    );
+    const own = store.stories.filter((s) => s.author === author && visible(s));
     const unseen = own.some(
       (s) => !store.storySeen.has(`${viewer.id}:${s.id}`),
     );
@@ -225,9 +220,7 @@ export function accountStories(
   viewerUsername: string,
 ): Story[] {
   const viewer = store.accountByUsername(viewerUsername);
-  const rows = store.stories.filter(
-    (s) => s.author === username && visible(s),
-  );
+  const rows = store.stories.filter((s) => s.author === username && visible(s));
   if (rows.length === 0) {
     throw new MockApiError("not_found", "Story not found", 404);
   }

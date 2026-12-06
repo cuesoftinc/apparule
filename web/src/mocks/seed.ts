@@ -371,7 +371,11 @@ interface SeedPostInput {
 }
 
 /** Posts that fit the seeded customer's latest measurements (Fits You). */
-const FITS_POSTS = new Set(["post-ankara-gown", "post-asooke-set", "post-agbada"]);
+const FITS_POSTS = new Set([
+  "post-ankara-gown",
+  "post-asooke-set",
+  "post-agbada",
+]);
 
 const designerById = new Map(seedDesigners.map((d) => [d.id, d]));
 

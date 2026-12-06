@@ -116,7 +116,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         {/* id + tabIndex: the SkipLink (root layout) targets #main and
             focus must land programmatically. */}
         <ShellChromeProvider
-          value={{ openCreate: () => setChooserOpen(true), unread: unreadCount > 0 }}
+          value={{
+            openCreate: () => setChooserOpen(true),
+            unread: unreadCount > 0,
+          }}
         >
           <main
             id="main"
@@ -129,7 +132,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         <PhoneTabBar
           activeKey={activeKey === "profile" ? "profile" : activeKey}
           messagesDot={ordersBadge > 0}
-          profileHref={account ? `/dashboard/${account.username}` : "/dashboard/profile"}
+          profileHref={
+            account ? `/dashboard/${account.username}` : "/dashboard/profile"
+          }
           avatarUrl={account?.avatar_url ?? null}
           name={account?.display_name ?? "You"}
         />

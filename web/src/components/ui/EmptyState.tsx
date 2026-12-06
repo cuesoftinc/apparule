@@ -127,7 +127,9 @@ export function EmptyState({
         {line ?? spec.line}
       </p>
       <Button
-        kind={spec.ctaKind === "gradient-primary" ? "gradient-primary" : "tonal"}
+        kind={
+          spec.ctaKind === "gradient-primary" ? "gradient-primary" : "tonal"
+        }
         size="sm"
         onClick={onCta}
         className="mt-2"

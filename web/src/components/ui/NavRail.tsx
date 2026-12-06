@@ -162,7 +162,9 @@ export function NavRail({
             className={itemClasses(false, expanded)}
           >
             <ThemeIcon size={24} />
-            {expanded ? <span className="flex-1 truncate text-left">Appearance</span> : null}
+            {expanded ? (
+              <span className="flex-1 truncate text-left">Appearance</span>
+            ) : null}
           </button>
         </li>
         <li>
@@ -174,7 +176,9 @@ export function NavRail({
             className={itemClasses(false, expanded)}
           >
             <CircleHelp size={24} />
-            {expanded ? <span className="flex-1 truncate">Help and Support</span> : null}
+            {expanded ? (
+              <span className="flex-1 truncate">Help and Support</span>
+            ) : null}
           </a>
         </li>
       </ul>

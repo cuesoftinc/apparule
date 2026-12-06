@@ -17,18 +17,14 @@ import {
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Image from "next/image";
-import {
-  CircleAlert,
-  ChevronRight,
-  Heart,
-  Send,
-  Shirt,
-  X,
-} from "lucide-react";
+import { CircleAlert, ChevronRight, Heart, Send, Shirt, X } from "lucide-react";
 import type { Story, StoryAccount } from "@/models";
 import { formatAgo, formatMoney } from "@/lib/format";
 import { storiesRepo } from "@/models/repositories/stories-repo";
-import { useStoryViewer, useStoryViewers } from "@/controllers/use-story-viewer";
+import {
+  useStoryViewer,
+  useStoryViewers,
+} from "@/controllers/use-story-viewer";
 import { useReport } from "@/controllers/use-moderation";
 import type { ReportReason } from "@/models";
 import { Button } from "@/components/ui/Button";
@@ -80,7 +76,9 @@ export function StoryViewerDialog(props: StoryViewerDialogProps) {
           <RadixDialog.Title className="sr-only">
             {username ? `Story by ${username}` : "Story"}
           </RadixDialog.Title>
-          {username ? <ViewerBody key={username} {...props} username={username} /> : null}
+          {username ? (
+            <ViewerBody key={username} {...props} username={username} />
+          ) : null}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
@@ -432,7 +430,9 @@ function ViewerBody({
                   <CircleAlert size={24} aria-hidden />
                 </span>
                 <h2 className="font-display text-body-lg font-bold text-text">
-                  {isOwn ? "Couldn't load your story" : "Couldn't load this story"}
+                  {isOwn
+                    ? "Couldn't load your story"
+                    : "Couldn't load this story"}
                 </h2>
                 <p className="mt-1 text-body text-text-2">
                   Check your connection and try again.
@@ -510,7 +510,8 @@ function ViewerBody({
               )}
               onSubmit={(e) => {
                 e.preventDefault();
-                if (replyText.trim()) void sendReply({ body: replyText.trim() });
+                if (replyText.trim())
+                  void sendReply({ body: replyText.trim() });
               }}
             >
               <input
@@ -583,7 +584,10 @@ function ViewerBody({
               if (left === 0) onClose();
               else setProgress(0);
             } catch {
-              showToast({ kind: "error", message: "Couldn't delete the story" });
+              showToast({
+                kind: "error",
+                message: "Couldn't delete the story",
+              });
             }
           }}
         />
@@ -626,7 +630,9 @@ function Segments({
           >
             <span
               data-testid={i === current ? "segment-current" : undefined}
-              style={{ width: `${(reduced && i === current ? 1 : fill) * 100}%` }}
+              style={{
+                width: `${(reduced && i === current ? 1 : fill) * 100}%`,
+              }}
               className="block h-full bg-on-media"
             />
           </span>
@@ -686,13 +692,7 @@ function SideCard({
           : "left-[calc(50%+var(--card-h)*0.5625/2+48px)]",
       )}
     >
-      <Image
-        src={url}
-        alt=""
-        fill
-        sizes="320px"
-        className="object-cover"
-      />
+      <Image src={url} alt="" fill sizes="320px" className="object-cover" />
       <span aria-hidden className="absolute inset-0 bg-immersive/40" />
     </button>
   );
@@ -730,7 +730,12 @@ function StoryMenu({
       className="absolute right-4 top-16 z-30 w-56 overflow-hidden rounded-card bg-bg text-text shadow-lg"
     >
       {isOwn ? (
-        <button role="menuitem" type="button" className={item} onClick={onViewers}>
+        <button
+          role="menuitem"
+          type="button"
+          className={item}
+          onClick={onViewers}
+        >
           Viewers
         </button>
       ) : reporting ? (

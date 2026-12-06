@@ -207,7 +207,9 @@ export function useFeed(
       }));
     apply(reposted, delta);
     try {
-      await (reposted ? postsRepo.repost(post.id) : postsRepo.unrepost(post.id));
+      await (reposted
+        ? postsRepo.repost(post.id)
+        : postsRepo.unrepost(post.id));
     } catch {
       apply(!reposted, -delta);
       throw new Error("repost_failed");

@@ -11,7 +11,8 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const actor = actorUsername(request);
     const store = getStore();
-    const tab = url.searchParams.get("tab") === "for_you" ? "for_you" : "following";
+    const tab =
+      url.searchParams.get("tab") === "for_you" ? "for_you" : "following";
     const page = store.rankedPage(
       actor,
       `feed:${tab}`,
@@ -19,7 +20,8 @@ export async function GET(request: Request) {
       url.searchParams.get("cursor"),
       parseLimit(url),
     );
-    const sponsoredId = tab === "for_you" ? sponsoredPostId(store, actor) : null;
+    const sponsoredId =
+      tab === "for_you" ? sponsoredPostId(store, actor) : null;
     return jsonResponse({
       ...page,
       items: page.items.map((p) =>

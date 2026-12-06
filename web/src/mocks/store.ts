@@ -1863,10 +1863,7 @@ export class MockStore {
       subject_id: subjectId,
       subject_preview: {
         text:
-          post?.caption ??
-          comment?.body ??
-          storyRow?.text_overlay ??
-          subjectId,
+          post?.caption ?? comment?.body ?? storyRow?.text_overlay ?? subjectId,
         thumb_url: post?.media[0]?.url ?? storyRow?.media_url ?? null,
         author_username:
           post?.designer.username ??

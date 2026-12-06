@@ -72,7 +72,10 @@ export function UserRow({
         <button
           type="button"
           onClick={onFollow}
-          className={clsx(PILL, "border border-border text-text hover:bg-hover active:bg-pressed")}
+          className={clsx(
+            PILL,
+            "border border-border text-text hover:bg-hover active:bg-pressed",
+          )}
         >
           Follow
         </button>
@@ -80,7 +83,10 @@ export function UserRow({
         <button
           type="button"
           onClick={onFollowingTap}
-          className={clsx(PILL, "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed")}
+          className={clsx(
+            PILL,
+            "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed",
+          )}
         >
           Following
         </button>
