@@ -3,7 +3,7 @@ import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
+import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,7 +23,7 @@ class OrderThreadScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final inbox = ref.watch(inboxProvider);
     final match = inbox.value?.where((c) => c.orderId == orderId).firstOrNull;
-    if (match != null) return ChatScreen(id: match.id);
+    if (match != null) return ChatEntry(id: match.id);
     return Scaffold(
       backgroundColor: context.appColors.bgSurface,
       body: SafeArea(

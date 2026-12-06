@@ -33,8 +33,8 @@ import 'package:apparule/src/features/measurements/presentation/guide_screen.dar
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
-import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
+import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_screen.dart';
 import 'package:apparule/src/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
@@ -611,7 +611,7 @@ class ChatRoute extends GoRouteData with $ChatRoute {
   final String id;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) => ChatScreen(id: id);
+  Widget build(BuildContext context, GoRouterState state) => ChatEntry(id: id);
 }
 
 /// Story routes.

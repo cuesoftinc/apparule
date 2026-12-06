@@ -5,6 +5,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_composer.dart';
@@ -248,11 +249,27 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
         .username;
     // Figma sheet: 581 dp of content over the system inset (the frame's 24 dp
     // safe area), never taller than the screen below the status bar.
-    final inset = keyboard > 0 ? 0.0 : media.padding.bottom;
-    final height = math.min(
-      581 + inset,
-      media.size.height - keyboard - media.padding.top - AppSpaceTokens.s12,
+    // From medium windows up it is a centred card, 540 wide and 640 high with
+    // every corner round (the iPad frames).
+    final card = context.windowClass.hasRail;
+    final inset = keyboard > 0 || card ? 0.0 : media.padding.bottom;
+    final height = card
+        ? math.min(640.0, media.size.height - keyboard - 2 * 32)
+        : math.min(
+            581 + inset,
+            media.size.height -
+                keyboard -
+                media.padding.top -
+                AppSpaceTokens.s12,
+          );
+    final cardWidth = math.min(
+      540.0,
+      media.size.width - 2 * AppSpaceTokens.s16,
     );
+    final cardLeft = card ? (media.size.width - cardWidth) / 2 : 0.0;
+    final cardBottom = card
+        ? keyboard + math.max(32.0, (media.size.height - keyboard - height) / 2)
+        : keyboard;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -270,16 +287,18 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
             ),
           ),
           Positioned(
-            left: 0,
-            right: 0,
-            bottom: keyboard,
+            left: cardLeft,
+            right: cardLeft,
+            bottom: cardBottom,
             height: height,
             child: Transform.translate(
               offset: Offset(0, _dragOffset),
               child: ClipRRect(
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(context.appRadii.xl),
-                ),
+                borderRadius: card
+                    ? BorderRadius.circular(32)
+                    : BorderRadius.vertical(
+                        top: Radius.circular(context.appRadii.xl),
+                      ),
                 child: ColoredBox(
                   color: colors.bgSurface,
                   child: Column(

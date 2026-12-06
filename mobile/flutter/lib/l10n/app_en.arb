@@ -1868,6 +1868,14 @@
   "@messagesEmptyBody": {
     "description": "Inbox empty body."
   },
+  "messagesSelectTitle": "Select a Message",
+  "@messagesSelectTitle": {
+    "description": "Detail pane of Messages on a tablet while no thread is open: title."
+  },
+  "messagesSelectBody": "Choose a conversation from the list to read it here.",
+  "@messagesSelectBody": {
+    "description": "Detail pane of Messages on a tablet while no thread is open: body."
+  },
   "messagesEmptyAction": "New Message",
   "@messagesEmptyAction": {
     "description": "Inbox empty button."

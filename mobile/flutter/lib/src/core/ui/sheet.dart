@@ -1,4 +1,6 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,18 +107,23 @@ class Sheet extends StatelessWidget {
     final media = MediaQuery.of(context);
     final maxHeight = media.size.height * 0.85;
     final ios = AppPlatform.resolve(context, platform).isIos;
+    // From medium windows up the sheet is a centred card with every corner
+    // round, the page dimmed behind it (the iPad frames).
+    final card = context.windowClass.hasRail;
+    final cardWidth = card
+        ? (media.size.width - 2 * AppSpaceTokens.s16).clamp(0.0, 540.0)
+        : size.maxWidth;
 
     // The surface runs to the screen's bottom edge; the home indicator or
     // gesture bar inset is padding inside it (Figma `Safe Area`).
     return Align(
-      alignment: Alignment.bottomCenter,
+      alignment: card ? Alignment.center : Alignment.bottomCenter,
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: size.maxWidth,
-          maxHeight: maxHeight,
-        ),
+        constraints: BoxConstraints(maxWidth: cardWidth, maxHeight: maxHeight),
         child: ClipRRect(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(radii.xl)),
+          borderRadius: card
+              ? BorderRadius.circular(32)
+              : BorderRadius.vertical(top: Radius.circular(radii.xl)),
           child: ColoredBox(
             color: colors.bgElev,
             child: Column(
@@ -183,7 +190,7 @@ class Sheet extends StatelessWidget {
                     child: child,
                   ),
                 ),
-                SizedBox(height: media.padding.bottom),
+                SizedBox(height: card ? 0 : media.padding.bottom),
               ],
             ),
           ),
