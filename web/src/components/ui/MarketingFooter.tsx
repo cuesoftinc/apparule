@@ -6,6 +6,7 @@
 import clsx from "clsx";
 import { ShieldCheck } from "lucide-react";
 import { BrandWordmark } from "./BrandWordmark";
+import { LanguageSelect } from "./LanguageSelect";
 
 export interface FooterColumn {
   heading: string;
@@ -143,16 +144,7 @@ export function MarketingFooter({
             <ShieldCheck size={14} aria-hidden />
             Security policy
           </a>
-          <label className="flex items-center gap-2">
-            <span className="sr-only">Language</span>
-            <select
-              aria-label="Language"
-              defaultValue="en"
-              className="rounded-card border border-border bg-bg-elev px-2 py-1 text-caption text-text"
-            >
-              <option value="en">English</option>
-            </select>
-          </label>
+          <LanguageSelect />
         </div>
       </div>
     </footer>
