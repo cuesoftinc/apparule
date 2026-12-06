@@ -9,8 +9,13 @@ import { useAuth } from "@/auth/AuthContext";
 import { useSettingsData } from "./settings-context";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { LineField, lineInputClass, PaneError, PaneHeader } from "./PaneParts";
+import {
+  Bone,
+  LineField,
+  lineInputClass,
+  PaneError,
+  PaneHeader,
+} from "./PaneParts";
 
 const ACCOUNT_HREF = "/dashboard/settings/account";
 
@@ -89,7 +94,7 @@ export function DeleteAccountPane() {
           </div>
         </>
       ) : step === "review" ? (
-        <div className="flex flex-1 flex-col gap-2 px-4 pb-8 pt-4">
+        <div className="flex flex-1 flex-col gap-2 px-4 pb-8 pt-2">
           <p className="text-body-lg text-text-2">
             Your account is deleted after 30 days, and signing in before then
             cancels it.
@@ -106,8 +111,8 @@ export function DeleteAccountPane() {
             >
               {GONE.map((row) => (
                 <li key={row.title} className="flex items-center gap-3">
-                  <Skeleton kind="avatar" className="size-5" />
-                  <Skeleton kind="line" className="h-3 w-40 rounded-pill" />
+                  <Bone className="size-5 shrink-0 rounded-pill" />
+                  <Bone className="h-3 w-[190px] rounded-pill" />
                 </li>
               ))}
             </ul>
@@ -152,7 +157,7 @@ export function DeleteAccountPane() {
         </div>
       ) : (
         <form
-          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-4"
+          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (armed && !settings.deleting) void remove();
