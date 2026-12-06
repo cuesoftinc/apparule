@@ -10,17 +10,18 @@ import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The capture guide states: searching (outline pulses gently, MI-12) /
-/// aligned (outline turns green, "Ready to Capture") / countdown
-/// (CountdownRing slot) / qc-hint (QCHintChip slot, first-failure-only).
-enum CaptureGuide { searching, aligned, countdown, qcHint }
+/// ready (camera live, dashed outline, "Ready to Capture") / aligned (outline
+/// turns green, "Ready to Capture") / countdown (CountdownRing slot) /
+/// qc-hint (QCHintChip slot, first-failure-only).
+enum CaptureGuide { searching, ready, aligned, countdown, qcHint }
 
 /// CaptureOverlay — the guide drawn over the camera viewport, after the
 /// Figma `Art · Camera View` (27:331): an unscrimmed viewport on a rounded
 /// hairline card, four 24 px corner marks in the secondary text colour, a
 /// dashed accent body outline and a neutral Guide Pill at the top ("Fit Your
-/// Whole Body in the Outline"). Aligned turns the outline solid green and
-/// swaps the pill for the green "Ready to Capture" Ready Chip at the bottom;
-/// the countdown shows the same chip under the ring.
+/// Whole Body in the Outline"). Ready, aligned and the countdown add the green
+/// "Ready to Capture" Ready Chip at the bottom; aligned turns the outline
+/// solid green and the countdown shows the ring.
 /// `pose` swaps the silhouette and the pill copy (side: the right-profile
 /// outline, "Turn your right side to the camera"). The silhouette is the
 /// Figma `Capture Guide` full-body outline (head to feet), placed by
@@ -69,7 +70,10 @@ class CaptureOverlay extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
 
     final aligned = guide == CaptureGuide.aligned;
-    final ready = aligned || guide == CaptureGuide.countdown;
+    final ready =
+        aligned ||
+        guide == CaptureGuide.ready ||
+        guide == CaptureGuide.countdown;
     final viewport = Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -93,7 +97,7 @@ class CaptureOverlay extends StatelessWidget {
         ),
         // Below the over-media bar and clear of the notch (Alignment y =
         // 2 * 0.175 - 1).
-        if (!ready)
+        if (guide != CaptureGuide.qcHint)
           Align(
             alignment: card ? Alignment.topCenter : const Alignment(0, -0.65),
             child: Padding(

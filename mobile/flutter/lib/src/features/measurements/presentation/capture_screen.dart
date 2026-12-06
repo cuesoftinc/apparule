@@ -5,6 +5,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_overlay.dart';
 import 'package:apparule/src/core/ui/chip.dart';
@@ -143,6 +144,7 @@ class CaptureScreen extends ConsumerWidget {
             state: state,
             viewModel: viewModel,
             onBack: back,
+            onHelp: help,
           ),
           CaptureStep.permission => Column(
             children: <Widget>[
@@ -202,8 +204,8 @@ class _CameraStep extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onHelp;
 
-  /// Header, step indicator, tips, controls and gaps around the camera card.
-  static const double _chrome = 304;
+  /// The shortest the screen draws before it scrolls.
+  static const double _minHeight = 700;
 
   @override
   Widget build(BuildContext context) {
@@ -211,17 +213,16 @@ class _CameraStep extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
+    final ios = AppPlatform.resolve(context, null).isIos;
     final side = state.pose == CapturePose.side;
     final counting = state.countdown != null;
     final dev = camera is CameraServiceFake ? const _DevScenarioAction() : null;
 
     return LayoutBuilder(
       builder: (context, box) {
-        final cardHeight = (box.maxHeight - _chrome).clamp(260, 540).toDouble();
-        final spare = math.max<double>(0, box.maxHeight - _chrome - cardHeight);
         return SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: SizedBox(
+            height: math.max(box.maxHeight, _minHeight),
             child: Column(
               children: <Widget>[
                 AppHeader(
@@ -241,21 +242,21 @@ class _CameraStep extends StatelessWidget {
                     0,
                   ),
                   child: AppStepIndicator(
-                    step: side ? 2 : 1,
+                    step: 1,
                     label: side ? l10n.captureStepSide : l10n.captureStepFront,
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpaceTokens.s20,
-                    AppSpaceTokens.s12,
-                    AppSpaceTokens.s20,
-                    0,
-                  ),
-                  child: SizedBox(
-                    height: cardHeight,
-                    // The dev QC selector sits on the card corner: the header's
-                    // iOS action slot is 80 px, too small for it and Help.
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s12,
+                      AppSpaceTokens.s20,
+                      0,
+                    ),
+                    // The dev QC selector sits on the card corner: the
+                    // header's iOS action slot is 80 px, too small for it and
+                    // Help.
                     child: Stack(
                       children: <Widget>[
                         Positioned.fill(
@@ -264,6 +265,8 @@ class _CameraStep extends StatelessWidget {
                             pose: state.pose,
                             guide: counting
                                 ? CaptureGuide.countdown
+                                : state.cameraReady
+                                ? CaptureGuide.ready
                                 : CaptureGuide.searching,
                             countdown: state.countdown ?? CountdownCount.three,
                             child: state.cameraReady
@@ -324,7 +327,8 @@ class _CameraStep extends StatelessWidget {
                     ],
                   ),
                 ),
-                SizedBox(height: spare),
+                // Figma's flexible spacer: 47 px on iOS, 62 px on Android.
+                SizedBox(height: ios ? 47 : 62),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpaceTokens.s20,
@@ -332,40 +336,34 @@ class _CameraStep extends StatelessWidget {
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: <Widget>[
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 128),
-                            child: _HeightField(
-                              heightCm: state.heightCm,
-                              radius: radii.md,
-                              onPressed: () => _editHeight(context),
-                            ),
-                          ),
+                      SizedBox(
+                        width: 128,
+                        child: _HeightField(
+                          heightCm: state.heightCm,
+                          radius: radii.md,
+                          onPressed: () => _editHeight(context),
                         ),
                       ),
                       AppShutterButton(
                         semanticLabel: l10n.captureShutterLabel,
+                        onMedia: true,
                         onPressed: state.cameraReady
                             ? () => unawaited(viewModel.captureNow())
                             : null,
                       ),
-                      Expanded(
-                        child: SizedBox(
-                          height: 72,
-                          child: Align(
+                      SizedBox(
+                        width: 128,
+                        height: 40,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
                             alignment: Alignment.centerRight,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerRight,
-                              child: AppChip(
-                                label: l10n.captureTimerChip,
-                                selected: state.autoTimer,
-                                onPressed: viewModel.toggleAutoTimer,
-                              ),
+                            child: AppChip(
+                              label: l10n.captureTimerChip,
+                              selected: state.autoTimer,
+                              onPressed: viewModel.toggleAutoTimer,
                             ),
                           ),
                         ),
@@ -392,9 +390,9 @@ class _CameraStep extends StatelessWidget {
 }
 
 /// The Figma `Height Input` of the capture controls: label, then a 52 px
-/// field with the height in feet and inches and in cm. A tap opens the
-/// height sheet. (AppTextField pads 16 px, which would clip both readings
-/// in the 128 px slot, so this is the Input's chrome at 12 px.)
+/// field on a hairline with the height in feet and inches and in cm. A tap
+/// opens the height sheet. (AppTextField pads 16 px, which would clip both
+/// readings in the 128 px slot, so this is the Input's chrome at 12 px.)
 class _HeightField extends StatelessWidget {
   const _HeightField({
     required this.heightCm,
@@ -440,9 +438,9 @@ class _HeightField extends StatelessWidget {
                   horizontal: AppSpaceTokens.s12,
                 ),
                 decoration: BoxDecoration(
-                  color: colors.bgSurface,
-                  borderRadius: shape,
-                  border: Border.all(color: colors.lineStrong),
+                  border: Border(
+                    bottom: BorderSide(color: colors.lineHairline),
+                  ),
                 ),
                 child: Row(
                   spacing: AppSpaceTokens.s8,
@@ -693,20 +691,24 @@ class _QcFailStep extends StatelessWidget {
   }
 }
 
-/// Results step — Figma `Measurements`: the Measurement Rows with the
-/// Verify chip on every low-confidence read (capture-qc.md §4) and the
-/// edit pencil; "Save to Vault" primary, "Retake" discards and restarts the
-/// two-pose sequence.
+/// Results step — Figma `Measurements`: the Women and Men and in and cm
+/// switches, one Measurement Row per measure (a value and a chevron that opens
+/// the measure to correct it) with the Verify dot on every low-confidence read
+/// (capture-qc.md §4), and "Save to Vault" pinned under the list. "Retake
+/// Photos" sits after the last row and discards the session; the header's
+/// trailing action is Help on iOS and History on Android.
 class _ResultsStep extends StatelessWidget {
   const _ResultsStep({
     required this.state,
     required this.viewModel,
     required this.onBack,
+    required this.onHelp,
   });
 
   final CaptureState state;
   final CaptureViewModel viewModel;
   final VoidCallback onBack;
+  final VoidCallback onHelp;
 
   @override
   Widget build(BuildContext context) {
@@ -714,6 +716,7 @@ class _ResultsStep extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
+    final ios = AppPlatform.resolve(context, null).isIos;
     final session = state.session;
     if (session == null) return const SizedBox.shrink();
 
@@ -726,9 +729,17 @@ class _ResultsStep extends StatelessWidget {
       eyebrow: l10n.resultsEyebrow,
       heading: l10n.resultsHeading,
       onBack: onBack,
-      trailingLabel: l10n.resultsHistory,
-      onTrailing: () => unawaited(const VaultRoute().push<void>(context)),
+      trailingLabel: ios ? l10n.captureHelp : l10n.resultsHistory,
+      onTrailing: ios
+          ? onHelp
+          : () => unawaited(const VaultRoute().push<void>(context)),
       animate: true,
+      template: state.template,
+      onTemplateChanged: state.template == null || state.saving
+          ? null
+          : (template) => unawaited(viewModel.switchTemplate(template)),
+      initialUnit: state.unit,
+      onUnitChanged: viewModel.setUnit,
       readout: AppFitReadout(
         wrap: true,
         fit: verify == 0 ? AppFit.fits : AppFit.tight,
@@ -748,7 +759,7 @@ class _ResultsStep extends StatelessWidget {
             valueCm: measurement.valueCm,
             verify:
                 measurement.confidence != null && measurement.confidence! < 0.7,
-            onEdit: () => unawaited(
+            onTap: () => unawaited(
               showMeasurementEditSheet(
                 context,
                 name: measurement.name,
@@ -757,23 +768,16 @@ class _ResultsStep extends StatelessWidget {
                     viewModel.correctMeasurement(measurement.name, value),
               ),
             ),
-            onTap: null,
           ),
       ],
-      // The APP-005 privacy line, after the last row.
-      footer: Text(
-        l10n.captureResultsPrivacyNote,
-        style: typography.caption.copyWith(color: colors.textSecondary),
-      ),
-      actions: Column(
+      // The APP-005 privacy line, then the retake, after the last row.
+      footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpaceTokens.s8,
+        spacing: AppSpaceTokens.s12,
         children: <Widget>[
-          Button(
-            label: l10n.resultsSave,
-            expand: true,
-            loading: state.saving,
-            onPressed: viewModel.save,
+          Text(
+            l10n.captureResultsPrivacyNote,
+            style: typography.caption.copyWith(color: colors.textSecondary),
           ),
           Button(
             label: l10n.resultsRetakePhotos,
@@ -782,6 +786,12 @@ class _ResultsStep extends StatelessWidget {
             onPressed: state.saving ? null : viewModel.retakeSession,
           ),
         ],
+      ),
+      actions: Button(
+        label: l10n.resultsSave,
+        expand: true,
+        loading: state.saving,
+        onPressed: viewModel.save,
       ),
     );
   }

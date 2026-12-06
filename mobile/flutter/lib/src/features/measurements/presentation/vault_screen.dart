@@ -154,7 +154,7 @@ Future<void> _showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
 }
 
 /// The loading frame mirrors the loaded layout: the header with its static
-/// heading, the read-out block, the column header, row blocks and the two
+/// heading, the read-out block, the unit switch, row blocks and the two
 /// action blocks (MI-19: skeletons, never a bare spinner).
 class _VaultSkeleton extends StatelessWidget {
   const _VaultSkeleton();
@@ -162,9 +162,6 @@ class _VaultSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
 
     return Column(
       children: <Widget>[
@@ -182,23 +179,16 @@ class _VaultSkeleton extends StatelessWidget {
           ),
           child: _SkeletonBlock(height: 2),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s20,
-            vertical: AppSpaceTokens.s4,
+        const Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s12,
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s4,
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              Text(
-                l10n.resultsColumnMeasurement,
-                style: typography.caption.copyWith(color: colors.textSecondary),
-              ),
-              Text(
-                l10n.resultsColumnUnits,
-                style: typography.caption.copyWith(color: colors.textSecondary),
-              ),
-            ],
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Skeleton.block(width: 101, height: 44, round: true),
           ),
         ),
         const Expanded(
@@ -348,7 +338,7 @@ class _VaultBody extends ConsumerWidget {
             verify:
                 metric.latest.confidence != null &&
                 metric.latest.confidence! < 0.7,
-            onEdit: () => unawaited(
+            onTap: () => unawaited(
               showMeasurementEditSheet(
                 context,
                 name: metric.name,
@@ -363,7 +353,6 @@ class _VaultBody extends ConsumerWidget {
                     ),
               ),
             ),
-            onTap: () => unawaited(_showHistorySheet(context, metric.name)),
           ),
       ],
       // Consent and retention notice with the B4 rights links, both
@@ -424,14 +413,6 @@ class _VaultBody extends ConsumerWidget {
       ),
     );
   }
-}
-
-Future<void> _showHistorySheet(BuildContext context, String metricName) {
-  return Sheet.show<void>(
-    context,
-    title: context.l10n.vaultHistoryTitle(humanizeMeasureName(metricName)),
-    child: _HistorySheet(metricName: metricName),
-  );
 }
 
 Future<void> _showSessionsSheet(BuildContext context) {
@@ -519,42 +500,6 @@ Future<void> _shareMeasurements(
           );
         }
       }
-  }
-}
-
-/// One metric's history sheet (pages.md C7): session rows with date, method
-/// and the value that session recorded, each exportable and deletable.
-class _HistorySheet extends ConsumerWidget {
-  const _HistorySheet({required this.metricName});
-
-  final String metricName;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final sessions =
-        ref.watch(vaultViewModelProvider).value ?? const <MeasurementSession>[];
-
-    final rows = <(MeasurementSession, Measurement)>[
-      for (final session in sessions)
-        for (final measurement in session.measurements)
-          if (measurement.name == metricName) (session, measurement),
-    ];
-
-    if (rows.isEmpty) return const _ClosingSheet();
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        for (final (session, measurement) in rows)
-          _SessionRow(
-            session: session,
-            subtitle: session.isManual
-                ? context.l10n.vaultSessionManual
-                : context.l10n.vaultSessionScan,
-            value: formatCm(measurement.valueCm),
-          ),
-      ],
-    );
   }
 }
 

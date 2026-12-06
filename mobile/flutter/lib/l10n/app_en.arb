@@ -278,15 +278,6 @@
   "@vaultDeleteAll": {
     "description": "The B4-parity rights links — both resolve at the B7 Account & data screen."
   },
-  "vaultHistoryTitle": "{name} History",
-  "@vaultHistoryTitle": {
-    "description": "C7 metric history sheet title (pages.md C7 = B4: sessions list, method chips, delete session).",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "vaultDeleteSession": "Delete Session",
   "vaultSessionDeleted": "Session deleted",
   "vaultExportSession": "Export Session",
@@ -409,8 +400,8 @@
   "captureHeaderTitle": "Body Capture",
   "captureHelp": "Help",
   "captureBack": "Back",
-  "captureStepFront": "Pose 1 of 2 · Front Photo",
-  "captureStepSide": "Pose 2 of 2 · Side Photo",
+  "captureStepFront": "Step 1 of 2 · Front Photo",
+  "captureStepSide": "Step 1 of 2 · Side Photo",
   "captureStepCheck": "Quality Check",
   "captureTip1": "Stand 2–3 m away",
   "captureTip2": "Arms slightly out",
@@ -459,8 +450,8 @@
     }
   },
   "resultsVerifyDetail": "Check these with a tape for best accuracy.",
-  "resultsColumnMeasurement": "Measurement",
-  "resultsColumnUnits": "Inches · Centimetres",
+  "resultsUnitIn": "in",
+  "resultsUnitCm": "cm",
   "resultsVerify": "Verify",
   "resultsEdit": "Edit {name}",
   "@resultsEdit": {

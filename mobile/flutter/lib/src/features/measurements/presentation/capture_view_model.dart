@@ -12,6 +12,7 @@ import 'package:apparule/src/features/measurements/data/measurement_repository.d
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_actions.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -52,9 +53,9 @@ abstract class CaptureState with _$CaptureState {
     /// The camera acquired and previewing.
     @Default(false) bool cameraReady,
 
-    /// The Timer chip: on (default) the viewfinder arms the 3-2-1 by itself
-    /// after the searching beat; off, only the shutter captures.
-    @Default(true) bool autoTimer,
+    /// The Timer chip: off (default, Figma) only the shutter captures; on, the
+    /// viewfinder arms the 3-2-1 by itself after the searching beat.
+    @Default(false) bool autoTimer,
 
     /// Non-null while the 3-2-1 runs (MI-12).
     CountdownCount? countdown,
@@ -74,6 +75,10 @@ abstract class CaptureState with _$CaptureState {
 
     /// The `pending_save` result (results step).
     MeasurementSession? session,
+
+    /// The field set [session] was measured with; the results switch re-reads
+    /// the photos with the other one.
+    MeasurementTemplate? template,
 
     /// First-failure-only QC wire code + its failing pose (qc-fail step).
     String? qcFailCode,
@@ -277,14 +282,14 @@ class CaptureViewModel extends _$CaptureViewModel {
 
   /// One request carries both images + height (api.md `POST /measure`:
   /// `image_front` + `image_side` + `user_height_cm`).
-  Future<void> _submit() async {
+  Future<void> _submit([MeasurementTemplate? chosen]) async {
     final front = state.frontPhoto;
     final side = state.sidePhoto;
     if (front == null || side == null) return;
     // A-10b: a scan maps the customer's full template; the capture screen
     // gates on a null template exactly like manual entry, so a missing
     // one here is a programming error, not a user state.
-    final template = await ref.read(manualTemplateProvider.future);
+    final template = chosen ?? await ref.read(manualTemplateProvider.future);
     if (template == null) {
       throw StateError('capture submitted without a measurement template');
     }
@@ -301,7 +306,11 @@ class CaptureViewModel extends _$CaptureViewModel {
           );
       _pendingSessionId = session.id;
       if (!ref.mounted) return;
-      state = state.copyWith(step: CaptureStep.results, session: session);
+      state = state.copyWith(
+        step: CaptureStep.results,
+        session: session,
+        template: template,
+      );
     } on CaptureQcException catch (error) {
       if (!ref.mounted) return;
       // Per-pose, first-failure-only — the repository already reports
@@ -361,6 +370,18 @@ class CaptureViewModel extends _$CaptureViewModel {
       qcFailPose: null,
     );
     _armAutoCapture();
+  }
+
+  /// The results Women and Men switch: discards the pending session and
+  /// reads the same two photos with the other field set.
+  Future<void> switchTemplate(MeasurementTemplate template) async {
+    final session = state.session;
+    if (session == null || state.template == template || state.saving) return;
+    await ref.read(measurementRepositoryProvider).discardSession(session.id);
+    _pendingSessionId = null;
+    if (!ref.mounted) return;
+    state = state.copyWith(session: null);
+    await _submit(template);
   }
 
   /// "Save to vault" — flips the pending session `complete` through the
