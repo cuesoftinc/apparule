@@ -29,7 +29,9 @@ function setup() {
   return { onOpenChange, onBlocked };
 }
 
-beforeEach(() => block.mockReset());
+beforeEach(() => {
+  block.mockReset();
+});
 
 describe("BlockDialog", () => {
   it("says who, what blocking does and that they are not told", () => {
