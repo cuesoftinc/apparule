@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/reel_player.dart';
@@ -195,7 +196,10 @@ void main() {
           final width = tester.getSize(post.first).width;
           final column = phone
               ? size.size.width
-              : (size.size.width >= 800 ? 560.0 : 520.0);
+              : AdaptiveMetrics.columnWidth(
+                  size.size.width,
+                  AdaptiveMetrics.railClearIos,
+                );
           expect(width, closeTo(column, 1));
         });
       });
