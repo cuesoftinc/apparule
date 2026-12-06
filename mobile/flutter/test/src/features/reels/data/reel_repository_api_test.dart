@@ -314,7 +314,7 @@ void main() {
     final clip = File('${Directory.systemTemp.path}/reel_cut.mp4')
       ..writeAsBytesSync(<int>[0, 0, 0, 20]);
     final cover = File('${Directory.systemTemp.path}/reel_cover.jpg')
-      ..writeAsBytesSync(<int>[0xff, 0xd8, 0xff]);
+      ..writeAsBytesSync(<int>[1, 2, 3]);
     addTearDown(clip.deleteSync);
     addTearDown(cover.deleteSync);
     final repo = ReelRepositoryApi(
