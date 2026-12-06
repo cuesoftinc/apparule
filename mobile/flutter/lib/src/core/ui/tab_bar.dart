@@ -1,7 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
