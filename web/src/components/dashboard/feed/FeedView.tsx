@@ -86,7 +86,7 @@ export function FeedView() {
       ...others.filter((i) => i.has_live),
       ...own,
       ...others.filter((i) => !i.has_live),
-    ].map((i) => i.account.username);
+    ].map((i) => i.account);
   }, [tray.items]);
 
   const openStory = (item: StoryTrayItem) =>
@@ -157,7 +157,7 @@ export function FeedView() {
   return (
     // Figma body: 630px feed column + 64px gap + 320px side column, centred
     // in the main area (1196 = 91 + 1014 + 91 at 1440).
-    <div className="mx-auto flex w-fit max-w-full justify-center gap-16 px-0 pb-6 md:pt-6">
+    <div className="mx-auto flex w-full justify-center gap-16 pb-6 md:pt-6">
       <div className="flex w-full min-w-0 max-w-[630px] flex-col gap-3">
         <h1 className="sr-only">Home feed</h1>
         <PhoneHomeHeader onCreate={chrome.openCreate} unread={chrome.unread} />
@@ -231,10 +231,8 @@ export function FeedView() {
         accounts={storyAccounts}
         ownUsername={account?.username ?? null}
         onNavigate={setStoryUser}
-        onClose={(seenUsername) => {
-          if (seenUsername) tray.markAccountSeen(seenUsername);
-          setStoryUser(null);
-        }}
+        onClose={() => setStoryUser(null)}
+        onAccountSeen={tray.markAccountSeen}
         onOpenLook={(postId) => {
           setStoryUser(null);
           setOpenPostId(postId);

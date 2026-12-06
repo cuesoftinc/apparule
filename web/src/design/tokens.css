@@ -56,6 +56,7 @@
   --ap-overlay-hover: #1e24330f;
   --ap-overlay-pressed: #1e24331f;
   --ap-immersive: #0e1220; /* story and reel ground, both themes */
+  --ap-immersive-card: #1e2433; /* story card ground, both themes */
   --ap-scrim: #1e2433;
   --ap-on-media: #ffffff;
   --ap-on-media-soft: #ffffffcc;
@@ -152,6 +153,7 @@
   --ap-overlay-hover: #eef1f614;
   --ap-overlay-pressed: #eef1f624;
   --ap-immersive: #0e1220;
+  --ap-immersive-card: #1e2433;
   --ap-scrim: #0e1220;
   --ap-on-media: #ffffff;
   --ap-on-media-soft: #ffffffcc;
@@ -242,6 +244,7 @@
     --ap-overlay-hover: #eef1f614;
     --ap-overlay-pressed: #eef1f624;
     --ap-immersive: #0e1220;
+  --ap-immersive-card: #1e2433;
     --ap-scrim: #0e1220;
     --ap-on-media: #ffffff;
     --ap-on-media-soft: #ffffffcc;

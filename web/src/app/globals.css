@@ -37,6 +37,7 @@
   --color-tight-tint: var(--ap-tight-tint);
   --color-live: var(--ap-live-badge);
   --color-immersive: var(--ap-immersive);
+  --color-immersive-card: var(--ap-immersive-card);
   --color-scrim: var(--ap-scrim);
   --color-on-media: var(--ap-on-media);
   --color-on-media-soft: var(--ap-on-media-soft);

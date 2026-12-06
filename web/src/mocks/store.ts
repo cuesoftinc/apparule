@@ -1855,16 +1855,24 @@ export class MockStore {
     const reporter = this.accountByUsername(reporterUsername);
     const post = this.posts.find((p) => p.id === subjectId);
     const comment = this.comments.find((c) => c.id === subjectId);
+    const storyRow = this.stories.find((st) => st.id === subjectId);
     const report: Report = {
       id: id("rep"),
       reporter: { id: reporter.id, username: reporter.username },
       subject_kind: subjectKind,
       subject_id: subjectId,
       subject_preview: {
-        text: post?.caption ?? comment?.body ?? subjectId,
-        thumb_url: post?.media[0]?.url ?? null,
+        text:
+          post?.caption ??
+          comment?.body ??
+          storyRow?.text_overlay ??
+          subjectId,
+        thumb_url: post?.media[0]?.url ?? storyRow?.media_url ?? null,
         author_username:
-          post?.designer.username ?? comment?.author.username ?? null,
+          post?.designer.username ??
+          comment?.author.username ??
+          storyRow?.author ??
+          null,
       },
       reason,
       detail: detail ?? null,
