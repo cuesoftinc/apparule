@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { AnchorHTMLAttributes, ReactNode } from "react";
 import clsx from "clsx";
 import { CheckMark, Glyph, type GlyphName } from "./landing-glyphs";
 import { LandingImage } from "./LandingImage";
@@ -27,6 +27,8 @@ const ICONS = {
   home: "home",
   hanger: "hanger",
   bookmark: "hanger",
+  camera: "camera",
+  card: "credit-card",
 } as const satisfies Record<string, GlyphName>;
 export type IconName = keyof typeof ICONS;
 
@@ -95,17 +97,16 @@ export function FitsYou() {
   );
 }
 
-/** Round button of the landing: Primary (accent fill) and Secondary (raised). */
+/** Round button of the landing: Primary (accent fill), Secondary (raised) and Ghost (accent text). */
 export function LandingButton({
   href,
   variant = "primary",
   children,
   className,
-}: {
+  ...rest
+}: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
   href: string;
-  variant?: "primary" | "secondary";
-  children: ReactNode;
-  className?: string;
+  variant?: "primary" | "secondary" | "ghost";
 }) {
   return (
     <Magnetic
@@ -116,11 +117,14 @@ export function LandingButton({
         MOTION,
         FOCUS,
         "active:scale-[0.98] motion-reduce:active:scale-100",
-        variant === "primary"
-          ? "bg-ln-accent text-ln-on-accent hover:bg-ln-accent-pressed"
-          : "bg-ln-raised text-ln-text hover:bg-ln-line",
+        variant === "primary" &&
+          "bg-ln-accent text-ln-on-accent hover:bg-ln-accent-pressed",
+        variant === "secondary" && "bg-ln-raised text-ln-text hover:bg-ln-line",
+        variant === "ghost" &&
+          "text-ln-accent-pressed hover:bg-ln-hover active:bg-ln-pressed",
         className,
       )}
+      {...rest}
     >
       {children}
     </Magnetic>
@@ -137,7 +141,7 @@ export function SectionHeader({
 }: {
   eyebrow: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   center?: boolean;
   titleId?: string;
   headingLevel?: "h1" | "h2";
@@ -154,7 +158,9 @@ export function SectionHeader({
       <Heading id={titleId} data-words="" className={TYPE.section}>
         <SplitWords text={title} />
       </Heading>
-      <p className={clsx(TYPE.lead, "max-w-[900px]")}>{subtitle}</p>
+      {subtitle ? (
+        <p className={clsx(TYPE.lead, "max-w-[900px]")}>{subtitle}</p>
+      ) : null}
     </Reveal>
   );
 }

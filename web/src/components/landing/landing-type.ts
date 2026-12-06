@@ -20,6 +20,7 @@ export const TYPE = {
   label: "font-ln-body font-semibold text-[12px] leading-4 text-ln-text",
   labelFits: "font-ln-body font-semibold text-[12px] leading-4 text-ln-fits",
   button: "font-ln-body font-bold text-[15px] leading-5",
+  code: "font-ln-mono font-normal text-[13px] leading-5 text-ln-text",
   name: "font-ln-display font-bold text-[14px] leading-5 text-ln-text",
   price:
     "font-ln-display font-bold text-base leading-5 text-ln-text [font-variant-numeric:tabular-nums]",

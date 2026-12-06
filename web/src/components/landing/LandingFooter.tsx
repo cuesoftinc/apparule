@@ -4,7 +4,7 @@ import { isOpenSourceEdition } from "@/lib/edition";
 import { FOOTER } from "./landing-content";
 import { FOCUS, MOTION, TYPE } from "./landing-type";
 import { Reveal } from "./motion/Reveal";
-import { OPEN_SOURCE_FOOTER_COLUMN } from "./open-source-links";
+import { OPEN_SOURCE_FOOTER_COLUMN } from "./open-source-content";
 import { Container } from "./parts";
 
 // Landing Footer (Figma): brand block and three link columns (Explore, Legal,

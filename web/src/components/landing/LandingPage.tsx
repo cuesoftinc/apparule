@@ -11,7 +11,7 @@ import { Marketplace } from "./Marketplace";
 import { ScrollScenes } from "./ScrollScenes";
 import { Trust } from "./Trust";
 import { LandingMotion } from "./motion/LandingMotion";
-import { landingBody, landingDisplay } from "./landing-fonts";
+import { landingBody, landingDisplay, landingMono } from "./landing-fonts";
 
 // apparule.com, Figma file A, page Landing · apparule.com: nav, hero, the
 // marketplace feed, how it works, scroll scenes (or their Reduced Motion
@@ -32,6 +32,7 @@ export function LandingPage({
         "landing flex min-h-screen flex-col bg-ln-ground font-ln-body text-ln-text",
         landingDisplay.variable,
         landingBody.variable,
+        landingMono.variable,
       )}
     >
       <LandingNav />

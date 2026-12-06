@@ -6,7 +6,7 @@ import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { NAV_LINKS } from "./landing-content";
 import { FOCUS, MOTION, TYPE } from "./landing-type";
-import { OPEN_SOURCE_NAV_LINKS } from "./open-source-links";
+import { OPEN_SOURCE_NAV_LINKS } from "./open-source-content";
 import { LandingButton } from "./parts";
 
 // Landing Nav Bar (Figma): the wordmark, four text links from 834 px wide,

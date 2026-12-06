@@ -5,7 +5,7 @@
 import type { Metadata } from "next";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { todayIso } from "@/data/fashion-events";
-import { OpenSourceSections } from "@/components/home/OpenSourceSections";
+import { OpenSourceSections } from "@/components/landing/open-source/OpenSourceSections";
 import { PageViewTracker } from "@/components/home/PageViewTracker";
 import { isOpenSourceEdition } from "@/lib/edition";
 

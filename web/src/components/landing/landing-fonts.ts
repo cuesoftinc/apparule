@@ -3,7 +3,11 @@
 // Bound to --font-ln-display-face and --font-ln-body-face on the .landing
 // wrapper; globals.css maps them to the font-ln-display and font-ln-body
 // utilities.
-import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
+import {
+  JetBrains_Mono,
+  Plus_Jakarta_Sans,
+  Space_Grotesk,
+} from "next/font/google";
 
 export const landingDisplay = Space_Grotesk({
   subsets: ["latin"],
@@ -17,4 +21,12 @@ export const landingBody = Plus_Jakarta_Sans({
   weight: ["400", "600", "700"],
   display: "swap",
   variable: "--font-ln-body-face",
+});
+
+// Code (Figma text style): JetBrains Mono 400, 13/20, for the install commands.
+export const landingMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400"],
+  display: "swap",
+  variable: "--font-ln-mono-face",
 });

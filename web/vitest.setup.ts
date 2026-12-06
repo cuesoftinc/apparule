@@ -11,6 +11,7 @@ vi.mock("next/font/google", () => {
   return {
     Space_Grotesk: loader("space-grotesk"),
     Plus_Jakarta_Sans: loader("plus-jakarta-sans"),
+    JetBrains_Mono: loader("jetbrains-mono"),
   };
 });
 

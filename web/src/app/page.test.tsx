@@ -5,7 +5,7 @@ import { FOOTER, NAV_LINKS } from "@/components/landing/landing-content";
 import {
   OPEN_SOURCE_FOOTER_COLUMN,
   OPEN_SOURCE_NAV_LINKS,
-} from "@/components/landing/open-source-links";
+} from "@/components/landing/open-source-content";
 import HomePage from "./page";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -32,40 +32,38 @@ const LANDING_IDS = [
   "trust",
   "get-the-app",
 ];
-const OPEN_SOURCE_IDS = ["developers", "self-host", "faq", "community"];
+const OPEN_SOURCE_IDS = ["developers", "self-host", "faq", "community", ""];
 
 const mainSectionIds = (container: HTMLElement) =>
   [...container.querySelectorAll("main > section")].map((s) => s.id);
 
 describe("HomePage editions", () => {
-  it("open-source: the landing, then the open-source sections, inside main", () => {
+  it("open-source: the landing, then the five open-source sections, in the same main", () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
     const { container } = render(<HomePage />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    const wrapper = container.querySelector(
-      "main > [data-testid='open-source-sections']",
-    )!;
-    expect(wrapper).not.toBeNull();
-    expect(mainSectionIds(container)).toEqual(LANDING_IDS);
-    const last = container.querySelector("main")!.lastElementChild;
-    expect(last).toBe(wrapper);
-    const ids = [...wrapper.querySelectorAll("section[id]")].map((s) => s.id);
-    expect(ids).toEqual(OPEN_SOURCE_IDS);
+    expect(container.querySelectorAll("main")).toHaveLength(1);
+    expect(mainSectionIds(container)).toEqual([
+      ...LANDING_IDS,
+      ...OPEN_SOURCE_IDS,
+    ]);
+    expect(container.querySelector("main")!.lastElementChild).toHaveAttribute(
+      "data-tone",
+      "ground",
+    );
   });
 
   it("commercial: the landing alone, no open-source section", () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "commercial");
     const { container } = render(<HomePage />);
     expect(mainSectionIds(container)).toEqual(LANDING_IDS);
-    expect(screen.queryByTestId("open-source-sections")).toBeNull();
-    for (const id of OPEN_SOURCE_IDS)
+    for (const id of OPEN_SOURCE_IDS.filter(Boolean))
       expect(container.querySelector(`#${id}`), id).toBeNull();
   });
 
   it("unset means commercial", () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", undefined);
     const { container } = render(<HomePage />);
-    expect(screen.queryByTestId("open-source-sections")).toBeNull();
     expect(container.querySelector("#self-host")).toBeNull();
     expect(mainSectionIds(container)).toEqual(LANDING_IDS);
   });
