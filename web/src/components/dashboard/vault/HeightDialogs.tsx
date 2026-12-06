@@ -47,7 +47,7 @@ function HeightForm({
 
   return (
     <form
-      className="flex flex-col gap-4 px-6 pb-6 pt-4"
+      className="flex flex-col gap-4 px-4 pb-2 pt-2"
       onSubmit={(e) => {
         e.preventDefault();
         if (cm === null) {
@@ -98,7 +98,7 @@ export function HeightStepDialog({
       size="sm"
       testId="height-step-dialog"
     >
-      <p className="px-6 pt-1 text-caption text-text-2">Step 1 of 2 · Height</p>
+      <p className="px-4 pt-1 text-caption text-text-2">Step 1 of 2 · Height</p>
       <HeightForm
         system={system}
         onSystemChange={onSystemChange}
