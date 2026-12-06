@@ -6,6 +6,7 @@
 // line) → submit (Idempotency-Key) → confetti ≤800ms + "View order".
 // Render-only: all state lives in useRequestStepper.
 import { useState } from "react";
+import { useAuth } from "@/auth/AuthContext";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
@@ -92,7 +93,18 @@ export function RequestStepperSheet({
   post,
   onOpenChange,
 }: RequestStepperSheetProps) {
-  const stepper = useRequestStepper(post);
+  const { account } = useAuth();
+  const location = account?.profile_location;
+  const stepper = useRequestStepper(post, {
+    ...(account ? { recipient_name: account.display_name } : {}),
+    ...(location
+      ? {
+          city: location.city,
+          state: location.state,
+          country: location.country,
+        }
+      : {}),
+  });
   const router = useRouter();
   const [snapshotOpen, setSnapshotOpen] = useState(false);
 
@@ -181,12 +193,15 @@ export function RequestStepperSheet({
               title={
                 duplicate
                   ? "You already have an open request for this outfit."
-                  : failure.message
+                  : "Couldn't send your request"
               }
               line={
                 duplicate
                   ? "Open it from your orders to follow up."
-                  : "Check your connection and try again."
+                  : failure.code === "network_failed" ||
+                      failure.code === "unknown_error"
+                    ? "Check your connection and try again."
+                    : failure.message
               }
               className="-mx-4 py-0"
             />

@@ -36,6 +36,9 @@ test("semantic landmarks: every dashboard screen renders one <main> and the prim
     "/dashboard/explore",
     "/dashboard/orders",
     "/dashboard/orders/req-apr-1042",
+    "/dashboard/orders/req-apr-1042/thread",
+    "/dashboard/orders/req-apr-1042/details",
+    "/dashboard/orders/req-apr-1042/dispute",
     "/dashboard/vault",
     "/dashboard/create",
     "/dashboard/kiki.adeyemi",
@@ -173,10 +176,13 @@ test("B1 journey: like/save/follow → request stepper → order → quote → p
   // Customer pays → escrow-held (MI-15).
   await page.reload();
   await page.getByRole("button", { name: /^Pay ₦/ }).click();
-  // Both the PaymentBox headline and the timeline row carry the copy.
-  await expect(page.getByText(/held in escrow/i).first()).toBeVisible();
+  await expect(page.getByTestId("order-banner")).toContainText(
+    "Payment received",
+  );
 
   // MI-17: sending a message raises the typing pulse, then the scripted reply.
+  await page.getByRole("button", { name: "Message Designer" }).click();
+  await page.waitForURL("**/thread");
   await page.getByLabel(/Message maisonbisi/).fill("Can't wait!");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByTestId("thread-typing")).toBeVisible();
@@ -232,7 +238,7 @@ test("B3: the seeded list covers all ten lifecycle states", async ({
     "Requested",
     "Quoted",
     "Paid",
-    "In progress",
+    "In Progress",
     "Shipped",
     "Delivered",
     "Refunded",
@@ -447,26 +453,28 @@ test("B3 matrix: customer dispute freezes payout; confirm-delivery releases it",
 }) => {
   await signIn(page);
 
-  // Dispute from paid (order-lifecycle §1).
-  await page.goto("/dashboard/orders/req-apr-1036");
-  await page.getByRole("button", { name: "Something wrong?" }).click();
+  // Dispute from paid (order-lifecycle §1): the thread menu opens the pane.
+  await page.goto("/dashboard/orders/req-apr-1036/thread");
+  await page.getByRole("button", { name: "Order options" }).click();
+  await page.getByText("Open a Dispute").click();
+  await page.waitForURL("**/dispute");
   await page.getByRole("combobox", { name: "Dispute reason" }).click();
-  await page.getByRole("option", { name: "Size is wrong" }).click();
   await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Open dispute" })
+    .getByRole("option", { name: "Outfit does not match my measurements" })
     .click();
+  await page.getByTestId("submit-dispute").click();
+  await page.waitForURL("**/dashboard/orders/req-apr-1036");
   await expect(
     page.getByText("Disputed", { exact: true }).first(),
   ).toBeVisible();
-  await expect(page.getByText(/frozen/i).first()).toBeVisible();
+  await expect(page.getByTestId("order-banner")).toContainText("Dispute open");
 
   // Confirm delivery from shipped → payout released.
   await page.goto("/dashboard/orders/req-apr-1044");
-  await page.getByTestId("confirm-delivery").click();
+  await page.getByTestId("order-action-confirm").click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Confirm delivery" })
+    .getByRole("button", { name: "Confirm Delivery" })
     .click();
   await expect(
     page.getByText("Delivered", { exact: true }).first(),
@@ -483,9 +491,9 @@ test("designer side (actor seam): decline with reason; earnings itemize the rele
   await signIn(page);
 
   await page.goto("/dashboard/orders");
-  await page.getByRole("tab", { name: "As designer" }).click();
+  await page.getByRole("tab", { name: "As Designer" }).click();
   const list = page.getByTestId("orders-list");
-  await list.getByRole("button", { name: "Open order APR-1031" }).click();
+  await list.getByRole("link", { name: /Order APR-1031/ }).click();
   await page.waitForURL("**/dashboard/orders/req-apr-1031");
 
   // Decline-with-reason sheet (reason required, flows/designer.md §2).

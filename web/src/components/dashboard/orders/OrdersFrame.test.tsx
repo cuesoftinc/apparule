@@ -74,8 +74,8 @@ describe("OrdersFrame", () => {
       "/dashboard/orders/1",
       "/dashboard/orders/2",
     ]);
-    expect(screen.getByText("In Progress")).toBeInTheDocument();
-    expect(screen.getByText("Delivered")).toBeInTheDocument();
+    expect(within(list).getByText("In Progress")).toBeInTheDocument();
+    expect(within(list).getByText("Delivered")).toBeInTheDocument();
   });
 
   it("shows the role tabs only for a designer", async () => {

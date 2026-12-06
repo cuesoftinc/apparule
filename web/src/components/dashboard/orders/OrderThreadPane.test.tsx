@@ -126,7 +126,7 @@ describe("OrderThreadPane", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Order options" }),
     );
-    expect(screen.getByText("View Order")).toBeInTheDocument();
+    expect(screen.getAllByText("View Order").length).toBeGreaterThan(1);
     expect(screen.queryByText("Open a Dispute")).toBeNull();
   });
 
