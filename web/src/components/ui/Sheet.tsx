@@ -17,7 +17,7 @@ export interface SheetStepper {
   current: number;
 }
 
-export type SheetSize = "default" | "wide" | "narrow" | "compact";
+export type SheetSize = "default" | "wide" | "narrow" | "compact" | "filters";
 
 export interface SheetProps {
   open: boolean;
@@ -36,7 +36,7 @@ export interface SheetProps {
    * resolve by stylesheet order (layout canon), so callers must never
    * try to out-class the base `md:w-*`. `compact` is a centred 408px card
    * with 16px edges (the followers and following dialog); it centres at
-   * every width.
+   * every width. `filters` is the 520px Filters card with 16px edges.
    */
   size?: SheetSize;
   children: ReactNode;
@@ -50,6 +50,7 @@ const SIZE_CLASSES: Record<SheetSize, string> = {
   narrow: "md:w-[480px]",
   wide: "md:w-[min(56rem,calc(100vw-4rem))]",
   compact: "md:w-[408px]",
+  filters: "md:w-[520px]",
 };
 
 export function Sheet({
@@ -98,10 +99,12 @@ export function Sheet({
                   "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-card shadow-lg",
                   compact
                     ? "w-[calc(100vw-32px)] md:w-[408px]"
-                    : "w-[calc(100vw-48px)]",
+                    : size === "filters"
+                      ? "w-[calc(100vw-32px)] md:w-[520px]"
+                      : "w-[calc(100vw-48px)]",
                   size === "narrow"
                     ? "md:w-[480px]"
-                    : !compact && "md:w-[560px]",
+                    : !compact && size !== "filters" && "md:w-[560px]",
                 ]
               : [
                   "w-full inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",

@@ -83,8 +83,9 @@ export function Chip({
       className={clsx(
         PILL_CLASSES,
         kind === "selected"
-          ? "border-transparent bg-accent text-on-accent"
-          : "border-border bg-bg-elev text-text",
+          ? "border-transparent bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed"
+          : "border-border bg-bg-elev text-text hover:bg-hover active:bg-pressed",
+        "cursor-pointer",
         "disabled:cursor-not-allowed disabled:opacity-40",
         className,
       )}

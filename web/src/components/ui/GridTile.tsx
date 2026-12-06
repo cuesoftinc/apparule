@@ -31,6 +31,8 @@ export interface GridTileProps {
   /** Shown on the Reposts tab: the repost glyph at the top right. */
   reposted?: boolean;
   skeleton?: boolean;
+  /** The caller sets the height (Discover's fixed-height tiles); drops the 1:1 box. */
+  fill?: boolean;
   onClick?: () => void;
   className?: string;
 }
@@ -45,6 +47,7 @@ export function GridTile({
   views,
   reposted = false,
   skeleton = false,
+  fill = false,
   onClick,
   className,
 }: GridTileProps) {
@@ -63,8 +66,8 @@ export function GridTile({
       aria-label={alt || undefined}
       data-carousel={carousel || undefined}
       className={clsx(
-        "group relative w-full overflow-hidden bg-border/30",
-        portrait ? "aspect-[129.667/172]" : "aspect-square",
+        "group relative w-full cursor-pointer overflow-hidden bg-border/30",
+        !fill && (portrait ? "aspect-[129.667/172]" : "aspect-square"),
         className,
       )}
     >
@@ -110,18 +113,18 @@ export function GridTile({
       <span
         data-testid="hover-stats"
         className={clsx(
-          "absolute inset-0 flex items-center justify-center gap-6 bg-black/40 text-white",
+          "absolute inset-0 flex items-center justify-center gap-6 bg-black/50 text-white",
           "opacity-0 transition-opacity duration-120 ease-standard group-hover:opacity-100 group-focus-visible:opacity-100",
           "motion-reduce:transition-none",
         )}
       >
         <span className="tnum flex items-center gap-1.5 font-semibold">
           <Heart size={18} className="fill-white" />{" "}
-          {likeCount.toLocaleString("en-NG")}
+          {formatCount(likeCount)}
         </span>
         <span className="tnum flex items-center gap-1.5 font-semibold">
           <MessageCircle size={18} className="fill-white" />{" "}
-          {commentCount.toLocaleString("en-NG")}
+          {formatCount(commentCount)}
         </span>
       </span>
     </button>

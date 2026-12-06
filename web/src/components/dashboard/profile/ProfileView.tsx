@@ -33,8 +33,7 @@ import {
   type ProfileAction,
 } from "@/components/ui/ProfileHeader";
 import { ProfileTabs } from "@/components/ui/ProfileTabs";
-import { Sheet } from "@/components/ui/Sheet";
-import { PostDetailView } from "../post/PostDetailView";
+import { PostDialog } from "../post/PostDialog";
 import { RequestStepperSheet } from "../feed/RequestStepperSheet";
 import { useShellChrome } from "../shell-chrome";
 import {
@@ -348,8 +347,8 @@ export function ProfileView({ username }: { username: string }) {
         entries={menu}
         onClose={() => setMenuOpen(false)}
       />
-      <Sheet
-        open={openPostId !== null}
+      <PostDialog
+        postId={openPostId}
         onOpenChange={(open) => {
           if (!open) {
             // Sync the grid tile(s) back on close — modal mutations live in
@@ -358,16 +357,8 @@ export function ProfileView({ username }: { username: string }) {
             setOpenPostId(null);
           }
         }}
-        title="Post"
-        size="wide"
-      >
-        {openPostId ? (
-          <PostDetailView
-            postId={openPostId}
-            onRequest={(post) => setRequestPost(post)}
-          />
-        ) : null}
-      </Sheet>
+        onRequest={(post) => setRequestPost(post)}
+      />
       <RequestStepperSheet
         post={requestPost}
         onOpenChange={(open) => {
