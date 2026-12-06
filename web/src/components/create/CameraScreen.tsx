@@ -28,7 +28,10 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
-import type { CapturedMedia, useCamera } from "@/controllers/use-creator-camera";
+import type {
+  CapturedMedia,
+  useCamera,
+} from "@/controllers/use-creator-camera";
 import { readClip } from "@/lib/clip";
 import type { CreatorKind } from "@/lib/creator-limits";
 import { LIMITS } from "@/lib/creator-limits";
