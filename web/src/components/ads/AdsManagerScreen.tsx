@@ -169,7 +169,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
             ))
           )}
         </ul>
-        <div className="sticky bottom-0 bg-bg px-2 pb-4 pt-2 md:pb-6">
+        <div className="sticky bottom-0 bg-bg px-2 pb-4 pt-2 max-md:bottom-24 md:pb-6">
           <NewCampaignButton />
         </div>
       </section>

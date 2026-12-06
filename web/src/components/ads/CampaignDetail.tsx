@@ -262,7 +262,7 @@ export function CampaignDetailPane({
           </ul>
         </section>
       </div>
-      <div className="sticky bottom-0 flex flex-col gap-2 bg-bg px-2 pb-4 pt-2">
+      <div className="sticky bottom-0 flex flex-col gap-2 bg-bg px-2 pb-4 pt-2 max-md:bottom-24">
         {actionError ? (
           <p role="alert" className="text-center text-caption text-error">
             {actionError}

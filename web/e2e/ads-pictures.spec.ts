@@ -537,13 +537,18 @@ test("ads console pictures", async ({ browser, request }) => {
         const page = await context.newPage();
         const actor = shot.actor ?? "amara.designs";
         await page.addInitScript(
-          ([who, seed]) => {
+          ([who, seed, mode]) => {
+            window.localStorage.setItem("apparule.theme", mode);
             window.sessionStorage.setItem("apparule.testmode.actor", who);
             if (seed) {
               window.sessionStorage.setItem("apparule.ads.draft", seed);
             }
           },
-          [actor, shot.draft ? JSON.stringify(draft) : ""] as [string, string],
+          [
+            actor,
+            shot.draft ? JSON.stringify(draft) : "",
+            theme.toLowerCase(),
+          ] as [string, string, string],
         );
         await page.goto("/signin");
         await page
