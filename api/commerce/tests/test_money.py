@@ -448,3 +448,18 @@ async def test_reconciliation_checks_actual_payment_movement_references(movement
 def test_outcome_ids_differ_by_kind_and_source():
     assert outcome_id("charge_settled", "a") != outcome_id("charge_rejected", "a")
     assert outcome_id("charge_settled", "a") == outcome_id("charge_settled", "a")
+
+
+async def test_only_the_local_emulator_is_told_whose_account_it_resolves():
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(dict(request.url.params))
+        return httpx.Response(200, json={"status": True, "data": {"account_name": "ADAEZE OKAFOR"}})
+
+    from paystack import Paystack
+
+    for base, expected in (("https://api.paystack.co", False), ("http://paystack-emulator:8092", True)):
+        client = Paystack("sk_test", base, client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), backoff=0)
+        await client.resolve_account("0123456789", "058", "Adaeze Okafor")
+        assert ("holder" in seen[-1]) is expected
