@@ -47,6 +47,21 @@ final FutureProvider<List<Post>> adsOwnPostsProvider =
       return ref.watch(postRepositoryProvider).postsBy(username);
     });
 
+/// A caption as a headline: at most 40 characters, cut at a word.
+String _headlineOf(String caption) {
+  final text = caption.trim();
+  if (text.length <= 40) return text;
+  final cut = text.substring(0, 40);
+  final space = cut.lastIndexOf(' ');
+  return (space > 20 ? cut.substring(0, space) : cut).trimRight();
+}
+
+/// The amount as the field shows it: grouped, with no symbol.
+String _fieldAmount(int minor, String currency) => formatMoney(
+  minor,
+  currency: currency,
+).replaceFirst(currencySymbol(currency), '').trim();
+
 const List<String> _interests = <String>[
   'Ankara',
   'Aso Oke',
@@ -155,7 +170,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         _card = card;
         if (_budgetMinor == null) {
           _budgetMinor = card.minimumMinor;
-          _budget.text = minorToInput(card.minimumMinor, currency: currency);
+          _budget.text = _fieldAmount(card.minimumMinor, currency);
         }
       });
       _scheduleEstimate();
@@ -496,7 +511,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                 AppStepIndicator(
                   step: _step + 1,
                   steps: _steps,
-                  label: _stepTitle,
+                  label: 'Step ${_step + 1} of $_steps · $_stepTitle',
                 ),
                 const SizedBox(height: AppSpaceTokens.s16),
                 ..._stepBody(context, posts),
@@ -631,10 +646,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
               _postId = post.id;
               _post = post;
               if (_headline.text.isEmpty) {
-                final caption = post.caption.trim();
-                _headline.text = caption.length <= 40
-                    ? caption
-                    : caption.substring(0, 40);
+                _headline.text = _headlineOf(post.caption);
               }
             }),
             radius: BorderRadius.circular(context.appRadii.md),
@@ -794,6 +806,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         label: 'Total Budget',
         controller: _budget,
         currency: _currency,
+        leading: true,
         helperText: minimumText == null ? null : 'Minimum $minimumText',
         errorText: below ? 'The minimum is $minimumText' : null,
         onChanged: (v) {

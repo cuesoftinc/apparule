@@ -1,4 +1,6 @@
+import 'dart:async' show unawaited;
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+
 import 'package:apparule/src/core/ui/campaign_row.dart';
 import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -7,6 +9,7 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/routing/routes.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The campaign's creative picture as an image provider, from the engine's
@@ -14,6 +17,56 @@ import 'package:material_ui/material_ui.dart';
 ImageProvider<Object>? campaignImage(Campaign c) => seedMediaImageOrNull(
   c.mediaUrl ?? (c.creative.mediaAsset.isEmpty ? null : c.creative.mediaAsset),
 );
+
+/// What tapping the campaign row on a screen does: its post, or [fallback].
+VoidCallback? campaignRowTap(
+  BuildContext context,
+  Campaign c, {
+  VoidCallback? fallback,
+}) {
+  final post = c.postId;
+  if (post != null) {
+    return () => unawaited(PostDetailRoute(id: post).push<void>(context));
+  }
+  return fallback;
+}
+
+/// A line of a list with an icon, the text and a hairline under it: the rows of
+/// What Happens Next, If You End It and How to Fix It.
+class AdListRow extends StatelessWidget {
+  const AdListRow({required this.icon, required this.text, super.key});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s8,
+      ),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.lineHairline)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, size: 20, color: colors.textPrimary),
+          const SizedBox(width: AppSpaceTokens.s12),
+          Expanded(
+            child: Text(
+              text,
+              style: type.body.copyWith(color: colors.textPrimary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// The campaign row on top of the detail screens: picture, name, status and
 /// the spend line. Tapping goes to [onPressed] (the detail from the review

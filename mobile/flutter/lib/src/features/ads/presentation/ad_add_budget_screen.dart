@@ -151,13 +151,18 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                 const EdgeInsets.only(bottom: 24),
               ),
               children: <Widget>[
-                CampaignHeaderRow(campaign: c),
+                CampaignHeaderRow(
+                  campaign: c,
+                  onPressed: () =>
+                      AdsCampaignRoute(id: c.id).push<void>(context),
+                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: MoneyInput(
                     label: 'Extra Budget',
                     controller: _amount,
                     currency: c.currency,
+                    leading: true,
                     helperText: minimum > 0 ? 'Minimum $minimumText' : null,
                     errorText: below ? 'The minimum is $minimumText' : null,
                     onChanged: (v) => _changed(c, v),

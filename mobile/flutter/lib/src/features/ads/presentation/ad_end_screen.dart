@@ -4,7 +4,6 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/info_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
@@ -106,7 +105,11 @@ class _Body extends StatelessWidget {
     return ListView(
       padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
       children: <Widget>[
-        if (c != null) CampaignHeaderRow(campaign: c),
+        if (c != null)
+          CampaignHeaderRow(
+            campaign: c,
+            onPressed: () => AdsCampaignRoute(id: c.id).push<void>(context),
+          ),
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Text(
@@ -114,29 +117,20 @@ class _Body extends StatelessWidget {
             style: TextStyle(fontWeight: FontWeight.w600),
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: AppInfoRow(
-            icon: AppIcons.eye,
-            title: 'Your ad stops showing right away',
-          ),
+        const AdListRow(
+          icon: AppIcons.eye,
+          text: 'Your ad stops showing right away',
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: AppInfoRow(
-            icon: LucideIcons.creditCard,
-            title: refund == null
-                ? 'You have no unspent budget to refund.'
-                : 'Unspent $refund is refunded to your original payment '
-                      'method within 1 business day.',
-          ),
+        AdListRow(
+          icon: LucideIcons.creditCard,
+          text: refund == null
+              ? 'You have no unspent budget to refund.'
+              : 'Unspent $refund is refunded to your original payment '
+                    'method within 1 business day.',
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: AppInfoRow(
-            icon: LucideIcons.chartColumn,
-            title: 'Results stay in your ads manager',
-          ),
+        const AdListRow(
+          icon: LucideIcons.chartColumn,
+          text: 'Results stay in your ads manager',
         ),
         const SizedBox(height: AppSpaceTokens.s16),
         const Padding(

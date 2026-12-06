@@ -3,7 +3,6 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/campaign_parts.dart';
-import 'package:apparule/src/core/ui/info_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -158,7 +157,7 @@ class _Body extends StatelessWidget {
           campaign: c,
           onPressed: c.paid
               ? () => AdsCampaignRoute(id: c.id).push<void>(context)
-              : null,
+              : campaignRowTap(context, c),
         ),
         const SizedBox(height: AppSpaceTokens.s16),
         Padding(
@@ -181,11 +180,7 @@ class _Body extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpaceTokens.s8),
-        for (final (icon, text) in next)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: AppInfoRow(icon: icon, title: text),
-          ),
+        for (final (icon, text) in next) AdListRow(icon: icon, text: text),
       ],
     );
   }

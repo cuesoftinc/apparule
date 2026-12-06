@@ -115,7 +115,7 @@ class AdsRepositoryFake implements AdsRepository {
   @override
   Future<Campaign> create(AdDraft draft) async {
     final creative = Creative(
-      mediaAsset: draft.postId ?? draft.mediaId ?? '',
+      mediaAsset: draft.mediaId ?? sampleLookAsset('adaora-ivory-mermaid'),
       cta: adCtaLabel(draft.cta),
       headline: draft.headline,
     );

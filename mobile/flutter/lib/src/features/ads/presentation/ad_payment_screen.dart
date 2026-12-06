@@ -103,6 +103,12 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
               children: <Widget>[
                 CampaignHeaderRow(
                   campaign: c,
+                  onPressed: campaignRowTap(
+                    context,
+                    c,
+                    fallback: () =>
+                        CampaignReviewRoute(id: c.id).push<void>(context),
+                  ),
                   spendLine:
                       '${formatMoney(c.budgetMinor, currency: c.currency)} · '
                       '${campaignDates(c)}',
