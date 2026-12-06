@@ -173,7 +173,7 @@ void main() {
         testWidgets('CommentRow author reply shows the tag and indents', (
           tester,
         ) async {
-          Future<double> left(bool indent) async {
+          Future<double> left({required bool indent}) async {
             await pump(
               tester,
               SizedBox(
@@ -192,8 +192,8 @@ void main() {
             return tester.getTopLeft(find.text('Atelier Zainab')).dx;
           }
 
-          final flat = await left(false);
-          final indented = await left(true);
+          final flat = await left(indent: false);
+          final indented = await left(indent: true);
           expect(indented - flat, 44);
         });
 
