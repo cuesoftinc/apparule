@@ -550,18 +550,14 @@ test.describe("phone 390", () => {
   }) => {
     await openMessages(page);
     await expect(page.getByTestId("no-chat-selected")).toBeHidden();
-    await expect(
-      page.getByRole("navigation", { name: "Primary, phone" }),
-    ).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Tabs" })).toBeVisible();
     await noSideScroll(page);
     await inboxRow(page, /Nneka Obi/).tap();
     await expect(
       page.getByTestId("chat-pane").getByRole("heading", { name: "Nneka Obi" }),
     ).toBeVisible();
     await expect(page.getByTestId("inbox-pane")).toBeHidden();
-    await expect(
-      page.getByRole("navigation", { name: "Primary, phone" }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Tabs" })).toHaveCount(0);
     await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
     await noSideScroll(page);
     await page.getByRole("button", { name: "Back" }).tap();
