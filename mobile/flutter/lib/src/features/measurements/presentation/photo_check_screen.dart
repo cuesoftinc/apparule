@@ -164,7 +164,7 @@ class PhotoCheckView extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpaceTokens.s8),
+                const SizedBox(height: AppSpaceTokens.s12),
                 Text(
                   l10n.photoCheckWhatChecked,
                   style: typography.label.copyWith(color: colors.textPrimary),
