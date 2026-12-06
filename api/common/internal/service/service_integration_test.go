@@ -118,6 +118,9 @@ var (
 
 func TestMain(m *testing.M) {
 	exit := m.Run()
+	if embedded == nil && templateName != "" {
+		_ = superExec(context.Background(), `DROP DATABASE IF EXISTS `+templateName+` WITH (FORCE)`)
+	}
 	if embedded != nil {
 		_ = embedded.Stop()
 	}
@@ -159,6 +162,9 @@ func superExec(ctx context.Context, stmts ...string) error {
 func buildTemplate() error {
 	ctx := context.Background()
 	superURL = os.Getenv("TEST_DATABASE_URL")
+	if strings.HasSuffix(strings.SplitN(superURL, "?", 2)[0], "/apparule") {
+		return fmt.Errorf("TEST_DATABASE_URL names the local stack's apparule database: tests never write there")
+	}
 	if superURL == "" {
 		port, err := freePort()
 		if err != nil {
@@ -213,7 +219,12 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(pool.Close)
+	t.Cleanup(func() {
+		pool.Close()
+		if embedded == nil {
+			_ = superExec(context.Background(), `DROP DATABASE IF EXISTS `+dbName+` WITH (FORCE)`)
+		}
+	})
 	db := &repository.DB{Pool: pool}
 
 	_, key, _ := ed25519.GenerateKey(rand.Reader)

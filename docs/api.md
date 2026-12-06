@@ -226,9 +226,9 @@ Settled where the contract was silent: [social-contract.md](social-contract.md) 
 | `GET /events/{id}` · `GET /events/{id}.ics` | the page (counts, the caller's RSVP, the stream if any); a calendar file. A draft is `404` to everyone but its host |
 | `POST /events/{id}/rsvp` · `DELETE /events/{id}/rsvp` | `{state: going \| interested, remind?}`; idempotent |
 | `GET /events/{id}/attendees?state=going\|interested&cursor` | host only: the guest list; each row says whether the host follows that designer; `GET /events/{id}` carries `is_host` and `host_followed` for the reader |
-| `GET /fashion-weeks` · `GET /fashion-weeks/{slug}` | the hub and one week's events by day; an empty list until staff enter rows (D74) |
+| `GET /fashion-weeks` · `GET /fashion-weeks/{slug}` | the hub and one week's events by day, each week with a signed `cover_url` (null until staff add one); an empty list until staff enter rows (D74) |
 | `POST /moderation/live/{id}/cut` | staff: end a stream now; the reason is internal |
-| `POST /staff/fashion-weeks` · `PATCH /staff/fashion-weeks/{id}` | staff entry from the research (`409 slug_taken`) |
+| `POST /staff/fashion-weeks` · `PATCH /staff/fashion-weeks/{id}` | staff entry from the research, with `cover_media_id?` (an `event_cover` upload; `409 slug_taken`) |
 
 ### 2.10 Ads **[Built 2026-12-05]**
 

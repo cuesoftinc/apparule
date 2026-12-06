@@ -316,11 +316,11 @@ func EventReminderClaim(ctx context.Context, tx pgx.Tx, eventID, accountID, mome
 
 // ── Fashion weeks ───────────────────────────────────────────────────────
 
-const weekCols = `id, slug, name, city, country, to_char(starts_on, 'YYYY-MM-DD'), to_char(ends_on, 'YYYY-MM-DD'), source_url`
+const weekCols = `id, slug, name, city, country, to_char(starts_on, 'YYYY-MM-DD'), to_char(ends_on, 'YYYY-MM-DD'), source_url, cover_object_key`
 
 func scanWeek(r pgx.Row) (*model.FashionWeek, error) {
 	var w model.FashionWeek
-	return &w, translate(r.Scan(&w.ID, &w.Slug, &w.Name, &w.City, &w.Country, &w.StartsOn, &w.EndsOn, &w.SourceURL))
+	return &w, translate(r.Scan(&w.ID, &w.Slug, &w.Name, &w.City, &w.Country, &w.StartsOn, &w.EndsOn, &w.SourceURL, &w.CoverKey))
 }
 
 func FashionWeekBySlug(ctx context.Context, tx pgx.Tx, slug string) (*model.FashionWeek, error) {
@@ -345,17 +345,18 @@ type FashionWeekWrite struct {
 	Slug, Name, City, Country, SourceURL string
 	StartsOn, EndsOn                     time.Time
 	CreatedBy                            string
+	CoverKey                             *string
 }
 
 func InsertFashionWeek(ctx context.Context, tx pgx.Tx, w FashionWeekWrite) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO fashion_week (slug, name, city, country, starts_on, ends_on, source_url, created_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`, w.Slug, w.Name, w.City, w.Country, w.StartsOn, w.EndsOn, w.SourceURL, w.CreatedBy).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO fashion_week (slug, name, city, country, starts_on, ends_on, source_url, created_by, cover_object_key)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, w.Slug, w.Name, w.City, w.Country, w.StartsOn, w.EndsOn, w.SourceURL, w.CreatedBy, w.CoverKey).Scan(&id)
 	return id, translate(err)
 }
 
 func UpdateFashionWeek(ctx context.Context, tx pgx.Tx, id string, w FashionWeekWrite) error {
-	_, err := tx.Exec(ctx, `UPDATE fashion_week SET slug = $2, name = $3, city = $4, country = $5, starts_on = $6, ends_on = $7, source_url = $8 WHERE id = $1`,
-		id, w.Slug, w.Name, w.City, w.Country, w.StartsOn, w.EndsOn, w.SourceURL)
+	_, err := tx.Exec(ctx, `UPDATE fashion_week SET slug = $2, name = $3, city = $4, country = $5, starts_on = $6, ends_on = $7, source_url = $8, cover_object_key = $9 WHERE id = $1`,
+		id, w.Slug, w.Name, w.City, w.Country, w.StartsOn, w.EndsOn, w.SourceURL, w.CoverKey)
 	return translate(err)
 }
