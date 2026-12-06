@@ -11,6 +11,8 @@ export LIVE_PUBLIC_HOST ?= $(shell ipconfig getifaddr en0 2>/dev/null || echo lo
 
 # seed-local reaches the compose stack through its published ports; SEED_HOST is where phones reach this machine.
 SEED_HOST         ?= $(shell ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | cut -d' ' -f1)
+# Stripe's hosted Checkout and Paystack's payout calls emulated: every order and ad currency pays on a phone and payouts release.
+STRIPE_EMULATED = PAYSTACK_CURRENCIES=XOF STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local STRIPE_API_BASE=http://stripe-emulator:8091 COMMERCE_PAYSTACK_SECRET_KEY=sk_test_local PAYSTACK_BASE_URL=http://paystack-emulator:8092 STRIPE_EMULATOR_URL=http://$$(ipconfig getifaddr en0):8091
 SEED_DATABASE_URL ?= postgres://apparule_app:apparule_app@localhost:5432/apparule?sslmode=disable
 SEED_DETECT       ?= 1
 # The seed photographs are about 66 MB, so they stay out of git: seed-images copies them from SEED_IMAGES_SRC.
@@ -183,12 +185,10 @@ run-moderation-model: api/moderation/.env ## Run api/moderation natively with th
 up-moderation-model: ## Start the full stack with the real fashion classifier in the moderation image
 	CLASSIFIER=classifier.siglip:create MODERATION_TEST_MODE=false MODERATION_WITH_MODEL=true docker compose up --build -d
 
-up-measure: ## Start the full stack with the Anny fit measuring captures (weights from ANNY_FIT_MODELS_DIR)
-	SEGMENTATION_WITH_ANNY=true MEASURE_METHOD=anny_fit_v1 docker compose up --build -d
+up-measure: ## Start the full stack with the Anny fit measuring captures and Stripe's hosted Checkout emulated (orders and ads pay on a phone)
+	$(STRIPE_EMULATED) SEGMENTATION_WITH_ANNY=true MEASURE_METHOD=anny_fit_v1 docker compose --profile stripe-emulator up --build -d
 
-up-stripe-emulator: ## Start the Anny stack with Stripe's hosted Checkout emulated and no Paystack, so every ad currency can be paid on a phone
-	PAYSTACK_CURRENCIES=XOF STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local STRIPE_API_BASE=http://stripe-emulator:8091 STRIPE_EMULATOR_URL=http://$$(ipconfig getifaddr en0):8091 \
-	SEGMENTATION_WITH_ANNY=true MEASURE_METHOD=anny_fit_v1 docker compose --profile stripe-emulator up --build -d
+up-stripe-emulator: up-measure ## Same as up-measure (the name the ads and orders docs use)
 
 verify-moderation: ## Test and lint api/moderation
 	cd api/moderation && pytest && ruff check .

@@ -10,6 +10,7 @@ import {
   Package,
   Ruler,
   Search,
+  User,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "./Button";
@@ -20,6 +21,7 @@ export type EmptyStateContext =
   | "orders"
   | "explore"
   | "notifications"
+  | "profile"
   | "camera-permission";
 
 // Figma masters (54:459): icon, copy and CTA kind per context; primary CTAs
@@ -29,7 +31,8 @@ const CONTEXT: Record<
   {
     icon: LucideIcon;
     line: string;
-    cta: string;
+    /** Absent: the context draws no button unless the screen passes one. */
+    cta?: string;
     ctaKind: "gradient-primary" | "quiet";
     cta2?: string;
   }
@@ -62,6 +65,12 @@ const CONTEXT: Record<
     icon: Bell,
     line: "You're all caught up",
     cta: "Back to feed",
+    ctaKind: "quiet",
+  },
+  // Profile tabs, lists and dialogs: icon, title and one line, no button.
+  profile: {
+    icon: User,
+    line: "Nothing here yet",
     ctaKind: "quiet",
   },
   "camera-permission": {
@@ -105,6 +114,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   const spec = CONTEXT[context];
   const Icon = icon ?? spec.icon;
+  const cta = ctaLabel ?? spec.cta;
   return (
     <div
       data-context={context}
@@ -129,18 +139,20 @@ export function EmptyState({
       >
         {line ?? spec.line}
       </p>
-      <Button
-        kind={
-          spec.ctaKind === "gradient-primary" && !tonal
-            ? "gradient-primary"
-            : "tonal"
-        }
-        size="sm"
-        onClick={onCta}
-        className="mt-2"
-      >
-        {ctaLabel ?? spec.cta}
-      </Button>
+      {cta ? (
+        <Button
+          kind={
+            spec.ctaKind === "gradient-primary" && !tonal
+              ? "gradient-primary"
+              : "tonal"
+          }
+          size="sm"
+          onClick={onCta}
+          className="mt-2"
+        >
+          {cta}
+        </Button>
+      ) : null}
       {spec.cta2 ? (
         <Button kind="tonal" size="sm" onClick={onSecondaryCta}>
           {spec.cta2}

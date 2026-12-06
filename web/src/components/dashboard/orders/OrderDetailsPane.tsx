@@ -1,0 +1,141 @@
+"use client";
+
+// Order details (Figma Web 06 · Order Detail · Details): the measurement
+// snapshot the designer was sent (frozen at the request), the delivery
+// address and the notes; tracking, the decline reason and the dispute show
+// when the order has them.
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { format } from "date-fns";
+import {
+  AlertCircle,
+  Ban,
+  MapPin,
+  Ruler,
+  StickyNote,
+  Truck,
+} from "lucide-react";
+import { useOrder } from "@/controllers/use-orders";
+import { formatCm } from "@/lib/format";
+import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import {
+  SectionHead,
+  SettingsRow,
+} from "@/components/dashboard/settings/SettingsRow";
+import { DECLINE_REASONS, DISPUTE_REASONS } from "./OrderDialogs";
+import {
+  OrderPane,
+  OrderPaneError,
+  OrderPaneLoading,
+  OrderPaneNoAccess,
+} from "./OrderPane";
+
+const SHOWN = 4;
+
+export function OrderDetailsPane({ orderId }: { orderId: string }) {
+  const router = useRouter();
+  const detail = useOrder(orderId);
+  const order = detail.order;
+  const [all, setAll] = useState(false);
+
+  const toOrder = () => router.push(`/dashboard/orders/${orderId}`);
+  if (detail.loading) return <OrderPaneLoading onBack={toOrder} />;
+  if (detail.noAccess) {
+    return (
+      <OrderPaneNoAccess
+        title="Order"
+        onBack={() => router.push("/dashboard/orders")}
+      />
+    );
+  }
+  if (detail.error || !order) {
+    return (
+      <OrderPaneError onBack={toOrder} onRetry={() => void detail.reload()} />
+    );
+  }
+
+  const { measurements, measured_at, method } = order.snapshot.values;
+  const shown = all ? measurements : measurements.slice(0, SHOWN);
+  const address = [order.delivery.line1, order.delivery.city]
+    .filter(Boolean)
+    .join(", ");
+  const declineLabel = order.decline_reason
+    ? (DECLINE_REASONS.find((r) => r.value === order.decline_reason)?.label ??
+      order.decline_reason)
+    : null;
+  const dispute = order.dispute
+    ? [
+        DISPUTE_REASONS.find((r) => r.value === order.dispute?.reason)?.label ??
+          order.dispute.reason,
+        order.dispute.detail,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : null;
+
+  return (
+    <OrderPane
+      title={`Order ${order.order_number}`}
+      onBack={toOrder}
+      backLabel="Back to order"
+      testId="order-details"
+    >
+      <SectionHead>Measurements</SectionHead>
+      <SettingsRow
+        icon={Ruler}
+        title={`Snapshot · ${measurements.length} values`}
+        subtitle={`${format(new Date(measured_at), "MMM d, yyyy")} · ${method}`}
+        chevron={measurements.length > SHOWN}
+        onClick={
+          measurements.length > SHOWN ? () => setAll((v) => !v) : undefined
+        }
+        testId="snapshot-row"
+      />
+      <ul data-testid="snapshot-values">
+        {shown.map((m) => (
+          <li key={m.name}>
+            <SettingsRow
+              icon={Ruler}
+              title={humanizeMeasureName(m.name)}
+              subtitle={`${formatCm(m.value_cm)} · ${formatCm(m.value_cm, "cm")}`}
+            />
+          </li>
+        ))}
+      </ul>
+      <SectionHead>Delivery</SectionHead>
+      <SettingsRow
+        icon={MapPin}
+        title={order.delivery.recipient_name}
+        subtitle={address}
+      />
+      {order.notes ? (
+        <>
+          <SectionHead>Notes</SectionHead>
+          <SettingsRow icon={StickyNote} title="Notes" subtitle={order.notes} />
+        </>
+      ) : null}
+      {order.tracking ? (
+        <>
+          <SectionHead>Tracking</SectionHead>
+          <SettingsRow
+            icon={Truck}
+            title="Tracking number"
+            subtitle={order.tracking}
+          />
+        </>
+      ) : null}
+      {declineLabel ? (
+        <>
+          <SectionHead>Declined</SectionHead>
+          <SettingsRow icon={Ban} title={declineLabel} />
+        </>
+      ) : null}
+      {dispute ? (
+        <>
+          <SectionHead>Dispute</SectionHead>
+          <SettingsRow icon={AlertCircle} title="Dispute" subtitle={dispute} />
+        </>
+      ) : null}
+    </OrderPane>
+  );
+}

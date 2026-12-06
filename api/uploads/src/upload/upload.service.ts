@@ -13,6 +13,7 @@ import { StorageService, type StoredObject } from "../storage/storage.service";
 import type { Pose, TargetKind, TicketClaims } from "../ticket/ticket.service";
 import { detectVideoContainer } from "../video/container";
 import {
+  type ClipEdit,
   DEFAULT_VIDEO_LIMITS,
   normaliseVideo,
   type NormalisedVideo,
@@ -71,9 +72,17 @@ export class UploadService {
   async accept(
     ticket: TicketClaims,
     images: UploadedImage[],
+    edit: ClipEdit = {},
+    cover?: Express.Multer.File,
   ): Promise<UploadAccepted> {
     const clip = this.clipOf(ticket, images);
-    if (clip) return this.acceptVideo(ticket, clip);
+    if (clip) return this.acceptVideo(ticket, clip, edit, cover);
+    if (cover)
+      throw new ApiError(
+        422,
+        "validation_failed",
+        "A cover picture goes with a video",
+      );
 
     // Check and clean every image before storing any: a bad side photo must
     // not leave a front photo behind in tmp/.
@@ -213,6 +222,8 @@ export class UploadService {
   private async acceptVideo(
     ticket: TicketClaims,
     clip: UploadedImage,
+    edit: ClipEdit,
+    coverFile?: Express.Multer.File,
   ): Promise<UploadAccepted> {
     const maxSeconds = Math.min(
       this.config.video.maxSeconds,
@@ -220,25 +231,33 @@ export class UploadService {
         ? STORY_VIDEO_SECONDS
         : this.config.video.maxSeconds,
     );
-    const video = await normaliseVideo(clip.file.buffer, {
-      ...DEFAULT_VIDEO_LIMITS,
-      maxSeconds,
-    });
-    const poster = await cleanImage({
+    const video = await normaliseVideo(
+      clip.file.buffer,
+      { ...DEFAULT_VIDEO_LIMITS, maxSeconds },
+      undefined,
+      edit,
+    );
+    const frame = await cleanImage({
       ...clip,
       file: { ...clip.file, buffer: video.poster },
     });
+    // A picture the person chose as the cover is judged like any other photo and replaces the still.
+    const cover = coverFile ? await this.coverOf(coverFile) : null;
     const decision = await this.gate.enforce(ticket, [
       {
-        data: video.data,
-        width: poster.width,
-        height: poster.height,
+        data: video.silent,
+        width: frame.width,
+        height: frame.height,
         media: "video",
       },
     ]);
+    const coverDecision = cover
+      ? await this.gate.enforce(ticket, [cover])
+      : null;
 
-    const ref = await this.storeVideo(ticket, video, poster);
+    const ref = await this.storeVideo(ticket, video, frame, cover ?? frame);
     if (decision) await this.gate.record(decision);
+    if (coverDecision) await this.gate.record(coverDecision);
     try {
       await this.kafka.send(MEDIA_UPLOADED, ticket.target.id, {
         ticket_id: ticket.jti,
@@ -267,9 +286,21 @@ export class UploadService {
     return { target: ticket.target, status: "received", count: 1 };
   }
 
+  private async coverOf(file: Express.Multer.File): Promise<CleanImage> {
+    if (!detect(file.buffer))
+      throw new ApiError(
+        415,
+        "unsupported_type",
+        "Upload a JPEG, PNG, WebP or HEIC photo",
+        { field: "cover" },
+      );
+    return cleanImage({ field: "cover", file });
+  }
+
   private async storeVideo(
     ticket: TicketClaims,
     video: NormalisedVideo,
+    frame: CleanImage,
     poster: CleanImage,
   ): Promise<VideoRef> {
     try {
@@ -298,8 +329,8 @@ export class UploadService {
       );
       return {
         object,
-        width: poster.width,
-        height: poster.height,
+        width: frame.width,
+        height: frame.height,
         duration_ms: Math.max(1, Math.round(video.seconds * 1000)),
         poster: still,
       };

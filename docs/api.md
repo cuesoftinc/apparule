@@ -91,8 +91,8 @@ The upload gate (ruling C25, [flows/upload-gate.md](flows/upload-gate.md)) sits 
 | `GET /requests?role=customer\|designer` · `GET /requests/{id}` | party only |
 | `POST /requests/{id}/quote` · `/decline` · `/status` | designer: quote (requote while quoted), decline with a reason, `in_progress` \| `shipped` |
 | `POST /requests/{id}/cancel` · `/confirm-delivery` · `/dispute` | customer: withdraw or reject the quote, confirm (releases the payout), dispute (either party) |
-| `POST /requests/{id}/pay` | starts the Paystack checkout: the order (still `quoted`) with `checkout {provider, reference, amount_cents, currency, email, public_key}` |
-| `POST /requests/{id}/verify-payment` | customer session; body `{reference}`. Verifies the pending current `apr_` reference from the backend. `200 {status: pending\|verification_started}`; `404 not_found` for another customer's order, `409 payment_not_pending\|payment_reference_mismatch`, `422 validation_failed`, `429 rate_limited`, or `502 provider_unavailable`. A `verification_started` result is settled asynchronously through the same payment decision path as a webhook. |
+| `POST /requests/{id}/pay` | starts the hosted checkout, Paystack for the currencies it takes and Stripe for the rest: the order (still `quoted`) with `checkout {provider, reference, amount_cents, currency, email, public_key, url}`; `url` is the provider's hosted page (Stripe Checkout, or Paystack's initialize page) and is absent for Paystack's inline popup; `503 provider_unavailable` when no provider has a key, `502` when Stripe refuses the session |
+| `POST /requests/{id}/verify-payment` | customer session; body `{reference}`. Verifies the pending current `apr_` reference from the backend (a Stripe checkout reads its Checkout Session, and may be polled every 2 seconds). `200 {status: pending\|verification_started}`; `404 not_found` for another customer's order, `409 payment_not_pending\|payment_reference_mismatch`, `422 validation_failed`, `429 rate_limited`, or `502 provider_unavailable`. A `verification_started` result is settled asynchronously through the same payment decision path as a webhook. |
 | `GET/POST /requests/{id}/messages` · `POST /requests/{id}/attachments/tickets` | thread (≤ 1000 chars); image attachments upload through a ticket and are referenced by `image_url` |
 | `POST /moderation/requests/{id}/resolve` | staff: resolve a dispute `{outcome: delivered \| refunded}` |
 | `POST /designer-profile` | enable a designer profile |
@@ -162,6 +162,7 @@ New error codes of the social set (each is added to the catalog in the flow doc 
 | Method & path | Purpose |
 | --- | --- |
 | `POST /media/tickets` (extended) · `POST /posts` (extended) | a Reel's upload is a ticket of `kind: reel` through `api/uploads` (gate, re-encode, `media.uploaded`); then `POST /posts` with `kind: "reel"` and `media: [{media_id, alt_text}]`, exactly one video; the post is created `playback_state: processing` and answers `202` with the post; `403 forbidden` (`designer_required`); a Reel counts against the designer's 20 posts a day |
+| `POST /uploads` (clip) | a story, Reel or ad creative clip may carry the text parts `trim_start` and `trim_end` (seconds in the source; only that stretch is kept and the length cap applies to it), `cover_at` (seconds into the kept part; the Reel's poster is that frame) and a `cover` picture part (judged by the gate as a photo, replaces the poster); the original audio is kept as AAC; `422 invalid_clip_edit` for a trim or cover that is not a number or a range under half a second |
 | `GET /posts/{id}` (extended) | adds `repost_count`, `reposted` (the caller's own repost), `kind`, `duration_ms`, `view_count`, `playback {state: processing \| ready \| failed, manifest_url, poster_url, error_code}`; `manifest_url` is a short-lived signed CDN prefix URL, absent until `ready`; a post not `ready` is `404` to everyone but its author |
 | `GET /reels?cursor&limit` | For You: ranked Reels from the signed-in account's follows and affinity plus a recency floor, a frozen 24 h snapshot like `/feed`; items are posts with `playback` |
 | `GET /reels/following?cursor&limit` | Reels from followed designers, newest first, plus Reels reposted by followed accounts with `reposted_by` as in `GET /feed` (C43) |
@@ -255,7 +256,7 @@ Flow, states and rules: [flows/ads.md](flows/ads.md). Advertisers are designer p
 | `POST /ads/serves/{serve_id}/hide` · `GET /ads/serves/{serve_id}/why` · `POST /reports` (`subject_kind: ad`) | Hide this ad (`{reason}`), Why am I seeing this (`{reasons: [...]}` in plain words, region, interest or "you follow this designer"), and report |
 | `GET /moderation/queue` (extended) | gains the subject `ad`; `POST /moderation/ads/{creative_id}/decision` `{outcome: approve \| reject, reason}` |
 
-Sponsored items inside `GET /feed` and `GET /stories/tray` carry `sponsored {serve_id, label: "Sponsored", advertiser, cta, expires_at}` and are never sent to a `13_17` or unknown-age account. `POST /webhooks/payments` also takes Stripe events (the Stripe route is L22's, ads reuse it).
+Sponsored items inside `GET /feed` and `GET /stories/tray` carry `sponsored {serve_id, label: "Sponsored", advertiser, cta, expires_at}` and are never sent to a `13_17` or unknown-age account. `POST /webhooks/payments` also takes Stripe events (`Stripe-Signature`): a paid Checkout Session settles its ad charge (`adc_`) or its order (`apr_`).
 
 ### 2.11 Internal routes and seams of the social set **[Contracted 2026-12-05]**
 

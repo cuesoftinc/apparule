@@ -60,12 +60,14 @@ class ReelRepositoryApi implements ReelRepository {
     String? videoPath,
     String? caption,
     String? lookPostId,
+    ClipChoices? choices,
     void Function(ReelPostStage stage, double? fraction)? onStage,
   }) async {
     onStage?.call(ReelPostStage.uploading, 0);
     final mediaId = await _uploader.upload(
       UploadSource((videoPath ?? posterAsset)!),
       kind: 'reel',
+      choices: choices,
       onProgress: (fraction) =>
           onStage?.call(ReelPostStage.uploading, fraction),
       onChecking: () => onStage?.call(ReelPostStage.checking, null),

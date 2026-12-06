@@ -11,6 +11,7 @@ import logging
 
 from payments import money, outcome_id, platform_fee
 from paystack import Paystack, PaystackError, PaystackUnavailable
+from stripe import Stripe, StripeError, StripeUnavailable
 
 log = logging.getLogger(__name__)
 
@@ -20,8 +21,9 @@ def payout_reference(request_id: str) -> str:
 
 
 class Movements:
-    def __init__(self, paystack: Paystack, fee_bps: int):
+    def __init__(self, paystack: Paystack | None, fee_bps: int, stripe: Stripe | None = None):
         self._paystack = paystack
+        self._stripe = stripe
         self._fee_bps = fee_bps
 
     async def on_transition(self, msg: dict) -> dict | None:
@@ -45,6 +47,10 @@ class Movements:
         def failed(reason: str) -> dict:
             return {"outcome_id": outcome_id("payout_failed", source), "kind": "payout_failed", "request_id": request_id, "transition_id": source, "reason": reason}
 
+        if self._paystack is None:
+            # Payouts are Paystack transfers: with no key the money stays in escrow.
+            log.warning("payout waits for a Paystack key", extra={"request_id": request_id})
+            return None
         recipient = msg.get("payout_recipient")
         if not recipient:
             return failed("no_recipient")
@@ -77,14 +83,30 @@ class Movements:
         amount = payment["amount"]["amount"]
         currency = payment["amount"]["currency"]
         transaction = payment.get("provider_transaction_id") or payment["reference"]
-        try:
-            refund = await self._paystack.refund(transaction, amount)
-        except PaystackError as exc:
-            if "fully reversed" not in str(exc).lower() and "already" not in str(exc).lower():
-                return {"outcome_id": outcome_id("refund_failed", source), "kind": "refund_failed", "request_id": request_id, "transition_id": source, "reason": "provider_refused"}
-            refund = {}
-        except PaystackUnavailable:
-            return {"outcome_id": outcome_id("refund_failed", source), "kind": "refund_failed", "request_id": request_id, "transition_id": source, "reason": "provider_error"}
+
+        def failed(reason: str) -> dict:
+            return {"outcome_id": outcome_id("refund_failed", source), "kind": "refund_failed", "request_id": request_id, "transition_id": source, "reason": reason}
+
+        if payment.get("provider") == "stripe":
+            if self._stripe is None:
+                return failed("provider_error")
+            try:
+                refund = await self._stripe.refund(transaction, amount, f"refund-{source}")
+            except StripeError:
+                return failed("provider_refused")
+            except StripeUnavailable:
+                return failed("provider_error")
+        elif self._paystack is None:
+            return failed("provider_error")
+        else:
+            try:
+                refund = await self._paystack.refund(transaction, amount)
+            except PaystackError as exc:
+                if "fully reversed" not in str(exc).lower() and "already" not in str(exc).lower():
+                    return failed("provider_refused")
+                refund = {}
+            except PaystackUnavailable:
+                return failed("provider_error")
         return {
             "outcome_id": outcome_id("refund_issued", source),
             "kind": "refund_issued",

@@ -1,0 +1,251 @@
+"use client";
+
+// B3 order detail (Figma Web 06 · Order Detail): the outfit summary (opens
+// the details), the status banner for this state and role, the progress
+// timeline and the actions the lifecycle allows (order-lifecycle.md §2).
+// Quote, decline, ship and confirm open centred dialogs; dispute and the
+// thread are their own panes.
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { CommissionRequest, OrderStatus } from "@/models";
+import { useOrder } from "@/controllers/use-orders";
+import { Button } from "@/components/ui/Button";
+import { NoticeRow } from "@/components/ui/NoticeRow";
+import { OrderTimelineRow } from "@/components/ui/OrderTimelineRow";
+import { RequestCard } from "@/components/ui/RequestCard";
+import { SectionHead } from "@/components/dashboard/settings/SettingsRow";
+import { useToasts } from "../toast-context";
+import {
+  ConfirmDialog,
+  DeclineDialog,
+  QuoteDialog,
+  ShipDialog,
+} from "./OrderDialogs";
+import {
+  OrderPane,
+  OrderPaneError,
+  OrderPaneLoading,
+  OrderPaneNoAccess,
+} from "./OrderPane";
+import { useViewerRole } from "./order-pane-data";
+import {
+  HAPPY_PATH,
+  actionsFor,
+  bannerFor,
+  statusLabel,
+  type OrderActionKey,
+} from "./orders-copy";
+
+const TERMINAL: OrderStatus[] = [
+  "delivered",
+  "refunded",
+  "declined",
+  "cancelled",
+];
+
+type Dialog = null | "quote" | "decline" | "ship" | "cancel" | "confirm";
+
+/** Done rows, the latest as current, then the steps still ahead as pending. */
+export function buildTimeline(order: CommissionRequest) {
+  const last = order.events.length - 1;
+  const rows = order.events.map((event, i) => ({
+    key: event.id,
+    label: statusLabel(event.kind),
+    timestamp: event.created_at,
+    dot: i === last && !TERMINAL.includes(order.status) ? "current" : "done",
+  }));
+  // A delivered order ends green; refunded, declined and cancelled end on
+  // the current dot.
+  if (
+    last >= 0 &&
+    order.status !== "delivered" &&
+    TERMINAL.includes(order.status)
+  ) {
+    rows[last]!.dot = "current";
+  }
+  const pathIndex = HAPPY_PATH.indexOf(order.status);
+  const pending =
+    pathIndex >= 0
+      ? HAPPY_PATH.slice(pathIndex + 1).map((status) => ({
+          key: `pending-${status}`,
+          label: statusLabel(status),
+          timestamp: undefined,
+          dot: "pending",
+        }))
+      : [];
+  return [...rows, ...pending] as {
+    key: string;
+    label: string;
+    timestamp: string | undefined;
+    dot: "done" | "current" | "pending";
+  }[];
+}
+
+export function OrderDetailPane({ orderId }: { orderId: string }) {
+  const router = useRouter();
+  const { showToast } = useToasts();
+  const detail = useOrder(orderId);
+  const order = detail.order;
+  const { role } = useViewerRole(order);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [paying, setPaying] = useState(false);
+  const timeline = useMemo(() => (order ? buildTimeline(order) : []), [order]);
+
+  const toIndex = () => router.push("/dashboard/orders");
+  if (detail.loading) return <OrderPaneLoading onBack={toIndex} />;
+  if (detail.noAccess) {
+    return <OrderPaneNoAccess title="Order" onBack={toIndex} />;
+  }
+  if (detail.error || !order) {
+    return (
+      <OrderPaneError onBack={toIndex} onRetry={() => void detail.reload()} />
+    );
+  }
+
+  const base = `/dashboard/orders/${order.id}`;
+  const banner = bannerFor(order, role);
+  const actions = actionsFor(order, role);
+
+  const run = (label: string, action: () => Promise<unknown>) =>
+    action()
+      .then(() => setDialog(null))
+      .catch(() =>
+        showToast({ kind: "error", message: `Couldn't ${label} — try again.` }),
+      );
+
+  const pay = async () => {
+    setPaying(true);
+    try {
+      await detail.pay(crypto.randomUUID());
+    } catch {
+      showToast({ kind: "error", message: "Payment failed — try again." });
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  const onAction = (key: OrderActionKey) => {
+    switch (key) {
+      case "message":
+      case "support":
+        return router.push(`${base}/thread`);
+      case "dispute":
+        return router.push(`${base}/dispute`);
+      case "pay":
+        return void pay();
+      case "start":
+        return void run("start work", () => detail.setStatus("in_progress"));
+      case "quote":
+        return setDialog("quote");
+      case "decline":
+        return setDialog("decline");
+      case "ship":
+        return setDialog("ship");
+      case "cancel":
+      case "reject":
+        return setDialog("cancel");
+      case "confirm":
+        return setDialog("confirm");
+    }
+  };
+
+  return (
+    <OrderPane
+      title={`Order ${order.order_number}`}
+      onBack={toIndex}
+      testId="order-detail"
+      footer={
+        actions.length > 0 ? (
+          <>
+            {actions.map((action) => (
+              <Button
+                key={action.key}
+                kind={action.primary ? "gradient-primary" : "tonal"}
+                className="h-[52px] w-full px-5"
+                loading={action.key === "pay" && paying}
+                onClick={() => onAction(action.key)}
+                data-testid={`order-action-${action.key}`}
+              >
+                {action.label}
+              </Button>
+            ))}
+          </>
+        ) : undefined
+      }
+    >
+      <div className="px-4 py-2">
+        <RequestCard
+          order={order}
+          role={role}
+          href={`${base}/details`}
+          className="max-w-[361px]"
+        />
+      </div>
+      <NoticeRow {...banner} testId="order-banner" />
+      <SectionHead>Progress</SectionHead>
+      <ol className="px-4" aria-label="Progress" data-testid="order-timeline">
+        {timeline.map((row, i) => (
+          <li key={row.key}>
+            <OrderTimelineRow
+              dot={row.dot}
+              connector={i < timeline.length - 1 ? "drawn" : "none"}
+              label={row.label}
+              timestamp={row.timestamp}
+            />
+          </li>
+        ))}
+      </ol>
+
+      <QuoteDialog
+        open={dialog === "quote"}
+        onOpenChange={(open) => setDialog(open ? "quote" : null)}
+        initialQuoteCents={order.quote_cents}
+        currency={order.currency}
+        onSubmit={({ quoteCents, dueAt }) =>
+          run("send the quote", () => detail.quote(quoteCents, dueAt))
+        }
+      />
+      <DeclineDialog
+        open={dialog === "decline"}
+        onOpenChange={(open) => setDialog(open ? "decline" : null)}
+        onSubmit={({ reason, note }) =>
+          run("decline", () => detail.decline(reason, note || undefined))
+        }
+      />
+      <ShipDialog
+        open={dialog === "ship"}
+        onOpenChange={(open) => setDialog(open ? "ship" : null)}
+        onSubmit={({ tracking }) =>
+          run("mark shipped", () =>
+            detail.setStatus("shipped", tracking || undefined),
+          )
+        }
+      />
+      <ConfirmDialog
+        open={dialog === "cancel"}
+        onOpenChange={(open) => setDialog(open ? "cancel" : null)}
+        title={order.status === "quoted" ? "Decline Quote?" : "Cancel Request?"}
+        body={
+          order.status === "quoted"
+            ? "The order will be cancelled and the designer notified."
+            : "The designer will be notified and your snapshot deleted after 30 days."
+        }
+        confirmLabel={
+          order.status === "quoted" ? "Decline Quote" : "Cancel Request"
+        }
+        destructive
+        onConfirm={() => run("cancel", () => detail.cancel())}
+      />
+      <ConfirmDialog
+        open={dialog === "confirm"}
+        onOpenChange={(open) => setDialog(open ? "confirm" : null)}
+        title="Confirm Delivery?"
+        body={`This releases the payout to ${order.designer.username}. Only confirm once you have the order in hand.`}
+        confirmLabel="Confirm Delivery"
+        onConfirm={() =>
+          run("confirm delivery", () => detail.confirmDelivery())
+        }
+      />
+    </OrderPane>
+  );
+}

@@ -1,19 +1,23 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/ui/angle_thumb.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/photo_slot.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/stat.dart';
+import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/body/presentation/your_body_stage.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../helpers/pump_component.dart' show colorsOf;
 import '../../../../helpers/pump_fit_screen.dart';
@@ -48,6 +52,7 @@ Future<void> _pump(
   VoidCallback? onRetake,
   VoidCallback? onTryLooks,
   BodyViewerSurfaceBuilder? surfaceBuilder,
+  String? region,
 }) => pumpFitScreen(
   tester,
   YourBodyScreen(
@@ -58,7 +63,10 @@ Future<void> _pump(
   ),
   brightness: brightness,
   platform: platform,
-  overrides: _with(repo),
+  overrides: <Override>[
+    ..._with(repo),
+    deviceRegionProvider.overrideWithValue(region ?? 'US'),
+  ],
 );
 
 void main() {
@@ -248,6 +256,51 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(YourBodyStage), findsOneWidget);
       expect(find.text('Try Looks on Your Body'), findsOneWidget);
+    });
+  });
+
+  group('YourBodyScreen height unit (C68)', () {
+    testWidgets('reads the height in feet and inches where the region quotes '
+        'them', (tester) async {
+      await _pump(
+        tester,
+        brightness: Brightness.light,
+        platform: TargetPlatform.iOS,
+        region: 'NG',
+      );
+      expect(find.text('5 ft 8 in'), findsOneWidget);
+      expect(find.text('172.7 cm'), findsNothing);
+    });
+
+    testWidgets('reads the height in centimetres in a metric region', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        brightness: Brightness.dark,
+        platform: TargetPlatform.android,
+        region: 'FR',
+      );
+      expect(find.text('172.7 cm'), findsOneWidget);
+      expect(find.text('5 ft 8 in'), findsNothing);
+    });
+
+    testWidgets('follows the pick made in Settings', (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      await _pump(
+        tester,
+        brightness: Brightness.light,
+        platform: TargetPlatform.iOS,
+      );
+      expect(find.text('5 ft 8 in'), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(YourBodyScreen)),
+      );
+      await container
+          .read(heightUnitControllerProvider.notifier)
+          .set(HeightUnit.cm);
+      await tester.pump();
+      expect(find.text('172.7 cm'), findsOneWidget);
     });
   });
 

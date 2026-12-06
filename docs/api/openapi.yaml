@@ -288,11 +288,11 @@ paths:
   /api/v1/requests/{id}/status:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer progress: in_progress | shipped only (delivered is customer/system-only)", requestBody: { content: { application/json: { schema: { type: object, required: [status], properties: { status: { enum: [in_progress, shipped] }, tracking: { type: string } } } } } }, responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/pay:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/IdempotencyKey" }], summary: "Start the Paystack checkout; a verified successful charge settles through webhook or reference verification", responses: { "200": { description: "The order (still quoted) with checkout {provider, reference, amount_cents, currency, email, public_key}" } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/IdempotencyKey" }], summary: "Start the hosted checkout (Paystack or Stripe by currency); a verified successful charge settles through webhook or reference verification", responses: { "200": { description: "The order (still quoted) with checkout {provider, reference, amount_cents, currency, email, public_key, url}" } } }
   /api/v1/requests/{id}/verify-payment:
     post:
       tags: [requests]
-      summary: Verify a pending Paystack checkout reference server-side
+      summary: Verify a pending checkout reference server-side (Paystack transaction or Stripe Checkout Session)
       description: Customer session required. The browser supplies only the checkout reference; common resolves the owned order and validates Paystack's transaction before shared settlement.
       parameters: [{ $ref: "#/components/parameters/Id" }]
       requestBody:

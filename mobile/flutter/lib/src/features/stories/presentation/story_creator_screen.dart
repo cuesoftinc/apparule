@@ -108,7 +108,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   Future<void> _startCamera() async {
     setState(() => _camera = _CameraState.starting);
     try {
-      await _cameraService.initialize();
+      await _cameraService.initialize(audio: true);
       if (mounted) setState(() => _camera = _CameraState.ready);
     } on CameraPermissionDeniedException {
       if (mounted) setState(() => _camera = _CameraState.denied);

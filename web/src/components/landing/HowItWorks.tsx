@@ -5,7 +5,7 @@ import { FeatureCard, Section, SectionHeader } from "./parts";
 
 // Five equal step cards on one grid: five tracks from lg; on tablets six
 // tracks, three cards then two centred; one column on phones. The runway
-// strip is four equal pictures (two by two on phones).
+// strip is four equal pictures (the first two on phones).
 export function HowItWorks() {
   const copy = SECTION_COPY.how;
   return (
@@ -14,7 +14,7 @@ export function HowItWorks() {
         <SectionHeader {...copy} titleId="how-heading" />
         <ol
           data-grid="steps"
-          className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[744px]:grid-cols-6 lg:grid-cols-5"
+          className="m-0 grid list-none grid-cols-1 gap-3 p-0 min-[744px]:grid-cols-6 min-[744px]:gap-4 lg:grid-cols-5"
         >
           {STEPS.map((step, index) => (
             <li
@@ -41,7 +41,10 @@ export function HowItWorks() {
           {RUNWAY_STRIP.map((photo, index) => (
             <li
               key={index}
-              className="aspect-[288/220] overflow-hidden rounded-2xl"
+              className={clsx(
+                "aspect-[172/200] overflow-hidden rounded-2xl min-[744px]:aspect-[288/220]",
+                index > 1 && "max-[743px]:hidden",
+              )}
             >
               <LandingImage
                 picture={photo.picture}
