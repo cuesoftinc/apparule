@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -168,7 +169,7 @@ class _ActionRowState extends State<ActionRow> with TickerProviderStateMixin {
         _ActionButton(
           semanticLabel: 'Comments',
           onTap: widget.onComment,
-          child: Icon(LucideIcons.messageCircle, size: 24, color: colors.text),
+          child: Icon(AppIcons.comment, size: 24, color: colors.text),
         ),
         _ActionButton(
           semanticLabel: 'Share',
