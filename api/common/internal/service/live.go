@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -693,50 +694,28 @@ func (s *Services) LiveComments(ctx context.Context, p *Principal, id, after str
 	return out, err
 }
 
-// paymentHosts are the off-platform payment and messaging links a live room refuses, matched as folded, lower-case link text.
+// paymentHosts are the off-platform payment and messaging links a live room refuses, matched anywhere in the folded, lower-case text of a comment.
 var paymentHosts = []string{
 	"paypal.me", "paypal.com/paypalme", "cash.app", "venmo.com", "wise.com/pay", "flutterwave.com/pay",
 	"paystack.com/pay", "pay.link", "buy.stripe.com", "bit.ly", "wa.me", "t.me",
 }
 
-// commentRefused applies the room's text filter: off-platform payment links are refused. Links are found by the
-// detector messages use (linksIn), so look-alike letters, invisible characters and other scripts' dots do not hide one.
+// commentRefused applies the room's text filter: off-platform payment links are refused. Every host is looked for in
+// the whole folded text (foldedText, the normaliser messages use), so look-alike letters, invisible characters,
+// other scripts' dots, a host that is not first in a link, a trailing dot, a backslash or a confused scheme cannot hide
+// one. A host inside a longer word is refused too: a miss costs more than a refused comment.
 func commentRefused(body string) bool {
-	for _, link := range linksIn(body) {
-		if paymentLink(link) {
+	text := foldedText(body)
+	for _, host := range paymentHosts {
+		if strings.Contains(text, host) || strings.Contains(hostTail.ReplaceAllString(strings.ReplaceAll(text, `\`, "/"), "$1"), host) {
 			return true
 		}
 	}
 	return false
 }
 
-// paymentLink reports whether a folded link, or the link behind any of its subdomains, starts with a refused host.
-func paymentLink(link string) bool {
-	if i := strings.Index(link, "://"); i >= 0 {
-		link = link[i+3:]
-	}
-	hostEnd := strings.IndexAny(link, "/?#")
-	if hostEnd < 0 {
-		hostEnd = len(link)
-	}
-	if at := strings.LastIndex(link[:hostEnd], "@"); at >= 0 {
-		link = link[at+1:]
-	}
-	for len(link) > 0 {
-		for _, host := range paymentHosts {
-			if rest, ok := strings.CutPrefix(link, host); ok && (rest == "" || strings.ContainsRune("/?#:", rune(rest[0])) || strings.Contains(host, "/")) {
-				return true
-			}
-		}
-		dot := strings.Index(link, ".")
-		slash := strings.IndexAny(link, "/?#:")
-		if dot < 0 || (slash >= 0 && slash < dot) {
-			return false
-		}
-		link = link[dot+1:]
-	}
-	return false
-}
+// hostTail is the trailing dots of a host (paystack.com./pay), which a browser resolves as the host without them.
+var hostTail = regexp.MustCompile(`\.+([/?#:\s]|$)`)
 
 // PostLiveComment is POST /live/{id}/comments.
 func (s *Services) PostLiveComment(ctx context.Context, p *Principal, id, body string) (*model.LiveComment, error) {

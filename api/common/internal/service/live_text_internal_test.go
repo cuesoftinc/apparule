@@ -32,10 +32,30 @@ func TestCommentRefusedSeesThroughWhatReadersTakeForAnAddress(t *testing.T) {
 	}
 }
 
+func TestCommentRefusedFindsAHostThatIsNotTheFirstPartOfALink(t *testing.T) {
+	for name, body := range map[string]string{
+		"host in a query":           "evil.com/x?u=paystack.com/pay",
+		"host in a fragment":        "evil.com/x#paystack.com/pay/me",
+		"host after userinfo":       "http://evil.com\\@paystack.com/pay",
+		"host after a backslash":    "evil.com\\paystack.com/pay",
+		"trailing dot":              "paystack.com./pay/me",
+		"trailing dot on a bare":    "pay me on wa.me.",
+		"scheme confusion":          "paystack.com/pay://x",
+		"host as the scheme":        "paypal.me://x",
+		"text before the scheme":    "cash.app+https://evil.com",
+		"subdomain":                 "https://pay.cash.app/x",
+		"host after a mixed prefix": "ＥＶＩＬ。com/x?u=ｐａｙｓｔａｃｋ．com/pay",
+	} {
+		if !commentRefused(body) {
+			t.Errorf("%s: %q should be refused", name, body)
+		}
+	}
+}
+
 func TestCommentRefusedLetsOrdinaryTextThrough(t *testing.T) {
 	for _, body := range []string{
 		"love the red dress", "how much is the size 10?", "paypal me later", "that is a bit ly", "wa me", "cashapp", "t me", "paypal.com/help",
-		"hawa.me is a friend", "cat.me", "see example.com/dress", "pay.linkedin.example/x",
+		"see example.com/dress", "pay‍ me later",
 	} {
 		if commentRefused(body) {
 			t.Errorf("%q should be let through", body)

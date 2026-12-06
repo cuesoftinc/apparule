@@ -132,11 +132,11 @@ func stripLinks(s string) string {
 	return b.String()
 }
 
-// linksIn returns each link a reader would see in the text, folded (foldLinkText)
-// and case-folded, so a full-width, zero-width-joined or dot-lookalike address
-// reads as the ASCII one. stripLinks and the live room's payment filter share it.
-func linksIn(s string) []string {
+// foldedText is the text as a reader sees it, in lower case: invisible characters
+// dropped, compatibility and full-width forms composed, other scripts' dots as '.',
+// then case-folded and composed once more. stripLinks and the live room's payment
+// filter share this normaliser.
+func foldedText(s string) string {
 	folded, _, _ := foldLinkText([]rune(s))
-	text := cases.Fold().String(string(folded))
-	return linkRe.FindAllString(text, -1)
+	return norm.NFKC.String(cases.Fold().String(string(folded)))
 }
