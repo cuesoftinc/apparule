@@ -22,7 +22,7 @@ class StoryCard {
   static const double _chrome = 123;
   static const double minHeight = 320;
   static const double neighbourScale = 0.84;
-  static const double radius = 32;
+  static const double radius = 20;
 
   final Size window;
   final double width;
@@ -69,10 +69,19 @@ class StoryCardScope extends InheritedWidget {
 /// The card's slate, rounded body with [child] (a story, a loading or an
 /// error view) laid out in it by [StoryMetrics].
 class StoryCardFrame extends StatelessWidget {
-  const StoryCardFrame({required this.card, required this.child, super.key});
+  const StoryCardFrame({
+    required this.card,
+    required this.child,
+    this.scrim = true,
+    super.key,
+  });
 
   final StoryCard card;
   final Widget child;
+
+  /// False for an error or no access card: the body shows no slate and its
+  /// [StoryStateCard] may stand wider than the card.
+  final bool scrim;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -81,19 +90,21 @@ class StoryCardFrame extends StatelessWidget {
     child: StoryCardScope(
       card: card,
       child: Stack(
+        clipBehavior: scrim ? Clip.hardEdge : Clip.none,
         children: <Widget>[
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: card.height,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: context.appColors.overlayScrim,
-                borderRadius: BorderRadius.circular(StoryCard.radius),
+          if (scrim)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: card.height,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: context.appColors.overlayScrim,
+                  borderRadius: BorderRadius.circular(StoryCard.radius),
+                ),
               ),
             ),
-          ),
           Positioned.fill(child: child),
         ],
       ),
@@ -235,6 +246,55 @@ class StoryLoadingView extends StatelessWidget {
   }
 }
 
+/// The iPad State Card: a 409 wide surface card, every corner 20, 24 around
+/// the message, centred on the whole window over the dark ground.
+class StoryStateCard extends StatelessWidget {
+  const StoryStateCard({required this.child, super.key});
+
+  static const double width = 409;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    padding: const EdgeInsets.all(24),
+    decoration: BoxDecoration(
+      color: context.appColors.bgSurface,
+      borderRadius: BorderRadius.circular(StoryCard.radius),
+    ),
+    child: Center(child: child),
+  );
+}
+
+/// [child] centred on the window's centre from inside a [StoryCard] frame:
+/// the frame is [StoryCard.height] tall and sits [StoryCard.blockTop] down.
+class StoryWindowCentre extends StatelessWidget {
+  const StoryWindowCentre({required this.card, required this.child, super.key});
+
+  final StoryCard card;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final half = card.height / 2;
+    final centre = card.window.height / 2 - card.blockTop;
+    return Positioned(
+      left: 0,
+      right: 0,
+      top: 0,
+      height: card.height,
+      child: OverflowBox(
+        maxWidth: StoryStateCard.width,
+        child: Align(
+          alignment: Alignment(0, (centre - half) / half),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 /// Story Viewer · Error and No Access: the empty progress bar, a close and
 /// the centred message.
 class StoryProblemView extends StatelessWidget {
@@ -260,6 +320,14 @@ class StoryProblemView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = StoryMetrics(context);
+    final message = StateMessage(
+      kind: gone ? StateMessageKind.empty : StateMessageKind.error,
+      icon: gone ? LucideIcons.lock : LucideIcons.circleAlert,
+      title: title,
+      body: body,
+      actionLabel: actionLabel,
+      onAction: onAction,
+    );
     return Stack(
       children: <Widget>[
         if (!gone)
@@ -272,7 +340,7 @@ class StoryProblemView extends StatelessWidget {
         if (!gone && onClose != null)
           Positioned(
             right: 8,
-            top: m.headerTop + 4,
+            top: m.card != null ? 18 : m.headerTop + 4,
             child: MediaAction(
               kind: MediaActionKind.close,
               layout: MediaActionLayout.rail,
@@ -280,21 +348,18 @@ class StoryProblemView extends StatelessWidget {
               semanticLabel: context.l10n.storyCloseLabel,
             ),
           ),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: m.stateTop,
-          child: Center(
-            child: StateMessage(
-              kind: gone ? StateMessageKind.empty : StateMessageKind.error,
-              icon: gone ? LucideIcons.lock : LucideIcons.circleAlert,
-              title: title,
-              body: body,
-              actionLabel: actionLabel,
-              onAction: onAction,
-            ),
+        if (m.card != null)
+          StoryWindowCentre(
+            card: m.card!,
+            child: StoryStateCard(child: message),
+          )
+        else
+          Positioned(
+            left: 0,
+            right: 0,
+            top: m.stateTop,
+            child: Center(child: message),
           ),
-        ),
       ],
     );
   }

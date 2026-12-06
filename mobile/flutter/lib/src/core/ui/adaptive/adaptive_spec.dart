@@ -119,7 +119,9 @@ AdaptiveSpec adaptiveSpecFor(
   var kind = AdaptiveFrameKind.column;
   var column = AdaptiveColumn.standard;
   var immersive = false;
-  if (_under(path, '/reels') || _under(path, '/stories')) {
+  if (_under(path, '/reels') ||
+      _under(path, '/stories') ||
+      _under(path, '/create/story')) {
     kind = AdaptiveFrameKind.region;
     immersive = true;
   } else if (expanded && _under(path, '/messages') && path != '/messages/new') {
