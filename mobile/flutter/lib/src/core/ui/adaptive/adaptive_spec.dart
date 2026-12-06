@@ -1,0 +1,121 @@
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+
+/// How the window frames the current route once it is medium or expanded.
+enum AdaptiveFrameKind {
+  /// A centred content column of [AdaptiveSpec.columnWidth].
+  column,
+
+  /// The whole region beside the rail; the screen lays itself out in it
+  /// (split panes, the Reels player, cards).
+  region,
+}
+
+/// The rail tabs of the iPad frames: seven items in this order.
+enum AdaptiveDestination {
+  home('/'),
+  reels('/reels'),
+  messages('/messages'),
+  discover('/discover'),
+  notifications('/notifications'),
+  create(null),
+  you('/profile');
+
+  const AdaptiveDestination(this.path);
+
+  /// The tab root, or null for Create (a chooser, not a place).
+  final String? path;
+}
+
+/// The frame a route gets at one window class, resolved from its path.
+class AdaptiveSpec {
+  const AdaptiveSpec({
+    required this.rail,
+    required this.kind,
+    required this.active,
+    this.columnWidth,
+    this.immersive = false,
+  });
+
+  final bool rail;
+  final AdaptiveFrameKind kind;
+
+  /// The rail item drawn active (null when no item is).
+  final AdaptiveDestination? active;
+
+  /// An explicit column width (post detail), else [AdaptiveMetrics.columnWidth].
+  final double? columnWidth;
+
+  /// The route sits on the dark immersive ground (Reels).
+  final bool immersive;
+
+  /// The compact frame: nothing added around the phone layout.
+  static const AdaptiveSpec phone = AdaptiveSpec(
+    rail: false,
+    kind: AdaptiveFrameKind.region,
+    active: null,
+  );
+}
+
+const List<String> _noRailPrefixes = <String>[
+  '/capture',
+  '/create',
+  '/stories',
+  '/live',
+  '/signin',
+  '/welcome',
+  '/onboarding',
+];
+
+bool _under(String path, String prefix) =>
+    path == prefix || path.startsWith('$prefix/');
+
+AdaptiveDestination? _destinationOf(String path) {
+  if (path == '/' || _under(path, '/post')) return AdaptiveDestination.home;
+  if (_under(path, '/notifications')) return AdaptiveDestination.notifications;
+  if (_under(path, '/reels')) return AdaptiveDestination.reels;
+  if (_under(path, '/messages')) return AdaptiveDestination.messages;
+  if (_under(path, '/discover') || _under(path, '/explore')) {
+    return AdaptiveDestination.discover;
+  }
+  if (_under(path, '/profile') ||
+      _under(path, '/orders') ||
+      _under(path, '/settings') ||
+      _under(path, '/vault') ||
+      _under(path, '/earnings')) {
+    return AdaptiveDestination.you;
+  }
+  return null;
+}
+
+/// Resolves the frame for [path] in [windowClass]. Compact windows get the
+/// phone layout untouched.
+AdaptiveSpec adaptiveSpecFor(String path, WindowClass windowClass) {
+  if (windowClass.isCompact) return AdaptiveSpec.phone;
+  final rail = !_noRailPrefixes.any((prefix) => _under(path, prefix));
+  final expanded = windowClass.isExpanded;
+  var kind = AdaptiveFrameKind.column;
+  double? columnWidth;
+  var immersive = false;
+  if (_under(path, '/reels')) {
+    kind = AdaptiveFrameKind.region;
+    immersive = true;
+  } else if (_under(path, '/messages') && path != '/messages/new') {
+    kind = AdaptiveFrameKind.region;
+  } else if (path == '/settings' || (expanded && _under(path, '/settings'))) {
+    kind = AdaptiveFrameKind.region;
+  } else if (expanded &&
+      (path == '/notifications' || path == '/profile' || path == '/vault')) {
+    kind = AdaptiveFrameKind.region;
+  } else if (expanded && _under(path, '/post')) {
+    columnWidth = AdaptiveMetrics.postWidth;
+  } else if (_under(path, '/capture')) {
+    kind = AdaptiveFrameKind.region;
+  }
+  return AdaptiveSpec(
+    rail: rail,
+    kind: kind,
+    active: _destinationOf(path),
+    columnWidth: columnWidth,
+    immersive: immersive,
+  );
+}

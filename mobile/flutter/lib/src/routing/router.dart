@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/adaptive/modal_depth.dart';
 import 'package:apparule/src/features/auth/data/age_gate.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/first_action_flag.dart';
@@ -57,7 +58,10 @@ GoRouter router(Ref ref) {
   final onboardingLocation = const OnboardingRoute().location;
   return GoRouter(
     routes: $appRoutes,
-    observers: <NavigatorObserver>[CNTabBarRouteObserver()],
+    observers: <NavigatorObserver>[
+      CNTabBarRouteObserver(),
+      ModalDepthObserver(ref.read(modalDepthProvider)),
+    ],
     initialLocation: storyProofRoute() ?? homeLocation,
     refreshListenable: sessionRefresh,
     redirect: (context, state) {
