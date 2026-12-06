@@ -193,6 +193,7 @@ void main() {
               tester,
               SizedBox(
                 width: 118,
+                height: 148,
                 child: ReelGridTile(
                   image: null,
                   kind: kind,
