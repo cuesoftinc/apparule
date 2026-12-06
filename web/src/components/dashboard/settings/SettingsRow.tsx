@@ -54,18 +54,18 @@ export function SettingsRow({
       <span className="flex min-w-0 flex-1 flex-col">
         <span
           className={clsx(
-            "truncate text-body-lg",
+            "truncate text-body",
             danger ? "text-error" : "text-text",
           )}
         >
           {title}
         </span>
         {subtitle ? (
-          <span className="truncate text-caption text-text-2">{subtitle}</span>
+          <span className="truncate text-micro text-text-2">{subtitle}</span>
         ) : null}
       </span>
       {value ? (
-        <span className="shrink-0 text-body-lg text-text-2">{value}</span>
+        <span className="shrink-0 text-body text-text-2">{value}</span>
       ) : null}
       {trailing}
       {showChevron ? (
@@ -131,7 +131,7 @@ export function SettingsRow({
 /** Section title above a group of rows. */
 export function SectionHead({ children }: { children: ReactNode }) {
   return (
-    <h2 className="px-4 pb-0.5 pt-[23px] text-body-lg font-semibold text-text">
+    <h2 className="px-4 pb-0.5 pt-[23px] text-body font-semibold text-text">
       {children}
     </h2>
   );
