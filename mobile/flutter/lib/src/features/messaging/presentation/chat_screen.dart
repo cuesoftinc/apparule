@@ -2,6 +2,8 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -21,6 +23,7 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
+import 'package:apparule/src/features/messaging/presentation/group_info_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/message_actions.dart';
 import 'package:apparule/src/features/messaging/presentation/message_cards.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
@@ -194,7 +197,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                         child: StateMessage(
                           kind: StateMessageKind.error,
                           icon: LucideIcons.circleAlert,
-                          title: l10n.chatLoadErrorTitle,
+                          title:
+                              !context.windowClass.isCompact &&
+                                  _listed()?.kind == ConversationKind.request
+                              ? l10n.chatLoadErrorRequestTitle
+                              : l10n.chatLoadErrorTitle,
                           body: l10n.chatLoadErrorBody,
                           actionLabel: l10n.messagesErrorAction,
                           onAction: () {
@@ -262,8 +269,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               ? summary!.avatarAssets[1]
               : null,
         ),
-        onPressed:
-            thread == null || group || summary!.kind != ConversationKind.direct
+        onPressed: thread == null
+            ? null
+            : group
+            ? (context.windowClass.isCompact
+                  ? null
+                  : () => unawaited(_groupInfo(context)))
+            : summary!.kind != ConversationKind.direct
             ? null
             : () => unawaited(
                 PublicProfileRoute(
@@ -280,6 +292,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             ? null
             : () => unawaited(_more(context, thread)),
       ),
+    );
+  }
+
+  /// Group Info from medium windows up: in place of the thread in the iPad
+  /// panes, a page over the thread on a medium window.
+  Future<void> _groupInfo(BuildContext context) async {
+    if (hasPanes(context)) {
+      ref.read(openGroupInfoProvider.notifier).open(widget.id);
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => GroupInfoScreen(id: widget.id)),
     );
   }
 

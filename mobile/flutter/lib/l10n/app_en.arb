@@ -2452,5 +2452,137 @@
   "storyShutterLabel": "Take photo",
   "@storyShutterLabel": {
     "description": "Story capture shutter."
+  },
+  "messagesRequestsErrorTitle": "Couldn’t load your requests",
+  "@messagesRequestsErrorTitle": {
+    "description": "Requests error title on iPad windows."
+  },
+  "chatLoadErrorRequestTitle": "Couldn’t load this request",
+  "@chatLoadErrorRequestTitle": {
+    "description": "Request thread error title on iPad windows."
+  },
+  "newGroupTitle": "New Group",
+  "@newGroupTitle": {
+    "description": "New Group card title."
+  },
+  "newGroupCreate": "Create",
+  "@newGroupCreate": {
+    "description": "New Group card action."
+  },
+  "newGroupName": "Group Name",
+  "@newGroupName": {
+    "description": "New Group name field label."
+  },
+  "newGroupMembers": "Members ({count} of {max})",
+  "@newGroupMembers": {
+    "description": "New Group member count line.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "newGroupSearchHint": "Add people you follow",
+  "@newGroupSearchHint": {
+    "description": "New Group search hint."
+  },
+  "newGroupCreating": "Creating your group…",
+  "@newGroupCreating": {
+    "description": "New Group creating toast."
+  },
+  "newGroupErrorTitle": "Couldn’t create the group",
+  "@newGroupErrorTitle": {
+    "description": "New Group error title."
+  },
+  "newGroupErrorBody": "Check your connection and try again.",
+  "@newGroupErrorBody": {
+    "description": "New Group error body."
+  },
+  "newGroupLimitedTitle": "You can only add people you follow",
+  "@newGroupLimitedTitle": {
+    "description": "New Group no access title."
+  },
+  "newGroupLimitedBody": "Accounts under 18 can add only people they follow.",
+  "@newGroupLimitedBody": {
+    "description": "New Group no access body."
+  },
+  "groupInfoTitle": "Group Info",
+  "@groupInfoTitle": {
+    "description": "Group Info title."
+  },
+  "groupInfoMeta": "{count} members · Created by {name}",
+  "@groupInfoMeta": {
+    "description": "Group Info meta line.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupAddPeople": "Add People",
+  "@groupAddPeople": {
+    "description": "Group Info add people row and card title."
+  },
+  "groupAddAction": "Add",
+  "@groupAddAction": {
+    "description": "Add People card action."
+  },
+  "groupMute": "Mute Notifications",
+  "@groupMute": {
+    "description": "Group Info mute row."
+  },
+  "groupMembers": "Members",
+  "@groupMembers": {
+    "description": "Group Info members heading."
+  },
+  "groupOwnerRole": "Group owner",
+  "@groupOwnerRole": {
+    "description": "Group Info owner subtitle."
+  },
+  "groupMemberRole": "Member",
+  "@groupMemberRole": {
+    "description": "Group Info member subtitle."
+  },
+  "groupOwnerPill": "Owner",
+  "@groupOwnerPill": {
+    "description": "Group Info owner pill."
+  },
+  "groupMemberMore": "Member options",
+  "@groupMemberMore": {
+    "description": "Group Info member menu label."
+  },
+  "groupMemberRemove": "Remove From Group",
+  "@groupMemberRemove": {
+    "description": "Group Info member menu remove."
+  },
+  "groupLeave": "Leave Group",
+  "@groupLeave": {
+    "description": "Group Info leave row."
+  },
+  "groupReport": "Report Group",
+  "@groupReport": {
+    "description": "Group Info report row."
+  },
+  "groupErrorTitle": "Couldn’t load this group",
+  "@groupErrorTitle": {
+    "description": "Group Info error title."
+  },
+  "groupGoneTitle": "You’re no longer in this group",
+  "@groupGoneTitle": {
+    "description": "Group Info no access title."
+  },
+  "groupGoneBody": "You can’t see its members or messages anymore.",
+  "@groupGoneBody": {
+    "description": "Group Info no access body."
+  },
+  "groupGoneAction": "Back to Messages",
+  "@groupGoneAction": {
+    "description": "Group Info no access button."
   }
 }
