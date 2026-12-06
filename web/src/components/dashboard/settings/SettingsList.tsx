@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import { useHeightUnit, type HeightUnit } from "@/controllers/use-height-unit";
+import { useUnits } from "@/controllers/use-units";
+import type { UnitSystem } from "@/lib/height";
 import { useTheme } from "@/design/ThemeProvider";
 import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
@@ -25,8 +26,8 @@ import { useSettingsData } from "./settings-context";
 const THEME_LABEL = { system: "System", light: "Light", dark: "Dark" };
 
 function HeightUnitSwitch() {
-  const [unit, setUnit] = useHeightUnit();
-  const options: { value: HeightUnit; label: string }[] = [
+  const { system: unit, setSystem: setUnit } = useUnits();
+  const options: { value: UnitSystem; label: string }[] = [
     { value: "imperial", label: "ft in" },
     { value: "metric", label: "cm" },
   ];
