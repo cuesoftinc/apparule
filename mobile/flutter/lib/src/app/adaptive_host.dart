@@ -5,6 +5,7 @@ import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_frame.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
+import 'package:apparule/src/core/ui/adaptive/capture_results_signal.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_depth.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -39,21 +40,25 @@ class AdaptiveHost extends ConsumerStatefulWidget {
 
 class _AdaptiveHostState extends ConsumerState<AdaptiveHost> {
   late ValueNotifier<int> _depth;
+  late ValueNotifier<bool> _results;
   String _path = '/';
 
   @override
   void initState() {
     super.initState();
     _depth = ref.read(modalDepthProvider);
+    _results = ref.read(captureResultsProvider);
     _path = adaptivePathOf(widget.router);
     widget.router.routerDelegate.addListener(_onRoute);
     _depth.addListener(_refresh);
+    _results.addListener(_refresh);
   }
 
   @override
   void dispose() {
     widget.router.routerDelegate.removeListener(_onRoute);
     _depth.removeListener(_refresh);
+    _results.removeListener(_refresh);
     super.dispose();
   }
 
@@ -82,7 +87,11 @@ class _AdaptiveHostState extends ConsumerState<AdaptiveHost> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final spec = adaptiveSpecFor(_path, WindowClass.of(size));
+    final spec = adaptiveSpecFor(
+      _path,
+      WindowClass.of(size),
+      captureResults: _results.value,
+    );
     return AdaptiveFrame(
       spec: spec,
       dim: _depth.value > 0,
