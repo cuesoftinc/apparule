@@ -2,6 +2,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The page both fit screens (Your Body, Try On) draw on: the ground colour,
@@ -23,7 +24,6 @@ class FitScreenFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppColors>()!;
     return Scaffold(
       backgroundColor: context.pageGround,
       body: SafeArea(
@@ -97,8 +97,8 @@ class FitStageBlock extends StatelessWidget {
   }
 }
 
-/// A loading placeholder block: the raised fill, no motion, laid out where
-/// the loaded part goes.
+/// A loading placeholder block: a [Skeleton] sweep laid out where the
+/// loaded part goes; still under reduced motion.
 class FitBone extends StatelessWidget {
   const FitBone({required this.height, this.width, this.radius = 8, super.key});
 
@@ -107,19 +107,13 @@ class FitBone extends StatelessWidget {
   final double radius;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppColors>()!;
-    return SizedBox(
-      width: width,
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Skeleton.block(
+      width: width ?? double.infinity,
       height: height,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.bgRaised,
-          borderRadius: BorderRadius.circular(radius),
-        ),
-      ),
-    );
-  }
+      radius: radius,
+    ),
+  );
 }
 
 /// A message with one action, for the states the design is silent on

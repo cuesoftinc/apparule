@@ -43,6 +43,7 @@ void main() {
     addTearDown(tester.view.reset);
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
@@ -390,6 +391,7 @@ void main() {
         addTearDown(tester.view.reset);
 
         await tester.pumpApp(
+          reducedMotion: true,
           Builder(
             builder: (context) => Theme(
               data: Theme.of(context).copyWith(platform: platform),

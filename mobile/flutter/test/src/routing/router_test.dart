@@ -83,6 +83,7 @@ void main() {
     ) async {
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         preferences: <String, Object>{'age_consent_done': true},
       );
 
@@ -110,6 +111,7 @@ void main() {
     ) async {
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         preferences: <String, Object>{'first_action_seen': true},
       );
 
@@ -121,7 +123,11 @@ void main() {
     });
 
     testWidgets('an authenticated boot lands on the home feed', (tester) async {
-      await pumpBootedApp(tester, authRepository: _signedIn());
+      await pumpBootedApp(
+        tester,
+        reducedMotion: true,
+        authRepository: _signedIn(),
+      );
 
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(SignInScreen), findsNothing);
@@ -130,6 +136,7 @@ void main() {
     testWidgets('a signed-in user never sees /signin', (tester) async {
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         authRepository: _signedIn(),
         preferences: <String, Object>{'first_action_seen': true},
       );
@@ -145,7 +152,11 @@ void main() {
       tester,
     ) async {
       final repository = _signedIn();
-      await pumpBootedApp(tester, authRepository: repository);
+      await pumpBootedApp(
+        tester,
+        reducedMotion: true,
+        authRepository: repository,
+      );
       expect(find.byType(HomeScreen), findsOneWidget);
 
       await repository.signOut();
@@ -160,6 +171,7 @@ void main() {
     useWindow(tester, const Size(393, 852));
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: _signedIn(),
       preferences: <String, Object>{'capture_guide_seen': true},
     );
@@ -203,7 +215,11 @@ void main() {
   });
 
   testWidgets('the old explore path lands on Discover', (tester) async {
-    await pumpBootedApp(tester, authRepository: _signedIn());
+    await pumpBootedApp(
+      tester,
+      reducedMotion: true,
+      authRepository: _signedIn(),
+    );
     routerOf(tester).go(const LegacyExploreRoute().location);
     await tester.pumpAndSettle();
     expect(find.byType(ExploreScreen), findsOneWidget);
@@ -212,7 +228,11 @@ void main() {
   testWidgets('every pre-declared social route builds its screen', (
     tester,
   ) async {
-    await pumpBootedApp(tester, authRepository: _signedIn());
+    await pumpBootedApp(
+      tester,
+      reducedMotion: true,
+      authRepository: _signedIn(),
+    );
     final routes = <(GoRouteData, Type)>[
       (const NewMessageRoute(), NewMessageScreen),
       (const ChatRoute(id: 'conv-obi'), ChatScreen),
@@ -258,7 +278,11 @@ void main() {
   group('C6 capture routing (mobile-implementation.md §10)', () {
     testWidgets('➕ opens the chooser; Take measurements → the guide on '
         'first run (no persisted flag)', (tester) async {
-      await pumpBootedApp(tester, authRepository: _signedIn());
+      await pumpBootedApp(
+        tester,
+        reducedMotion: true,
+        authRepository: _signedIn(),
+      );
 
       await openCreateChooser(tester);
       await tester.tap(find.text('Take Measurements'));
@@ -270,7 +294,11 @@ void main() {
 
     testWidgets('/capture, /capture/guide, /capture/manual and /vault '
         'deep links resolve their screens', (tester) async {
-      await pumpBootedApp(tester, authRepository: _signedIn());
+      await pumpBootedApp(
+        tester,
+        reducedMotion: true,
+        authRepository: _signedIn(),
+      );
       final router = routerOf(tester)..go(const CaptureRoute().location);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));

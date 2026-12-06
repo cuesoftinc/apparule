@@ -31,9 +31,17 @@ enum WindowClass {
 /// The window's real size and class, provided above the router so a screen
 /// that lays itself out inside a narrower frame still reads the window.
 class WindowInfo extends InheritedWidget {
-  const WindowInfo({required this.size, required super.child, super.key});
+  const WindowInfo({
+    required this.size,
+    required super.child,
+    this.leftInset = 0,
+    super.key,
+  });
 
   final Size size;
+
+  /// The docked Android rail's extra width under a left cutout or bar.
+  final double leftInset;
 
   WindowClass get windowClass => WindowClass.of(size);
 
@@ -41,7 +49,8 @@ class WindowInfo extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<WindowInfo>();
 
   @override
-  bool updateShouldNotify(WindowInfo oldWidget) => size != oldWidget.size;
+  bool updateShouldNotify(WindowInfo oldWidget) =>
+      size != oldWidget.size || leftInset != oldWidget.leftInset;
 }
 
 extension WindowContext on BuildContext {
@@ -80,9 +89,10 @@ abstract final class AdaptiveMetrics {
   static const double railClearIos = railWidth + railInset;
   static const double railClearAndroid = railWidthAndroid;
 
-  /// The rail's right edge for the platform.
-  static double railClear({required bool ios}) =>
-      ios ? railClearIos : railClearAndroid;
+  /// The rail's right edge for the platform; the docked Android rail also
+  /// covers a left [leftInset] (a cutout or bar in landscape).
+  static double railClear({required bool ios, double leftInset = 0}) =>
+      ios ? railClearIos : railClearAndroid + leftInset;
 
   /// The least gap between the rail and any content beside it.
   static const double railGap = 16;
@@ -150,17 +160,26 @@ abstract final class AdaptiveMetrics {
   /// from the split start to the room beside the rail.
   static const double postMedia = 579;
   static const double postDetails = 420;
-  static double postWidth(double windowWidth, double clear) {
-    final room = windowWidth - splitStart - splitEndGap;
+  static double postWidth(
+    double windowWidth,
+    double clear, {
+    double leftInset = 0,
+  }) {
+    final room = windowWidth - splitStart - leftInset - splitEndGap;
     const full = postMedia + postDetails;
     return room < full ? room : full;
   }
 
   /// The post frame's left edge: centred on the window, never before the
   /// split start.
-  static double postLeft(double windowWidth, double width) {
+  static double postLeft(
+    double windowWidth,
+    double width, {
+    double leftInset = 0,
+  }) {
     final centred = (windowWidth - width) / 2;
-    return centred < splitStart ? splitStart : centred;
+    final start = splitStart + leftInset;
+    return centred < start ? start : centred;
   }
 
   /// Discover columns: 3 under 840, 4 from 840.

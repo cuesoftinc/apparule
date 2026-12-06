@@ -68,6 +68,7 @@ Future<void> _open(
   tester.view.padding = const FakeViewPadding(top: 24, bottom: 20);
   await pumpBootedApp(
     tester,
+    reducedMotion: true,
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),

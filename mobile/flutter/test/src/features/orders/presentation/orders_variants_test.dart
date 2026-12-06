@@ -1,10 +1,10 @@
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
@@ -38,6 +38,7 @@ void main() {
   }) async {
     phone(tester);
     await tester.pumpApp(
+      reducedMotion: true,
       onPlatform(variant.platform, screen),
       themeMode: variant.mode,
       orderRepository: orders ?? OrderRepositoryFake(),
@@ -162,15 +163,19 @@ void main() {
       'a retry that reloads', (tester) async {
     final orders = _FailingOrders();
     phone(tester);
-    await tester.pumpApp(const OrdersScreen(), orderRepository: orders);
+    await tester.pumpApp(
+      reducedMotion: true,
+      const OrdersScreen(),
+      orderRepository: orders,
+    );
     // First frame: bones where the cards will be.
-    expect(find.byType(AppBone), findsWidgets);
+    expect(find.byType(Skeleton), findsWidgets);
     // Riverpod retries a failed load with backoff before the error shows.
     await tester.pump(const Duration(minutes: 2));
     await tester.pumpAndSettle();
 
     expect(find.text('We couldn’t load this. Try again.'), findsOneWidget);
-    expect(find.byType(AppBone), findsNothing);
+    expect(find.byType(Skeleton), findsNothing);
     final calls = orders.calls;
 
     orders.healthy = true;

@@ -25,6 +25,7 @@ void main() {
     addTearDown(tester.view.reset);
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),

@@ -20,6 +20,7 @@ import 'package:apparule/src/core/ui/processing_card.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -142,23 +143,33 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   }
 
   Future<void> _pickLook() async {
-    final posts = await ref.read(postRepositoryProvider).homeFeed();
-    if (!mounted) return;
+    final posts = ref.read(postRepositoryProvider).homeFeed();
     final l10n = context.l10n;
     final chosen = await Sheet.show<Post>(
       context,
       title: l10n.storyLookTagLabel,
       child: Builder(
-        builder: (context) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            for (final post in posts.where((p) => p.basePriceCents != null))
-              MenuItem(
-                icon: AppIcons.shirt,
-                label: _labelOf(post),
-                onPressed: () => Navigator.of(context).pop(post),
-              ),
-          ],
+        builder: (context) => FutureBuilder<List<Post>>(
+          future: posts,
+          builder: (context, snapshot) {
+            final data = snapshot.data;
+            if (data == null) {
+              return snapshot.hasError
+                  ? const SizedBox.shrink()
+                  : const SkeletonMenuRows();
+            }
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                for (final post in data.where((p) => p.basePriceCents != null))
+                  MenuItem(
+                    icon: AppIcons.shirt,
+                    label: _labelOf(post),
+                    onPressed: () => Navigator.of(context).pop(post),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );

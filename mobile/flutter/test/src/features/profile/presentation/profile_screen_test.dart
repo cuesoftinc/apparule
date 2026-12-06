@@ -26,6 +26,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpApp(
+      reducedMotion: true,
       const ProfileScreen(),
       postRepository: PostRepositoryFake(now: () => pinned),
       profileRepository: ProfileRepositoryFake(now: () => pinned),
@@ -93,6 +94,7 @@ void main() {
       'navigator', (tester) async {
     var chosen = 0;
     await tester.pumpApp(
+      reducedMotion: true,
       Navigator(
         onGenerateRoute: (_) => MaterialPageRoute<void>(
           builder: (_) => Scaffold(
@@ -148,6 +150,7 @@ void main() {
     for (final variant in kScreenVariants) {
       testWidgets(variant.name, (tester) async {
         await tester.pumpVariant(
+          reducedMotion: true,
           const ProfileScreen(),
           variant,
           postRepository: PostRepositoryFake(now: () => pinned),

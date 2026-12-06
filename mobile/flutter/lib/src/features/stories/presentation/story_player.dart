@@ -6,6 +6,8 @@ import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
 import 'package:apparule/src/core/ui/story_progress_bar.dart';
 import 'package:apparule/src/core/ui/story_reply_bar.dart';
@@ -255,11 +257,10 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
               child: Stack(
                 fit: StackFit.expand,
                 children: <Widget>[
-                  Image(
+                  SkeletonImage(
                     image: seedMediaImage(item.mediaAsset),
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                    excludeFromSemantics: true,
+                    tone: SkeletonTone.onMedia,
+                    gapless: true,
                   ),
                   const Positioned(
                     left: 0,

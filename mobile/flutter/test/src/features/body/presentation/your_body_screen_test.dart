@@ -277,12 +277,12 @@ void main() {
         },
       );
       expect(find.byKey(const Key('live-surface')), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(BodyFigureSkeleton), findsOneWidget);
       expect(specs.last.modelSource, 'https://example.test/body.glb');
       expect(specs.last.angle, BodyViewAngle.front);
       specs.last.onLoaded();
       await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(BodyFigureSkeleton), findsNothing);
       await tester.tap(find.text('Back').last);
       await tester.pump();
       expect(specs.last.angle, BodyViewAngle.back);
