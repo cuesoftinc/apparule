@@ -19,8 +19,9 @@ import { MenuItem, Popover } from "@/components/ui/Popover";
 import { RequestCard } from "@/components/ui/RequestCard";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { ThreadBubble } from "@/components/ui/ThreadBubble";
-import { Bone, PaneError } from "@/components/dashboard/settings/PaneParts";
+import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { OrderPaneNoAccess } from "./OrderPane";
+import { Bone } from "./OrdersSkeletons";
 import { useViewerRole } from "./order-pane-data";
 import { canOpenDispute } from "./orders-copy";
 

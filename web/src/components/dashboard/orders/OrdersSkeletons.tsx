@@ -1,7 +1,22 @@
 "use client";
 
 // Loading layouts that mirror the loaded Orders panes (Figma Web 06).
-import { Bone } from "@/components/dashboard/settings/PaneParts";
+import clsx from "clsx";
+
+/** One skeleton block in the Figma skeleton grey, with the shared shimmer. */
+function Bone({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={clsx(
+        "relative overflow-hidden bg-border",
+        "after:absolute after:inset-0 after:-translate-x-full after:bg-gradient-to-r after:from-transparent after:via-white/8 after:to-transparent",
+        "after:animate-[shimmer_1.2s_linear_infinite] motion-reduce:after:animate-none",
+        className,
+      )}
+    />
+  );
+}
 
 /** Three cards: a 64 px block and three lines each. */
 export function OrdersListSkeleton() {
@@ -29,6 +44,8 @@ export function OrdersListSkeleton() {
 }
 
 /** Summary card, banner and six timeline rows. */
+export { Bone };
+
 export function OrderDetailSkeleton() {
   return (
     <div

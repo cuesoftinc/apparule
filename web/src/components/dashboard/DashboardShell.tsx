@@ -47,6 +47,9 @@ function activeKeyFor(pathname: string, ownUsername: string | null): string {
   ) {
     return "profile";
   }
+  // Another account's profile (`/dashboard/{username}`) keeps You lit, as the
+  // phone bar does (Figma Web 03).
+  if (/^\/dashboard\/[^/]+\/?$/.test(pathname)) return "profile";
   return "";
 }
 
@@ -98,6 +101,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   );
 
   const activeKey = activeKeyFor(pathname, account?.username ?? null);
+  // An open chat owns the whole phone screen: no floating tab bar over the
+  // composer (pages.md D-7, Chat frames at 390).
+  const phoneChat = /^\/dashboard\/messages\/[^/]+/.test(pathname);
 
   if (status === "loading" || status === "signed_out") {
     return (
@@ -138,20 +144,22 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <main
             id="main"
             tabIndex={-1}
-            className="min-w-0 flex-1 pb-24 md:pb-0"
+            className={phoneChat ? "min-w-0 flex-1" : "min-w-0 flex-1 pb-24 md:pb-0"}
           >
             {children}
           </main>
         </ShellChromeProvider>
-        <PhoneTabBar
-          activeKey={activeKey === "profile" ? "profile" : activeKey}
-          messagesDot={ordersBadge > 0}
-          profileHref={
-            account ? `/dashboard/${account.username}` : "/dashboard/profile"
-          }
-          avatarUrl={account?.avatar_url ?? null}
-          name={account?.display_name ?? "You"}
-        />
+        {phoneChat ? null : (
+          <PhoneTabBar
+            activeKey={activeKey === "profile" ? "profile" : activeKey}
+            messagesDot={ordersBadge > 0}
+            profileHref={
+              account ? `/dashboard/${account.username}` : "/dashboard/profile"
+            }
+            avatarUrl={account?.avatar_url ?? null}
+            name={account?.display_name ?? "You"}
+          />
+        )}
         <CreateChooserSheet open={chooserOpen} onOpenChange={setChooserOpen} />
       </div>
     </ToastProvider>
