@@ -299,7 +299,12 @@ export function PostDetailView({
     setReplyTo({ id: c.id, username: c.author.username });
     setDraft((d) => (d.trim() ? d : `@${c.author.username} `));
     if (!wide) setSheetOpen(true);
-    setTimeout(() => inputRef.current?.focus(), 0);
+    setTimeout(() => {
+      const input = inputRef.current;
+      if (!input) return;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }, 50);
   };
 
   const openComments = () => {

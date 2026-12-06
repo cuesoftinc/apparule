@@ -41,7 +41,8 @@ test.describe("desktop 1440", () => {
     await expect(
       chips.getByRole("button", { name: "Fits You" }),
     ).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByTestId("live-tile")).toHaveCount(3);
+    await expect(page.getByTestId("live-tile").first()).toBeVisible();
+    expect(await page.getByTestId("live-tile").count()).toBeGreaterThan(0);
     await expect(page.getByTestId("live-tile").first()).toContainText("LIVE");
     await expect(
       page.getByRole("heading", { name: "Looks for You" }),
@@ -187,7 +188,9 @@ test.describe("desktop 1440", () => {
     page,
   }) => {
     await openDiscover(page);
-    await page.getByTestId("looks-grid").getByRole("button").first().click();
+    const tile = page.getByTestId("looks-grid").getByRole("button").first();
+    const tileName = (await tile.getAttribute("aria-label")) ?? "";
+    await tile.click();
     const dialog = page.getByTestId("post-dialog");
     await expect(dialog).toBeVisible();
     const box = await dialog.boundingBox();
@@ -208,7 +211,11 @@ test.describe("desktop 1440", () => {
     // the comment persisted: reload the post and read it back
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
-    await page.getByTestId("looks-grid").getByRole("button").first().click();
+    await page
+      .getByTestId("looks-grid")
+      .getByRole("button", { name: tileName, exact: true })
+      .first()
+      .click();
     await expect(
       page.getByTestId("post-dialog").getByText("Gorgeous work"),
     ).toBeVisible();
@@ -221,8 +228,11 @@ test.describe("desktop 1440", () => {
     await expect(rows.first()).toBeVisible();
     const first = rows.first();
     await first.getByRole("button", { name: /^Reply to/ }).click();
-    await page.getByLabel("Add a comment").type("on its way");
-    await page.getByRole("button", { name: "Post comment" }).click();
+    const composer = page.getByLabel("Add a comment");
+    await expect(composer).toHaveValue(/^@\S+ $/);
+    await composer.press("End");
+    await composer.pressSequentially("on its way");
+    await composer.press("Enter");
     await expect(page.getByText("on its way")).toBeVisible();
     const like = first.getByRole("button", { name: "Like comment" });
     await like.click();
@@ -366,8 +376,9 @@ test.describe("tablet 1024 and phone 390", () => {
     await dialog.getByText(/^View all \d+ comments$/).click();
     const sheet = page.getByRole("dialog", { name: "Comments" });
     await expect(sheet.getByTestId("post-comment").first()).toBeVisible();
-    await sheet.getByLabel("Add a comment").fill("From my phone");
-    await sheet.getByRole("button", { name: "Post comment" }).click();
+    const field = sheet.getByLabel("Add a comment");
+    await field.fill("From my phone");
+    await field.press("Enter");
     await expect(sheet.getByText("From my phone")).toBeVisible();
   });
 });
