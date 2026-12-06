@@ -224,11 +224,14 @@ export function FeedPost({
   eager = false,
   sizes,
   className,
+  peek = false,
 }: {
   post: FeedPostContent;
   eager?: boolean;
   sizes: string;
   className?: string;
+  /** Header and picture only, as the hero shows the post. */
+  peek?: boolean;
 }) {
   return (
     <article
@@ -259,7 +262,12 @@ export function FeedPost({
           </svg>
         </span>
       </header>
-      <div className="aspect-[393/491] w-full overflow-hidden">
+      <div
+        className={clsx(
+          "w-full overflow-hidden",
+          peek ? "aspect-[320/334]" : "aspect-[393/491]",
+        )}
+      >
         <LandingImage
           picture={post.picture}
           sizes={sizes}
@@ -268,6 +276,14 @@ export function FeedPost({
           position={post.position}
         />
       </div>
+      {peek ? null : <PostFooter post={post} />}
+    </article>
+  );
+}
+
+function PostFooter({ post }: { post: FeedPostContent }) {
+  return (
+    <>
       <div className="flex items-center px-1.5">
         <Action icon={Heart} count={post.likes} />
         <Action icon={MessageCircle} count={post.comments} />
@@ -292,7 +308,7 @@ export function FeedPost({
       {post.age ? (
         <p className={clsx(TYPE.caption, "px-4 pb-4")}>{post.age}</p>
       ) : null}
-    </article>
+    </>
   );
 }
 

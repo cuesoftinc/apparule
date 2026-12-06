@@ -31,33 +31,32 @@ export function ForDesigners() {
             {cta}
           </LandingButton>
         </div>
-        <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[744px]:grid-cols-2 min-[744px]:auto-rows-fr">
-          {DESIGNER_FEATURES.map((feature) => (
-            <li key={feature.title} className="flex">
-              <FeatureCard {...feature} className="w-full" />
-            </li>
-          ))}
-          <li className="flex min-[744px]:col-span-2">
-            <FeatureCard
-              icon={PROMOTED.icon}
-              title={PROMOTED.title}
-              body={PROMOTED.body}
-              className="w-full"
-            >
-              <ul className="m-0 grid w-full list-none grid-cols-1 gap-4 p-0 min-[640px]:grid-cols-3">
-                {PROMOTED.looks.map((key) => (
-                  <li key={key}>
-                    <LookCard
-                      look={LOOKS[key]}
-                      sponsored
-                      sizes={SPONSORED_SIZES}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </FeatureCard>
-          </li>
-        </ul>
+        <div className="flex flex-col gap-4">
+          <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[744px]:auto-rows-fr min-[744px]:grid-cols-2">
+            {DESIGNER_FEATURES.map((feature) => (
+              <li key={feature.title} className="flex">
+                <FeatureCard {...feature} className="w-full" />
+              </li>
+            ))}
+          </ul>
+          <FeatureCard
+            icon={PROMOTED.icon}
+            title={PROMOTED.title}
+            body={PROMOTED.body}
+          >
+            <ul className="m-0 grid w-full list-none grid-cols-1 gap-4 p-0 min-[640px]:grid-cols-3">
+              {PROMOTED.looks.map((key) => (
+                <li key={key}>
+                  <LookCard
+                    look={LOOKS[key]}
+                    sponsored
+                    sizes={SPONSORED_SIZES}
+                  />
+                </li>
+              ))}
+            </ul>
+          </FeatureCard>
+        </div>
       </div>
     </Section>
   );
