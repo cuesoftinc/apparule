@@ -1,3 +1,5 @@
+import 'dart:ui' show Size;
+
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/features/ads/presentation/ad_receipts_screen.dart';
@@ -40,6 +42,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../helpers/boot_app.dart';
 import '../../helpers/open_create_chooser.dart';
+import '../adaptive/adaptive_helpers.dart';
 
 AuthRepositoryFake _signedIn() =>
     AuthRepositoryFake(initialSession: AuthRepositoryFake.seedSession);
@@ -154,6 +157,7 @@ void main() {
   });
 
   testWidgets('the five tabs navigate to their branch screens', (tester) async {
+    useWindow(tester, const Size(393, 852));
     await pumpBootedApp(
       tester,
       authRepository: _signedIn(),
