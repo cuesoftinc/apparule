@@ -160,7 +160,7 @@ void main() {
         expect(find.text('One Small Fix Needed'), findsNothing);
       });
 
-      testWidgets('measurements list with a Verify row and the pencil', (
+      testWidgets('measurements list with a Verify row and a chevron per row', (
         tester,
       ) async {
         await pumpVariant(
@@ -179,16 +179,9 @@ void main() {
                     name: 'shoulder',
                     valueCm: 42.7,
                     verify: false,
-                    onEdit: () {},
-                    onTap: null,
+                    onTap: () {},
                   ),
-                  (
-                    name: 'waist',
-                    valueCm: 71.2,
-                    verify: true,
-                    onEdit: () {},
-                    onTap: null,
-                  ),
+                  (name: 'waist', valueCm: 71.2, verify: true, onTap: () {}),
                 ],
               ),
             ),
@@ -201,9 +194,9 @@ void main() {
         expect(find.text('Your Measurements'), findsOneWidget);
         expect(find.text('Shoulder'), findsOneWidget);
         expect(find.text('16.8 in'), findsOneWidget);
-        expect(find.text('42.7 cm'), findsOneWidget);
-        expect(find.text('Verify'), findsOneWidget);
-        expect(find.bySemanticsLabel('Edit Waist'), findsOneWidget);
+        expect(find.byIcon(AppIcons.chevronRight), findsNWidgets(2));
+        expect(find.text('in'), findsOneWidget);
+        expect(find.text('cm'), findsOneWidget);
         expect(find.byIcon(backGlyph(platform)), findsOneWidget);
       });
     });

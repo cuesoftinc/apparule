@@ -20,8 +20,9 @@ enum CaptureGuide { searching, ready, aligned, countdown, qcHint }
 /// hairline card, four 24 px corner marks in the secondary text colour, a
 /// dashed accent body outline and a neutral Guide Pill at the top ("Fit Your
 /// Whole Body in the Outline"). Ready, aligned and the countdown add the green
-/// "Ready to Capture" Ready Chip at the bottom; aligned turns the outline
-/// solid green and the countdown shows the ring.
+/// "Ready to Capture" Ready Chip at the bottom (aligned and the countdown
+/// drop the pill); aligned turns the outline solid green and the countdown
+/// shows the ring.
 /// `pose` swaps the silhouette and the pill copy (side: the right-profile
 /// outline, "Turn your right side to the camera"). The silhouette is the
 /// Figma `Capture Guide` full-body outline (head to feet), placed by
@@ -97,7 +98,7 @@ class CaptureOverlay extends StatelessWidget {
         ),
         // Below the over-media bar and clear of the notch (Alignment y =
         // 2 * 0.175 - 1).
-        if (guide != CaptureGuide.qcHint)
+        if (guide == CaptureGuide.searching || guide == CaptureGuide.ready)
           Align(
             alignment: card ? Alignment.topCenter : const Alignment(0, -0.65),
             child: Padding(
