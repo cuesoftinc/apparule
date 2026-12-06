@@ -12,7 +12,10 @@ export function HowItWorks() {
     <Section id="how-it-works" tone="ground" labelledBy="how-heading">
       <div className="flex flex-col gap-10">
         <SectionHeader {...copy} titleId="how-heading" />
-        <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[744px]:grid-cols-6 lg:grid-cols-5">
+        <ol
+          data-grid="steps"
+          className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[744px]:grid-cols-6 lg:grid-cols-5"
+        >
           {STEPS.map((step, index) => (
             <li
               key={step.title}
@@ -31,7 +34,10 @@ export function HowItWorks() {
             </li>
           ))}
         </ol>
-        <ul className="m-0 grid list-none grid-cols-2 gap-4 p-0 min-[744px]:grid-cols-4">
+        <ul
+          data-grid="strip"
+          className="m-0 grid list-none grid-cols-2 gap-4 p-0 min-[744px]:grid-cols-4"
+        >
           {RUNWAY_STRIP.map((photo, index) => (
             <li
               key={index}
