@@ -71,7 +71,7 @@ Future<Rect> _frame(
             child: Material(
               type: MaterialType.transparency,
               child: AppSideRail(
-                youName: 'You',
+                active: AdaptiveDestination.home,
                 onSelect: _ignore,
                 platform: AppPlatform.android,
               ),
