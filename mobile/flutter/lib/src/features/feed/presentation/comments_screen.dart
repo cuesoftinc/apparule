@@ -164,9 +164,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                             ),
                             Container(
                               height: 38,
-                              alignment: ios
-                                  ? Alignment.center
-                                  : Alignment.centerLeft,
+                              alignment: Alignment.center,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: AppSpaceTokens.s16,
                               ),
