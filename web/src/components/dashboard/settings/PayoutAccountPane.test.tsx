@@ -91,9 +91,12 @@ describe("PayoutAccountPane", () => {
     await fill();
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(
-      await screen.findByText(/Checking this account/),
+      await screen.findByRole("status", {
+        name: "Checking this account with Paystack",
+      }),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Account Number")).toBeDisabled();
+    expect(screen.queryByLabelText("Account Number")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Loading" })).toBeDisabled();
   });
 
   it("shows the mismatch with Try Again and no support link yet", async () => {
