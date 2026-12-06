@@ -43,6 +43,17 @@ type SpecReel struct {
 	Designer string `json:"designer"`
 	Kind     string `json:"kind"`
 	Caption  string `json:"caption"`
+	// Tags are the look tags; empty means the kind alone.
+	Tags []string `json:"tags"`
+	// Look is the key of the designer's post whose price the Reel carries.
+	Look     string   `json:"look"`
+	AgeHours float64  `json:"age_hours"`
+	Views    int      `json:"views"`
+	Likers   []string `json:"likers"`
+	// RepostedBy are designers; a Reel reposted by an account a walker follows
+	// shows in Following with reposted_by.
+	RepostedBy []string      `json:"reposted_by"`
+	Comments   []SpecComment `json:"comments"`
 }
 
 type SpecLocation struct {
@@ -274,6 +285,29 @@ func (s *Spec) validate() error {
 			return fmt.Errorf("post %q: priced in %s, not its designer's %s", p.Key, *p.Currency, acc[*p.Designer].Currency)
 		case p.PriceMinor != nil && *p.PriceMinor <= 0, len(p.Caption) > 500:
 			return fmt.Errorf("post %q: price or caption out of range", p.Key)
+		}
+	}
+	reels := map[string]bool{}
+	for _, v := range s.Reels {
+		look := posts[v.Look]
+		switch {
+		case reels[v.Key] || v.Key == "":
+			return fmt.Errorf("reel %q is listed twice or has no key", v.Key)
+		case !designer(v.Designer), look == nil, look.Designer == nil, *look.Designer != v.Designer, !look.Seedable():
+			return fmt.Errorf("reel %q: designer %q or look %q is not valid", v.Key, v.Designer, v.Look)
+		case v.Caption == "", len(v.Caption) > 500, v.Views <= 0, v.AgeHours <= 0:
+			return fmt.Errorf("reel %q: caption, views or age out of range", v.Key)
+		}
+		reels[v.Key] = true
+		for _, u := range append(append([]string{}, v.Likers...), v.RepostedBy...) {
+			if acc[u] == nil {
+				return fmt.Errorf("reel %q: unknown account %q", v.Key, u)
+			}
+		}
+		for _, c := range v.Comments {
+			if acc[c.Author] == nil {
+				return fmt.Errorf("reel %q: comment by unknown account %q", v.Key, c.Author)
+			}
 		}
 	}
 	for _, f := range s.Follows {
