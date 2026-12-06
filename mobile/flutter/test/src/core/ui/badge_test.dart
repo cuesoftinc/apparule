@@ -51,9 +51,9 @@ void main() {
       });
     }
 
-    testWidgets('is a 28 px pill with 12 px side padding', (tester) async {
+    testWidgets('is a 24 px pill with 12 px side padding', (tester) async {
       await pumpComponent(tester, const AppBadge(label: 'Neutral'));
-      expect(tester.getSize(find.byType(AppBadge)).height, 28);
+      expect(tester.getSize(find.byType(AppBadge)).height, 24);
     });
 
     testWidgets('a long label ends in an ellipsis inside a narrow slot', (

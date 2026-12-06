@@ -117,7 +117,7 @@ class AppBadge extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpaceTokens.s12,
-          vertical: AppSpaceTokens.s6,
+          vertical: AppSpaceTokens.s4,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
