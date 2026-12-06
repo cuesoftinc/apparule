@@ -147,6 +147,16 @@ try {
   for (const kind of ["event_cover", "live_cover"]) {
     const cover = await upload(kind, still(), "image/jpeg");
     check(`${kind} ticket and photo accepted`, cover.ticket?.status === 201 && cover.sent?.ok, `${cover.ticket?.status} ${cover.sent?.status} ${cover.sentBody?.slice(0, 80) ?? ""}`);
+    const done = cover.id ? await batch(cover.id) : null;
+    check(`${kind} batch is ready for the event or stream to use`, done?.status === "ready" && done.items?.length === 1, done?.status);
+  }
+
+  // An ad creative: one photo and one clip each become a ready batch.
+  for (const [what, file, type] of [["photo", still(), "image/jpeg"], ["clip", clip("ad.mp4", 5), "video/mp4"]]) {
+    const ad = await upload("ad_creative", file, type);
+    check(`ad creative ${what} accepted by uploads`, ad.sent?.ok, `${ad.sent?.status} ${ad.sentBody?.slice(0, 100) ?? ""}`);
+    const done = ad.id ? await batch(ad.id) : null;
+    check(`ad creative ${what} batch ready`, done?.status === "ready", done?.status);
   }
 } finally {
   for (const path of made.reverse()) {
