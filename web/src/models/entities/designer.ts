@@ -40,6 +40,10 @@ export interface EarningsEntry {
   /** Positive amounts in kobo/cents; fee lines are negative. */
   amount_cents: number;
   currency: string;
+  /** The order the row belongs to; the row opens it when present. */
+  request_id?: string;
+  /** Item or payout name for the row's first line; absent on older mocks. */
+  label?: string;
   /** Human display reference, e.g. "#APR-1058". */
   order_number: string;
   provider_ref: string | null;

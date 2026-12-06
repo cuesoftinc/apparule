@@ -17,6 +17,7 @@ import type {
   Notification,
   NotificationKind,
   NotificationPrefs,
+  PrivacyPrefs,
   OrderStatus,
   Post,
   PublicProfile,
@@ -159,9 +160,9 @@ export const QC_ORDER_SIDE: [code: string, guidance: string][] = [
 const KIND_TO_PREF: Record<NotificationKind, keyof NotificationPrefs> = {
   quote: "quotes",
   status_change: "order_status",
-  like: "social",
-  follow: "social",
-  comment: "social",
+  like: "likes",
+  follow: "new_followers",
+  comment: "comments",
   payout: "payouts",
 };
 
@@ -364,12 +365,14 @@ export class MockStore {
         Account,
         | "username"
         | "display_name"
+        | "bio"
         | "profile_location"
         | "measurement_template"
       >
     > & {
       /** Partial per-event toggles — merged over the existing prefs. */
       notification_prefs?: Partial<NotificationPrefs>;
+      privacy_prefs?: Partial<PrivacyPrefs>;
     },
   ): Account {
     const account = this.accountByUsername(username);
@@ -392,6 +395,18 @@ export class MockStore {
     }
     if (patch.display_name !== undefined)
       account.display_name = patch.display_name;
+    if (patch.bio !== undefined) {
+      if (patch.bio.length > 300) {
+        throw new MockApiError(
+          "validation_failed",
+          "Bio is at most 300 characters",
+          422,
+        );
+      }
+      account.bio = patch.bio;
+      const designer = this.designerByUsername(account.username);
+      if (designer) designer.bio = patch.bio;
+    }
     if (patch.profile_location !== undefined) {
       account.profile_location = patch.profile_location;
       // The designer profile's cached location mirrors the account's —
@@ -404,6 +419,12 @@ export class MockStore {
       account.notification_prefs = {
         ...account.notification_prefs,
         ...patch.notification_prefs,
+      };
+    }
+    if (patch.privacy_prefs !== undefined) {
+      account.privacy_prefs = {
+        ...account.privacy_prefs,
+        ...patch.privacy_prefs,
       };
     }
     if (patch.measurement_template !== undefined) {
@@ -1735,6 +1756,13 @@ export class MockStore {
     if (!bankCode) {
       throw new MockApiError("validation_failed", "Pick your bank", 422);
     }
+    if (accountNumber === "1111111111") {
+      throw new MockApiError(
+        "bank_name_mismatch",
+        "This account name doesn't match your verified name. Check the number and try again.",
+        422,
+      );
+    }
     if (!/^\d{10}$/.test(accountNumber) || accountNumber.startsWith("00")) {
       throw new MockApiError(
         "bank_resolution_failed",
@@ -1797,7 +1825,9 @@ export class MockStore {
         pending += net;
         transactions.push({
           id: `txn-held-${order.id}`,
+          request_id: order.id,
           kind: "escrow_held",
+          label: `${order.post.caption} · held in escrow`,
           amount_cents: net,
           currency: order.currency,
           order_number: `#${order.order_number}`,
@@ -1813,7 +1843,11 @@ export class MockStore {
           order.created_at;
         transactions.push({
           id: `txn-payout-${order.id}`,
+          request_id: order.id,
           kind: "payout",
+          label: designer.payout_account.bank_name
+            ? `Payout to ${designer.payout_account.bank_name} ••${designer.payout_account.account_last4}`
+            : `${order.post.caption} · released`,
           amount_cents: net,
           currency: order.currency,
           order_number: `#${order.order_number}`,
@@ -1822,7 +1856,9 @@ export class MockStore {
         });
         transactions.push({
           id: `txn-fee-${order.id}`,
+          request_id: order.id,
           kind: "fee_line",
+          label: "Apparule fee 10%",
           amount_cents: -order.payment.platform_fee_cents,
           currency: order.currency,
           order_number: `#${order.order_number}`,
