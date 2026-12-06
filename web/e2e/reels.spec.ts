@@ -225,8 +225,6 @@ test.describe("desktop 1440", () => {
       page.getByRole("button", { name: "Following", exact: true }),
     ).toBeVisible();
     await page.getByRole("tab", { name: "Following" }).click();
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
     await expect(page.getByRole("link", { name: /Ankara Suit/ })).toBeVisible();
   });
 
