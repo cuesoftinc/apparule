@@ -61,25 +61,28 @@ class NotificationsSplit extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(openNotificationPostProvider);
     final colors = context.appColors;
-    return SplitPanes(
-      divider: false,
-      primaryWidth: (width) => (width * listShare).roundToDouble(),
-      primary: const NotificationsScreen(inPanes: true),
-      secondary: open == null
-          ? const _NoPost()
-          : ColoredBox(
-              color: colors.bgSurface,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: postColumn),
-                  child: PostDetailScreen(
-                    key: ValueKey<String>(open),
-                    postId: open,
-                    embedded: true,
+    return ColoredBox(
+      color: colors.bgSurface,
+      child: SplitPanes(
+        divider: false,
+        primaryWidth: (width) => (width * listShare).roundToDouble(),
+        primary: const NotificationsScreen(inPanes: true),
+        secondary: open == null
+            ? const _NoPost()
+            : ColoredBox(
+                color: colors.bgSurface,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: postColumn),
+                    child: PostDetailScreen(
+                      key: ValueKey<String>(open),
+                      postId: open,
+                      embedded: true,
+                    ),
                   ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }
