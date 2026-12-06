@@ -8,13 +8,19 @@ import type { Post } from "@/models";
 const profileGet = vi.fn();
 const profilePosts = vi.fn();
 const profileSaved = vi.fn();
+const profileReels = vi.fn();
+const profileReposts = vi.fn();
+const profileFollowers = vi.fn();
+const profileFollowing = vi.fn();
 vi.mock("@/models/repositories/profiles-repo", () => ({
   profilesRepo: {
     get: (...a: unknown[]) => profileGet(...a),
     posts: (...a: unknown[]) => profilePosts(...a),
     saved: (...a: unknown[]) => profileSaved(...a),
-    followers: vi.fn(),
-    following: vi.fn(),
+    reels: (...a: unknown[]) => profileReels(...a),
+    reposts: (...a: unknown[]) => profileReposts(...a),
+    followers: (...a: unknown[]) => profileFollowers(...a),
+    following: (...a: unknown[]) => profileFollowing(...a),
   },
 }));
 
@@ -27,7 +33,14 @@ vi.mock("@/models/repositories/posts-repo", () => ({
   },
 }));
 
-import { usePublicProfile } from "./use-public-profile";
+import { ApiError } from "@/lib/api";
+import {
+  postTile,
+  reelTile,
+  useFollowList,
+  useProfileTiles,
+  usePublicProfile,
+} from "./use-public-profile";
 
 function post(id: string, overrides: Partial<Post> = {}): Post {
   return {
@@ -58,8 +71,31 @@ beforeEach(() => {
   profileGet.mockReset();
   profilePosts.mockReset();
   profileSaved.mockReset();
+  profileReels.mockReset();
+  profileReposts.mockReset();
+  profileFollowers.mockReset();
+  profileFollowing.mockReset();
   postGet.mockReset();
 });
+
+const designerProfile = {
+  kind: "designer",
+  designer: { username: "amara.designs" },
+  viewer_follows: false,
+  viewer_is_self: false,
+};
+
+function reel(id: string, views = 1200) {
+  return {
+    id,
+    kind: "reel",
+    caption: `reel-${id}`,
+    playback: { state: "ready", poster_url: `/p/${id}.jpg` },
+    view_count: views,
+    like_count: 5,
+    comment_count: 2,
+  } as never;
+}
 
 describe("usePublicProfile.syncPost", () => {
   it("re-syncs the grid tile and refreshes the self saved grid on modal close", async () => {
@@ -111,5 +147,169 @@ describe("usePublicProfile.syncPost", () => {
     await act(() => result.current.syncPost("p1"));
     expect(result.current.posts[0].like_count).toBe(3);
     expect(profileSaved).not.toHaveBeenCalled(); // not self — saved untouched
+  });
+});
+
+describe("usePublicProfile load states", () => {
+  it("maps a 404 to not_found and any other failure to failed", async () => {
+    profileGet.mockRejectedValueOnce(new ApiError("not_found", "no", 404));
+    const gone = renderHook(() => usePublicProfile("ghost"));
+    await waitFor(() => expect(gone.result.current.loading).toBe(false));
+    expect(gone.result.current.error).toBe("not_found");
+
+    profileGet.mockRejectedValueOnce(new Error("offline"));
+    const down = renderHook(() => usePublicProfile("amara.designs"));
+    await waitFor(() => expect(down.result.current.loading).toBe(false));
+    expect(down.result.current.error).toBe("failed");
+  });
+
+  it("retry loads the profile again after a failure", async () => {
+    profileGet.mockRejectedValueOnce(new Error("offline"));
+    const { result } = renderHook(() => usePublicProfile("amara.designs"));
+    await waitFor(() => expect(result.current.error).toBe("failed"));
+
+    profileGet.mockResolvedValue(designerProfile);
+    profilePosts.mockResolvedValue({ items: [post("p1")], next_cursor: null });
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.profile).not.toBeNull());
+    expect(result.current.error).toBeNull();
+    expect(result.current.posts).toHaveLength(1);
+  });
+
+  it("a failed Looks list leaves the header and flags the Looks tab", async () => {
+    profileGet.mockResolvedValue(designerProfile);
+    profilePosts.mockRejectedValue(new Error("offline"));
+    const { result } = renderHook(() => usePublicProfile("amara.designs"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.profile).not.toBeNull();
+    expect(result.current.looksFailed).toBe(true);
+  });
+});
+
+describe("tile mapping", () => {
+  it("a post is its first picture, a carousel mark for several", () => {
+    const media = (id: string) => ({
+      id,
+      post_id: "p1",
+      url: `/m/${id}.jpg`,
+      position: 0,
+      alt_text: `alt-${id}`,
+      width: 1,
+      height: 1,
+    });
+    expect(postTile(post("p1", { media: [media("a")] }))).toMatchObject({
+      kind: "post",
+      src: "/m/a.jpg",
+      alt: "alt-a",
+      carousel: false,
+    });
+    expect(
+      postTile(post("p2", { media: [media("a"), media("b")] }), true),
+    ).toMatchObject({ carousel: true, reposted: true });
+  });
+
+  it("a Reel is its poster and view count", () => {
+    expect(reelTile(reel("r1", 12400))).toMatchObject({
+      kind: "reel",
+      src: "/p/r1.jpg",
+      views: 12400,
+    });
+  });
+});
+
+describe("useProfileTiles", () => {
+  it("loads the Reels tab as view-count tiles", async () => {
+    profileReels.mockResolvedValue({ items: [reel("r1")], next_cursor: null });
+    const { result } = renderHook(() =>
+      useProfileTiles("amara.designs", "reels", true),
+    );
+    expect(result.current.state.status).toBe("loading");
+    await waitFor(() => expect(result.current.state.status).toBe("ready"));
+    expect(result.current.state).toMatchObject({
+      tiles: [{ kind: "reel", views: 1200 }],
+    });
+  });
+
+  it("the Reposts tab mixes Reels and posts, each marked reposted", async () => {
+    profileReposts.mockResolvedValue({
+      items: [reel("r1"), post("p1")],
+      next_cursor: null,
+    });
+    const { result } = renderHook(() =>
+      useProfileTiles("amara.designs", "reposts", true),
+    );
+    await waitFor(() => expect(result.current.state.status).toBe("ready"));
+    expect(result.current.state).toMatchObject({
+      tiles: [
+        { kind: "reel", reposted: true },
+        { kind: "post", reposted: true },
+      ],
+    });
+  });
+
+  it("Tagged is empty: nothing tags an account yet", async () => {
+    const { result } = renderHook(() =>
+      useProfileTiles("amara.designs", "tagged", true),
+    );
+    await waitFor(() => expect(result.current.state.status).toBe("ready"));
+    expect(result.current.state).toMatchObject({ tiles: [] });
+    expect(profileReels).not.toHaveBeenCalled();
+  });
+
+  it("a failed tab errors on its own and retry loads it again", async () => {
+    profileReels.mockRejectedValueOnce(new Error("offline"));
+    const { result } = renderHook(() =>
+      useProfileTiles("amara.designs", "reels", true),
+    );
+    await waitFor(() => expect(result.current.state.status).toBe("error"));
+
+    profileReels.mockResolvedValue({ items: [reel("r1")], next_cursor: null });
+    act(() => result.current.retry());
+    expect(result.current.state.status).toBe("loading");
+    await waitFor(() => expect(result.current.state.status).toBe("ready"));
+  });
+
+  it("fetches nothing for Looks or while disabled", () => {
+    renderHook(() => useProfileTiles("amara.designs", "looks", true));
+    renderHook(() => useProfileTiles("amara.designs", "reels", false));
+    expect(profileReels).not.toHaveBeenCalled();
+  });
+});
+
+describe("useFollowList", () => {
+  const row = {
+    username: "ada.eze",
+    display_name: "Ada",
+    avatar_url: null,
+    verified: false,
+    is_designer: true,
+    meta: null,
+    viewer_follows: false,
+  };
+
+  it("loads the list when it opens and not before", async () => {
+    profileFollowers.mockResolvedValue({ items: [row], next_cursor: null });
+    const { result, rerender } = renderHook(
+      ({ open }) => useFollowList("amara.designs", "followers", open),
+      { initialProps: { open: false } },
+    );
+    expect(profileFollowers).not.toHaveBeenCalled();
+    rerender({ open: true });
+    expect(result.current.loading).toBe(true);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.rows).toEqual([row]);
+  });
+
+  it("a failed list reports failed and retry loads it again", async () => {
+    profileFollowing.mockRejectedValueOnce(new Error("offline"));
+    const { result } = renderHook(() =>
+      useFollowList("amara.designs", "following", true),
+    );
+    await waitFor(() => expect(result.current.failed).toBe(true));
+
+    profileFollowing.mockResolvedValue({ items: [row], next_cursor: null });
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+    expect(result.current.failed).toBe(false);
   });
 });

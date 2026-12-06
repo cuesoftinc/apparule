@@ -1,0 +1,115 @@
+import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ProfileTileData } from "@/models";
+import { ProfileGrid, type ProfileGridProps } from "./ProfileGrid";
+
+const tile = (id: string, extra: Partial<ProfileTileData> = {}) =>
+  ({
+    id,
+    kind: "post",
+    src: "/demo/outfit-w01.jpg",
+    alt: `look ${id}`,
+    ...extra,
+  }) as ProfileTileData;
+
+function renderGrid(props: Partial<ProfileGridProps>) {
+  return render(
+    <ProfileGrid
+      tab="looks"
+      state={{ status: "ready", tiles: [] }}
+      own={false}
+      onOpen={() => {}}
+      onRetry={() => {}}
+      {...props}
+    />,
+  );
+}
+
+describe("ProfileGrid states", () => {
+  it("loading draws six skeleton tiles and marks the panel busy", () => {
+    renderGrid({ state: { status: "loading" } });
+    expect(
+      screen.getByTestId("profile-grid-skeleton").querySelectorAll("li"),
+    ).toHaveLength(6);
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("ready draws one tile per look and opens the tapped one", async () => {
+    const onOpen = vi.fn();
+    renderGrid({
+      state: { status: "ready", tiles: [tile("a"), tile("b")] },
+      onOpen,
+    });
+    expect(
+      screen.getByTestId("profile-grid").querySelectorAll("li"),
+    ).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: /look b/ }));
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "b" }));
+  });
+
+  it("a Reel tile shows its view count and a repost its glyph", () => {
+    renderGrid({
+      tab: "reposts",
+      state: {
+        status: "ready",
+        tiles: [tile("r1", { kind: "reel", views: 12400, reposted: true })],
+      },
+    });
+    expect(screen.getByTestId("views-chip")).toHaveTextContent("12.4k");
+    expect(screen.getByTestId("repost-badge")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["looks", "No looks yet", "Looks will appear here."],
+    ["reels", "No Reels yet", "Reels this designer posts show up here."],
+    ["reposts", "No reposts yet", "Looks and Reels they repost show up here."],
+    ["tagged", "No tagged looks yet", "Looks that tag them show up here."],
+  ] as const)("empty %s tab reads %s", (tab, title, line) => {
+    renderGrid({ tab });
+    expect(screen.getByText(title)).toBeInTheDocument();
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("your own empty Reposts and Tagged tabs speak to you", () => {
+    const { rerender } = renderGrid({ tab: "reposts", own: true });
+    expect(
+      screen.getByText("Looks and Reels you repost show up here."),
+    ).toBeInTheDocument();
+    rerender(
+      <ProfileGrid
+        tab="tagged"
+        state={{ status: "ready", tiles: [] }}
+        own
+        onOpen={() => {}}
+        onRetry={() => {}}
+      />,
+    );
+    expect(
+      screen.getByText("Looks designers tag you in show up here."),
+    ).toBeInTheDocument();
+  });
+
+  it("a shopper's own Looks tab is the saved looks", () => {
+    renderGrid({ own: true, looksAreSaved: true });
+    expect(screen.getByText("No saved looks yet")).toBeInTheDocument();
+  });
+
+  it("an error names the tab and Try Again retries", async () => {
+    const onRetry = vi.fn();
+    renderGrid({ tab: "reels", state: { status: "error" }, onRetry });
+    expect(screen.getByText("Couldn’t load Reels")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("a private account lists nothing", () => {
+    renderGrid({ state: { status: "private" } });
+    expect(screen.getByText("This account is private")).toBeInTheDocument();
+    expect(
+      screen.getByText("Follow this designer to see their looks."),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("profile-grid")).toBeNull();
+  });
+});
