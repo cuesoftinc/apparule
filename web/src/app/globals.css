@@ -105,8 +105,12 @@
   --color-ln-scrim: var(--ln-scrim);
   --color-ln-on-media: var(--ln-on-media);
   --color-ln-badge-rim: var(--ln-badge-rim);
+  --color-ln-line-strong: var(--ln-line-strong);
+  --color-ln-hover: var(--ln-hover);
+  --color-ln-pressed: var(--ln-pressed);
   --font-ln-display: var(--font-ln-display-face), var(--ap-font-sans);
   --font-ln-body: var(--font-ln-body-face), var(--ap-font-sans);
+  --font-ln-mono: var(--font-ln-mono-face), ui-monospace, monospace;
 }
 
 /* The "Apparule gradient" (accent-start → accent-end) as a background-image

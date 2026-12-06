@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import clsx from "clsx";
 import { FashionCalendar } from "@/components/home/FashionCalendar";
 import { ForDesigners } from "./ForDesigners";
@@ -10,20 +11,28 @@ import { Marketplace } from "./Marketplace";
 import { ScrollScenes } from "./ScrollScenes";
 import { Trust } from "./Trust";
 import { LandingMotion } from "./motion/LandingMotion";
-import { landingBody, landingDisplay } from "./landing-fonts";
+import { landingBody, landingDisplay, landingMono } from "./landing-fonts";
 
 // apparule.com, Figma file A, page Landing · apparule.com: nav, hero, the
 // marketplace feed, how it works, scroll scenes (or their Reduced Motion
 // stills), for designers, the fashion weeks slideshow, trust, get the app and
 // the footer. Scoped by `.landing` (design/landing-tokens.css): the page's own
-// colours, in Light and Dark.
-export function LandingPage({ today }: { today: string }) {
+// colours, in Light and Dark. `children` are the open-source edition's extra
+// sections, after Get the App.
+export function LandingPage({
+  today,
+  children,
+}: {
+  today: string;
+  children?: ReactNode;
+}) {
   return (
     <div
       className={clsx(
         "landing flex min-h-screen flex-col bg-ln-ground font-ln-body text-ln-text",
         landingDisplay.variable,
         landingBody.variable,
+        landingMono.variable,
       )}
     >
       <LandingNav />
@@ -36,6 +45,7 @@ export function LandingPage({ today }: { today: string }) {
         <FashionCalendar today={today} />
         <Trust />
         <GetTheApp />
+        {children}
       </main>
       <LandingFooter />
       <LandingMotion />

@@ -1,14 +1,19 @@
 import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
+import { isOpenSourceEdition } from "@/lib/edition";
 import { FOOTER } from "./landing-content";
 import { FOCUS, MOTION, TYPE } from "./landing-type";
 import { Reveal } from "./motion/Reveal";
+import { OPEN_SOURCE_FOOTER_COLUMN } from "./open-source-content";
 import { Container } from "./parts";
 
 // Landing Footer (Figma): brand block and three link columns (Explore, Legal,
 // Help), a hairline, then the legal line (ruling C39) and the price note.
 export function LandingFooter() {
   const { legal } = FOOTER;
+  const columns = isOpenSourceEdition()
+    ? [...FOOTER.columns, OPEN_SOURCE_FOOTER_COLUMN]
+    : FOOTER.columns;
   return (
     <footer className="border-t border-ln-line bg-ln-surface py-10">
       <Container className="flex flex-col gap-8">
@@ -24,7 +29,7 @@ export function LandingFooter() {
             <p className={clsx(TYPE.body, "max-w-[320px]")}>{FOOTER.tagline}</p>
           </Reveal>
           <div className="grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:grid-cols-3 lg:flex lg:gap-0">
-            {FOOTER.columns.map((column) => (
+            {columns.map((column) => (
               <Reveal
                 as="nav"
                 key={column.heading}

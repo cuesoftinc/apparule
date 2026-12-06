@@ -1,0 +1,282 @@
+// The open-source edition's sections (ruling C75): copy, anchors, analytics events and the landing's own parts.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {
+  setAnalyticsTransport,
+  type AnalyticsEvent,
+} from "@/controllers/use-analytics";
+
+vi.mock("@/models/repositories/github-repo", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@/models/repositories/github-repo")>();
+  return { ...original, githubRepo: { stars: () => Promise.resolve(null) } };
+});
+
+import { ArchitectureDiagram } from "./ArchitectureDiagram";
+import { CodeSnippet } from "./CodeSnippet";
+import { CommunitySection } from "./CommunitySection";
+import { DevelopersSection } from "./DevelopersSection";
+import { FaqSection } from "./FaqSection";
+import { FinalCallSection } from "./FinalCallSection";
+import { OpenSourceSections } from "./OpenSourceSections";
+import { SelfHostSection } from "./SelfHostSection";
+import { FAQ, SELF_HOST } from "../open-source-content";
+
+let events: AnalyticsEvent[] = [];
+
+beforeEach(() => {
+  events = [];
+  setAnalyticsTransport({ send: (e) => events.push(e) });
+  window.location.hash = "";
+});
+
+afterEach(() => {
+  setAnalyticsTransport(null);
+  vi.useRealTimers();
+});
+
+const names = () => events.map((e) => e.name);
+
+describe("OpenSourceSections", () => {
+  it("renders the five sections in the earlier home's order, on the landing's own parts", () => {
+    const { container } = render(<OpenSourceSections />);
+    const sections = [...container.querySelectorAll("section")];
+    expect(sections.map((s) => s.id)).toEqual([
+      "developers",
+      "self-host",
+      "faq",
+      "community",
+      "",
+    ]);
+    expect(sections.map((s) => s.dataset.tone)).toEqual([
+      "ground",
+      "surface",
+      "ground",
+      "surface",
+      "ground",
+    ]);
+    for (const section of sections)
+      expect(section).toHaveAttribute("data-section");
+    expect(container.querySelectorAll("h2")).toHaveLength(5);
+  });
+
+  it("uses the landing's tokens only: no app-token class and no native control", () => {
+    const { container } = render(<OpenSourceSections />);
+    expect(container.innerHTML).not.toMatch(
+      /\b(bg-bg|bg-bg-elev|text-text|text-text-2|border-border|text-link|rounded-card|rounded-pill)\b/,
+    );
+    expect(container.querySelectorAll("select, datalist, input")).toHaveLength(
+      0,
+    );
+  });
+
+  it("every clickable thing is a link or a button with a visible focus ring", () => {
+    const { container } = render(<OpenSourceSections />);
+    const clickable = [...container.querySelectorAll("a, button")];
+    expect(clickable.length).toBeGreaterThan(14);
+    for (const el of clickable)
+      expect(el.className, el.textContent ?? "").toMatch(
+        /focus-visible:outline/,
+      );
+  });
+});
+
+describe("DevelopersSection", () => {
+  it("renders the three topic cards, the links and the neutral star badge", () => {
+    render(<DevelopersSection />);
+    expect(screen.getAllByTestId("dev-topic-card")).toHaveLength(3);
+    expect(screen.getByText("MediaPipe Pose QC")).toBeInTheDocument();
+    expect(screen.getByText("SMPL Body Modeling")).toBeInTheDocument();
+    expect(screen.getByText("Escrow Order Lifecycle")).toBeInTheDocument();
+    expect(screen.getByTestId("dev-star-badge")).toHaveTextContent(
+      "Star on GitHub",
+    );
+  });
+
+  it("holds the star count's room before the count arrives", () => {
+    render(<DevelopersSection />);
+    const slot = screen.getByTestId("dev-star-count");
+    expect(slot).toBeEmptyDOMElement();
+    expect(slot).toHaveClass("min-w-[6ch]");
+  });
+
+  it("fires github_click and contribute_click on the links", async () => {
+    render(<DevelopersSection />);
+    const link = screen.getByRole("link", { name: /good first issues/i });
+    link.addEventListener("click", (e) => e.preventDefault());
+    await userEvent.click(link);
+    expect(names()).toContain("github_click");
+    expect(names()).toContain("contribute_click");
+    const discord = screen.getByRole("link", {
+      name: /apparule-lab on discord/i,
+    });
+    discord.addEventListener("click", (e) => e.preventDefault());
+    await userEvent.click(discord);
+    expect(events.at(-1)).toMatchObject({
+      name: "contribute_click",
+      props: { link: "discord" },
+    });
+  });
+});
+
+describe("SelfHostSection", () => {
+  it("renders the pitch, the tabbed snippet, what ships and the guide link", () => {
+    render(<SelfHostSection />);
+    expect(
+      screen.getByRole("heading", { name: "Self-Host — Own Your Data" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("tablist", { name: "Install method" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/cd apparule && docker compose up --build -d/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Helm" })).toBeInTheDocument();
+    expect(screen.getByText("common")).toBeInTheDocument();
+    expect(screen.getByText("segmentation")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /read the self-host guide/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("architecture-diagram")).toBeInTheDocument();
+  });
+
+  it("fires self_host_click on the guide handoff", () => {
+    render(<SelfHostSection />);
+    const link = screen.getByRole("link", {
+      name: /read the self-host guide/i,
+    });
+    link.addEventListener("click", (e) => e.preventDefault());
+    link.click();
+    expect(names()).toContain("self_host_click");
+  });
+});
+
+describe("CodeSnippet", () => {
+  it("switches tabs with the arrow keys and keeps one tab in the tab order", async () => {
+    render(<CodeSnippet tabs={SELF_HOST.tabs} />);
+    const [compose, helm] = screen.getAllByRole("tab");
+    expect(compose).toHaveAttribute("aria-selected", "true");
+    expect(compose).toHaveAttribute("tabindex", "0");
+    expect(helm).toHaveAttribute("tabindex", "-1");
+    compose.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(helm).toHaveAttribute("aria-selected", "true");
+    expect(helm).toHaveFocus();
+    expect(
+      screen.getByText(/helm install apparule deploy\/helm/),
+    ).toBeInTheDocument();
+    await userEvent.keyboard("{Home}");
+    expect(compose).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("copies the active tab's block without the prompts, then says Copied and resets", async () => {
+    const write = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: write },
+      configurable: true,
+    });
+    render(<CodeSnippet tabs={SELF_HOST.tabs} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Copy commands" }),
+    );
+    expect(write).toHaveBeenCalledWith(SELF_HOST.tabs[0].code);
+    expect(write.mock.calls[0]).not.toContain("$ ");
+    expect(screen.getByRole("button", { name: "Copied" })).toHaveTextContent(
+      "Copied",
+    );
+  });
+});
+
+describe("ArchitectureDiagram", () => {
+  it("names every service tier", () => {
+    render(<ArchitectureDiagram />);
+    for (const label of [
+      "Flutter app",
+      "Next.js web",
+      "Go API · api/common",
+      "Python CV · MediaPipe + SMPL",
+      "Postgres",
+      "S3 media",
+    ])
+      expect(screen.getByText(label)).toBeInTheDocument();
+  });
+});
+
+describe("FaqSection", () => {
+  it("keeps the first row open, one open at a time, and fires faq_open", async () => {
+    render(<FaqSection />);
+    const first = screen.getByRole("button", { name: FAQ.items[0].question });
+    expect(first).toHaveAttribute("aria-expanded", "true");
+    const second = screen.getByRole("button", { name: FAQ.items[1].question });
+    await userEvent.click(second);
+    expect(second).toHaveAttribute("aria-expanded", "true");
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    expect(names()).toContain("faq_open");
+    await userEvent.click(second);
+    expect(second).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("renders all five questions", () => {
+    render(<FaqSection />);
+    expect(
+      screen.getByText(/±0.8 in of a professional tape measure/),
+    ).toBeInTheDocument();
+    for (const item of FAQ.items)
+      expect(screen.getByText(item.question)).toBeInTheDocument();
+  });
+
+  it("a #faq-n deep link opens the matching row", async () => {
+    window.location.hash = "#faq-4";
+    render(<FaqSection />);
+    const linked = await screen.findByRole("button", {
+      name: "What do I need to self-host?",
+    });
+    expect(linked).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+describe("CommunitySection", () => {
+  it("renders the Discord card with the neutral member line, the roadmap and the note", () => {
+    render(<CommunitySection />);
+    expect(screen.getByText("Join the apparule Discord")).toBeInTheDocument();
+    expect(screen.getByTestId("member-badge")).not.toHaveTextContent("members");
+    expect(screen.getByRole("link", { name: "Join Discord" })).toHaveAttribute(
+      "href",
+      "https://discord.gg/CDfZxxrxbb",
+    );
+    expect(screen.getByRole("link", { name: "Roadmap →" })).toBeInTheDocument();
+    expect(
+      screen.getByText("An open-source product by CueLABS™"),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("FinalCallSection", () => {
+  it("repeats the pair with the MIT line, and the links fire their events", async () => {
+    render(<FinalCallSection />);
+    const section = screen
+      .getByRole("heading", { level: 2 })
+      .closest("section")!;
+    expect(
+      screen.getByText(
+        "Get Measured Once. Dress Like It Was Always Made for You.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(section).getByText(
+        "Open-source · MIT licensed · Self-host in one line",
+      ),
+    ).toBeInTheDocument();
+    const cloud = screen.getByRole("link", { name: "Try Cloud" });
+    expect(cloud).toHaveAttribute("href", "/signin");
+    cloud.addEventListener("click", (e) => e.preventDefault());
+    await userEvent.click(cloud);
+    expect(names()).toContain("try_cloud_click");
+    const host = screen.getByRole("link", { name: "Self Host" });
+    expect(host).toHaveAttribute("href", "#self-host");
+    host.addEventListener("click", (e) => e.preventDefault());
+    await userEvent.click(host);
+    expect(names()).toContain("self_host_click");
+  });
+});

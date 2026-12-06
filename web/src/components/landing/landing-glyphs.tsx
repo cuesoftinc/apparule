@@ -1,3 +1,4 @@
+import type { SVGAttributes } from "react";
 import clsx from "clsx";
 
 // Glyphs of the landing: the Figma Icon master's own drawings (24 px box,
@@ -79,6 +80,21 @@ export const GLYPHS = {
     },
   ],
   menu: [{ x: 4, y: 8, d: "M0 0L16 0M0 7L10 7" }],
+  camera: [
+    {
+      x: 2,
+      y: 4,
+      d: "M12.5 0L7.5 0L5 3L2 3C1.47 3 0.961 3.211 0.586 3.586C0.211 3.961 0 4.47 0 5L0 14C0 14.53 0.211 15.039 0.586 15.414C0.961 15.789 1.47 16 2 16L18 16C18.53 16 19.039 15.789 19.414 15.414C19.789 15.039 20 14.53 20 14L20 5C20 4.47 19.789 3.961 19.414 3.586C19.039 3.211 18.53 3 18 3L15 3L12.5 0ZM13 9C13 10.657 11.657 12 10 12C8.343 12 7 10.657 7 9C7 7.343 8.343 6 10 6C11.657 6 13 7.343 13 9Z",
+    },
+  ],
+  "credit-card": [
+    {
+      x: 4,
+      y: 6,
+      d: "M0 4L16 4M3 8.5L6 8.5M3 0L13 0C15 0 16 1 16 3L16 9C16 11 15 12 13 12L3 12C1 12 0 11 0 9L0 3C0 1 1 0 3 0Z",
+    },
+  ],
+  "chevron-down": [{ x: 6, y: 9, d: "M0 0L6 6L12 0" }],
 } as const satisfies Record<string, readonly Part[]>;
 
 export type GlyphName = keyof typeof GLYPHS;
@@ -87,10 +103,11 @@ export type GlyphName = keyof typeof GLYPHS;
 export function Glyph({
   name,
   className,
+  ...rest
 }: {
   name: GlyphName;
   className?: string;
-}) {
+} & Omit<SVGAttributes<SVGSVGElement>, "name" | "className">) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -102,6 +119,7 @@ export function Glyph({
       strokeLinejoin="round"
       data-glyph={name}
       className={clsx("size-6 shrink-0 text-ln-text", className)}
+      {...rest}
     >
       {GLYPHS[name].map((part) => (
         <path
