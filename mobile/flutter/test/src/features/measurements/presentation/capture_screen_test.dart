@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/data/height_unit_controller.dart';
+import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/capture_overlay.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -16,8 +18,12 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/height_boxes.dart';
 import '../../../../helpers/notched.dart';
 
 /// C6 two-pose capture over the fake camera (mobile-implementation.md
@@ -30,11 +36,19 @@ import '../../../../helpers/notched.dart';
 /// Booted through the real router (the flow navigates); bounded pumps
 /// where the viewfinder/constellation animate (MI-12 never settles).
 void main() {
+  Color? helperColor(WidgetTester tester, String text) =>
+      tester.widget<Text>(find.text(text)).style?.color;
+
+  Color dangerColor(WidgetTester tester) => Theme.of(
+    tester.element(find.byType(CaptureScreen)),
+  ).extension<AppColors>()!.stateDanger;
+
   Future<void> bootToCapture(
     WidgetTester tester, {
     CameraServiceFake? camera,
     MeasurementRepository? measurementRepository,
     bool autoTimer = true,
+    List<Override> overrides = const <Override>[],
   }) async {
     await pumpBootedApp(
       tester,
@@ -45,6 +59,7 @@ void main() {
       cameraService: camera,
       measurementRepository: measurementRepository,
       preferences: <String, Object>{'capture_guide_seen': true},
+      overrides: overrides,
     );
     routerOf(tester).go(const CaptureRoute().location);
     // The flow opens on the viewfinder (MI-12 pulses — never settle):
@@ -113,8 +128,9 @@ void main() {
       }
       // Controls: the height on file, the shutter and the Timer chip.
       expect(find.text('Your Height'), findsOneWidget);
-      expect(find.text('5 ft 6 in'), findsOneWidget);
-      expect(find.text('168 cm'), findsOneWidget);
+      expect(find.bySemanticsLabel('Your Height, 5 ft 6 in'), findsOneWidget);
+      expect(find.text('ft'), findsOneWidget);
+      expect(find.text('in'), findsOneWidget);
       expect(find.bySemanticsLabel('Take Photo'), findsOneWidget);
       expect(find.text('Timer 5s'), findsOneWidget);
       expect(find.textContaining('Height turns your photos'), findsNothing);
@@ -241,20 +257,19 @@ void main() {
       expect(find.textContaining('Pose'), findsNothing);
       expect(find.textContaining('Step'), findsNothing);
 
-      // Entry is inches by default (A-9): 30 in = 76.2 cm, under the
-      // canonical 100 cm floor — the gate copy renders the band in the
-      // active display unit.
-      await tester.enterText(find.bySemanticsLabel('Height value'), '30');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pump();
+      // Entry is feet and inches where the phone region quotes them (C68):
+      // 2 ft 6 in = 76.2 cm, under the canonical 100 cm floor — the helper
+      // line turns danger and names the band in the active unit.
+      await enterHeight(tester, feet: '2', inches: '6');
       await tester.tap(find.text('Continue'));
       await tester.pump();
-      expect(find.text('Enter a height between 39–91 in.'), findsOneWidget);
+      expect(
+        helperColor(tester, 'Enter a height from 3 ft 3 in to 7 ft 7 in.'),
+        dangerColor(tester),
+      );
 
-      // 67 in = 170.2 cm — inside the band; the submit proceeds.
-      await tester.enterText(find.bySemanticsLabel('Height value'), '67');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pump();
+      // 5 ft 7 in = 170.2 cm — inside the band; the submit proceeds.
+      await enterHeight(tester, feet: '5', inches: '7');
       await tester.tap(find.text('Continue'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
@@ -262,8 +277,41 @@ void main() {
       expect(find.byType(MeasurementsView), findsOneWidget);
     });
 
-    testWidgets('the toggle defaults to inches (A-9) and converts the '
-        'display both ways, storage stays cm', (tester) async {
+    testWidgets('a centimetre region starts on one cm box and submits', (
+      tester,
+    ) async {
+      await bootToCapture(
+        tester,
+        overrides: <Override>[deviceRegionProvider.overrideWithValue('FR')],
+        measurementRepository: MeasurementRepositoryFake(
+          bundle: _NoVaultSeedBundle(),
+          processingDelay: Duration.zero,
+        ),
+      );
+      await shootPose(tester);
+      await shootPose(tester);
+
+      expect(heightBox('Height, feet'), findsNothing);
+      expect(heightBox('Height, centimetres'), findsOneWidget);
+      expect(find.text('Enter a height from 100 to 230 cm.'), findsOneWidget);
+
+      await tester.enterText(heightBox('Height, centimetres'), '76');
+      await tester.tap(find.text('Continue'));
+      await tester.pump();
+      expect(
+        helperColor(tester, 'Enter a height from 100 to 230 cm.'),
+        dangerColor(tester),
+      );
+
+      await tester.enterText(heightBox('Height, centimetres'), '173');
+      await tester.tap(find.text('Continue'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(MeasurementsView), findsOneWidget);
+    });
+
+    testWidgets('the Unit Switch starts on feet and inches, flips to cm and '
+        'keeps the value, and remembers the pick', (tester) async {
       await bootToCapture(
         tester,
         measurementRepository: MeasurementRepositoryFake(
@@ -274,20 +322,25 @@ void main() {
       await shootPose(tester);
       await shootPose(tester);
 
-      // Inches active by default — the toggle offers the flip to cm.
-      expect(find.bySemanticsLabel('Switch to cm'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Switch to cm'));
-      await tester.pumpAndSettle();
+      expect(heightBox('Height, feet'), findsOneWidget);
+      expect(heightBox('Height, centimetres'), findsNothing);
+      await enterHeight(tester, feet: '5', inches: '8');
 
-      await tester.enterText(find.bySemanticsLabel('Height value'), '168');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.tap(find.text('cm'));
+      await tester.pumpAndSettle();
+      expect(heightBox('Height, feet'), findsNothing);
+      expect(heightBoxText(tester, 'Height, centimetres'), '172.7');
+      expect(find.text('Enter a height from 100 to 230 cm.'), findsOneWidget);
+
+      await tester.enterText(heightBox('Height, centimetres'), '168');
       await tester.pump();
-      await tester.tap(find.bySemanticsLabel('Switch to in'));
+      await tester.tap(find.text('ft in'));
       await tester.pumpAndSettle();
+      expect(heightBoxText(tester, 'Height, feet'), '5');
+      expect(heightBoxText(tester, 'Height, inches'), '6');
 
-      // 168 cm = 66.1 in (one decimal, MI-13 display conversion) — the
-      // committed value round-trips through canonical cm.
-      expect(find.text('66.1'), findsOneWidget);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('height_unit'), 'ftIn');
     });
   });
 
@@ -380,31 +433,41 @@ void main() {
       expect(find.byType(CaptureOverlay), findsOneWidget);
     });
 
-    testWidgets('the height field opens the ruler sheet and gates 100–230 '
-        'cm', (tester) async {
+    testWidgets('the slot reads the height in centimetres in a cm region', (
+      tester,
+    ) async {
+      await bootToCapture(
+        tester,
+        overrides: <Override>[deviceRegionProvider.overrideWithValue('FR')],
+      );
+      expect(find.bySemanticsLabel('Your Height, 168 cm'), findsOneWidget);
+      expect(find.text('168'), findsOneWidget);
+      expect(find.text('cm'), findsOneWidget);
+    });
+
+    testWidgets('the height field opens the sheet and gates 100–230 cm', (
+      tester,
+    ) async {
       await bootToCapture(tester);
 
-      await tester.tap(
-        find.bySemanticsLabel(RegExp('^Your Height, 5 ft 6 in')),
-      );
+      await tester.tap(find.bySemanticsLabel('Your Height, 5 ft 6 in'));
       await tester.pumpAndSettle();
       expect(find.text('Save Height'), findsOneWidget);
 
-      await tester.enterText(find.bySemanticsLabel('Height value'), '30');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pump();
+      await enterHeight(tester, feet: '2', inches: '6');
       await tester.tap(find.text('Save Height'));
       await tester.pump();
-      expect(find.text('Enter a height between 39–91 in.'), findsOneWidget);
+      expect(find.text('Save Height'), findsOneWidget);
+      expect(
+        helperColor(tester, 'Enter a height from 3 ft 3 in to 7 ft 7 in.'),
+        dangerColor(tester),
+      );
 
-      await tester.enterText(find.bySemanticsLabel('Height value'), '70');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pump();
+      await enterHeight(tester, feet: '5', inches: '10');
       await tester.tap(find.text('Save Height'));
       await tester.pumpAndSettle();
       expect(find.text('Save Height'), findsNothing);
-      expect(find.text('5 ft 10 in'), findsOneWidget);
-      expect(find.text('178 cm'), findsOneWidget);
+      expect(find.bySemanticsLabel('Your Height, 5 ft 10 in'), findsOneWidget);
     });
 
     testWidgets('announces the countdowns, both captures, and the pose '
