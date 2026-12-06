@@ -202,6 +202,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Comments'), findsOneWidget);
+        expect(tester.getCenter(find.text('Comments')).dx, closeTo(393 / 2, 1));
         expect(find.text('Add a comment…'), findsWidgets);
         expect(tester.takeException(), isNull);
       });

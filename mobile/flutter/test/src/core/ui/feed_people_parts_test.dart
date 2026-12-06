@@ -197,6 +197,26 @@ void main() {
           expect(indented - flat, 44);
         });
 
+        testWidgets('CommentRow name is 12 on a 16 line, never clipped', (
+          tester,
+        ) async {
+          await pump(
+            tester,
+            const SizedBox(
+              width: 393,
+              child: CommentRow(
+                name: 'ibi.briggs',
+                image: null,
+                text: 'The pleats',
+                age: '1d',
+              ),
+            ),
+          );
+          final name = find.text('ibi.briggs');
+          expect(tester.widget<Text>(name).style!.fontSize, 12);
+          expect(tester.getSize(name).height, 16);
+        });
+
         testWidgets('ProfileHeader own and designer', (tester) async {
           final taps = <String>[];
           for (final kind in ProfileHeaderKind.values) {

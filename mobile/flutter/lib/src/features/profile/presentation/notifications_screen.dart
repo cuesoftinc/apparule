@@ -228,6 +228,11 @@ class _NotificationRow extends ConsumerWidget {
         ? notification.createdAt.add(const Duration(days: 1))
         : notification.createdAt;
     final thumb = notification.thumbUrl;
+    final route = notificationRoute(notification);
+    final selected =
+        inPanes &&
+        route is PostDetailRoute &&
+        route.id == ref.watch(openNotificationPostProvider);
 
     final row = NotificationRow(
       name: parts.name,
@@ -249,6 +254,7 @@ class _NotificationRow extends ConsumerWidget {
         NotificationKind.liveStarted => const LiveBadge(),
         _ => null,
       },
+      selected: selected,
       onPressed: () => _open(context, ref),
     );
 
