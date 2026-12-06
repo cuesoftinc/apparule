@@ -15,6 +15,7 @@ class AdaptiveFrame extends StatelessWidget {
     required this.spec,
     required this.child,
     required this.rail,
+    this.modalHost = const SizedBox.shrink(),
     this.platform,
     this.dim = false,
     super.key,
@@ -26,6 +27,9 @@ class AdaptiveFrame extends StatelessWidget {
   /// The rail, drawn over the ground at the left; an empty box when [spec]
   /// has none.
   final Widget rail;
+
+  /// The window-wide layer sheets and dialogs open on, over everything else.
+  final Widget modalHost;
   final AppPlatform? platform;
 
   /// A modal sheet is open: the ground and rail dim with the column.
@@ -121,6 +125,7 @@ class AdaptiveFrame extends StatelessWidget {
               width: dim && framed ? size.width - columnLeft - contentWidth : 0,
               child: const IgnorePointer(child: ColoredBox(color: kModalDim)),
             ),
+            modalHost,
           ],
         ),
       ),

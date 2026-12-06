@@ -6,6 +6,7 @@ import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_frame.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_depth.dart';
+import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
@@ -88,6 +89,7 @@ class _AdaptiveHostState extends ConsumerState<AdaptiveHost> {
       rail: spec.rail
           ? _RailHost(router: widget.router, spec: spec)
           : const SizedBox.shrink(),
+      modalHost: ModalHost(router: widget.router),
       child: widget.child ?? const SizedBox.shrink(),
     );
   }

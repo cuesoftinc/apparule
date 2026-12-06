@@ -6,6 +6,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_rail.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -17,6 +18,7 @@ import 'package:apparule/src/core/ui/feed_tabs.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -28,6 +30,8 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/first_save_flag.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/story_rail_entry.dart';
+import 'package:apparule/src/features/feed/presentation/comments_screen.dart'
+    show showPostComments;
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
@@ -566,7 +570,7 @@ class _FeedPlateState extends ConsumerState<_FeedPlate> {
                 wasSaved: post.saved,
               ),
             ),
-            onComment: () => PostCommentsRoute(id: post.id).push<void>(context),
+            onComment: () => showPostComments(context, post.id),
             onShare: () => unawaited(sharePostLink(context, ref, post.id)),
           ),
         ),
@@ -696,6 +700,10 @@ Future<void> sharePostLink(
   WidgetRef ref,
   String postId,
 ) async {
+  if (!context.windowClass.isCompact) {
+    await _shareCard(context, ref, postId);
+    return;
+  }
   final l10n = context.l10n;
   final theme = Theme.of(context);
   final colors = theme.extension<AppColors>()!;
@@ -778,6 +786,79 @@ Future<void> sharePostLink(
       ),
     ),
   );
+}
+
+enum _ShareChoice { message, copyLink, measurements, report }
+
+/// The iPad Share Sheet Card (Figma "Share Look"): Send in Message, Copy
+/// Link and Report as 48 high rows on a frosted card; Share Link + My
+/// Measurements keeps the capability the phone sheet has. Send in Message
+/// goes through the platform share sheet, whose Messages target sends the
+/// link.
+Future<void> _shareCard(
+  BuildContext context,
+  WidgetRef ref,
+  String postId,
+) async {
+  final l10n = context.l10n;
+  final choice = await Sheet.show<_ShareChoice>(
+    context,
+    title: l10n.shareLookTitle,
+    glass: true,
+    bodyPadding: EdgeInsets.zero,
+    child: Builder(
+      builder: (context) {
+        void pick(_ShareChoice choice) => Navigator.of(context).pop(choice);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            MenuItem(
+              dense: true,
+              icon: LucideIcons.send,
+              label: l10n.shareSendInMessage,
+              onPressed: () => pick(_ShareChoice.message),
+            ),
+            MenuItem(
+              dense: true,
+              icon: LucideIcons.link,
+              label: l10n.postOptionsCopyLink,
+              onPressed: () => pick(_ShareChoice.copyLink),
+            ),
+            MenuItem(
+              dense: true,
+              icon: LucideIcons.ruler,
+              label: l10n.shareLinkWithMeasurements,
+              onPressed: () => pick(_ShareChoice.measurements),
+            ),
+            MenuItem(
+              dense: true,
+              icon: LucideIcons.flag,
+              label: l10n.shareReport,
+              kind: MenuItemKind.destructive,
+              onPressed: () => pick(_ShareChoice.report),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  if (choice == null || !context.mounted) return;
+  switch (choice) {
+    case _ShareChoice.message:
+      unawaited(
+        ref.read(engagementActionsProvider.notifier).countShare(postId),
+      );
+      await _share(context, postPermalink(postId), l10n.feedShareCopied);
+    case _ShareChoice.copyLink:
+      await copyPostPermalink(context, postId);
+    case _ShareChoice.measurements:
+      unawaited(
+        ref.read(engagementActionsProvider.notifier).countShare(postId),
+      );
+      await _shareWithMeasurements(context, ref, postId);
+    case _ShareChoice.report:
+      await showPostReportSheet(context, postId);
+  }
 }
 
 Future<void> _share(
