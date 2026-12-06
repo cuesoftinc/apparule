@@ -21,8 +21,9 @@ HAIR_COLOURS: dict[str, tuple[int, int, int]] = {
     "grey": (150, 148, 146),
 }
 
-# Plain cotton jersey dyes (sRGB), chosen on BodyParams.underwear.
-UNDERWEAR_COLOURS: dict[str, tuple[int, int, int]] = {
+# Plain cotton jersey dyes (sRGB), chosen on BodyParams.clothing.
+CLOTHING_COLOURS: dict[str, tuple[int, int, int]] = {
+    "grey": (128, 130, 134),
     "ivory": (214, 206, 192),
     "black": (34, 33, 35),
     "charcoal": (74, 76, 80),
@@ -63,7 +64,7 @@ class BodyParams:
     eyelashes: str | None = "eyelashes01"
     eye_colour: str = "brown"
     freckles: float = 0.0
-    underwear: str = "ivory"
+    clothing: str = "grey"
     face: dict[str, float] = field(default_factory=dict)
     expression: dict[str, float] = field(default_factory=dict)
     extras: dict[str, Any] = field(default_factory=dict)
@@ -96,8 +97,8 @@ class BodyParams:
             for key, value in values.items():
                 if not low <= value <= 1.0:
                     raise ValueError(f"{label} value {key} must be within [{low}, 1], got {value}")
-        if self.underwear not in UNDERWEAR_COLOURS:
-            raise ValueError(f"unknown underwear colour {self.underwear!r}; choose from {sorted(UNDERWEAR_COLOURS)}")
+        if self.clothing not in CLOTHING_COLOURS:
+            raise ValueError(f"unknown clothing colour {self.clothing!r}; choose from {sorted(CLOTHING_COLOURS)}")
         if self.eye_colour not in EYE_COLOURS:
             raise ValueError(f"unknown eye colour {self.eye_colour!r}; choose from {sorted(EYE_COLOURS)}")
         if self.hair_colour not in HAIR_COLOURS:
@@ -111,7 +112,7 @@ class BodyParams:
 PRESETS: dict[str, BodyParams] = {
     "amara": BodyParams(
         name="amara",
-        underwear="ivory",
+        clothing="grey",
         face={
             "nose-flaring-incr": 0.25,
             "nose-nostrils-width-incr": 0.3,
@@ -154,7 +155,7 @@ PRESETS: dict[str, BodyParams] = {
     ),
     "chidi": BodyParams(
         name="chidi",
-        underwear="charcoal",
+        clothing="grey",
         face={
             "chin-jaw-drop-incr": 0.1,
             "chin-prominent-incr": 0.25,
@@ -198,7 +199,7 @@ PRESETS: dict[str, BodyParams] = {
     ),
     "mei": BodyParams(
         name="mei",
-        underwear="black",
+        clothing="grey",
         face={
             "l-eye-epicanthus-out": 0.5,
             "r-eye-epicanthus-out": 0.5,
@@ -240,7 +241,7 @@ PRESETS: dict[str, BodyParams] = {
     ),
     "tom": BodyParams(
         name="tom",
-        underwear="navy",
+        clothing="grey",
         face={
             "nose-hump-incr": 0.3,
             "nose-scale-depth-incr": 0.2,
