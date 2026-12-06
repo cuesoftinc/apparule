@@ -175,7 +175,7 @@ export function FeedView() {
           }}
           items={tray.items}
           loading={tray.loading}
-          error={tray.error}
+          error={tray.error || feed.error !== null}
           onOpen={openStory}
           onOpenOwn={(hasStory) => {
             if (hasStory && account) setStoryUser(account.username);
@@ -196,6 +196,7 @@ export function FeedView() {
                 title="Nothing to show yet"
                 line="Looks from designers across Apparule show up here."
                 ctaLabel="Discover"
+                tonal
                 onCta={() => router.push("/dashboard/explore")}
                 className="pt-24"
               />
@@ -208,6 +209,7 @@ export function FeedView() {
                 line="Posts, Reels and looks from designers you follow show up here."
                 ctaLabel="Find Designers"
                 icon={Users}
+                tonal
                 onCta={() => router.push("/dashboard/explore")}
                 className="pt-24"
               />

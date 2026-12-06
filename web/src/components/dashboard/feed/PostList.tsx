@@ -137,9 +137,7 @@ export function PostList({
           <li
             key={post.sponsored?.serve_id ?? post.id}
             className={
-              flashPostId === post.id
-                ? "rounded-card p-px [background:var(--ap-accent-start)]"
-                : "p-px"
+              flashPostId === post.id ? "rounded-card ring-1 ring-accent" : ""
             }
           >
             <div className="bg-bg">

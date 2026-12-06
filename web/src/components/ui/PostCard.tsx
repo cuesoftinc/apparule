@@ -189,7 +189,7 @@ export function PostCard({
       {/* The onClick is the MI-1 double-tap GESTURE zone, not a control: the
           accessible like path is the ActionRow heart. */}
       <div
-        className="relative aspect-[4/5] w-full select-none overflow-hidden rounded-card bg-border/30"
+        className="relative aspect-[4/5] w-full select-none overflow-hidden rounded-card bg-border/30 max-md:rounded-none"
         onClick={handleMediaTap}
         data-testid="post-media"
       >
