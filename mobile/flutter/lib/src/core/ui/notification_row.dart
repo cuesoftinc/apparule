@@ -76,6 +76,7 @@ class NotificationRow extends StatelessWidget {
                     Avatar(name: name, image: image),
                   Expanded(
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: AppSpaceTokens.s2,
