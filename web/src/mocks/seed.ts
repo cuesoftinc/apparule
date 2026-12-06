@@ -47,7 +47,22 @@ function hoursAgo(hours: number): string {
 }
 
 function defaultPrefs() {
-  return { quotes: true, order_status: true, social: true, payouts: true };
+  return {
+    quotes: true,
+    order_status: true,
+    payouts: true,
+    likes: true,
+    comments: true,
+    new_followers: true,
+    messages: true,
+    live_started: true,
+    event_reminders: true,
+    ads_and_offers: false,
+  };
+}
+
+function defaultPrivacy() {
+  return { model_training: false, share_links: false };
 }
 
 // ---------------------------------------------------------------------------
@@ -70,9 +85,12 @@ export const seedAccounts: Account[] = [
     is_staff: true,
     measurement_template: "women",
     notification_prefs: defaultPrefs(),
+    privacy_prefs: defaultPrivacy(),
+    bio: "Collecting ankara looks made to measure fits.",
     consent: [
       { document: "tos", version: "1.0", accepted_at: daysAgo(40) },
       { document: "privacy", version: "1.0", accepted_at: daysAgo(40) },
+      { document: "capture", version: "1.0", accepted_at: daysAgo(20) },
     ],
     created_at: daysAgo(120),
   },
@@ -89,6 +107,7 @@ export const seedAccounts: Account[] = [
     is_staff: false,
     measurement_template: "women",
     notification_prefs: defaultPrefs(),
+    privacy_prefs: defaultPrivacy(),
     consent: [
       { document: "tos", version: "1.0", accepted_at: daysAgo(200) },
       { document: "privacy", version: "1.0", accepted_at: daysAgo(200) },
@@ -111,6 +130,7 @@ export const seedAccounts: Account[] = [
     is_staff: false,
     measurement_template: "men",
     notification_prefs: defaultPrefs(),
+    privacy_prefs: defaultPrivacy(),
     consent: [
       { document: "tos", version: "1.0", accepted_at: daysAgo(180) },
       { document: "privacy", version: "1.0", accepted_at: daysAgo(180) },
@@ -130,6 +150,7 @@ export const seedAccounts: Account[] = [
     is_staff: false,
     measurement_template: null, // A-10 chooser state stays reachable in TEST_MODE
     notification_prefs: defaultPrefs(),
+    privacy_prefs: defaultPrivacy(),
     consent: [
       { document: "tos", version: "1.0", accepted_at: daysAgo(220) },
       { document: "privacy", version: "1.0", accepted_at: daysAgo(220) },
@@ -151,6 +172,7 @@ export const seedAccounts: Account[] = [
     is_staff: false,
     measurement_template: "women",
     notification_prefs: defaultPrefs(),
+    privacy_prefs: defaultPrivacy(),
     consent: [
       { document: "tos", version: "1.0", accepted_at: daysAgo(160) },
       { document: "privacy", version: "1.0", accepted_at: daysAgo(160) },
@@ -172,6 +194,7 @@ export const seedAccounts: Account[] = [
     is_staff: true,
     measurement_template: "women",
     notification_prefs: defaultPrefs(),
+    privacy_prefs: defaultPrivacy(),
     consent: [
       { document: "tos", version: "1.0", accepted_at: daysAgo(320) },
       { document: "privacy", version: "1.0", accepted_at: daysAgo(320) },
@@ -204,6 +227,7 @@ function makeCommunityAccount(input: {
     is_staff: false,
     measurement_template: null, // A-10: one-time chooser on first manual entry
     notification_prefs: defaultPrefs(),
+    privacy_prefs: defaultPrivacy(),
     consent: [
       {
         document: "tos",
@@ -370,6 +394,13 @@ interface SeedPostInput {
   createdDaysAgo: number;
 }
 
+/** Posts that fit the seeded customer's latest measurements (Fits You). */
+const FITS_POSTS = new Set([
+  "post-ankara-gown",
+  "post-asooke-set",
+  "post-agbada",
+]);
+
 const designerById = new Map(seedDesigners.map((d) => [d.id, d]));
 
 function makePost(input: SeedPostInput): Post {
@@ -382,6 +413,7 @@ function makePost(input: SeedPostInput): Post {
       display_name: designer.display_name,
       avatar_url: designer.avatar_url,
       verified: designer.verified,
+      city: designer.location?.city,
     },
     caption: input.caption,
     style_tags: input.tags,
@@ -399,6 +431,9 @@ function makePost(input: SeedPostInput): Post {
     })),
     like_count: input.likes,
     comment_count: input.comments,
+    repost_count: Math.round(input.likes / 6),
+    share_count: Math.round(input.likes / 3),
+    fits_you: FITS_POSTS.has(input.id),
     liked: false,
     saved: false,
     created_at: daysAgo(input.createdDaysAgo),

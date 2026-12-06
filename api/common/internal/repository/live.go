@@ -156,6 +156,12 @@ func LiveEnd(ctx context.Context, tx pgx.Tx, id, reason string, peak, unique int
 	return tag.RowsAffected() > 0, err
 }
 
+// LiveSetHearts stores the room's reaction total once it closes.
+func LiveSetHearts(ctx context.Context, tx pgx.Tx, id string, n int) error {
+	_, err := tx.Exec(ctx, `UPDATE live_stream SET heart_count = greatest(heart_count, $2) WHERE id = $1`, id, n)
+	return err
+}
+
 // LiveCut cuts an open stream; it reports whether this call cut it.
 func LiveCut(ctx context.Context, tx pgx.Tx, id, reason string, peak, unique int) (bool, error) {
 	tag, err := tx.Exec(ctx, `UPDATE live_stream SET status = 'cut', ended_at = now(), ended_reason = 'cut', cut_reason = $2,

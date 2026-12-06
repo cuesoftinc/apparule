@@ -2,7 +2,8 @@
 // empty with explore CTA, default with posts + caught-up divider (MI-6).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import type { Post } from "@/models";
+import userEvent from "@testing-library/user-event";
+import type { Post, StoryTrayItem } from "@/models";
 
 const useFeedMock = vi.fn();
 vi.mock("@/controllers/use-feed", () => ({
@@ -29,6 +30,13 @@ vi.mock("@/auth/AuthContext", () => ({
     account: { username: "kiki.adeyemi", display_name: "Kiki Adeyemi" },
   }),
 }));
+const trayMock = vi.fn();
+vi.mock("@/controllers/use-story-tray", () => ({
+  useStoryTray: () => trayMock(),
+}));
+vi.mock("@/models/repositories/stories-repo", () => ({
+  storiesRepo: { forAccount: vi.fn().mockResolvedValue({ items: [] }) },
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
 }));
@@ -46,6 +54,26 @@ const feedBase = {
   loadMore: vi.fn(),
   toggleLike: vi.fn(),
   toggleSave: vi.fn(),
+  toggleRepost: vi.fn(),
+  syncPost: vi.fn(),
+};
+
+const trayBase = {
+  items: [] as StoryTrayItem[],
+  loading: false,
+  error: false,
+  reload: vi.fn(),
+  markAccountSeen: vi.fn(),
+};
+const followed: StoryTrayItem = {
+  account: {
+    username: "amara.designs",
+    display_name: "Amara Designs",
+    avatar_url: null,
+  },
+  unseen: true,
+  latest_at: new Date().toISOString(),
+  has_live: false,
 };
 
 const post: Post = {
@@ -89,39 +117,94 @@ function renderFeed() {
 }
 
 beforeEach(() => {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   useFeedMock.mockReset();
+  trayMock.mockReset();
+  trayMock.mockReturnValue({ ...trayBase, items: [followed] });
 });
 
-describe("FeedView — three-frame rule", () => {
-  it("loading: renders skeleton cards", () => {
+describe("FeedView — Figma states", () => {
+  it("loading: skeleton cards and the loading tray", () => {
     useFeedMock.mockReturnValue({ ...feedBase, loading: true });
+    trayMock.mockReturnValue({ ...trayBase, loading: true });
     renderFeed();
     expect(document.querySelector('[aria-busy="true"]')).toBeTruthy();
+    expect(screen.getByTestId("story-tray-loading")).toBeInTheDocument();
   });
 
-  it("empty: follow-designers copy + explore CTA", () => {
+  it("empty (follows nobody): follow-designers copy + Find Designers", () => {
     useFeedMock.mockReturnValue(feedBase);
+    trayMock.mockReturnValue(trayBase);
     renderFeed();
     expect(
       screen.getByText("Follow designers to fill your feed"),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Explore designers" }),
+      screen.getByRole("button", { name: "Find Designers" }),
     ).toBeInTheDocument();
   });
 
-  it("default: posts render with story rail + caught-up divider", () => {
-    useFeedMock.mockReturnValue({
-      ...feedBase,
-      posts: [post],
-      caughtUp: true,
-    });
+  it("caught up (follows designers, nothing new): divider then Suggested Looks", () => {
+    useFeedMock.mockReturnValue(feedBase);
+    renderFeed();
+    expect(screen.getByText(/all caught up/i)).toBeInTheDocument();
+    expect(screen.getByText("Suggested Looks")).toBeInTheDocument();
+  });
+
+  it("error: Couldn't load your feed with Try Again; the freshness card steps aside", () => {
+    useFeedMock.mockReturnValue({ ...feedBase, error: "down" });
+    renderFeed();
+    expect(screen.getByText("Couldn't load your feed")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Try Again" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Measurement freshness"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("default: posts render with the tray + caught-up divider", () => {
+    // the Suggested Looks controller (4th arg) stays empty
+    useFeedMock.mockImplementation(
+      (_mode: string, _filters: unknown, _tab: string, enabled?: boolean) =>
+        enabled === undefined
+          ? { ...feedBase, posts: [post], caughtUp: true }
+          : feedBase,
+    );
     renderFeed();
     expect(screen.getByTestId("feed-list")).toBeInTheDocument();
-    expect(screen.getAllByText("amara.designs").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Amara Designs").length).toBeGreaterThan(0);
     expect(screen.getByText(/all caught up/i)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Request this outfit" }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: "Feed tabs" })).toBeVisible();
+  });
+
+  it("For You tab requests the For You ranking and says 'Nothing to show yet' when empty", async () => {
+    useFeedMock.mockReturnValue(feedBase);
+    renderFeed();
+    await userEvent.click(screen.getByRole("tab", { name: "For You" }));
+    expect(useFeedMock).toHaveBeenCalledWith("feed", undefined, "for_you");
+    expect(screen.getByText("Nothing to show yet")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Discover" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a ring opens the story viewer modal", async () => {
+    useFeedMock.mockReturnValue({ ...feedBase, posts: [post] });
+    renderFeed();
+    await userEvent.click(
+      screen.getByRole("button", { name: /Amara Designs, new story/ }),
+    );
+    expect(await screen.findByTestId("story-viewer")).toBeInTheDocument();
   });
 });

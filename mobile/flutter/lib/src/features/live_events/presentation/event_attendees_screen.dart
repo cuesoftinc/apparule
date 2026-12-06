@@ -1,0 +1,200 @@
+import 'dart:async' show unawaited;
+
+import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/chip_row.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/search_field.dart';
+import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/live_events/data/live_repository.dart';
+import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/presentation/event_calendar.dart';
+import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
+import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
+import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Event Attendees (Figma 419:10848): the host's guest list, Going and
+/// Interested chips with their counts, a search field and a row per person
+/// with Follow for designers.
+class EventAttendeesScreen extends ConsumerStatefulWidget {
+  const EventAttendeesScreen({required this.id, super.key});
+
+  final String id;
+
+  @override
+  ConsumerState<EventAttendeesScreen> createState() =>
+      _EventAttendeesScreenState();
+}
+
+class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
+  bool _going = true;
+  String _query = '';
+  final TextEditingController _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final going = ref.watch(guestListProvider((id: widget.id, going: true)));
+    final interested = ref.watch(
+      guestListProvider((id: widget.id, going: false)),
+    );
+    final active = _going ? going : interested;
+    String count(AsyncValue<List<Object?>> list) =>
+        list.value == null ? '' : formatCount(list.value!.length);
+    return LivePage(
+      title: l10n.attendeesTitle,
+      body: switch (active) {
+        AsyncValue(:final value?) => _list(
+          context,
+          value,
+          count(going),
+          count(interested),
+        ),
+        AsyncError() => LiveLoadFailed(
+          title: l10n.attendeesErrorTitle,
+          onRetry: () => ref
+            ..invalidate(guestListProvider((id: widget.id, going: true)))
+            ..invalidate(guestListProvider((id: widget.id, going: false))),
+        ),
+        _ => const _AttendeesSkeleton(),
+      },
+    );
+  }
+
+  Widget _list(
+    BuildContext context,
+    List<EventAttendee> guests,
+    String goingCount,
+    String interestedCount,
+  ) {
+    final l10n = context.l10n;
+    final overlay = ref.watch(followGraphControllerProvider);
+    final shown = <EventAttendee>[
+      for (final g in guests)
+        if (_query.isEmpty ||
+            g.displayName.toLowerCase().contains(_query.toLowerCase()) ||
+            g.username.toLowerCase().contains(_query.toLowerCase()))
+          g,
+    ];
+    final chips = ChipRow.filter(
+      labels: <String>[
+        l10n.attendeesGoing(goingCount).trim(),
+        l10n.attendeesInterested(interestedCount).trim(),
+      ],
+      selected: <int>{_going ? 0 : 1},
+      onToggle: (i) => setState(() => _going = i == 0),
+    );
+    if (guests.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          chips,
+          Expanded(
+            child: LiveStateView.empty(
+              icon: AppIcons.users,
+              title: _going
+                  ? l10n.attendeesEmptyTitle
+                  : l10n.attendeesEmptyInterestedTitle,
+              body: l10n.attendeesEmptyBody,
+              actionLabel: l10n.attendeesEmptyAction,
+              onAction: () => unawaited(_share()),
+            ),
+          ),
+        ],
+      );
+    }
+    return ListView(
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      ),
+      children: <Widget>[
+        chips,
+        Padding(
+          padding: const EdgeInsets.all(AppSpaceTokens.s16),
+          child: SearchField(
+            controller: _search,
+            hint: l10n.attendeesSearch,
+            onChanged: (q) => setState(() => _query = q),
+          ),
+        ),
+        for (final g in shown)
+          PersonRow(
+            name: g.displayName,
+            meta: g.isDesigner ? l10n.attendeesDesigner : l10n.attendeesShopper,
+            image: livePicture(g.avatarAsset),
+            followLabel: l10n.eventFollow,
+            followingLabel: l10n.eventFollowing,
+            following: g.isDesigner
+                ? (overlay[g.username] ?? g.following)
+                : null,
+            onPressed: () => unawaited(
+              PublicProfileRoute(username: g.username).push<void>(context),
+            ),
+            onFollowTap: () => unawaited(
+              runAction(
+                context,
+                () => ref
+                    .read(followGraphControllerProvider.notifier)
+                    .setFollow(
+                      g.username,
+                      follow: !(overlay[g.username] ?? g.following),
+                    ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _share() async {
+    final event = await ref.read(eventDetailProvider(widget.id).future);
+    if (!mounted) return;
+    await runAction(
+      context,
+      () => shareEventCalendar(ref.read(eventRepositoryProvider), event),
+    );
+  }
+}
+
+class _AttendeesSkeleton extends StatelessWidget {
+  const _AttendeesSkeleton();
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    physics: const NeverScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(AppSpaceTokens.s16),
+    children: <Widget>[
+      for (var i = 0; i < 8; i++)
+        const Padding(
+          padding: EdgeInsets.only(bottom: AppSpaceTokens.s16),
+          child: Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              LiveBar(width: 44, height: 44, round: true),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  LiveBar(width: 220, height: 14),
+                  LiveBar(width: 140, height: 12),
+                ],
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
+}

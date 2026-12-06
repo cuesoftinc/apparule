@@ -39,11 +39,11 @@ describe("Sheet (§8.2)", () => {
         <p>Body</p>
       </Sheet>,
     );
-    // Figma master (50:256): full-bleed progress track + a single centered
-    // "Step n of N · Label" caption for the current step.
+    // Figma request dialog: segmented progress + a "Step · n of N" caption
+    // (the step name stays in the accessible text).
     const stepper = screen.getByTestId("sheet-stepper");
-    expect(stepper).toHaveTextContent("Step 2 of 3 · Notes & budget");
-    expect(screen.getByText(/Step 2 of 3/)).toHaveAttribute(
+    expect(stepper).toHaveTextContent("Step · 2 of 3 · Notes & budget");
+    expect(screen.getByText(/Step · 2 of 3/)).toHaveAttribute(
       "aria-current",
       "step",
     );

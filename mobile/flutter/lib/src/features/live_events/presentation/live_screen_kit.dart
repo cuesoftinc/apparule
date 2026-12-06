@@ -1,0 +1,155 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/header_page.dart';
+import 'package:apparule/src/core/ui/rsvp_control.dart' as ui;
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/routing/leave_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// A state that replaces a live or event screen's body: the icon disc, a
+/// title, one line and one action, centred above the home indicator.
+class LiveStateView extends StatelessWidget {
+  const LiveStateView.empty({
+    required this.icon,
+    required this.title,
+    this.body,
+    this.actionLabel,
+    this.onAction,
+    super.key,
+  }) : kind = StateMessageKind.empty;
+
+  const LiveStateView.error({
+    required this.title,
+    this.body,
+    this.actionLabel,
+    this.onAction,
+    super.key,
+  }) : kind = StateMessageKind.error,
+       icon = AppIcons.alertCircle;
+
+  /// A 403 or a missing page: the lock, what is wrong and one way forward.
+  const LiveStateView.noAccess({
+    required this.title,
+    this.body,
+    this.actionLabel,
+    this.onAction,
+    super.key,
+  }) : kind = StateMessageKind.empty,
+       icon = AppIcons.lock;
+
+  final StateMessageKind kind;
+  final IconData icon;
+  final String title;
+  final String? body;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: AppSpaceTokens.s32),
+      child: StateMessage(
+        kind: kind,
+        icon: icon,
+        title: title,
+        body: body,
+        actionLabel: actionLabel,
+        onAction: onAction,
+      ),
+    ),
+  );
+}
+
+/// The error state of a screen that failed to load: the title, the shared
+/// "check your connection" line and Try Again.
+class LiveLoadFailed extends StatelessWidget {
+  const LiveLoadFailed({required this.title, required this.onRetry, super.key});
+
+  final String title;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return LiveStateView.error(
+      title: title,
+      body: l10n.liveErrorBody,
+      actionLabel: l10n.liveRetry,
+      onAction: onRetry,
+    );
+  }
+}
+
+/// The light page every live and event screen sits on: the inline header with
+/// back, the title and an optional trailing action.
+class LivePage extends StatelessWidget {
+  const LivePage({
+    required this.title,
+    required this.body,
+    this.trailing,
+    this.actions = const <Widget>[],
+    this.onBack,
+    super.key,
+  });
+
+  final String title;
+  final Widget body;
+  final Widget? trailing;
+  final List<Widget> actions;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) => AppHeaderPage(
+    heading: title,
+    backLabel: context.l10n.liveBack,
+    onBack: onBack ?? () => leaveScreen(context),
+    trailing: trailing,
+    body: body,
+    actions: actions,
+  );
+}
+
+/// A grey block of an exact size for a loading layout.
+class LiveBar extends StatelessWidget {
+  const LiveBar({
+    required this.width,
+    required this.height,
+    this.radius = 8,
+    this.round = false,
+    super.key,
+  });
+
+  final double width;
+  final double height;
+  final double radius;
+  final bool round;
+
+  @override
+  Widget build(BuildContext context) => Skeleton.block(
+    width: width,
+    height: height,
+    radius: radius,
+    round: round,
+  );
+}
+
+/// A seed or served picture as an image provider, or null when empty.
+ImageProvider<Object>? livePicture(String url) => seedMediaImageOrNull(url);
+
+/// The RSVP control's value for an event's answer.
+ui.Rsvp rsvpToControl(Rsvp value) => switch (value) {
+  Rsvp.going => ui.Rsvp.going,
+  Rsvp.interested => ui.Rsvp.interested,
+  Rsvp.notGoing => ui.Rsvp.notGoing,
+};
+
+/// An event's answer for the RSVP control's value.
+Rsvp rsvpFromControl(ui.Rsvp value) => switch (value) {
+  ui.Rsvp.going => Rsvp.going,
+  ui.Rsvp.interested => Rsvp.interested,
+  ui.Rsvp.notGoing => Rsvp.notGoing,
+};

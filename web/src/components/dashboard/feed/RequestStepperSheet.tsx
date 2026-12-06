@@ -9,7 +9,7 @@ import { useId, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import type { Post } from "@/models";
 import {
   formatMoney,
@@ -33,7 +33,12 @@ import { SessionRow } from "@/components/ui/SessionRow";
 import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton } from "@/components/ui/Skeleton";
 
-const STEPS = ["Measurements", "Notes & budget", "Review"];
+const STEPS = ["Measurements", "Delivery and notes", "Review"];
+const STEP_TITLES = [
+  "Pick a Measurement Snapshot",
+  "Delivery and Notes",
+  "Review Your Request",
+];
 
 export interface RequestStepperSheetProps {
   post: Post | null;
@@ -111,8 +116,14 @@ export function RequestStepperSheet({
     <Sheet
       open={post !== null}
       onOpenChange={close}
-      title="Request this outfit"
-      stepper={createdOrder ? undefined : { steps: STEPS, current: step }}
+      title={createdOrder ? "Request Sent" : "Request This Outfit"}
+      centered
+      onBack={!createdOrder && step > 0 ? back : undefined}
+      stepper={
+        createdOrder
+          ? undefined
+          : { steps: STEPS, current: step, label: "New Request" }
+      }
     >
       {createdOrder ? (
         <section
@@ -122,20 +133,22 @@ export function RequestStepperSheet({
           <ConfettiBurst />
           <span
             aria-hidden
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-accent-gradient text-title text-on-accent"
+            className="grid size-[60px] place-items-center rounded-pill bg-accent-tint text-accent"
           >
-            ✓
+            <Check size={24} />
           </span>
-          <h3 className="text-title font-bold text-text">Request sent</h3>
+          <h3 className="font-display text-body-lg font-bold text-text">
+            Request sent
+          </h3>
           <p className="max-w-sm text-body text-text-2">
             {createdOrder.designer.username} has your measurements for order #
             {createdOrder.order_number} — you&apos;ll hear back with a quote.
           </p>
           <Link
             href={`/dashboard/orders/${createdOrder.id}`}
-            className="inline-flex h-11 items-center justify-center rounded-card bg-accent-gradient px-4 text-body font-semibold text-on-accent"
+            className="inline-flex h-10 cursor-pointer items-center justify-center rounded-card bg-raised px-5 text-body font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
           >
-            View order
+            View Order
           </Link>
         </section>
       ) : (
@@ -160,12 +173,17 @@ export function RequestStepperSheet({
 
           {step === 0 ? (
             <fieldset
-              className="flex flex-col gap-2"
+              className="flex flex-col gap-0"
               data-testid="stepper-step-1"
             >
-              <legend className="pb-2 text-body text-text-2">
-                Pick the measurement set to share — only{" "}
-                {post.designer.username} sees it, only for this order.
+              <legend className="pb-2">
+                <span className="block font-display text-body-lg font-bold text-text">
+                  {STEP_TITLES[0]}
+                </span>
+                <span className="mt-1 block text-body text-text-2">
+                  Choose the measurements the designer will use — only{" "}
+                  {post.designer.username} sees them, only for this order.
+                </span>
               </legend>
               {sessionsLoading ? (
                 <Skeleton kind="card" />
@@ -201,6 +219,9 @@ export function RequestStepperSheet({
 
           {step === 1 ? (
             <div className="flex flex-col gap-4" data-testid="stepper-step-2">
+              <h3 className="font-display text-body-lg font-bold text-text">
+                {STEP_TITLES[1]}
+              </h3>
               <FormRow label="Notes for the designer">
                 <Input
                   kind="textarea"
@@ -271,6 +292,9 @@ export function RequestStepperSheet({
 
           {step === 2 ? (
             <div className="flex flex-col gap-4" data-testid="stepper-step-3">
+              <h3 className="font-display text-body-lg font-bold text-text">
+                {STEP_TITLES[2]}
+              </h3>
               <section
                 aria-label="Outfit summary"
                 className="flex items-center gap-3 rounded-card border border-border p-3"
@@ -369,17 +393,11 @@ export function RequestStepperSheet({
             </div>
           ) : null}
 
-          <footer className="flex items-center justify-between gap-2 pt-2">
-            {step > 0 ? (
-              <Button kind="quiet" onClick={back}>
-                Back
-              </Button>
-            ) : (
-              <span />
-            )}
+          <footer className="pt-2">
             {step < 2 ? (
               <Button
                 kind="gradient-primary"
+                className="w-full"
                 disabled={!canContinue}
                 onClick={next}
               >
@@ -388,11 +406,12 @@ export function RequestStepperSheet({
             ) : (
               <Button
                 kind="gradient-primary"
+                className="w-full"
                 loading={submitting}
                 onClick={() => void submit()}
                 data-testid="stepper-submit"
               >
-                Submit request
+                Submit Request
               </Button>
             )}
           </footer>

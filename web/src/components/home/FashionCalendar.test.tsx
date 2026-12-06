@@ -56,12 +56,12 @@ const TODAY = "2026-12-04";
 const POSTER_URL = /^url\("?\/landing\/fashion-weeks\/walker-poster\.webp"?\)$/;
 const ORDER = slideshowEvents(TODAY);
 const STAGE_PX = 1000;
-const NAV_PX = 64;
+const NAV_PX = 84;
 const PUBLIC_DIR = join(process.cwd(), "public", "landing", "fashion-weeks");
 // Walker clip geometry (walker.json): 1080x1920 canvas, feet at y 1830, subject 1699 px tall.
 const SUBJECT = 1699 / 1920;
 const BASE_FEET = 88;
-const STAGE_SIZES = "max(100vw, calc((100svh - 4rem) * 16 / 9))";
+const STAGE_SIZES = "max(100vw, calc((100svh - 5.25rem) * 16 / 9))";
 const GALLERY_SIZES =
   "(min-width: 1024px) 960px, (min-width: 640px) 480px, 300px";
 const WALKER_MOVE =
@@ -344,7 +344,7 @@ describe("FashionCalendar copy", () => {
     }
     // Pixels the browser asks for: the stage's rendered width times the pixel ratio.
     const requested = (vw: number, vh: number, ratio: number) =>
-      Math.max(vw, ((vh - 64) * 16) / 9) * ratio;
+      Math.max(vw, ((vh - NAV_PX) * 16) / 9) * ratio;
     for (const [vw, vh] of [
       [744, 1133],
       [834, 1194],

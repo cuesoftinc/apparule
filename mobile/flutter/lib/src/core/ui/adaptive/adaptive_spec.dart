@@ -90,7 +90,11 @@ AdaptiveDestination? _destinationOf(
   if (_under(path, '/notifications')) return AdaptiveDestination.notifications;
   if (_under(path, '/reels')) return AdaptiveDestination.reels;
   if (_under(path, '/messages')) return AdaptiveDestination.messages;
-  if (_under(path, '/discover') || _under(path, '/explore')) {
+  if (_under(path, '/discover') ||
+      _under(path, '/explore') ||
+      _under(path, '/runways') ||
+      _under(path, '/events') ||
+      _under(path, '/fashion-weeks')) {
     return AdaptiveDestination.discover;
   }
   if (_under(path, '/profile') ||

@@ -37,6 +37,18 @@ export interface PostCreate {
 }
 
 export const postsRepo = {
+  /** POST /v1/posts/{id}/repost — idempotent (C43). */
+  repost: (id: string) =>
+    apiFetch<{ reposted: boolean; repost_count: number }>(
+      `/v1/posts/${id}/repost`,
+      { method: "POST" },
+    ),
+  unrepost: (id: string) =>
+    apiFetch<{ reposted: boolean; repost_count: number }>(
+      `/v1/posts/${id}/repost`,
+      { method: "DELETE" },
+    ),
+
   /** GET /api/v1/posts/{id} — public permalink /p/{id}. */
   get: (id: string) => apiFetch<Post>(`/v1/posts/${id}`),
 

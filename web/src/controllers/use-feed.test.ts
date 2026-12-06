@@ -111,12 +111,12 @@ describe("useFeed", () => {
     const { result } = renderHook(() => useFeed("feed"));
     await waitFor(() => expect(result.current.loading).toBe(false));
     // The feed requests the MI-6 page size, not the api.md default 50.
-    expect(feed).toHaveBeenCalledWith(undefined, 4);
+    expect(feed).toHaveBeenCalledWith(undefined, 4, "following");
     expect(result.current.posts).toHaveLength(4);
     expect(result.current.caughtUp).toBe(false);
 
     await act(() => result.current.loadMore());
-    expect(feed).toHaveBeenLastCalledWith("c2", 4);
+    expect(feed).toHaveBeenLastCalledWith("c2", 4, "following");
     expect(result.current.posts.map((p) => p.id)).toEqual([
       "p1",
       "p2",

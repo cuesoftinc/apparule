@@ -1,21 +1,27 @@
-// CaughtUpDivider — design.md §8.2b (MI-6): "You're all caught up ✓" —
-// check glyph + hairline pair, shown after 48h-old content.
 import clsx from "clsx";
-import { CheckCircle2 } from "lucide-react";
+import { Check } from "lucide-react";
 
+// Figma "Caught Up Divider": hairline · violet check in a tint circle ·
+// hairline, then "You're all caught up" and the window that was seen.
 export function CaughtUpDivider({ className }: { className?: string }) {
   return (
     <div
       data-testid="caught-up"
-      className={clsx("flex items-center gap-4 py-6", className)}
+      className={clsx("flex flex-col items-center gap-2 py-6", className)}
     >
-      {/* Figma master (96:1214): accent-ringed check + text-token label */}
-      <span className="h-px flex-1 bg-border" />
-      <span className="flex items-center gap-2 text-body font-semibold text-text">
-        <CheckCircle2 size={20} className="text-accent-start" />
+      <div className="flex w-full items-center gap-0">
+        <span className="h-px flex-1 bg-border" />
+        <span className="mx-0 grid size-10 place-items-center rounded-pill bg-accent-tint text-accent">
+          <Check size={18} aria-hidden />
+        </span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
+      <p className="font-display text-body font-semibold text-text">
         You&apos;re all caught up
-      </span>
-      <span className="h-px flex-1 bg-border" />
+      </p>
+      <p className="text-micro text-text-2">
+        You&apos;ve seen every new look from the past 2 days.
+      </p>
     </div>
   );
 }

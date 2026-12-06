@@ -9,7 +9,12 @@ ENVELOPE = "envelope"
 
 
 class ContractError(ValueError):
-    """A message does not match its schema."""
+    """A message does not match its schema. The text names the schema, the path and
+    the failed rule, never the value."""
+
+    def __init__(self, message: str, schema_path: str | None = None):
+        super().__init__(message)
+        self.schema_path = schema_path
 
 
 class Contract:
@@ -39,4 +44,4 @@ class Contract:
             validator.validate(value)
         except ValidationError as exc:
             path = "/".join(str(p) for p in exc.absolute_path) or "(root)"
-            raise ContractError(f"{name}: {path}: {exc.message}") from exc
+            raise ContractError(f"{name}: {path}: fails {exc.validator}", schema_path=path) from None
