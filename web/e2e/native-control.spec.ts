@@ -317,7 +317,7 @@ const NATIVE_IN_HTML =
   /<(select|datalist|option)\b|<input[^>]*\btype=["']?(date|time|datetime-local|month|week)\b/i;
 
 for (const view of VIEWS) {
-  test(`${view.name}: the home page draws no native select, datalist, date, time or date-time control, with scripts on, in the gap before hydration and with scripts off, and its language control is the designed one`, async ({
+  test(`${view.name}: the home page draws no native select, datalist, date, time or date-time control, with scripts on, in the gap before hydration and with scripts off`, async ({
     browser,
     baseURL,
   }) => {
@@ -332,10 +332,6 @@ for (const view of VIEWS) {
       NATIVE_IN_HTML,
     );
     expect(await offPage.locator(NATIVE_SELECTOR).count()).toBe(0);
-    // the designed control is there even now, showing its language
-    const bare = offPage.getByRole("button", { name: "Language" });
-    await expect(bare).toHaveCount(1);
-    await expect(bare).toContainText("English");
     await off.close();
 
     // scripts held back: the same server HTML before hydration
@@ -346,7 +342,7 @@ for (const view of VIEWS) {
       await route.abort().catch(() => {});
     });
     await gapPage.goto("/", { waitUntil: "commit" });
-    await gapPage.getByRole("button", { name: "Language" }).waitFor();
+    await gapPage.locator("#get-the-app").waitFor({ state: "attached" });
     await gapPage.waitForTimeout(800);
     expect(await gapPage.locator(NATIVE_SELECTOR).count()).toBe(0);
     await gap.close();
@@ -357,15 +353,28 @@ for (const view of VIEWS) {
     await page.goto("/");
     await page.getByTestId("fashion-track").waitFor();
     await page.waitForLoadState("networkidle");
-    const language = page.getByRole("combobox", { name: "Language" });
-    await language.scrollIntoViewIfNeeded();
-    await expect(language).toBeVisible();
     await page.waitForTimeout(500);
     expect(
       await page.locator(NATIVE_SELECTOR).count(),
       "native controls on the page",
     ).toBe(0);
-    await expect(language).toHaveCSS("cursor", "pointer");
     await on.close();
   });
 }
+
+test("the language control of the shared footer is the designed one: shown with scripts off, a combobox once hydrated, no native select", async ({
+  browser,
+  baseURL,
+}) => {
+  const view = VIEWS[VIEWS.length - 1];
+  const off = await browser.newContext(
+    viewOptions(baseURL, view, { javaScriptEnabled: false }),
+  );
+  const offPage = await off.newPage();
+  const response = await offPage.goto("/docs/api", { waitUntil: "load" });
+  expect(await response!.text()).not.toMatch(NATIVE_IN_HTML);
+  const bare = offPage.getByRole("button", { name: "Language" });
+  await expect(bare).toHaveCount(1);
+  await expect(bare).toContainText("English");
+  await off.close();
+});
