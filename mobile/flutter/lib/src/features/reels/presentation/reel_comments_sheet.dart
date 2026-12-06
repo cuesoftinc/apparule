@@ -139,7 +139,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
           color: colors.bgImmersive,
           child: Column(
             children: <Widget>[
-              if (!widget.panel)
+              if (!widget.panel && !card)
                 SizedBox(
                   height: ios ? 28 : 48,
                   child: Center(
