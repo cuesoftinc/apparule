@@ -14,6 +14,7 @@ import { INBOX_REFRESH_EVENT } from "./use-inbox";
 export const THREAD_POLL_MS = 5_000;
 /** The scripted counterparty reply lands after a typing pulse (SI-3). */
 const REPLY_CHECK_MS = 1_900;
+const TYPING_CHECK_MS = 250;
 
 const saved = new Map<
   string,
@@ -61,7 +62,7 @@ export function useConversation(id: string, viewerId: string | null) {
   const [reactions, setReactions] = useState<Record<string, string>>({});
   const readUpTo = useRef<string | null>(null);
   const everLoaded = useRef(false);
-  const replyCheck = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const replyChecks = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const load = useCallback(
     () =>
@@ -108,7 +109,7 @@ export function useConversation(id: string, viewerId: string | null) {
     const timer = setInterval(() => void load(), THREAD_POLL_MS);
     return () => {
       clearInterval(timer);
-      if (replyCheck.current) clearTimeout(replyCheck.current);
+      replyChecks.current.forEach(clearTimeout);
     };
   }, [load]);
 
@@ -146,8 +147,13 @@ export function useConversation(id: string, viewerId: string | null) {
           prev.some((m) => m.id === sent.id) ? prev : [...prev, sent],
         );
         refreshInbox();
-        if (replyCheck.current) clearTimeout(replyCheck.current);
-        replyCheck.current = setTimeout(() => void load(), REPLY_CHECK_MS);
+        // One look just after the send (the other side is typing), one after
+        // the scripted reply lands.
+        replyChecks.current.forEach(clearTimeout);
+        replyChecks.current = [
+          setTimeout(() => void load(), TYPING_CHECK_MS),
+          setTimeout(() => void load(), REPLY_CHECK_MS),
+        ];
         return "sent";
       } catch (e) {
         if (e instanceof ApiError && e.code === "request_pending") {
