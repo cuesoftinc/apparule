@@ -78,8 +78,13 @@ export interface ClipEdit {
 }
 
 export interface NormalisedVideo {
-  /** MP4, one H.264 video stream, at most one AAC audio stream, no metadata. */
+  /** MP4, one H.264 video stream, at most one AAC audio stream, no metadata: what is stored. */
   data: Buffer;
+  /**
+   * The same video stream copied bit for bit into an MP4 of its own, no audio:
+   * the gate takes one video stream and nothing else, so this is what it judges.
+   */
+  silent: Buffer;
   /** A JPEG still taken from the output, for the poster. */
   poster: Buffer;
   /** Counted by decoding the output. */
@@ -244,6 +249,7 @@ export const normaliseVideo = async (
   const dir = await mkdtemp(join(tmpdir(), "apparule-video-"));
   const source = join(dir, "in.bin");
   const target = join(dir, "out.mp4");
+  const silent = join(dir, "silent.mp4");
   const stopAtUs = limits.maxSeconds * 1_000_000;
   const common = [
     "-hide_banner",
@@ -358,12 +364,40 @@ export const normaliseVideo = async (
     if ((await stat(target)).size >= limits.maxOutputBytes)
       throw tooLarge(limits);
 
-    // The length is what a decoder counts on the clip we will hand over.
-    const decoded = await execute([
+    // The gate's copy: the same video stream, nothing else in the file.
+    const copied = await execute([
       ...common,
       ...reading("mov", 2 * limits.maxEdge * limits.maxEdge),
       "-i",
       target,
+      "-map",
+      "0:v:0",
+      "-c",
+      "copy",
+      "-sn",
+      "-dn",
+      "-map_metadata",
+      "-1",
+      "-map_chapters",
+      "-1",
+      "-movflags",
+      "+faststart",
+      "-fs",
+      String(limits.maxOutputBytes),
+      "-protocol_whitelist",
+      "file",
+      "-f",
+      "mp4",
+      silent,
+    ]);
+    if (!clean(copied)) throw unreadable();
+
+    // The length is what a decoder counts on the clip the gate will judge.
+    const decoded = await execute([
+      ...common,
+      ...reading("mov", 2 * limits.maxEdge * limits.maxEdge),
+      "-i",
+      silent,
       "-map",
       "0:v:0",
       "-f",
@@ -387,7 +421,7 @@ export const normaliseVideo = async (
       String(stillAt),
       ...reading("mov", 2 * limits.maxEdge * limits.maxEdge),
       "-i",
-      target,
+      silent,
       "-map",
       "0:v:0",
       "-frames:v",
@@ -405,6 +439,7 @@ export const normaliseVideo = async (
 
     return {
       data: await readFile(target),
+      silent: await readFile(silent),
       poster: await readFile(still),
       seconds,
       frames: decoded.frames,

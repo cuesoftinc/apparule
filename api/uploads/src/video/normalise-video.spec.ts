@@ -51,6 +51,10 @@ const fake = (
       await writeFile(out, Buffer.from("normalised"));
       return encode;
     }
+    if (out.endsWith("silent.mp4")) {
+      await writeFile(out, Buffer.from("video only"));
+      return ok();
+    }
     if (out.endsWith("poster.jpg")) {
       await writeFile(out, Buffer.from("still"));
       return ok();
@@ -91,11 +95,12 @@ describe("normaliseVideo", () => {
     );
     expect(out).toEqual({
       data: Buffer.from("normalised"),
+      silent: Buffer.from("video only"),
       poster: Buffer.from("still"),
       seconds: 5.9,
       frames: 177,
     });
-    const [encode, decode, still] = calls;
+    const [encode, copy, decode, still] = calls;
     expect(encode.join(" ")).toContain("-c:v libx264");
     expect(still.join(" ")).toContain("-frames:v 1");
     expect(still.slice(-3)).toEqual([
@@ -115,7 +120,14 @@ describe("normaliseVideo", () => {
     expect(encode.join(" ")).toContain("min(1280,iw)");
     // The second pass decodes what will be handed over, to a null sink.
     expect(decode.slice(-3)).toEqual(["-f", "null", "-"]);
-    expect(decode.join(" ")).toContain("out.mp4");
+    expect(decode.join(" ")).toContain("silent.mp4");
+    // The gate's copy is the video stream as it is, alone in its file.
+    expect(copy).toEqual(
+      expect.arrayContaining(["-map", "0:v:0", "-c", "copy", "-sn", "-dn"]),
+    );
+    expect(copy.join(" ")).toContain("out.mp4");
+    expect(copy).not.toContain("0:a:0?");
+    expect(copy[copy.length - 1]).toMatch(/silent\.mp4$/);
   });
 
   describe("what the person kept and chose", () => {
@@ -145,14 +157,14 @@ describe("normaliseVideo", () => {
     });
 
     it("takes the poster at the chosen cover, kept inside the clip", async () => {
-      const [, , still] = await edited({ cover: 3.25 });
+      const [, , , still] = await edited({ cover: 3.25 });
       expect(still.join(" ")).toContain("-ss 3.25 ");
-      const [, , last] = await edited({ cover: 99 });
+      const [, , , last] = await edited({ cover: 99 });
       expect(last.join(" ")).toContain("-ss 5.8 ");
     });
 
     it("keeps the poster about a second in when no cover was chosen", async () => {
-      const [, , still] = await edited({});
+      const [, , , still] = await edited({});
       expect(still.join(" ")).toContain("-ss 1 ");
     });
 
@@ -313,7 +325,7 @@ describe("normaliseVideo", () => {
     });
 
     it("forces the demuxer from the magic bytes and allows only local files, on both passes and the output", async () => {
-      const [encode, decode] = await argsOf(CLIP);
+      const [encode, , decode] = await argsOf(CLIP);
       expect(
         run(encode, "-protocol_whitelist", "-protocol_whitelist file -f mov"),
       ).toBe("-protocol_whitelist file -f mov -i");
@@ -353,12 +365,12 @@ describe("normaliseVideo", () => {
       const spy: RunFfmpeg = async (binary, args, opts) => {
         seen.push({ binary, args, cwd: opts.cwd, seccomp: opts.seccomp });
         const out = args[args.length - 1];
-        if (out.endsWith("out.mp4") || out.endsWith("poster.jpg"))
+        if (/(out|silent)\.mp4$|poster\.jpg$/.test(out))
           await writeFile(out, Buffer.from("normalised"));
         return ok();
       };
       await normaliseVideo(CLIP, DEFAULT_VIDEO_LIMITS, spy);
-      expect(seen).toHaveLength(3);
+      expect(seen).toHaveLength(4);
       for (const { binary, args, cwd, seccomp } of seen) {
         expect(binary).toBe("/usr/bin/bwrap");
         expect(args).toContain("--unshare-all");
@@ -417,7 +429,7 @@ describe("normaliseVideo", () => {
       const spy: RunFfmpeg = async (_b, args) => {
         seen.push(args);
         const out = args[args.length - 1];
-        if (out.endsWith("out.mp4") || out.endsWith("poster.jpg"))
+        if (/(out|silent)\.mp4$|poster\.jpg$/.test(out))
           await writeFile(out, Buffer.from("x"));
         return ok();
       };
@@ -434,7 +446,7 @@ describe("normaliseVideo", () => {
 
     it("tells the decoder its pixel limit on every input, so a picture size the header never named is refused", async () => {
       for (const input of [CLIP, WEBM]) {
-        const [first, second] = await argsOf(input);
+        const [first, , second] = await argsOf(input);
         for (const [args, pixels] of [
           [first, 7680 * 4320],
           [second, 2 * 1280 * 1280],
@@ -466,7 +478,7 @@ describe("normaliseVideo", () => {
       const spy: RunFfmpeg = async (binary, args) => {
         seen.push({ binary, args });
         const out = args[args.length - 1];
-        if (out.endsWith("out.mp4") || out.endsWith("poster.jpg"))
+        if (/(out|silent)\.mp4$|poster\.jpg$/.test(out))
           await writeFile(out, Buffer.from("x"));
         return ok();
       };
@@ -489,7 +501,7 @@ describe("normaliseVideo", () => {
         binaries.push(binary);
         filters.push(opts.seccomp);
         const out = args[args.length - 1];
-        if (out.endsWith("out.mp4") || out.endsWith("poster.jpg"))
+        if (/(out|silent)\.mp4$|poster\.jpg$/.test(out))
           await writeFile(out, Buffer.from("x"));
         return ok();
       };
