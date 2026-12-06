@@ -729,7 +729,7 @@ paths:
   /api/v1/live/{id}:
     get:
       tags: ["live"]
-      summary: "The stream with a signed low-latency HLS URL and the viewer count; 410 for a joiner of an ended or cut stream (the host reads the summary)"
+      summary: "The stream and the viewer count; the signed low-latency HLS URL only for the host and staff (a viewer gets it from join); 410 for a joiner of an ended or cut stream (the host reads the summary)"
       x-domain: "live-events"
       parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
       responses:
@@ -749,11 +749,11 @@ paths:
   /api/v1/live/{id}/join:
     post:
       tags: ["live"]
-      summary: "Count the viewer once; a blocked account gets 404"
+      summary: "Count the viewer once and hand over the signed playback manifest; a blocked account gets 404"
       x-domain: "live-events"
       parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
       responses:
-        "204": {"description": "Counted"}
+        "200": {"description": "Counted; playback is the signed manifest of a stream that is live", "content": {"application/json": {"schema": {"type": "object", "properties": {"playback": {"type": "object", "properties": {"manifest_url": {"type": "string"}}}}}}}}
         "410": {"description": "live_ended", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/live/{id}/comments:
