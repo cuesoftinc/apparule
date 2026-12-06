@@ -29,7 +29,7 @@ type paystackStub struct {
 func (a *adsEnv) stubPaystack(t *testing.T) *paystackStub {
 	t.Helper()
 	stub := &paystackStub{status: map[string]string{}}
-	a.s.PaystackHTTPClient = &http.Client{Transport: verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
+	a.provider.verify = verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
 		const prefix = "/transaction/verify/"
 		ref, err := url.PathUnescape(strings.TrimPrefix(r.URL.EscapedPath(), prefix))
 		if err != nil || r.Header.Get("Authorization") != "Bearer "+paystackSecret {
@@ -48,8 +48,7 @@ func (a *adsEnv) stubPaystack(t *testing.T) *paystackStub {
 		}
 		body := fmt.Sprintf(`{"status":true,"data":{"id":4099260516,"status":%q,"reference":%q,"amount":5000000,"currency":"NGN","domain":"test"}}`, status, shown)
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}, Request: r}, nil
-	})}
-	a.s.PaystackBaseURL = "https://api.paystack.test"
+	})
 	return stub
 }
 

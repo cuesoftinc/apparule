@@ -203,11 +203,21 @@ describe("ReelCommentsPanel", () => {
   });
 
   it("a quick reaction lands in the field", async () => {
+    comments.mockResolvedValue({
+      items: [fixtureComment("c1")],
+      next_cursor: null,
+    });
+    setup();
+    await screen.findByText("body c1");
+    await userEvent.click(screen.getByRole("button", { name: "React 🔥" }));
+    expect(screen.getByLabelText("Add a comment")).toHaveValue("🔥");
+  });
+
+  it("quick reactions wait for a thread: none while loading, empty or failed", async () => {
     comments.mockResolvedValue({ items: [], next_cursor: null });
     setup();
     await screen.findByText("No comments yet");
-    await userEvent.click(screen.getByRole("button", { name: "React 🔥" }));
-    expect(screen.getByLabelText("Add a comment")).toHaveValue("🔥");
+    expect(screen.queryByRole("group", { name: "Quick reactions" })).toBeNull();
   });
 
   it("Send is off until there is text, and the field stops at 500 characters", async () => {

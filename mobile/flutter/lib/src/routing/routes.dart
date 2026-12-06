@@ -4,10 +4,14 @@ import 'package:apparule/src/core/sample/sample_media.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/features/ads/presentation/ad_add_budget_screen.dart';
+import 'package:apparule/src/features/ads/presentation/ad_end_screen.dart';
+import 'package:apparule/src/features/ads/presentation/ad_payment_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ad_receipts_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ads_campaign_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ads_create_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ads_manager_screen.dart';
+import 'package:apparule/src/features/ads/presentation/campaign_review_screen.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
@@ -825,4 +829,48 @@ class AdsCampaignRoute extends GoRouteData with $AdsCampaignRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       AdsCampaignScreen(id: id);
+}
+
+@TypedGoRoute<CampaignReviewRoute>(path: '/ads/:id/review')
+class CampaignReviewRoute extends GoRouteData with $CampaignReviewRoute {
+  const CampaignReviewRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      CampaignReviewScreen(id: id);
+}
+
+@TypedGoRoute<AdPaymentRoute>(path: '/ads/:id/pay')
+class AdPaymentRoute extends GoRouteData with $AdPaymentRoute {
+  const AdPaymentRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      AdPaymentScreen(id: id);
+}
+
+@TypedGoRoute<AdEndRoute>(path: '/ads/:id/end')
+class AdEndRoute extends GoRouteData with $AdEndRoute {
+  const AdEndRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      AdEndScreen(id: id);
+}
+
+@TypedGoRoute<AdAddBudgetRoute>(path: '/ads/:id/add-budget')
+class AdAddBudgetRoute extends GoRouteData with $AdAddBudgetRoute {
+  const AdAddBudgetRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      AdAddBudgetScreen(id: id);
 }

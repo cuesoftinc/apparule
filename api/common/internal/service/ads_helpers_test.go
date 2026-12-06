@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/ads"
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
@@ -57,6 +58,8 @@ type adsEnv struct {
 	srv      *httptest.Server
 	counters *ads.Memory
 	policy   *stubPolicy
+	provider *providerStub
+	vats     map[string]int64
 	tokens   map[string]string
 	nextUID  int
 }
@@ -69,8 +72,13 @@ func adsSetup(t *testing.T) *adsEnv {
 	e.s.Config.Ads.CampaignsPerDay = 10
 	e.s.Config.Ads.EstimatesPerMin = 60
 	e.s.Config.Ads.EventsPerMin = 600
-	a := &adsEnv{signinEnv: e, counters: ads.NewMemory(), policy: &stubPolicy{}, tokens: map[string]string{}}
+	a := &adsEnv{signinEnv: e, counters: ads.NewMemory(), policy: &stubPolicy{}, tokens: map[string]string{}, vats: map[string]int64{}}
 	e.s.Ads = service.AdsDeps{Counters: a.counters, Serve: ads.NewSigner([]byte("serve-test-secret")), Policy: a.policy}
+	a.provider = newProviderStub()
+	e.s.PaystackHTTPClient = &http.Client{Transport: a.provider}
+	e.s.StripeHTTPClient = &http.Client{Transport: a.provider}
+	e.s.PaystackBaseURL = "https://api.paystack.test"
+	e.s.Config.Ads.PublicWebURL = "https://apparule.test"
 	jobs := &handler.Jobs{Run: map[string]func(context.Context) error{}, Verifier: nil}
 	h := router.New(&handler.Handlers{S: e.s}, nil, middleware.Authenticate(e.s.Config, e.s), nil,
 		func(context.Context) error { return nil }, jobs, nil)
@@ -171,6 +179,9 @@ func (a *adsEnv) call(t *testing.T, who *service.Principal, method, path string,
 	raw, _ := io.ReadAll(resp.Body)
 	r := adReply{Status: resp.StatusCode, Raw: raw, Header: resp.Header}
 	_ = json.Unmarshal(raw, &r.Body)
+	if method == http.MethodPost && strings.HasSuffix(path, "/pay") && r.Status == 200 {
+		a.vats[r.str("checkout", "reference")] = int64(r.num("checkout", "vat", "amount_minor"))
+	}
 	return r
 }
 
@@ -252,7 +263,8 @@ func (a *adsEnv) approved(t *testing.T, d *service.Principal, body map[string]an
 func (a *adsEnv) pay(t *testing.T, d *service.Principal, id string) (reference string, amount float64, cur string) {
 	t.Helper()
 	r := a.must(t, a.call(t, d, "POST", "/ads/campaigns/"+id+"/pay", nil), 200)
-	return r.str("checkout", "reference"), r.num("checkout", "amount_minor"), r.str("checkout", "currency")
+	ref := r.str("checkout", "reference")
+	return ref, r.num("checkout", "budget_minor"), r.str("checkout", "currency")
 }
 
 // commerceSettles is commerce's ad_charge_settled for a checkout: the money
@@ -260,11 +272,17 @@ func (a *adsEnv) pay(t *testing.T, d *service.Principal, id string) (reference s
 func (a *adsEnv) commerceSettles(t *testing.T, campaignID, reference string, amount int64, cur string) string {
 	t.Helper()
 	outcome := uuid.NewString()
-	a.deliverAs(t, kafka.EventPaymentsOutcome, uuid.NewString(), map[string]any{
+	vat := a.vats[reference]
+	msg := map[string]any{
 		"outcome_id": outcome, "kind": "ad_charge_settled", "campaign_id": campaignID, "reference": reference, "provider_ref": "4099260516",
 		"ad_amount": map[string]any{"amount": amount, "currency": cur},
-		"ledger":    []map[string]any{{"account": "customer_funds", "amount": -amount}, {"account": "ad_escrow", "amount": amount}},
-	}, a.s.OnPaymentOutcome)
+		"ledger":    []map[string]any{{"account": "customer_funds", "amount": -(amount + vat)}, {"account": "ad_escrow", "amount": amount}},
+	}
+	if vat > 0 {
+		msg["ad_vat"] = map[string]any{"amount": vat, "currency": cur}
+		msg["ledger"] = append(msg["ledger"].([]map[string]any), map[string]any{"account": "vat_payable", "amount": vat})
+	}
+	a.deliverAs(t, kafka.EventPaymentsOutcome, uuid.NewString(), msg, a.s.OnPaymentOutcome)
 	return outcome
 }
 
@@ -321,6 +339,16 @@ func newUUID() string { return uuid.NewString() }
 
 func jsonMarshal(v any) ([]byte, error) { return json.Marshal(v) }
 
+func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
+
 func loadPrincipal(ctx context.Context, tx pgx.Tx, id string) (*service.Principal, error) {
 	return repository.LoadPrincipal(ctx, tx, id)
 }
+
+// withStripe gives the account a Stripe key, so the currencies Paystack does
+// not take can be paid.
+func (a *adsEnv) withStripe() {
+	a.s.Config.Ads.Stripe = config.Stripe{SecretKey: "sk_test_ads", WebhookSecret: stripeWebhookSecret, APIBase: "https://api.stripe.test"}
+}
+
+const stripeWebhookSecret = "whsec_ads_test"

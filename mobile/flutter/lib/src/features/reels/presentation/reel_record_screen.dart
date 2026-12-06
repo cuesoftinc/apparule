@@ -49,6 +49,9 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
   _CameraState _camera = _CameraState.starting;
   late final CameraService _service;
   Timer? _ticker;
+
+  /// The recorder starting; a release waits for it before stopping.
+  Future<void>? _starting;
   Stopwatch? _watch;
   Duration _elapsed = Duration.zero;
   bool _recording = false;
@@ -92,11 +95,9 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     _watch = Stopwatch()..start();
     final camera = _service.recorder;
     if (camera != null) {
-      unawaited(
-        camera.startVideo().catchError((Object _) {
-          if (mounted) setState(() => _camera = _CameraState.failed);
-        }),
-      );
+      _starting = camera.startVideo().catchError((Object _) {
+        if (mounted) setState(() => _camera = _CameraState.failed);
+      });
     }
     setState(() {
       _recording = true;
@@ -122,7 +123,20 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
       _recording = false;
       _elapsed = Duration.zero;
     });
+    final camera = _service.recorder;
     if (took < _least) {
+      // The camera was recording: stop it and drop the clip,
+      // or the next hold fails.
+      if (camera != null) {
+        try {
+          await _starting;
+          await camera.stopVideo();
+        } on Object {
+          if (mounted) setState(() => _camera = _CameraState.failed);
+          return;
+        }
+      }
+      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(context.l10n.reelTooShort)));
@@ -130,32 +144,38 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     }
     final clip = took > _limit ? _limit : took;
     try {
-      final camera = _service.recorder;
       if (camera != null) {
+        await _starting;
         final recorded = await camera.stopVideo();
-        if (isVideoPath(recorded.path)) {
-          _open(null, clip, video: recorded.path);
-        } else {
+        if (!isVideoPath(recorded.path)) {
           _open(recorded.path, clip);
+          return;
         }
+        // The poster still is the shot at the end of the recording.
+        final still = await _still();
+        _open(still, clip, video: recorded.path);
         return;
       }
-      final photo = await _service.takePhoto();
-      final file = File(
-        '${Directory.systemTemp.path}/reel-${DateTime.now().millisecondsSinceEpoch}.jpg',
-      );
-      await file.writeAsBytes(photo.bytes);
-      _open(file.path, clip);
+      _open(await _still(), clip);
     } on Object {
       if (mounted) setState(() => _camera = _CameraState.failed);
     }
+  }
+
+  Future<String> _still() async {
+    final photo = await _service.takePhoto();
+    final file = File(
+      '${Directory.systemTemp.path}/reel-${DateTime.now().millisecondsSinceEpoch}.jpg',
+    );
+    await file.writeAsBytes(photo.bytes);
+    return file.path;
   }
 
   Future<void> _pick() async {
     final picked = await ref.read(mediaPickerServiceProvider).pickVideo();
     if (picked == null || !mounted) return;
     if (!isVideoPath(picked.url)) {
-      _open(picked.url, const Duration(seconds: 30));
+      _open(picked.url, const Duration(seconds: 15));
       return;
     }
     final length = await clipLength(picked.url);

@@ -14,7 +14,11 @@ abstract class LiveRepository {
 
   /// Opens a stream for the viewer (designer accounts only); its channel
   /// opens at the provider, then [ingest] gives the address to publish to.
-  Future<LiveStream> goLive({required String title, String? lookPostId});
+  Future<LiveStream> goLive({
+    required String title,
+    String? lookPostId,
+    bool allowComments = true,
+  });
 
   /// The address and key to publish to, handed out once; null while the
   /// channel is still opening.

@@ -210,13 +210,13 @@ Settled where the contract was silent: [social-contract.md](social-contract.md) 
 | Method & path | Purpose |
 | --- | --- |
 | `GET /live?cursor` | `{now: [...], upcoming: [...], replays: [...]}` for the Live ring and the Discover Runways and events section (C43); live items carry `viewers`, `host`, `event`, `cover`, `followed` (the caller follows the host: the app puts those first in the story row as the Live ring) |
-| `POST /live` | host (a designer of 18 and over, no open strike and no live suspension: else `403 forbidden`): `{title, event_id?, scheduled_at?, cover_media_id?}` → `201` with the stream, `status: preparing` (`scheduled` when `scheduled_at` is more than an hour away; the `live_reaper` sweep opens its channel 30 minutes before); `Idempotency-Key` honored; `409 live_already_active` |
+| `POST /live` | host (a designer of 18 and over, no open strike and no live suspension: else `403 forbidden`): `{title, event_id?, scheduled_at?, cover_media_id?, look_post_id? (one of the host's looks, pinned over the stream), allow_comments? (default true; when false a viewer's comment is `409 comments_off`)}` → `201` with the stream, `status: preparing` (`scheduled` when `scheduled_at` is more than an hour away; the `live_reaper` sweep opens its channel 30 minutes before); `Idempotency-Key` honored; `409 live_already_active` |
 | `POST /live/{id}/ingest` | host: the encoder address and key `{url, stream_key}`: `202` with `Retry-After` while `api/media` opens the channel (`live.state: channel_ready`), then `200` once (the sealed key is read and cleared); a second call after a `200` issues a new key and the old one stops working; `410 live_ended` |
 | `POST /live/{id}/start` | host: `409 stream_not_ready` until the provider sees the encoder; then `status: live` |
 | `POST /live/{id}/end` | host; the same effect as 5 minutes without ingest or the 4-hour cap |
 | `GET /live/{id}` | `{status, host, title, viewers, event, comments_slow_mode_s}` (`playback {manifest_url}` only for the host and staff; a viewer gets it from `join`); `410 live_ended` for a joiner of an ended or cut stream (the summary stays with the host) |
 | `POST /live/{id}/reactions` | `{kind: heart \| applause \| fire, count?: 1-20}` → `204`; the running totals by kind come back as `reactions` on `GET /live/{id}` while the stream is live (the app polls them until `api/realtime` exists); the room's total is stored as `heart_count` at the end |
-| `GET /live/{id}/summary` | host only, once `ended` or `cut` (`409 live_not_ended` before): `{duration_s, peak_viewers, unique_viewers, comment_count, heart_count, replay {state, post_id}}`; a cut shows no reason (it is internal) |
+| `GET /live/{id}/summary` | host only, once `ended` or `cut` (`409 live_not_ended` before): `{duration_s, peak_viewers, unique_viewers, comment_count, heart_count, new_followers (people who followed the host while it ran), replay {state, post_id}}`; a cut shows no reason (it is internal) |
 | `POST /live/{id}/replay` | host: publishes the stream's recording as a `replay` post (a Reel kind) after transcode and gate; `202` with the post, `playback_state: processing`; `409 recording_unavailable` (a cut stream's recording is deleted unless a report holds it) |
 | `POST /live/{id}/join` | counts the viewer once and answers `{playback {manifest_url}}`; any signed-in account may watch, a blocked one gets `404 not_found` |
 | `GET /live/{id}/comments?after=&limit` · `POST /live/{id}/comments` | `{body ≤ 200}`; slow mode default 3 s a person; `429 rate_limited` |
@@ -248,6 +248,7 @@ Flow, states and rules: [flows/ads.md](flows/ads.md). Advertisers are designer p
 | `DELETE /ads/campaigns/{id}` | a draft only |
 | `GET /ads/campaigns/{id}/report?from&to&breakdown=day\|placement` | impressions, reach, clicks, CTR, spend, remaining, average frequency, from `AD_ROLLUP` |
 | `GET /ads/receipts` · `GET /ads/receipts/{id}` | receipts; a signed PDF URL (15 minutes) |
+| `GET /ads/preferences` · `PUT /ads/preferences` | `{use_follows, use_location}`, both on by default: the Ad Why controls; off drops who the viewer follows, or where they are, from the targeting that picks them |
 | `POST /ads/events` | `{events: [{serve_id, kind: impression \| click, at}]}` (at most 50): a `serve_id` counts once; `204` |
 | `POST /ads/serves/{serve_id}/hide` · `GET /ads/serves/{serve_id}/why` · `POST /reports` (`subject_kind: ad`) | Hide this ad (`{reason}`), Why am I seeing this (`{reasons: [...]}` in plain words, region, interest or "you follow this designer"), and report |
 | `GET /moderation/queue` (extended) | gains the subject `ad`; `POST /moderation/ads/{creative_id}/decision` `{outcome: approve \| reject, reason}` |

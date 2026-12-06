@@ -56,6 +56,7 @@ const liveCols = `l.id, l.host_id, ha.id, ha.username, ha.display_name, ha.avata
 	l.playback_manifest, l.ingest_sealed, l.stream_key_hash, l.ingest_connected_at, l.ingest_lost_at,
 	l.ended_at, l.ended_reason, l.peak_viewers, l.unique_viewers, l.comment_count, l.heart_count,
 	l.recording_object_key, l.recording_duration_s, l.replay_post_id, l.created_at, ha.suspended_at IS NOT NULL,
+	l.look_post_id, l.comments_enabled,
 	EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = l.host_id) AS followed`
 
 const liveHostJoin = ` JOIN designer_profile d ON d.id = l.host_id JOIN account ha ON ha.id = d.account_id`
@@ -70,7 +71,8 @@ func scanLive(r pgx.Row) (*LiveRow, error) {
 		&l.Title, &l.Status, &l.CoverKey, &l.EventID, &l.ScheduledAt, &l.StartedAt, &slow,
 		&l.Manifest, &l.IngestSealed, &l.StreamKeyHash, &l.IngestConnectedAt, &l.IngestLostAt,
 		&l.EndedAt, &l.EndedReason, &l.Peak, &l.Unique, &l.CommentCount, &l.HeartCount,
-		&l.RecordingKey, &l.RecordingDuration, &l.ReplayPostID, &l.CreatedAt, &l.HostSuspended, &l.Followed)
+		&l.RecordingKey, &l.RecordingDuration, &l.ReplayPostID, &l.CreatedAt, &l.HostSuspended,
+		&l.LookPostID, &l.CommentsEnabled, &l.Followed)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -97,13 +99,30 @@ type NewLive struct {
 	CoverMediaID   *string
 	ScheduledAt    *time.Time
 	Status         string
+	LookPostID     *string
+	CommentsOff    bool
 }
 
 func InsertLive(ctx context.Context, tx pgx.Tx, n NewLive) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO live_stream (host_id, event_id, title, cover_media_id, scheduled_at, status)
-		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, n.HostDesignerID, n.EventID, n.Title, n.CoverMediaID, n.ScheduledAt, n.Status).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO live_stream (host_id, event_id, title, cover_media_id, scheduled_at, status, look_post_id, comments_enabled)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`, n.HostDesignerID, n.EventID, n.Title, n.CoverMediaID, n.ScheduledAt, n.Status,
+		n.LookPostID, !n.CommentsOff).Scan(&id)
 	return id, translate(err)
+}
+
+// OwnLook is whether the post is a look the designer published.
+func OwnLook(ctx context.Context, tx pgx.Tx, designerID, postID string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM post WHERE id = $1 AND designer_id = $2 AND kind IN ('image', 'reel'))`, postID, designerID).Scan(&ok)
+	return ok, err
+}
+
+// LiveNewFollowers counts the people who followed the designer while the live ran.
+func LiveNewFollowers(ctx context.Context, tx pgx.Tx, designerID string, from, to time.Time) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM follow WHERE designer_id = $1 AND created_at BETWEEN $2 AND $3`, designerID, from, to).Scan(&n)
+	return n, err
 }
 
 // LiveOpenFor returns the host's preparing or live stream id, if any.

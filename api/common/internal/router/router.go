@@ -164,6 +164,8 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"GET /api/v1/ads/receipts":                           h.AdReceipts,
 		"GET /api/v1/ads/receipts/{id}":                      h.AdReceipt,
 		"POST /api/v1/ads/events":                            h.AdEvents,
+		"GET /api/v1/ads/preferences":                        h.AdPreferences,
+		"PUT /api/v1/ads/preferences":                        h.SetAdPreferences,
 		"POST /api/v1/ads/serves/{serve_id}/hide":            h.HideAd,
 		"GET /api/v1/ads/serves/{serve_id}/why":              h.WhyAd,
 		"POST /api/v1/moderation/ads/{creative_id}/decision": h.DecideAd,

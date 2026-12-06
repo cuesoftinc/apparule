@@ -12,6 +12,11 @@ import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
+import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
+import 'package:apparule/src/features/ads/presentation/ad_tracking.dart';
+import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
+import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart'
     show showPostComments;
@@ -60,8 +65,14 @@ class PostFeedCard extends ConsumerStatefulWidget {
     this.repostedBy,
     this.onRequest,
     this.part = FeedPostPart.full,
+    this.ad,
     super.key,
   });
+
+  /// Set on a sponsored card: what the engine served with it. The card draws
+  /// the Sponsored chip and the call to action, its menu is the Ad Menu, and
+  /// it reports its impression and click.
+  final ServedAd? ad;
 
   /// Which part of the card is drawn (the expanded Post Detail splits it).
   final FeedPostPart part;
@@ -79,6 +90,7 @@ class PostFeedCard extends ConsumerStatefulWidget {
 
 class _PostFeedCardState extends ConsumerState<PostFeedCard> {
   int _page = 0;
+  bool _hidden = false;
 
   /// A tap on the repost button: phones toggle it at once; medium and
   /// expanded windows ask on the Repost card first and answer with a toast
@@ -119,8 +131,13 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
 
   @override
   Widget build(BuildContext context) {
+    if (_hidden) return const SizedBox.shrink();
     final l10n = context.l10n;
     final post = widget.post;
+    final ad = widget.ad;
+    final own =
+        ref.watch(designerStatusProvider).value?.username ==
+        post.designer.username;
     final city = ref
         .watch(designerLocalityProvider(post.designer.username))
         .value;
@@ -132,7 +149,25 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
             from: post.currency,
             to: ref.watch(viewerCurrencyProvider),
           );
-    return FeedPost(
+    final card = FeedPost(
+      kind: ad == null ? FeedPostKind.organic : FeedPostKind.sponsored,
+      ctaLabel: ad == null ? null : adCtaLabel(ad.cta),
+      onCta: ad == null
+          ? null
+          : () {
+              reportAdClick(ref, ad.serveId);
+              _openAd(ad, post);
+            },
+      onSponsored: ad == null
+          ? null
+          : () => unawaited(
+              showAdWhy(
+                context,
+                serveId: ad.serveId,
+                ad: ad,
+                onHidden: () => setState(() => _hidden = true),
+              ),
+            ),
       part: widget.part,
       authorName: post.designer.displayName,
       authorSubtitle: city == null
@@ -169,13 +204,23 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
         username: post.designer.username,
       ).push<void>(context),
       onMenu: () => unawaited(
-        showPostOptionsSheet(
-          context,
-          postId: post.id,
-          authorUsername: post.designer.username,
-          authorName: post.designer.displayName,
-          onRequest: widget.onRequest,
-        ),
+        ad == null
+            ? showPostOptionsSheet(
+                context,
+                postId: post.id,
+                authorUsername: post.designer.username,
+                authorName: post.designer.displayName,
+                onRequest: widget.onRequest,
+                onBoost: own
+                    ? () => unawaited(showBoostSheet(context, postId: post.id))
+                    : null,
+              )
+            : showAdMenu(
+                context,
+                serveId: ad.serveId,
+                ad: ad,
+                onHidden: () => setState(() => _hidden = true),
+              ),
       ),
       onLike: () => unawaited(
         runAction(
@@ -197,6 +242,24 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
       onOpenComments: () => showPostComments(context, post.id),
       onShare: () => unawaited(sharePostLink(context, ref, post.id)),
     );
+    return ad == null
+        ? card
+        : AdImpressionTracker(serveId: ad.serveId, child: card);
+  }
+
+  /// The call to action of a sponsored card: the look, the advertiser's
+  /// profile, or a request for the look.
+  void _openAd(ServedAd ad, Post post) {
+    switch (ad.cta) {
+      case 'view_profile':
+        unawaited(
+          PublicProfileRoute(username: ad.advertiserUsername).push<void>(
+            context,
+          ),
+        );
+      default:
+        unawaited(PostDetailRoute(id: post.id).push<void>(context));
+    }
   }
 }
 

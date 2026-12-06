@@ -28,11 +28,13 @@ from kafka.producer import Producer
 from notify import Notifier
 from notify.brevo import Brevo
 from notify.fcm import FCM
+from payments import ads as payments_ads
 from payments import settle as payments_settle
 from payments.failed import failed_outcome
 from payments.movements import Movements
 from paystack import Paystack
 from storage import from_settings
+from stripe import Stripe
 from telemetry import configure as configure_logging
 
 log = logging.getLogger("commerce")
@@ -48,8 +50,9 @@ async def lifespan(app: FastAPI):
     fcm = FCM(settings.google_cloud_project) if settings.google_cloud_project else None
     brevo = Brevo(settings.brevo_api_key, settings.brevo_from_email, settings.brevo_from_name) if settings.brevo_api_key else None
     notifier = Notifier(fcm, brevo, settings.social_window_seconds)
-    paystack = Paystack(settings.paystack_secret_key, settings.paystack_base_url) if settings.payments_enabled else None
-    log.info("starting", extra={"payments": paystack is not None, "push": fcm is not None, "email": brevo is not None})
+    paystack = Paystack(settings.paystack_secret_key, settings.paystack_base_url) if settings.paystack_secret_key else None
+    stripe = Stripe(settings.stripe_secret_key, settings.stripe_base_url) if settings.stripe_secret_key else None
+    log.info("starting", extra={"payments": settings.payments_enabled, "stripe": stripe is not None, "push": fcm is not None, "email": brevo is not None})
 
     async def send(outcome: dict | None, key: str, step: str, started: float, request_id: str | None) -> None:
         if outcome is None:
@@ -66,14 +69,36 @@ async def lifespan(app: FastAPI):
 
     handlers = {topics.NOTIFICATION_CREATED: on_notification}
 
-    if paystack is not None:
-        movements = Movements(paystack, settings.platform_fee_bps)
+    if settings.payments_enabled:
 
         async def on_provider_event(msg: dict, request_id: str | None) -> None:
             start = time.monotonic()
             outcome = payments_settle.decide(msg, settings.platform_fee_bps)
-            key = outcome.get("request_id", msg["provider_event_id"]) if outcome else ""
+            key = outcome.get("request_id") or outcome.get("campaign_id") or msg["provider_event_id"] if outcome else ""
             await send(outcome, key, "payments.provider_event", start, request_id)
+            if outcome and outcome["kind"] == "ad_charge_settled":
+                state = payments_ads.state_after_charge(msg, outcome)
+                await producer.send(topics.ADS_CAMPAIGN_STATE, state["campaign_id"], state, request_id)
+
+        async def on_ad_spend(msg: dict, request_id: str | None) -> None:
+            state = payments_ads.spend(msg)
+            if state is not None:
+                await producer.send(topics.ADS_CAMPAIGN_STATE, state["campaign_id"], state, request_id)
+                log.info("ad spend recognised", extra={"step": "ads.spend_batch", "campaign_id": state["campaign_id"], "state": state["state"]})
+
+        async def on_ad_refund(msg: dict, request_id: str | None) -> None:
+            start = time.monotonic()
+            for outcome in await payments_ads.refund(msg, paystack, stripe):
+                await send(outcome, msg["campaign_id"], "ads.refund_requested", start, request_id)
+
+        handlers |= {
+            topics.PROVIDER_EVENT: on_provider_event,
+            topics.ADS_SPEND_BATCH: on_ad_spend,
+            topics.ADS_REFUND_REQUESTED: on_ad_refund,
+        }
+
+    if paystack is not None:
+        movements = Movements(paystack, settings.platform_fee_bps)
 
         async def on_transition(msg: dict, request_id: str | None) -> None:
             start = time.monotonic()
@@ -91,7 +116,6 @@ async def lifespan(app: FastAPI):
             log.info("reconciled", extra={"step": "reconcile", "movements": len(msg["movements"]), "mismatches": len(mismatches)})
 
         handlers |= {
-            topics.PROVIDER_EVENT: on_provider_event,
             topics.ORDERS_TRANSITION: on_transition,
             topics.RECIPIENT_REQUESTED: on_recipient,
             topics.RECONCILE_REQUESTED: on_reconcile,
@@ -121,7 +145,7 @@ async def lifespan(app: FastAPI):
         await consumer.stop()
         await producer.stop()
         await notifier.aclose()
-        for client in (paystack, fcm, brevo):
+        for client in (paystack, stripe, fcm, brevo):
             if client is not None:
                 await client.aclose()
 

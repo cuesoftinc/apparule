@@ -1,0 +1,201 @@
+import 'dart:async';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/money_input.dart';
+import 'package:apparule/src/core/ui/payment_box.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/features/ads/data/ads_repository.dart';
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
+import 'package:apparule/src/features/ads/domain/campaign.dart';
+import 'package:apparule/src/features/ads/presentation/ad_checkout.dart';
+import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
+import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
+import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Add Budget: an extra budget for a running or spent campaign, its estimate
+/// with VAT on top (C67), and the same hosted checkout as the first payment.
+/// States: the estimate Loading, Below Minimum, Error (payment failed) and
+/// Ready.
+class AdAddBudgetScreen extends ConsumerStatefulWidget {
+  const AdAddBudgetScreen({required this.id, super.key});
+
+  final String id;
+
+  @override
+  ConsumerState<AdAddBudgetScreen> createState() => _AdAddBudgetScreenState();
+}
+
+class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
+  final TextEditingController _amount = TextEditingController();
+  Timer? _debounce;
+  int? _minor;
+  Estimate? _estimate;
+  bool _estimating = false;
+  CheckoutState _pay = CheckoutState.checkout;
+  String? _message;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _amount.dispose();
+    super.dispose();
+  }
+
+  void _changed(Campaign c, int? minor) {
+    _minor = minor;
+    _debounce?.cancel();
+    if (minor == null || minor <= 0) {
+      setState(() {
+        _estimate = null;
+        _estimating = false;
+      });
+      return;
+    }
+    setState(() => _estimating = true);
+    _debounce = Timer(const Duration(milliseconds: 350), () => _estimateNow(c));
+  }
+
+  Future<void> _estimateNow(Campaign c) async {
+    final minor = _minor;
+    if (minor == null) return;
+    final start = c.startsAt;
+    final end = c.endsAt;
+    final days = start == null || end == null
+        ? 7
+        : end.difference(start).inDays.clamp(1, 30);
+    try {
+      final e = await ref
+          .read(adsRepositoryProvider)
+          .estimate(
+            budgetMinor: minor,
+            currency: c.currency,
+            days: days,
+            placements: c.placements,
+          );
+      if (!mounted || _minor != minor) return;
+      setState(() {
+        _estimate = e;
+        _estimating = false;
+      });
+    } on Object {
+      if (mounted) setState(() => _estimating = false);
+    }
+  }
+
+  Future<void> _payNow(Campaign c) async {
+    final minor = _minor;
+    if (minor == null) return;
+    setState(() {
+      _pay = CheckoutState.paying;
+      _message = null;
+    });
+    try {
+      final repo = ref.read(adsRepositoryProvider);
+      final checkout = await repo.addBudget(c.id, minor);
+      final paid = await runAdCheckout(repo, checkout);
+      if (!mounted) return;
+      if (paid) {
+        ref
+          ..invalidate(adsCampaignProvider(c.id))
+          ..invalidate(adsCampaignsProvider)
+          ..invalidate(adsReceiptsProvider);
+        AdsCampaignRoute(id: c.id).pushReplacement(context);
+      } else {
+        setState(() {
+          _pay = CheckoutState.error;
+          _message = 'We have not received your payment yet. Try again.';
+        });
+      }
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _pay = CheckoutState.error;
+        _message = paymentErrorText(error);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = ref.watch(adsCampaignProvider(widget.id)).value;
+    final card = c == null
+        ? null
+        : ref.watch(adsRateCardProvider(c.currency)).value;
+    final minimum = card?.minimumMinor ?? 0;
+    final minor = _minor;
+    final below = minor != null && minimum > 0 && minor < minimum;
+    final vat = _estimate?.vat ?? AdVat.none;
+    final total = minor == null ? 0 : minor + vat.amountMinor;
+    final minimumText = c == null
+        ? ''
+        : formatMoney(minimum, currency: c.currency);
+    final amountText = c == null || minor == null
+        ? ''
+        : formatMoney(total, currency: c.currency);
+    return AppScreen(
+      title: AdsText.addBudget,
+      onBack: () => context.canPop()
+          ? context.pop()
+          : AdsCampaignRoute(id: widget.id).go(context),
+      backLabel: AdsText.back,
+      body: c == null
+          ? const SizedBox.shrink()
+          : ListView(
+              padding: appScrollPadding(
+                context,
+                const EdgeInsets.only(bottom: 24),
+              ),
+              children: <Widget>[
+                CampaignHeaderRow(
+                  campaign: c,
+                  onPressed: () =>
+                      AdsCampaignRoute(id: c.id).push<void>(context),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: MoneyInput(
+                    label: 'Extra Budget',
+                    controller: _amount,
+                    currency: c.currency,
+                    leading: true,
+                    helperText: minimum > 0 ? 'Minimum $minimumText' : null,
+                    errorText: below ? 'The minimum is $minimumText' : null,
+                    onChanged: (v) => _changed(c, v),
+                  ),
+                ),
+                const SizedBox(height: AppSpaceTokens.s20),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: EstimatePanel(
+                    currency: c.currency,
+                    budgetMinor: minor ?? 0,
+                    estimate: below ? null : _estimate,
+                    loading: _estimating,
+                  ),
+                ),
+                const SizedBox(height: AppSpaceTokens.s20),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: CheckoutPaymentBox(
+                    state: _pay,
+                    amount: amountText,
+                    title: 'Pay for Ad',
+                    actionLabel: _pay == CheckoutState.error
+                        ? 'Try Again'
+                        : 'Pay $amountText',
+                    message: _message,
+                    onAction: minor == null || below || _estimating
+                        ? null
+                        : () => _payNow(c),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}

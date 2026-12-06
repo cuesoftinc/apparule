@@ -25,6 +25,7 @@ class AppHeaderPage extends StatelessWidget {
     this.onBack,
     this.trailing,
     this.surface = false,
+    this.background,
     this.actions = const <Widget>[],
     super.key,
   });
@@ -43,6 +44,9 @@ class AppHeaderPage extends StatelessWidget {
   /// The Settings frames draw on the Surface fill, not the Ground.
   final bool surface;
 
+  /// A ground of its own, over [surface] and the page ground.
+  final Color? background;
+
   /// Buttons stacked at the foot of the page.
   final List<Widget> actions;
 
@@ -51,7 +55,8 @@ class AppHeaderPage extends StatelessWidget {
     final colors = Theme.of(context).extension<AppColors>()!;
 
     return Scaffold(
-      backgroundColor: surface ? colors.bgSurface : context.pageGround,
+      backgroundColor:
+          background ?? (surface ? colors.bgSurface : context.pageGround),
       body: SafeArea(
         bottom: false,
         child: Column(

@@ -5,12 +5,15 @@ import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
+import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
+import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
+import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
@@ -65,7 +68,11 @@ Future<void> pumpBootedApp(
   ReelRepository? reelRepository,
   StoryRepository? storyRepository,
   SafetyRepository? safetyRepository,
+  LiveRepository? liveRepository,
+  EventRepository? eventRepository,
+  BroadcastService? broadcastService,
   ViewerPersona? viewerPersona,
+  AdsRepository? adsRepository,
   List<Override> overrides = const <Override>[],
   Map<String, Object> preferences = const <String, Object>{},
 }) async {
@@ -97,7 +104,11 @@ Future<void> pumpBootedApp(
           reelRepository: reelRepository,
           storyRepository: storyRepository,
           safetyRepository: safetyRepository,
+          liveRepository: liveRepository,
+          eventRepository: eventRepository,
+          broadcastService: broadcastService,
           viewerPersona: viewerPersona,
+          adsRepository: adsRepository,
         ),
         ...overrides,
       ],

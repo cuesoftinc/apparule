@@ -230,3 +230,40 @@ func derefInt64(v *int64) int64 {
 	}
 	return *v
 }
+
+// paystackInitialize makes a hosted Paystack checkout and answers its address.
+func (s *Services) paystackInitialize(ctx context.Context, email string, amount int64, currency, reference, callback string) (string, error) {
+	if s.Config.Paystack.SecretKey == "" {
+		return "", errors.New("Paystack is not configured")
+	}
+	client := s.PaystackHTTPClient
+	if client == nil {
+		client = paystackHTTP
+	}
+	base := s.PaystackBaseURL
+	if base == "" {
+		base = paystackBaseURL
+	}
+	payload, _ := json.Marshal(map[string]any{"email": email, "amount": amount, "currency": currency, "reference": reference, "callback_url": callback})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/transaction/initialize", strings.NewReader(string(payload)))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+s.Config.Paystack.SecretKey)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("Paystack initialize failed: %w", err)
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Status bool `json:"status"`
+		Data   struct {
+			URL string `json:"authorization_url"`
+		} `json:"data"`
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out) != nil || !out.Status || out.Data.URL == "" {
+		return "", fmt.Errorf("Paystack initialize returned HTTP %d", resp.StatusCode)
+	}
+	return out.Data.URL, nil
+}

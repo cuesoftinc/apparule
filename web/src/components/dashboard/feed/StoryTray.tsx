@@ -42,7 +42,7 @@ export function StoryTray({
         {Array.from({ length: 5 }, (_, i) => (
           <div key={i} className="flex w-[72px] flex-col items-center gap-1.5">
             <Skeleton kind="avatar" className="size-[72px]" />
-            <Skeleton kind="line" className="h-2 w-10 rounded-pill" />
+            <Skeleton kind="line" className="h-2! w-11! rounded-pill" />
           </div>
         ))}
       </div>

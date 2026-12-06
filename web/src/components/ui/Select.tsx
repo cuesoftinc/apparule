@@ -57,7 +57,7 @@ export function Select({
   const triggerClass =
     variant === "line"
       ? clsx(
-          "flex h-12 w-full cursor-pointer items-center justify-between gap-2 border-0 border-b bg-transparent px-0 text-body-lg text-text",
+          "flex h-14 w-full cursor-pointer items-center justify-between gap-2 border-0 border-b bg-transparent px-0 text-body-lg text-text",
           "transition-colors duration-120 ease-standard motion-reduce:transition-none",
           "data-[placeholder]:text-text-2 disabled:cursor-not-allowed disabled:opacity-40",
           error

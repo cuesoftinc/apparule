@@ -159,8 +159,9 @@ func TestAdsPaymentRoutesByCurrencyAndSettlesOnlyWhatMatches(t *testing.T) {
 	if r1.str("checkout", "reference") != r2.str("checkout", "reference") || r1.str("checkout", "reference")[:4] != "adc_" {
 		t.Fatalf("checkout: %s / %s", r1.Raw, r2.Raw)
 	}
-	if r1.str("checkout", "provider") != "paystack" || r1.num("checkout", "amount_minor") != 5000000 || r1.str("checkout", "currency") != "NGN" ||
-		r1.str("checkout", "public_key") != "pk_test" || r1.str("checkout", "email") == "" {
+	if r1.str("checkout", "provider") != "paystack" || r1.num("checkout", "amount_minor") != 5375000 || r1.num("checkout", "budget_minor") != 5000000 ||
+		r1.num("checkout", "vat", "amount_minor") != 375000 || r1.num("checkout", "vat", "rate_bps") != 750 || r1.str("checkout", "currency") != "NGN" ||
+		r1.str("checkout", "public_key") != "pk_test" || r1.str("checkout", "email") == "" || r1.str("checkout", "url") == "" {
 		t.Fatalf("checkout shape: %s", r1.Raw)
 	}
 	if n := a.count(t, `SELECT count(*) FROM ad_charge WHERE campaign_id = $1`, id); n != 1 {
@@ -255,7 +256,7 @@ func TestAdsMixedCurrenciesPayAndRefundInTheirOwn(t *testing.T) {
 		t.Fatalf("a charge exists for an unpayable currency")
 	}
 	// With Stripe's public key present the charge is Stripe's.
-	a.s.Config.Ads.StripePublicKey = "pk_stripe_test"
+	a.withStripe()
 	for _, c := range []struct {
 		cur      string
 		budget   int64
@@ -263,7 +264,8 @@ func TestAdsMixedCurrenciesPayAndRefundInTheirOwn(t *testing.T) {
 	}{{"NGN", 5000000, "paystack"}, {"USD", 4000, "paystack"}, {"GBP", 20000, "stripe"}, {"EUR", 22000, "stripe"}} {
 		id := a.approved(t, d, campaignBody(post, map[string]any{"currency": c.cur, "budget_minor": c.budget, "name": "In " + c.cur}))
 		r := a.must(t, a.call(t, d, "POST", "/ads/campaigns/"+id+"/pay", nil), 200)
-		if r.str("checkout", "provider") != c.provider || r.str("checkout", "currency") != c.cur || r.num("checkout", "amount_minor") != float64(c.budget) {
+		if r.str("checkout", "provider") != c.provider || r.str("checkout", "currency") != c.cur || r.num("checkout", "budget_minor") != float64(c.budget) ||
+			r.num("checkout", "amount_minor") != float64(c.budget+(c.budget*750+5000)/10000) {
 			t.Fatalf("%s checkout: %s", c.cur, r.Raw)
 		}
 		ref := r.str("checkout", "reference")
@@ -299,7 +301,7 @@ func TestAdsMixedCurrenciesPayAndRefundInTheirOwn(t *testing.T) {
 		a.system(t, func(ctx context.Context, tx pgx.Tx) error {
 			return tx.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE currency <> $2), coalesce(sum(amount), 0) FROM ledger_entry WHERE campaign_id = $1`, id, c.cur).Scan(&lines, &other, &net)
 		})
-		if lines != 4 || other != 0 || net != 0 {
+		if lines != 5 || other != 0 || net != 0 {
 			t.Fatalf("%s ledger: %d lines, %d in another currency, net %d", c.cur, lines, other, net)
 		}
 	}
@@ -311,10 +313,13 @@ func TestAdsAnUnbalancedLedgerOutcomeIsRejected(t *testing.T) {
 	post := a.post(t, d, "Lace gown")
 	id := a.approved(t, d, campaignBody(post, nil))
 	ref, _, _ := a.pay(t, d, id)
+	vat := a.vats[ref]
 	raw := map[string]any{
 		"outcome_id": newUUID(), "kind": "ad_charge_settled", "campaign_id": id, "reference": ref,
 		"ad_amount": map[string]any{"amount": 5000000, "currency": "NGN"},
-		"ledger":    []map[string]any{{"account": "customer_funds", "amount": -5000000}, {"account": "ad_escrow", "amount": 4999999}},
+		"ad_vat":    map[string]any{"amount": vat, "currency": "NGN"},
+		"ledger": []map[string]any{{"account": "customer_funds", "amount": -(5000000 + vat)}, {"account": "ad_escrow", "amount": 4999999},
+			{"account": "vat_payable", "amount": vat}},
 	}
 	b, _ := jsonMarshal(raw)
 	if err := a.s.OnPaymentOutcome(kafka.WithRequestID(context.Background(), newUUID()), b); err == nil {

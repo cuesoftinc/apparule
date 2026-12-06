@@ -11,7 +11,7 @@
     "provider": { "enum": ["paystack", "stripe"], "description": "stripe is L22's (C37); ad charges in a Stripe-only currency wait for it." },
     "event": { "type": "string", "minLength": 1, "description": "Paystack's event name, e.g. charge.success, transfer.success, transfer.failed, refund.processed." },
     "received_at": { "type": "string", "format": "date-time" },
-    "payload": { "type": "object", "description": "Paystack's `data` object, as received." },
+    "payload": { "type": "object", "description": "Paystack's `data` object, as received; for a Stripe ad charge, the paid Checkout Session as {id, status, reference, amount, currency, domain, provider_ref}." },
     "ad_charge": {
       "type": ["object", "null"],
       "description": "The ad charge whose adc_ reference matches payload.reference, or null. Set instead of `order` for an ad: commerce settles it only against the amount and currency the checkout was started with.",
@@ -21,7 +21,19 @@
         "campaign_id": { "$ref": "defs.schema.json#/$defs/id" },
         "charge_id": { "$ref": "defs.schema.json#/$defs/id" },
         "campaign_status": { "enum": ["draft", "in_review", "rejected", "approved", "scheduled", "active", "paused", "budget_used", "ended", "cancelled"] },
-        "payment": { "$ref": "defs.schema.json#/$defs/money_any" },
+        "payment": { "$ref": "defs.schema.json#/$defs/money_any", "description": "The budget the checkout was started with: what goes to escrow." },
+        "vat": { "$ref": "defs.schema.json#/$defs/money_any", "description": "The VAT added on top of the budget (C67); the provider charged payment plus vat." },
+        "spent": {
+          "type": "object",
+          "description": "The spend recognised so far, cumulative, so the campaign_state that follows a charge never lowers it.",
+          "required": ["total", "feed", "story"],
+          "additionalProperties": false,
+          "properties": {
+            "total": { "type": "integer", "minimum": 0 },
+            "feed": { "type": "integer", "minimum": 0 },
+            "story": { "type": "integer", "minimum": 0 }
+          }
+        },
         "reference": { "type": "string" },
         "provider_ref": { "type": "string" }
       }

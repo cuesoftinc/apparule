@@ -33,6 +33,8 @@ function activeKeyFor(pathname: string, ownUsername: string | null): string {
   ) {
     return "settings";
   }
+  // The ads console belongs to your profile (pages.md D-7).
+  if (pathname.startsWith("/dashboard/ads")) return "profile";
   if (
     pathname === "/dashboard/profile" ||
     (ownUsername !== null && pathname === `/dashboard/${ownUsername}`)

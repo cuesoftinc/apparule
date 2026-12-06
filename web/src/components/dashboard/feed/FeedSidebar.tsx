@@ -32,10 +32,31 @@ export function FeedSidebar({
 
   const latestComplete = vault.sessions.find((s) => s.status === "complete");
 
+  // Figma Loading: the whole column is skeleton rows, no card or heading.
+  if (suggestions.loading) {
+    return (
+      <aside
+        aria-label="Your measurements and suggestions"
+        aria-busy="true"
+        className="flex w-80 flex-col gap-4 pt-3"
+      >
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="flex h-16 items-center gap-3 px-1">
+            <Skeleton kind="avatar" className="size-10" />
+            <div className="flex flex-1 flex-col gap-1.5">
+              <Skeleton kind="line" className="h-2.5! w-full rounded-pill" />
+              <Skeleton kind="line" className="h-2.5! w-24! rounded-pill" />
+            </div>
+          </div>
+        ))}
+      </aside>
+    );
+  }
+
   return (
     <aside
       aria-label="Your measurements and suggestions"
-      className="flex w-80 flex-col pt-3"
+      className="flex w-80 flex-col gap-4 pt-3"
     >
       {hideFreshness ? null : (
         <section
@@ -79,8 +100,8 @@ export function FeedSidebar({
         </section>
       )}
 
-      <section aria-label="Suggested designers" className="flex flex-col">
-        <header className="flex h-12 items-center justify-between pl-1 pr-2 pt-1">
+      <section aria-label="Suggested designers" className="flex flex-col gap-4">
+        <header className="flex h-12 items-center justify-between pl-1 pr-2">
           <h2 className="font-display text-body font-semibold text-text">
             Suggested Designers
           </h2>
@@ -92,24 +113,12 @@ export function FeedSidebar({
             <ChevronRight size={16} aria-hidden />
           </Link>
         </header>
-        {suggestions.loading ? (
-          <ul aria-busy="true" className="flex flex-col">
-            {Array.from({ length: 4 }, (_, i) => (
-              <li key={i} className="flex h-16 items-center gap-3 px-1">
-                <Skeleton kind="avatar" className="size-10" />
-                <div className="flex flex-1 flex-col gap-1.5">
-                  <Skeleton kind="line" className="h-2.5 w-full rounded-pill" />
-                  <Skeleton kind="line" className="h-2.5 w-20 rounded-pill" />
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : suggestions.rows.length === 0 ? (
+        {suggestions.rows.length === 0 ? (
           <p className="text-caption text-text-2">
             You follow everyone we know — explore for more.
           </p>
         ) : (
-          <ul>
+          <ul className="flex flex-col gap-4">
             {suggestions.rows.slice(0, 3).map((row) => (
               <li key={row.username}>
                 <UserRow

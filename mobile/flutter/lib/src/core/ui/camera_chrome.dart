@@ -158,7 +158,7 @@ class CameraMode extends StatelessWidget {
 
 /// CameraChrome — the Figma `Camera Chrome` set (277:2285): everything
 /// drawn over the live viewfinder for a Story (photo to 15 s) or a Reel
-/// (to 90 s). Close top left, the elapsed chip top centre, the tool stack
+/// (to 20 s). Close top left, the elapsed chip top centre, the tool stack
 /// under the close, the hint, the mode strip, the shutter ([shutter] slot,
 /// an `AppShutterButton`) with the gallery thumb and a flip control either
 /// side. The viewfinder and its scrims are behind it. The bottom controls

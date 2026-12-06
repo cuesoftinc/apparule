@@ -411,7 +411,7 @@ function makePost(input: SeedPostInput): Post {
       id: designer.id,
       username: designer.username,
       display_name: designer.display_name,
-      avatar_url: designer.avatar_url,
+      avatar_url: designer.avatar_url ?? `/demo/${input.media[0]!.file}`,
       verified: designer.verified,
       city: designer.location?.city,
     },
