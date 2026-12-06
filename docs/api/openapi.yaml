@@ -84,14 +84,36 @@ paths:
       tags: [auth]
       summary: Email a six-digit sign-in code (10 minutes, single use); answers the same for any address and account state
       security: []
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, binding], properties: { email: { type: string, format: email }, binding: { type: string, pattern: "^[A-Za-z0-9_-]{43}$", description: "a secret the client makes (32 random bytes, base64url) and sends again with the code; reuse it on a resend" } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, binding], properties: { email: { type: string, format: email }, binding: { type: string, pattern: "^[A-Za-z0-9_-]{43}$", description: "a secret the client makes (32 random bytes, base64url) and sends again with the code; reuse it on a resend" }, proof: { $ref: "#/components/schemas/HumanProof" } } } } } }
       responses:
         "202": { description: Accepted, content: { application/json: { schema: { type: object, properties: { expires_in: { type: integer, description: seconds }, resend_after: { type: integer, description: seconds } } } } } }
         "400": { description: "invalid_body (not a small JSON object) | invalid_binding", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "403": { description: csrf_rejected (origin not allowed), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "csrf_rejected (origin not allowed) | human_proof_required (the proof is missing or did not pass, where the platform's mode is enforce; for an iPhone details.reason is key_unknown or challenge_expired when it should register its key or ask for a new challenge)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: validation_failed (malformed address), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "429": { description: "rate_limited: per address and source, per address (hour or day), per source or overall; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "503": { description: "email_unavailable (the mailer is down or not configured)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: per address and source, per address (hour or day), per source or overall, or this source used its hourly proof checks; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "email_unavailable (the mailer is down or not configured) | human_proof_unavailable (the proof could not be checked: Cloudflare, Google or the proof guard's Redis unreachable, or the check misconfigured; the attempt still counts against the hourly cap; retry later)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/auth/proof/challenge:
+    post:
+      tags: [auth]
+      summary: Issue the one-time challenge (5 minutes) an iPhone binds its App Attest attestation or assertion to; counts toward the source's hourly proof checks
+      security: []
+      responses:
+        "200": { description: Challenge, content: { application/json: { schema: { type: object, required: [challenge, expires_in], properties: { challenge: { type: string }, expires_in: { type: integer, description: seconds } } } } } }
+        "403": { description: csrf_rejected, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: this source used its hourly proof checks; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: human_proof_unavailable, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/auth/proof/attest:
+    post:
+      tags: [auth]
+      summary: Register an iPhone's App Attest key from its attestation, made over the clientDataHash SHA-256("apparule-app-attest" + "\n" + challenge); 204 at once while the iOS mode is off
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [key_id, challenge, attestation], properties: { key_id: { type: string, description: "base64 of the key identifier DCAppAttestService returned" }, challenge: { type: string }, attestation: { type: string, description: "base64 of the attestation object (up to 32 KB of body)" } } } } } }
+      responses:
+        "204": { description: The key is registered (or the iOS check is off) }
+        "400": { description: invalid_body, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "human_proof_required (the attestation did not verify, the challenge was used or expired, or the key is registered already), where the iOS mode is enforce", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: rate_limited, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: human_proof_unavailable, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/email/verify:
     post:
       tags: [auth]
@@ -114,6 +136,13 @@ paths:
         - { name: X-Apparule-Client, in: header, required: false, schema: { type: string }, description: "<ip>;<unix seconds>;<hex HMAC-SHA256 of the first two fields>, signed with CLIENT_ADDRESS_SECRET" }
       responses:
         "200": { description: "verified is true only for a value signed with common's secret within two minutes of its clock", content: { application/json: { schema: { type: object, required: [verified], properties: { verified: { type: boolean } } } } } }
+  /api/v1/auth/providers:
+    get:
+      tags: [auth]
+      summary: Say which sign-in methods this deployment runs, so a client shows only working buttons; Apple is true only when all five Apple settings are set
+      security: []
+      responses:
+        "200": { description: "Booleans only, no settings; cacheable for a minute (Cache-Control public, max-age=60)", content: { application/json: { schema: { type: object, required: [google, apple, email], properties: { google: { type: boolean }, apple: { type: boolean }, email: { type: boolean } } } } } }
   /api/v1/auth/sso/exchange:
     post:
       tags: [auth]
@@ -1273,6 +1302,26 @@ components:
         message: { type: [string, "null"] }
         appeal: { enum: [available, in_review, approved, dismissed, expired, null], description: null when the refusal cannot be appealed }
         can_appeal: { type: boolean }
+    HumanProof:
+      type: object
+      required: [platform]
+      description: >-
+        Proof that the caller is a person or the genuine app, checked on the
+        email code request. The platform is the caller's own claim and each is
+        checked on its own terms. web sends a Cloudflare Turnstile token solved
+        for the action email-code. android sends the Play Integrity token whose
+        requestHash is base64url(SHA-256("apparule-email-code" + "\n" + binding))
+        without padding, or the Play error name when it has none. ios sends the
+        key id of a registered App Attest key, a challenge from
+        /api/v1/auth/proof/challenge and an assertion over the clientDataHash
+        SHA-256("apparule-email-code" + "\n" + binding + "\n" + challenge).
+      properties:
+        platform: { enum: [web, android, ios] }
+        token: { type: string, description: "web: Turnstile token (up to 2048 characters); android: Play Integrity token" }
+        error: { type: string, description: "android: the Play error name when it has no token, such as API_NOT_AVAILABLE" }
+        key_id: { type: string, description: "ios: base64 key identifier" }
+        challenge: { type: string, description: "ios: one-time challenge, spent by the request whether it passes or not" }
+        assertion: { type: string, description: "ios: base64 assertion object" }
     Error:
       type: object
       required: [error]

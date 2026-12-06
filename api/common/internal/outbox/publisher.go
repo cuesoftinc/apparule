@@ -44,7 +44,8 @@ type Publisher struct {
 	Producer Sender
 	Interval time.Duration
 	// Wake is called after a flush with the events it published, and returns
-	// once the services that consume them have answered.
+	// once the services that consume them have answered or been dispatched to.
+	// Set, it makes the rows wait for a confirmed settle (Ledger).
 	Wake    func(ctx context.Context, events []string)
 	healthy bool
 }
@@ -155,7 +156,7 @@ func (p *Publisher) mark(ctx context.Context, ids []int64, owner string) (err er
 			time.Sleep(time.Duration(attempt) * 250 * time.Millisecond)
 		}
 		mctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
-		err = p.DB.AsSystem(mctx, func(tx pgx.Tx) error { return repository.MarkPublished(mctx, tx, ids, owner) })
+		err = p.DB.AsSystem(mctx, func(tx pgx.Tx) error { return repository.MarkPublished(mctx, tx, ids, owner, p.Wake != nil) })
 		cancel()
 		if err == nil {
 			return nil

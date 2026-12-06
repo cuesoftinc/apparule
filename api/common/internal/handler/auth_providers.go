@@ -2,21 +2,22 @@ package handler
 
 import "net/http"
 
-// AuthProviders is the set of sign-in methods this server has configured.
-type AuthProviders struct {
-	Google bool `json:"google"`
-	Apple  bool `json:"apple"`
-	Email  bool `json:"email"`
-}
+// providersCacheControl lets a browser or proxy reuse the answer for a minute.
+const providersCacheControl = "public, max-age=60"
 
-// Providers answers GET /api/v1/auth/providers: which sign-in methods work on
-// this server, so a client shows only controls that can finish. It reads no
-// state and holds no secret.
+// Providers says which sign-in methods this deployment runs:
+// GET /api/v1/auth/providers answers {"google": bool, "apple": bool, "email": bool}
+// and nothing else. Apple is true only when the Apple routes are live, so a
+// client can hide a button whose flow would answer apple_unavailable.
 func (h *AuthHandler) Providers(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, AuthProviders{
-		Google: h.cfg.Auth.GoogleEnabled(),
+	w.Header().Set("Cache-Control", providersCacheControl)
+	writeJSON(w, http.StatusOK, struct {
+		Google bool `json:"google"`
+		Apple  bool `json:"apple"`
+		Email  bool `json:"email"`
+	}{
+		Google: h.cfg.Auth.GoogleClientID != "",
 		Apple:  h.apple != nil,
-		Email:  h.cfg.Mail.CanSend(h.cfg.OnCloudRun),
+		Email:  true,
 	})
 }

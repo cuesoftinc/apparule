@@ -54,3 +54,16 @@ func TestSettleHandleAnswersWhetherItCaughtUp(t *testing.T) {
 		}
 	}
 }
+
+// A caller that stops waiting (uploads after 30 s, Cloud Scheduler at its attempt deadline) does not
+// cancel the settle: it runs to its own budget.
+func TestSettleOutlivesACallerThatStoppedWaiting(t *testing.T) {
+	var runErr error
+	s := &Settle{Run: func(ctx context.Context) bool { runErr = ctx.Err(); return true }}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	s.Handle(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/internal/settle", nil).WithContext(ctx))
+	if runErr != nil {
+		t.Fatalf("settle context = %v; want it detached from the caller's cancellation", runErr)
+	}
+}

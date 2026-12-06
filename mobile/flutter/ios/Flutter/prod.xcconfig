@@ -3,3 +3,6 @@
 // configurations on top of their mode base.
 PRODUCT_BUNDLE_IDENTIFIER = io.cuesoft.apparule
 APP_DISPLAY_NAME = Apparule
+
+// App Attest (flows/auth.md): the capability must also be on the App ID in the Apple Developer account.
+CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements

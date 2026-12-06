@@ -87,8 +87,8 @@ anything (§2.7).
   `media.uploaded`, `moderation.decided`, `capture.measured`, `payments.outcome`.
 - **Upload gate records** (§2.7): every decision, and the appeal an unsure
   refusal opens (`POST /media/appeals`, answered in the moderation queue).
-- **Sweeps** (§6.7, `cmd/jobs`): `captures` (every minute), `orders` and
-  `reconcile` (hourly), `retention` (daily).
+- **Sweeps** (§6.7, `cmd/jobs`): `captures` (every minute; staging `*/15`),
+  `orders` and `reconcile` (hourly), `retention` (daily).
 
 ### 2.2 api/uploads (Node) **[Built]**
 

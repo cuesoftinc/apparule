@@ -216,20 +216,20 @@ jobs:
       # can lag a fresh digest, so each deploy retries image pull failures.
       # common first: it runs the database migrations on start.
       - name: Deploy api-common
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-common --region "$REGION" --image "$COMMON" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-common --region "$REGION" --image "$COMMON" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
 
       # moderation before uploads: the gateway asks it before it stores anything.
       - name: Deploy api-moderation
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-moderation --region "$REGION" --image "$MODERATION" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-moderation --region "$REGION" --image "$MODERATION" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
 
       - name: Deploy api-uploads
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-uploads --region "$REGION" --image "$UPLOADS" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-uploads --region "$REGION" --image "$UPLOADS" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
 
       - name: Deploy api-segmentation
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-segmentation --region "$REGION" --image "$SEGMENTATION" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-segmentation --region "$REGION" --image "$SEGMENTATION" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
 
       - name: Deploy api-commerce
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-commerce --region "$REGION" --image "$COMMERCE" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-commerce --region "$REGION" --image "$COMMERCE" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
 
       # Don't report success without checking the terminal state: every
       # service's latest revision must be the one serving and Ready.
@@ -243,3 +243,10 @@ jobs:
           done
           url=$(gcloud run services describe apparule-api-common --region "$REGION" --format 'value(status.url)')
           curl -fsS "$url/ready" && echo
+
+      - name: Write the release version to Datadog
+        env:
+          DATADOG_RELEASE_LOOKUP_API_KEY: ${{ secrets.DATADOG_RELEASE_LOOKUP_API_KEY }}
+          DATADOG_RELEASE_LOOKUP_APP_KEY: ${{ secrets.DATADOG_RELEASE_LOOKUP_APP_KEY }}
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: .github/scripts/datadog-release-version.sh created "sha-${GITHUB_SHA::7}" "$GCP_PROJECT_ID" apparule-api-common apparule-api-uploads apparule-api-segmentation apparule-api-commerce

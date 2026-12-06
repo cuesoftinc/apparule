@@ -21,8 +21,9 @@ const verifyWindow = time.Hour
 // Binding is a secret the client makes for the code it asks for and sends again
 // to use it: nobody else can try that code.
 type emailCodeRequest struct {
-	Email   string `json:"email"`
-	Binding string `json:"binding"`
+	Email   string      `json:"email"`
+	Binding string      `json:"binding"`
+	Proof   *humanProof `json:"proof"`
 }
 
 type emailVerifyRequest struct {
@@ -36,14 +37,24 @@ type emailCodeSent struct {
 	ResendAfter int `json:"resend_after"`
 }
 
+// maxCodeRequestBody bounds a code request: the proof it carries may hold a
+// Play Integrity token of up to 16 KiB (the proof package's own cap), which a
+// default body would refuse in every mode.
+const maxCodeRequestBody = 32 << 10
+
 // readJSONBody reads a small JSON body for a sign-in call from an allowed origin.
 func (h *AuthHandler) readJSONBody(w http.ResponseWriter, r *http.Request, dst any) bool {
+	return h.readJSONBodyLimit(w, r, dst, 4096)
+}
+
+// readJSONBodyLimit is readJSONBody for a body of up to limit bytes.
+func (h *AuthHandler) readJSONBodyLimit(w http.ResponseWriter, r *http.Request, dst any, limit int64) bool {
 	w.Header().Set("Cache-Control", "no-store")
 	if !h.exchangeAllowed(r, true) {
 		writeError(w, http.StatusForbidden, "csrf_rejected", "The sign-in request is not allowed.", nil)
 		return false
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_body", descInvalidRequest, nil)
 		return false
@@ -62,10 +73,15 @@ func (h *AuthHandler) readJSONBody(w http.ResponseWriter, r *http.Request, dst a
 }
 
 // EmailCodeRequest sends a one-time sign-in code: POST /api/v1/auth/email/code
-// with {email, binding}. It answers 202 whether or not the address has an account.
+// with {email, binding, proof}. The proof is checked first, as the platform's
+// mode says (flows/auth.md). It answers 202 whether or not the address has an
+// account.
 func (h *AuthHandler) EmailCodeRequest(w http.ResponseWriter, r *http.Request) {
 	var req emailCodeRequest
-	if !h.readJSONBody(w, r, &req) {
+	if !h.readJSONBodyLimit(w, r, &req, maxCodeRequestBody) {
+		return
+	}
+	if !h.checkProof(w, r, req.Proof, req.Binding) {
 		return
 	}
 	if err := h.svc.RequestEmailCode(r.Context(), req.Email, req.Binding, h.sourceHash(r)); err != nil {

@@ -82,10 +82,47 @@ func ReleaseOutbox(ctx context.Context, tx pgx.Tx, ids []int64, owner string) er
 }
 
 // MarkPublished marks owner's rows sent; a row another pass leased after
-// owner's lease lapsed is left to that pass.
-func MarkPublished(ctx context.Context, tx pgx.Tx, ids []int64, owner string) error {
-	_, err := tx.Exec(ctx, `UPDATE outbox SET published_at = now(), lease_until = NULL, lease_owner = NULL
-		WHERE id = ANY($1) AND lease_owner = $2`, ids, owner)
+// owner's lease lapsed is left to that pass. With awaitSettle the rows stay
+// unsettled until a settle of their consumer is confirmed (MarkSettled);
+// without it (consumers that run all the time) they are settled at once.
+func MarkPublished(ctx context.Context, tx pgx.Tx, ids []int64, owner string, awaitSettle bool) error {
+	_, err := tx.Exec(ctx, `UPDATE outbox SET published_at = now(), lease_until = NULL, lease_owner = NULL,
+			settled_at = CASE WHEN $3 THEN NULL ELSE now() END
+		WHERE id = ANY($1) AND lease_owner = $2`, ids, owner, awaitSettle)
+	return err
+}
+
+// Unsettled is a published row whose consumer has not yet confirmed a settle.
+type Unsettled struct {
+	ID    int64
+	Event string
+	Age   time.Duration
+}
+
+// UnsettledRows lists up to limit published rows no confirmed settle has
+// covered yet, at least minAge after they were published, oldest first.
+func UnsettledRows(ctx context.Context, tx pgx.Tx, minAge time.Duration, limit int) ([]Unsettled, error) {
+	rows, err := tx.Query(ctx, `SELECT id, event, extract(epoch FROM now() - published_at)::float8
+		FROM outbox WHERE published_at IS NOT NULL AND settled_at IS NULL
+			AND published_at <= now() - make_interval(secs => $1)
+		ORDER BY id LIMIT $2`, minAge.Seconds(), limit)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, func(r pgx.Row) (*Unsettled, error) {
+		var u Unsettled
+		var secs float64
+		if err := r.Scan(&u.ID, &u.Event, &secs); err != nil {
+			return nil, err
+		}
+		u.Age = time.Duration(secs * float64(time.Second))
+		return &u, nil
+	})
+}
+
+// MarkSettled records that a settle answered after these rows were published.
+func MarkSettled(ctx context.Context, tx pgx.Tx, ids []int64) error {
+	_, err := tx.Exec(ctx, `UPDATE outbox SET settled_at = now() WHERE id = ANY($1) AND settled_at IS NULL`, ids)
 	return err
 }
 

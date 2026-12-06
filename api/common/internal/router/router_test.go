@@ -128,3 +128,20 @@ func TestClientAddressCheckRoute(t *testing.T) {
 		t.Fatalf("signed with another secret = %s", got)
 	}
 }
+
+// Clients ask which sign-in methods to offer before anyone has a session.
+func TestProvidersRouteIsPublic(t *testing.T) {
+	cfg := &config.Config{Auth: config.Auth{GoogleClientID: "google-client"}}
+	sso := handler.NewAuthHandler(cfg, nil, nil, nil)
+	jobs := &handler.Jobs{Verifier: allowAll{}, Audience: "https://svc", Invoker: "scheduler@example.com"}
+	h := New(&handler.Handlers{}, sso, func(next http.Handler) http.Handler { return next }, nil,
+		func(context.Context) error { return nil }, jobs, &handler.Settle{})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/auth/providers", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"google":true,"apple":false,"email":true}` {
+		t.Fatalf("body = %s", got)
+	}
+}
