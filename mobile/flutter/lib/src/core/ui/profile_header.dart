@@ -47,6 +47,7 @@ class ProfileHeader extends StatelessWidget {
     this.metaIcon = AppIcons.link,
     this.hasStory = false,
     this.following = false,
+    this.loading = false,
     this.onAvatar,
     this.platform,
     super.key,
@@ -64,6 +65,10 @@ class ProfileHeader extends StatelessWidget {
   /// Designer: the viewer follows this designer, so the primary button is
   /// the quiet "Following".
   final bool following;
+
+  /// The grid below is still loading: the primary action draws as the quiet,
+  /// disabled button until it lands (Figma `Profile · Loading`).
+  final bool loading;
   final String? primaryLabel;
   final VoidCallback? onPrimary;
   final String secondaryLabel;
@@ -177,8 +182,8 @@ class ProfileHeader extends StatelessWidget {
                     child: Button(
                       key: ValueKey<bool>(following),
                       label: primaryLabel!,
-                      onPressed: onPrimary,
-                      kind: designer && !following
+                      onPressed: loading ? null : onPrimary,
+                      kind: designer && !following && !loading
                           ? ButtonKind.primary
                           : ButtonKind.secondary,
                       size: ButtonSize.profile,

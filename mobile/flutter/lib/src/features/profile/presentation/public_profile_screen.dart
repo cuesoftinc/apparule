@@ -202,6 +202,16 @@ class _PublicBody extends ConsumerWidget {
             metaIcon: profile.isDesigner ? AppIcons.link : AppIcons.mapPin,
             hasStory: profile.isDesigner,
             following: viewerFollows,
+            loading:
+                tab != ProfileTab.looks &&
+                ref
+                    .watch(
+                      profileTilesProvider((
+                        username: profile.username,
+                        tab: tab,
+                      )),
+                    )
+                    .isLoading,
             stats: <ProfileStat>[
               ProfileStat(
                 figure: formatCount(profile.postsCount),
