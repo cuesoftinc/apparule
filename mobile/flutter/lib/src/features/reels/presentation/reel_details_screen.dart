@@ -127,7 +127,14 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
         .read(mediaPickerServiceProvider)
         .pickImages(limit: 1);
     if (picked.isNotEmpty && mounted) {
-      _edit((d) => d.copyWith(poster: picked.first.url, cover: 0));
+      _edit(
+        (d) => d.copyWith(
+          poster: picked.first.url,
+          cover: 0,
+          coverChosen: true,
+          coverPicture: picked.first.url,
+        ),
+      );
     }
   }
 
@@ -201,7 +208,9 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     final options = looks.value ?? const <Post>[];
     final image = draft.poster == null ? null : seedMediaImage(draft.poster!);
     final frames = <ImageProvider<Object>?>[for (var i = 0; i < 8; i++) image];
-    final covers = <ImageProvider<Object>?>[for (var i = 0; i < 4; i++) image];
+    final covers = <ImageProvider<Object>?>[
+      for (var i = 0; i < ReelDraft.coverFrames; i++) image,
+    ];
     final look = draft.look;
     return screen(
       actions: compact ? <Widget>[note, post] : const <Widget>[],
@@ -237,7 +246,13 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
               hint: l10n.reelCoverHint,
               uploadLabel: l10n.reelCoverUpload,
               frameLabel: l10n.reelCoverFrame,
-              onSelect: (i) => _edit((d) => d.copyWith(cover: i)),
+              onSelect: (i) => _edit(
+                (d) => d.copyWith(
+                  cover: i,
+                  coverChosen: true,
+                  clearCoverPicture: true,
+                ),
+              ),
               onUpload: () => unawaited(_uploadCover()),
             ),
             AppTextField(
