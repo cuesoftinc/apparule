@@ -193,7 +193,7 @@ export function DeleteAccountPane() {
               role="status"
               className="flex flex-col items-center gap-2 py-4 text-body text-text-2"
             >
-              <Spinner size={32} kind="gradient" />
+              <Spinner size={28} kind="gradient" />
               Deleting your account
             </div>
           ) : null}
