@@ -18,6 +18,10 @@ import { PhoneTabBar } from "./PhoneChrome";
 import { ToastProvider } from "./toast-context";
 import { ShellChromeProvider } from "./shell-chrome";
 import { useCreators } from "@/components/create/CreatorsProvider";
+import {
+  CapabilitiesProvider,
+  useCapability,
+} from "@/controllers/use-capabilities";
 
 /** The pressed control: an element, or the click event a plain onClick passes. */
 function anchorOf(pressed: unknown): HTMLElement | null {
@@ -78,11 +82,13 @@ function activeKeyFor(pathname: string, ownUsername: string | null): string {
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   return (
-    <ToastProvider>
-      <CreatorsProvider>
-        <ShellFrame>{children}</ShellFrame>
-      </CreatorsProvider>
-    </ToastProvider>
+    <CapabilitiesProvider>
+      <ToastProvider>
+        <CreatorsProvider>
+          <ShellFrame>{children}</ShellFrame>
+        </CreatorsProvider>
+      </ToastProvider>
+    </CapabilitiesProvider>
   );
 }
 
@@ -92,6 +98,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { ordersBadge, unreadCount, markOrderKindsRead } = useNotifications();
+  const reelsOn = useCapability("reels");
 
   // Auth guard: the dashboard is the authenticated app (web-implementation
   // §4) — signed-out visitors land on /signin.
@@ -114,26 +121,28 @@ function ShellFrame({ children }: { children: ReactNode }) {
 
   const items = useMemo(
     () =>
-      DEFAULT_NAV_ITEMS.map((item) => {
-        if (item.key === "messages") {
-          return { ...item, dot: ordersBadge > 0 };
-        }
-        if (item.key === "notifications") {
-          return { ...item, dot: unreadCount > 0 };
-        }
-        if (item.key === "profile" && account) {
-          return { ...item, href: `/dashboard/${account.username}` };
-        }
-        if (item.key === "create") {
-          // Create opens its menu beside the pressed control.
-          return {
-            ...item,
-            onSelect: (anchor: HTMLElement) => creators.openMenu(anchor),
-          };
-        }
-        return item;
-      }),
-    [ordersBadge, unreadCount, account, creators],
+      DEFAULT_NAV_ITEMS.filter((item) => reelsOn || item.key !== "reels").map(
+        (item) => {
+          if (item.key === "messages") {
+            return { ...item, dot: ordersBadge > 0 };
+          }
+          if (item.key === "notifications") {
+            return { ...item, dot: unreadCount > 0 };
+          }
+          if (item.key === "profile" && account) {
+            return { ...item, href: `/dashboard/${account.username}` };
+          }
+          if (item.key === "create") {
+            // Create opens its menu beside the pressed control.
+            return {
+              ...item,
+              onSelect: (anchor: HTMLElement) => creators.openMenu(anchor),
+            };
+          }
+          return item;
+        },
+      ),
+    [ordersBadge, unreadCount, account, creators, reelsOn],
   );
 
   const activeKey = creators.menuOpen
@@ -191,6 +200,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
             pathname.startsWith("/dashboard/admin") ? "profile" : activeKey
           }
           messagesDot={ordersBadge > 0}
+          hiddenKeys={reelsOn ? [] : ["reels"]}
           profileHref={
             account ? `/dashboard/${account.username}` : "/dashboard/profile"
           }

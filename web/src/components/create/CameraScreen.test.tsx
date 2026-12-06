@@ -130,6 +130,54 @@ describe("CameraScreen", () => {
     expect(screen.getByRole("button", { name: "Flash" })).toBeDisabled();
   });
 
+  it("without video a story is a photo: a long press records nothing and the release takes the photo", async () => {
+    vi.useFakeTimers();
+    const { cam, props } = setup("story", {}, { videoAvailable: false });
+    const shutter = screen.getByTestId("creator-shutter");
+    fireEvent.pointerDown(shutter, { pointerId: 1 });
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(cam.startRecording).not.toHaveBeenCalled();
+    fireEvent.pointerUp(shutter, { pointerId: 1 });
+    vi.useRealTimers();
+    await waitFor(() => expect(props.onCaptured).toHaveBeenCalledWith(photo));
+    expect(cam.takePhoto).toHaveBeenCalled();
+  });
+
+  it("without video the hint says photo only and the gallery takes images alone", () => {
+    setup("story", {}, { videoAvailable: false });
+    expect(screen.getByTestId("creator-hint")).toHaveTextContent(
+      "Tap for photo",
+    );
+    expect(screen.getByTestId("creator-hint")).not.toHaveTextContent("video");
+    const accept = screen
+      .getByTestId("creator-gallery-input")
+      .getAttribute("accept");
+    expect(accept).toBe("image/jpeg,image/png,image/webp");
+  });
+
+  it("without video a clip picked anyway is turned away as unreadable", async () => {
+    const { props } = setup("story", {}, { videoAvailable: false });
+    const clip = new File(["x"], "clip.mp4", { type: "video/mp4" });
+    fireEvent.change(screen.getByTestId("creator-gallery-input"), {
+      target: { files: [clip] },
+    });
+    await waitFor(() => expect(props.onGalleryError).toHaveBeenCalled());
+    expect(props.onCaptured).not.toHaveBeenCalled();
+  });
+
+  it("with video the gallery also takes clips", () => {
+    setup("story");
+    expect(
+      screen.getByTestId("creator-gallery-input").getAttribute("accept"),
+    ).toContain("video/mp4");
+  });
+
+  it("offers no Reel mode where Reels are not available", () => {
+    setup("story", {}, { reelAvailable: false });
+    expect(screen.queryByRole("button", { name: "Reel" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Story" })).toBeInTheDocument();
+  });
+
   it("a limit note replaces the hint", () => {
     setup("story", {}, { limitNote: "Story clips can be up to 15 seconds" });
     expect(screen.getByTestId("creator-hint")).toHaveTextContent(

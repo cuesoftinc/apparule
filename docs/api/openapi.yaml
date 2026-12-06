@@ -34,6 +34,7 @@ tags:
   - { name: notifications }
   - { name: cloud, description: Instance requests (APP-002) }
   - { name: webhooks }
+  - { name: system, description: "Which optional parts a deployment runs" }
 
 paths:
   /api/v1/auth/sso/google:
@@ -143,6 +144,26 @@ paths:
       security: []
       responses:
         "200": { description: "Booleans only, no settings; cacheable for a minute (Cache-Control public, max-age=60)", content: { application/json: { schema: { type: object, required: [google, apple, email], properties: { google: { type: boolean }, apple: { type: boolean }, email: { type: boolean } } } } } }
+  /api/v1/capabilities:
+    get:
+      tags: [system]
+      summary: Say which optional parts this deployment runs (uploads, video, Reels, live, ad creatives, realtime), so a client hides an entry point that would answer capability_unavailable
+      security: []
+      responses:
+        "200":
+          description: "Booleans only, no settings, derived from the deployment's configuration at start and never from a client; cacheable for a minute (Cache-Control public, max-age=60). A part that is off answers 503 capability_unavailable with details.capability naming it."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [uploads_images, uploads_video, reels, live, ads_media, realtime]
+                properties:
+                  uploads_images: { type: boolean, description: "Photos for posts, attachments, stories, covers and ads: true only with api/moderation (the gate never fails open); measurement photos upload either way" }
+                  uploads_video: { type: boolean, description: "Clips on stories and ads: uploads_images and the video sandbox" }
+                  reels: { type: boolean, description: "Reels and live replays: uploads_video and the api/media transcoder" }
+                  live: { type: boolean, description: "Going live: a live channel provider answers" }
+                  ads_media: { type: boolean, description: "Ad creatives: api/moderation checks them" }
+                  realtime: { type: boolean, description: "Sockets: api/realtime is configured; apps poll without it" }
   /api/v1/auth/sso/exchange:
     post:
       tags: [auth]
@@ -222,7 +243,7 @@ paths:
         "413": { description: file_too_large (details.pose) }
         "415": { description: unsupported_type (details.pose) }
         "422": { description: "undecodable_image | validation_failed (details.pose) | video_too_long | video_too_large (details.reason). Post media and attachments also meet the upload gate (docs/flows/upload-gate.md): refused_not_fashion | refused_unsure | refused_unsafe, with details {outcome, index, decision_id} and, for refused_unsure only, appeal_token. Nothing is stored", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "503": { description: "service_unavailable (Retry-After); details.reason names the cause, moderation_unavailable when the upload gate is slow or away (never an allow)" }
+        "503": { description: "service_unavailable (Retry-After); details.reason names the cause, moderation_unavailable when the upload gate is slow or away (never an allow); or capability_unavailable (no Retry-After) when the deployment has no upload gate or no video, details.capability naming uploads_images, uploads_video, reels or ads_media" }
   /api/v1/sessions/{id}:
     get: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Session detail; poll a capture until pending_save | failed_qc | failed", responses: { "200": { description: Session, content: { application/json: { schema: { $ref: "#/components/schemas/MeasurementSession" } } } }, "404": { $ref: "#/components/responses/NotFound" } } }
     delete: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Delete a session and its images (Retake discards unsaved results this way), responses: { "204": { description: Deleted } } }
@@ -370,6 +391,7 @@ paths:
         "201": {"description": "Media batch with an upload ticket"}
         "403": {"description": "forbidden designer_required (reel, ad_creative)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "429": {"description": "rate_limited | uploads_paused (five refusals in an hour pause uploads for an hour; Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "503": {"description": "capability_unavailable: the deployment has no upload gate, no video or no transcoder for this kind; details.capability names uploads_images, reels or ads_media (GET /capabilities says so up front)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/media/batches/{id}:
     get: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Poll a media batch: awaiting_upload | in_review | ready | refused, with item ids and preview URLs; a refused batch carries moderation (BatchModeration)", responses: { "200": { description: Media batch } } }
   /api/v1/media/appeals:
@@ -724,6 +746,7 @@ paths:
         "403": {"description": "forbidden: details.reason designer_required | age_band | strike", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "409": {"description": "live_already_active", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "503": {"description": "capability_unavailable: no live channel provider answers in this deployment (details.capability live; GET /capabilities says so up front); ingest and start answer the same", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/live/{id}/ingest:
     post:
       tags: ["live"]

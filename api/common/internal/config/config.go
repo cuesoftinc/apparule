@@ -48,6 +48,10 @@ type Config struct {
 	// Ads is the ads domain's settings (flows/ads.md §5, api.md §2.11).
 	Ads Ads
 
+	// Capabilities are the switches for the parts a deployment may leave out
+	// (GET /api/v1/capabilities).
+	Capabilities Capabilities
+
 	Limits Limits
 
 	// Cloud Scheduler OIDC for POST /internal/jobs/{name}: unset fails closed.
@@ -218,6 +222,17 @@ type Ads struct {
 	EventsPerMin       int
 }
 
+// Capabilities are the deployment switches behind the capability report beyond
+// MODERATION_URL and REALTIME_URL: VIDEO_UPLOADS_ENABLED (on unless false; set
+// the same on api/uploads), TRANSCODER (the api/media adapter; empty means
+// api/media is not deployed) and LIVE_PROVIDER (empty means no live channel
+// provider answers).
+type Capabilities struct {
+	VideoUploads bool
+	Transcoder   string
+	LiveProvider string
+}
+
 // Stripe is the Stripe account behind ad payments in the currencies Paystack
 // does not take (C37, L22): hosted Checkout, signed webhooks and refunds. APIBase
 // is only ever set to a local emulator; empty means Stripe's own API.
@@ -323,6 +338,11 @@ func Load() (*Config, error) {
 			CampaignsPerDay: 10,
 			EstimatesPerMin: 60,
 			EventsPerMin:    600,
+		},
+		Capabilities: Capabilities{
+			VideoUploads: !strings.EqualFold(strings.TrimSpace(os.Getenv("VIDEO_UPLOADS_ENABLED")), "false"),
+			Transcoder:   strings.TrimSpace(os.Getenv("TRANSCODER")),
+			LiveProvider: strings.TrimSpace(os.Getenv("LIVE_PROVIDER")),
 		},
 		Limits: Limits{
 			ImageMaxBytes:                10 << 20, // flows/vault.md §1, pages.md B5

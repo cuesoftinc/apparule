@@ -196,6 +196,8 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		}
 		_, _ = w.Write([]byte(`{"status":"ready"}`))
 	})
+	// Which optional parts this deployment runs: public, booleans only.
+	root.HandleFunc("GET /api/v1/capabilities", h.Capabilities)
 	// Sign-in is public: the session does not exist yet.
 	if sso != nil {
 		root.HandleFunc("GET /api/v1/auth/sso/google", sso.GoogleLogin)

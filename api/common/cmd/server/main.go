@@ -52,6 +52,7 @@ func run() error {
 	for _, w := range cfg.AuthWarnings() {
 		slog.Warn(w)
 	}
+	slog.Info("capabilities", "report", cfg.CapabilityReport())
 	a, err := app.New(ctx, cfg)
 	if err != nil {
 		return err

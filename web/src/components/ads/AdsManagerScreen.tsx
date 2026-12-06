@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useAdCampaigns } from "@/controllers/use-ads";
+import { useCapability } from "@/controllers/use-capabilities";
 import { formatCount } from "@/lib/format";
 import { AdsHeader, AdsHeaderAction } from "./AdsHeader";
 import { AdsStateMessage } from "./AdsStateMessage";
@@ -29,6 +30,8 @@ const ADS_HOME = "/dashboard/ads";
 const NEW_CAMPAIGN = `${ADS_HOME}/new`;
 
 function NewCampaignButton() {
+  // Without the ad checks no campaign can be submitted: no button to start one.
+  if (!useCapability("ads_media")) return null;
   return (
     <Link
       href={NEW_CAMPAIGN}
@@ -47,6 +50,7 @@ const headerAction = (
 export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
   const { state, reload, replaceCampaign } = useAdCampaigns();
   const [filter, setFilter] = useState<AdStatusFilter>("all");
+  const adsOn = useCapability("ads_media");
 
   // A single centred column while there is no list to show.
   if (state.status !== "ready" || state.data.campaigns.length === 0) {
@@ -68,12 +72,14 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
             <div className="mt-8">
               <ManagerListSkeleton />
             </div>
-            <div className="mt-8">
-              <Button kind="tonal" className="w-full" disabled>
-                <Plus size={18} aria-hidden />
-                New Campaign
-              </Button>
-            </div>
+            {adsOn ? (
+              <div className="mt-8">
+                <Button kind="tonal" className="w-full" disabled>
+                  <Plus size={18} aria-hidden />
+                  New Campaign
+                </Button>
+              </div>
+            ) : null}
           </>
         ) : null}
         {state.status === "error" ? (
@@ -106,9 +112,13 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
           <AdsStateMessage
             kind="empty"
             title="No campaigns yet"
-            body="Boost a post or a story to reach more people who love fashion."
-            actionLabel="Boost a Post"
-            actionHref={NEW_CAMPAIGN}
+            body={
+              adsOn
+                ? "Boost a post or a story to reach more people who love fashion."
+                : "Boosting posts isn’t available on this site yet."
+            }
+            actionLabel={adsOn ? "Boost a Post" : undefined}
+            actionHref={adsOn ? NEW_CAMPAIGN : undefined}
           />
         ) : null}
       </div>

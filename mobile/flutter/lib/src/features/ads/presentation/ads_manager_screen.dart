@@ -17,6 +17,7 @@ import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -91,6 +92,8 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(adsCampaignsProvider);
+    // Without the ad checks no campaign can be submitted: no button to start one.
+    final adsOn = ref.capabilityOn(Capability.adsMedia);
     final denied = state.hasError && isNoAccess(state.error!);
     final minor =
         denied &&
@@ -108,7 +111,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
               label: AdsText.receipts,
               onPressed: () => const AdReceiptsRoute().push<void>(context),
             ),
-      actions: denied
+      actions: denied || !adsOn
           ? const <Widget>[]
           : <Widget>[
               Button(
@@ -121,7 +124,10 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
       body: switch (state) {
         AsyncData(:final value) when value.isEmpty => EmptyStateBody(
           kind: EmptyStateKind.adsNoCampaigns,
-          onCta: () => const AdsCreateRoute().push<void>(context),
+          body: adsOn ? null : 'Boosting posts isn’t available yet.',
+          onCta: adsOn
+              ? () => const AdsCreateRoute().push<void>(context)
+              : null,
         ),
         AsyncData(:final value) => _Body(
           campaigns: value.where(_matches).toList(),

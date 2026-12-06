@@ -15,6 +15,8 @@ import {
 } from "react";
 import { useCreatorFlow } from "@/controllers/use-creator-flow";
 import { useToasts } from "@/components/dashboard/toast-context";
+import { useCapabilities } from "@/controllers/use-capabilities";
+import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { CameraScreen } from "./CameraScreen";
 import { CreateMenu, type CreateChoice } from "./CreateMenu";
 import { CreatorDialog } from "./CreatorDialog";
@@ -48,6 +50,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { showToast } = useToasts();
   const flow = useCreatorFlow({ showToast });
+  const capabilities = useCapabilities();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -98,9 +101,41 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
       />
     ) : null;
 
+  // What this deployment cannot store: a Reel needs the transcoder, a Story
+  // the upload gate. The dialog says so plainly instead of opening a camera.
+  const unavailable =
+    kind === "reel"
+      ? capabilities.reels
+        ? null
+        : CAPABILITY_COPY.reels
+      : capabilities.uploads_images
+        ? null
+        : CAPABILITY_COPY.uploads_images;
+
   let screen: ReactNode = null;
   if (position?.stage === "capture") {
-    if (kind === "reel" && !flow.designer) {
+    if (unavailable) {
+      screen = (
+        <CreatorDialog
+          open
+          onOpenChange={(next) => {
+            if (!next) flow.close();
+          }}
+          title={title}
+          testId="creator-dialog"
+        >
+          <CreatorState
+            kind="locked"
+            state="capability-unavailable"
+            className="py-12"
+            title={unavailable.title}
+            body={unavailable.body}
+            actionLabel="Close"
+            onAction={flow.close}
+          />
+        </CreatorDialog>
+      );
+    } else if (kind === "reel" && !flow.designer) {
       screen = (
         <CreatorDialog
           open
@@ -170,6 +205,8 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           camera={camera}
           starting={camera.status === "starting"}
           designer={flow.designer}
+          videoAvailable={capabilities.uploads_video}
+          reelAvailable={capabilities.reels}
           limitNote={flow.limitNote}
           onClose={flow.close}
           onKind={flow.switchKind}

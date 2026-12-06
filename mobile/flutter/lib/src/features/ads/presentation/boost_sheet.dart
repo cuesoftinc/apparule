@@ -15,6 +15,8 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -27,12 +29,19 @@ import 'package:material_ui/material_ui.dart';
 /// the total. It makes the campaign, sends it for review and goes on to
 /// payment (approved) or to the review screen. States: Loading (the
 /// estimate), Error, and No Access (not a designer, or under 18).
-Future<void> showBoostSheet(BuildContext context, {required String postId}) =>
-    Sheet.show<void>(
-      context,
-      title: 'Boost Post',
-      child: _BoostBody(postId: postId, outer: context),
-    );
+Future<void> showBoostSheet(
+  BuildContext context, {
+  required String postId,
+}) => Sheet.show<void>(
+  context,
+  title: 'Boost Post',
+  // Without the ad checks no campaign can be submitted: say so, load nothing.
+  child: CapabilityGate(
+    capability: Capability.adsMedia,
+    surface: CapabilitySurface.sheet,
+    child: _BoostBody(postId: postId, outer: context),
+  ),
+);
 
 class _BoostBody extends ConsumerStatefulWidget {
   const _BoostBody({required this.postId, required this.outer});

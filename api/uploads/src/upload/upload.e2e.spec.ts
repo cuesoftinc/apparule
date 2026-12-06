@@ -57,6 +57,7 @@ const config: Config = {
   contractDir: CONTRACT_DIR,
   wakeCommonUrl: "",
   onCloudRun: false,
+  capabilities: { uploadsImages: true, uploadsVideo: true },
   moderation: {
     url: "http://moderation.test",
     timeoutMs: 1000,
@@ -838,6 +839,135 @@ describe("POST /api/v1/uploads", () => {
       expect(res.body.error.code).toBe("unsupported_type");
       expect(asked).toEqual([]);
       expect(stored).toEqual([]);
+    });
+  });
+
+  describe("deployment capabilities", () => {
+    const on = { uploadsImages: true, uploadsVideo: true };
+    afterEach(() => {
+      config.capabilities = { ...on };
+    });
+    const expectUnavailable = (
+      res: request.Response,
+      capability: string,
+      message: string,
+    ) => {
+      expect(res.status).toBe(503);
+      expect(res.body.error).toEqual({
+        code: "capability_unavailable",
+        message,
+        details: { capability },
+      });
+      expect(res.headers["retry-after"]).toBeUndefined();
+      expect(asked).toEqual([]);
+      expect(stored).toHaveLength(0);
+      expect(sent).toHaveLength(0);
+    };
+
+    it.each([
+      [
+        "post_media",
+        "uploads_images",
+        "Photo uploads aren't available on this site yet",
+      ],
+      [
+        "attachment",
+        "uploads_images",
+        "Photo uploads aren't available on this site yet",
+      ],
+      [
+        "story",
+        "uploads_images",
+        "Photo uploads aren't available on this site yet",
+      ],
+      [
+        "event_cover",
+        "uploads_images",
+        "Photo uploads aren't available on this site yet",
+      ],
+      [
+        "live_cover",
+        "uploads_images",
+        "Photo uploads aren't available on this site yet",
+      ],
+      [
+        "ad_creative",
+        "ads_media",
+        "Ad creatives aren't available on this site yet",
+      ],
+      ["reel", "reels", "Reels aren't available on this site yet"],
+    ])(
+      "answers 503 capability_unavailable for a %s upload without the gate, before reading the body",
+      async (kind, capability, message) => {
+        config.capabilities = { uploadsImages: false, uploadsVideo: false };
+        const res = await request(app.getHttpServer())
+          .post("/api/v1/uploads")
+          .set("Upload-Ticket", ticketFor(kind))
+          .attach("images", await photo(), "a.jpg");
+        expectUnavailable(res, capability, message);
+      },
+    );
+
+    it("still takes the two measurement photos without the gate", async () => {
+      config.capabilities = { uploadsImages: false, uploadsVideo: false };
+      await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", signer.issue())
+        .attach("image_front", await photo(), "a.jpg")
+        .attach("image_side", await photo(), "b.jpg")
+        .expect(202);
+      expect(sent[0].topic).toBe("apparule.capture.uploaded");
+    });
+
+    it.each([
+      [
+        "story",
+        "uploads_video",
+        "Video uploads aren't available on this site yet",
+      ],
+      [
+        "ad_creative",
+        "uploads_video",
+        "Video uploads aren't available on this site yet",
+      ],
+    ])(
+      "refuses a %s clip where videos are off, and still takes its photo",
+      async (kind, capability, message) => {
+        config.capabilities = { uploadsImages: true, uploadsVideo: false };
+        const res = await request(app.getHttpServer())
+          .post("/api/v1/uploads")
+          .set("Upload-Ticket", ticketFor(kind))
+          .attach("images", MP4, "clip.mp4");
+        expectUnavailable(res, capability, message);
+        expect(normaliseVideo).not.toHaveBeenCalled();
+        await request(app.getHttpServer())
+          .post("/api/v1/uploads")
+          .set("Upload-Ticket", ticketFor(kind))
+          .attach("images", await photo(), "a.jpg")
+          .expect(202);
+      },
+    );
+
+    it("refuses a Reel where videos are off, naming Reels", async () => {
+      config.capabilities = { uploadsImages: true, uploadsVideo: false };
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", ticketFor("reel"))
+        .attach("images", MP4, "clip.mp4");
+      expectUnavailable(
+        res,
+        "reels",
+        "Reels aren't available on this site yet",
+      );
+    });
+
+    it("leaves every upload as it is when every capability is on", async () => {
+      await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", ticketFor("post_media"))
+        .attach("images", await photo(), "a.jpg")
+        .expect(202);
+      expect(asked).toEqual([{ kind: "post", files: 1 }]);
     });
   });
 
