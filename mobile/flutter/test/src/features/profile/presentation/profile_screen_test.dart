@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -6,6 +7,7 @@ import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dar
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
+import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,14 +89,30 @@ void main() {
     expect(find.text('Settings'), findsOneWidget);
   });
 
-  testWidgets('choosing a more entry closes the sheet', (tester) async {
-    await pump(tester);
+  testWidgets('choosing a more entry closes the sheet under a nested '
+      'navigator', (tester) async {
+    var chosen = 0;
+    await tester.pumpApp(
+      Navigator(
+        onGenerateRoute: (_) => MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            body: ProfileMoreButton(
+              title: 'Your Profile',
+              entries: <ProfileMenuEntry>[
+                ProfileMenuEntry(AppIcons.settings, 'Settings', () => chosen++),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
 
     await tester.tap(find.bySemanticsLabel('More'));
     await tester.pumpAndSettle();
     expect(find.text('Your Profile'), findsOneWidget);
-    await tester.tap(find.text('Orders'));
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
+    expect(chosen, 1);
     expect(find.text('Your Profile'), findsNothing);
   });
 
