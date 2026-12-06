@@ -432,7 +432,7 @@ export function PostDetailView({
 
       <div
         className={clsx(
-          "flex min-h-0 flex-col md:col-start-2",
+          "min-h-0 md:col-start-2",
           signedOut ? "md:row-start-3 md:row-span-2" : "md:row-start-3",
           variant === "dialog" || !signedOut ? "md:overflow-y-auto" : "",
         )}

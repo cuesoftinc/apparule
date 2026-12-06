@@ -48,8 +48,8 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-3 pt-5">
-      <h3 className="font-display text-body-lg font-medium text-text">
+    <section className="flex flex-col gap-5 pt-7">
+      <h3 className="font-sans text-[15px] font-semibold leading-[22px] text-text">
         {title}
       </h3>
       {children}
