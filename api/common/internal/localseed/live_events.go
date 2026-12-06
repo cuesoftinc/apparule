@@ -77,7 +77,7 @@ func (r *run) liveEvents(tx pgx.Tx) error {
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 			ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, city = EXCLUDED.city, country = EXCLUDED.country,
 				starts_on = EXCLUDED.starts_on, ends_on = EXCLUDED.ends_on, source_url = EXCLUDED.source_url,
-				cover_object_key = EXCLUDED.cover_object_key`,
+				cover_object_key = EXCLUDED.cover_object_key WHERE fashion_week.created_by = EXCLUDED.created_by`,
 			seedID("fashion-week", w.Slug), w.Slug, w.Name, w.City, w.Country, w.StartsOn, w.EndsOn, w.SourceURL, staffBy, r.weekCoverKey(w.Slug)); err != nil {
 			return fmt.Errorf("fashion week %s: %w", w.Slug, err)
 		}
@@ -143,6 +143,9 @@ func (r *run) liveEvents(tx pgx.Tx) error {
 		if err := r.event(tx, e, people, staffBy, seedStreamID); err != nil {
 			return fmt.Errorf("event %s: %w", e.Key, err)
 		}
+	}
+	if r.o.Sandbox { // a stream, its provider channel and its replay Reels need the live and media services
+		return nil
 	}
 	return r.streams(tx, people, tonight, seedStreamID)
 }
@@ -451,4 +454,17 @@ func (r *run) replay(tx pgx.Tx, streamID, key, host, title, reel string, ended *
 	}
 	_, err := tx.Exec(r.ctx, `UPDATE live_stream SET replay_post_id = $2 WHERE id = $1`, streamID, id)
 	return err
+}
+
+// fashionWeekSlugs are the slugs the seed upserts.
+func fashionWeekSlugs() ([]string, error) {
+	var weeks []seedWeek
+	if err := json.Unmarshal(fashionWeeksJSON, &weeks); err != nil {
+		return nil, err
+	}
+	out := make([]string, len(weeks))
+	for i, w := range weeks {
+		out[i] = w.Slug
+	}
+	return out, nil
 }

@@ -7,6 +7,7 @@ import (
 	"image/jpeg"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -119,6 +120,9 @@ func cropCover(src []byte, aspect, focus float64) ([]byte, int, int, error) {
 func (r *run) putCoverObjects(store storage.Store) error {
 	r.covers = map[string]*cover{}
 	for _, s := range coverSlots {
+		if r.o.Sandbox && strings.HasPrefix(s.name, "live-") {
+			continue // the sandbox has no live streams to cover
+		}
 		var data []byte
 		var w, h int
 		var err error

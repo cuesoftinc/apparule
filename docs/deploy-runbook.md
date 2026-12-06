@@ -438,6 +438,32 @@ On `cuesoftinc/apparule`:
 7. Leave the app alone for 20 minutes and check that every service shows
    0 instances. Then capture again: it should work, slower the first time.
 
+### 9.1 Seeding the sandbox (ruling C76)
+
+The sandbox (apparule.cuesoft.io) may hold the international seed (C47) so nobody starts empty, while real people
+sign in beside it. Run it once, from a workstation on the office address (the sandbox database allows it), after §9
+step 4 has applied every migration and the seed photographs are in `dev/seed/images` (`make seed-images`).
+
+1. `gcloud auth application-default login` with an account that may write the bucket `sandbox-e306a.firebasestorage.app`
+   (or `--impersonate-service-account=apparule-common@sandbox-e306a.iam.gserviceaccount.com`).
+2. `make seed-sandbox` plans: it reads the sandbox database read-only and the photographs, prints what it would write
+   and what blocks it (migrations behind, a real account on a seed username, a fashion week the seed did not make), and writes nothing.
+3. `make seed-sandbox CONFIRM=sandbox` writes, then reads the seeded profile, post, comments and order back through the
+   service shapes the apps read and fails if any differ from the spec.
+4. `make seed-sandbox-remove` plans the removal; `CONFIRM=sandbox` deletes exactly the accounts marked `account.seed_set`
+   with their posts, orders, events, fashion weeks and media, and refuses (deleting nothing) when a real account has an order,
+   a conversation, a comment or a report on them. Both are safe to rerun.
+
+The guard refuses anything but `sandbox-e306a`: the Aiven `sandbox-db` host, database `apparule`, role `cuesoft`, TLS,
+bucket `sandbox-e306a.firebasestorage.app`, prefix `apparule/stg`, and no variable that names `apparule-website` or
+`apparule.com`. A write needs the typed confirmation `SEED_CONFIRM=write-sandbox-e306a` (the target sets it from `CONFIRM=sandbox`).
+
+What the sandbox seed does not do: it never follows, orders or notifies for a real account; it writes no ad charge or ledger
+line, no live stream and no Reel (those wait for the media and live services, step 2); and its accounts have no sign-in link and
+an address on the reserved `.test` domain, so nobody can sign in as one, and no email, push or payment is ever sent for one
+(the mail senders drop reserved addresses and the orders sweep skips orders of marked accounts). Avatars are Firebase
+download URLs: until the bucket serves `apparule/stg/media/seed/avatars` without signing they stay unset (initials) and the run says so.
+
 ## 10. Day-2
 
 | Task                            | How                                                                                                                                                                                                                                                       |

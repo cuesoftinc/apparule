@@ -9,6 +9,7 @@ import (
 	"image"
 	_ "image/jpeg" // photographs are JPEG
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -64,8 +65,14 @@ type Options struct {
 	ReelsDir       string
 	MediaBaseURL   string
 	DetectAccounts bool
-	Now            func() time.Time
-	Logf           func(format string, args ...any)
+	// Sandbox loads for the CueLABS sandbox (ruling C76), where real people
+	// sign in beside the seed: nothing is written for any account the seed did
+	// not make (no walkers), no money, live stream or Reel is written, and an
+	// avatar is a Firebase download URL. Run refuses it with DetectAccounts or
+	// ReelsDir set.
+	Sandbox bool
+	Now     func() time.Time
+	Logf    func(format string, args ...any)
 	// Reachable reports whether an avatar URL loads without signing; the
 	// default is an HTTP GET. Avatars nobody can load are left unset.
 	Reachable func(url string) bool
@@ -137,6 +144,9 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 	if o.Reachable == nil {
 		o.Reachable = httpReachable
 	}
+	if o.Sandbox && (o.DetectAccounts || o.ReelsDir != "") {
+		return nil, errors.New("a sandbox load never detects accounts and never loads Reels")
+	}
 	spec, err := Load()
 	if err != nil {
 		return nil, err
@@ -162,11 +172,18 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 	var retiredKeys []string
 	err = db.AsSystem(ctx, func(tx pgx.Tx) error {
 		var err error
-		if r.res.Retired, retiredKeys, err = r.retire(tx); err != nil {
-			return err
+		if !o.Sandbox { // the earlier seed's names never existed on the sandbox
+			if r.res.Retired, retiredKeys, err = r.retire(tx); err != nil {
+				return err
+			}
 		}
 		if err := r.cast(tx); err != nil {
 			return err
+		}
+		if o.Sandbox {
+			if err := r.requireInert(tx); err != nil {
+				return err
+			}
 		}
 		if err := r.glueAgeBands(tx); err != nil {
 			return err
@@ -183,8 +200,10 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 		if err := r.shopperOrders(tx); err != nil {
 			return err
 		}
-		if err := r.ads(tx); err != nil {
-			return err
+		if !o.Sandbox { // an ad charge writes the append-only ledger, which cannot be removed again
+			if err := r.ads(tx); err != nil {
+				return err
+			}
 		}
 		walkers, err := r.walkers(tx)
 		if err != nil {
@@ -325,6 +344,15 @@ func (r *run) planPosts() {
 	}
 }
 
+// avatarURL is where anyone can read an avatar without signing: the compose
+// object store's address, or the Firebase download URL of the sandbox bucket.
+func (r *run) avatarURL(bucket, key string) string {
+	if r.o.Sandbox {
+		return fmt.Sprintf("https://firebasestorage.googleapis.com/v0/b/%s/o/%s?alt=media", bucket, url.PathEscape(key))
+	}
+	return fmt.Sprintf("%s/%s/%s", r.o.MediaBaseURL, bucket, key)
+}
+
 func (r *run) avatarKey(username string) string {
 	return fmt.Sprintf("%s/media/seed/avatars/%s.jpg", r.prefix, username)
 }
@@ -352,11 +380,15 @@ func (r *run) putObjects(store storage.Store) error {
 		if err := store.Put(r.ctx, key, ph.data, "image/jpeg"); err != nil {
 			return fmt.Errorf("store %s: %w", key, err)
 		}
-		url := fmt.Sprintf("%s/%s/%s", r.o.MediaBaseURL, store.Bucket(), key)
+		url := r.avatarURL(store.Bucket(), key)
 		if !probed {
 			probed, served = true, r.o.Reachable(url)
 			if !served {
-				r.o.Logf("avatar %s is not publicly readable at %s: leaving avatars unset (apply deploy/docker/seaweedfs/s3.json: docker compose up -d seaweedfs, then rerun)", username, url)
+				if r.o.Sandbox {
+					r.o.Logf("avatar %s is not publicly readable: leaving avatars unset until the bucket serves apparule/stg/media/seed/avatars without signing, then rerun", username)
+				} else {
+					r.o.Logf("avatar %s is not publicly readable at %s: leaving avatars unset (apply deploy/docker/seaweedfs/s3.json: docker compose up -d seaweedfs, then rerun)", username, url)
+				}
 			}
 		}
 		if !served {
@@ -365,7 +397,7 @@ func (r *run) putObjects(store storage.Store) error {
 		}
 		r.avatar[username] = &url
 	}
-	note := "Synthetic test data seeded by `make seed-local`. Photographs are generated, of fictional people; see dev/seed.\n"
+	note := "Synthetic test data seeded by `make seed-local` or `make seed-sandbox`. Photographs are generated, of fictional people; see dev/seed.\n"
 	return store.Put(r.ctx, r.prefix+"/media/seed/README.txt", []byte(note), "text/plain")
 }
 
@@ -389,7 +421,8 @@ func (r *run) ensureAccount(tx pgx.Tx, username, display, bio, mail string, l lo
 	if err := repository.UpdateAccount(r.ctx, tx, id, repository.AccountPatch{DisplayName: &display, ProfileLocation: &where}); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(r.ctx, `UPDATE account SET avatar_url = $2, bio = $3 WHERE id = $1`, id, avatar, bio); err != nil {
+	if _, err := tx.Exec(r.ctx, `UPDATE account SET avatar_url = $2, bio = $3,
+		seed_set = CASE WHEN google_sub IS NULL AND apple_sub IS NULL THEN $4 END WHERE id = $1`, id, avatar, bio, SeedSet); err != nil {
 		return err
 	}
 	r.account[username] = id
@@ -421,6 +454,19 @@ func (r *run) cast(tx pgx.Tx) error {
 		WHERE email LIKE '%@' || $1 AND avatar_url IS NULL AND id::text <> $4 AND NOT username = ANY($5)`,
 		EmailDomain, r.avatar[walker.Username], face.Bio, r.account[walker.Username], names)
 	return err
+}
+
+// requireInert stops a sandbox load when an account on the seed's reserved
+// domain is not a marked seed account (one with a sign-in link, say).
+func (r *run) requireInert(tx pgx.Tx) error {
+	var n int
+	if err := tx.QueryRow(r.ctx, `SELECT count(*) FROM account WHERE lower(email) LIKE '%@' || $1 AND seed_set IS NULL`, EmailDomain).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return fmt.Errorf("%d accounts on %s are not seed accounts: remove them by hand, then rerun", n, EmailDomain)
+	}
+	return nil
 }
 
 func (r *run) designer(tx pgx.Tx, a SpecAccount) error {
@@ -767,6 +813,9 @@ type walkerAccount struct {
 // walkers are the test user and, when asked, every account the seed did not
 // make: the one a phone signed in with.
 func (r *run) walkers(tx pgx.Tx) ([]walkerAccount, error) {
+	if r.o.Sandbox {
+		return nil, nil // the test user stays a quiet, marked shopper; no real account is ever a walker
+	}
 	out := []walkerAccount{{r.account[walker.Username], walker.Username}}
 	if !r.o.DetectAccounts {
 		return out, nil
