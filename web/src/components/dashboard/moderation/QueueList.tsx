@@ -117,7 +117,7 @@ export function QueueRows({
                 "flex min-h-14 w-full items-center gap-3.5 rounded-card px-4 py-2",
                 "transition-colors duration-120 ease-standard motion-reduce:transition-none",
                 selected
-                  ? "min-[880px]:bg-accent-start/12 min-[880px]:hover:bg-accent-start/16"
+                  ? "bg-accent-start/12 hover:bg-accent-start/16"
                   : "hover:bg-text/5 active:bg-text/10",
               )}
             >
@@ -128,9 +128,7 @@ export function QueueRows({
                 className="shrink-0 text-text"
               />
               <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                <span className="truncate text-body text-text">
-                  {rowTitle(report)}
-                </span>
+                <span className="text-body text-text">{rowTitle(report)}</span>
                 <span className="truncate text-micro text-text-2">
                   {rowMeta(report)}
                 </span>

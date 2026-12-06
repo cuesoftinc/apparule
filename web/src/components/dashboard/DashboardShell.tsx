@@ -144,14 +144,18 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <main
             id="main"
             tabIndex={-1}
-            className={phoneChat ? "min-w-0 flex-1" : "min-w-0 flex-1 pb-24 md:pb-0"}
+            className={
+              phoneChat ? "min-w-0 flex-1" : "min-w-0 flex-1 pb-24 md:pb-0"
+            }
           >
             {children}
           </main>
         </ShellChromeProvider>
         {phoneChat ? null : (
           <PhoneTabBar
-            activeKey={activeKey === "profile" ? "profile" : activeKey}
+            activeKey={
+              pathname.startsWith("/dashboard/admin") ? "profile" : activeKey
+            }
             messagesDot={ordersBadge > 0}
             profileHref={
               account ? `/dashboard/${account.username}` : "/dashboard/profile"

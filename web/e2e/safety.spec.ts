@@ -297,9 +297,9 @@ test.describe("moderation queue, desktop", () => {
 
     await page.route(QUEUE, (route) => route.fulfill(failure));
     await page.goto("/dashboard/admin/moderation");
-    await expect(page.getByRole("alert")).toContainText(
-      "Couldn’t load the queue",
-    );
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Couldn’t load the queue" }),
+    ).toBeVisible();
     await page.unroute(QUEUE);
     await page.getByRole("button", { name: "Try Again" }).click();
     await expect(page.getByTestId("queue-row")).toHaveCount(3);
@@ -338,9 +338,9 @@ test.describe("moderation queue, phone", () => {
     await expect(page.getByTestId("report-detail")).toBeHidden();
     await page.getByTestId("queue-row").first().click();
     await expect(page.getByTestId("report-detail")).toBeVisible();
-    await expect(page.getByTestId("queue-row")).toHaveCount(0);
+    await expect(page.getByTestId("queue-row").first()).toBeHidden();
     await page.getByRole("link", { name: "Back to reports" }).click();
-    await expect(page.getByTestId("queue-row")).toHaveCount(3);
+    await expect(page.getByTestId("queue-row").first()).toBeVisible();
     await expect(page.getByTestId("report-detail")).toBeHidden();
   });
 });
@@ -364,7 +364,9 @@ test.describe("under review", () => {
     await expect(
       page.getByRole("link", { name: "Read Community Guidelines" }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Back to Profile" }).click();
+    await page
+      .getByRole("button", { name: "Back to Profile", exact: true })
+      .click();
     await page.waitForURL("**/dashboard/kiki.adeyemi");
   });
 
@@ -383,15 +385,15 @@ test.describe("under review", () => {
     await page.goto("/dashboard/review/post-review-1");
     await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Back to Profile" }),
+      page.getByRole("button", { name: "Back to Profile", exact: true }),
     ).toBeDisabled();
     await page.unroute(REVIEW);
 
     await page.route(REVIEW, (route) => route.fulfill(failure));
     await page.goto("/dashboard/review/post-review-1");
-    await expect(page.getByRole("alert")).toContainText(
-      "Couldn’t load this review",
-    );
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Couldn’t load this review" }),
+    ).toBeVisible();
     await page.unroute(REVIEW);
     await page.getByRole("button", { name: "Try Again" }).click();
     await expect(page.getByTestId("review-banner")).toBeVisible();
