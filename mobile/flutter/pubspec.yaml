@@ -67,6 +67,14 @@ dependencies:
   # Pin-ledger addition (auth cutover): C1's legal links open the
   # canonical Cuesoft policies in the system browser (flows/auth.md §5).
   url_launcher: ^6.3.3
+  # Reel, feed Reel card and video story playback (HLS on iOS and Android)
+  # behind one `ReelVideo` part and the `ReelVideoController` seam; the live
+  # viewer plays its HLS manifest the same way.
+  video_player: ^2.14.0
+  # Pin-ledger addition (live): the host's phone publishes camera and
+  # microphone over RTMP behind the `BroadcastService` seam (SwiftPM on iOS,
+  # Android API 24+); dev/CI ride `BroadcastServiceFake`.
+  haishin_kit: ^0.20.0
 
 dev_dependencies:
   alchemist: ^0.15.0
