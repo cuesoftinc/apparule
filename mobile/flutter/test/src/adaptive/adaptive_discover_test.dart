@@ -71,7 +71,10 @@ void main() {
         tester,
       ) async {
         await _open(tester, frame.window);
-        final scrollable = find.byType(Scrollable).first;
+        final scrollable = find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        );
         final position = tester.state<ScrollableState>(scrollable).position;
         await tester.drag(
           find.byType(ReelGridTile).first,
@@ -100,7 +103,16 @@ void main() {
         await _open(tester, frame.window);
         final rail = find.text('Runways and Events');
         expect(rail, findsOneWidget);
-        final tile = find.byType(Scrollable).at(2);
+        final tile = find.descendant(
+          of: find
+              .byWidgetPredicate(
+                (widget) =>
+                    widget is ListView &&
+                    widget.scrollDirection == Axis.horizontal,
+              )
+              .at(1),
+          matching: find.byType(Scrollable),
+        );
         final position = tester.state<ScrollableState>(tile).position;
         expect(position.axis, Axis.horizontal);
         await tester.fling(tile, const Offset(-300, 0), 2000);
