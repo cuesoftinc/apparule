@@ -43,13 +43,25 @@ class _MessagesSplitState extends ConsumerState<MessagesSplit> {
   void _open() {
     final id = widget.openId;
     if (id == null) return;
-    unawaited(
-      Future<void>.microtask(() {
-        if (!mounted) return;
-        ref.read(openGroupInfoProvider.notifier).open(null);
-        ref.read(selectedConversationProvider.notifier).select(id);
-      }),
-    );
+    unawaited(_select(id));
+  }
+
+  /// Opens [id]; a thread from the Requests folder also switches the list to
+  /// that folder.
+  Future<void> _select(String id) async {
+    var request = false;
+    try {
+      final rows = await ref.read(requestsProvider.future);
+      request = rows.any((c) => c.id == id);
+    } on Object {
+      request = false;
+    }
+    if (!mounted) return;
+    ref.read(openGroupInfoProvider.notifier).open(null);
+    if (request) {
+      ref.read(messagesFolderProvider.notifier).select(MessagesFolder.requests);
+    }
+    ref.read(selectedConversationProvider.notifier).select(id);
   }
 
   @override
