@@ -42,6 +42,7 @@ class LiveRepositoryFake implements LiveRepository {
   final List<LiveStream> _streams = <LiveStream>[];
   final Map<String, List<LiveComment>> _comments =
       <String, List<LiveComment>>{};
+  final Map<String, int> _hearts = <String, int>{};
 
   @override
   Future<List<LiveStream>> liveNow() async {
@@ -117,6 +118,36 @@ class LiveRepositoryFake implements LiveRepository {
   }
 
   @override
+  Future<LiveIngest?> ingest(String id) async => const LiveIngest(
+    url: 'rtmp://localhost:1935/live',
+    streamKey: 'fake-key',
+  );
+
+  @override
+  Future<LiveStream> start(String id) async => stream(id);
+
+  @override
+  Future<LiveSummary> summary(String id) async {
+    final s = await stream(id);
+    return LiveSummary(
+      durationSeconds: 2538,
+      peak: s.peak,
+      unique: s.peak + 1000,
+      comments: (_comments[id] ?? const <LiveComment>[]).length,
+      hearts: _hearts[id] ?? 0,
+      replay: ReplayState.processing,
+    );
+  }
+
+  @override
+  Future<void> react(String id, String kind, {int count = 1}) async {
+    _hearts[id] = (_hearts[id] ?? 0) + count;
+  }
+
+  @override
+  Future<void> publishReplay(String id) async {}
+
+  @override
   Future<LiveStream> end(String id) async {
     final i = _streams.indexWhere((s) => s.id == id);
     final old = _streams[i];
@@ -153,6 +184,14 @@ class EventRepositoryFake implements EventRepository {
           city: e.city,
           going: e.going,
           fashionWeekId: e.fashionWeekId,
+          description:
+              'An evening of looks from ${host.displayName}, with a runway '
+              'show and live fittings after.',
+          interested: e.going * 2,
+          endsAt: e.startsAt.add(const Duration(hours: 3)),
+          hostId: 'acc-${e.host}',
+          hostAvatarAsset: host.avatarAsset,
+          isHost: e.host == viewer,
         ),
       );
     }
@@ -188,6 +227,10 @@ class EventRepositoryFake implements EventRepository {
     required DateTime startsAt,
     required String venue,
     required String city,
+    DateTime? endsAt,
+    String description = '',
+    String? fashionWeekId,
+    String timezone = 'UTC',
   }) async {
     final host = sampleOf(viewer);
     final event = Event(
@@ -200,6 +243,12 @@ class EventRepositoryFake implements EventRepository {
       venue: venue,
       city: city,
       going: 0,
+      description: description,
+      endsAt: endsAt,
+      fashionWeekId: fashionWeekId,
+      hostId: 'acc-$viewer',
+      hostAvatarAsset: host.avatarAsset,
+      isHost: true,
     );
     _events.add(event);
     return event;
@@ -211,6 +260,31 @@ class EventRepositoryFake implements EventRepository {
     'chinedu.ok',
     'lerato.dlm',
   ];
+
+  @override
+  Future<List<EventAttendee>> guests(String id, {required bool going}) async {
+    const names = <String>['obi.nnamdi', 'chinedu.ok', 'lerato.dlm'];
+    return <EventAttendee>[
+      if (going)
+        for (final n in names)
+          EventAttendee(
+            id: 'acc-$n',
+            username: n,
+            displayName: sampleOf(n).displayName,
+            avatarAsset: sampleOf(n).avatarAsset,
+            going: true,
+            isDesigner: sampleOf(n).isDesigner,
+          ),
+    ];
+  }
+
+  @override
+  Future<String> calendar(String id) async {
+    final e = await event(id);
+    return 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\n'
+        'UID:$id@apparule\r\nSUMMARY:${e.title}\r\nEND:VEVENT\r\n'
+        'END:VCALENDAR\r\n';
+  }
 
   @override
   Future<List<FashionWeek>> fashionWeeks() async => <FashionWeek>[
