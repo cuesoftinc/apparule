@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -7,7 +9,9 @@ import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What the Comments Sheet is over: a post or a Reel.
@@ -33,6 +37,7 @@ class CommentsSubject {
 class CommentLine {
   const CommentLine({
     required this.id,
+    required this.username,
     required this.name,
     required this.avatar,
     required this.text,
@@ -43,6 +48,9 @@ class CommentLine {
   });
 
   final String id;
+
+  /// The author's handle, for the profile they open.
+  final String username;
   final String name;
   final ImageProvider<Object>? avatar;
   final String text;
@@ -63,6 +71,7 @@ final commentsForProvider = FutureProvider.autoDispose
           for (final c in sampleReelCommentsFor(subject.id))
             CommentLine(
               id: c.id,
+              username: c.author,
               name: sampleOf(c.author).displayName,
               avatar: sampleAvatar(c.author),
               text: c.text,
@@ -78,6 +87,7 @@ final commentsForProvider = FutureProvider.autoDispose
         for (final c in rows)
           CommentLine(
             id: c.id,
+            username: c.author.username,
             name: c.author.username,
             avatar: seedMediaImageOrNull(c.author.avatarUrl),
             text: c.body,
@@ -134,6 +144,15 @@ class CommentsBody extends ConsumerWidget {
                   CommentRow(
                     name: row.name,
                     image: row.avatar,
+                    onAuthor: () {
+                      final router = GoRouter.of(context);
+                      Navigator.of(context).pop();
+                      unawaited(
+                        router.push<void>(
+                          PublicProfileRoute(username: row.username).location,
+                        ),
+                      );
+                    },
                     text: row.text,
                     age: formatAgo(row.at, now: now),
                     surface: surface,

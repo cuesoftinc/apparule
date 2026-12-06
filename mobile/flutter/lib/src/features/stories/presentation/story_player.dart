@@ -22,6 +22,7 @@ import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/features/stories/presentation/story_states.dart';
 import 'package:apparule/src/features/stories/presentation/story_viewers_sheet.dart';
+import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -297,6 +298,9 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
             name: item.displayName,
             image: seedMediaImageOrNull(item.avatarAsset),
             age: formatAgo(item.createdAt, now: now),
+            onAuthor: () => PublicProfileRoute(
+              username: widget.group.username,
+            ).push<void>(context),
             onMenu: _menu,
             onClose: widget.onClose,
             menuLabel: l10n.storyMenuLabel,
