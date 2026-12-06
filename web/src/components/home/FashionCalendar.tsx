@@ -82,9 +82,10 @@ const ASSET_DIR = "/landing/fashion-weeks";
 const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
 // Slides within this many places of the active one hold a picture in the DOM.
 const PICTURE_WINDOW = 2;
-// Stage height and the sticky offset leave the marketing nav (h-16) in view.
-const STAGE_HEIGHT = "calc(100svh - 4rem)";
-const NAV_FALLBACK_PX = 64;
+// Stage height and the sticky offset leave the landing nav (--landing-nav-h,
+// 84 px, set by design/landing-tokens.css) in view.
+const STAGE_HEIGHT = "calc(100svh - var(--landing-nav-h))";
+const NAV_FALLBACK_PX = 84;
 const LG_PX = 1024;
 // A caption is fully shown within 0.34 of a slide of its own and gone from
 // 0.46, so the next one takes over after an 8% gap and two are never up together.
@@ -101,7 +102,7 @@ const BASE_FEET = 88;
 const CLIP_FPS = 24;
 // Sizes of a picture: the stage is cover-cropped 16:9, so when it is narrower
 // than 16:9 the picture is as wide as the stage is tall times 16/9.
-const STAGE_SIZES = "max(100vw, calc((100svh - 4rem) * 16 / 9))";
+const STAGE_SIZES = "max(100vw, calc((100svh - 5.25rem) * 16 / 9))";
 const GALLERY_SIZES =
   "(min-width: 1024px) 960px, (min-width: 640px) 480px, 300px";
 
@@ -140,7 +141,7 @@ const WALKER_BOX =
 const WALKER_MOVE =
   "translate3d(calc(var(--walker-x) * 1cqw - 50% + var(--snap-x, 0px)), calc(var(--feet-dy) * 1cqh + var(--snap-y, 0px)), 0)";
 const STAGE_BOX =
-  "sticky top-16 isolate overflow-hidden bg-black [container-type:size]";
+  "sticky top-(--landing-nav-h) isolate overflow-hidden bg-black [container-type:size]";
 // The picture scales about her feet, so the floor under them never slides.
 const PICTURE_BOX = "absolute inset-0 z-0 will-change-[opacity,transform]";
 // Ground shadow centred on the sole line inside the walker box (sizes in
@@ -945,7 +946,7 @@ export function FashionCalendar({ today }: { today: string }) {
     <section
       id="fashion-weeks"
       aria-labelledby="fashion-weeks-heading"
-      className="relative w-full scroll-mt-16"
+      className="relative w-full scroll-mt-(--landing-nav-h)"
     >
       <h2 id="fashion-weeks-heading" className="sr-only">
         Fashion Weeks and Runways

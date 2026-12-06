@@ -61,16 +61,16 @@ test.describe("Marketing site — home page", () => {
       const track = document.querySelector<HTMLElement>(
         '[data-testid="fashion-track"]',
       )!;
-      const stageHeight = track.querySelector<HTMLElement>(
+      const stage = track.querySelector<HTMLElement>(
         '[data-testid="fashion-stage"]',
-      )!.offsetHeight;
-      // the stage pins 64 px under the top, so slide 3 starts 3 stage heights in
+      )!;
+      // the stage pins under the nav (its sticky top), so slide 3 starts 3 stage heights in
       window.scrollTo(
         0,
         track.getBoundingClientRect().top +
           window.scrollY -
-          64 +
-          3 * stageHeight,
+          parseFloat(getComputedStyle(stage).top) +
+          3 * stage.offsetHeight,
       );
     });
     await expect(section.getByTestId("fashion-progress")).toHaveText(
@@ -200,12 +200,14 @@ test.describe("Marketing site — home page", () => {
         const track = document.querySelector<HTMLElement>(
           '[data-testid="fashion-track"]',
         )!;
-        const height = track.querySelector<HTMLElement>(
+        const stage = track.querySelector<HTMLElement>(
           '[data-testid="fashion-stage"]',
-        )!.offsetHeight;
+        )!;
+        const height = stage.offsetHeight;
+        const pinTop = parseFloat(getComputedStyle(stage).top);
         for (let attempt = 0; attempt < 6; attempt += 1) {
           const wanted = at * height;
-          const now = 64 - track.getBoundingClientRect().top;
+          const now = pinTop - track.getBoundingClientRect().top;
           if (attempt > 0 && Math.abs(now - wanted) < 0.5) break;
           window.scrollTo(0, window.scrollY + wanted - now);
           await new Promise((done) =>

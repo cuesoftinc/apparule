@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../design/tokens.css";
+@import "../design/landing-tokens.css";
 
 /*
  * Tailwind 4 theme wired to the Apparule token layer (docs/design.md §2).
@@ -66,6 +67,26 @@
 
   /* Fonts — Inter with system-stack fallback (design.md §2 Type) */
   --font-sans: var(--ap-font-sans);
+
+  /* apparule.com landing (Figma file A, Landing page): scoped by
+     design/landing-tokens.css to the .landing wrapper */
+  --color-ln-ground: var(--ln-ground);
+  --color-ln-surface: var(--ln-surface);
+  --color-ln-raised: var(--ln-raised);
+  --color-ln-line: var(--ln-line);
+  --color-ln-text: var(--ln-text);
+  --color-ln-text-2: var(--ln-text-2);
+  --color-ln-accent: var(--ln-accent);
+  --color-ln-accent-pressed: var(--ln-accent-pressed);
+  --color-ln-accent-tint: var(--ln-accent-tint);
+  --color-ln-on-accent: var(--ln-on-accent);
+  --color-ln-fits: var(--ln-fits);
+  --color-ln-fits-tint: var(--ln-fits-tint);
+  --color-ln-scrim: var(--ln-scrim);
+  --color-ln-on-media: var(--ln-on-media);
+  --color-ln-badge-rim: var(--ln-badge-rim);
+  --font-ln-display: var(--font-ln-display-face), var(--ap-font-sans);
+  --font-ln-body: var(--font-ln-body-face), var(--ap-font-sans);
 }
 
 /* The "Apparule gradient" (accent-start → accent-end) as a background-image
