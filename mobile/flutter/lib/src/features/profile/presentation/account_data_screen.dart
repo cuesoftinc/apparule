@@ -82,7 +82,7 @@ class _AccountDataScreenState extends ConsumerState<AccountDataScreen> {
         AsyncError() => Center(
           child: StateMessage(
             kind: StateMessageKind.error,
-            icon: AppIcons.alert,
+            icon: AppIcons.alertCircle,
             title: l10n.settingsLoadFailedTitle,
             body: l10n.settingsLoadFailedBody,
             actionLabel: l10n.settingsLoadFailedRetry,

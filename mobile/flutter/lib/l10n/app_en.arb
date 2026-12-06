@@ -1351,7 +1351,7 @@
   "deleteConfirmLoading": "Deleting your account",
   "deleteConfirmError": "Couldn’t delete your account. Try again.",
   "deleteConfirmFieldLabel": "Confirmation",
-  "deleteConfirmHelper": "You have 30 days to change your mind. Sign in to cancel.",
+  "deleteConfirmHelper": "You have 30 days to change your mind.",
   "settingsBack": "Back",
   "designerOnboardingTitle": "Become a Designer",
   "designerOnboardingUsername": "Username",
