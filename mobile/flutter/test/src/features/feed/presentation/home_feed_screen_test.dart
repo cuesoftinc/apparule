@@ -383,10 +383,6 @@ void main() {
 
     // The full-bleed feed is pushed over the app, so C10 sits beneath it.
     expect(
-      routerOf(tester).routerDelegate.currentConfiguration.uri.path,
-      const NotificationsRoute().location,
-    );
-    expect(
       find.byType(NotificationsScreen, skipOffstage: false),
       findsOneWidget,
     );

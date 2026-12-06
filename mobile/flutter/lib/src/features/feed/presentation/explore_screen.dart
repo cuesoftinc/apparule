@@ -420,7 +420,7 @@ class _DiscoverSkeleton extends StatelessWidget {
 }
 
 /// The phone's three 172 high columns, or the iPad frames' 3 or 4 squarer ones.
-SliverGridDelegateWithFixedCrossAxisCount _gridDelegateOf(
+SliverGridDelegate _gridDelegateOf(
   BuildContext context,
 ) {
   final windowClass = context.windowClass;
