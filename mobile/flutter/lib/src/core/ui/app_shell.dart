@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:go_router/go_router.dart';
@@ -47,11 +48,15 @@ class AppShell extends StatelessWidget {
         );
       },
     );
+    // From medium up the side rail replaces the bottom bar.
+    final rail = context.windowClass.hasRail;
     return Scaffold(
-      extendBody: ios,
+      extendBody: ios && !rail,
       body: navigationShell,
       // Reels is always drawn on its dark immersive ground, in Light too.
-      bottomNavigationBar: onMedia
+      bottomNavigationBar: rail
+          ? null
+          : onMedia
           ? Theme(data: AppTheme.dark(), child: bar)
           : bar,
     );
