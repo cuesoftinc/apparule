@@ -30,7 +30,7 @@ void main() {
   });
 
   test('a tapped cover frame is a time inside the kept part', () {
-    // 5 s kept from 2 s: four frames, the third is the middle of the third quarter.
+    // 5 s kept from 2 s: the third of four frames is mid third quarter.
     final choices = const ReelDraft(
       video: '/c.mp4',
       clip: clip,
