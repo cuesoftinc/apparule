@@ -96,7 +96,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Reels'));
     await tester.pumpAndSettle();
-    expect(find.text('No looks yet'), findsOneWidget);
+    expect(find.text('No Reels yet'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Tagged'));
     await tester.pumpAndSettle();
