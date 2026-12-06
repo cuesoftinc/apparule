@@ -257,27 +257,39 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         ),
       ),
     );
-    return Center(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: _playerGap,
-        children: <Widget>[
-          player,
-          if (panel && current != null)
-            SizedBox(
-              width: width,
-              height: height,
-              child: Theme(
-                data: dark,
-                child: ReelCommentsSheet(
-                  key: ValueKey<String>(current.id),
-                  reelId: current.id,
-                  now: ref.read(clockProvider)(),
-                  panel: true,
+    // Centred on the whole window when that clears the rail, else in the
+    // space right of it.
+    final ios = AppPlatform.resolve(context).isIos;
+    final clear = AdaptiveMetrics.railClear(ios: ios);
+    final windowWidth = context.windowSize.width;
+    final group = panel ? 2 * width + _playerGap : width;
+    final windowLeft = (windowWidth - group) / 2;
+    final fits = windowLeft >= clear + AdaptiveMetrics.railGap;
+    return Align(
+      alignment: fits ? Alignment.centerLeft : Alignment.center,
+      child: Padding(
+        padding: EdgeInsets.only(left: fits ? windowLeft - clear : 0),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: _playerGap,
+          children: <Widget>[
+            player,
+            if (panel && current != null)
+              SizedBox(
+                width: width,
+                height: height,
+                child: Theme(
+                  data: dark,
+                  child: ReelCommentsSheet(
+                    key: ValueKey<String>(current.id),
+                    reelId: current.id,
+                    now: ref.read(clockProvider)(),
+                    panel: true,
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -10,6 +10,10 @@ enum AdaptiveFrameKind {
   region,
 }
 
+/// How wide a column frame is: the standard column, Discover's wider one or
+/// the post detail's two panes.
+enum AdaptiveColumn { standard, discover, post }
+
 /// The rail tabs of the iPad frames: seven items in this order.
 enum AdaptiveDestination {
   home('/'),
@@ -32,7 +36,7 @@ class AdaptiveSpec {
     required this.rail,
     required this.kind,
     required this.active,
-    this.columnWidth,
+    this.column = AdaptiveColumn.standard,
     this.immersive = false,
   });
 
@@ -42,8 +46,8 @@ class AdaptiveSpec {
   /// The rail item drawn active (null when no item is).
   final AdaptiveDestination? active;
 
-  /// An explicit column width (post detail), else the standard column.
-  final double? columnWidth;
+  /// Which width a column frame takes.
+  final AdaptiveColumn column;
 
   /// The route sits on the dark immersive ground (Reels).
   final bool immersive;
@@ -94,7 +98,7 @@ AdaptiveSpec adaptiveSpecFor(String path, WindowClass windowClass) {
   final rail = !_noRailPrefixes.any((prefix) => _under(path, prefix));
   final expanded = windowClass.isExpanded;
   var kind = AdaptiveFrameKind.column;
-  double? columnWidth;
+  var column = AdaptiveColumn.standard;
   var immersive = false;
   if (_under(path, '/reels')) {
     kind = AdaptiveFrameKind.region;
@@ -107,9 +111,9 @@ AdaptiveSpec adaptiveSpecFor(String path, WindowClass windowClass) {
       (path == '/notifications' || path == '/profile' || path == '/vault')) {
     kind = AdaptiveFrameKind.region;
   } else if (_under(path, '/discover') || _under(path, '/explore')) {
-    columnWidth = AdaptiveMetrics.discoverWidth(windowClass);
+    column = AdaptiveColumn.discover;
   } else if (expanded && _under(path, '/post')) {
-    columnWidth = AdaptiveMetrics.postWidth;
+    column = AdaptiveColumn.post;
   } else if (_under(path, '/capture')) {
     kind = AdaptiveFrameKind.region;
   }
@@ -117,7 +121,7 @@ AdaptiveSpec adaptiveSpecFor(String path, WindowClass windowClass) {
     rail: rail,
     kind: kind,
     active: _destinationOf(path),
-    columnWidth: columnWidth,
+    column: column,
     immersive: immersive,
   );
 }

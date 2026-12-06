@@ -34,9 +34,32 @@ class AdaptiveFrame extends StatelessWidget {
   /// How far content starts from the left edge once the rail is drawn.
   static double clearFor(AdaptiveSpec spec, {required bool ios}) {
     if (!spec.rail) return 0;
-    return ios
-        ? AdaptiveMetrics.railClearIos
-        : AdaptiveMetrics.railClearAndroid;
+    return AdaptiveMetrics.railClear(ios: ios);
+  }
+
+  /// A column frame's width in a window [windowWidth] wide whose rail ends
+  /// at [clear]: never under the rail.
+  static double columnWidthFor(
+    AdaptiveSpec spec,
+    double windowWidth,
+    WindowClass windowClass,
+    double clear,
+  ) {
+    return switch (spec.column) {
+      AdaptiveColumn.standard => AdaptiveMetrics.columnWidth(
+        windowWidth,
+        clear,
+      ),
+      AdaptiveColumn.discover => AdaptiveMetrics.discoverWidth(
+        windowWidth,
+        windowClass,
+        clear,
+      ),
+      AdaptiveColumn.post =>
+        windowClass.isExpanded
+            ? AdaptiveMetrics.postWidth(windowWidth, clear)
+            : AdaptiveMetrics.columnWidth(windowWidth, clear),
+    };
   }
 
   @override
@@ -48,15 +71,14 @@ class AdaptiveFrame extends StatelessWidget {
     final colors = context.appColors;
     final framed = !windowClass.isCompact;
     final clear = clearFor(spec, ios: ios);
-    final available = size.width - clear;
     final column = spec.kind == AdaptiveFrameKind.column && framed;
-    final width = column
-        ? (spec.columnWidth ??
-              AdaptiveMetrics.columnWidth(size.width, available))
-        : available;
-    final contentWidth = width < available ? width : available;
+    // A column is centred on the whole window, the rail floating over the
+    // margin; a region is everything right of the rail.
+    final contentWidth = column
+        ? columnWidthFor(spec, size.width, windowClass, clear)
+        : size.width - clear;
+    final columnLeft = column ? (size.width - contentWidth) / 2 : clear;
     final inner = media.copyWith(size: Size(contentWidth, size.height));
-    final columnLeft = clear + (available - contentWidth) / 2;
     final ground = !framed
         ? null
         : spec.immersive
@@ -69,23 +91,21 @@ class AdaptiveFrame extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            Padding(
-              padding: EdgeInsets.only(left: clear),
-              child: Align(
-                child: SizedBox(
-                  width: contentWidth,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: column ? colors.bgSurface : null,
-                      border: column
-                          ? Border.symmetric(
-                              vertical: BorderSide(color: colors.lineHairline),
-                            )
-                          : null,
-                    ),
-                    child: MediaQuery(data: inner, child: child),
-                  ),
+            Positioned(
+              left: columnLeft,
+              top: 0,
+              bottom: 0,
+              width: contentWidth,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: column ? colors.bgSurface : null,
+                  border: column
+                      ? Border.symmetric(
+                          vertical: BorderSide(color: colors.lineHairline),
+                        )
+                      : null,
                 ),
+                child: MediaQuery(data: inner, child: child),
               ),
             ),
             rail,

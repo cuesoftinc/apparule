@@ -30,15 +30,54 @@ void main() {
   });
 
   group('AdaptiveMetrics', () {
-    test('column widths match the frames', () {
-      expect(AdaptiveMetrics.columnWidth(744, 636), 520);
-      expect(AdaptiveMetrics.columnWidth(834, 726), 560);
-      expect(AdaptiveMetrics.columnWidth(1133, 1025), 560);
-      expect(AdaptiveMetrics.columnWidth(1194, 1086), 560);
+    test('the rail pill measures match the frames', () {
+      expect(AdaptiveMetrics.railWidth, 72);
+      expect(AdaptiveMetrics.railHeight, 408);
+      expect(AdaptiveMetrics.railInset, 23);
+      expect(AdaptiveMetrics.railClearIos, 95);
+      expect(AdaptiveMetrics.splitStart, 111);
+      expect(
+        AdaptiveMetrics.railPadding * 2 +
+            AdaptiveMetrics.railItem +
+            AdaptiveMetrics.railPitch * 6,
+        AdaptiveMetrics.railHeight,
+      );
     });
 
-    test('a narrow window shrinks the column to fit', () {
-      expect(AdaptiveMetrics.columnWidth(620, 500), 500);
+    test('column widths match the frames', () {
+      const clear = AdaptiveMetrics.railClearIos;
+      expect(AdaptiveMetrics.columnWidth(744, clear), 468);
+      expect(AdaptiveMetrics.columnWidth(834, clear), 528);
+      expect(AdaptiveMetrics.columnWidth(1133, clear), 561);
+      expect(AdaptiveMetrics.columnWidth(1194, clear), 561);
+    });
+
+    test('a column is centred on the window and never under the rail', () {
+      const clear = AdaptiveMetrics.railClearIos;
+      for (var width = 600.0; width <= 1400; width += 7) {
+        final column = AdaptiveMetrics.columnWidth(width, clear);
+        final left = (width - column) / 2;
+        expect(left, greaterThanOrEqualTo(clear + AdaptiveMetrics.railGap));
+      }
+      expect(AdaptiveMetrics.columnWidth(600, clear), 378);
+    });
+
+    test('discover and post columns fit beside the rail', () {
+      const clear = AdaptiveMetrics.railClearIos;
+      expect(
+        AdaptiveMetrics.discoverWidth(744, WindowClass.medium, clear),
+        468,
+      );
+      expect(
+        AdaptiveMetrics.discoverWidth(1133, WindowClass.expanded, clear),
+        911,
+      );
+      expect(
+        AdaptiveMetrics.discoverWidth(1194, WindowClass.expanded, clear),
+        960,
+      );
+      expect(AdaptiveMetrics.postWidth(1133, clear), 911);
+      expect(AdaptiveMetrics.postWidth(1600, clear), 980);
     });
 
     test('discover columns: 3 under 840, 4 from 840', () {
@@ -130,12 +169,12 @@ void main() {
 
     test('post detail widens to its two panes when expanded', () {
       expect(
-        adaptiveSpecFor('/post/p', WindowClass.medium).columnWidth,
-        isNull,
+        adaptiveSpecFor('/post/p', WindowClass.medium).column,
+        AdaptiveColumn.standard,
       );
       expect(
-        adaptiveSpecFor('/post/p', WindowClass.expanded).columnWidth,
-        AdaptiveMetrics.postWidth,
+        adaptiveSpecFor('/post/p', WindowClass.expanded).column,
+        AdaptiveColumn.post,
       );
     });
   });

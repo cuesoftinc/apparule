@@ -33,13 +33,15 @@ extension on AdaptiveDestination {
   };
 }
 
-/// AppSideRail — the Figma `Side Rail` (953:4585): seven labelled items,
-/// Home, Reels, Messages, Discover, Notifications, Create, You. iOS: a 96
-/// wide floating glass pill over the ground, native Liquid Glass on iOS 26
-/// and later, with nothing drawn under it so content shows around it (C61,
-/// C62). Android: a docked 96 dp Material 3 Expressive rail. The Messages
-/// and Notifications items carry a violet dot when unread; the You item
-/// shows the viewer's avatar.
+/// AppSideRail — the Figma `Side Rail` (953:4585). iOS: a compact 72 wide
+/// glass pill, icons only, floating over the ground and centred top to
+/// bottom, native Liquid Glass on iOS 26 and later, with nothing drawn under
+/// it so content shows around it (C61, C62). Android: a docked 96 dp
+/// Material 3 Expressive rail with labels. Seven items, Home, Reels,
+/// Messages, Discover, Notifications, Create, You; the active item sits in a
+/// filled circle, Messages and Notifications carry a violet dot when unread
+/// and the You item shows the viewer's avatar. Every item keeps its
+/// accessible name.
 class AppSideRail extends StatelessWidget {
   const AppSideRail({
     required this.active,
@@ -64,28 +66,47 @@ class AppSideRail extends StatelessWidget {
   final bool onMedia;
   final AppPlatform? platform;
 
-  static const double itemHeight = 64;
-  static const double _padding = 8;
+  /// The Android item's height (icon capsule over its label).
+  static const double androidItemHeight = 64;
+  static const double _androidPadding = 8;
 
-  /// Seven items plus the padding above and below: 466 high.
-  static const double height = itemHeight * 7 + _padding * 2 + 2;
+  /// The iOS pill's height: seven 58 items 56 apart inside 7 of edge and
+  /// padding.
+  static const double height = AdaptiveMetrics.railHeight;
 
   @override
   Widget build(BuildContext context) {
     final ios = AppPlatform.resolve(context, platform).isIos;
+    if (!ios) {
+      return _AndroidRail(
+        onMedia: onMedia,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: _androidPadding),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              for (final item in AdaptiveDestination.values)
+                _AndroidRailItem(rail: this, item: item),
+            ],
+          ),
+        ),
+      );
+    }
     final items = Padding(
-      padding: const EdgeInsets.symmetric(vertical: _padding),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+      padding: const EdgeInsets.all(AdaptiveMetrics.railPadding),
+      child: Stack(
+        clipBehavior: Clip.none,
         children: <Widget>[
-          for (final item in AdaptiveDestination.values)
-            _RailItem(rail: this, item: item, ios: ios),
+          for (final (index, item) in AdaptiveDestination.values.indexed)
+            Positioned(
+              left: 0,
+              top: index * AdaptiveMetrics.railPitch,
+              child: _RailItem(rail: this, item: item),
+            ),
         ],
       ),
     );
-    return ios
-        ? _IosRail(onMedia: onMedia, child: items)
-        : _AndroidRail(onMedia: onMedia, child: items);
+    return _IosRail(onMedia: onMedia, child: items);
   }
 }
 
@@ -98,13 +119,13 @@ class _IosRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final radius = BorderRadius.circular(48);
+    final radius = BorderRadius.circular(AdaptiveMetrics.railWidth / 2);
     final native =
         defaultTargetPlatform == TargetPlatform.iOS &&
         PlatformVersion.isIOS26OrLater;
     final sized = SizedBox(
       width: AdaptiveMetrics.railWidth,
-      height: AppSideRail.height,
+      height: AdaptiveMetrics.railHeight,
       child: child,
     );
     final pill = native
@@ -160,7 +181,7 @@ class _AndroidRail extends StatelessWidget {
         border: Border(right: BorderSide(color: colors.lineHairline)),
       ),
       child: SizedBox(
-        width: AdaptiveMetrics.railWidth,
+        width: AdaptiveMetrics.railWidthAndroid,
         height: double.infinity,
         child: SafeArea(right: false, child: Center(child: child)),
       ),
@@ -169,11 +190,94 @@ class _AndroidRail extends StatelessWidget {
 }
 
 class _RailItem extends StatelessWidget {
-  const _RailItem({required this.rail, required this.item, required this.ios});
+  const _RailItem({required this.rail, required this.item});
 
   final AppSideRail rail;
   final AdaptiveDestination item;
-  final bool ios;
+
+  static const double _dotSize = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final selected = item == rail.active;
+    final ink = selected ? colors.accentPressed : colors.textPrimary;
+    final dot =
+        (item == AdaptiveDestination.messages && rail.messagesUnread) ||
+        (item == AdaptiveDestination.notifications && rail.notificationsUnread);
+    final glyph = item == AdaptiveDestination.you
+        ? Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: selected ? colors.accentDefault : colors.lineHairline,
+              ),
+            ),
+            child: Avatar(
+              name: rail.youName,
+              size: AvatarSize.xs,
+              image: rail.youImage,
+            ),
+          )
+        : Icon(item.icon, size: 24, color: ink);
+    return Semantics(
+      label: item.label,
+      value: dot ? 'unread' : null,
+      selected: selected,
+      button: true,
+      excludeSemantics: true,
+      child: AppTapArea(
+        onPressed: () => rail.onSelect(item),
+        radius: BorderRadius.circular(AdaptiveMetrics.railItem / 2),
+        isButton: false,
+        excludeSemantics: false,
+        dim: false,
+        builder: (context, state) => SizedBox(
+          width: AdaptiveMetrics.railItem,
+          height: AdaptiveMetrics.railItem,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: <Widget>[
+              Container(
+                width: AdaptiveMetrics.railItem,
+                height: AdaptiveMetrics.railItem,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: selected ? colors.accentTint : null,
+                  shape: BoxShape.circle,
+                ),
+                child: glyph,
+              ),
+              if (dot)
+                Positioned(
+                  left: 35,
+                  top: 15,
+                  child: ExcludeSemantics(
+                    child: Container(
+                      width: _dotSize,
+                      height: _dotSize,
+                      decoration: BoxDecoration(
+                        color: colors.accentDefault,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: colors.glassBar, width: 2),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AndroidRailItem extends StatelessWidget {
+  const _AndroidRailItem({required this.rail, required this.item});
+
+  final AppSideRail rail;
+  final AdaptiveDestination item;
 
   @override
   Widget build(BuildContext context) {
@@ -212,8 +316,8 @@ class _RailItem extends StatelessWidget {
         excludeSemantics: false,
         dim: false,
         builder: (context, state) => SizedBox(
-          width: AdaptiveMetrics.railWidth,
-          height: AppSideRail.itemHeight,
+          width: AdaptiveMetrics.railWidthAndroid,
+          height: AppSideRail.androidItemHeight,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
@@ -243,7 +347,7 @@ class _RailItem extends StatelessWidget {
                             color: colors.accentDefault,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: ios ? colors.glassBar : colors.bgSurface,
+                              color: colors.bgSurface,
                               width: 2,
                             ),
                           ),
