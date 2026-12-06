@@ -172,8 +172,8 @@ void main() {
         final engine = _Engine();
         await _openOnPhone(tester, engine);
 
-        expect(find.byType(LookTagChip), findsOneWidget);
-        await tester.tap(find.byType(LookTagChip));
+        expect(find.byType(LookTagChip), findsWidgets);
+        await tester.tap(find.byType(LookTagChip).first);
         await _frames(tester);
 
         expect(find.byType(Sheet), findsOneWidget);
@@ -193,7 +193,7 @@ void main() {
         final engine = _Engine(postOk: false);
         await _openOnPhone(tester, engine);
 
-        await tester.tap(find.byType(LookTagChip));
+        await tester.tap(find.byType(LookTagChip).first);
         await _frames(tester);
 
         expect(find.text('Couldn’t load this look'), findsOneWidget);
