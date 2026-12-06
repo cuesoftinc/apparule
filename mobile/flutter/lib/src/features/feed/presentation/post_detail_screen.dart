@@ -33,18 +33,15 @@ class PostDetailScreen extends ConsumerWidget {
   const PostDetailScreen({
     required this.postId,
     this.embedded = false,
-    this.onBack,
     super.key,
   });
 
   final String postId;
 
   /// Drawn inside a pane (Notifications on an expanded window): the single
-  /// column, never the media-beside-details layout.
+  /// column, never the media-beside-details layout, and a title with no back
+  /// arrow.
   final bool embedded;
-
-  /// Replaces leaving the route.
-  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,17 +73,18 @@ class PostDetailScreen extends ConsumerWidget {
             bottom: false,
             child: AppHeader(
               title: l10n.postDetailTitle,
-              backLabel: l10n.screenBackLabel,
-              onBack: () {
-                if (onBack != null) {
-                  onBack!();
-                } else if (context.canPop()) {
-                  context.pop();
-                } else {
-                  // Deep-linked (`/p/{post_id}` app link) with an empty stack.
-                  const HomeRoute().go(context);
-                }
-              },
+              backLabel: embedded ? null : l10n.screenBackLabel,
+              onBack: embedded
+                  ? null
+                  : () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        // Deep-linked (`/p/{post_id}` app link) with an empty
+                        // stack.
+                        const HomeRoute().go(context);
+                      }
+                    },
             ),
           ),
           Expanded(child: _body(context, ref, state, card)),
