@@ -33,7 +33,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { formatMoney } from "@/lib/format";
 import type { Reel, ReelsTab } from "@/models/entities/reel";
 import styles from "./reels.module.css";
-import { usePrefersReducedMotion } from "./use-media-query";
+import { useNativeHls, usePrefersReducedMotion } from "./use-media-query";
 
 const TABS: { key: ReelsTab; label: string }[] = [
   { key: "reels", label: "Reels" },
@@ -183,14 +183,7 @@ export function ReelPlayer({
   const wantsPlay = manual ?? !reduced;
   const playing = wantsPlay && !failed && !processing;
 
-  // The video element exists only where the browser plays HLS natively;
-  // everywhere else the poster stands in and the track runs on the clip's length.
-  const [native, setNative] = useState(false);
-  useEffect(() => {
-    if (!manifest) return;
-    const probe = document.createElement("video");
-    setNative(probe.canPlayType("application/vnd.apple.mpegurl") !== "");
-  }, [manifest]);
+  const native = useNativeHls();
   const useVideo = Boolean(manifest) && native;
 
   useEffect(() => {

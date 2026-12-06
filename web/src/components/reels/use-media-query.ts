@@ -18,3 +18,20 @@ export function useMediaQuery(query: string, fallback = false): boolean {
 export function usePrefersReducedMotion(): boolean {
   return useMediaQuery("(prefers-reduced-motion: reduce)");
 }
+
+function canPlayHlsNatively(): boolean {
+  return (
+    document
+      .createElement("video")
+      .canPlayType("application/vnd.apple.mpegurl") !== ""
+  );
+}
+
+/** True where the browser plays HLS itself (Safari); elsewhere the poster stands in. */
+export function useNativeHls(): boolean {
+  return useSyncExternalStore(
+    () => () => {},
+    canPlayHlsNatively,
+    () => false,
+  );
+}
