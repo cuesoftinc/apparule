@@ -5,6 +5,7 @@
 DEPS   ?= postgres kafka kafka-init redis seaweedfs
 KEY_ID ?= $(shell date +%Y-%m)
 JOB    ?= captures
+DEPLOYED_REF ?= origin/main
 
 # LIVE_PUBLIC_HOST is where a phone reaches MediaMTX (RTMP 1935, HLS 8888) on this machine; compose reads it from the environment.
 export LIVE_PUBLIC_HOST ?= $(shell ipconfig getifaddr en0 2>/dev/null || echo localhost)
@@ -22,7 +23,7 @@ SEED_IMAGES_SRC   ?= $(HOME)/work/apparule-seed-intl/images
 SEED_REELS_DIR    ?= $(CURDIR)/dev/seed/reels
 SEED_REELS_SRC    ?= $(HOME)/work/apparule-seed-intl/reels
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile caption-boxes web-glyph walker-clip ankara-print \
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile caption-boxes web-glyph walker-clip ankara-print \
         test-common-short check-dd-version verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
@@ -116,6 +117,9 @@ apple-issuer: ## Run the test-only local Apple on :9099 and print the APPLE_* se
 
 jobs: api/common/.env ## Run one api/common sweep: make jobs JOB=captures|orders|payments|retention|reconcile|migrate
 	cd api/common && go run ./cmd/jobs "$(JOB)"
+
+sandbox-migrate-preflight: ## Read-only: applied against pending migrations on the sandbox DB, refuses on a file that differs from DEPLOYED_REF (default origin/main)
+	DEPLOYED_REF="$(DEPLOYED_REF)" doppler run -p apparule -c stg -- scripts/sandbox-migrate-preflight.sh
 
 run-uploads: api/uploads/.env ## Run api/uploads natively on :8082
 	cd api/uploads && npm ci && npm run dev
