@@ -23,7 +23,11 @@ export function MessagesHome() {
           </span>
         </header>
         <ChatSkeleton />
-        <Composer onSend={() => undefined} onPhoto={() => undefined} lockedReason="Message" />
+        <Composer
+          onSend={() => undefined}
+          onPhoto={() => undefined}
+          lockedReason="Message"
+        />
       </div>
     );
   }

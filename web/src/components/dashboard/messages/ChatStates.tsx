@@ -23,7 +23,9 @@ export function ChatSkeleton() {
           aria-hidden="true"
           className={sent ? "flex justify-end" : "flex items-end gap-2"}
         >
-          {sent ? null : <span className="size-6 shrink-0 rounded-pill bg-border" />}
+          {sent ? null : (
+            <span className="size-6 shrink-0 rounded-pill bg-border" />
+          )}
           <span
             className={
               sent
@@ -55,7 +57,9 @@ export function ChatIntro({
       className="flex flex-1 flex-col items-center justify-center gap-1 px-6 text-center"
     >
       <Face src={src} name={name} size={96} />
-      <p className="mt-2 font-display text-body-lg font-bold text-text">{name}</p>
+      <p className="mt-2 font-display text-body-lg font-bold text-text">
+        {name}
+      </p>
       <p className="text-micro text-text-2">{handle}</p>
       {profileHref ? (
         <Link
@@ -94,13 +98,7 @@ export function StaleBanner({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-export function NoAccessCard({
-  title,
-  body,
-}: {
-  title: string;
-  body: string;
-}) {
+export function NoAccessCard({ title, body }: { title: string; body: string }) {
   return (
     <div
       role="status"

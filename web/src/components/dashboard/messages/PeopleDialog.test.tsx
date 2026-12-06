@@ -25,17 +25,40 @@ vi.mock("@/controllers/use-create-conversation", () => ({
 import { PeopleDialog, type PeopleDialogProps } from "./PeopleDialog";
 
 const person = (id: string, name: string, designer = false): Recipient => ({
-  account: { id, username: id, display_name: name, avatar_url: null, is_designer: designer },
+  account: {
+    id,
+    username: id,
+    display_name: name,
+    avatar_url: null,
+    is_designer: designer,
+  },
   city: "Lagos",
   you_follow: true,
 });
-const PEOPLE = [person("tunde", "Tunde Bello"), person("kola", "Kola Studio", true), person("emeka", "Emeka Eze")];
+const PEOPLE = [
+  person("tunde", "Tunde Bello"),
+  person("kola", "Kola Studio", true),
+  person("emeka", "Emeka Eze"),
+];
 
-const loaded = (items = PEOPLE) => ({ items, loading: false, error: false, retry: vi.fn() });
+const loaded = (items = PEOPLE) => ({
+  items,
+  loading: false,
+  error: false,
+  retry: vi.fn(),
+});
 
 function setup(over: Partial<PeopleDialogProps> = {}) {
   const onCreated = vi.fn();
-  render(<PeopleDialog open onOpenChange={vi.fn()} mode="message" onCreated={onCreated} {...over} />);
+  render(
+    <PeopleDialog
+      open
+      onOpenChange={vi.fn()}
+      mode="message"
+      onCreated={onCreated}
+      {...over}
+    />,
+  );
   return onCreated;
 }
 
@@ -52,7 +75,9 @@ describe("New Message", () => {
     setup();
     expect(screen.getByText("New Message")).toBeInTheDocument();
     expect(screen.getByText("People You Follow")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Create a Group" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Create a Group" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Chat" })).toBeDisabled();
     expect(screen.getByText("Designer · Lagos")).toBeInTheDocument();
     expect(screen.getByText("@tunde · Lagos")).toBeInTheDocument();
@@ -66,25 +91,36 @@ describe("New Message", () => {
     expect(screen.getByTestId("person-chip")).toHaveTextContent("Kola Studio");
     await userEvent.click(screen.getByRole("button", { name: "Chat" }));
     expect(createMock).toHaveBeenCalledWith(["kola"], undefined);
-    await vi.waitFor(() => expect(onCreated).toHaveBeenCalledWith({ id: "conv-new" }));
+    await vi.waitFor(() =>
+      expect(onCreated).toHaveBeenCalledWith({ id: "conv-new" }),
+    );
   });
 
   it("the chip's cross removes the person", async () => {
     setup();
     await userEvent.click(screen.getByRole("button", { name: /Tunde Bello/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Remove Tunde Bello" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove Tunde Bello" }),
+    );
     expect(screen.queryByTestId("person-chip")).toBeNull();
   });
 
   it("Show designers only narrows the list", async () => {
     setup();
-    await userEvent.click(screen.getByRole("button", { name: "Show designers only" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Show designers only" }),
+    );
     expect(screen.getByText("Kola Studio")).toBeInTheDocument();
     expect(screen.queryByText("Tunde Bello")).toBeNull();
   });
 
   it("Loading shows skeleton rows", () => {
-    recipientsMock.mockReturnValue({ items: [], loading: true, error: false, retry: vi.fn() });
+    recipientsMock.mockReturnValue({
+      items: [],
+      loading: true,
+      error: false,
+      retry: vi.fn(),
+    });
     setup();
     expect(screen.getAllByTestId("person-skeleton")).toHaveLength(4);
   });
@@ -92,13 +128,21 @@ describe("New Message", () => {
   it("an empty search says No accounts match", async () => {
     recipientsMock.mockReturnValue(loaded([]));
     setup();
-    await userEvent.type(screen.getByRole("searchbox", { name: "Search people" }), "zz");
+    await userEvent.type(
+      screen.getByRole("searchbox", { name: "Search people" }),
+      "zz",
+    );
     expect(screen.getByText("No accounts match")).toBeInTheDocument();
   });
 
   it("Error offers Try Again", async () => {
     const retry = vi.fn();
-    recipientsMock.mockReturnValue({ items: [], loading: false, error: true, retry });
+    recipientsMock.mockReturnValue({
+      items: [],
+      loading: false,
+      error: true,
+      retry,
+    });
     setup();
     expect(screen.getByText("Couldn’t load results")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
@@ -107,7 +151,10 @@ describe("New Message", () => {
 
   it("a search shows Results and hides Create a Group", async () => {
     setup();
-    await userEvent.type(screen.getByRole("searchbox", { name: "Search people" }), "tu");
+    await userEvent.type(
+      screen.getByRole("searchbox", { name: "Search people" }),
+      "tu",
+    );
     expect(screen.getByText("Results")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Create a Group" })).toBeNull();
   });
@@ -116,7 +163,9 @@ describe("New Message", () => {
 describe("New Group", () => {
   async function openGroup() {
     const onCreated = setup();
-    await userEvent.click(screen.getByRole("button", { name: "Create a Group" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create a Group" }),
+    );
     return onCreated;
   }
 
@@ -170,7 +219,9 @@ describe("New Group", () => {
 describe("Add People", () => {
   it("adds to the group and hides people already in it", async () => {
     const onCreated = setup({ mode: "add", groupId: "g1", current: ["tunde"] });
-    expect(screen.getByRole("heading", { name: "Add People" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Add People" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Tunde Bello")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /Kola Studio/ }));
     await userEvent.click(screen.getByRole("button", { name: "Add" }));

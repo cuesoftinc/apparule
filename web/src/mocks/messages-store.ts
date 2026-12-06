@@ -229,8 +229,18 @@ export function seedChat(): ChatState {
     row("conv-sent-ada", "direct", [["adaeze"]], { request_sent: true }),
   ];
   const messages: MsgRow[] = [
-    msg("conv-nneka", "nnekaobi", 90, "Can you make it in ivory, with slightly longer sleeves?"),
-    msg("conv-nneka", VIEWER, 60, "Yes, I can do ivory with longer sleeves. Ready in five days."),
+    msg(
+      "conv-nneka",
+      "nnekaobi",
+      90,
+      "Can you make it in ivory, with slightly longer sleeves?",
+    ),
+    msg(
+      "conv-nneka",
+      VIEWER,
+      60,
+      "Yes, I can do ivory with longer sleeves. Ready in five days.",
+    ),
     msg("conv-nneka", "nnekaobi", 2, "Love the colour!", {
       kind: "story_reply",
       shared_ref: {
@@ -240,16 +250,29 @@ export function seedChat(): ChatState {
         thumb_url: "/demo/outfit-w10.jpg",
       },
     }),
-    msg("conv-atelier-fans", "kolastudio", 120, "Nneka joined the group", { kind: "system", sender: null }),
+    msg("conv-atelier-fans", "kolastudio", 120, "Nneka joined the group", {
+      kind: "system",
+      sender: null,
+    }),
     msg("conv-atelier-fans", "chidiokafor", 14, "I can bring the fabric"),
     msg("conv-tunde", "tundebello", 180, "Sent a look", {
       kind: "shared_post",
       shared_ref: { type: "post", id: "post-agbada", available: true },
     }),
     msg("conv-lfw-crew", "femiadeyemi", 2880, "Doors open at 6pm"),
-    msg("conv-request-tolu", "toluadeyemi", 180, "Hi, I love your Ankara suit. Is it available in my size?"),
+    msg(
+      "conv-request-tolu",
+      "toluadeyemi",
+      180,
+      "Hi, I love your Ankara suit. Is it available in my size?",
+    ),
     msg("conv-request-femi", "femiadeyemi", 1440, "Do you ship to London?"),
-    msg("conv-sent-ada", VIEWER, 45, "Hi Ada, yes, the Ankara suit is available in your size."),
+    msg(
+      "conv-sent-ada",
+      VIEWER,
+      45,
+      "Hi Ada, yes, the Ankara suit is available in your size.",
+    ),
   ];
   return {
     conversations,
@@ -506,7 +529,9 @@ export function conversationView(
       role: m.role,
       state: m.state,
     })),
-    muted_until: c.muted ? new Date(now() + 365 * 24 * 60 * MINUTE).toISOString() : null,
+    muted_until: c.muted
+      ? new Date(now() + 365 * 24 * 60 * MINUTE).toISOString()
+      : null,
     ...(c.incoming_request && requestFrom
       ? {
           request: {
@@ -571,16 +596,11 @@ export function createConversation(
   const id = `conv-${++store.chat.seq}-${Date.now().toString(36)}`;
   const known = usernames.every((u) => person(u)?.followed);
   const others: [string][] = usernames.map((u) => [u]);
-  const created = row(
-    id,
-    usernames.length === 1 ? "direct" : "group",
-    others,
-    {
-      title: usernames.length === 1 ? null : (input.title?.trim() || null),
-      created_by: VIEWER,
-      request_sent: usernames.length === 1 && !known,
-    },
-  );
+  const created = row(id, usernames.length === 1 ? "direct" : "group", others, {
+    title: usernames.length === 1 ? null : input.title?.trim() || null,
+    created_by: VIEWER,
+    request_sent: usernames.length === 1 && !known,
+  });
   if (usernames.length > 1) {
     created.members[0]!.role = "owner";
     store.chat.messages.push(
@@ -645,7 +665,10 @@ export function listMessages(
   if (opts.after) {
     const at = all.findIndex((m) => m.id === opts.after);
     const items = (at < 0 ? all : all.slice(at + 1)).slice(0, opts.limit);
-    return { items: items.map((m) => messageView(store, m, c)), next_cursor: null };
+    return {
+      items: items.map((m) => messageView(store, m, c)),
+      next_cursor: null,
+    };
   }
   const end = opts.before
     ? all.findIndex((m) => m.id === opts.before)
@@ -712,7 +735,9 @@ export function sendMessage(
     sender: VIEWER,
     kind: input.kind,
     body: input.body?.trim() ?? null,
-    ...(input.shared_ref ? { shared_ref: { ...input.shared_ref, available: true } } : {}),
+    ...(input.shared_ref
+      ? { shared_ref: { ...input.shared_ref, available: true } }
+      : {}),
     reply_to_id: input.reply_to_id ?? null,
     created_at: at,
     visible_at: at,
@@ -837,18 +862,18 @@ export function removeMember(
   if (!m) throw new MockApiError("not_found", "Member not found", 404);
   const leaving = target === VIEWER;
   if (!leaving && viewerMember(c)!.role !== "owner") {
-    throw new MockApiError("forbidden", "Only the owner can remove people", 403);
+    throw new MockApiError(
+      "forbidden",
+      "Only the owner can remove people",
+      403,
+    );
   }
   m.state = leaving ? "left" : "removed";
   const name = refOf(store, target).display_name;
   store.chat.messages.push(
-    msg(
-      id,
-      null,
-      0,
-      leaving ? "You left the group" : `${name} was removed`,
-      { kind: "system" },
-    ),
+    msg(id, null, 0, leaving ? "You left the group" : `${name} was removed`, {
+      kind: "system",
+    }),
   );
 }
 

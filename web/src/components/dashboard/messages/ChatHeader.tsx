@@ -38,7 +38,11 @@ export function ChatHeader({
     group && people.length >= 2 ? (
       <span className="relative size-8 shrink-0" data-lead="group">
         <span className="absolute left-0 top-0">
-          <Face src={people[0]!.avatar_url} name={people[0]!.display_name} size={22} />
+          <Face
+            src={people[0]!.avatar_url}
+            name={people[0]!.display_name}
+            size={22}
+          />
         </span>
         <span className="absolute left-2.5 top-2.5">
           <Face
@@ -75,12 +79,21 @@ export function ChatHeader({
           }
         >
           {profileHref ? (
-            <Link href={profileHref} role="menuitem" className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-body text-text hover:bg-border/30">
+            <Link
+              href={profileHref}
+              role="menuitem"
+              className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-body text-text hover:bg-border/30"
+            >
               <User size={18} aria-hidden className="shrink-0" />
               View Profile
             </Link>
           ) : null}
-          <MenuItem icon={Flag} label="Report" onSelect={onReport} destructive />
+          <MenuItem
+            icon={Flag}
+            label="Report"
+            onSelect={onReport}
+            destructive
+          />
           <MenuItem icon={Ban} label="Block" onSelect={onBlock} destructive />
         </Popover>
       )}

@@ -38,7 +38,10 @@ export function ReportDialog({
     onClose();
   };
   return (
-    <RadixDialog.Root open={target !== null} onOpenChange={(o) => !o && close()}>
+    <RadixDialog.Root
+      open={target !== null}
+      onOpenChange={(o) => !o && close()}
+    >
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-30 bg-scrim/40" />
         <RadixDialog.Content

@@ -44,7 +44,10 @@ export function MessageActionsDialog({
   const viewportW = typeof window === "undefined" ? 1440 : window.innerWidth;
 
   return (
-    <RadixDialog.Root open={target !== null} onOpenChange={(o) => !o && close()}>
+    <RadixDialog.Root
+      open={target !== null}
+      onOpenChange={(o) => !o && close()}
+    >
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-30 bg-scrim/50 motion-reduce:animate-none" />
         <RadixDialog.Content
@@ -110,29 +113,55 @@ export function MessageActionsDialog({
               ) : null}
             </>
           ) : null}
-          <div
-            className="fixed left-1/2 top-1/2 w-[min(340px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[24px] bg-bg-elev py-2 shadow-lg"
-          >
+          <div className="fixed left-1/2 top-1/2 w-[min(340px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[24px] bg-bg-elev py-2 shadow-lg">
             <RadixDialog.Title className="px-4 pb-1 pt-2 text-center font-display text-body-lg font-bold text-text">
               Message
             </RadixDialog.Title>
             {entry ? (
               <>
-                <button type="button" className={clsx(ROW, "text-text")} onClick={() => { onReply(entry); close(); }}>
+                <button
+                  type="button"
+                  className={clsx(ROW, "text-text")}
+                  onClick={() => {
+                    onReply(entry);
+                    close();
+                  }}
+                >
                   <MessageSquare size={20} aria-hidden />
                   Reply
                 </button>
-                <button type="button" className={clsx(ROW, "text-text")} onClick={() => { onCopy(entry); close(); }}>
+                <button
+                  type="button"
+                  className={clsx(ROW, "text-text")}
+                  onClick={() => {
+                    onCopy(entry);
+                    close();
+                  }}
+                >
                   <Link2 size={20} aria-hidden />
                   Copy
                 </button>
                 {mine ? (
-                  <button type="button" className={clsx(ROW, "text-error")} onClick={() => { onDelete(entry); close(); }}>
+                  <button
+                    type="button"
+                    className={clsx(ROW, "text-error")}
+                    onClick={() => {
+                      onDelete(entry);
+                      close();
+                    }}
+                  >
                     <X size={20} aria-hidden />
                     Delete for Everyone
                   </button>
                 ) : (
-                  <button type="button" className={clsx(ROW, "text-error")} onClick={() => { onReport(entry); close(); }}>
+                  <button
+                    type="button"
+                    className={clsx(ROW, "text-error")}
+                    onClick={() => {
+                      onReport(entry);
+                      close();
+                    }}
+                  >
                     <Flag size={20} aria-hidden />
                     Report
                   </button>

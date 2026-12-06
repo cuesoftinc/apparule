@@ -62,14 +62,16 @@ export function ChatPane({ id }: { id: string }) {
   const toast = (message: string, kind: "neutral" | "error" = "neutral") =>
     showToast({ kind, message });
 
-  const active = conversation?.members.filter((m) => m.state === "active") ?? [];
+  const active =
+    conversation?.members.filter((m) => m.state === "active") ?? [];
   const others = active.filter((m) => m.account.id !== viewerId);
   const isGroup = conversation?.kind === "group";
   const other = others[0]?.account;
   const people = others.map((m) => m.account);
   const requestFrom = conversation?.request?.from;
   const title = isGroup
-    ? (conversation?.title ?? others.map((m) => m.account.display_name).join(", "))
+    ? (conversation?.title ??
+      others.map((m) => m.account.display_name).join(", "))
     : (requestFrom?.display_name ?? other?.display_name ?? "Message");
   const status = requestFrom
     ? "Message request"
@@ -168,7 +170,10 @@ export function ChatPane({ id }: { id: string }) {
   if (chat.loading) {
     body = (
       <>
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4" aria-hidden="true">
+        <header
+          className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4"
+          aria-hidden="true"
+        >
           <span className="size-8 rounded-pill bg-border" />
           <span className="flex flex-col gap-1.5">
             <span className="h-2.5 w-24 rounded-pill bg-border" />
@@ -176,7 +181,11 @@ export function ChatPane({ id }: { id: string }) {
           </span>
         </header>
         <ChatSkeleton />
-        <Composer onSend={() => undefined} onPhoto={() => undefined} lockedReason="Message" />
+        <Composer
+          onSend={() => undefined}
+          onPhoto={() => undefined}
+          lockedReason="Message"
+        />
       </>
     );
   } else if (chat.failed || !conversation) {
@@ -206,7 +215,9 @@ export function ChatPane({ id }: { id: string }) {
             name={title}
             handle={other ? `@${other.username}` : ""}
             src={other?.avatar_url}
-            profileHref={!isGroup && other ? `/dashboard/${other.username}` : undefined}
+            profileHref={
+              !isGroup && other ? `/dashboard/${other.username}` : undefined
+            }
           />
         ) : (
           <div
@@ -250,11 +261,17 @@ export function ChatPane({ id }: { id: string }) {
               );
             })}
             {typing && !locked ? (
-              <TypingBubble src={other?.avatar_url} name={other?.display_name ?? title} />
+              <TypingBubble
+                src={other?.avatar_url}
+                name={other?.display_name ?? title}
+              />
             ) : null}
             {waiting ? (
               <div className="flex justify-center px-4 py-2">
-                <span data-testid="waiting-pill" className="rounded-pill bg-raised px-3 py-1 text-micro text-text-2">
+                <span
+                  data-testid="waiting-pill"
+                  className="rounded-pill bg-raised px-3 py-1 text-micro text-text-2"
+                >
                   Waiting for them to accept
                 </span>
               </div>
@@ -265,7 +282,9 @@ export function ChatPane({ id }: { id: string }) {
           <RequestBar
             from={requestFrom}
             working={working}
-            onAccept={() => void runAnswer(chat.accept, () => toast("Request accepted"))}
+            onAccept={() =>
+              void runAnswer(chat.accept, () => toast("Request accepted"))
+            }
             onDecline={() =>
               void runAnswer(chat.decline, () => {
                 toast("Request declined");
@@ -288,7 +307,9 @@ export function ChatPane({ id }: { id: string }) {
                 : null
             }
             onCancelReply={() => setReplyTarget(null)}
-            onPhoto={() => toast("Photos in chats are coming in a later update.")}
+            onPhoto={() =>
+              toast("Photos in chats are coming in a later update.")
+            }
             onSend={(text) => {
               afterSend(chat.send(text, replyTarget?.message.id));
               setReplyTarget(null);
@@ -300,7 +321,11 @@ export function ChatPane({ id }: { id: string }) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1" data-testid="chat-pane" data-conversation={id}>
+    <div
+      className="flex min-h-0 flex-1"
+      data-testid="chat-pane"
+      data-conversation={id}
+    >
       <section
         aria-label="Conversation"
         className={clsx(
@@ -324,7 +349,9 @@ export function ChatPane({ id }: { id: string }) {
             onRetry={() => void chat.reload()}
             onAdd={() => setAddOpen(true)}
             onMute={(m) =>
-              void chat.setMuted(m).catch(() => toast("Couldn’t change that. Try again.", "error"))
+              void chat
+                .setMuted(m)
+                .catch(() => toast("Couldn’t change that. Try again.", "error"))
             }
             onLeave={() =>
               void runAnswer(
@@ -333,24 +360,35 @@ export function ChatPane({ id }: { id: string }) {
               )
             }
             onRemove={(accountId) =>
-              void runAnswer(() => chat.removeMember(accountId), () => toast("Removed from the group"))
+              void runAnswer(
+                () => chat.removeMember(accountId),
+                () => toast("Removed from the group"),
+              )
             }
             onReport={() =>
-              setReportTarget({ kind: "conversation", id, title: "Report Group" })
+              setReportTarget({
+                kind: "conversation",
+                id,
+                title: "Report Group",
+              })
             }
           />
         </aside>
       ) : null}
       <MessageActionsDialog
         target={actions}
-        reaction={actions ? chat.reactions[actions.entry.message.id] : undefined}
+        reaction={
+          actions ? chat.reactions[actions.entry.message.id] : undefined
+        }
         onClose={() => setActions(null)}
         onReply={(e) => setReplyTarget(e)}
         onCopy={(e) => void copy(e)}
         onDelete={(e) =>
           void chat
             .removeMessage(e.message.id)
-            .catch(() => toast("Couldn’t delete the message. Try again.", "error"))
+            .catch(() =>
+              toast("Couldn’t delete the message. Try again.", "error"),
+            )
         }
         onReact={(e, emoji) => chat.react(e.message.id, emoji)}
         onReport={(e) =>

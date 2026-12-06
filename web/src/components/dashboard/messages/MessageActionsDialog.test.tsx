@@ -6,7 +6,14 @@ import userEvent from "@testing-library/user-event";
 import type { ChatEntry } from "@/controllers/use-conversation";
 import { MessageActionsDialog, QUICK_REACTIONS } from "./MessageActionsDialog";
 
-const rect = { top: 200, left: 40, right: 300, bottom: 240, width: 260, height: 40 } as DOMRect;
+const rect = {
+  top: 200,
+  left: 40,
+  right: 300,
+  bottom: 240,
+  width: 260,
+  height: 40,
+} as DOMRect;
 const entry = (mine: boolean): ChatEntry => ({
   mine,
   state: "sent",
@@ -53,7 +60,9 @@ describe("MessageActionsDialog", () => {
   it("your own message offers Delete for Everyone and no Report", async () => {
     const fns = setup(true);
     expect(screen.queryByRole("button", { name: "Report" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Delete for Everyone" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete for Everyone" }),
+    );
     expect(fns.onDelete).toHaveBeenCalledOnce();
   });
 
@@ -69,7 +78,10 @@ describe("MessageActionsDialog", () => {
     const fns = setup(false, "🔥");
     const row = screen.getByRole("group", { name: "Reactions" });
     expect(row.querySelectorAll("button")).toHaveLength(QUICK_REACTIONS.length);
-    expect(screen.getByRole("button", { name: "React 🔥" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "React 🔥" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await userEvent.click(screen.getByRole("button", { name: "React ❤️" }));
     expect(fns.onReact).toHaveBeenCalledWith(expect.anything(), "❤️");
   });

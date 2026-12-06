@@ -144,17 +144,17 @@ describe("messages", () => {
   });
 
   it("delete for everyone leaves a tombstone, only for the sender", () => {
-    const own = listMessages(store, "conv-nneka", VIEWER, { limit: 50 }).items.find(
-      (m) => m.sender?.username === VIEWER,
-    )!;
+    const own = listMessages(store, "conv-nneka", VIEWER, {
+      limit: 50,
+    }).items.find((m) => m.sender?.username === VIEWER)!;
     deleteMessage(store, "conv-nneka", own.id, VIEWER);
-    const after = listMessages(store, "conv-nneka", VIEWER, { limit: 50 }).items.find(
-      (m) => m.id === own.id,
-    )!;
+    const after = listMessages(store, "conv-nneka", VIEWER, {
+      limit: 50,
+    }).items.find((m) => m.id === own.id)!;
     expect(after).toMatchObject({ deleted: true, body: null });
-    const theirs = listMessages(store, "conv-nneka", VIEWER, { limit: 50 }).items.find(
-      (m) => m.sender?.username === "nnekaobi",
-    )!;
+    const theirs = listMessages(store, "conv-nneka", VIEWER, {
+      limit: 50,
+    }).items.find((m) => m.sender?.username === "nnekaobi")!;
     expect(
       fail(() => deleteMessage(store, "conv-nneka", theirs.id, VIEWER)).code,
     ).toBe("not_found");
@@ -172,7 +172,9 @@ describe("requests (D71)", () => {
     expect(redactLinks("see https://pay.example.com/x or a@b.com")).toBe(
       "see [link removed] or [link removed]",
     );
-    expect(redactLinks("Do you ship to London?")).toBe("Do you ship to London?");
+    expect(redactLinks("Do you ship to London?")).toBe(
+      "Do you ship to London?",
+    );
   });
 
   it("the conversation carries the request and is not locked", () => {
@@ -190,20 +192,28 @@ describe("requests (D71)", () => {
       inbox(store, VIEWER, "primary").some((r) => r.id === "conv-request-tolu"),
     ).toBe(true);
     expect(
-      inbox(store, VIEWER, "requests").some((r) => r.id === "conv-request-tolu"),
+      inbox(store, VIEWER, "requests").some(
+        (r) => r.id === "conv-request-tolu",
+      ),
     ).toBe(false);
-    expect(conversationView(store, "conv-request-tolu", VIEWER).request).toBeUndefined();
+    expect(
+      conversationView(store, "conv-request-tolu", VIEWER).request,
+    ).toBeUndefined();
   });
 
   it("decline hides it", () => {
     declineRequest(store, "conv-request-femi", VIEWER);
     expect(
-      inbox(store, VIEWER, "requests").some((r) => r.id === "conv-request-femi"),
+      inbox(store, VIEWER, "requests").some(
+        (r) => r.id === "conv-request-femi",
+      ),
     ).toBe(false);
   });
 
   it("answering something that is not a request is a 404", () => {
-    expect(fail(() => acceptRequest(store, "conv-nneka", VIEWER)).status).toBe(404);
+    expect(fail(() => acceptRequest(store, "conv-nneka", VIEWER)).status).toBe(
+      404,
+    );
   });
 
   it("a reply by the recipient accepts", () => {
@@ -211,7 +221,9 @@ describe("requests (D71)", () => {
       kind: "text",
       body: "Yes, it is.",
     });
-    expect(conversationView(store, "conv-request-tolu", VIEWER).request).toBeUndefined();
+    expect(
+      conversationView(store, "conv-request-tolu", VIEWER).request,
+    ).toBeUndefined();
   });
 
   it("the sender's chat holds one message until accepted", () => {
@@ -219,7 +231,10 @@ describe("requests (D71)", () => {
     expect(conv.request_sent).toBe(true);
     expect(
       fail(() =>
-        sendMessage(store, "conv-sent-ada", VIEWER, { kind: "text", body: "Hello?" }),
+        sendMessage(store, "conv-sent-ada", VIEWER, {
+          kind: "text",
+          body: "Hello?",
+        }),
       ).code,
     ).toBe("request_pending");
   });
@@ -236,7 +251,9 @@ describe("requests (D71)", () => {
 
 describe("conversations and groups", () => {
   it("a direct chat is idempotent by pair", () => {
-    const first = createConversation(store, VIEWER, { members: ["acc-nnekaobi"] });
+    const first = createConversation(store, VIEWER, {
+      members: ["acc-nnekaobi"],
+    });
     expect(first.created).toBe(false);
     expect(first.conversation.id).toBe("conv-nneka");
   });
@@ -262,21 +279,25 @@ describe("conversations and groups", () => {
 
   it("an unknown account is messaging_unavailable", () => {
     expect(
-      fail(() => createConversation(store, VIEWER, { members: ["acc-nobody"] })).code,
+      fail(() => createConversation(store, VIEWER, { members: ["acc-nobody"] }))
+        .code,
     ).toBe("messaging_unavailable");
   });
 
   it("only the owner renames, anyone mutes", () => {
     expect(
-      fail(() => patchConversation(store, "conv-atelier-fans", VIEWER, { title: "X" })).status,
+      fail(() =>
+        patchConversation(store, "conv-atelier-fans", VIEWER, { title: "X" }),
+      ).status,
     ).toBe(403);
     const muted = patchConversation(store, "conv-atelier-fans", VIEWER, {
       muted_until: "2099-01-01T00:00:00.000Z",
     });
     expect(muted.muted_until).toBeTruthy();
     expect(
-      patchConversation(store, "conv-atelier-fans", VIEWER, { muted_until: null })
-        .muted_until,
+      patchConversation(store, "conv-atelier-fans", VIEWER, {
+        muted_until: null,
+      }).muted_until,
     ).toBeNull();
   });
 
@@ -286,17 +307,23 @@ describe("conversations and groups", () => {
     expect(conv.locked).toBe(true);
     expect(
       fail(() =>
-        sendMessage(store, "conv-atelier-fans", VIEWER, { kind: "text", body: "hi" }),
+        sendMessage(store, "conv-atelier-fans", VIEWER, {
+          kind: "text",
+          body: "hi",
+        }),
       ).code,
     ).toBe("messaging_unavailable");
     expect(
-      listMessages(store, "conv-atelier-fans", VIEWER, { limit: 50 }).items[0]!.body,
+      listMessages(store, "conv-atelier-fans", VIEWER, { limit: 50 }).items[0]!
+        .body,
     ).toBe("You left the group");
   });
 
   it("a non-owner cannot add or remove people", () => {
     expect(
-      fail(() => addMembers(store, "conv-atelier-fans", VIEWER, ["acc-emekaeze"])).status,
+      fail(() =>
+        addMembers(store, "conv-atelier-fans", VIEWER, ["acc-emekaeze"]),
+      ).status,
     ).toBe(403);
   });
 
@@ -305,7 +332,9 @@ describe("conversations and groups", () => {
       members: ["acc-emekaeze", "acc-femiadeyemi"],
       title: "Fittings",
     });
-    const added = addMembers(store, conversation.id, VIEWER, ["acc-tundebello"]);
+    const added = addMembers(store, conversation.id, VIEWER, [
+      "acc-tundebello",
+    ]);
     expect(added.members.filter((m) => m.state === "active")).toHaveLength(4);
     removeMember(store, conversation.id, VIEWER, "acc-tundebello");
     const after = conversationView(store, conversation.id, VIEWER);
@@ -315,7 +344,9 @@ describe("conversations and groups", () => {
 
 describe("recipients", () => {
   it("an empty search lists the people you follow", () => {
-    const names = recipients(store, VIEWER, "").map((r) => r.account.display_name);
+    const names = recipients(store, VIEWER, "").map(
+      (r) => r.account.display_name,
+    );
     expect(names).toContain("Tunde Bello");
     expect(names).not.toContain("Tolu Adeyemi");
   });

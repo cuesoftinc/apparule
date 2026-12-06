@@ -70,10 +70,9 @@ export const messagesRepo = {
 
   /** DELETE /v1/conversations/{id}/messages/{mid} — delete for everyone. */
   deleteMessage: (id: string, messageId: string) =>
-    apiFetch<void>(
-      `/v1/conversations/${enc(id)}/messages/${enc(messageId)}`,
-      { method: "DELETE" },
-    ),
+    apiFetch<void>(`/v1/conversations/${enc(id)}/messages/${enc(messageId)}`, {
+      method: "DELETE",
+    }),
 
   /** POST /v1/conversations/{id}/read — the monotonic read marker. */
   markRead: (id: string, messageId: string) =>
@@ -101,8 +100,7 @@ export const messagesRepo = {
 
   /** DELETE /v1/conversations/{id}/members/{account} — remove, or leave. */
   removeMember: (id: string, account: string) =>
-    apiFetch<void>(
-      `/v1/conversations/${enc(id)}/members/${enc(account)}`,
-      { method: "DELETE" },
-    ),
+    apiFetch<void>(`/v1/conversations/${enc(id)}/members/${enc(account)}`, {
+      method: "DELETE",
+    }),
 };

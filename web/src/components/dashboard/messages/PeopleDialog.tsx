@@ -9,7 +9,14 @@
 // of the same card.
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
-import { ChevronLeft, CircleAlert, Search, SlidersHorizontal, Users, X } from "lucide-react";
+import {
+  ChevronLeft,
+  CircleAlert,
+  Search,
+  SlidersHorizontal,
+  Users,
+  X,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import type { Conversation, Recipient } from "@/models";
 import { Button } from "@/components/ui/Button";
@@ -37,13 +44,23 @@ function subtitle(r: Recipient): string {
   return r.city ? `${lead} · ${r.city}` : lead;
 }
 
-function Chip({ person, onRemove }: { person: Recipient; onRemove: () => void }) {
+function Chip({
+  person,
+  onRemove,
+}: {
+  person: Recipient;
+  onRemove: () => void;
+}) {
   return (
     <span
       data-testid="person-chip"
       className="inline-flex h-8 items-center gap-1.5 rounded-pill bg-accent-tint pl-1 pr-2 text-caption font-semibold text-text"
     >
-      <Face src={person.account.avatar_url} name={person.account.display_name} size={24} />
+      <Face
+        src={person.account.avatar_url}
+        name={person.account.display_name}
+        size={24}
+      />
       {person.account.display_name}
       <button
         type="button"
@@ -76,10 +93,16 @@ function Notice({
       <span
         className={clsx(
           "grid size-12 place-items-center rounded-pill",
-          tone === "error" ? "bg-raised text-error" : "bg-accent-tint text-accent",
+          tone === "error"
+            ? "bg-raised text-error"
+            : "bg-accent-tint text-accent",
         )}
       >
-        {tone === "error" ? <CircleAlert size={22} aria-hidden /> : <Users size={22} aria-hidden />}
+        {tone === "error" ? (
+          <CircleAlert size={22} aria-hidden />
+        ) : (
+          <Users size={22} aria-hidden />
+        )}
       </span>
       <p className="font-display text-body-lg font-bold text-text">{title}</p>
       <p className="max-w-72 text-body text-text-2">{body}</p>
@@ -119,7 +142,9 @@ export function PeopleDialog({
       const at = prev.findIndex((p) => p.account.id === r.account.id);
       if (at >= 0) return prev.filter((_, i) => i !== at);
       if (!group) return [r];
-      return prev.length + 1 + current.length < GROUP_LIMIT ? [...prev, r] : prev;
+      return prev.length + 1 + current.length < GROUP_LIMIT
+        ? [...prev, r]
+        : prev;
     });
   };
 
@@ -156,8 +181,13 @@ export function PeopleDialog({
   };
 
   const title =
-    mode === "message" ? "New Message" : mode === "group" ? "New Group" : "Add People";
-  const action = mode === "message" ? "Chat" : mode === "group" ? "Create" : "Add";
+    mode === "message"
+      ? "New Message"
+      : mode === "group"
+        ? "New Group"
+        : "Add People";
+  const action =
+    mode === "message" ? "Chat" : mode === "group" ? "Create" : "Add";
   const backToMessage = mode === "group" && initialMode === "message";
 
   return (
@@ -186,7 +216,9 @@ export function PeopleDialog({
             <RoundButton
               label="Back"
               className="-ml-1"
-              onClick={() => (backToMessage ? setMode("message") : close(false))}
+              onClick={() =>
+                backToMessage ? setMode("message") : close(false)
+              }
             >
               <ChevronLeft size={24} aria-hidden />
             </RoundButton>
@@ -217,7 +249,12 @@ export function PeopleDialog({
                 title="You can only add people you follow"
                 body="Accounts under 18 can add only people they follow."
                 action={
-                  <Button kind="tonal" size="sm" className="mt-1" onClick={reset}>
+                  <Button
+                    kind="tonal"
+                    size="sm"
+                    className="mt-1"
+                    onClick={reset}
+                  >
                     Back
                   </Button>
                 }
@@ -227,10 +264,18 @@ export function PeopleDialog({
             <div className="flex flex-1 items-center justify-center">
               <Notice
                 tone="error"
-                title={mode === "group" ? "Couldn’t create the group" : "Couldn’t send"}
+                title={
+                  mode === "group"
+                    ? "Couldn’t create the group"
+                    : "Couldn’t send"
+                }
                 body="Check your connection and try again."
                 action={
-                  <Button size="sm" className="mt-1" onClick={() => void submit()}>
+                  <Button
+                    size="sm"
+                    className="mt-1"
+                    onClick={() => void submit()}
+                  >
                     Try Again
                   </Button>
                 }
@@ -240,7 +285,10 @@ export function PeopleDialog({
             <>
               {mode === "group" ? (
                 <div className="shrink-0 pt-3">
-                  <label htmlFor="group-name" className="text-micro font-semibold text-text">
+                  <label
+                    htmlFor="group-name"
+                    className="text-micro font-semibold text-text"
+                  >
                     Group Name
                   </label>
                   <input
@@ -251,7 +299,8 @@ export function PeopleDialog({
                     className="mt-2 block h-9 w-full border-b border-border bg-transparent text-body text-text outline-none focus:border-accent"
                   />
                   <p className="mt-3 text-micro text-text-2">
-                    Members ({selected.length + 1 + current.length} of {GROUP_LIMIT})
+                    Members ({selected.length + 1 + current.length} of{" "}
+                    {GROUP_LIMIT})
                   </p>
                 </div>
               ) : null}
@@ -261,17 +310,27 @@ export function PeopleDialog({
                     <span className="text-body text-text-2">To</span>
                   ) : null}
                   {selected.map((s) => (
-                    <Chip key={s.account.id} person={s} onRemove={() => toggle(s)} />
+                    <Chip
+                      key={s.account.id}
+                      person={s}
+                      onRemove={() => toggle(s)}
+                    />
                   ))}
                 </div>
               ) : null}
               <div className="mt-1 flex h-11 shrink-0 items-center gap-2 rounded-card bg-raised pl-3 pr-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
-                <Search size={20} aria-hidden className="shrink-0 text-text-2" />
+                <Search
+                  size={20}
+                  aria-hidden
+                  className="shrink-0 text-text-2"
+                />
                 <input
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={group ? "Add people you follow" : "Search people"}
+                  placeholder={
+                    group ? "Add people you follow" : "Search people"
+                  }
                   aria-label="Search people"
                   className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
                 />
@@ -282,7 +341,9 @@ export function PeopleDialog({
                   onClick={() => setDesignersOnly((v) => !v)}
                   className={clsx(
                     "grid size-11 shrink-0 place-items-center rounded-pill text-text transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                    designersOnly ? "bg-accent-tint text-accent-text" : "hover:bg-hover active:bg-pressed",
+                    designersOnly
+                      ? "bg-accent-tint text-accent-text"
+                      : "hover:bg-hover active:bg-pressed",
                   )}
                 >
                   <SlidersHorizontal size={20} aria-hidden />
@@ -309,9 +370,18 @@ export function PeopleDialog({
                   </p>
                 ) : null}
                 {people.loading ? (
-                  <div role="status" aria-label="Loading people" className="flex flex-col">
+                  <div
+                    role="status"
+                    aria-label="Loading people"
+                    className="flex flex-col"
+                  >
                     {Array.from({ length: 4 }, (_, i) => (
-                      <div key={i} aria-hidden="true" data-testid="person-skeleton" className="flex h-16 items-center gap-3 px-1">
+                      <div
+                        key={i}
+                        aria-hidden="true"
+                        data-testid="person-skeleton"
+                        className="flex h-16 items-center gap-3 px-1"
+                      >
                         <span className="size-11 shrink-0 rounded-pill bg-border" />
                         <span className="flex flex-col gap-2">
                           <span className="h-2.5 w-24 rounded-pill bg-border" />
@@ -346,7 +416,9 @@ export function PeopleDialog({
                 ) : (
                   <ul className="flex flex-col">
                     {listed.map((r) => {
-                      const picked = selected.some((s) => s.account.id === r.account.id);
+                      const picked = selected.some(
+                        (s) => s.account.id === r.account.id,
+                      );
                       return (
                         <li key={r.account.id}>
                           <button
@@ -355,10 +427,16 @@ export function PeopleDialog({
                             onClick={() => toggle(r)}
                             className={clsx(
                               "flex h-16 w-full items-center gap-3 rounded-card px-1 text-left transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                              picked ? "bg-accent-tint" : "hover:bg-hover active:bg-pressed",
+                              picked
+                                ? "bg-accent-tint"
+                                : "hover:bg-hover active:bg-pressed",
                             )}
                           >
-                            <Face src={r.account.avatar_url} name={r.account.display_name} size={44} />
+                            <Face
+                              src={r.account.avatar_url}
+                              name={r.account.display_name}
+                              size={44}
+                            />
                             <span className="flex min-w-0 flex-col gap-0.5">
                               <span className="truncate font-display text-body font-bold text-text">
                                 {r.account.display_name}

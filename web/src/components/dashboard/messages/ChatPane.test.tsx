@@ -10,7 +10,10 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
 }));
 vi.mock("@/auth/AuthContext", () => ({
-  useAuth: () => ({ status: "signed_in", account: { id: "kiki", username: "kiki.adeyemi" } }),
+  useAuth: () => ({
+    status: "signed_in",
+    account: { id: "kiki", username: "kiki.adeyemi" },
+  }),
 }));
 const showToast = vi.fn();
 vi.mock("../toast-context", () => ({ useToasts: () => ({ showToast }) }));
@@ -48,7 +51,12 @@ const conv = (over: Partial<Conversation> = {}): Conversation => ({
   ...over,
 });
 
-const msg = (id: string, body: string, mine: boolean, over: Partial<ChatMessage> = {}): ChatEntry => ({
+const msg = (
+  id: string,
+  body: string,
+  mine: boolean,
+  over: Partial<ChatMessage> = {},
+): ChatEntry => ({
   mine,
   state: "sent",
   message: {
@@ -65,7 +73,10 @@ const msg = (id: string, body: string, mine: boolean, over: Partial<ChatMessage>
 
 const controller = (over: Record<string, unknown> = {}) => ({
   conversation: conv(),
-  entries: [msg("1", "Can you make it in ivory?", false), msg("2", "Yes, in five days.", true)],
+  entries: [
+    msg("1", "Can you make it in ivory?", false),
+    msg("2", "Yes, in five days.", true),
+  ],
   loading: false,
   failed: false,
   stale: false,
@@ -102,7 +113,9 @@ beforeEach(() => {
 describe("ChatPane", () => {
   it("default: header with status, the thread, the composer", () => {
     show();
-    expect(screen.getByRole("heading", { name: "Nneka Obi" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Nneka Obi" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Active now")).toBeInTheDocument();
     expect(screen.getByText("Can you make it in ivory?")).toBeInTheDocument();
     expect(screen.getByText("Today")).toBeInTheDocument();
@@ -111,7 +124,10 @@ describe("ChatPane", () => {
 
   it("sends from the composer", async () => {
     const c = show();
-    await userEvent.type(screen.getByRole("textbox", { name: "Message" }), "On my way{Enter}");
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Message" }),
+      "On my way{Enter}",
+    );
     expect(c.send).toHaveBeenCalledWith("On my way", undefined);
   });
 
@@ -131,7 +147,9 @@ describe("ChatPane", () => {
   it("a failed refresh keeps the saved messages under a banner", async () => {
     const c = show({ stale: true });
     expect(screen.getByText("Couldn’t load new messages")).toBeInTheDocument();
-    expect(screen.getByText("Showing the messages we saved.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Showing the messages we saved."),
+    ).toBeInTheDocument();
     expect(screen.getByText("Can you make it in ivory?")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(c.reload).toHaveBeenCalledOnce();
@@ -147,7 +165,10 @@ describe("ChatPane", () => {
   it("an empty chat says hello with View Profile", () => {
     show({ entries: [] });
     expect(screen.getByText("Say hello")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View Profile" })).toHaveAttribute("href", "/dashboard/nneka");
+    expect(screen.getByRole("link", { name: "View Profile" })).toHaveAttribute(
+      "href",
+      "/dashboard/nneka",
+    );
     expect(screen.queryByRole("log")).toBeNull();
   });
 
@@ -162,7 +183,9 @@ describe("ChatPane", () => {
       entries: [msg("1", "Is the Ankara suit available in my size?", false)],
     });
     expect(screen.getByText("Message request")).toBeInTheDocument();
-    expect(screen.getByText("You do not follow each other")).toBeInTheDocument();
+    expect(
+      screen.getByText("You do not follow each other"),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Accept" }));
     expect(c.accept).toHaveBeenCalledOnce();
@@ -174,27 +197,41 @@ describe("ChatPane", () => {
     });
     await userEvent.click(screen.getByRole("button", { name: "Decline" }));
     expect(c.decline).toHaveBeenCalledOnce();
-    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard/messages"));
+    await vi.waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/dashboard/messages"),
+    );
   });
 
   it("a request you sent says Request sent and Waiting for them to accept", () => {
     show({ conversation: conv({ request_sent: true }) });
     expect(screen.getByText("Request sent")).toBeInTheDocument();
-    expect(screen.getByTestId("waiting-pill")).toHaveTextContent("Waiting for them to accept");
+    expect(screen.getByTestId("waiting-pill")).toHaveTextContent(
+      "Waiting for them to accept",
+    );
   });
 
   it("a group you left locks the composer with its reason", () => {
     show({
-      conversation: conv({ kind: "group", title: "Atelier Fans", locked: true }),
+      conversation: conv({
+        kind: "group",
+        title: "Atelier Fans",
+        locked: true,
+      }),
     });
     const field = screen.getByRole("textbox");
     expect(field).toBeDisabled();
-    expect(field).toHaveAttribute("placeholder", "You’re no longer in this group");
+    expect(field).toHaveAttribute(
+      "placeholder",
+      "You’re no longer in this group",
+    );
   });
 
   it("a chat you cannot write to says so", () => {
     show({ conversation: conv({ locked: true }) });
-    expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "You can’t message this account");
+    expect(screen.getByRole("textbox")).toHaveAttribute(
+      "placeholder",
+      "You can’t message this account",
+    );
   });
 
   it("a group header counts its members and opens Group Info, replacing the thread below the wide breakpoint", async () => {
@@ -203,15 +240,29 @@ describe("ChatPane", () => {
         kind: "group",
         title: "Atelier Fans",
         members: [
-          { account: acc("kiki", "Kiki Adeyemi"), role: "member", state: "active" },
-          { account: acc("kola", "Kola Studio"), role: "owner", state: "active" },
-          { account: acc("chidi", "Chidi Okafor"), role: "member", state: "active" },
+          {
+            account: acc("kiki", "Kiki Adeyemi"),
+            role: "member",
+            state: "active",
+          },
+          {
+            account: acc("kola", "Kola Studio"),
+            role: "owner",
+            state: "active",
+          },
+          {
+            account: acc("chidi", "Chidi Okafor"),
+            role: "member",
+            state: "active",
+          },
         ],
       }),
     });
     expect(screen.getByText("3 members")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Group info" }));
-    expect(screen.getByRole("region", { name: "Group info" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Group info" }),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Back to chat" }));
     expect(screen.queryByRole("region", { name: "Group info" })).toBeNull();
   });
@@ -224,32 +275,49 @@ describe("ChatPane", () => {
 
   it("the options on a bubble open the actions and Reply fills the composer chip", async () => {
     const c = show();
-    await userEvent.click(screen.getAllByRole("button", { name: "Message options" })[0]!);
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Message options" })[0]!,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Reply" }));
-    expect(screen.getByTestId("reply-chip")).toHaveTextContent("Replying to Nneka Obi");
-    await userEvent.type(screen.getByRole("textbox", { name: "Message" }), "Yes{Enter}");
+    expect(screen.getByTestId("reply-chip")).toHaveTextContent(
+      "Replying to Nneka Obi",
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Message" }),
+      "Yes{Enter}",
+    );
     expect(c.send).toHaveBeenCalledWith("Yes", "1");
   });
 
   it("Delete for Everyone on your own message calls the controller", async () => {
     const c = show();
-    await userEvent.click(screen.getAllByRole("button", { name: "Message options" })[1]!);
-    await userEvent.click(screen.getByRole("button", { name: "Delete for Everyone" }));
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Message options" })[1]!,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete for Everyone" }),
+    );
     expect(c.removeMessage).toHaveBeenCalledWith("2");
   });
 
   it("Report on a received message opens the Report dialog", async () => {
     show();
-    await userEvent.click(screen.getAllByRole("button", { name: "Message options" })[0]!);
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Message options" })[0]!,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Report" }));
-    expect(screen.getByTestId("report-dialog")).toHaveTextContent("Report Message");
+    expect(screen.getByTestId("report-dialog")).toHaveTextContent(
+      "Report Message",
+    );
   });
 
   it("the camera control says photos come later", async () => {
     show();
     await userEvent.click(screen.getByRole("button", { name: "Add a photo" }));
     expect(showToast).toHaveBeenCalledWith(
-      expect.objectContaining({ message: "Photos in chats are coming in a later update." }),
+      expect.objectContaining({
+        message: "Photos in chats are coming in a later update.",
+      }),
     );
   });
 });
