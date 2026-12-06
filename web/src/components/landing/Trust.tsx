@@ -1,8 +1,8 @@
 import clsx from "clsx";
 import type { CSSProperties } from "react";
-import { PhoneScreen } from "./PhoneScreen";
 import { CheckMark } from "./landing-glyphs";
 import { Reveal } from "./motion/Reveal";
+import { LivePhone } from "./motion/LivePhone";
 import { SECTION_COPY, TRUST_CHECKS, TRUST_PHONES } from "./landing-content";
 import { TYPE } from "./landing-type";
 import { Section, SectionHeader } from "./parts";
@@ -31,8 +31,9 @@ export function Trust() {
               }
               className="min-w-0 flex-1"
             >
-              <PhoneScreen
+              <LivePhone
                 {...phone}
+                index={index}
                 sizes="(min-width: 1280px) 163px, (min-width: 744px) 200px, 140px"
               />
             </Reveal>

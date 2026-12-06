@@ -4,8 +4,8 @@ import { canPointerMotion } from "./env";
 export const TILT_MAX_DEG = 8;
 
 // Pointer-driven 3D tilt: the element gets `data-tilting` and four custom
-// properties (`--ln-rx`, `--ln-ry` in degrees, `--ln-hx`, `--ln-hy` for the
-// highlight) while a mouse or pen is over it; the stylesheet draws the tilt,
+// properties (`--ln-rx`, `--ln-ry` in degrees, `--ln-px`, `--ln-py` as -1 to 1,
+// `--ln-hx`, `--ln-hy` for the highlight) while a mouse or pen is over it; the stylesheet draws the tilt,
 // the lift, the shadow and the highlight, and springs it back on leave.
 // Touch never tilts, and neither does Reduce Motion.
 export function useTilt(
@@ -36,6 +36,8 @@ export function useTilt(
         "--ln-rx",
         `${((0.5 - py) * 2 * max).toFixed(2)}deg`,
       );
+      el.style.setProperty("--ln-px", ((px - 0.5) * 2).toFixed(3));
+      el.style.setProperty("--ln-py", ((py - 0.5) * 2).toFixed(3));
       el.style.setProperty("--ln-hx", `${(px * 100).toFixed(1)}%`);
       el.style.setProperty("--ln-hy", `${(py * 100).toFixed(1)}%`);
     };
@@ -43,7 +45,14 @@ export function useTilt(
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
       delete el.dataset.tilting;
-      for (const name of ["--ln-rx", "--ln-ry", "--ln-hx", "--ln-hy"])
+      for (const name of [
+        "--ln-rx",
+        "--ln-ry",
+        "--ln-px",
+        "--ln-py",
+        "--ln-hx",
+        "--ln-hy",
+      ])
         el.style.removeProperty(name);
     };
     const onMove = (e: PointerEvent) => {

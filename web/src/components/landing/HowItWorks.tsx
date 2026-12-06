@@ -1,8 +1,8 @@
 import clsx from "clsx";
 import { HOW_PHONES, SECTION_COPY, STEPS } from "./landing-content";
 import type { CSSProperties } from "react";
-import { PhoneScreen } from "./PhoneScreen";
 import { Reveal } from "./motion/Reveal";
+import { LivePhone } from "./motion/LivePhone";
 import { FeatureCard, Section, SectionHeader } from "./parts";
 
 // Five equal step cards on one grid: five tracks from lg; on tablets six
@@ -52,8 +52,9 @@ export function HowItWorks() {
               style={{ "--ln-fr": `${(index - 1) * 6}deg` } as CSSProperties}
               className="min-w-0 flex-1"
             >
-              <PhoneScreen
+              <LivePhone
                 {...phone}
+                index={index}
                 sizes="(min-width: 1024px) 244px, (min-width: 744px) 200px, 112px"
               />
             </Reveal>

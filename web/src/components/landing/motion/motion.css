@@ -87,6 +87,18 @@
   --ln-fb: 0px;
 }
 
+/* cards slide in from alternating sides, tilting as they come */
+.landing [data-from="rise"][data-alt]:nth-child(odd) {
+  --ln-fx: -52px;
+  --ln-fy: 22px;
+  --ln-fr: -3deg;
+}
+.landing [data-from="rise"][data-alt]:nth-child(even) {
+  --ln-fx: 52px;
+  --ln-fy: 22px;
+  --ln-fr: 3deg;
+}
+
 /* ---- slots of the blocks inside a group, by position ---------------------- */
 .landing [data-reveal] > :nth-child(1) {
   --ln-k: 0;
@@ -461,6 +473,24 @@
 html[data-ln-motion="off"] .landing [data-reveal],
 html[data-ln-motion="off"] .landing [data-reveal] * {
   animation: none !important;
+}
+
+/* ======================= cards slide out through the top ================== */
+@media (prefers-reduced-motion: no-preference) {
+  .landing[data-motion="on"] [data-leave]:not([data-state="in"]) {
+    transition:
+      transform 800ms var(--ln-spring),
+      translate 640ms var(--ln-spring),
+      scale 640ms var(--ln-spring),
+      opacity 480ms var(--ln-ease),
+      rotate 640ms var(--ln-spring);
+  }
+  .landing[data-motion="on"] [data-leave][data-exit="out"] {
+    opacity: 0;
+    translate: calc(var(--ln-fx, 0px) * 0.8) -44px;
+    scale: 0.92;
+    rotate: calc(var(--ln-fr, 0deg) * -0.8);
+  }
 }
 
 /* ======================= pointer effects: tilt and magnetic =============== */

@@ -4,7 +4,6 @@ import { watch } from "./reveal-observer";
 
 const NUMBER = /(\d[\d,]*(?:\.\d+)?)/;
 export const COUNT_MS = 1000;
-const HERO_DELAY_MS = 900;
 
 export interface ParsedCount {
   prefix: string;
@@ -39,43 +38,43 @@ export function formatCount(parsed: ParsedCount, current: number): string {
   return `${parsed.prefix}${body}${parsed.suffix}`;
 }
 
-// Counts up to the text the server rendered when the element scrolls in. The
-// final width is reserved first (tabular figures, a min-width from the
-// measured final text), so the count never shifts the layout, and the
-// element's text is the final text again when it ends.
+// Counts up to the text the server rendered when the element scrolls in. Until
+// then (and for anything already on screen at load) the markup stays the final
+// text, so crawlers, screen readers and the page before it is seen read the
+// real figures. The final width is reserved first (a min-width from the
+// measured final text) so the count never shifts the layout, and the element
+// ends on its final text again.
 export function useCounter(ref: RefObject<HTMLElement | null>, text: string) {
   useLayoutEffect(() => {
     const el = ref.current;
     const parsed = parseCount(text);
     if (!el || !parsed || motionMode() !== "on") return;
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
     let frame = 0;
     const previousMinWidth = el.style.minWidth;
-    el.style.minWidth = `${el.getBoundingClientRect().width}px`;
-    el.textContent = formatCount(parsed, 0);
 
     const run = () => {
+      el.style.minWidth = `${el.offsetWidth}px`;
+      el.style.fontVariantNumeric = "tabular-nums";
+      el.textContent = formatCount(parsed, 0);
       const started = performance.now();
       const step = (now: number) => {
         const t = Math.min((now - started) / COUNT_MS, 1);
         const eased = 1 - Math.pow(1 - t, 4);
         el.textContent = formatCount(parsed, parsed.value * eased);
         if (t < 1) frame = requestAnimationFrame(step);
+        else el.style.removeProperty("font-variant-numeric");
       };
       frame = requestAnimationFrame(step);
     };
 
-    // Already on screen at mount (the hero): count once its entrance has played.
-    let later: ReturnType<typeof setTimeout> | undefined;
-    let stop = () => {};
-    if (el.getBoundingClientRect().top < window.innerHeight)
-      later = setTimeout(run, HERO_DELAY_MS);
-    else stop = watch(el, run, { ranked: false, once: true });
+    const stop = watch(el, run, { ranked: false, once: true });
     return () => {
       stop();
-      clearTimeout(later);
       cancelAnimationFrame(frame);
       el.textContent = text;
       el.style.minWidth = previousMinWidth;
+      el.style.removeProperty("font-variant-numeric");
     };
   }, [ref, text]);
 }

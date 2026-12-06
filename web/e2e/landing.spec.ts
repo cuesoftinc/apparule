@@ -2,6 +2,7 @@
 // anchors, calls to action, Reduced Motion, pictures and the performance
 // budget. Runs in TEST_MODE; the landing makes no network call of its own.
 import { expect, test, type Page } from "@playwright/test";
+import { motionOff } from "./slideshow-helpers";
 
 const SECTION_IDS = [
   "top",
@@ -15,6 +16,7 @@ const SECTION_IDS = [
 ];
 
 async function open(page: Page, width = 1440, height = 900) {
+  await motionOff(page);
   await page.setViewportSize({ width, height });
   await page.goto("/");
 }

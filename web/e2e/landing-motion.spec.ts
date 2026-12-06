@@ -1,6 +1,7 @@
 // The landing's motion layer: nothing is hidden without script, every reveal
 // ends visible with its animated properties released, Reduce Motion moves
-// nothing, and cards tilt only under a hovering mouse.
+// nothing, cards tilt only under a hovering mouse, shake on a tap and slide
+// out through the top, and the phones play their stories only while seen.
 import { expect, test, type Page } from "@playwright/test";
 
 async function scrollThrough(page: Page) {
@@ -20,6 +21,7 @@ async function scrollThrough(page: Page) {
 const AT_REST = () =>
   [...document.querySelectorAll<HTMLElement>("[data-reveal]")]
     .filter((el) => {
+      if (el.dataset.exit === "out" || el.dataset.wiggling) return false;
       const cs = getComputedStyle(el);
       return (
         el.getClientRects().length > 0 &&
@@ -143,4 +145,112 @@ test("a card tilts under a mouse and springs back on leave", async ({
       timeout: 4000,
     })
     .toBe("none");
+});
+
+test("cards slide out through the top and come back", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await scrollThrough(page);
+  await expect
+    .poll(() => page.locator("[data-leave][data-exit='out']").count())
+    .toBeGreaterThan(3);
+  await page.locator("#marketplace").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(2200);
+  expect(
+    await page.locator("#marketplace [data-exit='out']").count(),
+    "cards still out after scrolling back to them",
+  ).toBe(0);
+  expect(
+    await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("#marketplace [data-reveal]")]
+        .filter((el) => getComputedStyle(el).opacity !== "1")
+        .map((el) => el.className),
+    ),
+  ).toEqual([]);
+});
+
+test("a tap shakes a card (touch, iPad portrait)", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 744, height: 1133 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  await page.goto(`${baseURL}/`);
+  await page
+    .locator("#marketplace [data-tilt]")
+    .nth(1)
+    .scrollIntoViewIfNeeded();
+  await page.waitForTimeout(2200);
+  const card = page.locator("#marketplace [data-tilt]").nth(1);
+  const box = (await card.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  expect(
+    await card.evaluate((el) =>
+      el
+        .getAnimations()
+        .some(
+          (a) =>
+            (a.effect as KeyframeEffect).composite === "add" &&
+            a.playState === "running",
+        ),
+    ),
+  ).toBe(true);
+  await context.close();
+});
+
+test("phones play a story only while on screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.evaluate(() =>
+    document
+      .querySelector("#how-it-works [data-grid='strip']")
+      ?.scrollIntoView({
+        block: "center",
+      }),
+  );
+  await expect
+    .poll(() => page.locator("#how-it-works .ln-live[data-live='on']").count())
+    .toBe(3);
+  expect(
+    await page.locator("#get-the-app .ln-live[data-live='off']").count(),
+  ).toBeGreaterThan(0);
+  const fx = page.locator("#how-it-works .ln-live__fx").first();
+  await expect(fx).toBeVisible();
+  expect(
+    await fx.evaluate(
+      (el) =>
+        el.querySelectorAll("*").length > 3 &&
+        el
+          .getAnimations({ subtree: true })
+          .some((a) => a.playState === "running"),
+    ),
+  ).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect
+    .poll(() => page.locator("#how-it-works .ln-live[data-live='off']").count())
+    .toBe(3);
+});
+
+test("Reduce Motion: phones show their plain picture", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  const page = await context.newPage();
+  await page.goto(`${baseURL}/`);
+  await scrollThrough(page);
+  expect(await page.locator(".ln-live[data-live]").count()).toBe(0);
+  expect(
+    await page
+      .locator(".ln-live__fx")
+      .evaluateAll(
+        (els) =>
+          els.filter((el) => getComputedStyle(el).display !== "none").length,
+      ),
+  ).toBe(0);
+  await context.close();
 });

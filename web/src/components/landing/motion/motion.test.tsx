@@ -1,6 +1,7 @@
 import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Counter } from "./Counter";
+import { LivePhone } from "./LivePhone";
 import { Magnetic } from "./Magnetic";
 import { Parallax } from "./Parallax";
 import { Reveal } from "./Reveal";
@@ -9,6 +10,14 @@ import { motionMode } from "./env";
 import { watchedCount } from "./reveal-observer";
 import { scrollSubscribers } from "./scroll-loop";
 import { formatCount, parseCount } from "./useCounter";
+import { exitCount } from "./useExit";
+import {
+  nudgeCount,
+  NUDGE_MAX_MS,
+  NUDGE_MIN_MS,
+  registerNudge,
+  wiggle,
+} from "./wiggle";
 
 type Callback = (entries: Partial<IntersectionObserverEntry>[]) => void;
 
@@ -16,7 +25,10 @@ class FakeObserver {
   static instances: FakeObserver[] = [];
   observed = new Set<Element>();
   disconnected = false;
-  constructor(public callback: Callback) {
+  constructor(
+    public callback: Callback,
+    public options?: IntersectionObserverInit,
+  ) {
     FakeObserver.instances.push(this);
   }
   observe(el: Element) {
@@ -463,36 +475,47 @@ describe("counter", () => {
     unmount();
   });
 
-  it("below the fold: starts at zero, counts to its own text when seen, restores it on unmount", () => {
+  it("below the fold: keeps its final text until seen, then counts up from zero to it", () => {
     belowTheFold();
     vi.useFakeTimers({
       toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"],
     });
     const { container, unmount } = render(<Counter text="₦142,000" />);
     const el = container.firstElementChild as HTMLElement;
-    expect(el.textContent).toBe("₦0");
+    expect(el.textContent).toBe("₦142,000");
     act(() => observer().emit([{ target: el }]));
+    expect(el.textContent).toBe("₦0");
     act(() => {
       vi.advanceTimersByTime(2000);
     });
     expect(el.textContent).toBe("₦142,000");
+    expect(el.style.fontVariantNumeric).toBe("");
     unmount();
     vi.useRealTimers();
   });
 
-  it("already on screen at mount: counts after the hero entrance, no observer", () => {
-    vi.useFakeTimers();
-    const { container, unmount } = render(<Counter text="12.4k followers" />);
-    const el = container.firstElementChild as HTMLElement;
-    expect(el.textContent).toBe("0.0k followers");
-    expect(FakeObserver.instances).toHaveLength(0);
-    act(() => {
-      vi.advanceTimersByTime(3000);
+  it("restores the final text if it unmounts mid-count", () => {
+    belowTheFold();
+    vi.useFakeTimers({
+      toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"],
     });
-    expect(el.textContent).toBe("12.4k followers");
+    const { container, unmount } = render(<Counter text="2.4k" />);
+    const el = container.firstElementChild as HTMLElement;
+    act(() => observer().emit([{ target: el }]));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(el.textContent).not.toBe("2.4k");
     unmount();
-    expect(el.textContent).toBe("12.4k followers");
+    expect(el.textContent).toBe("2.4k");
     vi.useRealTimers();
+  });
+
+  it("already on screen at load: stays as painted, no observer", () => {
+    const { container, unmount } = render(<Counter text="12.4k followers" />);
+    expect(container.firstElementChild).toHaveTextContent("12.4k followers");
+    expect(FakeObserver.instances).toHaveLength(0);
+    unmount();
   });
 
   it("releases its observer when it unmounts before showing", () => {
@@ -516,5 +539,253 @@ describe("SplitWords", () => {
       i.style.getPropertyValue("--ln-w"),
     );
     expect(slots).toEqual(["0", "1", "2", "3"]);
+  });
+});
+
+function stubAnimate() {
+  const animate = vi.fn(() => {
+    const listeners: Record<string, () => void> = {};
+    return {
+      addEventListener: (type: string, fn: () => void) => {
+        listeners[type] = fn;
+      },
+      finish: () => listeners.finish?.(),
+    };
+  });
+  Object.defineProperty(HTMLElement.prototype, "animate", {
+    configurable: true,
+    writable: true,
+    value: animate,
+  });
+  return animate;
+}
+
+describe("wiggle", () => {
+  afterEach(() => {
+    delete (HTMLElement.prototype as { animate?: unknown }).animate;
+  });
+
+  it("shakes once at a time with additive rotate and translate", () => {
+    const animate = stubAnimate();
+    const el = document.createElement("div");
+    expect(wiggle(el)).toBe(true);
+    expect(wiggle(el)).toBe(false);
+    expect(animate).toHaveBeenCalledTimes(1);
+    const [frames, options] = animate.mock.calls[0] as unknown as [
+      Keyframe[],
+      KeyframeAnimationOptions,
+    ];
+    expect(options.composite).toBe("add");
+    expect(frames.every((f) => "rotate" in f && "translate" in f)).toBe(true);
+  });
+
+  it("does nothing under Reduce Motion, with motion off, or mid-reveal", () => {
+    const animate = stubAnimate();
+    const el = document.createElement("div");
+    setMedia({ reduced: true });
+    expect(wiggle(el)).toBe(false);
+    setMedia();
+    document.documentElement.dataset.lnMotion = "off";
+    expect(wiggle(el)).toBe(false);
+    delete document.documentElement.dataset.lnMotion;
+    el.dataset.state = "in";
+    expect(wiggle(el)).toBe(false);
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("nudges one visible element on a timer and stops when released", () => {
+    vi.useFakeTimers();
+    const animate = stubAnimate();
+    const a = document.createElement("div");
+    const b = document.createElement("div");
+    const stopA = registerNudge(a);
+    const stopB = registerNudge(b);
+    expect(nudgeCount()).toBe(2);
+    act(() => {
+      vi.advanceTimersByTime(NUDGE_MAX_MS);
+    });
+    expect(animate).not.toHaveBeenCalled();
+    act(() => observer().emit([{ target: a }]));
+    act(() => {
+      vi.advanceTimersByTime(NUDGE_MAX_MS);
+    });
+    expect(animate).toHaveBeenCalledTimes(1);
+    const first = animate.mock.contexts[0] as unknown as HTMLElement;
+    expect(first).toBe(a);
+    stopA();
+    stopB();
+    expect(nudgeCount()).toBe(0);
+    expect(observer().disconnected).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(NUDGE_MIN_MS * 3);
+    });
+    expect(animate).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("a tilt card shakes on hover and releases everything on unmount", () => {
+    const animate = stubAnimate();
+    const { container, unmount } = render(<Reveal tilt>card</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.dataset.leave).toBe("true");
+    expect(el.dataset.alt).toBe("true");
+    fireEvent.pointerEnter(el, { pointerType: "mouse" });
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(nudgeCount()).toBe(1);
+    unmount();
+    expect(nudgeCount()).toBe(0);
+    expect(exitCount()).toBe(0);
+  });
+
+  it("a tap shakes a card that hover never reached (touch)", () => {
+    const animate = stubAnimate();
+    const { container, unmount } = render(<Reveal tilt>card</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    fireEvent.pointerEnter(el, { pointerType: "touch" });
+    expect(animate).not.toHaveBeenCalled();
+    fireEvent.pointerDown(el, { pointerType: "touch" });
+    expect(animate).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+});
+
+describe("slide out", () => {
+  it("marks a card out once it is above the line and back in when it returns", () => {
+    const { container, unmount } = render(<Reveal tilt>card</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    const io = FakeObserver.instances.find((o) =>
+      o.options?.rootMargin?.startsWith("-"),
+    );
+    expect(io).toBeDefined();
+    const send = (isIntersecting: boolean, bottom: number) =>
+      io!.callback([
+        {
+          target: el,
+          isIntersecting,
+          boundingClientRect: { bottom } as DOMRectReadOnly,
+          rootBounds: { top: 100 } as DOMRectReadOnly,
+        },
+      ]);
+    act(() => send(false, 40));
+    expect(el.dataset.exit).toBe("out");
+    act(() => send(true, 300));
+    expect(el.dataset.exit).toBeUndefined();
+    act(() => send(false, 900));
+    expect(el.dataset.exit).toBeUndefined();
+    unmount();
+    expect(io!.disconnected).toBe(true);
+  });
+
+  it("marks a card out even while its reveal is still running", () => {
+    const { container, unmount } = render(<Reveal tilt>card</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    el.dataset.state = "in";
+    const io = FakeObserver.instances.find((o) =>
+      o.options?.rootMargin?.startsWith("-"),
+    )!;
+    act(() =>
+      io.callback([
+        {
+          target: el,
+          isIntersecting: false,
+          boundingClientRect: { bottom: 0 } as DOMRectReadOnly,
+          rootBounds: { top: 100 } as DOMRectReadOnly,
+        },
+      ]),
+    );
+    expect(el.dataset.exit).toBe("out");
+    unmount();
+  });
+
+  it("is not set up under Reduce Motion", () => {
+    setMedia({ reduced: true });
+    const { unmount } = render(<Reveal tilt>card</Reveal>);
+    expect(exitCount()).toBe(0);
+    unmount();
+  });
+});
+
+describe("LivePhone", () => {
+  it("renders the picture and a story layer that stays unstarted until seen", () => {
+    belowTheFold();
+    const { container, unmount } = render(
+      <LivePhone screen="measurements" alt="Measurements" sizes="200px" />,
+    );
+    const phone = container.querySelector<HTMLElement>(".ln-live")!;
+    expect(phone.dataset.screen).toBe("measurements");
+    expect(container.querySelectorAll("img[alt='Measurements']")).toHaveLength(
+      2,
+    );
+    expect(container.querySelector(".ln-live__fx")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(phone.dataset.live).toBeUndefined();
+    act(() => observer().emit([{ target: phone }]));
+    expect(phone.dataset.live).toBe("on");
+    unmount();
+    expect(phone.dataset.live).toBeUndefined();
+  });
+
+  it("pauses the story when it leaves the screen or the tab hides", () => {
+    belowTheFold();
+    const { container, unmount } = render(
+      <LivePhone screen="orders" alt="Orders" sizes="200px" />,
+    );
+    const phone = container.querySelector<HTMLElement>(".ln-live")!;
+    act(() => observer().emit([{ target: phone }]));
+    expect(phone.dataset.live).toBe("on");
+    act(() => observer().callback([{ target: phone, isIntersecting: false }]));
+    expect(phone.dataset.live).toBe("off");
+    act(() => observer().emit([{ target: phone }]));
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: true,
+    });
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(phone.dataset.live).toBe("off");
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: false,
+    });
+    unmount();
+  });
+
+  it("never starts a story under Reduce Motion", () => {
+    setMedia({ reduced: true });
+    const { container, unmount } = render(
+      <LivePhone screen="feed" alt="Feed" sizes="200px" />,
+    );
+    expect(
+      container.querySelector<HTMLElement>(".ln-live")!.dataset.live,
+    ).toBeUndefined();
+    unmount();
+  });
+
+  it("has a story for every screen of the app", () => {
+    const screens = [
+      "feed",
+      "reels",
+      "measurements",
+      "request-review",
+      "capture-front",
+      "capture-checking",
+      "account-and-data",
+      "age-and-parent-consent",
+      "designer-profile",
+      "orders",
+    ] as const;
+    for (const screen of screens) {
+      const { container, unmount } = render(
+        <LivePhone screen={screen} alt={screen} sizes="200px" />,
+      );
+      expect(
+        container.querySelectorAll(".ln-live__fx > *").length,
+        screen,
+      ).toBeGreaterThan(1);
+      unmount();
+    }
   });
 });

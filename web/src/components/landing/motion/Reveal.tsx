@@ -8,8 +8,10 @@ import {
   type ReactNode,
 } from "react";
 import { SplitWords } from "./SplitWords";
+import { useExit } from "./useExit";
 import { useReveal } from "./useReveal";
 import { useTilt } from "./useTilt";
+import { useWiggle } from "./useWiggle";
 import "./motion.css";
 
 export type RevealFrom =
@@ -52,6 +54,10 @@ export interface RevealProps extends Omit<
   stagger?: boolean;
   /** Pointer tilt, lift, shadow and highlight (fine pointers only). */
   tilt?: boolean;
+  /** Springy shake on hover or tap, and an idle nudge (defaults to on with `tilt`). */
+  wiggle?: boolean;
+  /** Slides out through the top and back in (defaults to on with `tilt` and `fan`). */
+  exit?: boolean;
   /** Corner radius in px of the tilt highlight and shadow. */
   radius?: number;
   /** The single child fills this element (cards in a grid keep their height). */
@@ -73,6 +79,8 @@ export function Reveal({
   index,
   stagger = false,
   tilt = false,
+  wiggle,
+  exit,
   radius = 16,
   fill = false,
   words = false,
@@ -84,6 +92,10 @@ export function Reveal({
   const ref = useRef<HTMLElement | null>(null);
   useReveal(ref, { on, index, ranked: from !== "ground" });
   useTilt(ref, { enabled: tilt });
+  const shakes = wiggle ?? tilt;
+  const leaves = exit ?? (tilt || from === "fan");
+  useWiggle(ref, { enabled: shakes });
+  useExit(ref, { enabled: leaves });
   const Element = Component as ElementType;
   const merged: CSSProperties = {
     ...(index !== undefined ? { ["--ln-i" as string]: index } : null),
@@ -97,6 +109,8 @@ export function Reveal({
       data-from={from}
       data-stagger={stagger || undefined}
       data-tilt={tilt || undefined}
+      data-leave={leaves || undefined}
+      data-alt={(tilt && on === "view" && from === "rise") || undefined}
       data-fill={fill || undefined}
       data-words={words || undefined}
       className={className}

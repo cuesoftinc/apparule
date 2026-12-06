@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { PhoneScreen } from "./PhoneScreen";
 import { Reveal } from "./motion/Reveal";
+import { LivePhone } from "./motion/LivePhone";
 import { StoreBadges } from "./StoreBadge";
 import { GET_PHONES, SECTION_COPY } from "./landing-content";
 import { Section, SectionHeader } from "./parts";
@@ -22,7 +22,11 @@ export function GetTheApp() {
               style={{ "--ln-fr": `${(index - 1) * 6}deg` } as CSSProperties}
               className="min-w-0 flex-1"
             >
-              <PhoneScreen {...phone} sizes="(min-width: 744px) 205px, 112px" />
+              <LivePhone
+                {...phone}
+                index={index}
+                sizes="(min-width: 744px) 205px, 112px"
+              />
             </Reveal>
           ))}
         </ul>

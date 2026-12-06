@@ -6,8 +6,8 @@ import {
   SPONSORED,
 } from "./landing-content";
 import type { CSSProperties } from "react";
-import { PhoneScreen } from "./PhoneScreen";
 import { Reveal } from "./motion/Reveal";
+import { LivePhone } from "./motion/LivePhone";
 import {
   FeatureCard,
   LandingButton,
@@ -48,8 +48,9 @@ export function ForDesigners() {
                 }
                 className="w-[45%] max-w-[183px]"
               >
-                <PhoneScreen
+                <LivePhone
                   {...phone}
+                  index={index}
                   sizes="(min-width: 744px) 183px, 162px"
                 />
               </Reveal>
