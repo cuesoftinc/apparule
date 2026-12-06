@@ -243,6 +243,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
               : row.parentId == null
               ? CommentKind.comment
               : CommentKind.reply,
+          indent: row.parentId != null,
           likeCount: row.likes == 0 ? null : formatCount(row.likes),
         );
       },

@@ -324,11 +324,12 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
             image: seedMediaImageOrNull(comment.author.avatarUrl),
             text: comment.body,
             age: formatAgo(comment.createdAt, now: now),
-            kind: comment.parentId != null
-                ? CommentKind.reply
-                : comment.author.username == authorUsername
+            kind: comment.author.username == authorUsername
                 ? CommentKind.author
+                : comment.parentId != null
+                ? CommentKind.reply
                 : CommentKind.comment,
+            indent: comment.parentId != null,
             authorLabel: l10n.commentsAuthorTag,
             replyText: l10n.commentsReply,
             replyLabel: l10n.commentsReplyLabel(comment.author.username),

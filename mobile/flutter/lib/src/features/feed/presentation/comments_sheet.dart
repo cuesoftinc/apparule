@@ -82,7 +82,12 @@ final commentsForProvider = FutureProvider.autoDispose
             ),
         ];
       }
-      final rows = await ref.watch(postRepositoryProvider).comments(subject.id);
+      final repository = ref.watch(postRepositoryProvider);
+      final rows = await repository.comments(subject.id);
+      final designer = await repository
+          .post(subject.id)
+          .then<String?>((post) => post.designer.username)
+          .catchError((Object _) => null);
       return <CommentLine>[
         for (final c in rows)
           CommentLine(
@@ -94,6 +99,7 @@ final commentsForProvider = FutureProvider.autoDispose
             at: c.createdAt,
             likes: c.likeCount,
             parentId: c.parentId,
+            isAuthor: c.author.username == designer,
           ),
       ];
     });
@@ -161,6 +167,7 @@ class CommentsBody extends ConsumerWidget {
                         : row.parentId == null
                         ? CommentKind.comment
                         : CommentKind.reply,
+                    indent: row.parentId != null,
                     likeCount: row.likes == 0 ? null : formatCount(row.likes),
                   ),
               ],

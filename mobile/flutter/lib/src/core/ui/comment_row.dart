@@ -24,6 +24,7 @@ class CommentRow extends StatelessWidget {
     required this.text,
     required this.age,
     this.kind = CommentKind.comment,
+    this.indent = false,
     this.surface = CommentSurface.feed,
     this.likeCount,
     this.liked = false,
@@ -43,6 +44,10 @@ class CommentRow extends StatelessWidget {
   final String text;
   final String age;
   final CommentKind kind;
+
+  /// Indents the row under its parent; a reply by the post's author takes
+  /// [CommentKind.author] and this together.
+  final bool indent;
   final CommentSurface surface;
   final String? likeCount;
   final bool liked;
@@ -66,7 +71,7 @@ class CommentRow extends StatelessWidget {
     final reels = surface == CommentSurface.reels;
     final ink = reels ? colors.textOnMedia : colors.textPrimary;
     final soft = reels ? colors.textOnMediaSoft : colors.textSecondary;
-    final reply = kind == CommentKind.reply;
+    final reply = kind == CommentKind.reply || indent;
     final author = kind == CommentKind.author;
     final textInk = author && !reels ? colors.accentDefault : ink;
     return Padding(
