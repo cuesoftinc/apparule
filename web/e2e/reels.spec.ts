@@ -48,7 +48,7 @@ test.describe("desktop 1440", () => {
     await openReels(page);
     await page.keyboard.press("ArrowDown");
     await expect(
-      page.getByRole("link", { name: /Grey Agbada · ₦45,000/ }),
+      page.getByRole("link", { name: /Cream Agbada · ₦45,000/ }),
     ).toBeVisible();
     await page.keyboard.press("k");
     await expect(
@@ -57,7 +57,7 @@ test.describe("desktop 1440", () => {
     await page.getByTestId("reels-screen").hover();
     await page.mouse.wheel(0, 240);
     await expect(
-      page.getByRole("link", { name: /Grey Agbada · ₦45,000/ }),
+      page.getByRole("link", { name: /Cream Agbada · ₦45,000/ }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Next Reel" }).click();
     await expect(
@@ -218,9 +218,14 @@ test.describe("desktop 1440", () => {
   }) => {
     await openReels(page);
     await page.getByRole("tab", { name: "Following" }).click();
-    await expect(page.getByRole("link", { name: /Grey Agbada/ })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Cream Agbada/ }),
+    ).toBeVisible();
     await page.getByRole("tab", { name: "Reels" }).click();
-    await page.getByRole("button", { name: "Follow", exact: true }).click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/follows/") && r.ok()),
+      page.getByRole("button", { name: "Follow", exact: true }).click(),
+    ]);
     await expect(
       page.getByRole("button", { name: "Following", exact: true }),
     ).toBeVisible();
@@ -376,8 +381,11 @@ test.describe("phone 390", () => {
   }) => {
     await openReels(page);
     const box = await page.getByTestId("reel-player").boundingBox();
-    expect(Math.round(box!.width)).toBe(390);
-    await expect(page.getByRole("link", { name: "Create" })).toBeVisible();
+    const main = await page.locator("#main").boundingBox();
+    expect(Math.round(box!.width)).toBe(Math.round(main!.width));
+    await expect(
+      page.getByRole("button", { name: "Create" }).first(),
+    ).toBeVisible();
     await expect(
       page.getByRole("navigation", { name: "Reel navigation" }),
     ).toHaveCount(0);

@@ -43,7 +43,7 @@ function Body({ text, author }: { text: string; author: boolean }) {
   return (
     <p
       className={clsx(
-        "whitespace-pre-wrap break-words text-body-lg",
+        "whitespace-pre-wrap break-words text-body",
         author ? "text-accent-text" : "text-text",
       )}
     >
@@ -82,12 +82,13 @@ function Row({ comment, isAuthor, reply, posting, onLike, onReply }: RowProps) {
     >
       <Avatar
         size={32}
+        ring="gray"
         name={comment.author.username}
         src={comment.author.avatar_url}
       />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 text-caption">
-          <span className="truncate font-semibold text-text">
+          <span className="truncate font-display font-bold text-text">
             {comment.author.username}
           </span>
           <span className="text-text-2">{formatAgo(comment.created_at)}</span>
@@ -210,7 +211,7 @@ export function ReelCommentsPanel({
       <header className="relative flex h-[38px] shrink-0 items-center justify-center">
         <h2
           id={titleId}
-          className="font-display text-body-lg font-semibold leading-[22px]"
+          className="font-display text-[18px] font-semibold leading-[22px]"
         >
           Comments
         </h2>

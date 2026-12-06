@@ -24,11 +24,13 @@ function query(params: Record<string, string | undefined>): string {
   return `?${new URLSearchParams(entries).toString()}`;
 }
 
+export type FeedTab = "following" | "for_you";
+
 export const feedRepo = {
-  /** GET /api/v1/feed — cursor pagination per api.md §4 (`?cursor=&limit=`). */
-  feed: (cursor?: string, limit?: number) =>
+  /** GET /api/v1/feed — cursor pagination per api.md §4 (`?tab=&cursor=&limit=`). */
+  feed: (cursor?: string, limit?: number, tab: FeedTab = "following") =>
     apiFetch<Page<Post>>(
-      `/v1/feed${query({ cursor, limit: limit?.toString() })}`,
+      `/v1/feed${query({ tab, cursor, limit: limit?.toString() })}`,
     ),
 
   /** GET /api/v1/explore?q&tags&price_band&max_turnaround_days&near_me */

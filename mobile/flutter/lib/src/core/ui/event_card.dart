@@ -7,10 +7,12 @@ import 'package:material_ui/material_ui.dart';
 /// The Figma `Social Event Card` Layout axis (282:1992).
 enum EventCardLayout { large, row }
 
-/// EventCard — the Figma `Social Event Card` set (282:1992). Large: the
-/// cover, then the date block, title, "Venue · City" and the going count;
-/// Row: the date block, the title and the meta line. Dates and counts
-/// arrive formatted from the sample clock.
+/// EventCard — the Figma `Social Event Card` set (282:1992). Large: the cover
+/// with the date block on it, then the title, "Venue · date" and the going
+/// count beside an optional [trailing] control (the RSVP pills); Row: the
+/// date block, the title, the meta line and the going count, with the cover as
+/// a 56 px thumbnail at the end. Dates and counts arrive formatted from the
+/// clock.
 class EventCard extends StatelessWidget {
   const EventCard({
     required this.title,
@@ -21,6 +23,7 @@ class EventCard extends StatelessWidget {
     this.layout = EventCardLayout.large,
     this.cover,
     this.goingLabel,
+    this.trailing,
     super.key,
   });
 
@@ -33,99 +36,144 @@ class EventCard extends StatelessWidget {
   final ImageProvider<Object>? cover;
   final VoidCallback? onPressed;
 
+  /// Large: a control at the end of the going line (the RSVP pills).
+  final Widget? trailing;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
     final radius = BorderRadius.circular(context.appRadii.lg);
-    final text = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        Text(
-          title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: type.bodyStrong.copyWith(color: colors.textPrimary),
-        ),
-        Text(
-          meta,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: type.caption.copyWith(color: colors.textSecondary),
-        ),
-        if (goingLabel != null)
-          Row(
+    final going = goingLabel == null
+        ? null
+        : Text(
+            goingLabel!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: type.caption.copyWith(color: colors.textSecondary),
+          );
+    if (layout == EventCardLayout.row) {
+      return AppTapArea(
+        onPressed: onPressed,
+        radius: radius,
+        semanticLabel: '$title, $day $month, $meta',
+        builder: (context, state) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+          child: Row(
             children: <Widget>[
-              Icon(AppIcons.users, size: 14, color: colors.textSecondary),
-              const SizedBox(width: 4),
-              Text(
-                goingLabel!,
-                style: type.caption.copyWith(color: colors.textSecondary),
+              DateBlock(month: month, day: day),
+              const SizedBox(width: AppSpaceTokens.s8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: type.bodyStrong.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: type.caption.copyWith(color: colors.textSecondary),
+                    ),
+                    ?going,
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpaceTokens.s12),
+              SizedBox(
+                width: 56,
+                height: 56,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(context.appRadii.md),
+                  child: AppPhoto(image: cover),
+                ),
               ),
             ],
           ),
-      ],
-    );
+        ),
+      );
+    }
     return AppTapArea(
       onPressed: onPressed,
       radius: radius,
       semanticLabel: '$title, $day $month, $meta',
-      builder: (context, state) {
-        if (layout == EventCardLayout.row) {
-          return SizedBox(
-            height: 72,
-            child: Row(
-              children: <Widget>[
-                DateBlock(month: month, day: day),
-                const SizedBox(width: AppSpaceTokens.s12),
-                Expanded(child: text),
-                Icon(
-                  AppIcons.chevronRight,
-                  size: 20,
-                  color: colors.textSecondary,
-                ),
-              ],
-            ),
-          );
-        }
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.bgSurface,
-            borderRadius: radius,
-            border: Border.all(color: colors.lineHairline),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      builder: (context, state) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Stack(
             children: <Widget>[
               ClipRRect(
-                borderRadius: BorderRadius.vertical(top: radius.topLeft),
+                borderRadius: radius,
                 child: AspectRatio(
-                  aspectRatio: 361 / 180,
+                  aspectRatio: 353 / 190,
                   child: AppPhoto(image: cover),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(AppSpaceTokens.s12),
-                child: Row(
-                  children: <Widget>[
-                    DateBlock(month: month, day: day),
-                    const SizedBox(width: AppSpaceTokens.s12),
-                    Expanded(child: text),
-                  ],
+              Positioned(
+                left: AppSpaceTokens.s12,
+                top: AppSpaceTokens.s12,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.bgSurface,
+                    borderRadius: BorderRadius.circular(context.appRadii.md),
+                  ),
+                  child: DateBlock(month: month, day: day),
                 ),
               ),
             ],
           ),
-        );
-      },
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s4,
+              AppSpaceTokens.s12,
+              AppSpaceTokens.s4,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.heading.copyWith(color: colors.textPrimary),
+                ),
+                const SizedBox(height: AppSpaceTokens.s4),
+                Text(
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.caption.copyWith(color: colors.textSecondary),
+                ),
+                if (going != null || trailing != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(child: going ?? const SizedBox.shrink()),
+                        ?trailing,
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-/// FashionWeekCard — the Figma `Fashion Week Card` (282:2044): a cover
-/// with the week's name, its date range and city, and how many events
-/// it holds. The date range arrives formatted.
+/// FashionWeekCard — the Figma `Fashion Week Card` (282:2044): the cover, the
+/// week's name, "City · date range" and a footer with how many runways and
+/// events it holds and the [actionLabel] with a chevron. The date range and
+/// counts arrive formatted.
 class FashionWeekCard extends StatelessWidget {
   const FashionWeekCard({
     required this.name,
@@ -134,6 +182,7 @@ class FashionWeekCard extends StatelessWidget {
     required this.onPressed,
     this.cover,
     this.eventsLabel,
+    this.actionLabel,
     super.key,
   });
 
@@ -141,6 +190,7 @@ class FashionWeekCard extends StatelessWidget {
   final String range;
   final String place;
   final String? eventsLabel;
+  final String? actionLabel;
   final ImageProvider<Object>? cover;
   final VoidCallback? onPressed;
 
@@ -149,85 +199,80 @@ class FashionWeekCard extends StatelessWidget {
     final colors = context.appColors;
     final type = context.appType;
     final radius = BorderRadius.circular(context.appRadii.lg);
+    final meta = place.isEmpty ? range : '$place · $range';
     return AppTapArea(
       onPressed: onPressed,
       radius: radius,
-      semanticLabel: '$name, $range, $place',
-      builder: (context, state) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.bgSurface,
-          borderRadius: radius,
-          border: Border.all(color: colors.lineHairline),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            ClipRRect(
-              borderRadius: BorderRadius.vertical(top: radius.topLeft),
-              child: AspectRatio(
-                aspectRatio: 361 / 140,
-                child: AppPhoto(image: cover),
-              ),
+      semanticLabel: '$name, $meta',
+      builder: (context, state) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          ClipRRect(
+            borderRadius: radius,
+            child: AspectRatio(
+              aspectRatio: 353 / 140,
+              child: AppPhoto(image: cover),
             ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpaceTokens.s12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.heading.copyWith(color: colors.textPrimary),
-                  ),
-                  const SizedBox(height: AppSpaceTokens.s4),
-                  Row(
-                    children: <Widget>[
-                      Icon(
-                        AppIcons.calendar,
-                        size: 14,
-                        color: colors.textSecondary,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          range,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.caption.copyWith(
-                            color: colors.textSecondary,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s4,
+              AppSpaceTokens.s12,
+              AppSpaceTokens.s4,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.heading.copyWith(color: colors.textPrimary),
+                ),
+                const SizedBox(height: AppSpaceTokens.s4),
+                Text(
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.caption.copyWith(color: colors.textSecondary),
+                ),
+                if (eventsLabel != null || actionLabel != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            eventsLabel ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: AppSpaceTokens.s12),
-                      Icon(
-                        AppIcons.mapPin,
-                        size: 14,
-                        color: colors.textSecondary,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          place,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.caption.copyWith(
-                            color: colors.textSecondary,
+                        if (actionLabel != null) ...<Widget>[
+                          Text(
+                            actionLabel!,
+                            style: type.label.copyWith(
+                              color: colors.textPrimary,
+                            ),
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (eventsLabel != null)
-                    Text(
-                      eventsLabel!,
-                      style: type.label.copyWith(color: colors.accentPressed),
+                          const SizedBox(width: AppSpaceTokens.s4),
+                          Icon(
+                            AppIcons.chevronRight,
+                            size: 16,
+                            color: colors.textPrimary,
+                          ),
+                        ],
+                      ],
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

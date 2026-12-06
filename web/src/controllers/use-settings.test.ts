@@ -30,9 +30,16 @@ const account = {
   notification_prefs: {
     quotes: true,
     order_status: true,
-    social: true,
     payouts: true,
+    likes: true,
+    comments: true,
+    new_followers: true,
+    messages: true,
+    live_started: true,
+    event_reminders: true,
+    ads_and_offers: false,
   },
+  privacy_prefs: { model_training: false, share_links: false },
   consent: [],
 };
 
@@ -78,6 +85,26 @@ describe("useSettings", () => {
       act(() => result.current.setPref("quotes", false)),
     ).rejects.toThrow("pref_failed");
     expect(result.current.account?.notification_prefs.quotes).toBe(true);
+  });
+
+  it("persists privacy toggles and rolls them back on failure", async () => {
+    updateMe.mockResolvedValueOnce({
+      ...account,
+      privacy_prefs: { model_training: true, share_links: false },
+    });
+    const { result } = renderHook(() => useSettings());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(() => result.current.setPrivacyPref("model_training", true));
+    expect(updateMe).toHaveBeenCalledWith({
+      privacy_prefs: { model_training: true },
+    });
+    expect(result.current.account?.privacy_prefs.model_training).toBe(true);
+
+    updateMe.mockRejectedValueOnce(new Error("boom"));
+    await expect(
+      act(() => result.current.setPrivacyPref("share_links", true)),
+    ).rejects.toThrow("pref_failed");
+    expect(result.current.account?.privacy_prefs.share_links).toBe(false);
   });
 
   it("flags deletion_pending after a delete-all request", async () => {

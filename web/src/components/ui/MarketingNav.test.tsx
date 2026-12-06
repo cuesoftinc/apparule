@@ -138,7 +138,7 @@ describe("MarketingNav (§8.2b marketing)", () => {
     expect(screen.queryByTestId("nav-menu-panel")).not.toBeInTheDocument();
   });
 
-  it("is glass, with an edge on scroll (scroll state)", () => {
+  it("takes a hairline and a blurred surface once scrolled (scroll state)", () => {
     render(<MarketingNav />);
     const nav = screen.getByRole("navigation", { name: "Home" });
     expect(nav).toHaveAttribute("data-state", "top");
@@ -146,11 +146,6 @@ describe("MarketingNav (§8.2b marketing)", () => {
     window.scrollY = 100;
     fireEvent.scroll(window);
     expect(nav).toHaveAttribute("data-state", "stuck-blurred");
-    expect(nav).toHaveClass("border-border/70");
-    expect(nav.className).toMatch(
-      /bg-\[color-mix\(in_srgb,var\(--ap-bg\)_\d+%,transparent\)\]/,
-    );
-    expect(nav).toHaveClass("backdrop-saturate-[1.8]");
-    expect(nav.className).not.toMatch(/\bbg-bg\b|backdrop-blur|gradient/);
+    expect(nav).toHaveClass("border-border", "bg-bg/80", "backdrop-blur-md");
   });
 });

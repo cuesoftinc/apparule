@@ -60,8 +60,8 @@ func TestSecurityReelViewsServerDecides(t *testing.T) {
 	ada := e.designer(t, "ada")
 	bea := e.designer(t, "bea")
 	viewer := e.user(t, "viewer")
-	a := e.reel(t, ada, "a", 60_000)
-	b := e.reel(t, bea, "b", 60_000)
+	a := e.reel(t, ada, "a", 20_000)
+	b := e.reel(t, bea, "b", 20_000)
 	e.transcoded(t, a, "ready", "r-"+a)
 	e.transcoded(t, b, "ready", "r-"+b)
 	count := func(id string) int { return e.scalar(t, `SELECT view_count FROM post WHERE id = $1`, id) }
@@ -71,7 +71,7 @@ func TestSecurityReelViewsServerDecides(t *testing.T) {
 		}
 	}
 	e.block(t, bea, viewer)
-	send(map[string]any{"post_id": a, "watched_ms": 3_000}, map[string]any{"post_id": b, "watched_ms": 60_000})
+	send(map[string]any{"post_id": a, "watched_ms": 3_000}, map[string]any{"post_id": b, "watched_ms": 20_000})
 	if count(a) != 1 || count(b) != 0 {
 		t.Fatalf("a batch counts only what the viewer may see: a=%d b=%d", count(a), count(b))
 	}

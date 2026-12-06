@@ -25,6 +25,25 @@
   --color-error: var(--ap-error);
   /* Story logo fills (design.md §2) */
   --color-brand-mark: var(--ap-brand-mark);
+  /* Figma variables (file A) */
+  --color-raised: var(--ap-bg-raised);
+  --color-line-strong: var(--ap-line-strong);
+  --color-accent: var(--ap-accent-start);
+  --color-accent-pressed: var(--ap-accent-pressed);
+  --color-accent-tint: var(--ap-accent-tint);
+  --color-fits: var(--ap-success);
+  --color-fits-tint: var(--ap-fits-tint);
+  --color-tight: var(--ap-warn);
+  --color-tight-tint: var(--ap-tight-tint);
+  --color-live: var(--ap-live-badge);
+  --color-immersive: var(--ap-immersive);
+  --color-immersive-card: var(--ap-immersive-card);
+  --color-on-media: var(--ap-on-media);
+  --color-on-media-soft: var(--ap-on-media-soft);
+  --color-media-track: var(--ap-media-track);
+  --color-media-pill: var(--ap-media-pill);
+  --color-hover: var(--ap-overlay-hover);
+  --color-pressed: var(--ap-overlay-pressed);
   --color-brand-ink: var(--ap-brand-ink);
   --color-ground: var(--ap-ground);
   --color-scrim: var(--ap-scrim);
@@ -67,6 +86,7 @@
 
   /* Fonts — Inter with system-stack fallback (design.md §2 Type) */
   --font-sans: var(--ap-font-sans);
+  --font-display: var(--ap-font-display);
 
   /* apparule.com landing (Figma file A, Landing page): scoped by
      design/landing-tokens.css to the .landing wrapper */
@@ -100,6 +120,12 @@
    @layer rule and have caused production breakage before (W2.1 live-QA,
    CSS-hygiene rule). */
 @layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--ap-font-display);
+  }
+
   body {
     background: var(--ap-bg);
     color: var(--ap-text);
@@ -111,7 +137,7 @@
      foundations rule, design.md §2). Gradient rings aren't expressible via
      outline-color; accent-start is the ring hue. */
   :focus-visible {
-    outline: 2px solid var(--ap-accent-start);
+    outline: 2px solid var(--ap-accent-start); /* focus/ring */
     outline-offset: 2px;
   }
 

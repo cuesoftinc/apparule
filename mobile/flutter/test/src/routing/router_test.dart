@@ -13,11 +13,15 @@ import 'package:apparule/src/features/auth/presentation/first_action_screen.dart
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/event_attendees_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_create_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/events_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/fashion_weeks_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/go_live_broadcast_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/go_live_summary_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
@@ -247,6 +251,19 @@ void main() {
       (const ReelPostingRoute(), ReelPostingScreen),
       (const RunwaysRoute(), RunwaysScreen),
       (const GoLiveRoute(), GoLiveScreen),
+      (const EventsRoute(), EventsScreen),
+      (
+        const EventAttendeesRoute(id: 'evt-bridal-runway'),
+        EventAttendeesScreen,
+      ),
+      (
+        const GoLiveBroadcastRoute(id: 'live-ifeoma-fittings'),
+        GoLiveBroadcastScreen,
+      ),
+      (
+        const GoLiveSummaryRoute(id: 'live-ifeoma-fittings'),
+        GoLiveSummaryScreen,
+      ),
       (const LiveViewerRoute(id: 'live-ifeoma-fittings'), LiveViewerScreen),
       (const EventCreateRoute(), EventCreateScreen),
       (const EventRoute(id: 'evt-bridal-runway'), EventScreen),

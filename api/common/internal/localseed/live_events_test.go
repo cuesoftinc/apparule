@@ -197,7 +197,7 @@ func TestLiveAndEventSeedReadsBackThroughTheService(t *testing.T) {
 	if runway == nil || runway.MyRsvp == nil || runway.MyRsvp.State != "going" || runway.Host == nil || runway.Host.Username != asoOkeHost || runway.Live == nil || runway.Live.Status != "scheduled" {
 		t.Fatalf("the runway: %+v", runway)
 	}
-	att, err := s.Attendees(ctx, principal(asoOkeHost), runway.ID, service.Paging{Limit: 50})
+	att, err := s.Attendees(ctx, principal(asoOkeHost), runway.ID, "", service.Paging{Limit: 50})
 	if err != nil {
 		t.Fatal(err)
 	}

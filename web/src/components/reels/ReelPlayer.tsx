@@ -10,6 +10,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactNode,
   type TouchEvent,
 } from "react";
@@ -29,6 +30,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { useShellChrome } from "@/components/dashboard/shell-chrome";
 import { Avatar } from "@/components/ui/Avatar";
 import { formatMoney } from "@/lib/format";
 import type { Reel, ReelsTab } from "@/models/entities/reel";
@@ -40,7 +42,7 @@ const TABS: { key: ReelsTab; label: string }[] = [
   { key: "following", label: "Following" },
 ];
 
-const CAPTION_LIMIT = 56;
+const CAPTION_LIMIT = 52;
 const TICK_MS = 250;
 const SWIPE_PX = 60;
 
@@ -57,10 +59,11 @@ export function truncateCaption(text: string): {
   if (text.length <= CAPTION_LIMIT) return { head: text, truncated: false };
   const cut = text.slice(0, CAPTION_LIMIT);
   const space = cut.lastIndexOf(" ");
-  return {
-    head: (space > 24 ? cut.slice(0, space) : cut).trimEnd(),
-    truncated: true,
-  };
+  const head = (space > 24 ? cut.slice(0, space) : cut).replace(
+    /[\s,;:.\-–]+$/,
+    "",
+  );
+  return { head, truncated: true };
 }
 
 export interface ReelHeaderProps {
@@ -71,32 +74,49 @@ export interface ReelHeaderProps {
 }
 
 export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
+  const { openCreate } = useShellChrome();
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const at = TABS.findIndex((t) => t.key === tab);
+    const step = e.key === "ArrowRight" ? 1 : -1;
+    const next = (at + step + TABS.length) % TABS.length;
+    onTab(TABS[next]!.key);
+    tabRefs.current[next]?.focus();
+  };
   return (
-    <header className="absolute inset-x-0 top-3 z-10 flex h-11 items-center justify-between px-4 text-on-media">
+    <header className="absolute inset-x-0 top-3 z-10 flex h-11 items-center justify-between px-2.5 text-on-media">
       <div className="flex w-11 justify-start">
         {showCreate ? (
-          <Link
-            href="/dashboard/create"
+          <button
+            type="button"
             aria-label="Create"
+            onClick={openCreate}
             className="grid size-11 place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-white/15 active:bg-white/25"
           >
             <Plus size={24} />
-          </Link>
+          </button>
         ) : null}
       </div>
       <div
         role="tablist"
         aria-label="Reels"
-        className="flex items-center gap-4"
+        onKeyDown={onTabKey}
+        className="flex items-center gap-3"
       >
-        {TABS.map((t) => {
+        {TABS.map((t, i) => {
           const active = t.key === tab;
           return (
             <button
               key={t.key}
+              ref={(el) => {
+                tabRefs.current[i] = el;
+              }}
               type="button"
               role="tab"
               aria-selected={active}
+              tabIndex={active ? 0 : -1}
               onClick={() => onTab(t.key)}
               className={clsx(
                 "relative h-11 px-1 text-body-lg font-medium transition-colors duration-120 ease-standard",
@@ -248,7 +268,7 @@ export function ReelPlayer({
     <div
       data-testid="reel-player"
       data-playing={playing || undefined}
-      className="relative size-full overflow-hidden rounded-[16px] bg-immersive text-on-media max-[743px]:rounded-none"
+      className="relative size-full overflow-hidden rounded-[16px] bg-immersive text-on-media max-[767px]:rounded-none"
     >
       <div
         key={reel.id}
@@ -382,7 +402,7 @@ export function ReelPlayer({
         <div className="absolute bottom-[112px] right-2">{rail}</div>
       ) : null}
 
-      <div className="absolute inset-x-0 bottom-[112px] max-w-[332px] pr-3 max-[743px]:max-w-[300px]">
+      <div className="absolute inset-x-0 bottom-[112px] max-w-[332px] pr-3 max-[767px]:max-w-[300px]">
         {reel.reposted_by ? (
           <p className="mb-1 flex items-center gap-1.5 px-4 text-caption text-on-media-soft">
             Reposted by {reel.reposted_by.account.display_name}
@@ -424,7 +444,7 @@ export function ReelPlayer({
             aria-pressed={Boolean(designer.viewer_follows)}
             onClick={onFollow}
             className={clsx(
-              "inline-flex h-7 items-center rounded-pill border px-3 text-caption font-medium",
+              "inline-flex h-7 items-center rounded-pill border px-3.5 text-caption font-medium",
               "transition-colors duration-120 ease-standard active:scale-95 motion-reduce:active:scale-100",
               designer.viewer_follows
                 ? "border-transparent bg-white/20 hover:bg-white/30"
@@ -478,7 +498,7 @@ export function ReelPlayer({
       </div>
 
       {notice ? (
-        <div className="pointer-events-none absolute inset-x-4 bottom-6 flex justify-center">
+        <div className="pointer-events-none absolute inset-x-4 bottom-4 flex justify-center">
           {notice}
         </div>
       ) : null}
