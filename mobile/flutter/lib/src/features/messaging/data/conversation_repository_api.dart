@@ -278,14 +278,17 @@ class ConversationRepositoryApi implements ConversationRepository {
   );
 
   @override
-  Future<ConversationSummary> create(List<String> usernames) =>
+  Future<ConversationSummary> create(List<String> usernames, {String? title}) =>
       mapApiErrors(() async {
         final ids = <String>[
           for (final username in usernames) await _accountId(username),
         ];
         final response = await _dio.post<Map<String, dynamic>>(
           '/api/v1/conversations',
-          data: <String, Object?>{'members': ids},
+          data: <String, Object?>{
+            'members': ids,
+            if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+          },
         );
         final conversation = response.data!;
         final me = await _viewer.me();
@@ -308,6 +311,107 @@ class ConversationRepositoryApi implements ConversationRepository {
             for (final o in others.take(2))
               if (o.avatarUrl != null) o.avatarUrl!,
           ],
+        );
+      });
+
+  @override
+  Future<GroupInfo> group(String id) => mapApiErrors(() async {
+    final me = await _viewer.me();
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/v1/conversations/$id',
+    );
+    final conversation = response.data!;
+    final members = <GroupMember>[];
+    var viewerActive = false;
+    var viewerIsOwner = false;
+    var owner = '';
+    for (final m in listOf(conversation['members'])) {
+      final account = AccountRef.fromJson(mapOf(m['account']));
+      _accountIds[account.username] = account.id;
+      final active = m['state'] == 'active';
+      final isOwner = m['role'] == 'owner';
+      if (account.id == me.id) {
+        viewerActive = active;
+        viewerIsOwner = isOwner;
+        if (isOwner) owner = account.displayName;
+        continue;
+      }
+      if (!active) continue;
+      if (isOwner) owner = account.displayName;
+      members.add(
+        GroupMember(
+          username: account.username,
+          displayName: account.displayName,
+          avatarAsset: account.avatar,
+          role: isOwner ? GroupRole.owner : GroupRole.member,
+        ),
+      );
+    }
+    if (!viewerActive) throw NoAccessError('Removed from this group');
+    members.sort(
+      (a, b) => (b.role == GroupRole.owner ? 1 : 0).compareTo(
+        a.role == GroupRole.owner ? 1 : 0,
+      ),
+    );
+    final muted = conversation['muted_until'] != null;
+    return GroupInfo(
+      id: id,
+      title:
+          conversation['title'] as String? ??
+          members.map((o) => o.displayName).join(', '),
+      avatarAssets: <String>[
+        for (final o in members.take(2))
+          if (o.avatarAsset.isNotEmpty) o.avatarAsset,
+      ],
+      memberCount: members.length + 1,
+      createdBy: owner,
+      members: members,
+      viewerIsOwner: viewerIsOwner,
+      muted: muted,
+    );
+  });
+
+  @override
+  Future<void> setMuted(String id, {required bool muted}) =>
+      mapApiErrors(() async {
+        await _dio.patch<void>(
+          '/api/v1/conversations/$id',
+          data: <String, Object?>{
+            'muted_until': muted
+                ? DateTime.now()
+                      .toUtc()
+                      .add(const Duration(days: 3650))
+                      .toIso8601String()
+                : null,
+          },
+        );
+      });
+
+  @override
+  Future<void> leave(String id) => mapApiErrors(() async {
+    final me = await _viewer.me();
+    await _dio.delete<void>('/api/v1/conversations/$id/members/${me.id}');
+    _hidden.add(id);
+  });
+
+  @override
+  Future<void> addMembers(String id, List<String> usernames) =>
+      mapApiErrors(() async {
+        await _dio.post<void>(
+          '/api/v1/conversations/$id/members',
+          data: <String, Object?>{
+            'members': <String>[
+              for (final username in usernames) await _accountId(username),
+            ],
+          },
+        );
+      });
+
+  @override
+  Future<void> removeMember(String id, String username) =>
+      mapApiErrors(() async {
+        await _dio.delete<void>(
+          '/api/v1/conversations/$id/members/${await _accountId(username)}',
         );
       });
 

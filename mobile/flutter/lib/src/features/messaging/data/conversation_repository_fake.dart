@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
@@ -28,6 +29,8 @@ class ConversationRepositoryFake implements ConversationRepository {
           ),
       ];
       _meta[c.id] = c;
+      _members[c.id] = <String>[...c.members];
+      _titles[c.id] = c.title;
       if (c.kind == SampleConversationKind.request) {
         _requestIds.add(c.id);
       } else {
@@ -53,6 +56,11 @@ class ConversationRepositoryFake implements ConversationRepository {
   final List<String> _primaryIds = <String>[];
   final List<String> _requestIds = <String>[];
   final Set<String> _unread = <String>{};
+  final Map<String, List<String>> _members = <String, List<String>>{};
+  final Map<String, String> _titles = <String, String>{};
+  final Set<String> _muted = <String>{};
+  final Set<String> _left = <String>{};
+  final Set<String> _owned = <String>{};
 
   /// Ids whose next send fails (the Retry state).
   final Set<String> failNextSendIn = <String>{};
@@ -65,7 +73,10 @@ class ConversationRepositoryFake implements ConversationRepository {
       SampleConversationKind.direct => ConversationKind.direct,
       SampleConversationKind.group => ConversationKind.group,
       SampleConversationKind.order => ConversationKind.order,
-      SampleConversationKind.request => ConversationKind.request,
+      SampleConversationKind.request =>
+        _requestIds.contains(id)
+            ? ConversationKind.request
+            : ConversationKind.direct,
     };
     final order = c.orderId == null
         ? null
@@ -82,14 +93,16 @@ class ConversationRepositoryFake implements ConversationRepository {
           : '${_orderStatusLabel(order.status)} · ${quote.text}',
       id: id,
       kind: kind,
-      title: c.title,
+      title: _titles[id] ?? c.title,
       lastLine: last.text ?? '',
       lastAt: last.at,
       orderId: c.orderId,
       unread: _unread.contains(id),
       avatarAssets: order != null
           ? <String>[sampleLookAsset(order.still)]
-          : <String>[for (final m in c.members.take(2)) sampleAvatarAsset(m)],
+          : <String>[
+              for (final m in _members[id]!.take(2)) sampleAvatarAsset(m),
+            ],
     );
   }
 
@@ -122,20 +135,19 @@ class ConversationRepositoryFake implements ConversationRepository {
     }
     _unread.remove(id);
     return ConversationThread(
-      canSend: !(states && id == 'conv-atelier-fans'),
+      canSend: !_removed(id),
       summary: _summary(id),
-      members: _meta[id]!.members,
+      members: _members[id]!,
       messages: List<Message>.unmodifiable(_threads[id]!),
       memberAvatars: <String, String>{
-        for (final u in <String>[viewer, ..._meta[id]!.members])
+        for (final u in <String>[viewer, ..._members[id]!])
           u: sampleAvatarAsset(u),
       },
       memberCities: <String, String>{
-        for (final u in <String>[viewer, ..._meta[id]!.members])
-          u: sampleOf(u).city,
+        for (final u in <String>[viewer, ..._members[id]!]) u: sampleOf(u).city,
       },
       memberNames: <String, String>{
-        for (final u in <String>[viewer, ..._meta[id]!.members])
+        for (final u in <String>[viewer, ..._members[id]!])
           u: sampleOf(u).displayName,
       },
     );
@@ -203,8 +215,14 @@ class ConversationRepositoryFake implements ConversationRepository {
     _requestIds.remove(conversationId);
   }
 
+  bool _removed(String id) =>
+      _left.contains(id) || (states && id == 'conv-atelier-fans');
+
   @override
-  Future<ConversationSummary> create(List<String> usernames) async {
+  Future<ConversationSummary> create(
+    List<String> usernames, {
+    String? title,
+  }) async {
     if (usernames.length == 1) {
       for (final id in _primaryIds) {
         final c = _meta[id]!;
@@ -216,15 +234,22 @@ class ConversationRepositoryFake implements ConversationRepository {
       }
     }
     final id = 'conv-new-${_meta.length + 1}';
+    final named = title?.trim();
+    final group = usernames.length > 1;
     _meta[id] = SampleConversation(
       id: id,
-      kind: usernames.length > 1
+      kind: group
           ? SampleConversationKind.group
           : SampleConversationKind.direct,
       title: usernames.map((u) => sampleOf(u).displayName).join(', '),
       members: usernames,
       messages: const <SampleMessage>[],
     );
+    _members[id] = <String>[...usernames];
+    _titles[id] = group && named != null && named.isNotEmpty
+        ? named
+        : _meta[id]!.title;
+    if (group) _owned.add(id);
     _threads[id] = <Message>[
       Message(
         id: '$id-m0',
@@ -260,6 +285,63 @@ class ConversationRepositoryFake implements ConversationRepository {
             isDesigner: p.isDesigner,
           ),
     ];
+  }
+
+  @override
+  Future<GroupInfo> group(String id) async {
+    if (_removed(id)) throw NoAccessError('Removed from this group');
+    final usernames = _members[id]!;
+    final ownerIsViewer = _owned.contains(id);
+    final owner = ownerIsViewer ? viewer : usernames.first;
+    return GroupInfo(
+      id: id,
+      title: _titles[id]!,
+      avatarAssets: <String>[
+        for (final u in usernames.take(2)) sampleAvatarAsset(u),
+      ],
+      memberCount: usernames.length + 1,
+      createdBy: sampleOf(owner).displayName,
+      viewerIsOwner: ownerIsViewer,
+      muted: _muted.contains(id),
+      members: <GroupMember>[
+        for (final u in usernames)
+          GroupMember(
+            username: u,
+            displayName: sampleOf(u).displayName,
+            avatarAsset: sampleAvatarAsset(u),
+            role: !ownerIsViewer && u == owner
+                ? GroupRole.owner
+                : GroupRole.member,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> setMuted(String id, {required bool muted}) async {
+    if (muted) {
+      _muted.add(id);
+    } else {
+      _muted.remove(id);
+    }
+  }
+
+  @override
+  Future<void> leave(String id) async {
+    _primaryIds.remove(id);
+    _left.add(id);
+  }
+
+  @override
+  Future<void> addMembers(String id, List<String> usernames) async {
+    for (final u in usernames) {
+      if (!_members[id]!.contains(u)) _members[id]!.add(u);
+    }
+  }
+
+  @override
+  Future<void> removeMember(String id, String username) async {
+    _members[id]!.remove(username);
   }
 
   @override

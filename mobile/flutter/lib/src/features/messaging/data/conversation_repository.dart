@@ -35,8 +35,25 @@ abstract class ConversationRepository {
   /// Declining mutes the sender for 30 days.
   Future<void> decline(String conversationId);
 
-  /// Starts (or reopens) a conversation with [usernames].
-  Future<ConversationSummary> create(List<String> usernames);
+  /// Starts (or reopens) a conversation with [usernames]; two or more make
+  /// a group named [title].
+  Future<ConversationSummary> create(List<String> usernames, {String? title});
+
+  /// The group behind Group Info; a NoAccessError when the viewer was
+  /// removed from it.
+  Future<GroupInfo> group(String id);
+
+  /// Mutes or unmutes the group's notifications for the viewer.
+  Future<void> setMuted(String id, {required bool muted});
+
+  /// The viewer leaves the group.
+  Future<void> leave(String id);
+
+  /// The owner adds [usernames] to the group.
+  Future<void> addMembers(String id, List<String> usernames);
+
+  /// The owner removes one member.
+  Future<void> removeMember(String id, String username);
 
   /// The people the viewer can start a conversation with, matching [query]
   /// on name or username (all of them when empty).

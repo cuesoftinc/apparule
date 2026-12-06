@@ -147,3 +147,54 @@ class MessagePerson {
   final String avatarAsset;
   final bool isDesigner;
 }
+
+/// A member's role in a group.
+enum GroupRole { owner, member }
+
+/// One member the Group Info screen lists.
+@immutable
+class GroupMember {
+  const GroupMember({
+    required this.username,
+    required this.displayName,
+    required this.avatarAsset,
+    this.role = GroupRole.member,
+  });
+
+  final String username;
+  final String displayName;
+  final String avatarAsset;
+  final GroupRole role;
+}
+
+/// A group as the Group Info screen shows it: the name, the stacked
+/// avatars, the member count and who made it, the viewer's mute and the
+/// members besides the viewer.
+@immutable
+class GroupInfo {
+  const GroupInfo({
+    required this.id,
+    required this.title,
+    required this.avatarAssets,
+    required this.memberCount,
+    required this.createdBy,
+    required this.members,
+    required this.viewerIsOwner,
+    this.muted = false,
+  });
+
+  final String id;
+  final String title;
+  final List<String> avatarAssets;
+
+  /// Every member, the viewer included.
+  final int memberCount;
+
+  /// Display name of the group's owner.
+  final String createdBy;
+
+  /// Members besides the viewer, the owner first.
+  final List<GroupMember> members;
+  final bool viewerIsOwner;
+  final bool muted;
+}

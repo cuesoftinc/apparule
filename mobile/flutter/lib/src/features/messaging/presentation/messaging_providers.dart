@@ -37,3 +37,43 @@ class SelectedConversation extends Notifier<String?> {
   // ignore: use_setters_to_change_properties
   void select(String? id) => state = id;
 }
+
+/// The Messages tab folders.
+enum MessagesFolder { primary, requests }
+
+/// The folder the Messages list shows. It outlives a resize or a rotation,
+/// so the panes and the single column keep the same folder.
+final NotifierProvider<MessagesFolderState, MessagesFolder>
+messagesFolderProvider = NotifierProvider<MessagesFolderState, MessagesFolder>(
+  MessagesFolderState.new,
+);
+
+class MessagesFolderState extends Notifier<MessagesFolder> {
+  @override
+  MessagesFolder build() => MessagesFolder.primary;
+
+  // A notifier setter is the provider's whole write surface.
+  // ignore: use_setters_to_change_properties
+  void select(MessagesFolder folder) => state = folder;
+}
+
+/// The group whose Group Info replaces the open thread in the detail pane
+/// of the iPad panes, or null while the thread shows.
+final NotifierProvider<OpenGroupInfo, String?> openGroupInfoProvider =
+    NotifierProvider<OpenGroupInfo, String?>(OpenGroupInfo.new);
+
+class OpenGroupInfo extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  // A notifier setter is the provider's whole write surface.
+  // ignore: use_setters_to_change_properties
+  void open(String? id) => state = id;
+}
+
+/// A group's Group Info; refreshed after every change made on the screen.
+// The family provider type has no public name.
+// ignore: specify_nonobvious_property_types
+final groupInfoProvider = FutureProvider.autoDispose.family<GroupInfo, String>(
+  (ref, id) => ref.watch(conversationRepositoryProvider).group(id),
+);
