@@ -357,7 +357,7 @@ class _Centered extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: 2 * lift),
+    padding: EdgeInsets.only(bottom: 2 * lift + tabBarClearance(context)),
     child: Center(child: SingleChildScrollView(child: child)),
   );
 }

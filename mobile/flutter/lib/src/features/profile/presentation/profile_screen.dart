@@ -165,6 +165,7 @@ class _OwnBody extends StatelessWidget {
           looks: state.looks,
           own: true,
           shopperLooksAreSaved: !state.designerEnabled,
+          aboveTabBar: true,
         ),
       ],
     );

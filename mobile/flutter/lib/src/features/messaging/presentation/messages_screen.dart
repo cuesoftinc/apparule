@@ -142,6 +142,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                 ),
                 AsyncError() => Center(
                   child: SingleChildScrollView(
+                    padding: EdgeInsets.only(bottom: tabBarClearance(context)),
                     child: StateMessage(
                       kind: StateMessageKind.error,
                       icon: LucideIcons.circleAlert,
@@ -202,6 +203,7 @@ class _Rows extends ConsumerWidget {
       final empty = nothingYet;
       return Center(
         child: SingleChildScrollView(
+          padding: EdgeInsets.only(bottom: tabBarClearance(context)),
           child: StateMessage(
             kind: StateMessageKind.empty,
             icon: empty ? LucideIcons.mail : LucideIcons.searchX,

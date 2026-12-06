@@ -110,6 +110,7 @@ class ProfileTabSliver extends ConsumerWidget {
     required this.shopperLooksAreSaved,
     this.isPrivate = false,
     this.pane = false,
+    this.aboveTabBar = false,
     super.key,
   });
 
@@ -130,10 +131,17 @@ class ProfileTabSliver extends ConsumerWidget {
   /// profile), not a centred column.
   final bool pane;
 
+  /// The profile is the You tab: a centred state sits in the gap above the
+  /// floating tab bar.
+  final bool aboveTabBar;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (isPrivate) {
-      return const _Centered(EmptyState(kind: EmptyStateKind.privateAccount));
+      return _Centered(
+        const EmptyState(kind: EmptyStateKind.privateAccount),
+        aboveTabBar: aboveTabBar,
+      );
     }
     if (tab == ProfileTab.looks) {
       return _loaded(context, profileLookTiles(looks));
@@ -142,6 +150,7 @@ class ProfileTabSliver extends ConsumerWidget {
     return switch (ref.watch(profileTilesProvider(key))) {
       AsyncData(:final value) => _loaded(context, value),
       AsyncError() => _Centered(
+        aboveTabBar: aboveTabBar,
         StateMessage(
           kind: StateMessageKind.error,
           icon: AppIcons.alertCircle,
@@ -163,7 +172,7 @@ class ProfileTabSliver extends ConsumerWidget {
   };
 
   Widget _loaded(BuildContext context, List<ProfileTileData> tiles) {
-    if (tiles.isEmpty) return _Centered(_empty());
+    if (tiles.isEmpty) return _Centered(_empty(), aboveTabBar: aboveTabBar);
     return SliverPadding(
       padding: appScrollPadding(context, EdgeInsets.zero),
       sliver: SliverGrid(
@@ -212,19 +221,23 @@ class ProfileTabSliver extends ConsumerWidget {
 }
 
 class _Centered extends StatelessWidget {
-  const _Centered(this.child);
+  const _Centered(this.child, {required this.aboveTabBar});
 
   final Widget child;
+  final bool aboveTabBar;
 
   @override
   Widget build(BuildContext context) => SliverFillRemaining(
     hasScrollBody: false,
-    // The inset sits above and below alike: the state stays centred in the
-    // Figma State area while its last line still clears the bar.
+    // On the You tab the state centres between the tabs and the top of the
+    // tab bar; elsewhere the inset sits above and below alike, so the state
+    // stays centred while its last line still clears the home indicator.
     child: Padding(
-      padding: EdgeInsets.symmetric(
-        vertical: MediaQuery.paddingOf(context).bottom,
-      ),
+      padding: aboveTabBar
+          ? EdgeInsets.only(bottom: tabBarClearance(context))
+          : EdgeInsets.symmetric(
+              vertical: MediaQuery.paddingOf(context).bottom,
+            ),
       child: Center(child: child),
     ),
   );
