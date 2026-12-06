@@ -379,7 +379,7 @@ export const normaliseVideo = async (
     const stillAt =
       edit.cover === undefined
         ? Math.min(1, seconds / 2)
-        : Math.min(edit.cover, Math.max(0, seconds - 0.1));
+        : Number(Math.min(edit.cover, Math.max(0, seconds - 0.1)).toFixed(3));
     const still = join(dir, "poster.jpg");
     const posterRun = await execute([
       ...common,

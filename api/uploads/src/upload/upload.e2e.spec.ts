@@ -464,7 +464,7 @@ describe("POST /api/v1/uploads", () => {
   it("takes no text parts on a ticket that has no video, and none but the three on one that has", async () => {
     await request(app.getHttpServer())
       .post("/api/v1/uploads")
-      .set("Upload-Ticket", ticketFor("post"))
+      .set("Upload-Ticket", ticketFor("post_media"))
       .field("trim_start", "1")
       .attach("images", await photo(100, 100), "a.jpg")
       .expect(422);
