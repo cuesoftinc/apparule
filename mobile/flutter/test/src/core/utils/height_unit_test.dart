@@ -36,11 +36,10 @@ void main() {
         for (var half = 0; half < 24; half++) {
           final inches = half / 2;
           final cm = cmOfFeetInches(feet, inches);
-          expect(
-            feetInchesOf(cm),
-            (feet: feet, inches: inches),
-            reason: '$feet ft $inches in',
-          );
+          expect(feetInchesOf(cm), (
+            feet: feet,
+            inches: inches,
+          ), reason: '$feet ft $inches in');
         }
       }
     });

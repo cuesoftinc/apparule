@@ -284,10 +284,7 @@ class HeightReadout extends StatelessWidget {
     final cm = heightCm;
     final cells = <(String, String)>[
       if (cm != null && unit == HeightUnit.ftIn) ...<(String, String)>[
-        (
-          '${feetInchesOf(cm).feet}',
-          l10n.heightFeetSuffix,
-        ),
+        ('${feetInchesOf(cm).feet}', l10n.heightFeetSuffix),
         (trimNumber(feetInchesOf(cm).inches), l10n.heightInchesSuffix),
       ] else if (cm != null)
         (trimNumber(roundCm(cm)), l10n.heightUnitCm),

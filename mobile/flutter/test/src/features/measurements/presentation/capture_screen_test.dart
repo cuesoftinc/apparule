@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/capture_overlay.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
@@ -18,6 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../helpers/boot_app.dart';
@@ -46,6 +48,7 @@ void main() {
     CameraServiceFake? camera,
     MeasurementRepository? measurementRepository,
     bool autoTimer = true,
+    List<Override> overrides = const <Override>[],
   }) async {
     await pumpBootedApp(
       tester,
@@ -56,6 +59,7 @@ void main() {
       cameraService: camera,
       measurementRepository: measurementRepository,
       preferences: <String, Object>{'capture_guide_seen': true},
+      overrides: overrides,
     );
     routerOf(tester).go(const CaptureRoute().location);
     // The flow opens on the viewfinder (MI-12 pulses — never settle):
@@ -273,6 +277,39 @@ void main() {
       expect(find.byType(MeasurementsView), findsOneWidget);
     });
 
+    testWidgets('a centimetre region starts on one cm box and submits', (
+      tester,
+    ) async {
+      await bootToCapture(
+        tester,
+        overrides: <Override>[deviceRegionProvider.overrideWithValue('FR')],
+        measurementRepository: MeasurementRepositoryFake(
+          bundle: _NoVaultSeedBundle(),
+          processingDelay: Duration.zero,
+        ),
+      );
+      await shootPose(tester);
+      await shootPose(tester);
+
+      expect(heightBox('Height, feet'), findsNothing);
+      expect(heightBox('Height, centimetres'), findsOneWidget);
+      expect(find.text('Enter a height from 100 to 230 cm.'), findsOneWidget);
+
+      await tester.enterText(heightBox('Height, centimetres'), '76');
+      await tester.tap(find.text('Continue'));
+      await tester.pump();
+      expect(
+        helperColor(tester, 'Enter a height from 100 to 230 cm.'),
+        dangerColor(tester),
+      );
+
+      await tester.enterText(heightBox('Height, centimetres'), '173');
+      await tester.tap(find.text('Continue'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(MeasurementsView), findsOneWidget);
+    });
+
     testWidgets('the Unit Switch starts on feet and inches, flips to cm and '
         'keeps the value, and remembers the pick', (tester) async {
       await bootToCapture(
@@ -293,15 +330,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(heightBox('Height, feet'), findsNothing);
       expect(heightBoxText(tester, 'Height, centimetres'), '172.7');
-      expect(
-        find.text('Enter a height from 100 to 230 cm.'),
-        findsOneWidget,
-      );
+      expect(find.text('Enter a height from 100 to 230 cm.'), findsOneWidget);
 
-      await tester.enterText(
-        find.bySemanticsLabel('Height, centimetres'),
-        '168',
-      );
+      await tester.enterText(heightBox('Height, centimetres'), '168');
       await tester.pump();
       await tester.tap(find.text('ft in'));
       await tester.pumpAndSettle();
@@ -402,13 +433,24 @@ void main() {
       expect(find.byType(CaptureOverlay), findsOneWidget);
     });
 
-    testWidgets('the height field opens the ruler sheet and gates 100–230 '
-        'cm', (tester) async {
+    testWidgets('the slot reads the height in centimetres in a cm region', (
+      tester,
+    ) async {
+      await bootToCapture(
+        tester,
+        overrides: <Override>[deviceRegionProvider.overrideWithValue('FR')],
+      );
+      expect(find.bySemanticsLabel('Your Height, 168 cm'), findsOneWidget);
+      expect(find.text('168'), findsOneWidget);
+      expect(find.text('cm'), findsOneWidget);
+    });
+
+    testWidgets('the height field opens the sheet and gates 100–230 cm', (
+      tester,
+    ) async {
       await bootToCapture(tester);
 
-      await tester.tap(
-        find.bySemanticsLabel('Your Height, 5 ft 6 in'),
-      );
+      await tester.tap(find.bySemanticsLabel('Your Height, 5 ft 6 in'));
       await tester.pumpAndSettle();
       expect(find.text('Save Height'), findsOneWidget);
 

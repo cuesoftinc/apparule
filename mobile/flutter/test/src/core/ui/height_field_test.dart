@@ -154,10 +154,7 @@ void main() {
 
     testWidgets('numeric keyboards and a label per box', (tester) async {
       await pump(tester);
-      expect(
-        field(tester, 'Height, feet').keyboardType,
-        TextInputType.number,
-      );
+      expect(field(tester, 'Height, feet').keyboardType, TextInputType.number);
       expect(
         field(tester, 'Height, inches').keyboardType,
         const TextInputType.numberWithOptions(decimal: true),
@@ -185,15 +182,9 @@ void main() {
 
     testWidgets('typing reports cm rounded to 0.1', (tester) async {
       await pump(tester, unit: HeightUnit.cm);
-      await tester.enterText(
-        heightBox('Height, centimetres'),
-        '172.7',
-      );
+      await tester.enterText(heightBox('Height, centimetres'), '172.7');
       expect(reported.last, 172.7);
-      await tester.enterText(
-        heightBox('Height, centimetres'),
-        '1727',
-      );
+      await tester.enterText(heightBox('Height, centimetres'), '1727');
       expect(text(tester, 'Height, centimetres'), '172.7');
     });
 
