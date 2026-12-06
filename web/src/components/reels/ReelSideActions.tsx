@@ -1,0 +1,149 @@
+"use client";
+
+// ReelSideActions — Figma `Reel Side Actions` 1080:20931: Like, Comment,
+// Repost (RP1), Share and Save, 44 px circles with a count below. The sponsored
+// card carries no Repost control (SI-6, RP1).
+import clsx from "clsx";
+import { Bookmark, Heart, MessageCircle, Repeat2, Send } from "lucide-react";
+import { formatCount } from "@/lib/format";
+import type { Reel } from "@/models/entities/reel";
+import { HangerIcon } from "./icons";
+
+export interface ReelSideActionsProps {
+  reel: Reel;
+  onLike: () => void;
+  onComment: () => void;
+  onRepost: () => void;
+  onShare: () => void;
+  onSave: () => void;
+  commentsOpen?: boolean;
+  /** `phone` sits over the poster: glass circles and light counts. */
+  tone?: "ground" | "media";
+  className?: string;
+}
+
+interface ActionProps {
+  label: string;
+  count?: number;
+  pressed?: boolean;
+  onClick: () => void;
+  tone: "ground" | "media";
+  children: React.ReactNode;
+}
+
+function Action({
+  label,
+  count,
+  pressed,
+  onClick,
+  tone,
+  children,
+}: ActionProps) {
+  return (
+    <div className="flex w-11 flex-col items-center gap-1">
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={pressed}
+        onClick={onClick}
+        className={clsx(
+          "grid size-11 place-items-center rounded-pill",
+          "transition-[transform,background-color] duration-120 ease-standard active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100",
+          tone === "ground"
+            ? "bg-raised text-text hover:bg-hover active:bg-pressed"
+            : "text-on-media hover:bg-white/15 active:bg-white/25",
+        )}
+      >
+        {children}
+      </button>
+      {count !== undefined ? (
+        <span
+          className={clsx(
+            "h-4 text-micro tabular-nums",
+            tone === "ground" ? "text-text-2" : "text-on-media",
+          )}
+        >
+          {count > 0 ? formatCount(count) : ""}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+export function ReelSideActions({
+  reel,
+  onLike,
+  onComment,
+  onRepost,
+  onShare,
+  onSave,
+  commentsOpen,
+  tone = "ground",
+  className,
+}: ReelSideActionsProps) {
+  const sponsored = Boolean(reel.sponsored);
+  return (
+    <div
+      role="group"
+      aria-label="Reel actions"
+      className={clsx("flex flex-col items-center gap-[14px]", className)}
+    >
+      <Action
+        tone={tone}
+        label={reel.liked ? "Unlike" : "Like"}
+        pressed={reel.liked}
+        count={reel.like_count}
+        onClick={onLike}
+      >
+        <Heart
+          size={22}
+          className={clsx(reel.liked && "fill-like text-like")}
+        />
+      </Action>
+      <Action
+        tone={tone}
+        label="Comment"
+        pressed={commentsOpen}
+        count={reel.comment_count}
+        onClick={onComment}
+      >
+        <MessageCircle size={22} />
+      </Action>
+      {sponsored ? null : (
+        <Action
+          tone={tone}
+          label={reel.reposted ? "Remove repost" : "Repost"}
+          pressed={reel.reposted}
+          count={reel.repost_count}
+          onClick={onRepost}
+        >
+          <Repeat2
+            size={22}
+            className={clsx(reel.reposted && "text-accent-text")}
+            strokeWidth={reel.reposted ? 2.5 : 2}
+          />
+        </Action>
+      )}
+      <Action
+        tone={tone}
+        label="Share"
+        count={reel.share_count ?? 0}
+        onClick={onShare}
+      >
+        <Send size={22} />
+      </Action>
+      <Action
+        tone={tone}
+        label={reel.saved ? "Remove from saved" : "Save"}
+        pressed={reel.saved}
+        onClick={onSave}
+      >
+        {tone === "media" ? (
+          <HangerIcon filled={reel.saved} />
+        ) : (
+          <Bookmark size={22} className={clsx(reel.saved && "fill-current")} />
+        )}
+      </Action>
+    </div>
+  );
+}
