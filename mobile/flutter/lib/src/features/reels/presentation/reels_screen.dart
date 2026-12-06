@@ -515,6 +515,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               showReportSheet(
                 context,
                 ReportSubject(ReportSubjectKind.reel, reel.id),
+                blockUsername: reel.designer,
               ),
             ),
             onToggleSound: () => setState(() => _muted = !_muted),

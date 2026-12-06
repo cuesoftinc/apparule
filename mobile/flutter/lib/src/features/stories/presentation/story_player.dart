@@ -194,6 +194,7 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
         showReportSheet(
           context,
           ReportSubject(ReportSubjectKind.story, _item.id),
+          blockUsername: widget.group.username,
         ),
       );
     }

@@ -9,7 +9,6 @@ import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
-import 'package:apparule/src/features/feed/domain/report_reason.dart';
 import 'package:apparule/src/features/feed/domain/story_rail_entry.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:flutter/services.dart';
@@ -576,23 +575,6 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     );
     _comments[index] = updated;
     return updated.copyWith(liked: liked);
-  }
-
-  /// Filed reports, observable by tests (web store `reports` parity —
-  /// the fake keeps them so the flow is a real mutation, not a no-op).
-  final List<({String postId, ReportReason reason, String? detail})>
-  filedReports = <({String postId, ReportReason reason, String? detail})>[];
-
-  @override
-  Future<void> reportPost(
-    String postId,
-    ReportReason reason, {
-    String? detail,
-  }) async {
-    await _ensureLoaded();
-    maybeFailNext();
-    _postById(postId); // unknown post throws, web-store parity
-    filedReports.add((postId: postId, reason: reason, detail: detail));
   }
 
   // -- profiles & social lists (C9/C12 — web store parity) ------------------

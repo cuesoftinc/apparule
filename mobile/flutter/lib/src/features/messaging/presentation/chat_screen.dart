@@ -321,27 +321,74 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   Future<void> _more(BuildContext context, ConversationThread thread) async {
     final l10n = context.l10n;
-    final delete = await showMessageActions<bool>(
+    final direct = thread.summary.kind == ConversationKind.direct;
+    final choice = await showMessageActions<_ChatMore>(
       context,
       title: l10n.chatMoreLabel,
-      actions: <MessageActionItem<bool>>[
-        MessageActionItem<bool>(
+      actions: <MessageActionItem<_ChatMore>>[
+        MessageActionItem<_ChatMore>(
+          icon: AppIcons.flag,
+          label: l10n.chatReportAction,
+          value: _ChatMore.report,
+          destructive: true,
+        ),
+        if (direct)
+          MessageActionItem<_ChatMore>(
+            icon: AppIcons.block,
+            label: l10n.chatBlockAction,
+            value: _ChatMore.block,
+            destructive: true,
+          ),
+        MessageActionItem<_ChatMore>(
           icon: AppIcons.trash,
           label: l10n.chatMuteAction,
-          value: true,
+          value: _ChatMore.delete,
           destructive: true,
         ),
       ],
     );
-    if (delete ?? false) {
-      await _repo.delete(widget.id);
-      ref
-        ..invalidate(inboxProvider)
-        ..invalidate(requestsProvider)
-        ..invalidate(messagesUnreadCountProvider);
-      if (mounted) _leave();
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case _ChatMore.report:
+        await showReportSheet(
+          this.context,
+          ReportSubject(ReportSubjectKind.conversation, widget.id),
+          blockUsername: direct ? _other(thread) : null,
+          blockName: direct ? thread.summary.title : null,
+          blockLocation: direct ? thread.memberCities[_other(thread)] : null,
+          blockImage: seedMediaImageOrNull(
+            thread.summary.avatarAssets.firstOrNull,
+          ),
+        );
+      case _ChatMore.block:
+        final username = _other(thread);
+        if (username == null) return;
+        final blocked = await showBlockSheet(
+          this.context,
+          username,
+          displayName: thread.summary.title,
+          location: thread.memberCities[username],
+          image: seedMediaImageOrNull(thread.summary.avatarAssets.firstOrNull),
+        );
+        if (blocked && mounted) {
+          ref
+            ..invalidate(inboxProvider)
+            ..invalidate(requestsProvider)
+            ..invalidate(messagesUnreadCountProvider);
+          _leave();
+        }
+      case _ChatMore.delete:
+        await _repo.delete(widget.id);
+        ref
+          ..invalidate(inboxProvider)
+          ..invalidate(requestsProvider)
+          ..invalidate(messagesUnreadCountProvider);
+        if (mounted) _leave();
     }
   }
+
+  String? _other(ConversationThread thread) =>
+      thread.members.isEmpty ? null : thread.members.first;
 
   Widget _body(BuildContext context, ConversationThread thread) {
     final l10n = context.l10n;
@@ -532,9 +579,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         ScaffoldMessenger.of(this.context)
             .showSnackBar(SnackBar(content: Text(l10n.chatCopied)));
       case MessageAction.report:
+        final direct = thread.summary.kind == ConversationKind.direct;
+        final other = direct && !message.mine ? _other(thread) : null;
         await showReportSheet(
           this.context,
           ReportSubject(ReportSubjectKind.message, message.id),
+          blockUsername: other,
+          blockName: other == null ? null : thread.summary.title,
+          blockLocation: other == null ? null : thread.memberCities[other],
+          blockImage: seedMediaImageOrNull(
+            thread.summary.avatarAssets.firstOrNull,
+          ),
         );
       case MessageAction.delete:
         await _repo.deleteMessage(widget.id, message.id);
@@ -542,6 +597,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     }
   }
 }
+
+enum _ChatMore { report, block, delete }
 
 /// The intro of a chat with no messages yet: the person, a View Profile
 /// button and a line asking to say hello.

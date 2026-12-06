@@ -1,9 +1,10 @@
+import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/features/feed/domain/report_reason.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 
 /// The TEST_MODE safety fake: in-memory sets.
-class SafetyRepositoryFake implements SafetyRepository {
+class SafetyRepositoryFake with FailNextSeam implements SafetyRepository {
   SafetyRepositoryFake({this.restriction});
 
   /// A restriction to show the Messaging Restricted banner.
@@ -22,11 +23,15 @@ class SafetyRepositoryFake implements SafetyRepository {
     ReportReason reason, {
     String? detail,
   }) async {
+    maybeFailNext();
     filedReports.add((subject: subject, reason: reason, detail: detail));
   }
 
   @override
-  Future<void> block(String username) async => _blocked.add(username);
+  Future<void> block(String username) async {
+    maybeFailNext();
+    _blocked.add(username);
+  }
 
   @override
   Future<void> unblock(String username) async => _blocked.remove(username);
