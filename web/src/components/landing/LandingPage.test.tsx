@@ -114,7 +114,9 @@ describe("LandingPage", () => {
 
   it("makes no sample control tappable: Follow, like and save are plain markup", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
-    expect(container.querySelectorAll("button")).toHaveLength(0);
+    // The Runway Walk clip's play button is the one real control.
+    const buttons = [...container.querySelectorAll("button")];
+    expect(buttons.map((b) => b.dataset.testid)).toEqual(["runway-play"]);
   });
 
   it("draws every icon from the Figma set: no library icon, Save is the hanger, rings are solid", () => {

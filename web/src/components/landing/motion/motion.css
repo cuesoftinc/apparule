@@ -414,11 +414,6 @@
     scale: 1.22;
   }
 }
-@keyframes ln-cue {
-  from {
-    scale: 0 1;
-  }
-}
 
 @media (prefers-reduced-motion: no-preference) {
   .landing
@@ -441,9 +436,6 @@
   .landing [data-reveal="load"][data-from="image"] img {
     animation: ln-zoom 1500ms var(--ln-ease) backwards;
     animation-delay: calc(90ms + var(--ln-i, 0) * 110ms);
-  }
-  .landing [data-reveal="load"] .ln-cue {
-    animation: ln-cue 1600ms var(--ln-ease) 900ms backwards;
   }
 }
 

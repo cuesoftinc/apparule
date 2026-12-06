@@ -1,15 +1,14 @@
-import clsx from "clsx";
 import { LandingImage } from "./LandingImage";
-import { PlayMark } from "./landing-glyphs";
+import { RunwayVideo } from "./RunwayVideo";
 import { StoreBadges } from "./StoreBadge";
 import { HERO, HERO_DESIGNER, HERO_POST } from "./landing-content";
 import { TYPE } from "./landing-type";
 import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
-import { DesignerCard, FeedPost, LandingButton, Pill, Section } from "./parts";
+import { DesignerCard, FeedPost, LandingButton, Section } from "./parts";
 
-// Runway Tile: the walk picture with its Runway Walk badge and Motion Cue
-// (a display-only progress pill, 0:12).
+// Runway Tile: the walk picture with a real Runway Walk clip over it and its
+// Motion Cue (RunwayVideo).
 function RunwayTile() {
   return (
     <div
@@ -24,20 +23,7 @@ function RunwayTile() {
         className="size-full object-cover"
         position="50% 40%"
       />
-      <Pill className="absolute bottom-[47px] left-[11px]">Runway Walk</Pill>
-      <span
-        aria-hidden="true"
-        className={clsx(
-          "absolute bottom-[11px] left-[11px] flex items-center gap-2 rounded-full bg-ln-ground py-1.5 pr-2.5 pl-1.5",
-          TYPE.label,
-        )}
-      >
-        <PlayMark className="text-ln-text" />
-        <span className="h-1 w-14 overflow-hidden rounded-full bg-ln-line">
-          <span className="ln-cue block h-1 w-[34px] origin-left bg-ln-accent" />
-        </span>
-        0:12
-      </span>
+      <RunwayVideo poster="/landing/look-red-carpet.w960.webp" />
     </div>
   );
 }
