@@ -36,7 +36,6 @@ Future<void> _open(
 }) async {
   useWindow(tester, size);
   debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-  addTearDown(() => debugDefaultTargetPlatformOverride = null);
   await pumpBootedApp(
     tester,
     authRepository: AuthRepositoryFake(
@@ -76,6 +75,18 @@ Size _storyCard(Size window) {
   return Size(w, h);
 }
 
+/// A widget test on iOS, the platform override cleared before the binding
+/// checks its invariants.
+void _ipadTest(String name, Future<void> Function(WidgetTester) body) {
+  testWidgets(name, (tester) async {
+    try {
+      await body(tester);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+}
+
 Future<void> _loadFonts() async {
   const faces = <String, List<String>>{
     'Space Grotesk': <String>[
@@ -105,7 +116,7 @@ void main() {
     final story = _storyCard(window);
 
     group('Story Own at $name', () {
-      testWidgets('card, no rail, Seen by and the neighbour', (tester) async {
+      _ipadTest('card, no rail, Seen by and the neighbour', (tester) async {
         await _open(tester, window, '/stories/own');
         expect(find.byType(AppSideRail), findsNothing);
         expect(find.text('Seen by 3'), findsOneWidget);
@@ -116,7 +127,7 @@ void main() {
         expect(find.byType(PageView), findsOneWidget);
       });
 
-      testWidgets('tap Seen by opens the Viewers card, a drag down closes it', (
+      _ipadTest('tap Seen by opens the Viewers card, a drag down closes it', (
         tester,
       ) async {
         await _open(tester, window, '/stories/own');
@@ -145,7 +156,7 @@ void main() {
         expect(find.text('Viewers'), findsNothing);
       });
 
-      testWidgets('a tap on the scrim closes the Viewers card', (tester) async {
+      _ipadTest('a tap on the scrim closes the Viewers card', (tester) async {
         await _open(tester, window, '/stories/own');
         await tester.tap(find.text('Seen by 3'));
         await _settle(tester);
@@ -154,7 +165,7 @@ void main() {
         expect(find.text('Viewers'), findsNothing);
       });
 
-      testWidgets('a swipe up opens the Viewers card', (tester) async {
+      _ipadTest('a swipe up opens the Viewers card', (tester) async {
         await _open(tester, window, '/stories/own');
         await tester.flingFrom(
           Offset(centre.dx, window.height * 0.45),
@@ -165,7 +176,7 @@ void main() {
         expect(find.text('Viewers'), findsOneWidget);
       });
 
-      testWidgets('a swipe sideways moves to the next person', (tester) async {
+      _ipadTest('a swipe sideways moves to the next person', (tester) async {
         await _open(tester, window, '/stories/own');
         final before = find.byType(StoryPlayer);
         expect(before, findsOneWidget);
@@ -178,7 +189,7 @@ void main() {
         expect(find.text('Seen by 3'), findsNothing);
       });
 
-      testWidgets('Viewers card scrolls its list and opens a viewer', (
+      _ipadTest('Viewers card scrolls its list and opens a viewer', (
         tester,
       ) async {
         await _open(tester, window, '/stories/own');
@@ -204,7 +215,7 @@ void main() {
         expect(find.text('Viewers'), findsOneWidget);
       });
 
-      testWidgets('Own Error sits on a State Card centred on the window', (
+      _ipadTest('Own Error sits on a State Card centred on the window', (
         tester,
       ) async {
         await _open(tester, window, '/stories/own', states: 'own-error');
@@ -218,7 +229,7 @@ void main() {
         await _settle(tester);
       });
 
-      testWidgets('Own Loading fills the card with skeleton', (tester) async {
+      _ipadTest('Own Loading fills the card with skeleton', (tester) async {
         await _open(tester, window, '/stories/own', states: 'own-loading');
         expect(find.byType(Skeleton), findsWidgets);
         final media = tester.getRect(find.byType(Skeleton).first);
@@ -232,9 +243,7 @@ void main() {
         ('viewers-empty', 'No viewers yet'),
         ('viewers-error', 'Couldn’t load viewers'),
       ]) {
-        testWidgets('$states card is centred and content sized', (
-          tester,
-        ) async {
+        _ipadTest('$states card is centred and content sized', (tester) async {
           await _open(tester, window, '/stories/own', states: states);
           await tester.tap(find.bySemanticsLabel(RegExp('Seen by')).first);
           await _settle(tester);
@@ -260,7 +269,7 @@ void main() {
         });
       }
 
-      testWidgets('viewers-loading card shows five skeleton rows', (
+      _ipadTest('viewers-loading card shows five skeleton rows', (
         tester,
       ) async {
         await _open(tester, window, '/stories/own', states: 'viewers-loading');
@@ -280,7 +289,7 @@ void main() {
     });
 
     group('Story Creator at $name', () {
-      testWidgets('Capture is a camera card with no rail', (tester) async {
+      _ipadTest('Capture is a camera card with no rail', (tester) async {
         await _open(tester, window, '/create/story');
         expect(find.byType(AppSideRail), findsNothing);
         expect(find.byType(CameraChrome), findsOneWidget);
@@ -300,7 +309,7 @@ void main() {
         expect(card.center.dy, closeTo(centre.dy, 1));
       });
 
-      testWidgets('Capture taps: mode, gallery, close', (tester) async {
+      _ipadTest('Capture taps: mode, gallery, close', (tester) async {
         await _open(tester, window, '/create/story');
         expect(find.text('Story'), findsWidgets);
         await tester.tap(find.bySemanticsLabel('Close'));
@@ -308,7 +317,7 @@ void main() {
         expect(find.byType(CameraChrome), findsNothing);
       });
 
-      testWidgets('Capture denied is a State Card on the window centre', (
+      _ipadTest('Capture denied is a State Card on the window centre', (
         tester,
       ) async {
         await _open(
@@ -330,9 +339,7 @@ void main() {
         expect(find.byType(StoryStateCard), findsNothing);
       });
 
-      testWidgets('Edit is a story card with the controls on it', (
-        tester,
-      ) async {
+      _ipadTest('Edit is a story card with the controls on it', (tester) async {
         await _open(tester, window, '/create/story', states: 'post-uploading');
         await _shoot(tester);
         expect(find.text('Followers'), findsOneWidget);
@@ -363,34 +370,28 @@ void main() {
         expect(find.text('Ready in five days'), findsOneWidget);
       });
 
-      testWidgets(
-        'Posting is a centred column with the button under the note',
-        (tester) async {
-          await _open(
-            tester,
-            window,
-            '/create/story',
-            states: 'post-uploading',
-          );
-          await _shoot(tester);
-          await tester.tap(find.bySemanticsLabel('Post story'));
-          await tester.pump(const Duration(milliseconds: 300));
-          expect(find.text('Posting'), findsOneWidget);
-          expect(find.text('Uploading · 42%'), findsOneWidget);
-          final column = window.width >= 840
-              ? 561.0
-              : (468 + (window.width - 744) * 2 / 3).roundToDouble();
-          final done = tester.getRect(find.widgetWithText(Button, 'Done'));
-          expect(done.width, closeTo(column - 32, 2));
-          expect(done.center.dx, closeTo(centre.dx, 1));
-          final note = tester.getRect(find.textContaining('You can leave'));
-          expect(done.top - note.bottom, closeTo(24, 6));
-          await tester.tap(find.text('Done'));
-          await _settle(tester);
-        },
-      );
+      _ipadTest('Posting is a centred column with the button under the note', (
+        tester,
+      ) async {
+        await _open(tester, window, '/create/story', states: 'post-uploading');
+        await _shoot(tester);
+        await tester.tap(find.bySemanticsLabel('Post story'));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Posting'), findsOneWidget);
+        expect(find.text('Uploading · 42%'), findsOneWidget);
+        final column = window.width >= 840
+            ? 561.0
+            : (468 + (window.width - 744) * 2 / 3).roundToDouble();
+        final done = tester.getRect(find.widgetWithText(Button, 'Done'));
+        expect(done.width, closeTo(column - 32, 2));
+        expect(done.center.dx, closeTo(centre.dx, 1));
+        final note = tester.getRect(find.textContaining('You can leave'));
+        expect(done.top - note.bottom, closeTo(24, 6));
+        await tester.tap(find.text('Done'));
+        await _settle(tester);
+      });
 
-      testWidgets('Posting No Access is the empty state under the header', (
+      _ipadTest('Posting No Access is the empty state under the header', (
         tester,
       ) async {
         await _open(tester, window, '/create/story', states: 'post-noaccess');
