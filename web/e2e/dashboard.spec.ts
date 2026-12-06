@@ -399,7 +399,7 @@ test("M-11 create chooser: rail Create opens the two-option chooser → vault ca
   ).toBeVisible();
 });
 
-test("B5/B8: creator upsell → onboarding with Paystack resolution states → publish → profile grid", async ({
+test("B5/B8: creator upsell → Become a Designer → payout account with Paystack states → publish → profile grid", async ({
   page,
 }) => {
   await signIn(page);
@@ -409,29 +409,37 @@ test("B5/B8: creator upsell → onboarding with Paystack resolution states → p
   await page.getByTestId("become-designer").click();
   await page.waitForURL("**/dashboard/designer/onboarding");
 
-  // Intro (what you get) → profile screen (Figma 269:10178): username claim
-  // pre-filled + display name + bio.
-  await page.getByTestId("onboarding-start").click();
-  await expect(page.getByLabel("Username")).toHaveValue("kiki.adeyemi");
-  await page.getByLabel("Display name").fill("Kiki Ade Studio");
-  await page.getByLabel("Bio").fill("Statement pieces, made to measure.");
-  await page.getByTestId("onboarding-create-profile").click();
+  // Become a Designer (Figma Web 09): brand name, location, link, terms.
+  await page.getByLabel("Brand Name").fill("Kiki Ade Studio");
+  await page.getByLabel("Location").fill("Lagos, Nigeria");
+  await page.getByLabel("Instagram or Website").fill("@kikiadestudio");
+  await page
+    .getByRole("checkbox", { name: "I agree to the Designer terms" })
+    .click();
+  await page.getByRole("button", { name: "Submit Application" }).click();
+  await expect(page.getByText("Application sent")).toBeVisible();
 
-  // Banking: mismatch fixture (00…) → error; then resolved-name confirm.
+  // Payout Account: mismatch fixture (00…) → error; then the resolved name.
+  await page.goto("/dashboard/settings/payout");
   await page.getByRole("combobox", { name: "Bank" }).click();
-  await page.getByRole("option", { name: "GTBank" }).click();
-  await page.getByTestId("account-number").fill("0012345678");
-  await page.getByTestId("resolve-account").click();
-  await expect(page.getByText(/Could not resolve/)).toBeVisible();
-  await page.getByTestId("account-number").fill("0123456789");
-  await page.getByTestId("resolve-account").click();
+  await page.getByRole("option", { name: "Guaranty Trust Bank" }).click();
+  await page.getByLabel("Account Number").fill("0012345678");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByTestId("resolution-error")).toContainText(
+    /Could not resolve/,
+  );
+  await page.getByRole("button", { name: "Try Again" }).click();
+  await page.getByLabel("Account Number").fill("0123456789");
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByTestId("resolved-name")).toContainText("KIKI ADEYEMI");
-  await page.getByTestId("confirm-account").click();
-  await expect(page.getByTestId("onboarding-done")).toBeVisible();
+  await page.getByRole("button", { name: "Confirm Account" }).click();
+  await page.waitForURL("**/dashboard/earnings");
+  await expect(page.getByTestId("payout-status-chip")).toContainText(
+    "GTBank ••6789 Verified",
+  );
 
   // Composer unlocks (auth context refreshed) → publish to the feed store.
-  await page.getByRole("link", { name: "Post your first outfit" }).click();
-  await page.waitForURL("**/dashboard/create");
+  await page.goto("/dashboard/create");
   await page.getByTestId("media-input").setInputFiles({
     name: "look.jpg",
     mimeType: "image/jpeg",
@@ -485,19 +493,19 @@ test("B7: notification prefs persist across reload; consent history renders", as
 }) => {
   await signIn(page);
   await page.goto("/dashboard/settings/notifications");
-  const quotes = page.getByRole("switch", { name: "Quotes" });
+  const quotes = page.getByRole("switch", { name: "Likes" });
   await expect(quotes).toHaveAttribute("aria-checked", "true");
   await quotes.click();
   await expect(quotes).toHaveAttribute("aria-checked", "false");
   await page.reload();
-  await expect(page.getByRole("switch", { name: "Quotes" })).toHaveAttribute(
+  await expect(page.getByRole("switch", { name: "Likes" })).toHaveAttribute(
     "aria-checked",
     "false",
   );
 
   await page.goto("/dashboard/settings/privacy");
   await expect(page.getByTestId("consent-history")).toContainText(
-    "Terms of Service",
+    "Terms and Privacy Policy",
   );
 });
 
@@ -843,34 +851,30 @@ test.describe("order-sheet floating layers (shared fixture)", () => {
 
 // Last in the serial file BY DESIGN: it flips the seeded account to
 // deletion_pending, so no journey may follow it in the shared store.
-test("B7 Account & data: danger ladder — quiet-danger row, typed-DELETE confirm, export-first escape", async ({
+test("B7 Account and Data: Delete Account — review, typed-DELETE confirm, export from the list", async ({
   page,
 }) => {
   await signIn(page);
   await page.goto("/dashboard/settings/account");
 
-  // Row rung: the unarmed sub-screen renders quiet-danger, never filled.
-  const row = page.getByTestId("delete-all");
-  await expect(row).toHaveAttribute("data-kind", "quiet-danger");
-  await row.click();
-
-  // Armed rung: filled destructive, gated on the typed token.
-  const confirm = page.getByTestId("confirm-delete-all");
-  await expect(confirm).toHaveAttribute("data-kind", "destructive");
-  await expect(confirm).toBeDisabled();
-
-  // The escape hatch exports before deleting (data-model §4 rights).
   const download = page.waitForEvent("download");
-  await page.getByTestId("export-first").click();
+  await page.getByTestId("export-data").click();
   expect((await download).suggestedFilename()).toBe("apparule-export.json");
 
+  const row = page.getByTestId("delete-all");
+  await row.click();
+  await page.waitForURL("**/dashboard/settings/account/delete");
+  await page.getByRole("button", { name: "Delete My Account" }).click();
+
+  const confirm = page.getByRole("button", { name: "Delete My Account" });
+  await expect(confirm).toHaveAttribute("data-kind", "destructive");
+  await expect(confirm).toBeDisabled();
   await page.getByTestId("delete-confirm-input").fill("delete");
   await expect(confirm).toBeDisabled(); // exact token, not case-insensitive
   await page.getByTestId("delete-confirm-input").fill("DELETE");
   await expect(confirm).toBeEnabled();
   await confirm.click();
 
-  await expect(page.getByText("Deletion requested").first()).toBeVisible();
-  // The pending state disarms the row (no re-entry while pending).
-  await expect(row).toBeDisabled();
+  // The account is signed out everywhere.
+  await page.waitForURL("**/signin");
 });
