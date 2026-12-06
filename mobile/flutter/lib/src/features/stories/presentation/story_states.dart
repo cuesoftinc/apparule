@@ -263,12 +263,12 @@ class StoryStateCard extends StatelessWidget {
       color: context.appColors.bgSurface,
       borderRadius: BorderRadius.circular(StoryCard.radius),
     ),
-    child: Center(child: child),
+    child: Center(widthFactor: 1, heightFactor: 1, child: child),
   );
 }
 
-/// [child] centred on the window's centre from inside a [StoryCard] frame:
-/// the frame is [StoryCard.height] tall and sits [StoryCard.blockTop] down.
+/// [child] centred on the window's centre from inside a [StoryCard] frame,
+/// which sits [StoryCard.blockTop] down the window.
 class StoryWindowCentre extends StatelessWidget {
   const StoryWindowCentre({required this.card, required this.child, super.key});
 
@@ -276,23 +276,15 @@ class StoryWindowCentre extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final half = card.height / 2;
-    final centre = card.window.height / 2 - card.blockTop;
-    return Positioned(
-      left: 0,
-      right: 0,
-      top: 0,
-      height: card.height,
-      child: OverflowBox(
-        maxWidth: StoryStateCard.width,
-        child: Align(
-          alignment: Alignment(0, (centre - half) / half),
-          child: child,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Positioned(
+    left: (card.width - StoryStateCard.width) / 2,
+    width: StoryStateCard.width,
+    top: card.window.height / 2 - card.blockTop,
+    child: FractionalTranslation(
+      translation: const Offset(0, -0.5),
+      child: child,
+    ),
+  );
 }
 
 /// Story Viewer · Error and No Access: the empty progress bar, a close and

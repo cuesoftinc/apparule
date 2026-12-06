@@ -175,16 +175,23 @@ class _CardPage extends ConsumerWidget {
               right: 0,
               top: top,
               height: card.blockHeight,
-              child: Transform.scale(
-                scale: scale,
-                alignment: Alignment(0, -1 + card.height / card.blockHeight),
-                child: away < 0.5
-                    ? child
-                    : _Neighbour(
-                        card: card,
-                        username: username,
-                        onOpen: onOpen,
-                      ),
+              // A page is narrower than the card in landscape (the gap
+              // and the peeks share the window), so the card keeps its own
+              // width and is centred in the page.
+              child: OverflowBox(
+                minWidth: card.width,
+                maxWidth: card.width,
+                child: Transform.scale(
+                  scale: scale,
+                  alignment: Alignment(0, -1 + card.height / card.blockHeight),
+                  child: away < 0.5
+                      ? child
+                      : _Neighbour(
+                          card: card,
+                          username: username,
+                          onOpen: onOpen,
+                        ),
+                ),
               ),
             ),
           ],
