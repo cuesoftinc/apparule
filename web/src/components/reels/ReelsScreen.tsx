@@ -282,7 +282,11 @@ export function ReelsScreen() {
     }
   }
   if (phone && (reels.loading || reels.error || !current)) {
-    stage = <div className="relative size-full">{stage}</div>;
+    stage = (
+      <div className="relative size-full overflow-hidden bg-immersive">
+        {stage}
+      </div>
+    );
   } else if (!phone && (reels.loading || reels.error || !current)) {
     stage = (
       <div className="relative h-full min-w-0 shrink aspect-[9/16] overflow-hidden rounded-[16px] bg-immersive">
