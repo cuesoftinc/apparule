@@ -21,6 +21,7 @@ import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/core/ui/upload_slot.dart';
+import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
@@ -142,6 +143,9 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   Estimate? _estimate;
   bool _estimating = false;
   Timer? _debounce;
+  AudienceSize? _audienceSize;
+  bool _sizeFailed = false;
+  Timer? _sizeDebounce;
   bool _sending = false;
   String? _error;
   RateCard? _card;
@@ -156,11 +160,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     super.initState();
     _headline.addListener(() => setState(() {}));
     unawaited(_loadCard(_currency));
+    _scheduleAudienceSize();
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
+    _sizeDebounce?.cancel();
     _headline.dispose();
     _budget.dispose();
     super.dispose();
@@ -203,6 +209,26 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final minor = _budgetMinor;
     final card = _card;
     return minor != null && card != null && minor >= card.minimumMinor;
+  }
+
+  void _scheduleAudienceSize() {
+    _sizeDebounce?.cancel();
+    final asked = _audience;
+    setState(() {
+      _audienceSize = null;
+      _sizeFailed = false;
+    });
+    _sizeDebounce = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        final size = await ref.read(adsRepositoryProvider).audienceSize(asked);
+        if (!mounted || _audience != asked) return;
+        setState(() => _audienceSize = size);
+      } on Object {
+        if (mounted && _audience == asked) {
+          setState(() => _sizeFailed = true);
+        }
+      }
+    });
   }
 
   void _scheduleEstimate() {
@@ -409,6 +435,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     );
     if (picked != null && mounted) {
       setState(() => _audience = _audience.copyWith(country: picked));
+      _scheduleAudienceSize();
     }
   }
 
@@ -717,8 +744,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       ),
       AudienceSelector(
         selected: _audience.kind,
-        onChanged: (k) =>
-            setState(() => _audience = _audience.copyWith(kind: k)),
+        onChanged: (k) {
+          setState(() => _audience = _audience.copyWith(kind: k));
+          _scheduleAudienceSize();
+        },
         labels: const <AdAudience, String>{
           AdAudience.everyone: 'Everyone',
           AdAudience.followers: 'Followers',
@@ -749,6 +778,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                     tags.add(tag);
                   }
                   _audience = _audience.copyWith(styleTags: tags);
+                  _scheduleAudienceSize();
                 }),
               ),
           ],
@@ -775,6 +805,8 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ],
       ),
       const SizedBox(height: AppSpaceTokens.s16),
+      _audienceSizeRow(context),
+      const SizedBox(height: AppSpaceTokens.s12),
       const AppBannerRow(
         icon: AppIcons.bell,
         title: 'Your audience is a rule, never a list',
@@ -791,6 +823,31 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           ),
         ),
     ];
+  }
+
+  /// "About 18.4k people can see this", or "Under 1,000 people can see
+  /// this" for a small audience (D78).
+  Widget _audienceSizeRow(BuildContext context) {
+    final colors = context.appColors;
+    final size = _audienceSize;
+    if (size == null && !_sizeFailed) return const AppBone(height: 20);
+    final text = _sizeFailed || size == null
+        ? 'The audience size is not available right now.'
+        : size.isUnder
+        ? 'Under 1,000 people can see this'
+        : 'About ${formatCount(size.about!)} people can see this';
+    return Row(
+      children: <Widget>[
+        Icon(AppIcons.users, size: 18, color: colors.textSecondary),
+        const SizedBox(width: AppSpaceTokens.s8),
+        Expanded(
+          child: Text(
+            text,
+            style: context.appType.label.copyWith(color: colors.textPrimary),
+          ),
+        ),
+      ],
+    );
   }
 
   List<Widget> _budgetStep(BuildContext context) {

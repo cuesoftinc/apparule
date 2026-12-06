@@ -21,6 +21,9 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/visible_fraction.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
+import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
+import 'package:apparule/src/features/ads/presentation/ad_tracking.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
@@ -261,6 +264,14 @@ class _FeedCard extends StatelessWidget {
         ad: ad,
         ring: storyRingOf(post.designer.username, tray),
       ),
+    FeedSponsoredItem(:final campaignId, :final reel?, :final ad?)
+        when ad.kind == 'promoted_post' =>
+      _ReelFeedCard(
+        key: ValueKey<String>('ad-$campaignId'),
+        reel: reel,
+        ad: ad,
+        ring: storyRingOf(reel.designer, tray),
+      ),
     FeedSponsoredItem(:final ad?) when ad.kind != 'promoted_post' =>
       const SizedBox.shrink(),
     FeedSponsoredItem(:final campaignId) => _SponsoredCard(
@@ -275,10 +286,14 @@ class _ReelFeedCard extends ConsumerStatefulWidget {
     required this.reel,
     required this.ring,
     this.repostedBy,
+    this.ad,
     super.key,
   });
 
   final Reel reel;
+
+  /// Set on a sponsored Reel: what the engine served with it.
+  final ServedAd? ad;
   final String? repostedBy;
   final StoryRingKind ring;
 
@@ -292,6 +307,7 @@ const double _playsFrom = 0.6;
 class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
   late Reel _reel = widget.reel;
   bool _muted = true;
+  bool _hidden = false;
 
   @override
   void didUpdateWidget(_ReelFeedCard old) {
@@ -308,10 +324,39 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
 
   @override
   Widget build(BuildContext context) {
+    if (_hidden) return const SizedBox.shrink();
     final l10n = context.l10n;
     final reel = _reel;
+    final ad = widget.ad;
     final city = ref.watch(designerLocalityProvider(reel.designer)).value;
-    return FeedPost(
+    void hide() => setState(() => _hidden = true);
+    final card = FeedPost(
+      kind: ad == null ? FeedPostKind.organic : FeedPostKind.sponsored,
+      ctaLabel: ad == null ? null : adCtaLabel(ad.cta),
+      onCta: ad == null
+          ? null
+          : () {
+              reportAdClick(ref, ad.serveId);
+              if (ad.cta == 'view_profile') {
+                unawaited(
+                  PublicProfileRoute(
+                    username: ad.advertiserUsername,
+                  ).push<void>(context),
+                );
+              } else {
+                const ReelsRoute().go(context);
+              }
+            },
+      onSponsored: ad == null
+          ? null
+          : () => unawaited(
+              showAdWhy(context, serveId: ad.serveId, ad: ad, onHidden: hide),
+            ),
+      onMenu: ad == null
+          ? null
+          : () => unawaited(
+              showAdMenu(context, serveId: ad.serveId, ad: ad, onHidden: hide),
+            ),
       authorName: reel.displayName,
       authorSubtitle: city == null
           ? l10n.feedMadeToMeasure
@@ -361,6 +406,9 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
       onComment: () => const ReelsRoute().go(context),
       onOpenComments: () => const ReelsRoute().go(context),
     );
+    return ad == null
+        ? card
+        : AdImpressionTracker(serveId: ad.serveId, child: card);
   }
 }
 

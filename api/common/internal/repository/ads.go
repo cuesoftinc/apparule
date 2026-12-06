@@ -574,6 +574,13 @@ func AdReportRows(ctx context.Context, tx pgx.Tx, campaignID string, from, to ti
 	})
 }
 
+// AdPostSaves counts the saves of a promoted post made while its campaign ran.
+func AdPostSaves(ctx context.Context, tx pgx.Tx, postID string, from, to time.Time) (int64, error) {
+	var n int64
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM post_save WHERE post_id = $1 AND created_at >= $2 AND created_at < $3`, postID, from, to).Scan(&n)
+	return n, err
+}
+
 // ── Serving ─────────────────────────────────────────────────────────────
 
 type AdViewer struct {

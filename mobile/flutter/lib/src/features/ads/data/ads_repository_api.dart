@@ -112,6 +112,18 @@ class AdsRepositoryApi implements AdsRepository {
   });
 
   @override
+  Future<AudienceSize> audienceSize(AudienceDraft audience) =>
+      mapApiErrors(() async {
+        final json = await _post('$_ads/audience-size', <String, Object?>{
+          'audience': audience.toJson(),
+        });
+        return AudienceSize(
+          about: (json['about'] as num?)?.toInt(),
+          under: (json['under'] as num?)?.toInt(),
+        );
+      });
+
+  @override
   Future<Estimate> estimate({
     required int budgetMinor,
     required String currency,
@@ -269,6 +281,7 @@ class AdsRepositoryApi implements AdsRepository {
       reach: (totals['reach'] as num? ?? 0).toInt(),
       impressions: (totals['impressions'] as num? ?? 0).toInt(),
       clicks: (totals['clicks'] as num? ?? 0).toInt(),
+      saves: (totals['saves'] as num? ?? 0).toInt(),
       days: <ReportDay>[
         for (final row in listOf(json['rows']))
           if (row['day'] != null)

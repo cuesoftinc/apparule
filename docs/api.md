@@ -238,6 +238,7 @@ Flow, states and rules: [flows/ads.md](flows/ads.md). Advertisers are designer p
 | --- | --- |
 | `GET /ads/rate-card?currency=` | placements, price per 1,000, the minimum budget, supported currencies and the provider each routes to |
 | `POST /ads/estimate` | `{placements, audience, budget_minor, currency, starts_at, ends_at}` → `{impressions {low, high}, reach {low, high}, cpm_minor, vat, total_minor}`; a reach under 1,000 answers `{under: 1000}` |
+| `POST /ads/audience-size` | `{audience}` → `{about}` (rounded to 100) or `{under: 1000}` for an audience under 1,000 people (D78); 60 a minute with the estimates |
 | `POST /ads/campaigns` | create a draft: `{name, creative {kind: promoted_post, post_id} \| {kind: story_ad, media_id, headline, cta}, placements, audience, currency, budget_minor, daily_cap_minor?, frequency_cap_per_day?, starts_at, ends_at}`; `Idempotency-Key`; `422 budget_too_low`, `currency_unsupported`, `audience_invalid` |
 | `GET /ads/campaigns?status&cursor` · `GET /ads/campaigns/{id}` | the advertiser's own only |
 | `PATCH /ads/campaigns/{id}` | a draft: any field; a live campaign: `name`, `ends_at` (later), `budget_minor` (higher, via a top-up charge); an audience or creative edit pauses delivery and re-enters review (D79); `409 campaign_not_editable` |

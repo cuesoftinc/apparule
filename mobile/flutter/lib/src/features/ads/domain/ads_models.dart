@@ -81,6 +81,16 @@ class AudienceDraft {
     country: country ?? this.country,
   );
 
+  @override
+  bool operator ==(Object other) =>
+      other is AudienceDraft &&
+      other.kind == kind &&
+      other.country == country &&
+      listEquals(other.styleTags, styleTags);
+
+  @override
+  int get hashCode => Object.hash(kind, country, Object.hashAll(styleTags));
+
   Map<String, Object?> toJson() => <String, Object?>{
     'kind': kind.name,
     if (kind == AdAudience.interests) 'style_tags': styleTags,
@@ -140,6 +150,18 @@ class AdDraft {
     'starts_at': startsAt.toUtc().toIso8601String(),
     'ends_at': endsAt.toUtc().toIso8601String(),
   };
+}
+
+/// How many people an audience reaches (D78): a figure rounded to 100, or
+/// "Under 1,000" and no number.
+@immutable
+class AudienceSize {
+  const AudienceSize({this.about, this.under});
+
+  final int? about;
+  final int? under;
+
+  bool get isUnder => about == null;
 }
 
 /// What a campaign costs: the budget, VAT on top and the total charged.
@@ -205,6 +227,7 @@ class CampaignReport {
     required this.impressions,
     required this.clicks,
     required this.days,
+    this.saves = 0,
   });
 
   static const CampaignReport empty = CampaignReport(
@@ -218,6 +241,9 @@ class CampaignReport {
   final int impressions;
   final int clicks;
   final List<ReportDay> days;
+
+  /// Saves of the promoted post while the campaign ran (0 for a story ad).
+  final int saves;
 }
 
 /// The ad behind a sponsored card, a story ad group or a menu: what the

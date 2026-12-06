@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/sample/sample_world.dart';
+import 'package:apparule/src/core/ui/audience_selector.dart' show AdAudience;
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
@@ -57,6 +58,16 @@ class AdsRepositoryFake implements AdsRepository {
   @override
   Future<Campaign> campaign(String id) async =>
       _all.firstWhere((c) => c.id == id);
+
+  @override
+  Future<AudienceSize> audienceSize(AudienceDraft audience) async =>
+      switch (audience.kind) {
+        AdAudience.followers => const AudienceSize(under: 1000),
+        AdAudience.interests => AudienceSize(
+          about: 4200 * audience.styleTags.length.clamp(1, 5),
+        ),
+        AdAudience.everyone => const AudienceSize(about: 18400),
+      };
 
   @override
   Future<Estimate> estimate({
@@ -200,6 +211,7 @@ class AdsRepositoryFake implements AdsRepository {
       reach: c.reached,
       impressions: c.reached * 2,
       clicks: c.clicks,
+      saves: c.saves,
       days: <ReportDay>[
         for (var i = 0; i < c.dailyReach.length; i++)
           ReportDay(

@@ -93,9 +93,10 @@
 - `POST /staff/fashion-weeks`
 - `PATCH /staff/fashion-weeks/{id}`
 
-### ads (21)
+### ads (22)
 - `GET /ads/rate-card`
 - `POST /ads/estimate`
+- `POST /ads/audience-size`
 - `POST /ads/campaigns`
 - `GET /ads/campaigns`
 - `GET /ads/campaigns/{id}`

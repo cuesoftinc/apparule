@@ -32,6 +32,9 @@ abstract class AdsRepository {
     DateTime? startsAt,
   });
 
+  /// How many people [audience] reaches: a figure, or "under 1,000".
+  Future<AudienceSize> audienceSize(AudienceDraft audience);
+
   /// Uploads a story ad's photo (a device path or a bundled asset) through
   /// the gate and answers its media id.
   Future<String> uploadCreative(
