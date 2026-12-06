@@ -15,15 +15,15 @@ export function isReelId(id: string): boolean {
   return id.startsWith(REEL_ID_PREFIX);
 }
 
-const NOW = Date.UTC(2026, 11, 6, 9, 0, 0);
-const hoursAgo = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
+const hoursAgo = (h: number) =>
+  new Date(Date.now() - h * 3_600_000).toISOString();
 
 const DESIGNERS: Record<string, AccountRef> = {
   zainab: {
     id: "acc-reel-zainab",
     username: "atelier.zainab",
     display_name: "Atelier Zainab",
-    avatar_url: "/demo/outfit-w05.jpg",
+    avatar_url: "/reels/avatar-atelier.ifeoma.jpg",
     is_designer: true,
     verified: true,
     viewer_follows: false,
@@ -32,7 +32,7 @@ const DESIGNERS: Record<string, AccountRef> = {
     id: "acc-reel-kola",
     username: "kola.studio",
     display_name: "Kola Studio",
-    avatar_url: "/demo/outfit-w13.jpg",
+    avatar_url: "/reels/avatar-iyabo.asooke.jpg",
     is_designer: true,
     verified: true,
     viewer_follows: true,
@@ -41,7 +41,7 @@ const DESIGNERS: Record<string, AccountRef> = {
     id: "acc-reel-nneka",
     username: "nneka.obi",
     display_name: "Nneka Obi",
-    avatar_url: "/demo/outfit-w06.jpg",
+    avatar_url: "/reels/avatar-chinedu.ok.jpg",
     is_designer: true,
     verified: false,
     viewer_follows: true,
@@ -70,7 +70,7 @@ const REEL_SEEDS: ReelSeed[] = [
     designer: "zainab",
     caption:
       "Walking the Ankara look from sketch to street, every seam cut to the client's own measurements.",
-    poster: "/demo/outfit-w10.jpg",
+    poster: "/reels/ytc-ankara-bomber.jpg",
     look_title: "Ankara Suit",
     price: { amount_minor: 8500, currency: "GBP" },
     duration_ms: 24_000,
@@ -84,9 +84,9 @@ const REEL_SEEDS: ReelSeed[] = [
   {
     id: "reel-agbada-fitting",
     designer: "kola",
-    caption: "A grey agbada fitting in the studio, last pins before it ships.",
-    poster: "/demo/outfit-w00.jpg",
-    look_title: "Grey Agbada",
+    caption: "A cream agbada fitting in the studio, last pins before it ships.",
+    poster: "/reels/marchetti-agbada-suit.jpg",
+    look_title: "Cream Agbada",
     price: { amount_minor: 4500000, currency: "NGN" },
     duration_ms: 31_000,
     likes: 1240,
@@ -100,7 +100,7 @@ const REEL_SEEDS: ReelSeed[] = [
     id: "reel-kaftan-street",
     designer: "nneka",
     caption: "Green kaftan with hand-stitched panels, shot in Yaba.",
-    poster: "/demo/outfit-w14.jpg",
+    poster: "/landing/look-kaftan.w960.webp",
     price: { amount_minor: 12000, currency: "EUR" },
     duration_ms: 18_000,
     likes: 902,
@@ -113,8 +113,8 @@ const REEL_SEEDS: ReelSeed[] = [
   {
     id: "reel-two-piece",
     designer: "zainab",
-    caption: "Two-piece in aso oke, made for a wedding guest in Lagos.",
-    poster: "/demo/outfit-w01.jpg",
+    caption: "Royal blue agbada, made for a wedding guest in Lagos.",
+    poster: "/reels/iyabo-agbada-royal.jpg",
     duration_ms: 27_000,
     likes: 410,
     comments: 9,
@@ -142,7 +142,10 @@ function seedComments(): ReelComment[] {
       ...base,
       id: "rc-1",
       parent_id: null,
-      author: { ...COMMENT_AUTHORS.tunde, avatar_url: "/demo/outfit-w00.jpg" },
+      author: {
+        ...COMMENT_AUTHORS.tunde,
+        avatar_url: "/reels/avatar-kemi.asoebi.jpg",
+      },
       body: "That walk is everything. Does the suit come in sizes above 16?",
       like_count: 31,
       created_at: hoursAgo(2),
@@ -151,7 +154,10 @@ function seedComments(): ReelComment[] {
       ...base,
       id: "rc-2",
       parent_id: null,
-      author: { ...COMMENT_AUTHORS.zainab, avatar_url: "/demo/outfit-w05.jpg" },
+      author: {
+        ...COMMENT_AUTHORS.zainab,
+        avatar_url: "/reels/avatar-atelier.ifeoma.jpg",
+      },
       body: "@tunde Yes! Every suit is cut to your measurements, in any size.",
       like_count: 12,
       created_at: hoursAgo(2),
@@ -160,7 +166,10 @@ function seedComments(): ReelComment[] {
       ...base,
       id: "rc-3",
       parent_id: "rc-2",
-      author: { ...COMMENT_AUTHORS.mira, avatar_url: "/demo/outfit-w06.jpg" },
+      author: {
+        ...COMMENT_AUTHORS.mira,
+        avatar_url: "/reels/avatar-aisha.garba.atelier.jpg",
+      },
       body: "The print on this suit is gorgeous, saving it for my sister’s wedding.",
       like_count: 5,
       created_at: hoursAgo(2),

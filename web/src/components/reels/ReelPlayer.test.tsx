@@ -269,7 +269,7 @@ describe("helpers", () => {
     });
     const long = truncateCaption(fixtureReel.caption ?? "");
     expect(long.truncated).toBe(true);
-    expect(long.head.length).toBeLessThanOrEqual(56);
-    expect(long.head.endsWith(" ")).toBe(false);
+    expect(long.head.length).toBeLessThanOrEqual(52);
+    expect(long.head).toBe("Walking the Ankara look from sketch to street");
   });
 });
