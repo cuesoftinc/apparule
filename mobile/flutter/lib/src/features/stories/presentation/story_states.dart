@@ -263,7 +263,7 @@ class StoryStateCard extends StatelessWidget {
       color: context.appColors.bgSurface,
       borderRadius: BorderRadius.circular(StoryCard.radius),
     ),
-    child: Center(child: child),
+    child: Center(widthFactor: 1, heightFactor: 1, child: child),
   );
 }
 
