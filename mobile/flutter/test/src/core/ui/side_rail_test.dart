@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
+import 'package:flutter/semantics.dart' show Tristate;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -82,9 +83,9 @@ void main() {
       testWidgets('the active item is selected', (tester) async {
         await pump(tester, active: AdaptiveDestination.discover);
         final active = tester.getSemantics(find.bySemanticsLabel('Discover'));
-        expect(active.flagsCollection.isSelected, isTrue);
+        expect(active.flagsCollection.isSelected, Tristate.isTrue);
         final other = tester.getSemantics(find.bySemanticsLabel('Home'));
-        expect(other.flagsCollection.isSelected, isFalse);
+        expect(other.flagsCollection.isSelected, Tristate.isFalse);
       });
 
       testWidgets('unread Messages and Notifications read as unread', (
