@@ -371,7 +371,7 @@ export function RequestStepperSheet({
             </div>
           ) : null}
 
-          <footer className="pt-2">
+          <footer className="sticky bottom-0 -mb-5 bg-bg-elev pb-5 pt-3">
             {duplicate ? (
               <Button
                 kind="gradient-primary"
