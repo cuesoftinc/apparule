@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
 import 'package:apparule/src/features/onboarding/presentation/onboarding_page.dart';
+import 'package:apparule/src/features/onboarding/presentation/runway_video.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -106,7 +107,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 controller: _controller,
                 itemCount: _pages.length,
                 onPageChanged: (value) => setState(() => _index = value),
-                itemBuilder: (context, index) => _PageBody(page: _pages[index]),
+                itemBuilder: (context, index) => _PageBody(
+                  page: _pages[index],
+                  active: index == _index,
+                ),
               ),
             ),
             Padding(
@@ -167,9 +171,12 @@ class _TopRow extends StatelessWidget {
 
 /// One page: the full-width picture with its Media Pill, then the copy.
 class _PageBody extends StatefulWidget {
-  const _PageBody({required this.page});
+  const _PageBody({required this.page, required this.active});
 
   final OnboardingPage page;
+
+  /// This page is the one on screen; the Runway Walk clip plays only then.
+  final bool active;
 
   /// The Figma Copy block is 224 px tall; it grows only when large text
   /// needs more room.
@@ -263,12 +270,19 @@ class _PageBodyState extends State<_PageBody> {
                     fit: StackFit.expand,
                     children: <Widget>[
                       ColoredBox(color: colors.bgRaised),
-                      Image(
-                        image: AssetImage(page.imageAsset),
-                        fit: BoxFit.cover,
-                        alignment: page.imageAlignment,
-                        excludeFromSemantics: true,
-                      ),
+                      if (page == OnboardingPage.runway)
+                        RunwayVideo(
+                          poster: AssetImage(page.imageAsset),
+                          alignment: page.imageAlignment,
+                          active: widget.active,
+                        )
+                      else
+                        Image(
+                          image: AssetImage(page.imageAsset),
+                          fit: BoxFit.cover,
+                          alignment: page.imageAlignment,
+                          excludeFromSemantics: true,
+                        ),
                       if (pill != null)
                         Positioned(
                           left: AppSpaceTokens.s16,

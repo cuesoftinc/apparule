@@ -53,14 +53,12 @@ enum OnboardingPage {
     ),
   };
 
-  /// The Media Pill at the picture's bottom left: Runway Walk with a play
-  /// glyph, Fits You with a check, 3D Preview with sparkles, Made to Measure
-  /// with a ruler; the Designers page has none.
+  /// The Media Pill at the picture's bottom left: Fits You with a check, 3D
+  /// Preview with sparkles, Made to Measure with a ruler; the Runway Walk
+  /// page's is the controls of its clip (RunwayVideo) and the Designers page
+  /// has none.
   AppMediaPill? pill(AppLocalizations l10n) => switch (this) {
-    OnboardingPage.runway => AppMediaPill(
-      label: l10n.onboardingRunwayBadge,
-      icon: AppIcons.play,
-    ),
+    OnboardingPage.runway => null,
     OnboardingPage.feed => AppMediaPill(
       label: l10n.onboardingFeedBadge,
       icon: AppIcons.check,

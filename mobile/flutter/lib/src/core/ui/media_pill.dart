@@ -1,15 +1,30 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppMediaPill — the Figma `Media Pill` (544:4440): a dark glass pill on a
 /// photo, a 14 px [icon] and a 12 px label in text/on-media over media/pill
 /// with a media/rim edge. The two fills are the same in Light and Dark.
+///
+/// With [onPressed] the glyph and label are a button (pointer cursor, hover,
+/// pressed and focus ring, named [semanticLabel]); [trailing] is whatever
+/// sits after them in the pill, such as a clip's track and clock.
 class AppMediaPill extends StatelessWidget {
-  const AppMediaPill({required this.label, this.icon, super.key});
+  const AppMediaPill({
+    required this.label,
+    this.icon,
+    this.onPressed,
+    this.semanticLabel,
+    this.trailing,
+    super.key,
+  });
 
   final String label;
   final IconData? icon;
+  final VoidCallback? onPressed;
+  final String? semanticLabel;
+  final Widget? trailing;
 
   /// Figma variable media/pill, rgba(14, 18, 32, 0.65).
   static const Color fill = Color(0xA60E1220);
@@ -24,12 +39,47 @@ class AppMediaPill extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: AppSpaceTokens.s6,
+      children: <Widget>[
+        if (icon != null) Icon(icon, size: 14, color: colors.textOnMedia),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: typography.label.copyWith(color: colors.textOnMedia),
+          ),
+        ),
+      ],
+    );
+    final tappable = onPressed == null
+        ? content
+        : AppTapArea(
+            onPressed: onPressed,
+            semanticLabel: semanticLabel ?? label,
+            radius: BorderRadius.circular(radii.full),
+            layerInset: AppSpaceTokens.s6,
+            ringInset: AppSpaceTokens.s6,
+            builder: (context, state) => content,
+          );
+    // With a trailing part the pill's own vertical padding moves inside, so
+    // the trailing part gets the whole 28 px for its hit area.
+    final hasTrailing = trailing != null;
+    final leading = hasTrailing
+        ? Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s6),
+            child: tappable,
+          )
+        : tappable;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpaceTokens.s10,
-        AppSpaceTokens.s6,
+        hasTrailing ? 0 : AppSpaceTokens.s6,
         AppSpaceTokens.s12,
-        AppSpaceTokens.s6,
+        hasTrailing ? 0 : AppSpaceTokens.s6,
       ),
       decoration: BoxDecoration(
         color: fill,
@@ -38,17 +88,10 @@ class AppMediaPill extends StatelessWidget {
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: AppSpaceTokens.s6,
+        spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          if (icon != null) Icon(icon, size: 14, color: colors.textOnMedia),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: typography.label.copyWith(color: colors.textOnMedia),
-            ),
-          ),
+          Flexible(child: leading),
+          if (hasTrailing) SizedBox(height: 28, child: trailing),
         ],
       ),
     );

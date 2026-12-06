@@ -100,12 +100,18 @@ final Provider<ReelVideoControllerFactory> reelVideoControllerFactoryProvider =
 /// Android, both of which play HLS manifests.
 class VideoPlayerReelController extends ValueNotifier<ReelVideoValue>
     implements ReelVideoController {
+  /// An `asset:///<bundled path>` URL plays a bundled clip.
   VideoPlayerReelController(Uri url)
-    : _inner = VideoPlayerController.networkUrl(
-        url,
-        formatHint: url.path.endsWith('.m3u8') ? VideoFormat.hls : null,
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-      ),
+    : _inner = url.scheme == 'asset'
+          ? VideoPlayerController.asset(
+              url.path.substring(1),
+              videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+            )
+          : VideoPlayerController.networkUrl(
+              url,
+              formatHint: url.path.endsWith('.m3u8') ? VideoFormat.hls : null,
+              videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+            ),
       super(const ReelVideoValue()) {
     _inner.addListener(_sync);
   }
