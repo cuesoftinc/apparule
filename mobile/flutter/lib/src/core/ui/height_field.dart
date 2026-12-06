@@ -296,23 +296,32 @@ class HeightReadout extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: colors.lineHairline)),
         ),
-        child: Row(
-          spacing: AppSpaceTokens.s8,
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                cell.$1,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: typography.body.copyWith(color: colors.textPrimary),
+        child: LayoutBuilder(
+          builder: (context, box) => FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: box.maxWidth),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  Text(
+                    cell.$1,
+                    maxLines: 1,
+                    style: typography.body.copyWith(color: colors.textPrimary),
+                  ),
+                  Text(
+                    cell.$2,
+                    maxLines: 1,
+                    style: typography.body.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
-            Text(
-              cell.$2,
-              maxLines: 1,
-              style: typography.body.copyWith(color: colors.textSecondary),
-            ),
-          ],
+          ),
         ),
       ),
     );

@@ -13,8 +13,8 @@ import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/group_info_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_card.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';

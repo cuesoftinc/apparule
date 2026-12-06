@@ -351,10 +351,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final options = <CurrencyChoice>[
       for (final c
           in card?.currencies.where((c) => c.available) ?? const <AdCurrency>[])
-        CurrencyChoice(
-          currency: c.code,
-          name: _currencyName(c.code),
-        ),
+        CurrencyChoice(currency: c.code, name: _currencyName(c.code)),
     ];
     final picked = await Sheet.show<String>(
       context,
@@ -935,13 +932,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final minimumText = card == null
         ? null
         : formatMoney(card.minimumMinor, currency: _currency);
+    final name = _currencyName(_currency);
+    final symbol = currencySymbol(_currency);
     return <Widget>[
       _title(context, 'Set Budget and Dates'),
       UnderlineSelect(
         label: 'Currency',
-        value:
-            '${_currencyName(_currency)} '
-            '(${currencySymbol(_currency)})',
+        value: '$name ($symbol)',
         onPressed: _pickCurrency,
       ),
       const SizedBox(height: AppSpaceTokens.s16),

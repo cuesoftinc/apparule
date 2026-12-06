@@ -40,25 +40,26 @@ enum ExploreCategory {
 /// The price bands of `GET /explore?price_band` (budget, mid, premium).
 enum PriceBand { budget, mid, premium }
 
+const List<({String currency, int mid, int premium})> _priceBands =
+    <({String currency, int mid, int premium})>[
+      (currency: 'NGN', mid: 2500000, premium: 10000000),
+      (currency: 'USD', mid: 50000, premium: 150000),
+      (currency: 'GBP', mid: 40000, premium: 120000),
+      (currency: 'EUR', mid: 100000, premium: 300000),
+      (currency: 'GHS', mid: 150000, premium: 500000),
+    ];
+
 /// The currencies the price band offers, in the order the sheet draws them.
-const List<String> kPriceCurrencies = <String>[
-  'NGN',
-  'USD',
-  'GBP',
-  'EUR',
-  'GHS',
+final List<String> kPriceCurrencies = <String>[
+  for (final band in _priceBands) band.currency,
 ];
 
 /// Band edges in minor units per currency: below the first is budget, from
 /// the first up to the second is mid, above the second is premium. Naira
 /// follows the API (25k and 100k); the rest are Apparule's own until the
 /// C37 rate table lands.
-const Map<String, (int, int)> kBandEdges = <String, (int, int)>{
-  'NGN': (2500000, 10000000),
-  'USD': (50000, 150000),
-  'GBP': (40000, 120000),
-  'EUR': (100000, 300000),
-  'GHS': (150000, 500000),
+final Map<String, (int, int)> kBandEdges = <String, (int, int)>{
+  for (final band in _priceBands) band.currency: (band.mid, band.premium),
 };
 
 /// How the results are ordered.
