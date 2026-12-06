@@ -1771,6 +1771,10 @@
   "@reelsRepost": {
     "description": "Reels repost button."
   },
+  "reelsRepostedToast": "Reposted to your profile",
+  "@reelsRepostedToast": {
+    "description": "Reels toast after reposting."
+  },
   "reelsRemoveRepost": "Remove repost",
   "@reelsRemoveRepost": {
     "description": "Reels repost button while reposted."

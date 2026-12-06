@@ -37,6 +37,30 @@ void main() {
     expect(find.bySemanticsLabel('Unlike'), findsWidgets);
   });
 
+  testWidgets('reposting shows the Reposted toast under the header', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(top: 54);
+    tester.view.viewPadding = const FakeViewPadding(top: 54);
+    await _pump(tester, ReelRepositoryFake());
+
+    await tester.tap(find.bySemanticsLabel('Repost').first);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    final toast = find.text('Reposted to your profile');
+    expect(toast, findsOneWidget);
+    // Figma: x 16, y 106 (54 status bar, 44 header, 8 gap), 361 x 52.
+    final rect = tester.getRect(
+      find.ancestor(of: toast, matching: find.byType(SizedBox)).first,
+    );
+    expect(rect.top, 106);
+    expect(rect.left, 16);
+    expect(rect.size, const Size(361, 52));
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(toast, findsNothing);
+  });
+
   testWidgets('a swipe up snaps to the next Reel', (tester) async {
     final reels = await ReelRepositoryFake().reels();
     await _pump(tester, ReelRepositoryFake());

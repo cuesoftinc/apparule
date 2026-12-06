@@ -1,9 +1,10 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/feed_tabs.dart';
@@ -12,6 +13,7 @@ import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/reel_player.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -68,6 +70,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   bool _held = false;
   final Map<String, Reel> _changed = <String, Reel>{};
   final Set<String> _followed = <String>{};
+  Timer? _toastTimer;
+  String? _toast;
 
   @override
   void initState() {
@@ -77,6 +81,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   @override
   void dispose() {
+    _toastTimer?.cancel();
     _pages.dispose();
     _play.dispose();
     super.dispose();
@@ -114,9 +119,19 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   Reel _of(Reel base) => _changed[base.id] ?? base;
 
-  Future<void> _apply(Future<Reel> Function(ReelRepository r) call) async {
+  Future<Reel> _apply(Future<Reel> Function(ReelRepository r) call) async {
     final updated = await call(ref.read(reelRepositoryProvider));
     if (mounted) setState(() => _changed[updated.id] = updated);
+    return updated;
+  }
+
+  /// The Figma `Reels · Reposted` Toast: a few seconds under the header.
+  void _showToast(String message) {
+    _toastTimer?.cancel();
+    setState(() => _toast = message);
+    _toastTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _toast = null);
+    });
   }
 
   Future<void> _follow(Reel reel) async {
@@ -173,6 +188,21 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 child: onDark(Builder(builder: _header)),
               ),
             ),
+            if (_toast != null)
+              Positioned(
+                left: AppSpaceTokens.s16,
+                right: AppSpaceTokens.s16,
+                // Figma: 8 under the 44 high header, which sits under the
+                // status bar.
+                top: MediaQuery.paddingOf(context).top + 44 + 8,
+                child: Center(
+                  child: SizedBox(
+                    width: 361,
+                    height: 52,
+                    child: AppToast(message: _toast!, kind: ToastKind.success),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -318,7 +348,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               showReelCommentsSheet(context, reelId: reel.id, now: now),
             ),
             onRepost: () => unawaited(
-              runAction(context, () => _apply((r) => r.toggleRepost(reel.id))),
+              runAction(context, () async {
+                final updated = await _apply((r) => r.toggleRepost(reel.id));
+                if (updated.reposted) _showToast(l10n.reelsRepostedToast);
+              }),
             ),
             onShare: () => unawaited(_share(reel)),
             onSave: () => unawaited(
