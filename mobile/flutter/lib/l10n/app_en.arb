@@ -1416,6 +1416,18 @@
   "onboardingRunwayTitle": "Where Fashion Walks",
   "onboardingRunwayBody": "Follow designers, like their looks and watch their runway walks, then try any look on your own 3D body before you order.",
   "onboardingRunwayBadge": "Runway Walk",
+  "onboardingRunwayPlay": "Play Runway Walk",
+  "@onboardingRunwayPlay": {
+    "description": "First-run onboarding: the Runway Walk clip's play button name."
+  },
+  "onboardingRunwayPause": "Pause Runway Walk",
+  "@onboardingRunwayPause": {
+    "description": "First-run onboarding: the Runway Walk clip's pause button name."
+  },
+  "onboardingRunwaySeek": "Seek Runway Walk",
+  "@onboardingRunwaySeek": {
+    "description": "First-run onboarding: the Runway Walk clip's progress track name."
+  },
   "onboardingFeedEyebrow": "Shop the Feed",
   "onboardingFeedTitle": "Looks from Designers You Follow",
   "onboardingFeedBody": "Scroll looks from designers, see how each one fits you and order it made to measure.",
