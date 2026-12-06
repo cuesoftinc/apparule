@@ -28,6 +28,7 @@ import {
 import { useReport } from "@/controllers/use-moderation";
 import type { ReportReason } from "@/models";
 import { Button } from "@/components/ui/Button";
+import { Avatar } from "@/components/ui/Avatar";
 import { StoryRing } from "@/components/ui/StoryRing";
 import { useToasts } from "../toast-context";
 import { StoryViewersSheet } from "./StoryViewersSheet";
@@ -484,17 +485,13 @@ function ViewerBody({
                 {(viewers.data?.items ?? []).slice(0, 3).map((v) => (
                   <span
                     key={v.account.username}
-                    className="size-8 overflow-hidden rounded-pill border-2 border-immersive bg-raised"
+                    className="rounded-pill border-2 border-immersive"
                   >
-                    {v.account.avatar_url ? (
-                      <Image
-                        src={v.account.avatar_url}
-                        alt=""
-                        width={32}
-                        height={32}
-                        className="size-8 object-cover"
-                      />
-                    ) : null}
+                    <Avatar
+                      size={32}
+                      name={v.account.display_name}
+                      src={v.account.avatar_url}
+                    />
                   </span>
                 ))}
               </span>

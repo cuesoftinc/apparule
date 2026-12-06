@@ -8,7 +8,7 @@ import { useState } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Link from "next/link";
-import Image from "next/image";
+import { Avatar } from "@/components/ui/Avatar";
 import { CircleAlert, Eye, Heart, X } from "lucide-react";
 import { formatAgoPhrase } from "@/lib/format";
 import { useStoryViewers } from "@/controllers/use-story-viewer";
@@ -131,17 +131,11 @@ export function StoryViewersSheet({
                     key={v.account.username}
                     className="flex h-[72px] items-center gap-3 border-b border-border"
                   >
-                    <span className="size-10 shrink-0 overflow-hidden rounded-pill border border-border bg-raised">
-                      {v.account.avatar_url ? (
-                        <Image
-                          src={v.account.avatar_url}
-                          alt=""
-                          width={40}
-                          height={40}
-                          className="size-10 object-cover"
-                        />
-                      ) : null}
-                    </span>
+                    <Avatar
+                      size={40}
+                      name={v.account.display_name}
+                      src={v.account.avatar_url}
+                    />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-body font-semibold">
                         {v.account.display_name}
