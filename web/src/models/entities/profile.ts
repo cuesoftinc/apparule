@@ -14,6 +14,8 @@ export interface UserSummary {
   is_designer: boolean;
   /** Meta line for the row (bio lead or location). */
   meta: string | null;
+  /** The designer's city, written before the meta line. */
+  city?: string | null;
   /** Viewer's follow state — drives the MI-7 Follow/Following morph. */
   viewer_follows: boolean;
 }

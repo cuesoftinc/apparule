@@ -18,8 +18,8 @@ export interface ChipProps extends Omit<
   onRemove?: () => void;
 }
 
-// Figma master (41:19): 13px semibold label; selected = solid text-token
-// fill (reads as active filter, not an action). whitespace-nowrap: a chip
+// Figma master (41:19): 13px semibold label; selected = solid accent fill
+// with the on-accent label. whitespace-nowrap: a chip
 // is a fixed-height pill — wrapped labels clip out of it in constrained
 // rows (walkthrough mini-screens).
 const PILL_CLASSES = [
@@ -84,8 +84,9 @@ export function Chip({
       className={clsx(
         PILL_CLASSES,
         kind === "selected"
-          ? "border-transparent bg-text text-bg"
-          : "border-border bg-bg-elev text-text",
+          ? "border-transparent bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed"
+          : "border-border bg-bg-elev text-text hover:bg-hover active:bg-pressed",
+        "cursor-pointer",
         "disabled:cursor-not-allowed disabled:opacity-40",
         className,
       )}

@@ -6,6 +6,7 @@
 import clsx from "clsx";
 import Image from "next/image";
 import { Camera, Copy, Heart, MessageCircle } from "lucide-react";
+import { formatCount } from "@/lib/format";
 import { Skeleton } from "./Skeleton";
 
 export interface GridTileProps {
@@ -15,6 +16,8 @@ export interface GridTileProps {
   commentCount?: number;
   carousel?: boolean;
   skeleton?: boolean;
+  /** The caller sets the height (Discover's fixed-height tiles); drops the 1:1 box. */
+  fill?: boolean;
   onClick?: () => void;
   className?: string;
 }
@@ -26,12 +29,16 @@ export function GridTile({
   commentCount = 0,
   carousel = false,
   skeleton = false,
+  fill = false,
   onClick,
   className,
 }: GridTileProps) {
   if (skeleton) {
     return (
-      <Skeleton kind="media" className={clsx("rounded-none", className)} />
+      <Skeleton
+        kind="media"
+        className={clsx("rounded-none", className)}
+      />
     );
   }
   return (
@@ -40,7 +47,8 @@ export function GridTile({
       onClick={onClick}
       data-carousel={carousel || undefined}
       className={clsx(
-        "group relative aspect-square w-full overflow-hidden bg-border/30",
+        "group relative w-full cursor-pointer overflow-hidden bg-border/30",
+        !fill && "aspect-square",
         className,
       )}
     >
@@ -70,18 +78,18 @@ export function GridTile({
       <span
         data-testid="hover-stats"
         className={clsx(
-          "absolute inset-0 flex items-center justify-center gap-6 bg-black/40 text-white",
+          "absolute inset-0 flex items-center justify-center gap-6 bg-black/50 text-white",
           "opacity-0 transition-opacity duration-120 ease-standard group-hover:opacity-100 group-focus-visible:opacity-100",
           "motion-reduce:transition-none",
         )}
       >
         <span className="tnum flex items-center gap-1.5 font-semibold">
           <Heart size={18} className="fill-white" />{" "}
-          {likeCount.toLocaleString("en-NG")}
+          {formatCount(likeCount)}
         </span>
         <span className="tnum flex items-center gap-1.5 font-semibold">
           <MessageCircle size={18} className="fill-white" />{" "}
-          {commentCount.toLocaleString("en-NG")}
+          {formatCount(commentCount)}
         </span>
       </span>
     </button>

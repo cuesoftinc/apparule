@@ -115,6 +115,15 @@
   background-image: var(--ap-accent-gradient);
 }
 
+/* A row that scrolls sideways without drawing a scrollbar (Discover chips and
+   the Runways and Events rail). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Element-level globals live in the base layer so utilities and component
    classes can still override them — unlayered element selectors beat every
    @layer rule and have caused production breakage before (W2.1 live-QA,

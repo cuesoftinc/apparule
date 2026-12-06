@@ -23,7 +23,7 @@ import {
   UnfollowConfirmSheet,
   type UnfollowTarget,
 } from "../UnfollowConfirmSheet";
-import { PostDetailView } from "../post/PostDetailView";
+import { PostDialog } from "../post/PostDialog";
 import { PhoneHomeHeader } from "../PhoneChrome";
 import { useShellChrome } from "../shell-chrome";
 import { FeedSidebar } from "./FeedSidebar";
@@ -249,8 +249,8 @@ export function FeedView() {
         onDeleted={() => void tray.reload()}
       />
 
-      <Sheet
-        open={openPostId !== null}
+      <PostDialog
+        postId={openPostId}
         onOpenChange={(open) => {
           if (!open) {
             // Modal mutations live in PostDetailView's own usePost — sync
@@ -259,18 +259,9 @@ export function FeedView() {
             setOpenPostId(null);
           }
         }}
-        title="Post"
-        size="wide"
-      >
-        {openPostId ? (
-          <PostDetailView
-            key={openPostId}
-            postId={openPostId}
-            onRequest={(post) => setRequestPost(post)}
-            onOverflow={(post) => setOptionsPost(post)}
-          />
-        ) : null}
-      </Sheet>
+        onRequest={(post) => setRequestPost(post)}
+        onOverflow={(post) => setOptionsPost(post)}
+      />
 
       <RequestStepperSheet
         post={requestPost}

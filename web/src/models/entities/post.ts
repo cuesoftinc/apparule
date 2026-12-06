@@ -73,6 +73,8 @@ export interface Comment {
   body: string;
   like_count: number;
   liked: boolean;
+  /** A reply names its top-level comment; null or absent for a top-level one. */
+  parent_id?: string | null;
   hidden_by_moderation: boolean;
   created_at: string;
 }

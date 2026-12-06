@@ -24,7 +24,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Tabs } from "@/components/ui/Tabs";
 import { UserRow } from "@/components/ui/UserRow";
-import { PostDetailView } from "../post/PostDetailView";
+import { PostDialog } from "../post/PostDialog";
 import { RequestStepperSheet } from "../feed/RequestStepperSheet";
 import {
   UnfollowConfirmSheet,
@@ -203,8 +203,8 @@ export function ProfileView({ username }: { username: string }) {
           </section>
         ) : null}
 
-        <Sheet
-          open={openPostId !== null}
+        <PostDialog
+          postId={openPostId}
           onOpenChange={(open) => {
             if (!open) {
               // Sync the grid tile(s) back on close — modal mutations live in
@@ -213,16 +213,9 @@ export function ProfileView({ username }: { username: string }) {
               setOpenPostId(null);
             }
           }}
-          title="Post"
-          size="wide"
-        >
-          {openPostId ? (
-            <PostDetailView
-              postId={openPostId}
-              onRequest={(post) => setRequestPost(post)}
-            />
-          ) : null}
-        </Sheet>
+          onRequest={(post) => setRequestPost(post)}
+          
+        />
         <RequestStepperSheet
           post={requestPost}
           onOpenChange={(open) => {
@@ -409,8 +402,8 @@ export function ProfileView({ username }: { username: string }) {
         onOpenChange={(open) => setListSheet(open ? "following" : null)}
         onUnfollow={setUnfollowTarget}
       />
-      <Sheet
-        open={openPostId !== null}
+      <PostDialog
+        postId={openPostId}
         onOpenChange={(open) => {
           if (!open) {
             // Sync the grid tile(s) back on close — modal mutations live in
@@ -419,16 +412,9 @@ export function ProfileView({ username }: { username: string }) {
             setOpenPostId(null);
           }
         }}
-        title="Post"
-        size="wide"
-      >
-        {openPostId ? (
-          <PostDetailView
-            postId={openPostId}
-            onRequest={(post) => setRequestPost(post)}
-          />
-        ) : null}
-      </Sheet>
+        onRequest={(post) => setRequestPost(post)}
+        
+      />
       <RequestStepperSheet
         post={requestPost}
         onOpenChange={(open) => {

@@ -17,7 +17,7 @@ export interface SheetStepper {
   current: number;
 }
 
-export type SheetSize = "default" | "wide";
+export type SheetSize = "default" | "wide" | "narrow";
 
 export interface SheetProps {
   open: boolean;
@@ -34,7 +34,7 @@ export interface SheetProps {
    * the two-column post-detail modal (B2's IG desktop pattern) — a real
    * width, not a max-width, because same-property Tailwind utilities
    * resolve by stylesheet order (layout canon), so callers must never
-   * try to out-class the base `md:w-*`.
+   * try to out-class the base `md:w-*`. `narrow` is the 520 Filters card.
    */
   size?: SheetSize;
   children: ReactNode;
@@ -46,6 +46,14 @@ export interface SheetProps {
 const SIZE_CLASSES: Record<SheetSize, string> = {
   default: "md:w-[480px]",
   wide: "md:w-[min(56rem,calc(100vw-4rem))]",
+  narrow: "md:w-[520px]",
+};
+
+/** Centred cards: the 560 request dialog, or the 520 Filters dialog. */
+const CENTERED_WIDTH: Record<SheetSize, string> = {
+  default: "w-[calc(100vw-48px)] md:w-[560px]",
+  wide: "w-[calc(100vw-48px)] md:w-[560px]",
+  narrow: "w-[calc(100vw-32px)] md:w-[520px]",
 };
 
 export function Sheet({
@@ -88,7 +96,10 @@ export function Sheet({
             // z-40 sheet/modal layer; bottom sheet <md, centered modal ≥md
             "fixed z-40 flex max-h-[85vh] flex-col overflow-hidden bg-bg-elev",
             centered
-              ? "left-1/2 top-1/2 w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2 rounded-card shadow-lg md:w-[560px]"
+              ? [
+                  "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-card shadow-lg",
+                  CENTERED_WIDTH[size],
+                ]
               : [
                   "w-full inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",
                   "md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",

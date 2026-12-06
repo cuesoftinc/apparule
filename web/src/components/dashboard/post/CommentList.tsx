@@ -1,0 +1,244 @@
+"use client";
+
+// CommentList — Figma "Comments Sheet State" list: a centred Comments title,
+// threaded rows (Author tag, @mention colour, Reply, like with count; a reply
+// indents 56 px), and the loading, empty and error states. Renders inside the
+// scroll area its parent owns.
+import clsx from "clsx";
+import Link from "next/link";
+import { CircleAlert, Heart, MessageCircle } from "lucide-react";
+import { Avatar } from "@/components/ui/Avatar";
+import { Button } from "@/components/ui/Button";
+import { formatAgo, formatCount } from "@/lib/format";
+import type {
+  CommentStatus,
+  CommentThread,
+} from "@/controllers/use-reel-comments";
+import type { ReelComment } from "@/models/entities/reel";
+
+function Body({ text, author }: { text: string; author: boolean }) {
+  const parts = text.split(/(@[\w.]+)/g);
+  return (
+    <p
+      className={clsx(
+        "whitespace-pre-wrap break-words text-body",
+        author ? "text-accent-text" : "text-text",
+      )}
+    >
+      {parts.map((part, i) =>
+        part.startsWith("@") ? (
+          <span key={i} className="text-accent-text">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </p>
+  );
+}
+
+interface RowProps {
+  comment: ReelComment;
+  isAuthor: boolean;
+  reply: boolean;
+  posting: boolean;
+  onLike: () => void;
+  onReply: () => void;
+}
+
+function Row({ comment, isAuthor, reply, posting, onLike, onReply }: RowProps) {
+  const profile = `/dashboard/${comment.author.username}`;
+  return (
+    <li
+      data-testid="post-comment"
+      data-posting={posting || undefined}
+      className={clsx(
+        "flex list-none items-start gap-2 py-1 pr-1",
+        reply ? "pl-14" : "pl-3",
+        posting && "opacity-50",
+      )}
+    >
+      <Link
+        href={profile}
+        aria-label={`${comment.author.username}'s profile`}
+        className="grid size-11 shrink-0 place-items-center rounded-pill"
+      >
+        <Avatar
+          size={32}
+          ring="gray"
+          name={comment.author.username}
+          src={comment.author.avatar_url}
+        />
+      </Link>
+      <div className="flex min-w-0 flex-1 flex-col pt-2.5">
+        <div className="flex items-center gap-1.5 text-micro">
+          <Link
+            href={profile}
+            className="truncate font-display font-bold text-text"
+          >
+            {comment.author.username}
+          </Link>
+          <span className="text-text-2">
+            {posting ? "Posting…" : formatAgo(comment.created_at)}
+          </span>
+          {isAuthor ? (
+            <span className="rounded-pill bg-accent-tint px-2 py-0.5 font-semibold text-text">
+              Author
+            </span>
+          ) : null}
+        </div>
+        <Body text={comment.body} author={isAuthor} />
+        <button
+          type="button"
+          aria-label={`Reply to ${comment.author.username}`}
+          onClick={onReply}
+          disabled={posting}
+          className="-ml-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
+        >
+          Reply
+        </button>
+      </div>
+      <button
+        type="button"
+        aria-label={comment.liked ? "Unlike comment" : "Like comment"}
+        aria-pressed={comment.liked}
+        onClick={onLike}
+        disabled={posting}
+        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-pill p-2.5 text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+      >
+        <Heart size={24} className={clsx(comment.liked && "fill-like text-like")} />
+        <span className="tnum font-display text-body font-medium">
+          {formatCount(comment.like_count)}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+export function CommentsSkeleton() {
+  const bone =
+    "animate-pulse rounded-pill bg-border motion-reduce:animate-none";
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading comments"
+      className="flex flex-col gap-3 px-4 py-6"
+    >
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex items-center gap-3">
+          <span className={`size-11 shrink-0 ${bone}`} />
+          <div className="flex flex-1 flex-col gap-2">
+            <span className={`h-3 w-full ${bone}`} />
+            <span className={`h-3 w-1/3 ${bone}`} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export interface CommentListProps {
+  status: CommentStatus;
+  threads: CommentThread[];
+  empty: boolean;
+  posting: ReadonlySet<string>;
+  designerUsername: string;
+  hasMore: boolean;
+  onLike: (commentId: string) => void;
+  onReply: (comment: ReelComment) => void;
+  onRetry: () => void;
+  onLoadMore: () => void;
+}
+
+export function CommentList({
+  status,
+  threads,
+  empty,
+  posting,
+  designerUsername,
+  hasMore,
+  onLike,
+  onReply,
+  onRetry,
+  onLoadMore,
+}: CommentListProps) {
+  return (
+    <section aria-labelledby="post-comments-title" data-testid="comment-list">
+      <h2
+        id="post-comments-title"
+        className="px-4 py-2 text-center font-display text-[18px] font-medium leading-[22px] text-text"
+      >
+        Comments
+      </h2>
+      {status === "loading" ? <CommentsSkeleton /> : null}
+      {status === "error" ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center gap-3 px-8 py-10 text-center"
+        >
+          <span className="grid size-16 place-items-center rounded-pill bg-raised text-error">
+            <CircleAlert size={26} aria-hidden />
+          </span>
+          <h3 className="font-display text-body-lg font-semibold text-text">
+            Couldn’t load comments
+          </h3>
+          <p className="text-caption text-text-2">
+            Check your connection and try again.
+          </p>
+          <Button size="sm" onClick={onRetry}>
+            Try Again
+          </Button>
+        </div>
+      ) : null}
+      {empty ? (
+        <div className="flex flex-col items-center gap-3 px-8 py-10 text-center">
+          <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent-text">
+            <MessageCircle size={26} aria-hidden />
+          </span>
+          <h3 className="font-display text-body-lg font-semibold text-text">
+            No comments yet
+          </h3>
+          <p className="text-caption text-text-2">Start the conversation.</p>
+        </div>
+      ) : null}
+      {status === "ready" && threads.length > 0 ? (
+        <ul>
+          {threads.map(({ comment, replies }) => (
+            <li key={comment.id} className="list-none">
+              <ul>
+                <Row
+                  comment={comment}
+                  isAuthor={comment.author.username === designerUsername}
+                  reply={false}
+                  posting={posting.has(comment.id)}
+                  onLike={() => onLike(comment.id)}
+                  onReply={() => onReply(comment)}
+                />
+                {replies.map((r) => (
+                  <Row
+                    key={r.id}
+                    comment={r}
+                    isAuthor={r.author.username === designerUsername}
+                    reply
+                    posting={posting.has(r.id)}
+                    onLike={() => onLike(r.id)}
+                    onReply={() => onReply(r)}
+                  />
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {hasMore ? (
+        <div className="flex justify-center py-3">
+          <Button kind="quiet" size="sm" onClick={onLoadMore}>
+            Show more comments
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
