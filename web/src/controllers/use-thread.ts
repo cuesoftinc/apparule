@@ -17,6 +17,8 @@ export interface OutgoingMessage extends ThreadMessage {
 export function useThread(orderId: string, viewerPartyId: string | null) {
   const [messages, setMessages] = useState<OutgoingMessage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [typing, setTyping] = useState(false);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Server ids already shown — written only in async callbacks (lint-safe);
@@ -30,17 +32,27 @@ export function useThread(orderId: string, viewerPartyId: string | null) {
         if (cancelled) return;
         knownIds.current = new Set(page.items.map((m) => m.id));
         setMessages(page.items.map((m) => ({ ...m, state: "sent" })));
+        setError(false);
         setLoading(false);
       },
       () => {
-        if (!cancelled) setLoading(false);
+        if (cancelled) return;
+        setError(true);
+        setLoading(false);
       },
     );
     return () => {
       cancelled = true;
       if (typingTimer.current) clearTimeout(typingTimer.current);
     };
-  }, [orderId]);
+  }, [orderId, attempt]);
+
+  /** Read the thread again after a failed first read. */
+  const reload = useCallback(() => {
+    setLoading(true);
+    setError(false);
+    setAttempt((n) => n + 1);
+  }, []);
 
   const send = useCallback(
     async (body: string, imageUrl?: string) => {
@@ -100,5 +112,5 @@ export function useThread(orderId: string, viewerPartyId: string | null) {
     [send],
   );
 
-  return { messages, loading, typing, send, retry };
+  return { messages, loading, error, reload, typing, send, retry };
 }

@@ -44,7 +44,9 @@ export function VaultSkeleton() {
           <span className="flex-1 text-center text-body-lg font-semibold text-text">
             Your Measurements
           </span>
-          <span className="text-body font-semibold text-accent-text">Help</span>
+          <span className="text-body font-semibold text-accent-text max-sm:invisible">
+            Help
+          </span>
         </div>
         <div className={`h-14 w-full min-[900px]:w-[90%] ${BLOCK}`} />
         <div className="flex justify-between">

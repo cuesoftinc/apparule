@@ -46,6 +46,29 @@ class UploadSource {
   };
 }
 
+/// What the person chose for a clip: the part kept (seconds into the source),
+/// the cover frame (seconds into the kept part) or a cover picture of their
+/// own. The upload service cuts and takes the still; all null sends the whole
+/// clip with the default still.
+class ClipChoices {
+  const ClipChoices({this.start, this.end, this.coverAt, this.coverPath});
+
+  final Duration? start;
+  final Duration? end;
+  final Duration? coverAt;
+  final String? coverPath;
+
+  /// The text parts of the upload, in seconds with millisecond precision.
+  Map<String, String> get fields => <String, String>{
+    if (start != null) 'trim_start': _seconds(start!),
+    if (end != null) 'trim_end': _seconds(end!),
+    if (coverAt != null) 'cover_at': _seconds(coverAt!),
+  };
+
+  static String _seconds(Duration d) =>
+      (d.inMilliseconds / 1000).toStringAsFixed(3);
+}
+
 /// The media upload flow of the social set: reserve a batch with
 /// `POST /media/tickets`, send the file to the ticket's upload URL with the
 /// `Upload-Ticket` header, then poll `GET /media/batches/{id}` until the gate
@@ -70,6 +93,7 @@ class MediaUploader {
     required String kind,
     void Function(double fraction)? onProgress,
     void Function()? onChecking,
+    ClipChoices? choices,
   }) async {
     final ticket = await mapApiErrors(
       () => _dio.post<Map<String, dynamic>>(
@@ -86,11 +110,20 @@ class MediaUploader {
     await _uploadDio.post<void>(
       upload['url']! as String,
       data: FormData.fromMap(<String, Object?>{
+        ...?choices?.fields,
         field: MultipartFile.fromBytes(
           await source.bytes(),
           filename: source.filename,
           contentType: DioMediaType.parse(source.mimeType),
         ),
+        if (choices?.coverPath != null)
+          'cover': MultipartFile.fromBytes(
+            await UploadSource(choices!.coverPath!).bytes(),
+            filename: UploadSource(choices.coverPath!).filename,
+            contentType: DioMediaType.parse(
+              UploadSource(choices.coverPath!).mimeType,
+            ),
+          ),
       }),
       options: Options(
         headers: <String, Object?>{'Upload-Ticket': upload['ticket']},

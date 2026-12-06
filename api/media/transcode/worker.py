@@ -71,6 +71,9 @@ class Worker:
             await self._fail(msg, exc.code, request_id)
             return
         prefix = self.output_prefix(msg)
+        cover = await self._cover(msg, prefix)
+        if cover is not None:
+            ladder.files["poster.jpg"] = (cover, "image/jpeg")
         for name, (data, content_type) in ladder.files.items():
             await self._store.put(prefix + name, data, content_type)
         await self._producer.send(
@@ -88,6 +91,20 @@ class Worker:
             request_id,
         )
         log.info("transcode ready", extra={"step": "transcode", "job_id": job, "rungs": ladder.rungs, "files": len(ladder.files), "ms": round((time.monotonic() - started) * 1000)})
+
+    async def _cover(self, msg: dict, prefix: str) -> bytes | None:
+        """The still the person chose, taken by the upload gateway from the clip they kept, when it
+        sits where common copied it (`<output prefix>upload-poster.jpg`) and is a JPEG; else None
+        and ffmpeg's own poster stands."""
+        poster = msg["source"].get("poster")
+        if not poster or poster.get("bucket") != self._store.bucket or poster.get("key") != prefix + "upload-poster.jpg":
+            return None
+        try:
+            data = await self._store.get(poster["key"])
+        except Exception:
+            log.warning("cover not read", extra={"step": "transcode", "job_id": msg["job_id"]})
+            return None
+        return data if data[:3] == b"\xff\xd8\xff" else None
 
     async def on_failure(self, event: str, msg: dict, request_id: str | None) -> None:
         """The handler kept failing on storage or the broker: the job fails as provider_unavailable."""
