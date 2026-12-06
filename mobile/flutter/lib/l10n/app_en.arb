@@ -2244,7 +2244,7 @@
       "count": {"type": "int"}
     }
   },
-  "storyReactions": "{count} reactions",
+  "storyReactions": "{count, plural, =1{1 reaction} other{{count} reactions}}",
   "@storyReactions": {
     "description": "Own story strip and viewers sheet head.",
     "placeholders": {
