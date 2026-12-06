@@ -38,7 +38,6 @@ class AppSegmentedControl<T> extends StatelessWidget {
     );
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
     final ios = AppPlatform.resolve(context, platform).isIos;
 
     final children = <Widget>[
