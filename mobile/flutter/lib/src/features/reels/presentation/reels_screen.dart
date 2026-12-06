@@ -1,10 +1,12 @@
 import 'dart:async' show Timer, unawaited;
+import 'dart:math' as math;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/feed_tabs.dart';
@@ -32,6 +34,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
+
+/// The player's side margin and the gap to the comments panel on wide
+/// windows, and its top and bottom margin on a short one.
+const double _playerMargin = 36;
+const double _playerGap = 24;
+const double _playerTop = 24;
 
 /// The two Reels tabs in the header.
 enum ReelsTab { reels, following }
@@ -68,6 +76,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   int _index = 0;
   bool _muted = true;
   bool _held = false;
+  bool _commentsOpen = true;
   final Map<String, Reel> _changed = <String, Reel>{};
   final Set<String> _followed = <String>{};
   Timer? _toastTimer;
@@ -162,49 +171,113 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     // Light and Dark rows differ in the scrim); the header and the states
     // are always on the dark immersive ground.
     Widget onDark(Widget child) => Theme(data: dark, child: child);
+    final stack = Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        switch (feed) {
+          AsyncValue(:final value?) when value.isEmpty => onDark(
+            Builder(builder: (context) => _stateOf(context, empty: true)),
+          ),
+          AsyncValue(:final value?) => _pager(context, value),
+          AsyncError() => onDark(
+            Builder(builder: (context) => _stateOf(context, empty: false)),
+          ),
+          _ => onDark(const _ReelsLoading()),
+        },
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          child: SafeArea(
+            bottom: false,
+            child: onDark(Builder(builder: _header)),
+          ),
+        ),
+        if (_toast != null)
+          Positioned(
+            left: AppSpaceTokens.s16,
+            right: AppSpaceTokens.s16,
+            // Figma: 8 under the 44 high header, which sits under the
+            // status bar.
+            top: MediaQuery.paddingOf(context).top + 44 + 8,
+            child: Center(
+              child: SizedBox(
+                width: 361,
+                height: 52,
+                child: AppToast(message: _toast!, kind: ToastKind.success),
+              ),
+            ),
+          ),
+      ],
+    );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: ColoredBox(
         color: ground,
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            switch (feed) {
-              AsyncValue(:final value?) when value.isEmpty => onDark(
-                Builder(builder: (context) => _stateOf(context, empty: true)),
-              ),
-              AsyncValue(:final value?) => _pager(context, value),
-              AsyncError() => onDark(
-                Builder(builder: (context) => _stateOf(context, empty: false)),
-              ),
-              _ => onDark(const _ReelsLoading()),
-            },
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              child: SafeArea(
-                bottom: false,
-                child: onDark(Builder(builder: _header)),
-              ),
-            ),
-            if (_toast != null)
-              Positioned(
-                left: AppSpaceTokens.s16,
-                right: AppSpaceTokens.s16,
-                // Figma: 8 under the 44 high header, which sits under the
-                // status bar.
-                top: MediaQuery.paddingOf(context).top + 44 + 8,
-                child: Center(
-                  child: SizedBox(
-                    width: 361,
-                    height: 52,
-                    child: AppToast(message: _toast!, kind: ToastKind.success),
-                  ),
+        child: context.windowClass.hasRail
+            ? _wide(context, dark, feed.value, stack)
+            : stack,
+      ),
+    );
+  }
+
+  /// Medium and expanded windows: a rounded 9:16 player centred beside the
+  /// rail, and on an expanded window the comments in a panel at its side.
+  Widget _wide(
+    BuildContext context,
+    ThemeData dark,
+    List<Reel>? reels,
+    Widget stack,
+  ) {
+    final colors = dark.extension<AppColors>()!;
+    final windowClass = context.windowClass;
+    final size = MediaQuery.sizeOf(context);
+    final panel = windowClass.isExpanded && _commentsOpen;
+    final room = size.width - 2 * _playerMargin;
+    final fromHeight = (size.height - 2 * _playerTop) * 9 / 16;
+    final fromWidth = panel ? (room - _playerGap) / 2 : room;
+    final width = math.max(0.0, math.min(fromHeight, fromWidth));
+    final height = width * 16 / 9;
+    final current = reels == null || reels.isEmpty
+        ? null
+        : reels[_index.clamp(0, reels.length - 1)];
+    final player = SizedBox(
+      width: width,
+      height: height,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(32),
+        child: ColoredBox(
+          color: colors.bgRaised,
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            removeBottom: true,
+            child: stack,
+          ),
+        ),
+      ),
+    );
+    return Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: _playerGap,
+        children: <Widget>[
+          player,
+          if (panel && current != null)
+            SizedBox(
+              width: width,
+              height: height,
+              child: Theme(
+                data: dark,
+                child: ReelCommentsSheet(
+                  key: ValueKey<String>(current.id),
+                  reelId: current.id,
+                  now: ref.read(clockProvider)(),
+                  panel: true,
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -344,9 +417,15 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             onLike: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleLike(reel.id))),
             ),
-            onComment: () => unawaited(
-              showReelCommentsSheet(context, reelId: reel.id, now: now),
-            ),
+            onComment: () {
+              if (context.windowClass.isExpanded) {
+                setState(() => _commentsOpen = !_commentsOpen);
+                return;
+              }
+              unawaited(
+                showReelCommentsSheet(context, reelId: reel.id, now: now),
+              );
+            },
             onRepost: () => unawaited(
               runAction(context, () async {
                 final updated = await _apply((r) => r.toggleRepost(reel.id));
