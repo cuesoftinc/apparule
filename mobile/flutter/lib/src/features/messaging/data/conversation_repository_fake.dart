@@ -73,7 +73,10 @@ class ConversationRepositoryFake implements ConversationRepository {
       SampleConversationKind.direct => ConversationKind.direct,
       SampleConversationKind.group => ConversationKind.group,
       SampleConversationKind.order => ConversationKind.order,
-      SampleConversationKind.request => ConversationKind.request,
+      SampleConversationKind.request =>
+        _requestIds.contains(id)
+            ? ConversationKind.request
+            : ConversationKind.direct,
     };
     final order = c.orderId == null
         ? null

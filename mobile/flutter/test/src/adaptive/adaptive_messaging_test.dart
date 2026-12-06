@@ -2,6 +2,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart';
+import 'package:apparule/src/core/ui/header.dart' show AppHeaderAction;
 import 'package:apparule/src/core/ui/recipient_chip.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
 import 'package:apparule/src/core/ui/sheet.dart' show sheetCardWidth;
@@ -97,6 +98,13 @@ Future<void> _tapText(WidgetTester tester, String text) async {
 
 Future<void> _tapLabel(WidgetTester tester, String label) async {
   await tester.tap(find.bySemanticsLabel(label).last);
+  await tester.pumpAndSettle();
+}
+
+Finder _action(String label) => find.widgetWithText(AppHeaderAction, label);
+
+Future<void> _tapAction(WidgetTester tester, String label) async {
+  await tester.tap(_action(label));
   await tester.pumpAndSettle();
 }
 
@@ -211,7 +219,7 @@ void main() {
         tester,
       ) async {
         await _open(tester, size, '/messages/conv-obi');
-        await tester.longPress(find.text('Can you do it in ivory?').first);
+        await tester.longPress(find.text('Can you do it in ivory?').last);
         await tester.pumpAndSettle();
         expect(find.text('Reply'), findsOneWidget);
         expect(find.text('Copy'), findsOneWidget);
@@ -228,7 +236,7 @@ void main() {
         expect(find.text('Reply'), findsNothing);
         await tester.pumpAndSettle(const Duration(seconds: 3));
 
-        await tester.longPress(find.text('Can you do it in ivory?').first);
+        await tester.longPress(find.text('Can you do it in ivory?').last);
         await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel(RegExp('React')).first);
         await tester.pumpAndSettle();
@@ -256,7 +264,7 @@ void main() {
         tester,
       ) async {
         await _open(tester, size, '/messages/conv-obi');
-        await tester.longPress(find.text('Can you do it in ivory?').first);
+        await tester.longPress(find.text('Can you do it in ivory?').last);
         await tester.pumpAndSettle();
         expect(find.text('Reply'), findsOneWidget);
         await tester.tapAt(const Offset(8, 8));
@@ -275,12 +283,12 @@ void main() {
         expect(card.width, closeTo(sheetCardWidth(size), 0.5));
         expect(card.center.dx, closeTo(size.width / 2, 1));
         expect(card.center.dy, closeTo(size.height / 2, 1));
-        await _tapText(tester, 'Marcus Bellamy');
+        await _tapText(tester, 'Maison Adaora');
         expect(find.byType(RecipientChip), findsOneWidget);
-        await _tapText(tester, 'Chat');
+        await _tapAction(tester, 'Chat');
         expect(find.text('New Message'), findsNothing);
         expect(find.byType(ChatScreen), findsOneWidget);
-        expect(find.text('Marcus Bellamy'), findsWidgets);
+        expect(find.text('Maison Adaora'), findsWidgets);
         expect(tester.takeException(), isNull);
       });
 
@@ -291,9 +299,15 @@ void main() {
         await _tapLabel(tester, 'New message');
         final list = find.descendant(
           of: find.byType(PeopleCard),
-          matching: find.byType(Scrollable),
+          matching: find.byType(ListView),
         );
-        final position = tester.state<ScrollableState>(list.first).position;
+        final position = tester
+            .state<ScrollableState>(
+              find
+                  .descendant(of: list, matching: find.byType(Scrollable))
+                  .first,
+            )
+            .position;
         expect(position.maxScrollExtent, greaterThan(0));
         await tester.drag(list.first, const Offset(0, -200));
         await tester.pump();
@@ -312,7 +326,15 @@ void main() {
       ) async {
         await _open(tester, size, '/messages');
         await _tapLabel(tester, 'New message');
-        await tester.enterText(find.byType(TextField).first, 'zzzz');
+        await tester.enterText(
+          find
+              .descendant(
+                of: find.byType(PeopleCard),
+                matching: find.byType(EditableText),
+              )
+              .last,
+          'zzzz',
+        );
         await tester.pumpAndSettle();
         expect(find.text('No accounts match'), findsOneWidget);
         await tester.tapAt(const Offset(8, 8));
@@ -331,12 +353,20 @@ void main() {
         expect(find.text('Members (2 of 32)'), findsOneWidget);
         expect(find.byType(RecipientChip), findsNWidgets(2));
         // Create stays muted until the group has a name.
-        await tester.tap(find.text('Create'));
+        await tester.tap(_action('Create'));
         await tester.pumpAndSettle();
         expect(find.text('New Group'), findsOneWidget);
-        await tester.enterText(find.byType(TextField).last, 'Atelier Fans Two');
+        await tester.enterText(
+          find
+              .descendant(
+                of: find.byType(PeopleCard),
+                matching: find.byType(EditableText),
+              )
+              .first,
+          'Atelier Fans Two',
+        );
         await tester.pumpAndSettle();
-        await _tapText(tester, 'Create');
+        await _tapAction(tester, 'Create');
         expect(find.text('New Group'), findsNothing);
         expect(find.byType(ChatScreen), findsOneWidget);
         expect(find.text('Atelier Fans Two'), findsWidgets);
@@ -366,9 +396,17 @@ void main() {
         );
         await _startGroup(tester);
         await _pickTwo(tester);
-        await tester.enterText(find.byType(TextField).last, 'Atelier Fans');
+        await tester.enterText(
+          find
+              .descendant(
+                of: find.byType(PeopleCard),
+                matching: find.byType(EditableText),
+              )
+              .first,
+          'Atelier Fans',
+        );
         await tester.pumpAndSettle();
-        await _tapText(tester, 'Create');
+        await _tapAction(tester, 'Create');
         expect(find.text('Couldn’t create the group'), findsOneWidget);
         expect(find.text('New Group'), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -385,9 +423,17 @@ void main() {
         );
         await _startGroup(tester);
         await _pickTwo(tester);
-        await tester.enterText(find.byType(TextField).last, 'Atelier Fans');
+        await tester.enterText(
+          find
+              .descendant(
+                of: find.byType(PeopleCard),
+                matching: find.byType(EditableText),
+              )
+              .first,
+          'Atelier Fans',
+        );
         await tester.pumpAndSettle();
-        await _tapText(tester, 'Create');
+        await _tapAction(tester, 'Create');
         expect(find.text('You can only add people you follow'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
@@ -442,10 +488,16 @@ void main() {
         await _openGroupInfo(tester);
         await _tapText(tester, 'Add People');
         expect(find.byType(PeopleCard), findsOneWidget);
-        await _tapText(tester, 'Marcus Bellamy');
-        await _tapText(tester, 'Add');
+        await _tapText(tester, 'Maison Adaora');
+        await _tapAction(tester, 'Add');
         expect(find.byType(PeopleCard), findsNothing);
-        expect(find.text('Marcus Bellamy'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(GroupInfoScreen),
+            matching: find.text('Maison Adaora'),
+          ),
+          findsOneWidget,
+        );
         expect(find.textContaining('5 members'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
