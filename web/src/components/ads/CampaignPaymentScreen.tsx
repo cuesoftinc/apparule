@@ -1,0 +1,163 @@
+"use client";
+
+// AD12 · Campaign Payment: the budget, its VAT line and the total, paid once
+// the review has passed, then the receipt.
+import { Info } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/auth/AuthContext";
+import { useAdCampaign, useAdPay } from "@/controllers/use-ads";
+import { adsRepo } from "@/models/repositories/ads-repo";
+import type { AdReceipt } from "@/models/entities/ads";
+import { AdPayBox } from "./AdPayBox";
+import { SummaryRows, amountRows } from "./AdSummary";
+import { AdsHeader } from "./AdsHeader";
+import { AdsPage, ButtonLink } from "./AdsPage";
+import { AdsStateMessage } from "./AdsStateMessage";
+import { ReviewSkeleton } from "./AdsSkeleton";
+import { CampaignThumb } from "./CampaignRow";
+import { ReceiptRow } from "./ReceiptRow";
+import {
+  currencyFieldLabel,
+  formatDateSpan,
+  formatMoneyExact,
+} from "./ads-format";
+
+const ADS_HOME = "/dashboard/ads";
+
+export function CampaignPaymentScreen({ id }: { id: string }) {
+  const { account } = useAuth();
+  const { state, reload } = useAdCampaign(id);
+  const { state: pay, pay: doPay } = useAdPay(id);
+  const [receipt, setReceipt] = useState<AdReceipt | null>(null);
+
+  const paid = pay.status === "paid";
+  useEffect(() => {
+    if (!paid) return;
+    let live = true;
+    adsRepo.receipts().then(
+      (page) => {
+        if (live) setReceipt(page.items.find((r) => r.campaign_id === id) ?? null);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [paid, id]);
+
+  const header = (
+    <AdsHeader
+      title="Campaign Payment"
+      backHref={`${ADS_HOME}/${id}/review`}
+      backLabel="Back to the review"
+    />
+  );
+
+  if (state.status === "loading") {
+    return (
+      <AdsPage testId="campaign-payment" state="loading">
+        {header}
+        <div className="mt-4">
+          <ReviewSkeleton />
+        </div>
+      </AdsPage>
+    );
+  }
+  if (state.status === "error") {
+    return (
+      <AdsPage testId="campaign-payment" state="error">
+        {header}
+        <AdsStateMessage
+          kind={state.offline ? "offline" : "error"}
+          title="Couldn’t load this payment"
+          body="Check your connection and try again."
+          actionLabel="Try Again"
+          onAction={reload}
+        />
+      </AdsPage>
+    );
+  }
+  if (state.status === "denied") {
+    return (
+      <AdsPage testId="campaign-payment" state="denied">
+        {header}
+        <AdsStateMessage
+          kind="denied"
+          title="This campaign isn’t available"
+          body="It may have been removed, or it belongs to another account."
+          actionLabel="Back to Campaigns"
+          actionHref={ADS_HOME}
+        />
+      </AdsPage>
+    );
+  }
+
+  const campaign = pay.status === "paid" ? pay.campaign : state.data.campaign;
+  const { rows, totalMinor } = amountRows(
+    campaign.budget_minor,
+    campaign.currency,
+    account?.profile_location?.country,
+  );
+  const settled = campaign.paid === true || paid;
+  const waiting = !settled && campaign.status !== "approved";
+
+  return (
+    <AdsPage testId="campaign-payment" state={paid ? "paid" : pay.status}>
+      {header}
+      <div className="mt-2 flex items-center justify-center gap-3">
+        <CampaignThumb src={campaign.creative.media_url} alt="" />
+        <span className="flex flex-col">
+          <span className="text-body font-semibold text-text">{campaign.name}</span>
+          <span className="tnum text-caption text-text-2">
+            {formatMoneyExact(campaign.budget_minor, campaign.currency)} ·{" "}
+            {formatDateSpan(campaign.starts_at, campaign.ends_at)}
+          </span>
+        </span>
+      </div>
+      {waiting ? (
+        <AdsStateMessage
+          kind="empty"
+          title="Nothing to pay yet"
+          body="You can pay once the review has passed."
+          actionLabel="See the Review"
+          actionHref={`${ADS_HOME}/${id}/review`}
+        />
+      ) : (
+        <>
+          <SummaryRows className="mt-6" rows={rows} />
+          <div className="mt-6">
+            <AdPayBox
+              totalMinor={totalMinor}
+              currency={campaign.currency}
+              currencyLabel={currencyFieldLabel(campaign.currency)}
+              state={settled && !paid ? { status: "paid", campaign } : pay}
+              onPay={() => void doPay()}
+            />
+          </div>
+          {settled ? (
+            <div className="mt-6 flex flex-col gap-6">
+              {receipt ? (
+                <ReceiptRow receipt={receipt} href={`${ADS_HOME}/${campaign.id}`} />
+              ) : null}
+              <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
+                View Campaign
+              </ButtonLink>
+            </div>
+          ) : (
+            <div className="mx-auto mt-6 flex w-full max-w-[336px] items-center gap-3 border-b border-border px-1 pb-3">
+              <Info size={20} className="shrink-0 text-accent" aria-hidden />
+              <div className="flex flex-col">
+                <p className="text-body font-semibold text-text">
+                  Paid once, up front
+                </p>
+                <p className="text-caption text-text-2">
+                  Budget you do not spend is refunded when the ad ends.
+                </p>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </AdsPage>
+  );
+}

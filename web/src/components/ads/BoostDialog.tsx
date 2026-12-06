@@ -1,0 +1,310 @@
+"use client";
+
+// AD6 · Boost Sheet: promote one of your own looks with a budget and a
+// number of days. A centred dialog over the page it was opened from.
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type CSSProperties } from "react";
+import { useAuth } from "@/auth/AuthContext";
+import { Button } from "@/components/ui/Button";
+import { Sheet } from "@/components/ui/Sheet";
+import {
+  classifyAdsError,
+  useAdPromotable,
+  type AdsLoad,
+} from "@/controllers/use-ads";
+import type { EstimateState } from "@/controllers/use-ad-draft";
+import { ApiError } from "@/lib/api";
+import { formatCount, formatMoney } from "@/lib/format";
+import { adsRepo } from "@/models/repositories/ads-repo";
+import type { Post } from "@/models/entities/post";
+import type { AdRateCard } from "@/models/entities/ads";
+import { AdsStateMessage } from "./AdsStateMessage";
+import { Bone } from "./AdsSkeleton";
+import { ChoiceChip } from "./ChoiceChip";
+import { EstimateCard } from "./EstimateCard";
+import styles from "./ads.module.css";
+
+const DURATIONS = [3, 7, 14] as const;
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+/** The slider tops out at four times the least a campaign can run on. */
+const MAX_FACTOR = 4;
+
+function startsAt(now: number): number {
+  return Math.ceil((now + 2 * HOUR) / HOUR) * HOUR;
+}
+
+function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
+  const router = useRouter();
+  const feed = rate.placements.find((p) => p.placement === "feed");
+  const min = feed?.min_budget_minor ?? rate.min_budget_minor ?? 0;
+  const max = min * MAX_FACTOR;
+  const step = Math.max(1, Math.round(min / 25));
+  const [budget, setBudget] = useState(Math.round((min * 2.56) / step) * step);
+  const [days, setDays] = useState<(typeof DURATIONS)[number]>(7);
+  const [estimate, setEstimate] = useState<EstimateState>({ status: "idle" });
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
+
+  const start = startsAt(now);
+  const startIso = new Date(start).toISOString();
+  const endIso = new Date(start + days * DAY).toISOString();
+  const { account } = useAuth();
+  const country = account?.profile_location?.country ?? "NG";
+
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(() => {
+      adsRepo
+        .estimate({
+          placements: ["feed"],
+          audience: { kind: "everyone", regions: [{ country }] },
+          budget_minor: budget,
+          currency: rate.currency,
+          starts_at: startIso,
+          ends_at: endIso,
+        })
+        .then(
+          (e) => {
+            if (live) setEstimate({ status: "ready", estimate: e });
+          },
+          () => {
+            if (live) setEstimate({ status: "error" });
+          },
+        );
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [budget, days, country, rate.currency, startIso, endIso]);
+
+  const percent = max > min ? ((budget - min) / (max - min)) * 100 : 0;
+
+  const boost = async () => {
+    const media = post.media[0];
+    setBusy(true);
+    setFailure(null);
+    try {
+      const draft = await adsRepo.create({
+        name: post.caption.slice(0, 80) || "Boosted post",
+        creative: {
+          kind: "promoted_post",
+          post_id: post.id,
+          media_url: media?.url,
+        },
+        placements: ["feed"],
+        audience: { kind: "everyone", regions: [{ country }] },
+        currency: rate.currency,
+        budget_minor: budget,
+        starts_at: startIso,
+        ends_at: endIso,
+      });
+      await adsRepo.submit(draft.id);
+      router.push(`/dashboard/ads/${draft.id}/review`);
+    } catch (error) {
+      setFailure(
+        error instanceof ApiError && error.code === "budget_too_low"
+          ? "Budget is too low"
+          : "Couldn’t boost this post",
+      );
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div data-testid="boost-dialog" data-state="ready" className="flex flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <span className="relative block size-[54px] shrink-0 overflow-hidden rounded-card bg-raised">
+          {post.media[0] ? (
+            <Image
+              src={post.media[0].url}
+              alt=""
+              fill
+              sizes="54px"
+              className="object-cover"
+            />
+          ) : null}
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="line-clamp-2 text-body font-semibold text-text">
+            {post.caption}
+          </span>
+          <span className="tnum text-micro text-text-2">
+            {formatCount(post.like_count)} likes · {post.comment_count} comments
+          </span>
+        </span>
+      </div>
+      <div>
+        <div className="flex items-baseline justify-between">
+          <label
+            htmlFor="boost-budget"
+            className="text-caption font-semibold text-text"
+          >
+            Total Budget
+          </label>
+          <output
+            htmlFor="boost-budget"
+            className="tnum text-body font-semibold text-text"
+          >
+            {formatMoney(budget, rate.currency)}
+          </output>
+        </div>
+        <input
+          id="boost-budget"
+          type="range"
+          aria-label="Total budget"
+          min={min}
+          max={max}
+          step={step}
+          value={budget}
+          onChange={(e) => setBudget(Number(e.target.value))}
+          className={styles.slider}
+          style={{ "--fill": `${percent}%` } as CSSProperties}
+        />
+        <div className="flex justify-between text-caption text-text-2">
+          <span>Min {formatMoney(min, rate.currency)}</span>
+          <span>Max {formatMoney(max, rate.currency)}</span>
+        </div>
+      </div>
+      <div role="group" aria-label="Days to run" className="flex gap-2">
+        {DURATIONS.map((d) => (
+          <ChoiceChip
+            key={d}
+            label={`${d} Days`}
+            selected={days === d}
+            onClick={() => setDays(d)}
+          />
+        ))}
+      </div>
+      <EstimateCard
+        state={estimate}
+        currency={rate.currency}
+        budgetMinor={budget}
+        cpmMinor={feed?.cpm_minor}
+        onRetry={() => setEstimate({ status: "loading" })}
+      />
+      {failure ? (
+        <p role="alert" className="text-center text-caption font-semibold text-error">
+          {failure}
+        </p>
+      ) : null}
+      <Button loading={busy} onClick={() => void boost()}>
+        {failure ? "Try Again" : `Boost for ${formatMoney(budget, rate.currency)}`}
+      </Button>
+    </div>
+  );
+}
+
+function BoostSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading the price"
+      data-testid="boost-dialog"
+      data-state="loading"
+      className="flex flex-col gap-3"
+    >
+      <div className="flex items-center gap-3">
+        <Bone className="size-[54px] shrink-0" />
+        <Bone className="h-2.5 flex-1" />
+      </div>
+      <Bone className="h-10 w-full" />
+      <Bone className="h-10 w-full" />
+      <Bone className="h-16 w-full" />
+      <div className="flex flex-col gap-2">
+        <Bone className="h-2.5 w-14" />
+        <Bone className="h-2.5 w-[50%]" />
+        <Bone className="h-2.5 w-[64%]" />
+        <Bone className="h-2.5 w-[38%]" />
+      </div>
+      <Bone className="h-12 w-full" />
+    </div>
+  );
+}
+
+export function BoostDialog({
+  postId,
+  onClose,
+}: {
+  /** The look to boost; the newest of your own when absent. */
+  postId: string | null;
+  onClose: () => void;
+}) {
+  const { account } = useAuth();
+  const own = useAdPromotable(account?.username ?? "");
+  const [rate, setRate] = useState<AdsLoad<AdRateCard>>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const currency = account?.profile_location?.country === "NG" ? "NGN" : "USD";
+
+  useEffect(() => {
+    let live = true;
+    adsRepo.rateCard(currency).then(
+      (data) => {
+        if (live) setRate({ status: "ready", data });
+      },
+      (error: unknown) => {
+        if (live) setRate(classifyAdsError(error));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [currency, attempt]);
+
+  const retry = () => {
+    setRate({ status: "loading" });
+    own.reload();
+    setAttempt((n) => n + 1);
+  };
+
+  const posts = own.state.status === "ready" ? own.state.data : [];
+  const post = postId ? posts.find((p) => p.id === postId) : posts[0];
+
+  let body;
+  if (rate.status === "denied" || (own.state.status === "ready" && !post)) {
+    body = (
+      <div data-testid="boost-dialog" data-state="denied">
+        <AdsStateMessage
+          kind="denied"
+          title="Boost is for your own posts"
+          body="Switch to the designer account that made this post to boost it."
+          actionLabel="Close"
+          onAction={onClose}
+        />
+      </div>
+    );
+  } else if (rate.status === "error" || own.state.status === "error") {
+    body = (
+      <div data-testid="boost-dialog" data-state="error">
+        <AdsStateMessage
+          kind="error"
+          title="Couldn’t load the price"
+          body="Check your connection and try again."
+          actionLabel="Try Again"
+          onAction={retry}
+        />
+      </div>
+    );
+  } else if (rate.status === "ready" && post) {
+    body = <BoostBody post={post} rate={rate.data} />;
+  } else {
+    body = <BoostSkeleton />;
+  }
+
+  return (
+    <Sheet
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title="Boost Post"
+      centered
+    >
+      {body}
+    </Sheet>
+  );
+}

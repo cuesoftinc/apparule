@@ -1,0 +1,141 @@
+"use client";
+
+// Line fields of the campaign steps (Figma): a small bold label over an
+// underlined value. A field that opens a dialog (currency, dates, time) is a
+// button with a chevron, never a native control.
+import clsx from "clsx";
+import { ChevronDown } from "lucide-react";
+import type { InputHTMLAttributes, ReactNode } from "react";
+import { useId } from "react";
+
+export function FieldShell({
+  label,
+  htmlFor,
+  hint,
+  error,
+  children,
+  className,
+}: {
+  label: string;
+  htmlFor?: string;
+  hint?: ReactNode;
+  error?: string | null;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={clsx("flex flex-col", className)}>
+      <label
+        htmlFor={htmlFor}
+        className="text-caption font-semibold text-text"
+      >
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p role="alert" className="mt-1 text-caption text-error">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="mt-1 text-caption text-text-2">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+const LINE =
+  "flex h-12 w-full items-center justify-between gap-2 border-0 border-b bg-transparent px-0 text-body-lg text-text transition-colors duration-120 ease-standard motion-reduce:transition-none";
+
+export function LineInput({
+  label,
+  prefix,
+  hint,
+  error,
+  className,
+  id,
+  ...rest
+}: {
+  label: string;
+  prefix?: string;
+  hint?: ReactNode;
+  error?: string | null;
+} & Omit<InputHTMLAttributes<HTMLInputElement>, "prefix">) {
+  const auto = useId();
+  const inputId = id ?? auto;
+  return (
+    <FieldShell
+      label={label}
+      htmlFor={inputId}
+      hint={hint}
+      error={error}
+      className={className}
+    >
+      <div
+        className={clsx(
+          LINE,
+          error
+            ? "border-error"
+            : "border-border focus-within:border-b-2 focus-within:border-accent",
+        )}
+      >
+        {prefix ? (
+          <span className="shrink-0 font-semibold text-text-2">{prefix}</span>
+        ) : null}
+        <input
+          id={inputId}
+          aria-invalid={error ? true : undefined}
+          className="min-w-0 flex-1 bg-transparent text-body-lg text-text outline-none placeholder:text-text-2"
+          {...rest}
+        />
+      </div>
+    </FieldShell>
+  );
+}
+
+export function DialogField({
+  label,
+  value,
+  onOpen,
+  error,
+  hint,
+  className,
+  ariaLabel,
+}: {
+  label: string;
+  value: string;
+  onOpen: () => void;
+  error?: string | null;
+  hint?: ReactNode;
+  className?: string;
+  ariaLabel?: string;
+}) {
+  const id = useId();
+  return (
+    <FieldShell
+      label={label}
+      htmlFor={id}
+      error={error}
+      hint={hint}
+      className={className}
+    >
+      <button
+        id={id}
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={ariaLabel ?? `${label}: ${value}`}
+        aria-invalid={error ? true : undefined}
+        onClick={onOpen}
+        className={clsx(
+          LINE,
+          "cursor-pointer text-left hover:bg-hover active:bg-pressed",
+          error
+            ? "border-error"
+            : "border-border focus-visible:border-b-2 focus-visible:border-accent",
+        )}
+      >
+        <span className="tnum truncate">{value}</span>
+        <ChevronDown size={18} className="shrink-0 text-text-2" aria-hidden />
+      </button>
+    </FieldShell>
+  );
+}

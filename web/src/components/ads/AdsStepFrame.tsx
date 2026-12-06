@@ -1,0 +1,105 @@
+"use client";
+
+// One step of the new campaign: the header, the four progress bars, the
+// "Step n of 4" caption and the step's body, or the step's own loading,
+// failure and no-access message while the rate card is not ready.
+import clsx from "clsx";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { useAdDraft } from "@/controllers/use-ad-draft";
+import { AdsHeader } from "./AdsHeader";
+import { AdsStateMessage } from "./AdsStateMessage";
+import { FormSkeleton } from "./AdsSkeleton";
+import { stepIndexFor } from "./NewCampaignShell";
+import { AD_STEPS, stepHref } from "./StepRail";
+
+const ERROR_TITLES = [
+  "Couldn’t load your posts",
+  "Couldn’t load audiences",
+  "Couldn’t load budget options",
+  "Couldn’t load your summary",
+];
+
+export function AdsStepFrame({
+  loading = false,
+  error = false,
+  onRetry,
+  children,
+}: {
+  /** The step's own data is still loading. */
+  loading?: boolean;
+  /** The step's own data failed. */
+  error?: boolean;
+  onRetry?: () => void;
+  children: ReactNode;
+}) {
+  const index = stepIndexFor(usePathname());
+  const step = AD_STEPS[index];
+  const { rate, reloadRate } = useAdDraft();
+  const back = index === 0 ? "/dashboard/ads" : stepHref(AD_STEPS[index - 1].key);
+
+  let body: ReactNode = children;
+  if (rate.status === "loading" || (loading && rate.status === "ready")) {
+    body = (
+      <div className="mt-8">
+        <FormSkeleton rows={index === 3 ? 4 : 3} />
+      </div>
+    );
+  } else if (rate.status === "error" || error) {
+    body = (
+      <AdsStateMessage
+        kind={rate.status === "error" && rate.offline ? "offline" : "error"}
+        title={ERROR_TITLES[index]}
+        body="Check your connection and try again."
+        actionLabel="Try Again"
+        onAction={rate.status === "error" ? reloadRate : onRetry}
+      />
+    );
+  } else if (rate.status === "denied") {
+    body =
+      rate.reason === "minor" ? (
+        <AdsStateMessage
+          kind="denied"
+          title="Ads aren’t available for your account"
+          body="Ads are for accounts aged 18 and over."
+        />
+      ) : (
+        <AdsStateMessage
+          kind="denied"
+          title="Ads are for designers and brands"
+          body="Switch to a designer or brand account to promote your work."
+          actionLabel="Switch Account"
+          actionHref="/dashboard/settings"
+        />
+      );
+  }
+
+  return (
+    <div
+      data-testid="ad-step"
+      data-step={step.key}
+      className="mx-auto w-full max-w-[704px] px-6 pb-10 md:mx-0 md:pl-16 md:pr-11"
+    >
+      <AdsHeader
+        title="New Campaign"
+        backHref={back}
+        backLabel={index === 0 ? "Back to campaigns" : "Back to the last step"}
+      />
+      <div className="flex gap-2" aria-hidden>
+        {AD_STEPS.map((s, i) => (
+          <span
+            key={s.key}
+            className={clsx(
+              "h-[3px] flex-1 rounded-pill",
+              i <= index ? "bg-accent" : "bg-border",
+            )}
+          />
+        ))}
+      </div>
+      <p className="mt-2 text-body text-text-2">
+        Step {index + 1} of 4 · {step.caption}
+      </p>
+      <div className="max-w-[608px]">{body}</div>
+    </div>
+  );
+}

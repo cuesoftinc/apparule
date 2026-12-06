@@ -1,0 +1,159 @@
+"use client";
+
+// AD14 · Campaign End: what ending a campaign does, then End Campaign or
+// Keep Running.
+import { CircleAlert, CreditCard, Eye, ChartNoAxesColumn } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/Button";
+import { useAdCampaign } from "@/controllers/use-ads";
+import { formatMoney } from "@/lib/format";
+import { AdsHeader } from "./AdsHeader";
+import { AdsPage, IconList } from "./AdsPage";
+import { AdsStateMessage } from "./AdsStateMessage";
+import { ReviewSkeleton } from "./AdsSkeleton";
+import { CampaignRow } from "./CampaignRow";
+import { remainderMinor } from "./ads-format";
+
+const ADS_HOME = "/dashboard/ads";
+
+export function EndCampaignScreen({ id }: { id: string }) {
+  const router = useRouter();
+  const { state, reload, act, acting, actionError } = useAdCampaign(id);
+  const header = (
+    <AdsHeader
+      title="End Campaign"
+      backHref={`${ADS_HOME}/${id}`}
+      backLabel="Back to the campaign"
+    />
+  );
+
+  if (state.status === "loading") {
+    return (
+      <AdsPage testId="end-campaign" state="loading">
+        {header}
+        <div className="mt-4">
+          <ReviewSkeleton />
+        </div>
+      </AdsPage>
+    );
+  }
+  if (state.status === "error") {
+    return (
+      <AdsPage testId="end-campaign" state="error">
+        {header}
+        <AdsStateMessage
+          kind={state.offline ? "offline" : "error"}
+          title="Couldn’t load this campaign"
+          body="Check your connection and try again."
+          actionLabel="Try Again"
+          onAction={reload}
+        />
+      </AdsPage>
+    );
+  }
+  if (state.status === "denied") {
+    return (
+      <AdsPage testId="end-campaign" state="denied">
+        {header}
+        <AdsStateMessage
+          kind="denied"
+          title="This campaign isn’t available"
+          body="It may have been removed, or it belongs to another account."
+          actionLabel="Back to Campaigns"
+          actionHref={ADS_HOME}
+        />
+      </AdsPage>
+    );
+  }
+
+  const { campaign } = state.data;
+  const refund = remainderMinor(campaign);
+  const endable =
+    campaign.status === "active" ||
+    campaign.status === "paused" ||
+    campaign.status === "scheduled" ||
+    campaign.status === "budget_used";
+
+  const end = async () => {
+    const next = await act("end");
+    if (next) router.push(`${ADS_HOME}/${id}`);
+  };
+
+  return (
+    <AdsPage testId="end-campaign" state={acting === "end" ? "ending" : "ready"}>
+      {header}
+      <CampaignRow
+        campaign={campaign}
+        href={`${ADS_HOME}/${campaign.id}`}
+        className="px-0"
+      />
+      {endable ? (
+        <>
+          <IconList
+            title="If You End It"
+            items={[
+              {
+                icon: <Eye size={20} aria-hidden />,
+                text: "Your ad stops showing right away",
+              },
+              {
+                icon: <CreditCard size={20} aria-hidden />,
+                text:
+                  refund > 0
+                    ? `Unspent ${formatMoney(refund, campaign.currency)} is refunded to your original payment method within 1 business day.`
+                    : "Nothing is left to refund.",
+              },
+              {
+                icon: <ChartNoAxesColumn size={20} aria-hidden />,
+                text: "Results stay in your ads manager",
+              },
+            ]}
+          />
+          <div className="mx-auto mt-4 flex w-full max-w-[336px] items-center gap-3 border-b border-border px-1 pb-3">
+            <CircleAlert size={20} className="shrink-0 text-warn" aria-hidden />
+            <div className="flex flex-col">
+              <p className="text-body font-semibold text-text">
+                You cannot restart an ended campaign
+              </p>
+              <p className="text-caption text-text-2">
+                You can copy it into a new campaign any time.
+              </p>
+            </div>
+          </div>
+          {actionError ? (
+            <p
+              role="alert"
+              className="mt-4 text-center text-caption font-semibold text-error"
+            >
+              {actionError}
+            </p>
+          ) : null}
+          <div className="mt-8 flex flex-col gap-2">
+            <Button
+              kind="destructive"
+              loading={acting === "end"}
+              onClick={() => void end()}
+            >
+              {actionError ? "Try Again" : "End Campaign"}
+            </Button>
+            <Link
+              href={`${ADS_HOME}/${campaign.id}`}
+              className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+            >
+              Keep Running
+            </Link>
+          </div>
+        </>
+      ) : (
+        <AdsStateMessage
+          kind="empty"
+          title="This campaign has already ended"
+          body="There is nothing left to end."
+          actionLabel="Back to the Campaign"
+          actionHref={`${ADS_HOME}/${campaign.id}`}
+        />
+      )}
+    </AdsPage>
+  );
+}
