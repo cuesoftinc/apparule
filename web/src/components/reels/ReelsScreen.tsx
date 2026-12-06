@@ -56,7 +56,7 @@ function Notice({
       aria-live="polite"
       data-kind={notice.kind}
       className={clsx(
-        "pointer-events-auto flex h-12 w-full max-w-[340px] items-center gap-3 rounded-pill bg-raised/90 px-5 text-body text-text shadow-[0_4px_8px_rgba(0,0,0,0.25)]",
+        "pointer-events-auto flex h-12 w-full max-w-[340px] items-center max-[767px]:max-w-none gap-3 rounded-pill bg-raised/90 px-5 text-body text-text shadow-[0_4px_8px_rgba(0,0,0,0.25)]",
         styles.notice,
       )}
     >
