@@ -73,6 +73,8 @@ func run() error {
 		PublicHost: envOr("LIVE_PUBLIC_HOST", "localhost"),
 		RTMPPort:   envInt("LIVE_RTMP_PORT", 1935),
 		HLSPort:    envInt("LIVE_HLS_PORT", 8888),
+		// MediaMTX writes each stream here; empty turns replays off.
+		RecordingsDir: os.Getenv("LIVE_RECORDINGS_DIR"),
 	}, store, liveprovider.NewMediaMTX(envOr("MEDIAMTX_API", "http://mediamtx:9997")), liveprovider.KafkaEmitter{Producer: producer})
 
 	handlers := map[string]kafka.Handler{

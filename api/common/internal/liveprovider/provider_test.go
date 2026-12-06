@@ -7,6 +7,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -23,6 +25,7 @@ type memBlobs struct {
 }
 
 func (m *memBlobs) Prefix() string { return "apparule/test" }
+func (m *memBlobs) Bucket() string { return "bucket-test" }
 func (m *memBlobs) Put(_ context.Context, key string, data []byte, _ string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -325,6 +328,61 @@ func TestEveryMessageMatchesTheContract(t *testing.T) {
 		raw, _ := json.Marshal(s.msg)
 		if err := contract.Validate(kafka.EventLiveState, raw); err != nil {
 			t.Errorf("%s: %v", s.msg.State, err)
+		}
+	}
+}
+
+func TestAnEndedStreamsRecordingGoesToStorageAndIsAnnounced(t *testing.T) {
+	contract, err := kafka.LoadContract()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	blobs := &memBlobs{}
+	media, out := &fakeMedia{}, &fakeOut{}
+	p := New(Config{
+		PublicHost: "h", RTMPPort: 1935, HLSPort: 8888, RecordingsDir: dir, RecordingWait: 3 * time.Second,
+		Now:       func() time.Time { return time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC) },
+		NewSecret: func() string { return strings.Repeat("a", 32) },
+	}, blobs, media, out)
+	request(t, p, streamID, "create", "")
+	media.set(PathOf(streamID), true)
+	if err := p.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(dir, "live", streamID)
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "2026-12-06_12-00-00-000000.mp4"), []byte("fmp4 bytes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	request(t, p, streamID, "end", "host")
+	states := out.states()
+	if len(states) != 4 || states[2] != "ended" || states[3] != "recording_ready" {
+		t.Fatalf("states %v", states)
+	}
+	last := out.sent[len(out.sent)-1].msg
+	wantKey := "apparule/test/live/" + streamID + "/recording.mp4"
+	if last.Recording == nil || last.Recording.Key != wantKey || last.Recording.Bucket != "bucket-test" || last.Recording.Size != 10 {
+		t.Fatalf("recording %+v", last.Recording)
+	}
+	if string(blobs.data[wantKey]) != "fmp4 bytes" {
+		t.Fatalf("stored %q", blobs.data[wantKey])
+	}
+	raw, _ := json.Marshal(last)
+	if err := contract.Validate(kafka.EventLiveState, raw); err != nil {
+		t.Fatalf("contract: %v", err)
+	}
+}
+
+func TestAStreamThatNeverSentMediaHasNoRecording(t *testing.T) {
+	p := New(Config{PublicHost: "h", RTMPPort: 1935, HLSPort: 8888, RecordingsDir: t.TempDir(), RecordingWait: time.Second}, &memBlobs{}, &fakeMedia{}, &fakeOut{})
+	request(t, p, streamID, "create", "")
+	request(t, p, streamID, "end", "host")
+	for _, s := range p.out.(*fakeOut).states() {
+		if s == "recording_ready" {
+			t.Fatal("a recording was announced for a stream with no media")
 		}
 	}
 }
