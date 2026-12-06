@@ -36,8 +36,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { NoticeRow } from "@/components/ui/NoticeRow";
 import { SessionRow } from "@/components/ui/SessionRow";
 import { Sheet } from "@/components/ui/Sheet";
+import { Bone } from "../orders/OrdersSkeletons";
 import {
-  Bone,
   LineField,
   PaneError,
   lineInputClass,
