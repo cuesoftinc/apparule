@@ -204,8 +204,10 @@ class _CameraStep extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onHelp;
 
-  /// The shortest the screen draws before it scrolls.
-  static const double _minHeight = 700;
+  /// The shortest the screen draws before it scrolls: the chrome of Figma's
+  /// frame around a 260 px camera card (iOS, Android).
+  static const double _minHeightIos = 566;
+  static const double _minHeightAndroid = 590;
 
   @override
   Widget build(BuildContext context) {
@@ -222,7 +224,10 @@ class _CameraStep extends StatelessWidget {
       builder: (context, box) {
         return SingleChildScrollView(
           child: SizedBox(
-            height: math.max(box.maxHeight, _minHeight),
+            height: math.max(
+              box.maxHeight,
+              ios ? _minHeightIos : _minHeightAndroid,
+            ),
             child: Column(
               children: <Widget>[
                 AppHeader(
