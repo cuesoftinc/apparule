@@ -9,7 +9,14 @@ import {
 import { getStore } from "@/mocks/store";
 import type { ReportReason, ReportSubjectKind } from "@/models";
 
-const KINDS: ReportSubjectKind[] = ["post", "comment", "account", "story"];
+const KINDS: ReportSubjectKind[] = [
+  "post",
+  "comment",
+  "account",
+  "story",
+  "message",
+  "conversation",
+];
 const REASONS: ReportReason[] = [
   "spam",
   "inappropriate",

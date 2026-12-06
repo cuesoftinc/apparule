@@ -9,3 +9,4 @@ export * from "./entities/moderation";
 export * from "./entities/profile";
 export * from "./entities/story";
 export * from "./entities/reel";
+export * from "./entities/messages";

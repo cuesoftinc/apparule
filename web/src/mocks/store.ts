@@ -31,6 +31,7 @@ import { canTransition } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { currencyExponent } from "@/lib/format";
 import { MockApiError } from "./http";
+import { seedChat, type ChatState } from "./messages-store";
 import {
   seedStories,
   seedViews,
@@ -264,6 +265,8 @@ export class MockStore {
   stories: StoryRow[] = seedStories();
   storySeen = new Set<string>();
   storyViews: ViewRow[] = seedViews();
+  /** Messages: conversations, messages, typing (api.md §2.8). */
+  chat: ChatState = seedChat();
   /** A followed designer is live now (the LIVE ring on the tray). */
   liveNow = true;
   /** Reposts `${accountId}:${postId}` (C43). */
