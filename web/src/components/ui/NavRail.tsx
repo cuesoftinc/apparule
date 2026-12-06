@@ -245,6 +245,7 @@ export function NavRailItem({
         type="button"
         onClick={item.onSelect}
         aria-haspopup="dialog"
+        aria-label={expanded ? undefined : item.label}
         data-state={active ? "active" : "default"}
         className={clsx("w-full", itemClasses(active, expanded))}
       >
@@ -260,6 +261,7 @@ export function NavRailItem({
       // the live landing (W2.1 live-QA).
       prefetch={false}
       aria-current={active ? "page" : undefined}
+      aria-label={expanded ? undefined : item.label}
       data-state={active ? "active" : "default"}
       className={itemClasses(active, expanded)}
     >

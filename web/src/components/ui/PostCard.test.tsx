@@ -7,7 +7,7 @@ import { fixturePost } from "./fixtures";
 describe("PostCard (§3 anatomy + §8.2)", () => {
   it("renders the full anatomy: header, media, actions, count, caption, CTA, timestamp", () => {
     render(<PostCard post={fixturePost} onRequest={() => {}} />);
-    expect(screen.getAllByText("amara.designs").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Amara Designs").length).toBeGreaterThan(0);
     expect(screen.getByTestId("post-media")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Like" })).toBeInTheDocument();
     // visible count + the aria-live announcement both render the count
@@ -82,7 +82,7 @@ describe("PostCard (§3 anatomy + §8.2)", () => {
     );
     const header = screen.getByTestId("post-author-link");
     expect(header).toHaveAttribute("href", "/dashboard/amara.designs");
-    expect(header).toHaveTextContent("amara.designs");
+    expect(header).toHaveTextContent("Amara Designs");
     // header link + caption link — both real anchors
     const links = screen
       .getAllByRole("link")

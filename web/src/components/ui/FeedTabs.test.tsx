@@ -29,7 +29,8 @@ describe("FeedTabs (Figma Feed Tabs)", () => {
     screen.getByRole("tab", { name: "Following" }).focus();
     await userEvent.keyboard("{ArrowRight}");
     expect(onChange).toHaveBeenLastCalledWith("for_you");
+    // focus moved to For You with the first arrow; the second goes back
     await userEvent.keyboard("{ArrowLeft}");
-    expect(onChange).toHaveBeenLastCalledWith("for_you");
+    expect(onChange).toHaveBeenLastCalledWith("following");
   });
 });
