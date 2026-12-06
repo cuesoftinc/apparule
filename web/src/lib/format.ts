@@ -88,6 +88,28 @@ export function formatMoney(
   return `${minor < 0 ? MINUS : ""}${symbol}${number}`;
 }
 
+/** Static display rates to naira for the "about ₦1.2m" hint (not a quote). */
+const NAIRA_PER_UNIT: Record<string, number> = {
+  USD: 1500,
+  GBP: 1650,
+  EUR: 1750,
+  CAD: 1100,
+  GHS: 100,
+  KES: 12,
+  ZAR: 85,
+};
+
+/** "about ₦1.2m" for a price in another currency; null for naira or unknown. */
+export function approxNaira(minor: number, currency: string): string | null {
+  const rate = NAIRA_PER_UNIT[currency];
+  if (!rate) return null;
+  const naira = (minor / 10 ** currencyExponent(currency)) * rate;
+  if (naira >= 1_000_000) {
+    return `about ₦${Math.round(naira / 100_000) / 10}m`;
+  }
+  return `about ₦${Math.round(naira / 1000)}k`;
+}
+
 /** Minor units → the text of an amount field ("45000", "42.5"); "" for null. */
 export function minorToInput(minor: number | null, currency: string): string {
   return minor === null ? "" : String(minor / 10 ** currencyExponent(currency));

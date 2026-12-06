@@ -26,7 +26,7 @@ import { formatCount, formatMoney } from "@/lib/format";
 import type { Reel } from "@/models/entities/reel";
 import { HangerIcon } from "./icons";
 import { truncateCaption } from "./ReelPlayer";
-import { usePrefersReducedMotion } from "./use-media-query";
+import { useNativeHls, usePrefersReducedMotion } from "./use-media-query";
 
 export interface ReelCardProps {
   reel?: Reel;
@@ -84,17 +84,12 @@ export function ReelCard({
   const [muted, setMuted] = useState(true);
   const [clipFailed, setClipFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [native, setNative] = useState(false);
   const mediaRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const manifest =
     reel?.playback.state === "ready" ? reel.playback.manifest_url : undefined;
 
-  useEffect(() => {
-    if (!manifest) return;
-    const probe = document.createElement("video");
-    setNative(probe.canPlayType("application/vnd.apple.mpegurl") !== "");
-  }, [manifest]);
+  const native = useNativeHls();
   const useVideo = Boolean(manifest) && native;
 
   // Plays only while at least half of it is on screen.

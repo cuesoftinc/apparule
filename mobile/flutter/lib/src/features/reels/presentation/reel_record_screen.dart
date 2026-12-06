@@ -208,10 +208,11 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
       body: StoryGround(
         child: Builder(
           builder: (context) {
-            if (card == null) return const SizedBox.shrink();
+            final m = StoryMetrics(context);
             if (!designer) {
               return _takeover(
                 card,
+                m,
                 StateMessage(
                   kind: StateMessageKind.empty,
                   icon: LucideIcons.lock,
@@ -221,6 +222,14 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                   onAction: () =>
                       const DesignerOnboardingRoute().push<void>(context),
                 ),
+                close: card == null
+                    ? MediaAction(
+                        kind: MediaActionKind.close,
+                        layout: MediaActionLayout.rail,
+                        onPressed: _close,
+                        semanticLabel: l10n.storyCloseLabel,
+                      )
+                    : null,
               );
             }
             if (_camera == _CameraState.failed ||
@@ -228,6 +237,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
               final denied = _camera == _CameraState.denied;
               return _takeover(
                 card,
+                m,
                 StateMessage(
                   kind: denied
                       ? StateMessageKind.empty
@@ -254,6 +264,14 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                 ),
               );
             }
+            if (card == null) {
+              return _stack(
+                context,
+                MediaQuery.sizeOf(context),
+                m.top,
+                bottomInset: m.ios ? 68 : 131,
+              );
+            }
             return CameraCard(portraitWidth: card.width, builder: _stack);
           },
         ),
@@ -263,26 +281,51 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
 
   /// The error and no access takeover: [message] on a State Card centred on
   /// the window, [close] where the card's close sits.
-  Widget _takeover(StoryCard card, Widget message, {Widget? close}) => Stack(
-    clipBehavior: Clip.none,
-    children: <Widget>[
-      if (close != null)
+  Widget _takeover(
+    StoryCard? card,
+    StoryMetrics m,
+    Widget message, {
+    Widget? close,
+  }) {
+    if (card == null) {
+      return Stack(
+        children: <Widget>[
+          if (close != null) Positioned(left: 8, top: m.top + 4, child: close),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: m.stateTop,
+            child: Center(child: message),
+          ),
+        ],
+      );
+    }
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        if (close != null)
+          Positioned(
+            left: (card.window.width + card.width) / 2 - 52,
+            top: card.blockTop + 18,
+            child: close,
+          ),
         Positioned(
-          left: (card.window.width + card.width) / 2 - 52,
-          top: card.blockTop + 18,
-          child: close,
+          left: (card.window.width - StoryStateCard.width) / 2,
+          top: 0,
+          bottom: 0,
+          width: StoryStateCard.width,
+          child: Center(child: StoryStateCard(child: message)),
         ),
-      Positioned(
-        left: (card.window.width - StoryStateCard.width) / 2,
-        top: 0,
-        bottom: 0,
-        width: StoryStateCard.width,
-        child: Center(child: StoryStateCard(child: message)),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
-  Widget _stack(BuildContext context, Size size, double topInset) {
+  Widget _stack(
+    BuildContext context,
+    Size size,
+    double topInset, {
+    double bottomInset = 68,
+  }) {
     final l10n = context.l10n;
     final ready = _camera == _CameraState.ready;
     return Stack(
@@ -325,6 +368,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
         CameraChrome(
           kind: CameraChromeKind.reel,
           topInset: topInset,
+          bottomInset: bottomInset,
           shutter: Listener(
             onPointerDown: (_) => _hold(),
             onPointerUp: (_) => unawaited(_release()),

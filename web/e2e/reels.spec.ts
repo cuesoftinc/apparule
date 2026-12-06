@@ -76,8 +76,14 @@ test.describe("desktop 1440", () => {
 
   test("like and save persist across a reload", async ({ page }) => {
     await openReels(page);
-    await page.getByRole("button", { name: "Like", exact: true }).click();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/like") && r.ok()),
+      page.getByRole("button", { name: "Like", exact: true }).click(),
+    ]);
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/save") && r.ok()),
+      page.getByRole("button", { name: "Save", exact: true }).click(),
+    ]);
     await expect(page.getByRole("button", { name: "Unlike" })).toBeVisible();
     await expect(page.getByText("3.8k")).toBeVisible();
     await page.reload();
@@ -214,13 +220,14 @@ test.describe("desktop 1440", () => {
     await page.getByRole("tab", { name: "Following" }).click();
     await expect(page.getByRole("link", { name: /Grey Agbada/ })).toBeVisible();
     await page.getByRole("tab", { name: "Reels" }).click();
-    await page.getByRole("button", { name: "Follow", exact: true }).click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/follows/") && r.ok()),
+      page.getByRole("button", { name: "Follow", exact: true }).click(),
+    ]);
     await expect(
       page.getByRole("button", { name: "Following", exact: true }),
     ).toBeVisible();
     await page.getByRole("tab", { name: "Following" }).click();
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
     await expect(page.getByRole("link", { name: /Ankara Suit/ })).toBeVisible();
   });
 
@@ -329,7 +336,9 @@ test.describe("tablet 1024", () => {
       .getByRole("region", { name: "Comments" })
       .boundingBox();
     expect(Math.abs(panel!.width - 340)).toBeLessThan(2);
-    expect(panel!.x).toBeGreaterThan(box!.x + box!.width);
+    const after = await page.getByTestId("reel-player").boundingBox();
+    expect(Math.abs(after!.width - box!.width)).toBeLessThan(2);
+    expect(panel!.x).toBeGreaterThan(after!.x + after!.width);
     expect(panel!.x + panel!.width).toBeLessThanOrEqual(1024);
   });
 });
@@ -370,8 +379,11 @@ test.describe("phone 390", () => {
   }) => {
     await openReels(page);
     const box = await page.getByTestId("reel-player").boundingBox();
-    expect(Math.round(box!.width)).toBe(390);
-    await expect(page.getByRole("link", { name: "Create" })).toBeVisible();
+    const main = await page.locator("#main").boundingBox();
+    expect(Math.round(box!.width)).toBe(Math.round(main!.width));
+    await expect(
+      page.getByRole("button", { name: "Create" }).first(),
+    ).toBeVisible();
     await expect(
       page.getByRole("navigation", { name: "Reel navigation" }),
     ).toHaveCount(0);

@@ -103,11 +103,53 @@ class LiveRepositoryApi implements LiveRepository {
       });
 
   @override
+  Future<LiveIngest?> ingest(String id) => mapApiErrors(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/live/$id/ingest',
+    );
+    final data = response.data;
+    if (response.statusCode == 202 || data == null || data.isEmpty) return null;
+    return LiveIngest(
+      url: data['url'] as String,
+      streamKey: data['stream_key'] as String,
+    );
+  });
+
+  @override
+  Future<LiveStream> start(String id) => mapApiErrors(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/live/$id/start',
+    );
+    return liveStreamFromJson(response.data!);
+  });
+
+  @override
   Future<LiveStream> end(String id) => mapApiErrors(() async {
     await _dio.post<void>('/api/v1/live/$id/end');
     final response = await _dio.get<Map<String, dynamic>>('/api/v1/live/$id');
     return liveStreamFromJson(response.data!);
   });
+
+  @override
+  Future<LiveSummary> summary(String id) => mapApiErrors(() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/v1/live/$id/summary',
+    );
+    return liveSummaryFromJson(response.data!);
+  });
+
+  @override
+  Future<void> react(String id, String kind, {int count = 1}) => mapApiErrors(
+    () => _dio.post<void>(
+      '/api/v1/live/$id/reactions',
+      data: <String, Object?>{'kind': kind, 'count': count},
+    ),
+  );
+
+  @override
+  Future<void> publishReplay(String id) => mapApiErrors(
+    () => _dio.post<void>('/api/v1/live/$id/replay'),
+  );
 }
 
 /// The real event calls over `/api/v1` (api.md §2.9): the events list, one
@@ -157,19 +199,24 @@ class EventRepositoryApi implements EventRepository {
     required DateTime startsAt,
     required String venue,
     required String city,
+    DateTime? endsAt,
+    String description = '',
+    String? fashionWeekId,
+    String timezone = 'UTC',
   }) => mapApiErrors(() async {
     final created = await _dio.post<Map<String, dynamic>>(
       '/api/v1/events',
       data: <String, Object?>{
         'kind': 'runway_show',
         'title': title,
+        if (description.isNotEmpty) 'description': description,
         'starts_at': startsAt.toUtc().toIso8601String(),
-        'ends_at': startsAt
+        'ends_at': (endsAt ?? startsAt.add(const Duration(hours: 2)))
             .toUtc()
-            .add(const Duration(hours: 2))
             .toIso8601String(),
-        'timezone': 'UTC',
+        'timezone': timezone,
         'venue': <String, Object?>{'name': venue, 'city': city, 'country': ''},
+        'fashion_week': ?fashionWeekId,
       },
     );
     final id = created.data!['id'] as String;
@@ -187,6 +234,28 @@ class EventRepositoryApi implements EventRepository {
         AccountRef.fromJson(mapOf(json['account'])).username,
     ],
   );
+
+  @override
+  Future<List<EventAttendee>> guests(String id, {required bool going}) =>
+      mapApiErrors(
+        () async => <EventAttendee>[
+          for (final json in await fetchAll(
+            _dio,
+            '/api/v1/events/$id/attendees',
+            query: <String, Object?>{'state': going ? 'going' : 'interested'},
+          ))
+            eventAttendeeFromJson(json),
+        ],
+      );
+
+  @override
+  Future<String> calendar(String id) => mapApiErrors(() async {
+    final response = await _dio.get<String>(
+      '/api/v1/events/$id.ics',
+      options: Options(responseType: ResponseType.plain),
+    );
+    return response.data ?? '';
+  });
 
   @override
   Future<List<FashionWeek>> fashionWeeks() => mapApiErrors(

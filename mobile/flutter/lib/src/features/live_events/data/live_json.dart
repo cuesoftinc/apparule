@@ -25,6 +25,11 @@ LiveStream liveStreamFromJson(Map<String, dynamic> json) {
         : timeOf(json['scheduled_at']),
     eventId: json['event_id'] as String?,
     manifestUrl: manifestUrlOf(json),
+    reactions: <String, int>{
+      for (final e in mapOf(json['reactions']).entries)
+        e.key: (e.value as num?)?.toInt() ?? 0,
+    },
+    hostId: host.id,
   );
 }
 
@@ -90,6 +95,64 @@ Event eventFromJson(Map<String, dynamic> json) {
       'interested' => Rsvp.interested,
       _ => Rsvp.notGoing,
     },
+    description: json['description'] as String? ?? '',
+    interested: (json['interested_count'] as num?)?.toInt() ?? 0,
+    status: _eventStatus(json),
+    endsAt: json['ends_at'] == null ? null : timeOf(json['ends_at']),
+    online: json['online'] as bool? ?? false,
+    hostId: host?.id ?? '',
+    hostAvatarAsset: host?.avatar ?? '',
+    hostIsDesigner: host?.isDesigner ?? true,
+    hostFollowed: json['host_followed'] as bool? ?? false,
+    isHost: json['is_host'] as bool? ?? false,
+    liveId: mapOf(json['live'])['stream_id'] as String?,
+    shareUrl: json['share_url'] as String? ?? '',
+  );
+}
+
+/// The event's day state: cancelled by the host, live while its stream is,
+/// ended once its end passed, upcoming otherwise.
+EventStatus _eventStatus(Map<String, dynamic> json) {
+  if (json['status'] == 'cancelled') return EventStatus.cancelled;
+  if (mapOf(json['live'])['status'] == 'live') return EventStatus.live;
+  final ends = json['ends_at'];
+  if (ends is String && DateTime.parse(ends).isBefore(DateTime.now())) {
+    return EventStatus.ended;
+  }
+  return EventStatus.upcoming;
+}
+
+/// The host's own summary of a finished live.
+LiveSummary liveSummaryFromJson(Map<String, dynamic> json) {
+  final replay = mapOf(json['replay']);
+  return LiveSummary(
+    durationSeconds: (json['duration_s'] as num?)?.toInt() ?? 0,
+    peak: (json['peak_viewers'] as num?)?.toInt() ?? 0,
+    unique: (json['unique_viewers'] as num?)?.toInt() ?? 0,
+    comments: (json['comment_count'] as num?)?.toInt() ?? 0,
+    hearts: (json['heart_count'] as num?)?.toInt() ?? 0,
+    replay: switch (replay['state']) {
+      'processing' => ReplayState.processing,
+      'ready' || 'published' => ReplayState.ready,
+      'failed' => ReplayState.failed,
+      _ => ReplayState.none,
+    },
+    replayPostId: replay['post_id'] as String?,
+    cut: json['status'] == 'cut',
+  );
+}
+
+/// One guest of an event.
+EventAttendee eventAttendeeFromJson(Map<String, dynamic> json) {
+  final who = AccountRef.fromJson(mapOf(json['account']));
+  return EventAttendee(
+    id: who.id,
+    username: who.username,
+    displayName: who.displayName,
+    avatarAsset: who.avatar,
+    going: json['state'] == 'going',
+    isDesigner: who.isDesigner,
+    following: json['followed'] as bool? ?? false,
   );
 }
 
@@ -99,6 +162,7 @@ FashionWeek fashionWeekFromJson(Map<String, dynamic> json) => FashionWeek(
   id: json['slug'] as String,
   name: json['name'] as String,
   city: json['city'] as String? ?? '',
+  country: json['country'] as String? ?? '',
   first: DateTime.parse(json['starts_on'] as String),
   last: DateTime.parse(json['ends_on'] as String),
   coverAsset: json['cover_url'] as String? ?? '',

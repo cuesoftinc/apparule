@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
@@ -120,10 +121,21 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
       );
     }
     final image = draft.poster == null ? null : seedMediaImage(draft.poster!);
+    // The phone pins the button; wider windows put it 24 under the note.
+    final compact = context.windowClass.isCompact;
+    final action = Button(
+      label: failed ? l10n.homeTryAgain : l10n.storyPostDone,
+      kind: failed ? ButtonKind.primary : ButtonKind.secondary,
+      expand: true,
+      onPressed: failed
+          ? () => unawaited(ref.read(reelPostProvider.notifier).start())
+          : _leave,
+    );
     return AppScreen(
       title: l10n.storyPostingTitle,
       backLabel: l10n.storyBackLabel,
       onBack: _back,
+      actions: compact ? <Widget>[action] : const <Widget>[],
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 40, 16, 0),
         child: Column(
@@ -176,15 +188,10 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
                 color: failed ? colors.stateDanger : colors.textSecondary,
               ),
             ),
-            const SizedBox(height: AppSpaceTokens.s24),
-            Button(
-              label: failed ? l10n.homeTryAgain : l10n.storyPostDone,
-              kind: failed ? ButtonKind.primary : ButtonKind.secondary,
-              expand: true,
-              onPressed: failed
-                  ? () => unawaited(ref.read(reelPostProvider.notifier).start())
-                  : _leave,
-            ),
+            if (!compact) ...<Widget>[
+              const SizedBox(height: AppSpaceTokens.s24),
+              action,
+            ],
           ],
         ),
       ),

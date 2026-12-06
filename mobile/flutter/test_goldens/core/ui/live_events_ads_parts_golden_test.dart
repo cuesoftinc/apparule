@@ -117,7 +117,7 @@ void main() {
           day: '12',
           timeLine: 'Sat 12 Dec, 7 PM',
           venueLine: 'Eko Hotel, Lagos',
-          host: 'Kemi Aso-Ebi House',
+          hostedBy: 'Hosted by Kemi Aso-Ebi House',
           goingLabel: '1.2k going',
         ),
       ),

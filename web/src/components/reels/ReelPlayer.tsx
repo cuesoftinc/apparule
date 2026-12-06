@@ -10,6 +10,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactNode,
   type TouchEvent,
 } from "react";
@@ -29,11 +30,12 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { useShellChrome } from "@/components/dashboard/shell-chrome";
 import { Avatar } from "@/components/ui/Avatar";
 import { formatMoney } from "@/lib/format";
 import type { Reel, ReelsTab } from "@/models/entities/reel";
 import styles from "./reels.module.css";
-import { usePrefersReducedMotion } from "./use-media-query";
+import { useNativeHls, usePrefersReducedMotion } from "./use-media-query";
 
 const TABS: { key: ReelsTab; label: string }[] = [
   { key: "reels", label: "Reels" },
@@ -71,32 +73,49 @@ export interface ReelHeaderProps {
 }
 
 export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
+  const { openCreate } = useShellChrome();
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const at = TABS.findIndex((t) => t.key === tab);
+    const step = e.key === "ArrowRight" ? 1 : -1;
+    const next = (at + step + TABS.length) % TABS.length;
+    onTab(TABS[next]!.key);
+    tabRefs.current[next]?.focus();
+  };
   return (
     <header className="absolute inset-x-0 top-3 z-10 flex h-11 items-center justify-between px-4 text-on-media">
       <div className="flex w-11 justify-start">
         {showCreate ? (
-          <Link
-            href="/dashboard/create"
+          <button
+            type="button"
             aria-label="Create"
+            onClick={openCreate}
             className="grid size-11 place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-white/15 active:bg-white/25"
           >
             <Plus size={24} />
-          </Link>
+          </button>
         ) : null}
       </div>
       <div
         role="tablist"
         aria-label="Reels"
+        onKeyDown={onTabKey}
         className="flex items-center gap-4"
       >
-        {TABS.map((t) => {
+        {TABS.map((t, i) => {
           const active = t.key === tab;
           return (
             <button
               key={t.key}
+              ref={(el) => {
+                tabRefs.current[i] = el;
+              }}
               type="button"
               role="tab"
               aria-selected={active}
+              tabIndex={active ? 0 : -1}
               onClick={() => onTab(t.key)}
               className={clsx(
                 "relative h-11 px-1 text-body-lg font-medium transition-colors duration-120 ease-standard",
@@ -166,6 +185,10 @@ export function ReelPlayer({
   const [manual, setManual] = useState<boolean | null>(null);
   const [progress, setProgress] = useState(0);
   const progressRef = useRef(0);
+  const watchedRef = useRef(onWatched);
+  useEffect(() => {
+    watchedRef.current = onWatched;
+  });
   const [burst, setBurst] = useState(0);
   const [playError, setPlayError] = useState(false);
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -179,14 +202,7 @@ export function ReelPlayer({
   const wantsPlay = manual ?? !reduced;
   const playing = wantsPlay && !failed && !processing;
 
-  // The video element exists only where the browser plays HLS natively;
-  // everywhere else the poster stands in and the track runs on the clip's length.
-  const [native, setNative] = useState(false);
-  useEffect(() => {
-    if (!manifest) return;
-    const probe = document.createElement("video");
-    setNative(probe.canPlayType("application/vnd.apple.mpegurl") !== "");
-  }, [manifest]);
+  const native = useNativeHls();
   const useVideo = Boolean(manifest) && native;
 
   useEffect(() => {
@@ -203,12 +219,12 @@ export function ReelPlayer({
     const timer = setInterval(() => {
       const next =
         progressRef.current + TICK_MS / Math.max(reel.duration_ms, 1000);
-      onWatched(Math.min(next, 1) * reel.duration_ms);
+      watchedRef.current(Math.min(next, 1) * reel.duration_ms);
       progressRef.current = next >= 1 ? 0 : next;
       setProgress(progressRef.current);
     }, TICK_MS);
     return () => clearInterval(timer);
-  }, [useVideo, playing, reel.duration_ms, onWatched]);
+  }, [useVideo, playing, reel.duration_ms]);
 
   useEffect(() => {
     return () => {
@@ -251,7 +267,7 @@ export function ReelPlayer({
     <div
       data-testid="reel-player"
       data-playing={playing || undefined}
-      className="relative size-full overflow-hidden rounded-[16px] bg-immersive text-on-media max-[743px]:rounded-none"
+      className="relative size-full overflow-hidden rounded-[16px] bg-immersive text-on-media max-[767px]:rounded-none"
     >
       <div
         key={reel.id}
@@ -385,7 +401,7 @@ export function ReelPlayer({
         <div className="absolute bottom-[112px] right-2">{rail}</div>
       ) : null}
 
-      <div className="absolute inset-x-0 bottom-[112px] max-w-[332px] pr-3 max-[743px]:max-w-[300px]">
+      <div className="absolute inset-x-0 bottom-[112px] max-w-[332px] pr-3 max-[767px]:max-w-[300px]">
         {reel.reposted_by ? (
           <p className="mb-1 flex items-center gap-1.5 px-4 text-caption text-on-media-soft">
             Reposted by {reel.reposted_by.account.display_name}

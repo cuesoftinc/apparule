@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -153,11 +154,25 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     final draft = ref.watch(reelDraftProvider);
     final looks = ref.watch(reelLookOptionsProvider);
 
-    Widget screen(Widget body) => AppScreen(
-      title: l10n.reelCreatorTitle,
-      backLabel: l10n.storyBackLabel,
-      onBack: _back,
-      body: body,
+    // The phone pins the note and Post Reel under the form.
+    final compact = context.windowClass.isCompact;
+    Widget screen(Widget body, {List<Widget> actions = const <Widget>[]}) =>
+        AppScreen(
+          title: l10n.reelCreatorTitle,
+          backLabel: l10n.storyBackLabel,
+          onBack: _back,
+          actions: actions,
+          body: body,
+        );
+    final note = Text(
+      l10n.reelRulesNote,
+      textAlign: TextAlign.center,
+      style: type.caption.copyWith(color: colors.textSecondary),
+    );
+    final post = Button(
+      label: draft.checkFailed ? l10n.homeTryAgain : l10n.reelPostLabel,
+      expand: true,
+      onPressed: _post,
     );
 
     if (!designer) {
@@ -189,6 +204,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     final covers = <ImageProvider<Object>?>[for (var i = 0; i < 4; i++) image];
     final look = draft.look;
     return screen(
+      actions: compact ? <Widget>[note, post] : const <Widget>[],
       SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppSpaceTokens.s16,
@@ -251,27 +267,15 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
               readOnly: true,
               leading: true,
             ),
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpaceTokens.s16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpaceTokens.s12,
-                children: <Widget>[
-                  Text(
-                    l10n.reelRulesNote,
-                    textAlign: TextAlign.center,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                  Button(
-                    label: draft.checkFailed
-                        ? l10n.homeTryAgain
-                        : l10n.reelPostLabel,
-                    expand: true,
-                    onPressed: _post,
-                  ),
-                ],
+            if (!compact)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpaceTokens.s16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpaceTokens.s12,
+                  children: <Widget>[note, post],
+                ),
               ),
-            ),
           ],
         ),
       ),

@@ -1,0 +1,145 @@
+"use client";
+
+// The Settings list (Figma Web 09): Account, App and Designers rows with the
+// pane each opens highlighted, the Height Unit switch and Log Out.
+import { useRouter } from "next/navigation";
+import clsx from "clsx";
+import { ArrowLeft } from "lucide-react";
+import { useAuth } from "@/auth/AuthContext";
+import { useUnits } from "@/controllers/use-units";
+import type { UnitSystem } from "@/lib/height";
+import { useTheme } from "@/design/ThemeProvider";
+import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
+import { SectionHead, SettingsRow } from "./SettingsRow";
+import {
+  ACCOUNT_SECTION,
+  APPEARANCE_ITEM,
+  DESIGNER_SECTION,
+  HEIGHT_ICON,
+  HELP_ICON,
+  SUPPORT_HREF,
+  type SettingsNavItem,
+  type SettingsPane,
+} from "./settings-nav";
+import { useSettingsData } from "./settings-context";
+
+const THEME_LABEL = { system: "System", light: "Light", dark: "Dark" };
+
+function HeightUnitSwitch() {
+  const { system: unit, setSystem: setUnit } = useUnits();
+  const options: { value: UnitSystem; label: string }[] = [
+    { value: "imperial", label: "ft in" },
+    { value: "metric", label: "cm" },
+  ];
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Height Unit"
+      className="flex shrink-0 items-center gap-1"
+    >
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="radio"
+          aria-checked={unit === option.value}
+          onClick={() => setUnit(option.value)}
+          className={clsx(
+            "h-10 min-w-12 cursor-pointer rounded-pill px-3 text-caption font-semibold",
+            "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+            unit === option.value
+              ? "bg-accent-start/12 text-text"
+              : "text-text-2 hover:bg-text/5 active:bg-text/10",
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SettingsList({
+  active,
+  showBack = true,
+}: {
+  active: SettingsPane | null;
+  showBack?: boolean;
+}) {
+  const router = useRouter();
+  const auth = useAuth();
+  const { preference } = useTheme();
+  const settings = useSettingsData();
+  const row = (item: SettingsNavItem) => (
+    <SettingsRow
+      key={item.pane}
+      icon={item.icon}
+      title={item.title}
+      subtitle={item.subtitle}
+      href={item.href}
+      selected={active === item.pane}
+      testId={`settings-row-${item.pane}`}
+    />
+  );
+  const goBack = () => {
+    const own = auth.account?.username;
+    router.push(own ? `/dashboard/${own}` : "/dashboard");
+  };
+
+  return (
+    <nav aria-label="Settings" className="flex min-w-0 flex-col">
+      <PaneHeader
+        title="Settings"
+        onBack={showBack ? goBack : undefined}
+        backLabel="Back to profile"
+        headingLevel={2}
+      />
+      {settings.loading ? (
+        <ListSkeleton />
+      ) : settings.error || !settings.account ? (
+        <PaneError
+          title="Couldn't load settings"
+          onRetry={() => void settings.reload()}
+        />
+      ) : (
+        <div className="flex flex-col pb-6">
+          <SectionHead>{ACCOUNT_SECTION.title}</SectionHead>
+          {ACCOUNT_SECTION.items.map(row)}
+          <SectionHead>App</SectionHead>
+          <SettingsRow
+            icon={APPEARANCE_ITEM.icon}
+            title={APPEARANCE_ITEM.title}
+            value={THEME_LABEL[preference]}
+            href={APPEARANCE_ITEM.href}
+            selected={active === "appearance"}
+            testId="settings-row-appearance"
+          />
+          <SettingsRow
+            icon={HEIGHT_ICON}
+            title="Height Unit"
+            subtitle="Enter and show your height"
+            trailing={<HeightUnitSwitch />}
+            chevron={false}
+          />
+          <SettingsRow
+            icon={HELP_ICON}
+            title="Help and Support"
+            href={SUPPORT_HREF}
+            external
+          />
+          <SectionHead>{DESIGNER_SECTION.title}</SectionHead>
+          {DESIGNER_SECTION.items.map(row)}
+          <SettingsRow
+            icon={ArrowLeft}
+            title="Log Out"
+            chevron={false}
+            testId="settings-log-out"
+            onClick={() => {
+              void auth.signOut().then(() => router.replace("/signin"));
+            }}
+          />
+        </div>
+      )}
+    </nav>
+  );
+}

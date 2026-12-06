@@ -180,141 +180,113 @@ export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
     });
   }, []);
 
-  const toggleLike = useCallback(
-    (id: string) => {
-      const reel = list.reels.find((r) => r.id === id);
-      if (!reel) return;
-      const on = !reel.liked;
-      patch(id, (r) => ({
-        ...r,
-        liked: on,
-        like_count: r.like_count + (on ? 1 : -1),
-      }));
-      const call = on ? reelsRepo.like(id) : reelsRepo.unlike(id);
-      void call.catch(() => {
+  // Each action sets an explicit target, so a retry or an Undo repeats the
+  // intent through the same closure and never flips from stale state.
+  function setLiked(id: string, on: boolean) {
+    const apply = (value: boolean) =>
+      patch(id, (r) =>
+        r.liked === value
+          ? r
+          : { ...r, liked: value, like_count: r.like_count + (value ? 1 : -1) },
+      );
+    apply(on);
+    const call = on ? reelsRepo.like(id) : reelsRepo.unlike(id);
+    void call.catch(() => {
+      apply(!on);
+      fail("like", () => setLiked(id, on));
+    });
+  }
+
+  function setSaved(id: string, on: boolean) {
+    patch(id, (r) => ({ ...r, saved: on }));
+    const call = on ? reelsRepo.save(id) : reelsRepo.unsave(id);
+    void call.catch(() => {
+      patch(id, (r) => ({ ...r, saved: !on }));
+      fail("save", () => setSaved(id, on));
+    });
+  }
+
+  function setReposted(id: string, on: boolean) {
+    const apply = (value: boolean) =>
+      patch(id, (r) =>
+        r.reposted === value
+          ? r
+          : {
+              ...r,
+              reposted: value,
+              repost_count: r.repost_count + (value ? 1 : -1),
+            },
+      );
+    apply(on);
+    const call = on ? reelsRepo.repost(id) : reelsRepo.unrepost(id);
+    void call.then(
+      (result) => {
         patch(id, (r) => ({
           ...r,
-          liked: !on,
-          like_count: r.like_count + (on ? -1 : 1),
+          reposted: result.reposted,
+          repost_count: result.repost_count,
         }));
-        fail("like", () => toggleLikeRef.current(id));
-      });
-    },
-    [list.reels, patch, fail],
-  );
-  const toggleLikeRef = useRef(toggleLike);
-  useEffect(() => {
-    toggleLikeRef.current = toggleLike;
-  });
+        if (on) {
+          noticeRef.current?.({
+            kind: "success",
+            message: "Reposted to your profile",
+            undo: () => setReposted(id, false),
+          });
+        }
+      },
+      () => {
+        apply(!on);
+        fail("repost", () => setReposted(id, on));
+      },
+    );
+  }
 
-  const toggleSave = useCallback(
-    (id: string) => {
-      const reel = list.reels.find((r) => r.id === id);
-      if (!reel) return;
-      const on = !reel.saved;
-      patch(id, (r) => ({ ...r, saved: on }));
-      const call = on ? reelsRepo.save(id) : reelsRepo.unsave(id);
-      void call.catch(() => {
-        patch(id, (r) => ({ ...r, saved: !on }));
-        fail("save", () => toggleSaveRef.current(id));
-      });
-    },
-    [list.reels, patch, fail],
-  );
-  const toggleSaveRef = useRef(toggleSave);
-  useEffect(() => {
-    toggleSaveRef.current = toggleSave;
-  });
+  const toggleLike = (id: string) => {
+    const reel = list.reels.find((r) => r.id === id);
+    if (reel) setLiked(id, !reel.liked);
+  };
+  const toggleSave = (id: string) => {
+    const reel = list.reels.find((r) => r.id === id);
+    if (reel) setSaved(id, !reel.saved);
+  };
+  const toggleRepost = (id: string) => {
+    const reel = list.reels.find((r) => r.id === id);
+    if (reel) setReposted(id, !reel.reposted);
+  };
 
-  const toggleRepost = useCallback(
-    (id: string) => {
-      const reel = list.reels.find((r) => r.id === id);
-      if (!reel) return;
-      const on = !reel.reposted;
-      patch(id, (r) => ({
-        ...r,
-        reposted: on,
-        repost_count: r.repost_count + (on ? 1 : -1),
+  function setFollowing(designerUsername: string, on: boolean) {
+    const set = (value: boolean) =>
+      setList((s) => ({
+        ...s,
+        reels: s.reels.map((r) =>
+          r.designer.username === designerUsername
+            ? { ...r, designer: { ...r.designer, viewer_follows: value } }
+            : r,
+        ),
       }));
-      const call = on ? reelsRepo.repost(id) : reelsRepo.unrepost(id);
-      void call.then(
-        (result) => {
-          patch(id, (r) => ({
-            ...r,
-            reposted: result.reposted,
-            repost_count: result.repost_count,
-          }));
-          if (on) {
-            noticeRef.current?.({
-              kind: "success",
-              message: "Reposted to your profile",
-              undo: () => toggleRepostRef.current(id),
-            });
-          }
-        },
-        () => {
-          patch(id, (r) => ({
-            ...r,
-            reposted: !on,
-            repost_count: r.repost_count + (on ? -1 : 1),
-          }));
-          fail("repost", () => toggleRepostRef.current(id));
-        },
-      );
-    },
-    [list.reels, patch, fail],
-  );
-  const toggleRepostRef = useRef(toggleRepost);
-  useEffect(() => {
-    toggleRepostRef.current = toggleRepost;
-  });
+    set(on);
+    const call = on
+      ? reelsRepo.follow(designerUsername)
+      : reelsRepo.unfollow(designerUsername);
+    void call.catch(() => {
+      set(!on);
+      fail("follow", () => setFollowing(designerUsername, on));
+    });
+  }
 
-  const toggleFollow = useCallback(
-    (designerUsername: string) => {
-      const reel = list.reels.find(
-        (r) => r.designer.username === designerUsername,
-      );
-      if (!reel) return;
-      const on = !reel.designer.viewer_follows;
-      const set = (value: boolean) =>
-        setList((s) => ({
-          ...s,
-          reels: s.reels.map((r) =>
-            r.designer.username === designerUsername
-              ? { ...r, designer: { ...r.designer, viewer_follows: value } }
-              : r,
-          ),
-        }));
-      set(on);
-      const call = on
-        ? reelsRepo.follow(designerUsername)
-        : reelsRepo.unfollow(designerUsername);
-      void call.catch(() => {
-        set(!on);
-        fail("follow", () => toggleFollowRef.current(designerUsername));
-      });
-    },
-    [list.reels, fail],
-  );
-  const toggleFollowRef = useRef(toggleFollow);
-  useEffect(() => {
-    toggleFollowRef.current = toggleFollow;
-  });
+  const toggleFollow = (designerUsername: string) => {
+    const reel = list.reels.find(
+      (r) => r.designer.username === designerUsername,
+    );
+    if (reel) setFollowing(designerUsername, !reel.designer.viewer_follows);
+  };
 
-  const share = useCallback(
-    (id: string) => {
-      void reelsRepo.share(id).then(
-        (result) =>
-          patch(id, (r) => ({ ...r, share_count: result.share_count })),
-        () => fail("share", () => shareRef.current(id)),
-      );
-    },
-    [patch, fail],
-  );
-  const shareRef = useRef(share);
-  useEffect(() => {
-    shareRef.current = share;
-  });
+  function share(id: string) {
+    void reelsRepo.share(id).then(
+      (result) => patch(id, (r) => ({ ...r, share_count: result.share_count })),
+      () => fail("share", () => share(id)),
+    );
+  }
 
   const recordWatched = useCallback((id: string, ms: number) => {
     const prev = watched.current.get(id) ?? 0;

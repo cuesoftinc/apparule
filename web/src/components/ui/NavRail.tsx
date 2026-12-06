@@ -1,19 +1,22 @@
-"use client";
-
-// NavRail + NavRailItem — design.md §8.2b (as built: decomposed into the
-// rail + child item set): width collapsed 72 / expanded 244 (≥1264px) ·
-// item ×7 (Home / Explore / Create / Orders / Vault / Profile / Settings) ·
-// state default / active / hover · footer slot: theme toggle + support link.
+// NavRail + NavRailItem — Figma "Web Rail" (1063:77788): expanded 244 from
+// 1264 px, collapsed 72 from 768 px; below 768 the phone top bar and bottom
+// bar take over (PhoneTabBar). Items: Home · Explore · Reels · Messages ·
+// Notifications · Create · Orders · Vault · Profile; footer: Settings ·
+// Appearance (theme cycle) · Help and Support. State default / active /
+// hover / pressed / focus.
 import clsx from "clsx";
 import Link from "next/link";
 import {
+  Bell,
+  CircleHelp,
+  Compass,
   Home,
-  Info,
-  Package,
   Plus,
   Ruler,
-  Search,
+  Send,
   Settings,
+  ShoppingBag,
+  SquarePlay,
   User,
   type LucideIcon,
 } from "lucide-react";
@@ -32,6 +35,8 @@ export interface NavRailItemSpec {
   icon: LucideIcon;
   /** Orders badge (MI-16): unread count, clears on tab visit. */
   badge?: number;
+  /** Unread dot (Messages, Notifications). */
+  dot?: boolean;
   /**
    * Action items (M-11: Create opens the two-option chooser) render as a
    * button firing this instead of a Link — the href stays as the fallback
@@ -40,26 +45,49 @@ export interface NavRailItemSpec {
   onSelect?: () => void;
 }
 
-// Figma master (84:1046): explore = search glyph, create = plain plus.
 export const DEFAULT_NAV_ITEMS: NavRailItemSpec[] = [
   { key: "home", label: "Home", href: "/dashboard", icon: Home },
   {
     key: "explore",
     label: "Explore",
     href: "/dashboard/explore",
-    icon: Search,
+    icon: Compass,
+  },
+  {
+    key: "reels",
+    label: "Reels",
+    href: "/dashboard/reels",
+    icon: SquarePlay,
+  },
+  {
+    key: "messages",
+    label: "Messages",
+    href: "/dashboard/messages",
+    icon: Send,
+  },
+  {
+    key: "notifications",
+    label: "Notifications",
+    href: "/dashboard/notifications",
+    icon: Bell,
   },
   { key: "create", label: "Create", href: "/dashboard/create", icon: Plus },
-  { key: "orders", label: "Orders", href: "/dashboard/orders", icon: Package },
+  {
+    key: "orders",
+    label: "Orders",
+    href: "/dashboard/orders",
+    icon: ShoppingBag,
+  },
   { key: "vault", label: "Vault", href: "/dashboard/vault", icon: Ruler },
   { key: "profile", label: "Profile", href: "/dashboard/profile", icon: User },
-  {
-    key: "settings",
-    label: "Settings",
-    href: "/dashboard/settings",
-    icon: Settings,
-  },
 ];
+
+const SETTINGS_ITEM: NavRailItemSpec = {
+  key: "settings",
+  label: "Settings",
+  href: "/dashboard/settings",
+  icon: Settings,
+};
 
 export interface NavRailProps {
   items?: NavRailItemSpec[];
@@ -89,25 +117,24 @@ export function NavRail({
       data-expanded={expanded}
       aria-label={ariaLabel}
       className={clsx(
-        "flex h-full flex-col border-r border-border bg-bg px-3 py-4",
+        "flex h-full flex-col border-r border-border bg-bg px-3 pb-4 pt-5",
         expanded ? "w-[244px]" : "w-[72px]",
         className,
       )}
     >
-      {/* Figma master (84:1046): the logo heads the rail; collapsed shows the mark */}
       <div
         className={clsx(
-          "flex h-12 items-center pb-2",
-          expanded ? "px-3" : "justify-center",
+          "flex items-center pb-6 pt-2",
+          expanded ? "pl-3" : "justify-center",
         )}
       >
         {expanded ? (
-          <BrandWordmark className="block h-6 w-auto" />
+          <BrandWordmark className="block h-[29.5px] w-auto" />
         ) : (
           <BrandMark className="block size-8" />
         )}
       </div>
-      <ul className="flex flex-1 flex-col gap-1">
+      <ul className="flex flex-col gap-1">
         {items.map((item) => (
           <li key={item.key}>
             <NavRailItem
@@ -118,37 +145,56 @@ export function NavRail({
           </li>
         ))}
       </ul>
-      <div className="flex flex-col gap-1 pt-3">
-        <button
-          type="button"
-          onClick={() => setPreference(THEME_CYCLE[preference])}
-          aria-label={themeToggleLabel(preference)}
-          className={itemClasses(false, expanded)}
-        >
-          <ThemeIcon size={24} />
-          {expanded ? <span>Theme</span> : null}
-        </button>
-        <a
-          href={supportHref}
-          target="_blank"
-          rel="noreferrer"
-          className={itemClasses(false, expanded)}
-        >
-          <Info size={24} />
-          {expanded ? <span>Support</span> : null}
-        </a>
-      </div>
+      <div className="flex-1" />
+      <ul className="flex flex-col gap-1">
+        <li>
+          <NavRailItem
+            item={SETTINGS_ITEM}
+            expanded={expanded}
+            active={activeKey === "settings"}
+          />
+        </li>
+        <li>
+          <button
+            type="button"
+            onClick={() => setPreference(THEME_CYCLE[preference])}
+            aria-label={themeToggleLabel(preference)}
+            className={itemClasses(false, expanded)}
+          >
+            <ThemeIcon size={24} />
+            {expanded ? (
+              <span className="flex-1 truncate text-left">Appearance</span>
+            ) : null}
+          </button>
+        </li>
+        <li>
+          <a
+            href={supportHref}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Help and Support"
+            className={itemClasses(false, expanded)}
+          >
+            <CircleHelp size={24} />
+            {expanded ? (
+              <span className="flex-1 truncate">Help and Support</span>
+            ) : null}
+          </a>
+        </li>
+      </ul>
     </nav>
   );
 }
 
-// Figma master (84:902): 48px items, 14px labels; default reads text-2,
-// active binds to text with a semibold label + accent dot; hover tints.
+// Figma "Web Rail Item" (1063:77610): 48px, radius md, gap 16, label 14px;
+// active = accent tint + semibold ink; hover and pressed use the overlay
+// tokens; focus ring 2px focus/ring.
 function itemClasses(active: boolean, expanded: boolean): string {
   return clsx(
-    "relative flex h-12 items-center gap-3 rounded-card px-3 text-body",
-    "transition-colors duration-120 ease-standard hover:bg-border/30 motion-reduce:transition-none",
-    active ? "font-semibold text-text" : "text-text-2 hover:text-text",
+    "relative flex h-12 w-full items-center gap-4 rounded-card px-3 text-body text-text",
+    "cursor-pointer transition-colors duration-120 ease-standard motion-reduce:transition-none",
+    "hover:bg-hover active:bg-pressed",
+    active ? "bg-accent-tint font-semibold" : "font-normal",
     !expanded && "justify-center px-0",
   );
 }
@@ -165,14 +211,8 @@ export function NavRailItem({
   const Icon = item.icon;
   const content = (
     <>
-      <span className="relative">
-        {active ? (
-          <span
-            data-testid="nav-active-dot"
-            className="absolute -left-2 top-1/2 size-1 -translate-y-1/2 rounded-pill bg-accent-gradient"
-          />
-        ) : null}
-        <Icon size={24} />
+      <span className="relative shrink-0">
+        <Icon size={24} className={clsx(active && "fill-current")} />
         {item.badge ? (
           <span
             data-testid="nav-badge"
@@ -181,8 +221,21 @@ export function NavRailItem({
             {item.badge}
           </span>
         ) : null}
+        {item.dot && !expanded ? (
+          <span
+            data-testid="nav-dot"
+            className="absolute -right-0.5 -top-0.5 size-2 rounded-pill bg-accent"
+          />
+        ) : null}
       </span>
-      {expanded ? <span>{item.label}</span> : null}
+      {expanded ? <span className="flex-1 truncate">{item.label}</span> : null}
+      {item.dot && expanded ? (
+        <span
+          data-testid="nav-dot"
+          aria-label="Unread"
+          className="size-2 shrink-0 rounded-pill bg-accent"
+        />
+      ) : null}
     </>
   );
   if (item.onSelect) {
