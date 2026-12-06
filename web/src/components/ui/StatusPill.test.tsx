@@ -3,46 +3,49 @@ import { render, screen } from "@testing-library/react";
 import { ORDER_STATUSES } from "@/models";
 import { StatusPill } from "./StatusPill";
 
-describe("StatusPill (§8.2, MI-14)", () => {
-  // Figma master (47:135): sentence-case labels ("In progress").
-  const label = (status: string) => {
-    const text = status.replace(/_/g, " ");
-    return text.charAt(0).toUpperCase() + text.slice(1);
-  };
+describe("StatusPill (Figma Status Badge, MI-14)", () => {
+  const orderLabel = (status: string) =>
+    status
+      .split("_")
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(" ");
 
-  it("renders all 10 order states", () => {
+  it("renders all 10 order states in Title Case", () => {
     for (const status of ORDER_STATUSES) {
-      const { unmount } = render(<StatusPill status={status} />);
-      expect(screen.getByText(label(status))).toHaveAttribute(
-        "data-status",
-        status,
-      );
+      const { container, unmount } = render(<StatusPill status={status} />);
+      expect(screen.getByText(orderLabel(status))).toBeInTheDocument();
+      expect(
+        container.querySelector(`[data-status="${status}"]`),
+      ).not.toBeNull();
       unmount();
     }
   });
 
-  it.each(["fresh", "aging", "stale"] as const)(
-    "renders freshness=%s",
-    (freshness) => {
-      const { container } = render(<StatusPill status={freshness} />);
-      expect(screen.getByText(label(freshness))).toBeInTheDocument();
-      expect(
-        container.querySelector(`[data-status="${freshness}"]`),
-      ).not.toBeNull();
-    },
-  );
+  it.each([
+    ["fresh", "Active"],
+    ["aging", "Aging"],
+    ["stale", "Stale"],
+  ] as const)("renders freshness=%s as %s", (freshness, text) => {
+    const { container } = render(<StatusPill status={freshness} />);
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(
+      container.querySelector(`[data-status="${freshness}"]`),
+    ).not.toBeNull();
+  });
 
-  it("maps states to the decided tokens (spot checks)", () => {
-    const { rerender } = render(<StatusPill status="quoted" />);
-    expect(screen.getByText("Quoted").className).toContain("text-link");
+  it("draws the Figma tint and glyph per state", () => {
+    const { container, rerender } = render(<StatusPill status="in_progress" />);
+    const badge = () => container.querySelector("[data-status]")!;
+    expect(badge().className).toContain("bg-accent-tint");
+    expect(badge().querySelector("svg")).not.toBeNull();
     rerender(<StatusPill status="delivered" />);
-    expect(screen.getByText("Delivered").className).toContain("text-success");
-    rerender(<StatusPill status="in_progress" />);
-    expect(screen.getByText("In progress").className).toContain("text-warn");
+    expect(badge().className).toContain("bg-fits-tint");
+    expect(badge().className).toContain("text-success-text");
     rerender(<StatusPill status="disputed" />);
-    expect(screen.getByText("Disputed").className).toContain("text-error");
-    rerender(<StatusPill status="cancelled" />);
-    expect(screen.getByText("Cancelled").className).toContain("text-text-2");
+    expect(badge().className).toContain("bg-tight-tint");
+    rerender(<StatusPill status="requested" />);
+    expect(badge().className).toContain("bg-raised");
+    expect(badge().querySelector("svg")).toBeNull();
   });
 
   it("pulses once on status change (MI-14)", () => {

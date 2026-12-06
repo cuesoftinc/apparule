@@ -17,7 +17,7 @@ export interface SheetStepper {
   current: number;
 }
 
-export type SheetSize = "default" | "wide";
+export type SheetSize = "default" | "wide" | "narrow";
 
 export interface SheetProps {
   open: boolean;
@@ -45,6 +45,7 @@ export interface SheetProps {
 // (max-w-4xl-equivalent) desktop width.
 const SIZE_CLASSES: Record<SheetSize, string> = {
   default: "md:w-[480px]",
+  narrow: "md:w-[480px]",
   wide: "md:w-[min(56rem,calc(100vw-4rem))]",
 };
 
@@ -88,7 +89,10 @@ export function Sheet({
             // z-40 sheet/modal layer; bottom sheet <md, centered modal ≥md
             "fixed z-40 flex max-h-[85vh] flex-col overflow-hidden bg-bg-elev",
             centered
-              ? "left-1/2 top-1/2 w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2 rounded-card shadow-lg md:w-[560px]"
+              ? [
+                  "left-1/2 top-1/2 w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2 rounded-card shadow-lg",
+                  size === "narrow" ? "md:w-[480px]" : "md:w-[560px]",
+                ]
               : [
                   "w-full inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",
                   "md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
