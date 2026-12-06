@@ -9,7 +9,6 @@ import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart' show AppTapArea;
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,6 +50,8 @@ void _useInsets(
 
 const Key _content = Key('content');
 
+void _ignore(AdaptiveDestination _) {}
+
 Future<Rect> _frame(
   WidgetTester tester,
   Size size,
@@ -73,9 +74,8 @@ Future<Rect> _frame(
               type: MaterialType.transparency,
               child: AppSideRail(
                 active: AdaptiveDestination.home,
-                messagesUnread: false,
-                notificationsUnread: false,
                 youName: 'You',
+                onSelect: _ignore,
                 platform: AppPlatform.android,
               ),
             ),
