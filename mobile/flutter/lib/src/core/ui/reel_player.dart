@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/author_name_tap.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
@@ -305,11 +306,14 @@ class ReelPlayer extends StatelessWidget {
                       ),
                       const SizedBox(width: AppSpaceTokens.s8),
                       Flexible(
-                        child: Text(
-                          authorName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: on(type.name),
+                        child: AuthorNameTap(
+                          onPressed: onAuthor,
+                          child: Text(
+                            authorName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: on(type.name),
+                          ),
                         ),
                       ),
                       if (!following) ...<Widget>[
