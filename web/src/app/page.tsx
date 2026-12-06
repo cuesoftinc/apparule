@@ -7,7 +7,7 @@ import { LandingPage } from "@/components/landing/LandingPage";
 import { todayIso } from "@/data/fashion-events";
 import { PageViewTracker } from "@/components/home/PageViewTracker";
 
-const TITLE = "Apparule — Where Nigerian Fashion Walks";
+const TITLE = "Apparule — Where Fashion Walks";
 const DESCRIPTION =
   "Follow designers, like their looks and watch their runway walks, then try any look on your own 3D body before you order.";
 

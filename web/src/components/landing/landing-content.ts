@@ -14,7 +14,7 @@ export const NAV_LINKS = [
 
 export const HERO = {
   eyebrow: "The Fashion Social App",
-  headline: "Where Nigerian Fashion Walks",
+  headline: "Where Fashion Walks",
   lead: "Follow designers, like their looks and watch their runway walks, then try any look on your own 3D body before you order.",
   secondary: { label: "See How It Works", href: "#how-it-works" },
 } as const;
@@ -24,7 +24,7 @@ export const SECTION_COPY = {
     eyebrow: "Shop the Feed",
     title: "Looks from Designers You Follow",
     subtitle:
-      "Scroll looks from Nigerian designers, see how each one fits you and order it made to measure.",
+      "Scroll looks from designers, see how each one fits you and order it made to measure.",
   },
   how: {
     eyebrow: "How It Works",
@@ -197,7 +197,7 @@ export const STEPS = [
   {
     icon: "bag",
     title: "Order Made to Measure",
-    body: "The designer cuts to your numbers and you pay in naira.",
+    body: "The designer cuts to your numbers and you pay securely in the app.",
   },
 ] as const;
 
@@ -397,7 +397,7 @@ export const DESIGNER_FEATURES = [
   {
     icon: "send",
     title: "Upload Your Designs",
-    body: "Add each look with its fabrics and colours, priced in naira.",
+    body: "Add each look with its fabrics and colours, and set your price.",
   },
   {
     icon: "pencil",
@@ -439,7 +439,7 @@ export const GET_FACES: readonly LandingPicture[] = [
 // pages, the docs, support); the ones with no page yet are in
 // ~/work/apparule-social-build/gaps-findings.md.
 export const FOOTER = {
-  tagline: "Fashion that fits you, made to measure by designers in Nigeria.",
+  tagline: "Fashion that fits you, made to measure by designers.",
   columns: [
     {
       heading: "Explore",
@@ -474,5 +474,4 @@ export const FOOTER = {
     company: "Cuesoft Inc.",
     href: "https://cuesoft.io",
   },
-  prices: "Prices in naira (₦)",
 } as const;

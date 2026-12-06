@@ -82,7 +82,6 @@ export function LandingFooter() {
             </a>
             {legal.after}
           </p>
-          <p className="m-0 whitespace-nowrap">{FOOTER.prices}</p>
         </div>
       </Container>
     </footer>
