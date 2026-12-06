@@ -74,6 +74,14 @@ abstract final class AdaptiveMetrics {
     return width < available ? width : available;
   }
 
+  /// A grid tile's width over its height on the iPad frames (the phone's is
+  /// 129.667 by 172).
+  static const double tileAspect = 0.88;
+
+  /// Discover's column: 584 under an 840 window, 960 from 840 up.
+  static double discoverWidth(WindowClass windowClass) =>
+      windowClass.isExpanded ? 960 : 584;
+
   /// Post detail beside its details (expanded): media 560 plus details 420.
   static const double postWidth = 980;
 

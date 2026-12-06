@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart' as ui;
@@ -18,6 +19,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
+import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,7 +34,11 @@ enum MessagesFolder { primary, requests }
 /// Primary and Requests switch and the conversation rows, in Default,
 /// Loading, Empty and Error.
 class MessagesScreen extends ConsumerStatefulWidget {
-  const MessagesScreen({super.key});
+  const MessagesScreen({this.inPanes = false, super.key});
+
+  /// The list pane of the iPad panes: rows select the open thread instead of
+  /// pushing it, and the open row is marked.
+  final bool inPanes;
 
   @override
   ConsumerState<MessagesScreen> createState() => _MessagesScreenState();
@@ -58,6 +64,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.inPanes && hasPanes(context)) return const MessagesSplit();
     final l10n = context.l10n;
     final requests = _folder == MessagesFolder.requests;
     final list = ref.watch(requests ? requestsProvider : inboxProvider);
@@ -112,6 +119,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
             Expanded(
               child: switch (list) {
                 AsyncValue(:final value?) => _Rows(
+                  inPanes: widget.inPanes,
                   rows: _filtered(value),
                   requests: requests,
                   nothingYet: value.isEmpty,
@@ -158,11 +166,13 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
 
 class _Rows extends ConsumerWidget {
   const _Rows({
+    required this.inPanes,
     required this.rows,
     required this.requests,
     required this.nothingYet,
   });
 
+  final bool inPanes;
   final List<ConversationSummary> rows;
   final bool requests;
   final bool nothingYet;
@@ -194,11 +204,12 @@ class _Rows extends ConsumerWidget {
       );
     }
     final now = ref.watch(clockProvider)();
+    final open = inPanes ? ref.watch(selectedConversationProvider) : null;
     return ListView(
       padding: appScrollPadding(context, EdgeInsets.zero),
       children: <Widget>[
         if (requests) _RequestsBanner(),
-        for (final c in rows) _row(context, ref, c, now),
+        for (final c in rows) _row(context, ref, c, now, open),
       ],
     );
   }
@@ -208,6 +219,7 @@ class _Rows extends ConsumerWidget {
     WidgetRef ref,
     ConversationSummary c,
     DateTime now,
+    String? open,
   ) {
     final l10n = context.l10n;
     final kind = switch (c.kind) {
@@ -237,7 +249,12 @@ class _Rows extends ConsumerWidget {
       secondImage: seedMediaImageOrNull(
         c.avatarAssets.length > 1 ? c.avatarAssets[1] : null,
       ),
+      selected: inPanes && open == c.id,
       onPressed: () {
+        if (inPanes) {
+          ref.read(selectedConversationProvider.notifier).select(c.id);
+          return;
+        }
         final orderId = c.orderId;
         unawaited(
           (orderId != null

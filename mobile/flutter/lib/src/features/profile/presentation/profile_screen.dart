@@ -2,6 +2,8 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -42,69 +44,77 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final state = ref.watch(profileViewModelProvider);
     final own = state.value;
 
+    final appHeader = AppHeader(
+      style: AppHeaderStyle.profile,
+      leading: AppIconButton(
+        icon: AppIcons.plus,
+        style: AppIconButtonStyle.bare,
+        semanticLabel: l10n.homeCreateLabel,
+        onPressed: () => unawaited(showCreateChooser(context)),
+      ),
+      center: own == null
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Flexible(
+                  child: Text(
+                    '@${own.profile.username}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.appType.barTitle.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(AppIcons.chevronDown, size: 16, color: colors.textPrimary),
+              ],
+            ),
+      trailing: ProfileMoreButton(
+        title: 'Your Profile',
+        entries: <ProfileMenuEntry>[
+          ProfileMenuEntry(
+            AppIcons.ruler,
+            l10n.profileMeasurementVault,
+            () => const VaultRoute().push<void>(context),
+          ),
+          ProfileMenuEntry(
+            AppIcons.bell,
+            l10n.profileNotifications,
+            () => const NotificationsRoute().push<void>(context),
+          ),
+          ProfileMenuEntry(
+            AppIcons.bag,
+            'Orders',
+            () => const OrdersRoute().go(context),
+          ),
+          ProfileMenuEntry(
+            AppIcons.settings,
+            l10n.settingsTitle,
+            () => const SettingsRoute().push<void>(context),
+          ),
+        ],
+      ),
+    );
+    if (context.windowClass.isExpanded && own != null) {
+      return Scaffold(
+        backgroundColor: colors.bgSurface,
+        body: _OwnPanes(
+          state: own,
+          tab: _tab,
+          header: appHeader,
+          onTab: (tab) => setState(() => _tab = tab),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: colors.bgSurface,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: <Widget>[
-            AppHeader(
-              style: AppHeaderStyle.profile,
-              leading: AppIconButton(
-                icon: AppIcons.plus,
-                style: AppIconButtonStyle.bare,
-                semanticLabel: l10n.homeCreateLabel,
-                onPressed: () => unawaited(showCreateChooser(context)),
-              ),
-              center: own == null
-                  ? null
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Flexible(
-                          child: Text(
-                            '@${own.profile.username}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.appType.barTitle.copyWith(
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          AppIcons.chevronDown,
-                          size: 16,
-                          color: colors.textPrimary,
-                        ),
-                      ],
-                    ),
-              trailing: ProfileMoreButton(
-                title: 'Your Profile',
-                entries: <ProfileMenuEntry>[
-                  ProfileMenuEntry(
-                    AppIcons.ruler,
-                    l10n.profileMeasurementVault,
-                    () => const VaultRoute().push<void>(context),
-                  ),
-                  ProfileMenuEntry(
-                    AppIcons.bell,
-                    l10n.profileNotifications,
-                    () => const NotificationsRoute().push<void>(context),
-                  ),
-                  ProfileMenuEntry(
-                    AppIcons.bag,
-                    'Orders',
-                    () => const OrdersRoute().go(context),
-                  ),
-                  ProfileMenuEntry(
-                    AppIcons.settings,
-                    l10n.settingsTitle,
-                    () => const SettingsRoute().push<void>(context),
-                  ),
-                ],
-              ),
-            ),
+            appHeader,
             Expanded(
               child: switch (state) {
                 AsyncData(:final value?) => _OwnBody(
@@ -145,40 +155,7 @@ class _OwnBody extends StatelessWidget {
     final profile = state.profile;
     return CustomScrollView(
       slivers: <Widget>[
-        SliverToBoxAdapter(
-          child: ProfileHeader(
-            kind: ProfileHeaderKind.own,
-            name: profile.displayName,
-            image: seedMediaImageOrNull(profile.avatarUrl),
-            bio: profile.bio,
-            stats: <ProfileStat>[
-              ProfileStat(
-                figure: formatCount(state.looks.length),
-                label: 'Looks',
-              ),
-              ProfileStat(
-                figure: formatCount(state.followersCount),
-                label: 'Followers',
-                onPressed: () => FollowersRoute(
-                  username: profile.username,
-                ).push<void>(context),
-              ),
-              ProfileStat(
-                figure: formatCount(state.followingCount),
-                label: 'Following',
-                onPressed: () => FollowingRoute(
-                  username: profile.username,
-                ).push<void>(context),
-              ),
-            ],
-            onAvatar: () => const StoryCreatorRoute().push<void>(context),
-            primaryLabel: context.l10n.profileEditProfile,
-            onPrimary: () => const EditProfileRoute().push<void>(context),
-            secondaryLabel: 'Share Profile',
-            onSecondary: () =>
-                unawaited(shareProfile(context, profile.username)),
-          ),
-        ),
+        SliverToBoxAdapter(child: _ownHeader(context, state)),
         SliverToBoxAdapter(
           child: ProfileTabs(selected: tab, onSelect: onTab),
         ),
@@ -192,4 +169,90 @@ class _OwnBody extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The own profile on an expanded window: the header and the bio on the left,
+/// the tabs over the looks grid on the right.
+class _OwnPanes extends StatelessWidget {
+  const _OwnPanes({
+    required this.state,
+    required this.tab,
+    required this.header,
+    required this.onTab,
+  });
+
+  final OwnProfileState state;
+  final ProfileTab tab;
+  final Widget header;
+  final ValueChanged<ProfileTab> onTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = state.profile;
+    return SplitPanes(
+      primaryWidth: (width) => 360,
+      primary: SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            header,
+            Expanded(
+              child: SingleChildScrollView(child: _ownHeader(context, state)),
+            ),
+          ],
+        ),
+      ),
+      secondary: SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            ProfileTabs(selected: tab, onSelect: onTab),
+            Expanded(
+              child: CustomScrollView(
+                slivers: <Widget>[
+                  ProfileTabSliver(
+                    username: profile.username,
+                    tab: tab,
+                    looks: state.looks,
+                    own: true,
+                    shopperLooksAreSaved: !state.designerEnabled,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Widget _ownHeader(BuildContext context, OwnProfileState state) {
+  final profile = state.profile;
+  return ProfileHeader(
+    kind: ProfileHeaderKind.own,
+    name: profile.displayName,
+    image: seedMediaImageOrNull(profile.avatarUrl),
+    bio: profile.bio,
+    stats: <ProfileStat>[
+      ProfileStat(figure: formatCount(state.looks.length), label: 'Looks'),
+      ProfileStat(
+        figure: formatCount(state.followersCount),
+        label: 'Followers',
+        onPressed: () =>
+            FollowersRoute(username: profile.username).push<void>(context),
+      ),
+      ProfileStat(
+        figure: formatCount(state.followingCount),
+        label: 'Following',
+        onPressed: () =>
+            FollowingRoute(username: profile.username).push<void>(context),
+      ),
+    ],
+    onAvatar: () => const StoryCreatorRoute().push<void>(context),
+    primaryLabel: context.l10n.profileEditProfile,
+    onPrimary: () => const EditProfileRoute().push<void>(context),
+    secondaryLabel: 'Share Profile',
+    onSecondary: () => unawaited(shareProfile(context, profile.username)),
+  );
 }

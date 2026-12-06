@@ -25,6 +25,7 @@ class ConversationRow extends StatelessWidget {
     this.orderTag = 'Order',
     this.requestTag = 'Request',
     this.onLongPress,
+    this.selected = false,
     super.key,
   });
 
@@ -42,6 +43,9 @@ class ConversationRow extends StatelessWidget {
   final VoidCallback? onPressed;
   final VoidCallback? onLongPress;
 
+  /// The row whose thread is open in the detail pane (iPad panes).
+  final bool selected;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
@@ -51,87 +55,93 @@ class ConversationRow extends StatelessWidget {
       onLongPress: onLongPress,
       radius: BorderRadius.circular(context.appRadii.md),
       semanticLabel: '$name, $preview, $time${unread ? ', unread' : ''}',
-      builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 72),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16,
-            vertical: AppSpaceTokens.s8,
-          ),
-          child: Row(
-            children: <Widget>[
-              _lead(context),
-              const SizedBox(width: AppSpaceTokens.s12),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Flexible(
-                          child: Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: type.bodyStrong.copyWith(
-                              color: colors.textPrimary,
+      builder: (context, state) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: selected ? colors.bgGround : null,
+          borderRadius: BorderRadius.circular(context.appRadii.md),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 72),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpaceTokens.s16,
+              vertical: AppSpaceTokens.s8,
+            ),
+            child: Row(
+              children: <Widget>[
+                _lead(context),
+                const SizedBox(width: AppSpaceTokens.s12),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type.bodyStrong.copyWith(
+                                color: colors.textPrimary,
+                              ),
                             ),
                           ),
-                        ),
-                        if (kind == ConversationKind.order ||
-                            kind == ConversationKind.request) ...<Widget>[
+                          if (kind == ConversationKind.order ||
+                              kind == ConversationKind.request) ...<Widget>[
+                            const SizedBox(width: AppSpaceTokens.s6),
+                            Text(
+                              kind == ConversationKind.order
+                                  ? orderTag
+                                  : requestTag,
+                              style: type.caption.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              preview,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: (unread ? type.bodyStrong : type.body)
+                                  .copyWith(
+                                    color: unread
+                                        ? colors.textPrimary
+                                        : colors.textSecondary,
+                                  ),
+                            ),
+                          ),
                           const SizedBox(width: AppSpaceTokens.s6),
                           Text(
-                            kind == ConversationKind.order
-                                ? orderTag
-                                : requestTag,
+                            time,
                             style: type.caption.copyWith(
                               color: colors.textSecondary,
                             ),
                           ),
                         ],
-                      ],
-                    ),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            preview,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: (unread ? type.bodyStrong : type.body)
-                                .copyWith(
-                                  color: unread
-                                      ? colors.textPrimary
-                                      : colors.textSecondary,
-                                ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpaceTokens.s6),
-                        Text(
-                          time,
-                          style: type.caption.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (unread) ...<Widget>[
-                const SizedBox(width: AppSpaceTokens.s8),
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: colors.accentDefault,
-                    shape: BoxShape.circle,
+                      ),
+                    ],
                   ),
                 ),
+                if (unread) ...<Widget>[
+                  const SizedBox(width: AppSpaceTokens.s8),
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: colors.accentDefault,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

@@ -3,14 +3,17 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_composer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/feed_post.dart' show FeedPostPart;
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
@@ -27,9 +30,21 @@ import 'package:material_ui/material_ui.dart';
 /// Default, Loading, Error and No Access. Request This Outfit lives in the
 /// post's ⋯ sheet, since the frames draw no button for it.
 class PostDetailScreen extends ConsumerWidget {
-  const PostDetailScreen({required this.postId, super.key});
+  const PostDetailScreen({
+    required this.postId,
+    this.embedded = false,
+    this.onBack,
+    super.key,
+  });
 
   final String postId;
+
+  /// Drawn inside a pane (Notifications on an expanded window): the single
+  /// column, never the media-beside-details layout.
+  final bool embedded;
+
+  /// Replaces leaving the route.
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,6 +63,10 @@ class PostDetailScreen extends ConsumerWidget {
       ),
     );
 
+    if (!embedded && context.windowClass.isExpanded && state.hasValue) {
+      return _PostPanes(post: state.requireValue);
+    }
+
     return Scaffold(
       backgroundColor: colors.bgSurface,
       // Figma: an inline Header on the white screen, with no bar fill.
@@ -59,7 +78,9 @@ class PostDetailScreen extends ConsumerWidget {
               title: l10n.postDetailTitle,
               backLabel: l10n.screenBackLabel,
               onBack: () {
-                if (context.canPop()) {
+                if (onBack != null) {
+                  onBack!();
+                } else if (context.canPop()) {
                   context.pop();
                 } else {
                   // Deep-linked (`/p/{post_id}` app link) with an empty stack.
@@ -197,6 +218,99 @@ class _PostDetailFrameState extends ConsumerState<_PostDetailFrame> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Post Detail on an expanded window: the media at 4:5 on the left, and on
+/// the right the header, the details and the comments with their composer.
+class _PostPanes extends ConsumerWidget {
+  const _PostPanes({required this.post});
+
+  final Post post;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final tray = ref.watch(homeStoryTrayProvider).value ?? const [];
+    final ring = storyRingOf(post.designer.username, tray);
+    final width = MediaQuery.sizeOf(context).width;
+    final media = (width * 560 / 980).roundToDouble();
+    return Scaffold(
+      backgroundColor: colors.bgSurface,
+      body: Row(
+        children: <Widget>[
+          SizedBox(
+            width: media,
+            child: Center(
+              child: SizedBox(
+                width: media,
+                height: media * 1.25,
+                child: PostFeedCard(
+                  post: post,
+                  ring: ring,
+                  part: FeedPostPart.media,
+                ),
+              ),
+            ),
+          ),
+          ColoredBox(
+            color: colors.lineHairline,
+            child: const SizedBox(width: 1, height: double.infinity),
+          ),
+          Expanded(
+            child: Column(
+              children: <Widget>[
+                SafeArea(
+                  bottom: false,
+                  child: AppHeader(
+                    title: l10n.postDetailTitle,
+                    backLabel: l10n.screenBackLabel,
+                    onBack: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        const HomeRoute().go(context);
+                      }
+                    },
+                  ),
+                ),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+                  ),
+                  child: SingleChildScrollView(
+                    child: PostFeedCard(
+                      post: post,
+                      ring: ring,
+                      part: FeedPostPart.details,
+                      onRequest: () => unawaited(
+                        RequestRoute(postId: post.id).push<void>(context),
+                      ),
+                    ),
+                  ),
+                ),
+                Container(
+                  height: 44,
+                  alignment: Alignment.center,
+                  child: Text(
+                    l10n.commentsSheetTitle,
+                    style: type.heading.copyWith(color: colors.textPrimary),
+                  ),
+                ),
+                Expanded(
+                  child: CommentsPanel(
+                    postId: post.id,
+                    bottomInset: MediaQuery.paddingOf(context).bottom,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

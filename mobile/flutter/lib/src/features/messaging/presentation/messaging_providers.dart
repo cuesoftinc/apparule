@@ -21,3 +21,19 @@ final messagePeopleProvider = FutureProvider.autoDispose
     .family<List<MessagePerson>, String>(
       (ref, query) => ref.watch(conversationRepositoryProvider).people(query),
     );
+
+/// The conversation open in the detail pane of the iPad panes. It outlives a
+/// resize, so a window that narrows and widens again keeps the thread.
+final NotifierProvider<SelectedConversation, String?>
+selectedConversationProvider = NotifierProvider<SelectedConversation, String?>(
+  SelectedConversation.new,
+);
+
+class SelectedConversation extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  // A notifier setter is the provider's whole write surface.
+  // ignore: use_setters_to_change_properties
+  void select(String? id) => state = id;
+}

@@ -2,6 +2,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
@@ -55,11 +56,15 @@ class ReelCommentsSheet extends ConsumerStatefulWidget {
     required this.reelId,
     required this.now,
     this.platform,
+    this.panel = false,
     super.key,
   });
 
   final String reelId;
   final DateTime now;
+
+  /// Drawn beside the player on an expanded window, not as a sheet.
+  final bool panel;
   final AppPlatform? platform;
 
   @override
@@ -111,100 +116,110 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
         ? media.size.height * 0.85
         : 605.0;
     final bottomPad = media.padding.bottom > 24 ? media.padding.bottom : 24.0;
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: SizedBox(
-        height: height,
-        child: ClipRRect(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(context.appRadii.xl),
-          ),
-          child: ColoredBox(
-            color: colors.bgImmersive,
-            child: Column(
-              children: <Widget>[
-                SizedBox(
-                  height: ios ? 28 : 48,
-                  child: Center(
-                    child: Container(
-                      width: ios ? 36 : 32,
-                      height: ios ? 5 : 4,
-                      decoration: BoxDecoration(
-                        color: colors.lineStrong,
-                        borderRadius: BorderRadius.circular(
-                          context.appRadii.full,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpaceTokens.s16,
-                    vertical: AppSpaceTokens.s8,
-                  ),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Text(
-                      l10n.reelsCommentsTitle,
-                      textAlign: TextAlign.center,
-                      style: type.heading.copyWith(color: colors.textPrimary),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: switch (comments) {
-                    AsyncValue(:final value?)
-                        when value.isEmpty && _mine.isEmpty =>
-                      Center(
-                        child: StateMessage(
-                          kind: StateMessageKind.empty,
-                          icon: EmptyStateKind.comments.icon,
-                          title: EmptyStateKind.comments.title,
-                          body: EmptyStateKind.comments.body,
-                        ),
-                      ),
-                    AsyncValue(:final value?) => _list(context, <CommentLine>[
-                      ...value,
-                      ..._mine,
-                    ]),
-                    AsyncError() => Center(
-                      child: StateMessage(
-                        kind: StateMessageKind.error,
-                        icon: LucideIcons.circleAlert,
-                        title: l10n.reelsCommentsError,
-                        body: l10n.reelsErrorBody,
-                        actionLabel: l10n.homeTryAgain,
-                        onAction: () =>
-                            ref.invalidate(commentsForProvider(_subject)),
-                      ),
-                    ),
-                    _ => const _CommentsLoading(),
-                  },
-                ),
-                if (lines != null && (lines.isNotEmpty || _mine.isNotEmpty))
-                  SizedBox(
-                    height: 52,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpaceTokens.s16,
-                      ),
-                      child: QuickReactions(
-                        reactions: _reactions,
-                        emojiSize: 20,
-                        onReact: (emoji) {
-                          _text.text = '${_text.text}$emoji';
-                          _text.selection = TextSelection.collapsed(
-                            offset: _text.text.length,
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                _Composer(controller: _text, onSend: _send),
-                SizedBox(height: bottomPad),
-              ],
+    // From medium windows up the sheet is a centred 540 card with every
+    // corner round; on an expanded window the panel beside the player.
+    final card = !widget.panel && context.windowClass.hasRail;
+    final radius = widget.panel || card
+        ? BorderRadius.circular(32)
+        : BorderRadius.vertical(top: Radius.circular(context.appRadii.xl));
+    Widget framed(Widget child) => widget.panel
+        ? child
+        : Align(
+            alignment: card ? Alignment.center : Alignment.bottomCenter,
+            child: SizedBox(
+              height: height,
+              width: card ? 540 : null,
+              child: child,
             ),
+          );
+    return framed(
+      ClipRRect(
+        borderRadius: radius,
+        child: ColoredBox(
+          color: colors.bgImmersive,
+          child: Column(
+            children: <Widget>[
+              SizedBox(
+                height: ios ? 28 : 48,
+                child: Center(
+                  child: Container(
+                    width: ios ? 36 : 32,
+                    height: ios ? 5 : 4,
+                    decoration: BoxDecoration(
+                      color: colors.lineStrong,
+                      borderRadius: BorderRadius.circular(
+                        context.appRadii.full,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s16,
+                  vertical: AppSpaceTokens.s8,
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    l10n.reelsCommentsTitle,
+                    textAlign: TextAlign.center,
+                    style: type.heading.copyWith(color: colors.textPrimary),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: switch (comments) {
+                  AsyncValue(:final value?)
+                      when value.isEmpty && _mine.isEmpty =>
+                    Center(
+                      child: StateMessage(
+                        kind: StateMessageKind.empty,
+                        icon: EmptyStateKind.comments.icon,
+                        title: EmptyStateKind.comments.title,
+                        body: EmptyStateKind.comments.body,
+                      ),
+                    ),
+                  AsyncValue(:final value?) => _list(context, <CommentLine>[
+                    ...value,
+                    ..._mine,
+                  ]),
+                  AsyncError() => Center(
+                    child: StateMessage(
+                      kind: StateMessageKind.error,
+                      icon: LucideIcons.circleAlert,
+                      title: l10n.reelsCommentsError,
+                      body: l10n.reelsErrorBody,
+                      actionLabel: l10n.homeTryAgain,
+                      onAction: () =>
+                          ref.invalidate(commentsForProvider(_subject)),
+                    ),
+                  ),
+                  _ => const _CommentsLoading(),
+                },
+              ),
+              if (lines != null && (lines.isNotEmpty || _mine.isNotEmpty))
+                SizedBox(
+                  height: 52,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s16,
+                    ),
+                    child: QuickReactions(
+                      reactions: _reactions,
+                      emojiSize: 20,
+                      onReact: (emoji) {
+                        _text.text = '${_text.text}$emoji';
+                        _text.selection = TextSelection.collapsed(
+                          offset: _text.text.length,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              _Composer(controller: _text, onSend: _send),
+              SizedBox(height: widget.panel || card ? 0 : bottomPad),
+            ],
           ),
         ),
       ),

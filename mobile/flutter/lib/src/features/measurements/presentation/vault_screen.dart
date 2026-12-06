@@ -5,6 +5,8 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_option_card.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -16,6 +18,7 @@ import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
@@ -45,7 +48,7 @@ class VaultScreen extends ConsumerWidget {
     final colors = Theme.of(context).extension<AppColors>()!;
     final state = ref.watch(vaultViewModelProvider);
 
-    return Scaffold(
+    final scaffold = Scaffold(
       backgroundColor: colors.bgGround,
       body: SafeArea(
         child: switch (state) {
@@ -56,6 +59,13 @@ class VaultScreen extends ConsumerWidget {
           _ => const _VaultSkeleton(),
         },
       ),
+    );
+    // An expanded window draws the 3D body beside the measurements.
+    if (!context.windowClass.isExpanded) return scaffold;
+    return SplitPanes(
+      primaryWidth: (width) => 420,
+      primary: YourBodyScreen(onBack: () => _goBack(context)),
+      secondary: scaffold,
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
@@ -20,6 +21,7 @@ import 'package:apparule/src/features/profile/data/notification_repository.dart'
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/notification_route.dart';
+import 'package:apparule/src/features/profile/presentation/notifications_split.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -33,7 +35,11 @@ import 'package:material_ui/material_ui.dart';
 /// read in the repository, so the state persists to the next visit and clears
 /// the Orders-tab badge; this visit's snapshot keeps its unread dots.
 class NotificationsScreen extends ConsumerStatefulWidget {
-  const NotificationsScreen({super.key});
+  const NotificationsScreen({this.inPanes = false, super.key});
+
+  /// The list pane of the expanded window: a post row opens beside the list
+  /// instead of pushing, and the list's back goes home.
+  final bool inPanes;
 
   @override
   ConsumerState<NotificationsScreen> createState() =>
@@ -45,6 +51,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.inPanes && context.windowClass.isExpanded) {
+      return const NotificationsSplit();
+    }
     final l10n = context.l10n;
     final state = ref.watch(notificationsViewModelProvider);
 
@@ -64,14 +73,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       heading: l10n.notificationsTitle,
       backLabel: l10n.settingsBack,
       onBack: () {
-        if (context.canPop()) {
+        if (widget.inPanes) {
+          const HomeRoute().go(context);
+        } else if (context.canPop()) {
           context.pop();
         } else {
           const HomeRoute().go(context);
         }
       },
       body: switch (state) {
-        AsyncData(:final value) => _NotificationsBody(notifications: value),
+        AsyncData(:final value) => _NotificationsBody(
+          notifications: value,
+          inPanes: widget.inPanes,
+        ),
         AsyncError() => Center(
           child: StateMessage(
             kind: StateMessageKind.error,
@@ -105,9 +119,13 @@ class _NotificationsSkeleton extends StatelessWidget {
 }
 
 class _NotificationsBody extends ConsumerWidget {
-  const _NotificationsBody({required this.notifications});
+  const _NotificationsBody({
+    required this.notifications,
+    required this.inPanes,
+  });
 
   final List<AppNotification> notifications;
+  final bool inPanes;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -141,11 +159,13 @@ class _NotificationsBody extends ConsumerWidget {
           ),
         if (fresh.isNotEmpty) ...<Widget>[
           AppSectionHead(l10n.notificationsNew),
-          for (final n in fresh) _NotificationRow(notification: n, now: now),
+          for (final n in fresh)
+            _NotificationRow(notification: n, now: now, inPanes: inPanes),
         ],
         if (earlier.isNotEmpty) ...<Widget>[
           AppSectionHead(l10n.notificationsEarlier),
-          for (final n in earlier) _NotificationRow(notification: n, now: now),
+          for (final n in earlier)
+            _NotificationRow(notification: n, now: now, inPanes: inPanes),
         ],
       ],
     );
@@ -178,15 +198,25 @@ class _NotificationsBody extends ConsumerWidget {
 }
 
 class _NotificationRow extends ConsumerWidget {
-  const _NotificationRow({required this.notification, required this.now});
+  const _NotificationRow({
+    required this.notification,
+    required this.now,
+    required this.inPanes,
+  });
 
   final AppNotification notification;
   final DateTime now;
+  final bool inPanes;
 
-  void _open(BuildContext context) {
+  void _open(BuildContext context, WidgetRef ref) {
     // One exhaustive kind to route mapping: payout can never silently ride a
     // grouping getter into OrderDetail (D21).
-    unawaited(notificationRoute(notification).push<void>(context));
+    final route = notificationRoute(notification);
+    if (inPanes && route is PostDetailRoute) {
+      ref.read(selectedNotificationPostProvider.notifier).select(route.id);
+      return;
+    }
+    unawaited(route.push<void>(context));
   }
 
   @override
@@ -219,7 +249,7 @@ class _NotificationRow extends ConsumerWidget {
         NotificationKind.liveStarted => const LiveBadge(),
         _ => null,
       },
-      onPressed: () => _open(context),
+      onPressed: () => _open(context, ref),
     );
 
     return Dismissible(

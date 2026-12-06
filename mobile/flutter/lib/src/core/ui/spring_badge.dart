@@ -34,24 +34,23 @@ class _SpringBadgeState extends State<SpringBadge>
 
   // 1 → 1.3 fast, then a springy settle back to 1; at rest (controller
   // value 0 or 1) the scale is exactly 1, so goldens hold byte-stable.
-  late final Animation<double> _scale = TweenSequence<double>(
-    <TweenSequenceItem<double>>[
-      TweenSequenceItem(
-        tween: Tween<double>(
-          begin: 1,
-          end: 1.3,
-        ).chain(CurveTween(curve: Curves.easeOut)),
-        weight: 30,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(
-          begin: 1.3,
-          end: 1,
-        ).chain(CurveTween(curve: Curves.elasticOut)),
-        weight: 70,
-      ),
-    ],
-  ).animate(_pop);
+  late final Animation<double> _scale =
+      TweenSequence<double>(<TweenSequenceItem<double>>[
+        TweenSequenceItem(
+          tween: Tween<double>(
+            begin: 1,
+            end: 1.3,
+          ).chain(CurveTween(curve: Curves.easeOut)),
+          weight: 30,
+        ),
+        TweenSequenceItem(
+          tween: Tween<double>(
+            begin: 1.3,
+            end: 1,
+          ).chain(CurveTween(curve: Curves.elasticOut)),
+          weight: 70,
+        ),
+      ]).animate(_pop);
 
   @override
   void didUpdateWidget(SpringBadge oldWidget) {

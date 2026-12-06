@@ -109,6 +109,7 @@ class AppFlatRow extends StatelessWidget {
     this.chevron = true,
     this.destructive = false,
     this.focusNode,
+    this.open = false,
     super.key,
   }) : _kind = _FlatRowKind.navigate,
        selected = false,
@@ -131,6 +132,7 @@ class AppFlatRow extends StatelessWidget {
        onPressed = null,
        chevron = false,
        destructive = false,
+       open = false,
        selected = false;
 
   /// A single-choice row: a check shows on the selected one.
@@ -147,6 +149,7 @@ class AppFlatRow extends StatelessWidget {
        value = null,
        chevron = false,
        destructive = false,
+       open = false,
        toggled = false,
        onToggle = null;
 
@@ -160,6 +163,9 @@ class AppFlatRow extends StatelessWidget {
   final bool chevron;
   final bool destructive;
   final bool selected;
+
+  /// The row whose page is open in the detail pane (iPad panes).
+  final bool open;
   final bool toggled;
   final ValueChanged<bool>? onToggle;
   final FocusNode? focusNode;
@@ -171,44 +177,49 @@ class AppFlatRow extends StatelessWidget {
     final type = context.appType;
     final ink = destructive ? colors.stateDanger : colors.textPrimary;
 
-    Widget content(Widget? end) => ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 56),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s16,
-          vertical: AppSpaceTokens.s8,
-        ),
-        child: Row(
-          spacing: 14,
-          children: <Widget>[
-            if (icon != null) Icon(icon, size: 24, color: ink),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                spacing: AppSpaceTokens.s2,
-                children: <Widget>[
-                  Text(title, style: type.body.copyWith(color: ink)),
-                  if (detail != null)
-                    Text(
-                      detail!,
-                      style: type.caption.copyWith(color: colors.textSecondary),
-                    ),
-                ],
-              ),
-            ),
-            if (value != null)
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 140),
-                child: Text(
-                  value!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.body.copyWith(color: colors.textSecondary),
+    Widget content(Widget? end) => DecoratedBox(
+      decoration: BoxDecoration(color: open ? colors.bgGround : null),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpaceTokens.s16,
+            vertical: AppSpaceTokens.s8,
+          ),
+          child: Row(
+            spacing: 14,
+            children: <Widget>[
+              if (icon != null) Icon(icon, size: 24, color: ink),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: AppSpaceTokens.s2,
+                  children: <Widget>[
+                    Text(title, style: type.body.copyWith(color: ink)),
+                    if (detail != null)
+                      Text(
+                        detail!,
+                        style: type.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                  ],
                 ),
               ),
-            ?end,
-          ],
+              if (value != null)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 140),
+                  child: Text(
+                    value!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.body.copyWith(color: colors.textSecondary),
+                  ),
+                ),
+              ?end,
+            ],
+          ),
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
@@ -65,6 +66,7 @@ class _AccountDataScreenState extends ConsumerState<AccountDataScreen> {
       heading: l10n.settingsAccountDataRow,
       backLabel: l10n.settingsBack,
       onBack: () {
+        if (PaneBack.close(context)) return;
         if (context.canPop()) {
           context.pop();
         } else {

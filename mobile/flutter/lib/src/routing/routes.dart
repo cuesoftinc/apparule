@@ -33,28 +33,24 @@ import 'package:apparule/src/features/measurements/presentation/guide_screen.dar
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
-import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
+import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_screen.dart';
 import 'package:apparule/src/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
 import 'package:apparule/src/features/orders/presentation/order_thread_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
-import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
-import 'package:apparule/src/features/profile/presentation/appearance_screen.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
-import 'package:apparule/src/features/profile/presentation/help_support_screen.dart';
-import 'package:apparule/src/features/profile/presentation/notification_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/orders_badge_sync.dart';
-import 'package:apparule/src/features/profile/presentation/privacy_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_screen.dart';
+import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:apparule/src/features/reels/presentation/reel_details_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_posting_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_record_screen.dart';
@@ -513,7 +509,7 @@ class NotificationSettingsRoute extends GoRouteData
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const NotificationSettingsScreen();
+      const SettingsEntry(page: SettingsPage.notifications);
 }
 
 /// B7 sub-screen — privacy & consent.
@@ -523,7 +519,7 @@ class PrivacySettingsRoute extends GoRouteData with $PrivacySettingsRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const PrivacySettingsScreen();
+      const SettingsEntry(page: SettingsPage.privacy);
 }
 
 /// B7 sub-screen — account & data (the danger ladder lives here).
@@ -533,7 +529,7 @@ class AccountDataRoute extends GoRouteData with $AccountDataRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const AccountDataScreen();
+      const SettingsEntry(page: SettingsPage.accountData);
 }
 
 /// B7 sub-screen — appearance: theme, language and measurement set.
@@ -543,7 +539,7 @@ class AppearanceRoute extends GoRouteData with $AppearanceRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const AppearanceScreen();
+      const SettingsEntry(page: SettingsPage.appearance);
 }
 
 /// B7 sub-screen — help and support: the guide and the legal pages.
@@ -553,7 +549,7 @@ class HelpSupportRoute extends GoRouteData with $HelpSupportRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const HelpSupportScreen();
+      const SettingsEntry(page: SettingsPage.help);
 }
 
 /// C13 — designer onboarding intro (§5 route map).
@@ -611,7 +607,7 @@ class ChatRoute extends GoRouteData with $ChatRoute {
   final String id;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) => ChatScreen(id: id);
+  Widget build(BuildContext context, GoRouterState state) => ChatEntry(id: id);
 }
 
 /// Story routes.

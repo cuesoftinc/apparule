@@ -106,6 +106,8 @@ AdaptiveSpec adaptiveSpecFor(String path, WindowClass windowClass) {
   } else if (expanded &&
       (path == '/notifications' || path == '/profile' || path == '/vault')) {
     kind = AdaptiveFrameKind.region;
+  } else if (_under(path, '/discover') || _under(path, '/explore')) {
+    columnWidth = AdaptiveMetrics.discoverWidth(windowClass);
   } else if (expanded && _under(path, '/post')) {
     columnWidth = AdaptiveMetrics.postWidth;
   } else if (_under(path, '/capture')) {

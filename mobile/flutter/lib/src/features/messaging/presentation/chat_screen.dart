@@ -39,9 +39,12 @@ import 'package:material_ui/material_ui.dart';
 /// strip, the intro of an empty chat, the load error banner, the Not sent
 /// state and the removed-from-group composer.
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({required this.id, super.key});
+  const ChatScreen({required this.id, this.onBack, super.key});
 
   final String id;
+
+  /// Replaces leaving the route: the iPad panes close the open thread.
+  final VoidCallback? onBack;
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -145,6 +148,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   }
 
   void _leave() {
+    final back = widget.onBack;
+    if (back != null) {
+      back();
+      return;
+    }
     if (context.canPop()) {
       context.pop();
     } else {

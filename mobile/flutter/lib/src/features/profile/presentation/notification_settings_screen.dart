@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
@@ -33,6 +34,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
       heading: l10n.settingsNotificationsRow,
       backLabel: l10n.settingsBack,
       onBack: () {
+        if (PaneBack.close(context)) return;
         if (context.canPop()) {
           context.pop();
         } else {

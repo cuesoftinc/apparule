@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/edge_resist_physics.dart';
@@ -394,13 +395,26 @@ class _DiscoverSkeleton extends StatelessWidget {
   }
 }
 
-const SliverGridDelegateWithFixedCrossAxisCount _gridDelegate =
-    SliverGridDelegateWithFixedCrossAxisCount(
+/// The phone's three 172 high columns, or the iPad frames' 3 or 4 squarer ones.
+SliverGridDelegateWithFixedCrossAxisCount _gridDelegateOf(
+  BuildContext context,
+) {
+  final windowClass = context.windowClass;
+  if (windowClass.isCompact) {
+    return const SliverGridDelegateWithFixedCrossAxisCount(
       crossAxisCount: 3,
       mainAxisSpacing: AppSpaceTokens.s2,
       crossAxisSpacing: AppSpaceTokens.s2,
       mainAxisExtent: 172,
     );
+  }
+  return SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: AdaptiveMetrics.gridColumns(windowClass),
+    mainAxisSpacing: AppSpaceTokens.s2,
+    crossAxisSpacing: AppSpaceTokens.s2,
+    childAspectRatio: AdaptiveMetrics.tileAspect,
+  );
+}
 
 class _Results extends ConsumerWidget {
   const _Results({
@@ -467,7 +481,7 @@ class _Results extends ConsumerWidget {
         head(
           filters.fitsYou ? l10n.discoverLooksForYou : l10n.discoverLooksTitle,
         ),
-        _grid(posts),
+        _grid(context, posts),
       ]);
     }
 
@@ -482,12 +496,15 @@ class _Results extends ConsumerWidget {
           ],
           if (posts.isNotEmpty) ...<Widget>[
             head(l10n.discoverLooksTitle),
-            _grid(posts),
+            _grid(context, posts),
           ],
         ]);
       case _Scope.looks:
         if (posts.isEmpty) return empty();
-        return scroll(<Widget>[head(l10n.discoverLooksTitle), _grid(posts)]);
+        return scroll(<Widget>[
+          head(l10n.discoverLooksTitle),
+          _grid(context, posts),
+        ]);
       case _Scope.designers:
         if (designers.isEmpty) return empty();
         return scroll(<Widget>[
@@ -501,7 +518,7 @@ class _Results extends ConsumerWidget {
           AsyncValue(:final value?) => scroll(<Widget>[
             head(l10n.discoverReelsTitle),
             SliverGrid(
-              gridDelegate: _gridDelegate,
+              gridDelegate: _gridDelegateOf(context),
               delegate: SliverChildBuilderDelegate(
                 childCount: value.length,
                 (context, index) => ReelGridTile(
@@ -552,8 +569,8 @@ class _Results extends ConsumerWidget {
     }
   }
 
-  Widget _grid(List<Post> posts) => SliverGrid(
-    gridDelegate: _gridDelegate,
+  Widget _grid(BuildContext context, List<Post> posts) => SliverGrid(
+    gridDelegate: _gridDelegateOf(context),
     delegate: SliverChildBuilderDelegate(
       childCount: posts.length,
       (context, index) => _GridTile(post: posts[index]),
