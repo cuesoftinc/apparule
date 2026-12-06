@@ -158,18 +158,16 @@ export function useCreatorFlow({
   useEffect(() => {
     if (position?.stage !== "details" || !media || frames !== null) return;
     let live = true;
-    clipFrames(media.previewUrl, media.durationMs, FRAME_COUNT, 200).then(
-      (found) => {
-        if (!live) return;
-        setFrames(
-          found.length > 0
-            ? found
-            : media.posterUrl
-              ? Array.from({ length: FRAME_COUNT }, () => media.posterUrl)
-              : [],
-        );
-      },
-    );
+    clipFrames(media.file, media.durationMs, FRAME_COUNT, 200).then((found) => {
+      if (!live) return;
+      setFrames(
+        found.length > 0
+          ? found
+          : media.posterUrl
+            ? Array.from({ length: FRAME_COUNT }, () => media.posterUrl)
+            : [],
+      );
+    });
     return () => {
       live = false;
     };
