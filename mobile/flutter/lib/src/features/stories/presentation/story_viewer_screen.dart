@@ -269,8 +269,10 @@ class _Person extends ConsumerWidget {
     return card == null ? view : _framed(card, view);
   }
 
-  Widget _framed(StoryCard card, Widget view) =>
-      StoryCardFrame(card: card, child: view);
+  Widget _framed(StoryCard card, Widget view) => Align(
+    alignment: Alignment.topCenter,
+    child: StoryCardFrame(card: card, child: view),
+  );
 
   Widget _gone() => Builder(
     builder: (context) => StoryProblemView(

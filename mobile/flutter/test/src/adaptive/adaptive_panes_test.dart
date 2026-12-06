@@ -54,27 +54,24 @@ void main() {
 
     for (final scale in <double>[1, 2]) {
       group('$name at ${scale}x text', () {
-        testWidgets('messages: panes with a thread beside the list', (
-          tester,
-        ) async {
+        testWidgets('messages: panes only when expanded', (tester) async {
           await _open(tester, size.size, '/messages', scale: scale);
           expect(
             find.byType(SplitPanes),
-            phone ? findsNothing : findsOneWidget,
+            expanded ? findsOneWidget : findsNothing,
           );
-          if (phone) return;
           expect(find.byType(ChatScreen), findsNothing);
           await tester.tap(find.byType(ConversationRow).first);
           await tester.pumpAndSettle();
           expect(find.byType(ChatScreen), findsOneWidget);
-          expect(find.byType(ConversationRow), findsWidgets);
           expect(tester.takeException(), isNull);
-          final list = tester.getSize(find.byType(ConversationRow).first);
-          expect(
-            list.width,
-            expanded ? greaterThan(300) : 272,
-            reason: 'list pane width',
-          );
+          if (expanded) {
+            expect(find.byType(ConversationRow), findsWidgets);
+            final list = tester.getSize(find.byType(ConversationRow).first);
+            expect(list.width, greaterThan(300), reason: 'list pane width');
+          } else {
+            expect(find.byType(ConversationRow), findsNothing);
+          }
         });
 
         testWidgets('messages: a thread route opens the panes', (tester) async {
@@ -82,11 +79,11 @@ void main() {
           expect(find.byType(ChatScreen), findsOneWidget);
           expect(
             find.byType(MessagesSplit),
-            phone ? findsNothing : findsOneWidget,
+            expanded ? findsOneWidget : findsNothing,
           );
           expect(
             find.byType(ConversationRow),
-            phone ? findsNothing : findsWidgets,
+            expanded ? findsWidgets : findsNothing,
           );
         });
 

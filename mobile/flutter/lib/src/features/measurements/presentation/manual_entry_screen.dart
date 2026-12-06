@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
@@ -59,7 +60,7 @@ class ManualEntryScreen extends ConsumerWidget {
     });
 
     return Scaffold(
-      backgroundColor: colors.bgGround,
+      backgroundColor: context.pageGround,
       body: SafeArea(
         bottom: false,
         child: Column(

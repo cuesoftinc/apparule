@@ -139,8 +139,18 @@ void main() {
       );
       expect(
         adaptiveSpecFor('/messages', WindowClass.medium).kind,
+        AdaptiveFrameKind.column,
+      );
+      expect(
+        adaptiveSpecFor('/messages', WindowClass.expanded).kind,
         AdaptiveFrameKind.region,
       );
+      expect(
+        adaptiveSpecFor('/stories/a', WindowClass.medium).immersive,
+        isTrue,
+      );
+      expect(adaptiveSpecFor('/capture', WindowClass.medium).grey, isTrue);
+      expect(adaptiveSpecFor('/', WindowClass.medium).grey, isFalse);
       expect(adaptiveSpecFor('/reels', WindowClass.medium).immersive, isTrue);
     });
 

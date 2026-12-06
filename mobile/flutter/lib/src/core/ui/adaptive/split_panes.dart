@@ -74,5 +74,6 @@ class SplitPanes extends StatelessWidget {
   }
 }
 
-/// Whether the window is wide enough for the iPad panes (medium and up).
-bool hasPanes(BuildContext context) => context.windowClass.hasRail;
+/// Whether the window is wide enough for the iPad panes (expanded; a medium
+/// window shows one page at a time).
+bool hasPanes(BuildContext context) => context.windowClass.isExpanded;
