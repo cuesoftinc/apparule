@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -220,168 +221,226 @@ class _CameraStep extends StatelessWidget {
     final counting = state.countdown != null;
     final dev = camera is CameraServiceFake ? const _DevScenarioAction() : null;
 
-    return LayoutBuilder(
-      builder: (context, box) {
-        return SingleChildScrollView(
-          child: SizedBox(
-            height: math.max(
-              box.maxHeight,
-              ios ? _minHeightIos : _minHeightAndroid,
-            ),
-            child: Column(
+    final header = AppHeader(
+      title: l10n.captureHeaderTitle,
+      onBack: onBack,
+      backLabel: l10n.captureBack,
+      trailing: AppHeaderAction(label: l10n.captureHelp, onPressed: onHelp),
+    );
+    final stepIndicator = AppStepIndicator(
+      step: 1,
+      label: side ? l10n.captureStepSide : l10n.captureStepFront,
+    );
+    // The dev QC selector sits on the card corner: the header's iOS action
+    // slot is 80 px, too small for it and Help.
+    final preview = Stack(
+      children: <Widget>[
+        Positioned.fill(
+          child: CaptureOverlay(
+            card: true,
+            pose: state.pose,
+            guide: counting
+                ? CaptureGuide.countdown
+                : state.cameraReady
+                ? CaptureGuide.ready
+                : CaptureGuide.searching,
+            countdown: state.countdown ?? CountdownCount.three,
+            child: state.cameraReady
+                ? camera.buildPreview(pose: state.pose)
+                : null,
+          ),
+        ),
+        if (dev != null)
+          Positioned(
+            top: AppSpaceTokens.s4,
+            right: AppSpaceTokens.s4,
+            child: dev,
+          ),
+      ],
+    );
+    final heightField = _HeightField(
+      heightCm: state.heightCm,
+      radius: radii.md,
+      onPressed: () => _editHeight(context),
+    );
+    final shutter = AppShutterButton(
+      semanticLabel: l10n.captureShutterLabel,
+      onMedia: true,
+      onPressed: state.cameraReady
+          ? () => unawaited(viewModel.captureNow())
+          : null,
+    );
+    final timer = AppChip(
+      label: l10n.captureTimerChip,
+      selected: state.autoTimer,
+      unfilled: true,
+      onPressed: viewModel.toggleAutoTimer,
+    );
+    final tips = <Widget>[
+      AppTip(number: '1', text: l10n.captureTip1),
+      AppTip(number: '2', text: side ? l10n.captureTip2Side : l10n.captureTip2),
+      AppTip(number: '3', text: l10n.captureTip3),
+      AppTip(number: '4', text: l10n.captureTip4),
+    ];
+    final windowClass = context.windowClass;
+
+    // Expanded windows: the preview card on the left, the guidance and the
+    // controls in a pane on the right (the iPad landscape frame).
+    if (windowClass.isExpanded) {
+      return Column(
+        children: <Widget>[
+          header,
+          Expanded(
+            child: Row(
               children: <Widget>[
-                AppHeader(
-                  title: l10n.captureHeaderTitle,
-                  onBack: onBack,
-                  backLabel: l10n.captureBack,
-                  trailing: AppHeaderAction(
-                    label: l10n.captureHelp,
-                    onPressed: onHelp,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpaceTokens.s20,
-                    AppSpaceTokens.s4,
-                    AppSpaceTokens.s20,
-                    0,
-                  ),
-                  child: AppStepIndicator(
-                    step: 1,
-                    label: side ? l10n.captureStepSide : l10n.captureStepFront,
-                  ),
-                ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpaceTokens.s20,
-                      AppSpaceTokens.s12,
-                      AppSpaceTokens.s20,
-                      0,
-                    ),
-                    // The dev QC selector sits on the card corner: the
-                    // header's iOS action slot is 80 px, too small for it and
-                    // Help.
-                    child: Stack(
-                      children: <Widget>[
-                        Positioned.fill(
-                          child: CaptureOverlay(
-                            card: true,
-                            pose: state.pose,
-                            guide: counting
-                                ? CaptureGuide.countdown
-                                : state.cameraReady
-                                ? CaptureGuide.ready
-                                : CaptureGuide.searching,
-                            countdown: state.countdown ?? CountdownCount.three,
-                            child: state.cameraReady
-                                ? camera.buildPreview(pose: state.pose)
-                                : null,
-                          ),
-                        ),
-                        if (dev != null)
-                          Positioned(
-                            top: AppSpaceTokens.s4,
-                            right: AppSpaceTokens.s4,
-                            child: dev,
-                          ),
-                      ],
+                    padding: const EdgeInsets.all(AppSpaceTokens.s24),
+                    child: Center(
+                      child: AspectRatio(aspectRatio: 0.77, child: preview),
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpaceTokens.s20,
-                    AppSpaceTokens.s14,
-                    AppSpaceTokens.s20,
-                    0,
-                  ),
-                  child: Column(
-                    spacing: AppSpaceTokens.s10,
-                    children: <Widget>[
-                      Container(height: 1, color: colors.lineHairline),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: AppSpaceTokens.s12,
-                        children: <Widget>[
-                          Expanded(
-                            child: AppTip(number: '1', text: l10n.captureTip1),
-                          ),
-                          Expanded(
-                            child: AppTip(
-                              number: '2',
-                              text: side
-                                  ? l10n.captureTip2Side
-                                  : l10n.captureTip2,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: AppSpaceTokens.s12,
-                        children: <Widget>[
-                          Expanded(
-                            child: AppTip(number: '3', text: l10n.captureTip3),
-                          ),
-                          Expanded(
-                            child: AppTip(number: '4', text: l10n.captureTip4),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                ColoredBox(
+                  color: colors.lineHairline,
+                  child: const SizedBox(width: 1, height: double.infinity),
                 ),
-                // Figma's flexible spacer: 47 px on iOS, 62 px on Android.
-                SizedBox(height: ios ? 47 : 62),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpaceTokens.s20,
-                    vertical: AppSpaceTokens.s8,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: <Widget>[
-                      SizedBox(
-                        width: 128,
-                        child: _HeightField(
-                          heightCm: state.heightCm,
-                          radius: radii.md,
-                          onPressed: () => _editHeight(context),
-                        ),
+                SizedBox(
+                  width: 340,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpaceTokens.s20,
                       ),
-                      AppShutterButton(
-                        semanticLabel: l10n.captureShutterLabel,
-                        onMedia: true,
-                        onPressed: state.cameraReady
-                            ? () => unawaited(viewModel.captureNow())
-                            : null,
-                      ),
-                      SizedBox(
-                        width: 128,
-                        height: 40,
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerRight,
-                            child: AppChip(
-                              label: l10n.captureTimerChip,
-                              selected: state.autoTimer,
-                              unfilled: true,
-                              onPressed: viewModel.toggleAutoTimer,
-                            ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppSpaceTokens.s12,
+                        children: <Widget>[
+                          stepIndicator,
+                          Container(height: 1, color: colors.lineHairline),
+                          ...tips,
+                          const SizedBox(height: AppSpaceTokens.s8),
+                          Align(
+                            child: SizedBox(width: 128, child: heightField),
                           ),
-                        ),
+                          Align(child: shutter),
+                          Align(child: timer),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-        );
-      },
+        ],
+      );
+    }
+
+    final bodyChildren = <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s4,
+          AppSpaceTokens.s20,
+          0,
+        ),
+        child: stepIndicator,
+      ),
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s12,
+            AppSpaceTokens.s20,
+            0,
+          ),
+          child: preview,
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s14,
+          AppSpaceTokens.s20,
+          0,
+        ),
+        child: Column(
+          spacing: AppSpaceTokens.s10,
+          children: <Widget>[
+            Container(height: 1, color: colors.lineHairline),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s12,
+              children: <Widget>[
+                Expanded(child: tips[0]),
+                Expanded(child: tips[1]),
+              ],
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s12,
+              children: <Widget>[
+                Expanded(child: tips[2]),
+                Expanded(child: tips[3]),
+              ],
+            ),
+          ],
+        ),
+      ),
+      // Figma's flexible spacer: 47 px on iOS, 62 px on Android.
+      SizedBox(height: ios ? 47 : 62),
+      Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s20,
+          vertical: AppSpaceTokens.s8,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: <Widget>[
+            SizedBox(width: 128, child: heightField),
+            shutter,
+            SizedBox(
+              width: 128,
+              height: 40,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: timer,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+    Widget scrollBody(List<Widget> items, double minHeight) => LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: SizedBox(
+          height: math.max(box.maxHeight, minHeight),
+          child: Column(children: items),
+        ),
+      ),
+    );
+    final minHeight = ios ? _minHeightIos : _minHeightAndroid;
+    if (windowClass.isCompact) {
+      return scrollBody(<Widget>[header, ...bodyChildren], minHeight);
+    }
+    return Column(
+      children: <Widget>[
+        header,
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: scrollBody(bodyChildren, minHeight - 56),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
