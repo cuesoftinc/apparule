@@ -197,7 +197,7 @@ export function MeasurementsPanel({
 
       <ul
         data-testid="vault-grid"
-        className="flex max-h-[min(460px,calc(100dvh-440px))] min-h-[220px] flex-col overflow-y-auto"
+        className="flex flex-col min-[900px]:max-h-[min(460px,calc(100dvh-440px))] min-[900px]:min-h-[220px] min-[900px]:overflow-y-auto"
       >
         {metrics.map((metric) => {
           const m = values.get(metric.name);
