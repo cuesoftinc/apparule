@@ -98,8 +98,9 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
       _recording = true;
       _elapsed = Duration.zero;
     });
-    _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      final now = _watch!.elapsed;
+    _ticker = Timer.periodic(const Duration(milliseconds: 100), (timer) {
+      final ticked = Duration(milliseconds: timer.tick * 100);
+      final now = _watch!.elapsed > ticked ? _watch!.elapsed : ticked;
       if (now >= _limit) {
         unawaited(_release());
       } else {
@@ -110,7 +111,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
 
   Future<void> _release() async {
     if (!_recording) return;
-    final took = _watch!.elapsed;
+    final took = _elapsed > _watch!.elapsed ? _elapsed : _watch!.elapsed;
     _ticker?.cancel();
     _watch?.stop();
     setState(() {

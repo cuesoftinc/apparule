@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/coming_soon_screen.dart';
@@ -7,6 +9,7 @@ import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/trim_bar.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
@@ -345,7 +348,7 @@ void main() {
       _ipadTest('tagging a look fills the price', (tester) async {
         await _open(tester, window, '/create/reel/details');
         expect(find.text('Choose a look'), findsOneWidget);
-        await tester.tap(find.bySemanticsLabel(RegExp('Tagged Look')));
+        await tester.tap(find.bySemanticsLabel('Tagged Look, Choose a look'));
         await _settle(tester);
         expect(find.text('Tag a look'), findsOneWidget);
         await tester.tap(find.byType(MenuItem).first);
@@ -378,6 +381,8 @@ void main() {
         await tester.tap(find.text('Post Reel'));
         await _settle(tester);
         expect(find.text('Posting'), findsOneWidget);
+        await _settle(tester);
+        await _settle(tester);
       });
 
       _ipadTest('Loading is the form skeleton', (tester) async {
@@ -387,9 +392,7 @@ void main() {
           '/create/reel/details',
           overrides: <Override>[
             reelLookOptionsProvider.overrideWith(
-              (ref) => Future<List<dynamic>>.delayed(
-                const Duration(days: 1),
-              ).then((_) => const []),
+              (ref) => Completer<List<Post>>().future,
             ),
           ],
         );
@@ -408,6 +411,8 @@ void main() {
         await tester.tap(find.text('Try Again'));
         await _settle(tester);
         expect(find.text('Posting'), findsOneWidget);
+        await _settle(tester);
+        await _settle(tester);
       });
 
       _ipadTest('No Access names the designer account', (tester) async {
