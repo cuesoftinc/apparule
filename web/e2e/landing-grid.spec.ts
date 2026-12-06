@@ -64,6 +64,11 @@ function findings(grid: Measured): string[] {
   const out: string[] = [];
   const { cells, parent, name } = grid;
   const GAP = grid.columnGap;
+  // a card as wide as the grid beside narrower ones is a full row (the third promoted post on phones): it takes part in the row rules only
+  const fullRow = (c: Cell) =>
+    cells.length > 1 &&
+    c.width >= parent.width - TOL &&
+    cells.some((o) => o.width < parent.width - TOL);
   if (grid.columnGap !== grid.rowGap)
     out.push(
       `${name}: column gap ${grid.columnGap} and row gap ${grid.rowGap} differ`,
@@ -138,13 +143,18 @@ function findings(grid: Measured): string[] {
   // a column's cells are equally wide in every row
   const columns = new Map<number, Cell[]>();
   for (const c of cells) {
+    if (fullRow(c)) continue;
     const key = [...columns.keys()].find((k) => Math.abs(k - c.left) <= TOL);
     if (key === undefined) columns.set(c.left, [c]);
     else columns.get(key)!.push(c);
   }
   for (const [left, col] of columns)
-    for (const c of col.filter((cell) => !cell.span))
-      if (Math.abs(c.width - col.filter((cell) => !cell.span)[0].width) > TOL)
+    for (const c of col.filter((cell) => !cell.span && !fullRow(cell)))
+      if (
+        Math.abs(
+          c.width - col.filter((cell) => !cell.span && !fullRow(cell))[0].width,
+        ) > TOL
+      )
         out.push(
           `${name}: column at ${left.toFixed(0)} holds widths ${col[0].width.toFixed(1)} and ${c.width.toFixed(1)}`,
         );
