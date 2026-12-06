@@ -82,9 +82,9 @@ void main() {
       testWidgets('the active item is selected', (tester) async {
         await pump(tester, active: AdaptiveDestination.discover);
         final active = tester.getSemantics(find.bySemanticsLabel('Discover'));
-        expect(active.hasFlag(SemanticsFlag.isSelected), isTrue);
+        expect(active.flagsCollection.isSelected, isTrue);
         final other = tester.getSemantics(find.bySemanticsLabel('Home'));
-        expect(other.hasFlag(SemanticsFlag.isSelected), isFalse);
+        expect(other.flagsCollection.isSelected, isFalse);
       });
 
       testWidgets('unread Messages and Notifications read as unread', (

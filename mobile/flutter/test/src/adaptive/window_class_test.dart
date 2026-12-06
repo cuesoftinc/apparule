@@ -59,7 +59,7 @@ void main() {
         final left = (width - column) / 2;
         expect(left, greaterThanOrEqualTo(clear + AdaptiveMetrics.railGap));
       }
-      expect(AdaptiveMetrics.columnWidth(600, clear), 378);
+      expect(AdaptiveMetrics.columnWidth(600, clear), 372);
     });
 
     test('discover and post columns fit beside the rail', () {

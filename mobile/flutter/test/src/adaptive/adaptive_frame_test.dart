@@ -3,7 +3,6 @@ import 'package:apparule/src/core/ui/adaptive/adaptive_frame.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -77,7 +76,11 @@ void main() {
           );
           final clear = AdaptiveMetrics.railClear(ios: platform.isIos);
           expect(rect.left, greaterThanOrEqualTo(clear), reason: '$width');
-          expect(rect.right, lessThanOrEqualTo(width - clear), reason: '$width');
+          expect(
+            rect.right,
+            lessThanOrEqualTo(width - clear),
+            reason: '$width',
+          );
         }
       }
     });
