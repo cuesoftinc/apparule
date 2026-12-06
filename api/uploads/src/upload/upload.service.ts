@@ -245,7 +245,7 @@ export class UploadService {
     const cover = coverFile ? await this.coverOf(coverFile) : null;
     const decision = await this.gate.enforce(ticket, [
       {
-        data: video.data,
+        data: video.silent,
         width: frame.width,
         height: frame.height,
         media: "video",
