@@ -2,7 +2,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 
 /// How the window frames the current route once it is medium or expanded.
 enum AdaptiveFrameKind {
-  /// A centred content column of [AdaptiveSpec.columnWidth].
+  /// A centred content column of [AdaptiveSpec.column].
   column,
 
   /// The whole region beside the rail; the screen lays itself out in it
