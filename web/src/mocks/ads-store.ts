@@ -707,9 +707,14 @@ export class AdsStore {
   report(username: string, id: string): AdReport {
     const stored = this.find(username, id);
     const c = stored.campaign;
-    const start = Date.parse(c.starts_at);
+    // The last seven days, the oldest first, ending today.
+    const today = Date.UTC(
+      new Date(this.now()).getUTCFullYear(),
+      new Date(this.now()).getUTCMonth(),
+      new Date(this.now()).getUTCDate(),
+    );
     const rows = stored.daily_reach.map((reach, i) => ({
-      day: new Date(start + i * DAY).toISOString().slice(0, 10),
+      day: new Date(today - (6 - i) * DAY).toISOString().slice(0, 10),
       reach,
       impressions: reach * 3,
     }));

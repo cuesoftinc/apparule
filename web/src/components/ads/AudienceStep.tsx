@@ -60,7 +60,7 @@ export function AudienceStep() {
   return (
     <AdsStepFrame error={state.status === "error"} onRetry={retry}>
       <div data-testid="audience-step">
-        <h2 className="mt-8 text-title font-bold text-text">
+        <h2 className="mt-9 text-title font-bold text-text">
           Who Should See It
         </h2>
         <p className="text-body text-text-2">

@@ -9,9 +9,8 @@ import type { EarningsEntry } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useEarnings } from "@/controllers/use-earnings";
 import { Button } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { formatMoney, moneyOptionsFor } from "@/lib/format";
-import { PaneError, PaneHeader } from "./PaneParts";
+import { Bone, PaneError, PaneHeader } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 
 const PAYOUT_HREF = "/dashboard/settings/payout";
@@ -87,16 +86,16 @@ function EarningsSkeleton() {
       role="status"
       aria-busy="true"
       aria-label="Loading"
-      className="flex flex-col gap-4 px-4 py-2"
+      className="flex flex-col gap-4 px-4 pt-5"
     >
       <div className="flex gap-3">
-        <Skeleton kind="line" className="h-16 flex-1 rounded-card" />
-        <Skeleton kind="line" className="h-16 flex-1 rounded-card" />
+        <Bone className="h-[72px] flex-1 rounded-xl" />
+        <Bone className="h-[72px] flex-1 rounded-xl" />
       </div>
-      <Skeleton kind="line" className="h-24 rounded-card" />
-      <Skeleton kind="line" className="h-3 w-32 rounded-pill" />
+      <Bone className="h-[108px] rounded-xl" />
+      <Bone className="h-3.5 w-36 rounded-pill" />
       {[0, 1, 2].map((i) => (
-        <Skeleton key={i} kind="line" className="h-14 rounded-card" />
+        <Bone key={i} className="h-[60px] rounded-xl" />
       ))}
     </div>
   );
@@ -160,7 +159,7 @@ export function EarningsPane() {
           onRetry={() => void reload()}
         />
       ) : (
-        <div className="flex flex-col gap-4 px-4 pb-8 pt-7">
+        <div className="flex flex-col gap-4 px-4 pb-8 pt-5">
           {lapsed ? (
             <div
               role="alert"

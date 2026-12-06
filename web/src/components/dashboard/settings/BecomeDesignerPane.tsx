@@ -72,7 +72,7 @@ export function BecomeDesignerPane() {
         />
       ) : (
         <form
-          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-4"
+          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (!canSubmit) return;

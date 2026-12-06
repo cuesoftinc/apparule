@@ -86,7 +86,7 @@ export function AdsStepFrame({
         backHref={back}
         backLabel={index === 0 ? "Back to campaigns" : "Back to the last step"}
       />
-      <div className="flex gap-2" aria-hidden>
+      <div className="mt-5 flex gap-2" aria-hidden>
         {AD_STEPS.map((s, i) => (
           <span
             key={s.key}
