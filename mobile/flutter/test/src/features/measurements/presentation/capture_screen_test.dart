@@ -204,6 +204,8 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text('Retake Photos'));
+      await tester.pump();
       await tester.tap(find.text('Retake Photos'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
