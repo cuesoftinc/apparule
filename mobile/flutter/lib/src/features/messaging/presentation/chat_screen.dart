@@ -42,9 +42,21 @@ import 'package:material_ui/material_ui.dart';
 /// strip, the intro of an empty chat, the load error banner, the Not sent
 /// state and the removed-from-group composer.
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({required this.id, this.onBack, super.key});
+  const ChatScreen({
+    required this.id,
+    this.onBack,
+    this.ground,
+    this.topCard,
+    super.key,
+  });
 
   final String id;
+
+  /// The page ground in place of the Surface (an order thread's Ground).
+  final Color? ground;
+
+  /// A card under the header, over the thread (an order thread's summary).
+  final Widget? topCard;
 
   /// Replaces leaving the route: the iPad panes close the open thread.
   final VoidCallback? onBack;
@@ -183,11 +195,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final colors = context.appColors;
     final thread = _thread;
     return Scaffold(
-      backgroundColor: colors.bgSurface,
+      backgroundColor: widget.ground ?? colors.bgSurface,
       body: SafeArea(
         child: Column(
           children: <Widget>[
             _header(context, thread),
+            ?widget.topCard,
             Expanded(
               child: thread != null
                   ? _body(context, thread)
@@ -410,6 +423,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         ui.MessageDelivery.read: l10n.chatDelivered,
       },
       onLongPress: (id) => unawaited(_longPress(context, thread, all, id)),
+      ground: widget.ground,
       composerState: composerState,
       composerHint: l10n.chatComposerHint,
       composerDisabledHint: group
@@ -428,7 +442,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       empty: real
           ? null
           : order
-          ? _OrderEmpty(orderId: thread.summary.orderId)
+          ? _OrderEmpty(
+              orderId: widget.topCard == null ? thread.summary.orderId : null,
+            )
           : _Intro(thread: thread),
     );
   }

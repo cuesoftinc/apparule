@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The token extensions every part reads, in one place.
@@ -118,9 +119,17 @@ class AppPhoto extends StatelessWidget {
         color: colors.bgRaised,
         shape: circle ? BoxShape.circle : BoxShape.rectangle,
         borderRadius: circle ? null : BorderRadius.circular(radius),
-        image: image == null ? null : DecorationImage(image: image!, fit: fit),
       ),
-      child: child,
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: <Widget>[
+          if (image != null)
+            Positioned.fill(
+              child: SkeletonImage(image: image!, fit: fit),
+            ),
+          ?child,
+        ],
+      ),
     );
   }
 }

@@ -31,6 +31,7 @@ Future<void> _open(
   useWindow(tester, size, textScale: scale);
   await pumpBootedApp(
     tester,
+    reducedMotion: true,
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),

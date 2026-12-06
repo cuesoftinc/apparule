@@ -142,7 +142,7 @@ final class NotificationsViewModelProvider
 }
 
 String _$notificationsViewModelHash() =>
-    r'86b299800c0ed604446e162a8f20d52a9957a200';
+    r'452bdc032eecedeab91bba8adedde98a47e1f36c';
 
 /// C10's ViewModel — the activity list. Opening the sheet marks all rows
 /// read in the REPOSITORY (persisting for the session) without touching

@@ -6,6 +6,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/top_toast.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -35,11 +36,18 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// The player's side margin and the gap to the comments panel on wide
-/// windows, and its top and bottom margin on a short one.
-const double _playerMargin = 36;
+/// The least gap between the player card and the window edge or the rail's
+/// side, and the gap to the comments panel on wide windows.
+const double _playerMargin = 24;
 const double _playerGap = 24;
-const double _playerTop = 24;
+
+/// The Header sits 12 below the card's top edge on the iPad frames.
+const double _playerHeaderTop = 12;
+
+/// The card's top and bottom margin on the iPad frames: 24 on a 744 high
+/// window (landscape), 38 on 1133 and 40 on 1194 (portrait).
+double playerInset(double windowHeight) =>
+    math.max<double>(24, (24 + (windowHeight - 744) / 28).roundToDouble());
 
 /// The two Reels tabs in the header.
 enum ReelsTab { reels, following }
@@ -143,6 +151,45 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     });
   }
 
+  /// A tap on repost: phones toggle it at once with the in-player toast;
+  /// medium and expanded windows ask on the Repost card first and answer
+  /// with a toast at the top centre.
+  Future<void> _repost(Reel reel) async {
+    final l10n = context.l10n;
+    if (context.windowClass.isCompact) {
+      await runAction(context, () async {
+        final updated = await _apply((r) => r.toggleRepost(reel.id));
+        if (updated.reposted) _showToast(l10n.reelsRepostedToast);
+      });
+      return;
+    }
+    final chosen = await showRepostSheet(
+      context,
+      subjectId: reel.id,
+      reposted: reel.reposted,
+    );
+    if (!chosen || !mounted) return;
+    try {
+      final updated = await _apply((r) => r.toggleRepost(reel.id));
+      if (!mounted) return;
+      showTopToast(
+        context,
+        message: updated.reposted
+            ? l10n.reelsRepostedToast
+            : l10n.repostRemovedToast,
+        kind: updated.reposted ? ToastKind.success : ToastKind.info,
+      );
+    } on Object {
+      if (mounted) {
+        showTopToast(
+          context,
+          message: l10n.repostFailedToast,
+          kind: ToastKind.error,
+        );
+      }
+    }
+  }
+
   Future<void> _follow(Reel reel) async {
     setState(() => _followed.add(reel.designer));
     await ref
@@ -190,9 +237,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
           left: 0,
           right: 0,
           top: 0,
-          child: SafeArea(
-            bottom: false,
-            child: onDark(Builder(builder: _header)),
+          child: Padding(
+            padding: EdgeInsets.only(
+              top: context.windowClass.hasRail ? _playerHeaderTop : 0,
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: onDark(Builder(builder: _header)),
+            ),
           ),
         ),
         if (_toast != null)
@@ -234,8 +286,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     final windowClass = context.windowClass;
     final size = MediaQuery.sizeOf(context);
     final panel = windowClass.isExpanded && _commentsOpen;
+    final inset = playerInset(size.height);
     final room = size.width - 2 * _playerMargin;
-    final fromHeight = (size.height - 2 * _playerTop) * 9 / 16;
+    final fromHeight = (size.height - 2 * inset) * 9 / 16;
     final fromWidth = panel ? (room - _playerGap) / 2 : room;
     final width = math.max<double>(0, math.min(fromHeight, fromWidth));
     final height = width * 16 / 9;
@@ -261,7 +314,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     // Centred on the whole window when that clears the rail, else in the
     // space right of it.
     final ios = AppPlatform.resolve(context).isIos;
-    final clear = AdaptiveMetrics.railClear(ios: ios);
+    final clear = AdaptiveMetrics.railClear(
+      ios: ios,
+      leftInset: WindowInfo.maybeOf(context)?.leftInset ?? 0,
+    );
     final windowWidth = context.windowSize.width;
     final group = panel ? 2 * width + _playerGap : width;
     final windowLeft = (windowWidth - group) / 2;
@@ -300,14 +356,17 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     final ink = context.appColors.textOnMedia;
     return AppHeader(
       style: AppHeaderStyle.reels,
-      leading: AppIconButton(
-        icon: AppIcons.plus,
-        size: AppIconButtonSize.l,
-        style: AppIconButtonStyle.bare,
-        iconColor: ink,
-        semanticLabel: l10n.homeCreateLabel,
-        onPressed: () => unawaited(showCreateChooser(context)),
-      ),
+      // The rail carries Create from medium windows up.
+      leading: context.windowClass.hasRail
+          ? null
+          : AppIconButton(
+              icon: AppIcons.plus,
+              size: AppIconButtonSize.l,
+              style: AppIconButtonStyle.bare,
+              iconColor: ink,
+              semanticLabel: l10n.homeCreateLabel,
+              onPressed: () => unawaited(showCreateChooser(context)),
+            ),
       center: AppFeedTabs<ReelsTab>(
         tabs: <(ReelsTab, String)>[
           (ReelsTab.reels, l10n.reelsTabReels),
@@ -425,7 +484,15 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             onFollow: () => unawaited(runAction(context, () => _follow(reel))),
             onLook: () {
               final post = reel.lookPostId;
-              if (post != null) unawaited(showLookSheet(context, postId: post));
+              if (post != null) {
+                unawaited(
+                  showLookSheet(
+                    context,
+                    postId: post,
+                    title: reel.lookLabel?.split(' · ').first,
+                  ),
+                );
+              }
             },
             onLike: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleLike(reel.id))),
@@ -439,12 +506,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 showReelCommentsSheet(context, reelId: reel.id, now: now),
               );
             },
-            onRepost: () => unawaited(
-              runAction(context, () async {
-                final updated = await _apply((r) => r.toggleRepost(reel.id));
-                if (updated.reposted) _showToast(l10n.reelsRepostedToast);
-              }),
-            ),
+            onRepost: () => unawaited(_repost(reel)),
             onShare: () => unawaited(_share(reel)),
             onSave: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleSave(reel.id))),

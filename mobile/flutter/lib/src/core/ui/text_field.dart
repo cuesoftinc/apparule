@@ -18,11 +18,13 @@ class AppTextField extends StatefulWidget {
     this.helperText,
     this.errorText,
     this.unit,
+    this.unitLeading = false,
     this.enabled = true,
     this.readOnly = false,
     this.obscureText = false,
     this.autofocus = false,
     this.maxLines = 1,
+    this.minLines,
     this.maxLength,
     this.keyboardType,
     this.textInputAction,
@@ -47,11 +49,17 @@ class AppTextField extends StatefulWidget {
 
   /// Unit suffix (Figma `showUnit`), for example `in`.
   final String? unit;
+
+  /// Draws [unit] before the value (a currency symbol) instead of after it.
+  final bool unitLeading;
   final bool enabled;
   final bool readOnly;
   final bool obscureText;
   final bool autofocus;
   final int maxLines;
+
+  /// The fewest lines shown; the field grows to [maxLines] as it fills.
+  final int? minLines;
   final int? maxLength;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
@@ -146,6 +154,15 @@ class _AppTextFieldState extends State<AppTextField> {
       ),
       child: Row(
         children: <Widget>[
+          if (widget.unit != null && widget.unitLeading) ...<Widget>[
+            Text(
+              widget.unit!,
+              style: typography.bodyStrong.copyWith(
+                color: colors.textSecondary,
+              ),
+            ),
+            const SizedBox(width: AppSpaceTokens.s8),
+          ],
           Expanded(
             child: TextField(
               controller: widget.controller,
@@ -154,6 +171,7 @@ class _AppTextFieldState extends State<AppTextField> {
               readOnly: widget.readOnly,
               obscureText: widget.obscureText,
               autofocus: widget.autofocus,
+              minLines: widget.obscureText ? null : widget.minLines,
               maxLines: widget.obscureText ? 1 : widget.maxLines,
               maxLength: widget.maxLength,
               keyboardType: widget.keyboardType,
@@ -182,7 +200,7 @@ class _AppTextFieldState extends State<AppTextField> {
               ),
             ),
           ),
-          if (widget.unit != null) ...<Widget>[
+          if (widget.unit != null && !widget.unitLeading) ...<Widget>[
             const SizedBox(width: AppSpaceTokens.s8),
             Text(
               widget.unit!,

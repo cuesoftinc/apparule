@@ -20,6 +20,7 @@ Future<void> _open(WidgetTester tester, Size size) async {
   useWindow(tester, size);
   await pumpBootedApp(
     tester,
+    reducedMotion: true,
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),

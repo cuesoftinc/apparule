@@ -4,6 +4,7 @@ import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
+import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
@@ -28,6 +29,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'in_memory_persistence.dart';
+import 'reduced_motion.dart';
 
 /// Boots the full app (router included) over the fake set, optionally
 /// seeded — mirrors the entrypoints' composition. [preferences] mocks
@@ -40,11 +42,15 @@ import 'in_memory_persistence.dart';
 /// start, or reuse one instance across pumps to simulate a relaunch).
 /// [settle] false stops after the FIRST frame — the boot-flow suite
 /// asserts the restore gate before the session value lands.
+/// [reducedMotion] runs the app under the platform's reduced-motion flag, so
+/// the skeleton sweeps of pictures that never decode in a widget test (the
+/// seed assets) stand still and `pumpAndSettle` settles.
 Future<void> pumpBootedApp(
   WidgetTester tester, {
   AuthRepository? authRepository,
   PersistenceService? persistenceService,
   bool settle = true,
+  bool reducedMotion = false,
   CameraService? cameraService,
   MediaPickerService? mediaPickerService,
   MeasurementRepository? measurementRepository,
@@ -57,9 +63,11 @@ Future<void> pumpBootedApp(
   ConversationRepository? conversationRepository,
   ReelRepository? reelRepository,
   StoryRepository? storyRepository,
+  ViewerPersona? viewerPersona,
   List<Override> overrides = const <Override>[],
   Map<String, Object> preferences = const <String, Object>{},
 }) async {
+  if (reducedMotion) disableTestAnimations(tester);
   SharedPreferences.setMockInitialValues(<String, Object>{
     'onboarding_seen': true,
     ...preferences,
@@ -86,6 +94,7 @@ Future<void> pumpBootedApp(
           conversationRepository: conversationRepository,
           reelRepository: reelRepository,
           storyRepository: storyRepository,
+          viewerPersona: viewerPersona,
         ),
         ...overrides,
       ],

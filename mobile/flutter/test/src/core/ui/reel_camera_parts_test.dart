@@ -218,7 +218,7 @@ void main() {
               child: TrimBar(
                 start: 0.2,
                 end: 0.8,
-                durationLabel: '0:24',
+                clip: const Duration(seconds: 30),
                 onChanged: (s, e) {
                   start = s;
                   end = e;

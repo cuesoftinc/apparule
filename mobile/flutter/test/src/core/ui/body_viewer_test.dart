@@ -37,7 +37,7 @@ void main() {
       expect(spec.modelSource, 'assets/body/sample.glb');
       expect(spec.angle, BodyViewAngle.front);
       expect(spec.environmentImage, kBodyViewerHdriUrl);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(BodyFigureSkeleton), findsOneWidget);
     });
 
     testWidgets('the Side and Back presets re-aim the camera', (tester) async {
@@ -93,7 +93,7 @@ void main() {
 
       surface.specs.last.onLoaded();
       await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(BodyFigureSkeleton), findsNothing);
     });
 
     testWidgets('falls back to a banner when the viewer reports an error', (
@@ -128,7 +128,7 @@ void main() {
       await tester.pump();
 
       expect(tester.element(find.byKey(const Key('surface'))), before);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(BodyFigureSkeleton), findsNothing);
     });
 
     testWidgets('the stage is a surface card with the 3D Preview tag', (

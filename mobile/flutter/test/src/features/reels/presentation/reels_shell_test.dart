@@ -32,6 +32,7 @@ void main() {
       try {
         await pumpBootedApp(
           tester,
+          reducedMotion: true,
           authRepository: AuthRepositoryFake(
             initialSession: AuthRepositoryFake.seedSession,
           ),

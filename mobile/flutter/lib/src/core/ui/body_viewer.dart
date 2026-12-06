@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:model_viewer_plus/model_viewer_plus.dart';
 
@@ -152,6 +153,33 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
   }
 }
 
+/// BodyFigureSkeleton — the body-shaped [Skeleton] block of Figma Your Body ·
+/// Loading (1045:214310, 200 by 327 in the 353 by 440 stage) that stands in
+/// the stage while the 3D model downloads: centred, 74% of the stage tall,
+/// in the same ratio. Nothing here is announced.
+class BodyFigureSkeleton extends StatelessWidget {
+  const BodyFigureSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final radii = Theme.of(context).extension<AppRadii>()!;
+    return ExcludeSemantics(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final height = box.maxHeight.isFinite ? box.maxHeight * 0.74 : 327.0;
+          return Center(
+            child: Skeleton.block(
+              width: height * 200 / 327,
+              height: height,
+              radius: radii.lg,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 /// BodyViewer3D — the Figma `Art · 3D Stage` (29:297): the photoreal 3D body
 /// (.glb from the body3d exporter) on a rounded surface stage with the
 /// "3D Preview" tag and a Front / Side / Back segmented control; web sibling
@@ -259,13 +287,7 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                     ),
                   ),
                 ),
-                if (!_loaded)
-                  const Center(
-                    child: SizedBox.square(
-                      dimension: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
+                if (!_loaded) const BodyFigureSkeleton(),
                 Positioned(
                   top: AppSpaceTokens.s12,
                   right: AppSpaceTokens.s14,

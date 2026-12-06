@@ -172,6 +172,7 @@ class _AccountDataBody extends StatelessWidget {
           title: l10n.accountDataDelete,
           detail: l10n.accountDataDeleteMeta,
           destructive: true,
+          plainIcon: true,
           onPressed: profile.deletionPending ? null : onDelete,
         ),
       ],

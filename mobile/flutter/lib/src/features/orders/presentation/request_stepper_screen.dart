@@ -1,6 +1,9 @@
+import 'dart:async' show unawaited;
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -26,6 +29,8 @@ import 'package:apparule/src/features/measurements/domain/measurement_session.da
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
+import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
+import 'package:apparule/src/features/orders/presentation/pad/request_pad.dart';
 import 'package:apparule/src/features/orders/presentation/request_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -201,10 +206,50 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       );
     }
 
+    final pad = context.windowClass.hasRail;
     final step = switch (state) {
-      AsyncData(:final value) => _buildStep(context, value),
+      AsyncData(:final value) => _buildStep(context, value, pad: pad),
       _ => null,
     };
+
+    void back() {
+      if (_step > 0) {
+        _goToStep(_step - 1);
+      } else if (context.canPop()) {
+        context.pop();
+      } else {
+        const HomeRoute().go(context);
+      }
+    }
+
+    if (pad) {
+      return PadPage(
+        title: l10n.profileRequestOutfit,
+        onBack: back,
+        body: switch (state) {
+          AsyncData() => step!.body,
+          AsyncError() => PadStepFrame(
+            step: 1,
+            steps: _steps,
+            child: PadSnapshotError(
+              onRetry: () =>
+                  ref.invalidate(requestViewModelProvider(widget.postId)),
+            ),
+          ),
+          _ => PadStepFrame(
+            step: 1,
+            steps: _steps,
+            child: PadSnapshotLoading(
+              cta: Button(
+                label: l10n.requestContinue,
+                expand: true,
+                onPressed: null,
+              ),
+            ),
+          ),
+        },
+      );
+    }
 
     return AppScreen(
       onBack: () {
@@ -231,6 +276,22 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     );
   }
 
+  Future<void> _pickNeedBy(BuildContext context) async {
+    final l10n = context.l10n;
+    final now = DateTime.now();
+    final picked = await showAppDateSheet(
+      context,
+      title: l10n.requestNeedByLabel,
+      confirmLabel: l10n.dateSheetConfirm,
+      previousMonthLabel: l10n.dateSheetPreviousMonth,
+      nextMonthLabel: l10n.dateSheetNextMonth,
+      initial: _needBy ?? now.add(const Duration(days: 30)),
+      first: now,
+      last: now.add(const Duration(days: 365)),
+    );
+    if (picked != null) setState(() => _needBy = picked);
+  }
+
   void _goToStep(int step) => setState(() {
     _steppedBack = step < _step;
     _step = step;
@@ -238,8 +299,9 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
 
   ({Widget body, Widget? cta}) _buildStep(
     BuildContext context,
-    RequestContext requestContext,
-  ) {
+    RequestContext requestContext, {
+    bool pad = false,
+  }) {
     _prefillDelivery(requestContext.lastDelivery);
     _preselectSession(requestContext.sessions);
     final session = _selectedSession(requestContext);
@@ -250,11 +312,6 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     final l10n = context.l10n;
     switch (_step) {
       case 0:
-        body = _SnapshotStep(
-          sessions: requestContext.sessions,
-          selectedId: _sessionId,
-          onSelect: (id) => setState(() => _sessionId = id),
-        );
         // The Figma empty frame has no Continue: nothing to continue with.
         cta = requestContext.sessions.isEmpty
             ? null
@@ -263,63 +320,138 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 expand: true,
                 onPressed: session == null ? null : () => _goToStep(1),
               );
+        body = pad && requestContext.sessions.isNotEmpty
+            ? PadSnapshotStep(
+                sessions: requestContext.sessions,
+                selectedId: _sessionId,
+                onSelect: (id) => setState(() => _sessionId = id),
+                now: now,
+                cta: cta,
+              )
+            : _SnapshotStep(
+                sessions: requestContext.sessions,
+                selectedId: _sessionId,
+                onSelect: (id) => setState(() => _sessionId = id),
+              );
       case 1:
         final budgetKobo = parseAmountMinor(
           _budget.text,
           currency: requestContext.post.currency,
         );
         final basePrice = requestContext.post.basePriceCents;
-        body = _DetailsStep(
-          notes: _notes,
-          budget: _budget,
-          recipient: _recipient,
-          line1: _line1,
-          city: _city,
-          state: _state,
-          country: _country,
-          phone: _phone,
-          needBy: _needBy,
-          onNeedBy: (date) => setState(() => _needBy = date),
-          // D14/D44: gating and warnings re-derive as the user types.
-          onFieldChanged: () => setState(() {}),
-          // D44 (web budgetWarning/turnaroundWarning parity): soft
-          // warnings — warn, never block.
-          budgetBelowBase:
-              basePrice != null && budgetKobo != null && budgetKobo < basePrice,
-          turnaroundDays: turnaroundTight(requestContext.post, _needBy, now)
-              ? requestContext.post.turnaroundDays
-              : null,
-          currency: requestContext.post.currency,
-        );
         cta = Button(
           label: l10n.requestContinue,
           expand: true,
           // D14: a blank address/phone can never advance to submit.
           onPressed: _deliveryComplete ? () => _goToStep(2) : null,
         );
+        final turnaround = turnaroundTight(requestContext.post, _needBy, now)
+            ? requestContext.post.turnaroundDays
+            : null;
+        final below =
+            basePrice != null && budgetKobo != null && budgetKobo < basePrice;
+        body = pad
+            ? PadDetailsStep(
+                notes: _notes,
+                budget: _budget,
+                recipient: _recipient,
+                line1: _line1,
+                city: _city,
+                state: _state,
+                country: _country,
+                phone: _phone,
+                needBy: _needBy,
+                onPickNeedBy: () => unawaited(_pickNeedBy(context)),
+                onFieldChanged: () => setState(() {}),
+                budgetBelowBase: below,
+                turnaroundDays: turnaround,
+                currency: requestContext.post.currency,
+                cta: cta,
+              )
+            : _DetailsStep(
+                notes: _notes,
+                budget: _budget,
+                recipient: _recipient,
+                line1: _line1,
+                city: _city,
+                state: _state,
+                country: _country,
+                phone: _phone,
+                needBy: _needBy,
+                onNeedBy: (date) => setState(() => _needBy = date),
+                // D14/D44: gating and warnings re-derive as the user types.
+                onFieldChanged: () => setState(() {}),
+                // D44 (web budgetWarning/turnaroundWarning parity): soft
+                // warnings — warn, never block.
+                budgetBelowBase:
+                    basePrice != null &&
+                    budgetKobo != null &&
+                    budgetKobo < basePrice,
+                turnaroundDays:
+                    turnaroundTight(requestContext.post, _needBy, now)
+                    ? requestContext.post.turnaroundDays
+                    : null,
+                currency: requestContext.post.currency,
+              );
       default:
-        body = _ReviewStep(
-          requestContext: requestContext,
-          session: session,
-          needBy: _needBy,
-          notes: _notes.text,
-          budget: _budget.text,
-          line1: _line1.text,
-          city: _city.text,
-          state: _state.text,
-          failure: _failure,
-        );
-        cta = Button(
-          label: l10n.requestSubmit,
-          loading: _submitting,
-          expand: true,
-          onPressed: () => _submit(requestContext),
-        );
+        final duplicate = _failure == OrderErrorCode.duplicateRequest;
+        cta = pad && duplicate
+            ? Button(
+                label: l10n.requestViewOrders,
+                expand: true,
+                onPressed: () => const OrdersRoute().go(context),
+              )
+            : Button(
+                label: l10n.requestSubmit,
+                loading: _submitting,
+                loadingLabel: pad ? l10n.padRequestSubmitting : null,
+                expand: true,
+                onPressed: () => _submit(requestContext),
+              );
+        body = pad
+            ? PadReviewStep(
+                requestContext: requestContext,
+                session: session,
+                needBy: _needBy,
+                notes: _notes.text,
+                budget: _budget.text,
+                recipient: _recipient.text,
+                line1: _line1.text,
+                city: _city.text,
+                failure: _failure,
+                cta: cta,
+              )
+            : _ReviewStep(
+                requestContext: requestContext,
+                session: session,
+                needBy: _needBy,
+                notes: _notes.text,
+                budget: _budget.text,
+                line1: _line1.text,
+                city: _city.text,
+                state: _state.text,
+                failure: _failure,
+              );
     }
 
     // The Figma empty frame is the state alone: no step indicator.
     if (_step == 0 && requestContext.sessions.isEmpty) {
       return (body: body, cta: null);
+    }
+
+    // The iPad frames keep Continue and Submit in the page, under the body.
+    if (pad) {
+      return (
+        body: PadStepFrame(
+          step: _step + 1,
+          steps: _steps,
+          child: StepSlide(
+            reverse: _steppedBack,
+            child: KeyedSubtree(key: ValueKey<int>(_step), child: body),
+          ),
+        ),
+        cta: null,
+      );
     }
 
     return (
@@ -892,6 +1024,13 @@ class _SuccessView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (context.windowClass.hasRail) {
+      return PadRequestSent(
+        designer: designerUsername,
+        onViewOrder: () =>
+            OrderDetailRoute(id: order.id).pushReplacement(context),
+      );
+    }
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;

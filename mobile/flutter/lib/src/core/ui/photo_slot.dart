@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppPhotoSlot — the Figma `Photo Slot` (76:601): a rounded media frame for
@@ -45,12 +46,7 @@ class AppPhotoSlot extends StatelessWidget {
           fit: StackFit.expand,
           children: <Widget>[
             ColoredBox(color: colors.bgRaised),
-            if (image != null)
-              Image(
-                image: image!,
-                fit: BoxFit.cover,
-                excludeFromSemantics: true,
-              ),
+            if (image != null) SkeletonImage(image: image!),
             ?child,
           ],
         ),

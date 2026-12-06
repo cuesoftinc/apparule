@@ -1,7 +1,13 @@
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
+import 'dart:async' show unawaited;
+
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/ui/adaptive/menu_card.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/features/feed/presentation/look_sheet.dart';
+import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,65 +18,112 @@ import 'package:material_ui/material_ui.dart';
 /// and Reel items are live).
 
 /// Create Menu (Figma 539:51463): Story for everyone, Look and Reel for a
-/// designer. Opened by the plus in the Home and Reels headers.
-Future<void> showCreateMenu(BuildContext context) => Sheet.show<void>(
-  context,
-  title: 'Create',
-  child: Consumer(
-    builder: (context, ref, _) {
-      final designer = ref.watch(viewerPersonaProvider).isDesigner;
-      void go(GoRouteData route) {
-        Navigator.of(context).pop();
-        route.go(context);
-      }
+/// designer. On medium and expanded windows it is the 320 wide card of the
+/// iPad frames, centred over a clear scrim, and the plus opens it.
+Future<void> showCreateMenu(BuildContext context) {
+  final card = !context.windowClass.isCompact;
+  Widget rows(BuildContext sheet, WidgetRef ref) {
+    final designer =
+        ref.watch(profileViewModelProvider).value?.designerEnabled ?? false;
+    void go(GoRouteData route) {
+      Navigator.of(sheet).pop();
+      if (context.mounted) unawaited(route.push<void>(context));
+    }
 
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        MenuItem(
+          icon: AppIcons.camera,
+          label: 'Story',
+          detail: card ? null : 'Shared for 24 hours',
+          dense: card,
+          onPressed: () => go(const StoryCreatorRoute()),
+        ),
+        if (designer) ...<Widget>[
           MenuItem(
-            icon: AppIcons.camera,
-            label: 'Story',
-            detail: 'Shared for 24 hours',
-            onPressed: () => go(const StoryCreatorRoute()),
+            icon: AppIcons.tryOn,
+            label: 'Look',
+            detail: card ? null : 'Post a look for sale',
+            dense: card,
+            onPressed: () => go(const ComposerRoute()),
           ),
-          if (designer) ...<Widget>[
-            MenuItem(
-              icon: AppIcons.tryOn,
-              label: 'Look',
-              detail: 'Post a look for sale',
-              onPressed: () => go(const ComposerRoute()),
-            ),
-            MenuItem(
-              icon: AppIcons.reels,
-              label: 'Reel',
-              detail: 'Up to 90 seconds',
-              onPressed: () => go(const ReelRecordRoute()),
-            ),
-          ],
+          MenuItem(
+            icon: AppIcons.reels,
+            label: 'Reel',
+            detail: card ? null : 'Up to 90 seconds',
+            dense: card,
+            onPressed: () => go(const ReelRecordRoute()),
+          ),
         ],
-      );
-    },
-  ),
-);
+      ],
+    );
+  }
 
-/// Repost Sheet (Figma 547:53228): repost, or remove a repost, of the post
-/// or Reel [subjectId].
-Future<void> showRepostSheet(
+  if (card) {
+    return showMenuCard<void>(
+      context,
+      child: Consumer(builder: (sheet, ref, _) => rows(sheet, ref)),
+    );
+  }
+  return Sheet.show<void>(
+    context,
+    title: 'Create',
+    child: Consumer(builder: (sheet, ref, _) => rows(sheet, ref)),
+  );
+}
+
+/// Repost Sheet (Figma 547:53228): the 360 wide card of medium and expanded
+/// windows with one row, Repost to Your Profile, or Remove Repost while
+/// [reposted]. Completes with true when the row is tapped; phones repost
+/// with the button itself and never open it.
+Future<bool> showRepostSheet(
   BuildContext context, {
   required String subjectId,
-}) => Sheet.show<void>(
-  context,
-  title: 'Repost',
-  child: const SizedBox(height: 120),
-);
+  bool reposted = false,
+}) async {
+  final l10n = context.l10n;
+  final chosen = await Sheet.show<bool>(
+    context,
+    title: l10n.reelsRepost,
+    glass: true,
+    cardWidth: 360,
+    compactHead: true,
+    bodyPadding: EdgeInsets.zero,
+    child: Builder(
+      builder: (sheet) => MenuItem(
+        icon: AppIcons.repost,
+        label: reposted ? l10n.repostSheetRemove : l10n.repostSheetAdd,
+        dense: true,
+        onPressed: () => Navigator.of(sheet).pop(true),
+      ),
+    ),
+  );
+  return chosen ?? false;
+}
 
-/// Look Sheet (Figma 539:39449): the look behind [postId] with Try On.
-Future<void> showLookSheet(BuildContext context, {required String postId}) =>
-    Sheet.show<void>(
+/// Look Sheet (Figma 539:39449): the look behind [postId] with Try On, the
+/// card of medium and expanded windows. [title] is the look's name where
+/// the caller has it; [tryOn] makes Try On the primary button.
+Future<void> showLookSheet(
+  BuildContext context, {
+  required String postId,
+  String? title,
+  bool tryOn = false,
+}) {
+  if (context.windowClass.isCompact) {
+    return Sheet.show<void>(
       context,
       title: 'Look',
       child: const SizedBox(height: 160),
     );
+  }
+  return Sheet.showCard<void>(
+    context,
+    (_) =>
+        LookSheet(postId: postId, outer: context, title: title, tryOn: tryOn),
+  );
+}
 
 /// Ad Menu (Figma 520:51464): the options on a sponsored post or story.
 Future<void> showAdMenuSheet(

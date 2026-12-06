@@ -2453,6 +2453,318 @@
   "@storyShutterLabel": {
     "description": "Story capture shutter."
   },
+  "padOrdersFilterAll": "All",
+  "padOrdersFilterActive": "In Progress",
+  "padOrdersFilterDone": "Completed",
+  "padOrdersLoadFailedTitle": "Couldn’t load your orders",
+  "padOrdersLoadFailedBody": "Check your connection and try again.",
+  "padTryAgain": "Try Again",
+  "padOrderTitlePlain": "Order",
+  "padProgress": "Progress",
+  "padTimelineQuoted": "Quoted",
+  "padTimelinePaid": "Paid",
+  "padTimelineInProgress": "In Progress",
+  "padTimelineDisputed": "Disputed",
+  "padNoticeRequestedTitle": "Waiting for a quote",
+  "padNoticeQuotedTitle": "Quote received",
+  "padNoticeDeclinedTitle": "Request declined",
+  "padNoticePaidTitle": "Payment received",
+  "padNoticeInProgressTitle": "In progress",
+  "padNoticeShippedTitle": "On its way",
+  "padNoticeShippedBody": "Confirm delivery once it arrives.",
+  "padNoticeDeliveredTitle": "Delivered",
+  "padNoticeDeliveredBody": "Your outfit has arrived. Thank you for confirming.",
+  "padNoticeDisputedTitle": "Dispute open",
+  "padNoticeDisputedBody": "Our team is reviewing it and will message you.",
+  "padNoticeRefundedTitle": "Refund issued",
+  "padNoticeRefundedBody": "Your payment was returned to you.",
+  "padNoticeCancelledTitle": "Request cancelled",
+  "padNoticeCancelledBody": "This order was cancelled and no payment was taken.",
+  "padNoticeQuotedBody": "Pay in Apparule so your money stays protected.",
+  "padNoticeDRequestedTitle": "New request",
+  "padNoticeDRequestedBody": "Send a quote or decline this request.",
+  "padNoticeDQuotedTitle": "Quote sent",
+  "padNoticeDQuotedBody": "Waiting for the customer to pay.",
+  "padNoticeDPaidTitle": "Payment held",
+  "padNoticeDPaidBody": "Start work when you are ready.",
+  "padNoticeDInProgressTitle": "In progress",
+  "padNoticeDInProgressBody": "Mark it shipped when it is on its way.",
+  "padNoticeDShippedBody": "The customer will confirm delivery.",
+  "padNoticeDDeliveredBody": "Your payout has been released.",
+  "padNoticeDDeclinedBody": "You declined this request.",
+  "padMessageDesigner": "Message Designer",
+  "padMessageCustomer": "Message Customer",
+  "padMessageSupport": "Message Support",
+  "padCancelRequest": "Cancel Request",
+  "padDeclineQuote": "Decline Quote",
+  "padRequestAnother": "Request Another Outfit",
+  "padDetailsMeasurements": "Measurements",
+  "padDetailsDelivery": "Delivery",
+  "padDetailsNotes": "Notes",
+  "padDisputeTitle": "Open a Dispute",
+  "padDisputeReason": "Reason",
+  "padDisputeDetails": "Details",
+  "padDisputeHint": "The designer and Apparule support will both see this.",
+  "padDisputeAddPhotos": "Add Photos",
+  "padDisputeSubmit": "Submit Dispute",
+  "padDisputeFailedTitle": "Couldn’t submit your dispute",
+  "padDisputeFailedBody": "Check your connection and try again.",
+  "padRequestStep2Heading": "Delivery and Notes",
+  "padRequestSentTitle": "Request sent",
+  "padRequestDuplicateBody": "Open it from your orders to follow up.",
+  "padSelectOrderTitle": "Select an order",
+  "padSelectOrderBody": "Pick an order to see its progress here.",
+  "padOrderTitle": "Order {number}",
+  "@padOrderTitle": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "padNoticeRequestedBody": "{name} usually replies within a day.",
+  "@padNoticeRequestedBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "padNoticeDeclinedBody": "{name} can’t take this outfit. You can request another.",
+  "@padNoticeDeclinedBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "padNoticePaidBody": "{name} will start your outfit soon.",
+  "@padNoticePaidBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "padNoticeInProgressBody": "{name} is making your outfit.",
+  "@padNoticeInProgressBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "padRequestSentBody": "{name} usually replies within a day.",
+  "@padRequestSentBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "padRequestReviewDesigner": "{designer} · {price}",
+  "@padRequestReviewDesigner": {
+    "placeholders": {
+      "designer": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "padOrdersNoneTitle": "Nothing here yet",
+  "padRequestStep1Sub": "Choose the measurements the designer will use.",
+  "padRequestAddress": "Address",
+  "padRequestHintName": "Full name",
+  "padRequestHintAddress": "Street address",
+  "padRequestHintCity": "City",
+  "padRequestHintNotes": "Anything the designer should know",
+  "padRequestOptional": "Optional",
+  "padRequestBudgetBelow": "This is below the designer’s usual price. You can still continue.",
+  "padRequestSubmitting": "Submitting…",
+  "padRequestSendFailedTitle": "Couldn’t send your request",
+  "padRequestSendFailedBody": "Your request is saved. Nothing was sent.",
+  "requestStaleTitle": "This snapshot is over 90 days old",
+  "requestStaleBody": "Your fit may have changed. A new scan gives the best result.",
+  "padRequestLoadFailedTitle": "Couldn’t load your snapshots",
+  "lookSheetRequest": "Request This Look",
+  "@lookSheetRequest": {
+    "description": "iPad Look Sheet: the request button."
+  },
+  "lookSheetReady": "Made to Measure, ready in {days} days",
+  "@lookSheetReady": {
+    "description": "iPad Look Sheet: the made to measure terms.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "lookSheetErrorTitle": "Couldn’t load this look",
+  "@lookSheetErrorTitle": {
+    "description": "iPad Look Sheet: the error state title."
+  },
+  "repostSheetAdd": "Repost to Your Profile",
+  "@repostSheetAdd": {
+    "description": "iPad Repost Sheet: the repost row."
+  },
+  "repostSheetRemove": "Remove Repost",
+  "@repostSheetRemove": {
+    "description": "iPad Repost Sheet: the row while reposted."
+  },
+  "repostRemovedToast": "Repost removed",
+  "@repostRemovedToast": {
+    "description": "iPad toast after removing a repost."
+  },
+  "repostFailedToast": "Couldn’t repost. Try again.",
+  "@repostFailedToast": {
+    "description": "iPad toast when a repost fails."
+  },
+  "reelCreatorTitle": "New Reel",
+  "@reelCreatorTitle": {
+    "description": "Reel creator Details title."
+  },
+  "reelCaptureHint": "Hold to record · up to 90 s",
+  "@reelCaptureHint": {
+    "description": "Reel camera hint over the mode strip."
+  },
+  "reelShutterLabel": "Hold to record",
+  "@reelShutterLabel": {
+    "description": "Reel camera shutter."
+  },
+  "reelTooShort": "Hold for at least 3 seconds",
+  "@reelTooShort": {
+    "description": "Toast when a Reel recording is under 3 s."
+  },
+  "reelTrimStart": "Start {time}",
+  "@reelTrimStart": {
+    "description": "Trim bar start time.",
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "reelTrimEnd": "End {time}",
+  "@reelTrimEnd": {
+    "description": "Trim bar end time.",
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "reelTrimSelected": "{seconds} s selected",
+  "@reelTrimSelected": {
+    "description": "Trim bar kept length.",
+    "placeholders": {
+      "seconds": {"type": "int"}
+    }
+  },
+  "reelTrimStartLabel": "Trim start",
+  "@reelTrimStartLabel": {
+    "description": "Trim bar start handle."
+  },
+  "reelTrimEndLabel": "Trim end",
+  "@reelTrimEndLabel": {
+    "description": "Trim bar end handle."
+  },
+  "reelCoverLabel": "Cover",
+  "@reelCoverLabel": {
+    "description": "Cover picker title."
+  },
+  "reelCoverHint": "Pick a frame or upload",
+  "@reelCoverHint": {
+    "description": "Cover picker hint."
+  },
+  "reelCoverFrame": "Cover {number}",
+  "@reelCoverFrame": {
+    "description": "Cover picker frame.",
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "reelCoverUpload": "Upload a cover",
+  "@reelCoverUpload": {
+    "description": "Cover picker upload tile."
+  },
+  "reelCaptionLabel": "Caption",
+  "@reelCaptionLabel": {
+    "description": "Reel caption field."
+  },
+  "reelCaptionCount": "{count} of {max} characters",
+  "@reelCaptionCount": {
+    "description": "Reel caption helper.",
+    "placeholders": {
+      "count": {"type": "int"},
+      "max": {"type": "int"}
+    }
+  },
+  "reelLookLabel": "Tagged Look",
+  "@reelLookLabel": {
+    "description": "Reel tagged look field."
+  },
+  "reelLookHint": "Choose a look",
+  "@reelLookHint": {
+    "description": "Reel tagged look placeholder."
+  },
+  "reelPriceLabel": "Price",
+  "@reelPriceLabel": {
+    "description": "Reel price field."
+  },
+  "reelPriceHelper": "Buyers also see it in their own currency.",
+  "@reelPriceHelper": {
+    "description": "Reel price helper."
+  },
+  "reelRulesNote": "Your Reel is checked against our rules before it goes live.",
+  "@reelRulesNote": {
+    "description": "Reel Details note."
+  },
+  "reelPostLabel": "Post Reel",
+  "@reelPostLabel": {
+    "description": "Reel Details post button."
+  },
+  "reelCheckFailedTitle": "Couldn’t check this Reel",
+  "@reelCheckFailedTitle": {
+    "description": "Reel Details error title."
+  },
+  "reelCheckFailedBody": "Check your connection and post it again.",
+  "@reelCheckFailedBody": {
+    "description": "Reel Details error body."
+  },
+  "reelDesignersOnlyTitle": "Reels are for designers",
+  "@reelDesignersOnlyTitle": {
+    "description": "Reel creator no access title."
+  },
+  "reelDesignersOnlyCamera": "Switch to a designer account to post Reels.",
+  "@reelDesignersOnlyCamera": {
+    "description": "Reel camera no access body."
+  },
+  "reelDesignersOnlyDetails": "Become a designer to post Reels and tag your looks.",
+  "@reelDesignersOnlyDetails": {
+    "description": "Reel Details no access body."
+  },
+  "reelPostingCardTitle": "Your Reel",
+  "@reelPostingCardTitle": {
+    "description": "Reel posting card title."
+  },
+  "reelPostFailedCard": "Couldn’t process this video",
+  "@reelPostFailedCard": {
+    "description": "Reel posting card failed line."
+  },
+  "reelPostFailedNote": "Your Reel was saved as a draft. Try again when you are back online.",
+  "@reelPostFailedNote": {
+    "description": "Reel posting failed note."
+  },
+  "reelPostingGoneBody": "Try again in a moment, or check your account.",
+  "@reelPostingGoneBody": {
+    "description": "Reel posting no access body."
+  },
+  "reelPostedToast": "Your Reel is live",
+  "@reelPostedToast": {
+    "description": "Toast when a Reel finished posting after the person left."
+  },
+  "reelPostFailedToast": "Couldn’t post your Reel",
+  "@reelPostFailedToast": {
+    "description": "Toast when a Reel failed after the person left."
+  },
   "messagesRequestsErrorTitle": "Couldn’t load your requests",
   "@messagesRequestsErrorTitle": {
     "description": "Requests error title on iPad windows."

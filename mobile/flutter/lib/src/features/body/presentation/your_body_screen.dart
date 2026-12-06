@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
@@ -32,6 +33,8 @@ class YourBodyScreen extends ConsumerStatefulWidget {
     this.onBack,
     this.onRetake,
     this.onTryLooks,
+    this.profile,
+    this.showTryLooks = true,
     this.platform,
     this.surfaceBuilder = modelViewerSurface,
     super.key,
@@ -44,6 +47,13 @@ class YourBodyScreen extends ConsumerStatefulWidget {
 
   /// "Try Looks on Your Body": on to the looks to try.
   final VoidCallback? onTryLooks;
+
+  /// The body to draw instead of the newest saved scan (the capture result,
+  /// before it is saved).
+  final BodyProfile? profile;
+
+  /// Draws "Try Looks on Your Body" under the body; off for an unsaved scan.
+  final bool showTryLooks;
   final AppPlatform? platform;
   final BodyViewerSurfaceBuilder surfaceBuilder;
 
@@ -97,7 +107,10 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final body = ref.watch(yourBodyViewModelProvider);
+    final given = widget.profile;
+    final body = given != null
+        ? AsyncData<BodyProfile?>(given)
+        : ref.watch(yourBodyViewModelProvider);
 
     return body.when(
       skipLoadingOnReload: true,
@@ -128,14 +141,19 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
         }
         return FitScreenFrame(
           header: _header(context, withRetake: true),
-          bottom: Button(
-            label: l10n.yourBodyTryLooks,
-            expand: true,
-            onPressed: _tryLooks,
-            platform: widget.platform,
-          ),
+          bottom: widget.showTryLooks
+              ? Button(
+                  label: l10n.yourBodyTryLooks,
+                  expand: true,
+                  onPressed: _tryLooks,
+                  platform: widget.platform,
+                )
+              : null,
           children: <Widget>[
             FitStageBlock(
+              alignment: context.windowClass.isCompact
+                  ? Alignment.center
+                  : Alignment.centerLeft,
               child: YourBodyStage(
                 key: ValueKey<int>(_viewerAttempt),
                 body: profile,

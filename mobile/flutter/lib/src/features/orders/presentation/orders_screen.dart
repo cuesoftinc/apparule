@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -8,6 +9,9 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_image.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/trailing_cap.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -16,6 +20,7 @@ import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
+import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,6 +56,12 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final windowClass = context.windowClass;
+    if (windowClass.hasRail) {
+      return windowClass.isExpanded
+          ? const OrdersSplit()
+          : const OrdersPadList();
+    }
     final l10n = context.l10n;
     final state = ref.watch(ordersViewModelProvider);
 
@@ -73,27 +84,42 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   }
 }
 
-/// The C8-orders-loading frame: card blocks where the cards will be.
+/// Figma Orders · Loading (563:34250): the 60 px filter row as three chip
+/// blocks, then three Order Card rows (112 px).
 class _OrdersSkeleton extends StatelessWidget {
   const _OrdersSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s12,
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s24,
-        ),
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: appScrollPadding(context, EdgeInsets.zero),
+        children: const <Widget>[
+          SizedBox(
+            height: _filterRowHeight,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s8,
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s8,
+              ),
+              child: Row(
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  Skeleton.block(width: 44, height: 44, round: true),
+                  Skeleton.block(width: 91, height: 44, round: true),
+                  Skeleton.block(width: 93, height: 44, round: true),
+                ],
+              ),
+            ),
+          ),
+          SkeletonRow(kind: SkeletonRowKind.orderCard),
+          SkeletonRow(kind: SkeletonRowKind.orderCard),
+          SkeletonRow(kind: SkeletonRowKind.orderCard),
+        ],
       ),
-      itemCount: 4,
-      separatorBuilder: (context, index) =>
-          const SizedBox(height: AppSpaceTokens.s12),
-      itemBuilder: (context, index) => const AppBone(height: 96),
     );
   }
 }
@@ -275,11 +301,11 @@ class _OrderCard extends StatelessWidget {
             children: <Widget>[
               ClipRRect(
                 borderRadius: BorderRadius.circular(radii.md),
-                child: Image(
-                  image: seedMediaImage(order.post.thumbUrl),
-                  width: 56,
-                  height: 56,
-                  fit: BoxFit.cover,
+                child: SizedBox.square(
+                  dimension: 56,
+                  child: SkeletonImage(
+                    image: seedMediaImage(order.post.thumbUrl),
+                  ),
                 ),
               ),
               Expanded(

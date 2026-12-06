@@ -34,8 +34,14 @@ class LoadingState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             SizedBox.square(
-              dimension: 28,
-              child: CircularProgressIndicator(strokeWidth: 3, color: ink),
+              dimension: 40,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                color: ink,
+                backgroundColor: tone == LoadingTone.onMedia
+                    ? null
+                    : colors.lineHairline,
+              ),
             ),
             if (label != null) ...<Widget>[
               const SizedBox(height: AppSpaceTokens.s12),
