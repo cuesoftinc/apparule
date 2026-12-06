@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { InboxItem } from "@/models";
 
-const repo = { inbox: vi.fn(), unread: vi.fn() };
+const repo = vi.hoisted(() => ({ inbox: vi.fn(), unread: vi.fn() }));
 vi.mock("@/models/repositories/messages-repo", () => ({ messagesRepo: repo }));
 
 import { INBOX_REFRESH_EVENT, useInbox } from "./use-inbox";
