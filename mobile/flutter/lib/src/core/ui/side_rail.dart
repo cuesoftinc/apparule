@@ -68,8 +68,7 @@ class AppSideRail extends StatelessWidget {
   static const double _padding = 8;
 
   /// Seven items plus the padding above and below: 466 high.
-  static const double height =
-      itemHeight * 7 + _padding * 2 + 2;
+  static const double height = itemHeight * 7 + _padding * 2 + 2;
 
   @override
   Widget build(BuildContext context) {
@@ -84,10 +83,9 @@ class AppSideRail extends StatelessWidget {
         ],
       ),
     );
-    return ios ? _IosRail(onMedia: onMedia, child: items) : _AndroidRail(
-      onMedia: onMedia,
-      child: items,
-    );
+    return ios
+        ? _IosRail(onMedia: onMedia, child: items)
+        : _AndroidRail(onMedia: onMedia, child: items);
   }
 }
 
@@ -185,8 +183,7 @@ class _RailItem extends StatelessWidget {
     final ink = selected ? colors.accentPressed : colors.textPrimary;
     final dot =
         (item == AdaptiveDestination.messages && rail.messagesUnread) ||
-        (item == AdaptiveDestination.notifications &&
-            rail.notificationsUnread);
+        (item == AdaptiveDestination.notifications && rail.notificationsUnread);
     final glyph = item == AdaptiveDestination.you
         ? Container(
             decoration: BoxDecoration(

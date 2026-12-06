@@ -45,7 +45,8 @@ class WindowInfo extends InheritedWidget {
 
 extension WindowContext on BuildContext {
   /// The window size: the provided [WindowInfo], else the media size.
-  Size get windowSize => WindowInfo.maybeOf(this)?.size ?? MediaQuery.sizeOf(this);
+  Size get windowSize =>
+      WindowInfo.maybeOf(this)?.size ?? MediaQuery.sizeOf(this);
 
   WindowClass get windowClass => WindowClass.of(windowSize);
 }
