@@ -44,6 +44,23 @@ class AdsRepositoryApi implements AdsRepository {
     return response.data ?? const <String, dynamic>{};
   }
 
+  AdViewer? _viewer;
+
+  @override
+  Future<AdViewer> viewer() async {
+    final cached = _viewer;
+    if (cached != null) return cached;
+    final me = await mapApiErrors(
+      () => _dio.get<Map<String, dynamic>>('/api/v1/me'),
+    );
+    final json = me.data!;
+    final designer = mapOf(json['designer']);
+    return _viewer = AdViewer(
+      username: json['username'] as String,
+      isDesigner: designer['enabled'] as bool? ?? false,
+    );
+  }
+
   @override
   Future<List<Campaign>> campaigns({CampaignStatus? status}) =>
       mapApiErrors(() async {

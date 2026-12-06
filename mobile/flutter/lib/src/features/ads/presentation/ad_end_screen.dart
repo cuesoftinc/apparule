@@ -76,7 +76,11 @@ class _AdEndScreenState extends ConsumerState<AdEndScreen> {
       ],
       body: switch (state) {
         AsyncData(:final value) => _Body(campaign: value),
-        AsyncError() => const _Body(),
+        AsyncError() => AppLoadFailed(
+          message: 'Could not load this campaign',
+          retryLabel: AdsText.retry,
+          onRetry: () => ref.invalidate(adsCampaignProvider(widget.id)),
+        ),
         _ => const _Body(),
       },
     );

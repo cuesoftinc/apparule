@@ -307,4 +307,29 @@ void main() {
       contains('noor'),
     );
   });
+
+  group('the signed-in account', () {
+    Future<AdViewer> viewerOf(Map<String, Object?> me) {
+      final rec = RecordingDio((o, body) {
+        expect(o.path, '/api/v1/me');
+        return jsonReply(200, me);
+      });
+      return AdsRepositoryApi(dio: rec.dio).viewer();
+    }
+
+    test('a designer account may advertise, read from /me', () async {
+      final viewer = await viewerOf({
+        'id': 'id-1',
+        'username': 'maisonadaora',
+        'designer': {'enabled': true},
+      });
+      expect(viewer.username, 'maisonadaora');
+      expect(viewer.isDesigner, isTrue);
+    });
+
+    test('an account with no designer profile may not', () async {
+      final viewer = await viewerOf({'id': 'id-2', 'username': 'temi'});
+      expect(viewer.isDesigner, isFalse);
+    });
+  });
 }

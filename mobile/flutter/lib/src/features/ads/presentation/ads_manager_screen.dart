@@ -101,6 +101,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
       onBack: () =>
           context.canPop() ? context.pop() : const ProfileRoute().go(context),
       backLabel: AdsText.back,
+      headerActionWidth: 96,
       headerAction: denied
           ? null
           : AppHeaderAction(

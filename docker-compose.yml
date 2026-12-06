@@ -148,7 +148,7 @@ services:
       # Stripe hosted Checkout for the other currencies: a test key from Stripe, or the local emulator below
       # (STRIPE_API_BASE=http://stripe-emulator:8091 with any sk_test_ key and the matching webhook secret).
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
-      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_local}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       STRIPE_API_BASE: ${STRIPE_API_BASE:-}
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-https://apparule.cuesoft.io}
       MODERATION_URL: ${MODERATION_URL:-http://moderation:8084}

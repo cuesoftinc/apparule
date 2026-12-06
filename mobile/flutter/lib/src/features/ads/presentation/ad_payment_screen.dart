@@ -94,7 +94,14 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
             ]
           : const <Widget>[],
       body: c == null
-          ? const SizedBox.shrink()
+          ? (state.hasError
+                ? AppLoadFailed(
+                    message: 'Could not load this campaign',
+                    retryLabel: AdsText.retry,
+                    onRetry: () =>
+                        ref.invalidate(adsCampaignProvider(widget.id)),
+                  )
+                : const _Loading())
           : ListView(
               padding: appScrollPadding(
                 context,
@@ -130,6 +137,11 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
                       style: type.caption.copyWith(color: colors.textSecondary),
                     ),
                   ),
+                AdSummaryRow(
+                  label: 'Total',
+                  emphasis: true,
+                  value: amount,
+                ),
                 const SizedBox(height: AppSpaceTokens.s16),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -152,8 +164,37 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
                         : () => _pay(c),
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Text(
+                    'Card details are entered with our payment provider.',
+                    style: type.caption.copyWith(color: colors.textSecondary),
+                  ),
+                ),
               ],
             ),
     );
   }
+}
+
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    physics: const NeverScrollableScrollPhysics(),
+    padding: appScrollPadding(
+      context,
+      const EdgeInsets.fromLTRB(20, 12, 20, 24),
+    ),
+    children: const <Widget>[
+      AppBone(height: 56),
+      SizedBox(height: AppSpaceTokens.s16),
+      AppBone(height: 44),
+      SizedBox(height: AppSpaceTokens.s8),
+      AppBone(height: 44),
+      SizedBox(height: AppSpaceTokens.s24),
+      AppBone(height: 120),
+    ],
+  );
 }

@@ -29,7 +29,6 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
-import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -41,10 +40,9 @@ import 'package:material_ui/material_ui.dart';
 /// The own posts a campaign can promote.
 final FutureProvider<List<Post>> adsOwnPostsProvider =
     FutureProvider.autoDispose<List<Post>>((ref) async {
-      final status = await ref.watch(designerStatusProvider.future);
-      final username = status.username;
-      if (!status.enabled || username == null) return const <Post>[];
-      return ref.watch(postRepositoryProvider).postsBy(username);
+      final viewer = await ref.watch(adsViewerProvider.future);
+      if (!viewer.isDesigner) return const <Post>[];
+      return ref.watch(postRepositoryProvider).postsBy(viewer.username);
     });
 
 /// A caption as a headline: at most 40 characters, cut at a word.
@@ -630,18 +628,20 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     ];
   }
 
+  /// Your posts as a grid of three equal columns (4:5 tiles on one gap); the
+  /// chosen one carries the accent frame.
   Widget _postGrid(BuildContext context, List<Post> posts) {
     final colors = context.appColors;
-    return SizedBox(
-      height: 168,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: posts.length,
-        separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s8),
-        itemBuilder: (context, i) {
-          final post = posts[i];
-          final selected = post.id == _postId;
-          return AppTapArea(
+    return GridView.count(
+      crossAxisCount: 3,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: AppSpaceTokens.s8,
+      crossAxisSpacing: AppSpaceTokens.s8,
+      childAspectRatio: 4 / 5,
+      children: <Widget>[
+        for (final post in posts)
+          AppTapArea(
             onPressed: () => setState(() {
               _postId = post.id;
               _post = post;
@@ -651,14 +651,15 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
             }),
             radius: BorderRadius.circular(context.appRadii.md),
             semanticLabel: post.caption,
-            selected: selected,
+            selected: post.id == _postId,
             builder: (context, state) => Container(
-              width: 134,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(context.appRadii.md),
                 border: Border.all(
-                  color: selected ? colors.accentDefault : Colors.transparent,
+                  color: post.id == _postId
+                      ? colors.accentDefault
+                      : Colors.transparent,
                   width: 3,
                 ),
                 color: colors.bgRaised,
@@ -671,9 +672,8 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                       excludeFromSemantics: true,
                     ),
             ),
-          );
-        },
-      ),
+          ),
+      ],
     );
   }
 

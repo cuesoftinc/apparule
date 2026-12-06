@@ -4,6 +4,12 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 
+/// The signed-in account as ads see it (its own username, designer or not).
+final FutureProvider<AdViewer> adsViewerProvider =
+    FutureProvider.autoDispose<AdViewer>(
+      (ref) => ref.watch(adsRepositoryProvider).viewer(),
+    );
+
 /// The viewer's campaigns, newest first.
 final FutureProvider<List<Campaign>> adsCampaignsProvider =
     FutureProvider.autoDispose<List<Campaign>>(

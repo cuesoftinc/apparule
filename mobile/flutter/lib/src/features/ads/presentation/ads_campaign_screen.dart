@@ -248,12 +248,18 @@ class _Body extends ConsumerWidget {
                 : 'Data appears once the ad runs',
             values: values,
             labels: <String>[for (final d in days) _initial(d.day)],
-            selected: selected,
-            kind: hasData ? DailyChartKind.bars : DailyChartKind.empty,
-            emptyLabel:
-                'No reach yet. Numbers appear once your ad starts running.',
+            selected: hasData ? selected : -1,
           ),
         ),
+        if (!hasData)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Text(
+              'No reach yet. Numbers appear once your ad starts running.',
+              textAlign: TextAlign.center,
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ),
         const SizedBox(height: AppSpaceTokens.s20),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),

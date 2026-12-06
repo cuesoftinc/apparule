@@ -23,6 +23,7 @@ class AppScreen extends StatelessWidget {
     this.onBack,
     this.backLabel,
     this.headerAction,
+    this.headerActionWidth = 80,
     this.actions = const <Widget>[],
     this.bottomBar,
     this.platform,
@@ -44,6 +45,10 @@ class AppScreen extends StatelessWidget {
 
   /// The header action slot, usually an `AppHeaderAction`.
   final Widget? headerAction;
+
+  /// The inline header's side slots grow to this when a text action is longer
+  /// than 80 px.
+  final double headerActionWidth;
 
   /// Pinned buttons under the body, drawn in the Figma `Actions` block.
   final List<Widget> actions;
@@ -73,6 +78,7 @@ class AppScreen extends StatelessWidget {
               onBack: onBack,
               backLabel: backLabel,
               trailing: headerAction,
+              trailingWidth: headerActionWidth,
               platform: platform,
             ),
             Expanded(

@@ -187,7 +187,7 @@ up-measure: ## Start the full stack with the Anny fit measuring captures (weight
 	SEGMENTATION_WITH_ANNY=true MEASURE_METHOD=anny_fit_v1 docker compose up --build -d
 
 up-stripe-emulator: ## Start the Anny stack with Stripe's hosted Checkout emulated and no Paystack, so every ad currency can be paid on a phone
-	PAYSTACK_CURRENCIES=XOF STRIPE_SECRET_KEY=sk_test_local STRIPE_API_BASE=http://stripe-emulator:8091 STRIPE_EMULATOR_URL=http://$$(ipconfig getifaddr en0):8091 \
+	PAYSTACK_CURRENCIES=XOF STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local STRIPE_API_BASE=http://stripe-emulator:8091 STRIPE_EMULATOR_URL=http://$$(ipconfig getifaddr en0):8091 \
 	SEGMENTATION_WITH_ANNY=true MEASURE_METHOD=anny_fit_v1 docker compose --profile stripe-emulator up --build -d
 
 verify-moderation: ## Test and lint api/moderation

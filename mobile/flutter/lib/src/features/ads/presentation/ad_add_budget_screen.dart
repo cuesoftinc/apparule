@@ -144,7 +144,27 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
           : AdsCampaignRoute(id: widget.id).go(context),
       backLabel: AdsText.back,
       body: c == null
-          ? const SizedBox.shrink()
+          ? (ref.watch(adsCampaignProvider(widget.id)).hasError
+                ? AppLoadFailed(
+                    message: 'Could not load this campaign',
+                    retryLabel: AdsText.retry,
+                    onRetry: () =>
+                        ref.invalidate(adsCampaignProvider(widget.id)),
+                  )
+                : ListView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: appScrollPadding(
+                      context,
+                      const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                    ),
+                    children: const <Widget>[
+                      AppBone(height: 56),
+                      SizedBox(height: AppSpaceTokens.s16),
+                      AppBone(height: 48),
+                      SizedBox(height: AppSpaceTokens.s24),
+                      AppBone(height: 80),
+                    ],
+                  ))
           : ListView(
               padding: appScrollPadding(
                 context,

@@ -7,7 +7,7 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 /// 2,000 minor units of 100 (₦2,000); the creative check rejects a headline
 /// that is empty.
 class AdsRepositoryFake implements AdsRepository {
-  AdsRepositoryFake({this.viewer = 'maisonadaora'}) {
+  AdsRepositoryFake({String viewer = 'maisonadaora'}) : _viewerName = viewer {
     for (final c in sampleCampaigns) {
       _all.add(
         Campaign(
@@ -34,12 +34,18 @@ class AdsRepositoryFake implements AdsRepository {
     }
   }
 
-  final String viewer;
+  final String _viewerName;
   final List<Campaign> _all = <Campaign>[];
 
   static const int minimumMinor = 200000;
 
-  Iterable<Campaign> get _mine => _all.where((c) => c.owner == viewer);
+  Iterable<Campaign> get _mine => _all.where((c) => c.owner == _viewerName);
+
+  @override
+  Future<AdViewer> viewer() async => AdViewer(
+    username: _viewerName,
+    isDesigner: _viewerName == 'maisonadaora' || _mine.isNotEmpty,
+  );
 
   @override
   Future<List<Campaign>> campaigns({CampaignStatus? status}) async =>
@@ -123,7 +129,7 @@ class AdsRepositoryFake implements AdsRepository {
         draft.postId == null && (creative.headline ?? '').trim().isEmpty;
     final campaign = Campaign(
       id: 'cmp-own-${_all.length + 1}',
-      owner: viewer,
+      owner: _viewerName,
       name: draft.name,
       status: rejected ? CampaignStatus.rejected : CampaignStatus.approved,
       creative: creative,

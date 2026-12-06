@@ -47,6 +47,7 @@ class AppHeader extends StatelessWidget {
     this.onBack,
     this.backLabel,
     this.trailing,
+    this.trailingWidth = 80,
     this.platform,
     this.leading,
     this.center,
@@ -75,6 +76,10 @@ class AppHeader extends StatelessWidget {
 
   /// The action slot; hidden when null.
   final Widget? trailing;
+
+  /// The inline header's two side slots are 80 px; a longer text action such
+  /// as Receipts asks for more, on both sides, so the title stays centred.
+  final double trailingWidth;
   final AppPlatform? platform;
 
   /// Home and Reels: the left control (the create plus).
@@ -284,7 +289,7 @@ extension on AppHeader {
     final typography = theme.extension<AppTypography>()!;
     final ios = resolved.isIos;
     final slotHeight = ios ? 44.0 : 48.0;
-    const slotWidth = 80.0;
+    final slotWidth = trailingWidth > 80 ? trailingWidth : 80.0;
     final titleText = Text(
       (style == AppHeaderStyle.largeTitle ? heading : null) ?? title ?? '',
       maxLines: 1,

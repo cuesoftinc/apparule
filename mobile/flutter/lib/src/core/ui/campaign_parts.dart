@@ -112,6 +112,8 @@ class DailyChart extends StatelessWidget {
     final colors = context.appColors;
     final type = context.appType;
     final empty = kind == DailyChartKind.empty;
+    // A day with nothing is a flat bar; a week of nothing never divides by 0.
+    final peak = values.fold<int>(0, (a, b) => a > b ? a : b);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -150,9 +152,7 @@ class DailyChart extends StatelessWidget {
                                 child: CustomPaint(
                                   size: const Size(double.infinity, 120),
                                   painter: _BarPainter(
-                                    fraction:
-                                        values[i] /
-                                        values.reduce((a, b) => a > b ? a : b),
+                                    fraction: peak == 0 ? 0 : values[i] / peak,
                                     color: i == selected
                                         ? colors.accentDefault
                                         : colors.accentTint,

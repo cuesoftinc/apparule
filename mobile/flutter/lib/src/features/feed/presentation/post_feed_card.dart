@@ -15,8 +15,8 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/ads/presentation/ad_tracking.dart';
+import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
-import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart'
     show showPostComments;
@@ -135,9 +135,11 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
     final l10n = context.l10n;
     final post = widget.post;
     final ad = widget.ad;
+    final viewer = ref.watch(adsViewerProvider).value;
     final own =
-        ref.watch(designerStatusProvider).value?.username ==
-        post.designer.username;
+        viewer != null &&
+        viewer.isDesigner &&
+        viewer.username == post.designer.username;
     final city = ref
         .watch(designerLocalityProvider(post.designer.username))
         .value;

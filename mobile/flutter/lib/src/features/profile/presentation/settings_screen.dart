@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
@@ -189,6 +190,13 @@ class _SettingsBody extends ConsumerWidget {
             onPressed: () => const EarningsRoute().push<void>(context),
           ),
         ],
+        if (ref.watch(adsViewerProvider).value?.isDesigner ?? false)
+          AppFlatRow(
+            icon: AppIcons.megaphone,
+            title: 'Ads',
+            detail: 'Campaigns, budgets and receipts',
+            onPressed: () => const AdsManagerRoute().push<void>(context),
+          ),
         AppFlatRow(
           icon: AppIcons.arrowBack,
           title: l10n.accountDataLogOut,
