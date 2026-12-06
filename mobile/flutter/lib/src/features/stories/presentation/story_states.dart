@@ -277,18 +277,12 @@ class StoryWindowCentre extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Positioned(
-    left: 0,
-    right: 0,
+    left: (card.width - StoryStateCard.width) / 2,
+    width: StoryStateCard.width,
     top: card.window.height / 2 - card.blockTop,
     child: FractionalTranslation(
       translation: const Offset(0, -0.5),
-      child: OverflowBox(
-        minWidth: StoryStateCard.width,
-        maxWidth: StoryStateCard.width,
-        minHeight: 0,
-        maxHeight: card.window.height,
-        child: child,
-      ),
+      child: child,
     ),
   );
 }
