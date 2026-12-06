@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -10,36 +11,151 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The card a story plays in on a medium or expanded window: a 9:16 card
+/// centred on the dark ground with the reply bar under it (the iPad Story
+/// frames). Phones play full screen and have none.
+class StoryCard {
+  const StoryCard._(this.window, this.width, this.height);
+
+  /// The 12 gap and 44 reply bar under the card.
+  static const double replyBlock = 56;
+  static const double _chrome = 123;
+  static const double minHeight = 320;
+  static const double neighbourScale = 0.84;
+  static const double radius = 32;
+
+  final Size window;
+  final double width;
+  final double height;
+
+  /// The card for the window, or null on a compact one.
+  static StoryCard? of(BuildContext context) {
+    final window = context.windowSize;
+    if (WindowClass.of(window).isCompact) return null;
+    var h = (window.height - _chrome).clamp(minHeight, double.infinity);
+    var w = h * 9 / 16;
+    final maxW = window.width - 48;
+    if (w > maxW) {
+      w = maxW;
+      h = w * 16 / 9;
+    }
+    return StoryCard._(window, w, h);
+  }
+
+  double get blockHeight => height + replyBlock;
+  double get blockTop => (window.height - blockHeight) / 2;
+
+  /// Beside the card the next and previous people peek in, smaller.
+  double get neighbourWidth => width * neighbourScale;
+  double get gap => WindowClass.of(window).isExpanded ? 24 : 67;
+
+  /// The distance between two neighbouring cards' centres.
+  double get pitch => gap + (width + neighbourWidth) / 2;
+}
+
+/// The [StoryCard] a story lays itself out in, read by [StoryMetrics].
+class StoryCardScope extends InheritedWidget {
+  const StoryCardScope({required this.card, required super.child, super.key});
+
+  final StoryCard card;
+
+  static StoryCard? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<StoryCardScope>()?.card;
+
+  @override
+  bool updateShouldNotify(StoryCardScope old) => card.window != old.card.window;
+}
+
+/// The card's slate, rounded body with [child] (a story, a loading or an
+/// error view) laid out in it by [StoryMetrics].
+class StoryCardFrame extends StatelessWidget {
+  const StoryCardFrame({required this.card, required this.child, super.key});
+
+  final StoryCard card;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: card.width,
+    height: card.blockHeight,
+    child: StoryCardScope(
+      card: card,
+      child: Stack(
+        children: <Widget>[
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: card.height,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: context.appColors.bgSurface,
+                borderRadius: BorderRadius.circular(StoryCard.radius),
+              ),
+            ),
+          ),
+          Positioned.fill(child: child),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Where the Figma story frames put things, per platform: the progress bar
 /// sits 2 dp (iOS) or 8 dp (Android) under the status bar and the media
-/// box is a 9:16 picture under it.
+/// box is a 9:16 picture under it. On a medium or expanded window the story
+/// lays out in its [StoryCard] instead.
 class StoryMetrics {
   StoryMetrics(BuildContext context, {double? height})
     : ios = AppPlatform.resolve(context).isIos,
-      size = MediaQuery.sizeOf(context),
-      top = MediaQuery.paddingOf(context).top,
-      safeBottom = MediaQuery.paddingOf(context).bottom {
+      card = StoryCardScope.maybeOf(context),
+      size = StoryCardScope.maybeOf(context) == null
+          ? MediaQuery.sizeOf(context)
+          : Size(
+              StoryCardScope.maybeOf(context)!.width,
+              StoryCardScope.maybeOf(context)!.blockHeight,
+            ),
+      top = StoryCardScope.maybeOf(context) == null
+          ? MediaQuery.paddingOf(context).top
+          : 0,
+      safeBottom = StoryCardScope.maybeOf(context) == null
+          ? MediaQuery.paddingOf(context).bottom
+          : 0 {
     final ratio = ios ? 693 / 393 : 732 / 412;
-    mediaHeight = (size.width * ratio).clamp(0, size.height - top - 110);
+    mediaHeight = card != null
+        ? card!.height
+        : (size.width * ratio).clamp(0, size.height - top - 110);
     if (height != null) mediaHeight = height;
   }
 
   final bool ios;
+  final StoryCard? card;
   final Size size;
   final double top;
   final double safeBottom;
   late double mediaHeight;
 
-  double get progressTop => top + (ios ? 2 : 8);
+  double get progressTop => top + (card != null ? 16 : (ios ? 2 : 8));
   double get headerTop => progressTop + 15;
   double get mediaBottom => top + mediaHeight;
-  double get replyBottom => (ios ? 32.0 : 40.0) > safeBottom - 2
+  double get replyBottom => card != null
+      ? 0
+      : (ios ? 32.0 : 40.0) > safeBottom - 2
       ? (ios ? 32.0 : 40.0)
       : safeBottom - 2;
 
+  /// The reply bar spans the card; on a phone it sits 16 in.
+  double get replyInset => card != null ? 0 : 16;
+
+  /// The media's corners: the card's, none full screen.
+  BorderRadius get mediaRadius => card != null
+      ? BorderRadius.circular(StoryCard.radius)
+      : BorderRadius.zero;
+
   /// The top of the state block (Figma y 276 iOS, 307.5 Android) less the
   /// 32 dp padding a `StateMessage` carries.
-  double get stateTop => (ios ? 276.0 : 307.5) - 32;
+  double get stateTop =>
+      card != null ? card!.height / 2 - 120 : (ios ? 276.0 : 307.5) - 32;
 }
 
 /// The dark ground every story frame sits on, in Light and Dark.
@@ -75,9 +191,12 @@ class StoryLoadingView extends StatelessWidget {
           right: 0,
           top: m.top,
           height: m.mediaHeight,
-          child: const Skeleton(
-            kind: SkeletonKind.media,
-            tone: SkeletonTone.onMedia,
+          child: ClipRRect(
+            borderRadius: m.mediaRadius,
+            child: const Skeleton(
+              kind: SkeletonKind.media,
+              tone: SkeletonTone.onMedia,
+            ),
           ),
         ),
         Positioned(

@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/ui/media_overlay.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_player.dart';
@@ -72,7 +75,16 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
         ..clear()
         ..add(widget.username);
     }
-    _pages ??= PageController(initialPage: people.indexOf(widget.username));
+    final card = StoryCard.of(context);
+    final fraction = card == null ? 1.0 : card.pitch / card.window.width;
+    if (_pages == null || (_pages!.viewportFraction - fraction).abs() > 1e-6) {
+      final initial = _pages == null ? people.indexOf(widget.username) : _page;
+      _pages?.dispose();
+      _pages = PageController(
+        initialPage: initial < 0 ? 0 : initial,
+        viewportFraction: fraction,
+      );
+    }
     if (_page == 0 && _pages!.initialPage != 0) _page = _pages!.initialPage;
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -82,12 +94,130 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
           controller: _pages,
           itemCount: people.length,
           onPageChanged: (i) => setState(() => _page = i),
-          itemBuilder: (context, i) => _Person(
-            username: people[i],
-            active: i == _page,
-            onClose: _close,
-            onNext: () => _go(i + 1, people.length),
-            onPrevious: () => _go(i - 1, people.length),
+          itemBuilder: (context, i) {
+            final person = _Person(
+              username: people[i],
+              active: i == _page,
+              onClose: _close,
+              onNext: () => _go(i + 1, people.length),
+              onPrevious: () => _go(i - 1, people.length),
+            );
+            if (card == null) return person;
+            return _CardPage(
+              card: card,
+              controller: _pages!,
+              index: i,
+              username: people[i],
+              onOpen: () => _go(i, people.length),
+              child: person,
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// One person's page on a medium or expanded window: the playing card
+/// centred when it is the current page, and a smaller dimmed card (the first
+/// picture) for the people beside it.
+class _CardPage extends ConsumerWidget {
+  const _CardPage({
+    required this.card,
+    required this.controller,
+    required this.index,
+    required this.username,
+    required this.onOpen,
+    required this.child,
+  });
+
+  final StoryCard card;
+  final PageController controller;
+  final int index;
+  final String username;
+  final VoidCallback onOpen;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = controller.hasClients
+        ? (controller.page ?? controller.initialPage.toDouble())
+        : controller.initialPage.toDouble();
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final page = controller.hasClients
+            ? (controller.page ?? current)
+            : current;
+        final away = (page - index).abs().clamp(0.0, 1.0);
+        final scale = 1 - (1 - StoryCard.neighbourScale) * away;
+        final top = card.blockTop;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            Positioned(
+              left: 0,
+              right: 0,
+              top: top,
+              height: card.blockHeight,
+              child: Transform.scale(
+                scale: scale,
+                alignment: Alignment(0, -1 + card.height / card.blockHeight),
+                child: away < 0.5
+                    ? child
+                    : _Neighbour(
+                        card: card,
+                        username: username,
+                        onOpen: onOpen,
+                      ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Neighbour extends ConsumerWidget {
+  const _Neighbour({
+    required this.card,
+    required this.username,
+    required this.onOpen,
+  });
+
+  final StoryCard card;
+  final String username;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final group = ref.watch(storyGroupProvider(username)).value;
+    final first = group != null && group.items.isNotEmpty
+        ? group.items.first
+        : null;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: GestureDetector(
+        onTap: onOpen,
+        child: SizedBox(
+          width: card.width,
+          height: card.height,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(StoryCard.radius),
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                ColoredBox(color: context.appColors.bgSurface),
+                if (first != null)
+                  Image(
+                    image: seedMediaImage(first.mediaAsset),
+                    fit: BoxFit.cover,
+                    excludeFromSemantics: true,
+                  ),
+                const MediaOverlay(kind: MediaOverlayKind.dim),
+              ],
+            ),
           ),
         ),
       ),
@@ -114,7 +244,8 @@ class _Person extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final group = ref.watch(storyGroupProvider(username));
-    return switch (group) {
+    final card = StoryCard.of(context);
+    final view = switch (group) {
       AsyncValue(:final value?) when value.items.isNotEmpty => StoryPlayer(
         key: ValueKey<String>(username),
         group: value,
@@ -135,7 +266,11 @@ class _Person extends ConsumerWidget {
       ),
       _ => const StoryLoadingView(),
     };
+    return card == null ? view : _framed(card, view);
   }
+
+  Widget _framed(StoryCard card, Widget view) =>
+      StoryCardFrame(card: card, child: view);
 
   Widget _gone() => Builder(
     builder: (context) => StoryProblemView(

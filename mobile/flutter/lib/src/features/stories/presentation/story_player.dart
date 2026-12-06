@@ -250,30 +250,33 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
               if (v > 300) widget.onClose();
               if (v < -300 && widget.own) unawaited(_openViewers());
             },
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                Image(
-                  image: seedMediaImage(item.mediaAsset),
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                  excludeFromSemantics: true,
-                ),
-                const Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  height: 114,
-                  child: MediaOverlay(kind: MediaOverlayKind.fadeTop),
-                ),
-                const Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 260,
-                  child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
-                ),
-              ],
+            child: ClipRRect(
+              borderRadius: m.mediaRadius,
+              child: Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  Image(
+                    image: seedMediaImage(item.mediaAsset),
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    excludeFromSemantics: true,
+                  ),
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    height: 114,
+                    child: MediaOverlay(kind: MediaOverlayKind.fadeTop),
+                  ),
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: 260,
+                    child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -351,16 +354,16 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
           ),
         if (_replying && !widget.own)
           Positioned(
-            left: 16,
-            right: 16,
+            left: m.replyInset,
+            right: m.replyInset,
             bottom: replyBottom + 56,
             child: QuickReactions(
               onReact: (emoji) => unawaited(_send(reaction: emoji)),
             ),
           ),
         Positioned(
-          left: 16,
-          right: 16,
+          left: m.replyInset,
+          right: m.replyInset,
           bottom: replyBottom,
           child: widget.own
               ? _SeenByStrip(

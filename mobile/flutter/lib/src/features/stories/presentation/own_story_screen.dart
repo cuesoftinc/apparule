@@ -29,27 +29,37 @@ class OwnStoryScreen extends ConsumerWidget {
         if (context.mounted) const StoryCreatorRoute().pushReplacement(context);
       });
     }
+    final card = StoryCard.of(context);
+    final view = switch (group) {
+      AsyncValue(:final value?) when value.items.isNotEmpty => StoryPlayer(
+        group: value,
+        own: true,
+        onClose: () => _close(context),
+        onNextPerson: () => _close(context),
+        onPreviousPerson: () {},
+      ),
+      AsyncError() => StoryProblemView(
+        title: l10n.storyOwnLoadErrorTitle,
+        body: l10n.storyLoadErrorBody,
+        actionLabel: l10n.homeTryAgain,
+        onAction: () => ref.invalidate(ownStoryGroupProvider),
+        onClose: () => _close(context),
+      ),
+      _ => const StoryLoadingView(),
+    };
     return Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: Colors.black,
       body: StoryGround(
-        child: switch (group) {
-          AsyncValue(:final value?) when value.items.isNotEmpty => StoryPlayer(
-            group: value,
-            own: true,
-            onClose: () => _close(context),
-            onNextPerson: () => _close(context),
-            onPreviousPerson: () {},
-          ),
-          AsyncError() => StoryProblemView(
-            title: l10n.storyOwnLoadErrorTitle,
-            body: l10n.storyLoadErrorBody,
-            actionLabel: l10n.homeTryAgain,
-            onAction: () => ref.invalidate(ownStoryGroupProvider),
-            onClose: () => _close(context),
-          ),
-          _ => const StoryLoadingView(),
-        },
+        child: card == null
+            ? view
+            : Align(
+                alignment: Alignment.topCenter,
+                child: Padding(
+                  padding: EdgeInsets.only(top: card.blockTop),
+                  child: StoryCardFrame(card: card, child: view),
+                ),
+              ),
       ),
     );
   }
