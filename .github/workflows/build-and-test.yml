@@ -144,7 +144,8 @@ jobs:
     name: api/uploads · video sandbox (real ffmpeg under bubblewrap)
     needs: changes
     if: needs.changes.outputs.video_sandbox == 'true'
-    runs-on: ubuntu-latest
+    # Ubuntu 26.04 refuses the nested-mount control the check needs.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout
