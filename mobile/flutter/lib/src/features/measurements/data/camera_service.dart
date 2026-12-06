@@ -25,7 +25,10 @@ class CameraPermissionDeniedException implements Exception {
 abstract class CameraService {
   /// Acquires the (front) camera. Throws
   /// [CameraPermissionDeniedException] when access is denied.
-  Future<void> initialize();
+  ///
+  /// [audio] also opens the microphone, for a recording that keeps the
+  /// original sound (Reels and stories); measurement captures never do.
+  Future<void> initialize({bool audio = false});
 
   /// Whether [initialize] completed and the preview/capture are usable.
   bool get isReady;

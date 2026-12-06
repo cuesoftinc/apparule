@@ -9,7 +9,7 @@ part 'persistence_service.g.dart';
 /// Session tokens live in [FlutterSecureStorage] — never SharedPreferences
 /// (§9; the legacy PII-as-session pattern was retired, never migrated —
 /// CV-2). SharedPreferences carries only non-secret UI flags: the theme
-/// preference (§11 REWRITE of `persistence.dart`) and the C6
+/// preference (§11 REWRITE of `persistence.dart`), the height unit and the C6
 /// guide-completion flag (§10 — the guide turns skippable once completed).
 class PersistenceService {
   PersistenceService({FlutterSecureStorage? secureStorage})
@@ -19,6 +19,7 @@ class PersistenceService {
 
   static const String _sessionTokenKey = 'session_token';
   static const String _themeModeKey = 'theme_mode';
+  static const String _heightUnitKey = 'height_unit';
   static const String _captureGuideSeenKey = 'capture_guide_seen';
   static const String _firstActionSeenKey = 'first_action_seen';
   static const String _onboardingSeenKey = 'onboarding_seen';
@@ -47,6 +48,18 @@ class PersistenceService {
   Future<void> writeThemeMode(String mode) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_themeModeKey, mode);
+  }
+
+  /// The last height unit the person picked (`ftIn` or `cm`); null until
+  /// the first explicit pick, so the phone region decides.
+  Future<String?> readHeightUnit() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_heightUnitKey);
+  }
+
+  Future<void> writeHeightUnit(String unit) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_heightUnitKey, unit);
   }
 
   /// Whether the C6 instructional guide has been completed once

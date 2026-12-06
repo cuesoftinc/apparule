@@ -374,8 +374,10 @@ type Order struct {
 	Checkout *Checkout `json:"checkout,omitempty"`
 }
 
-// Checkout is what a client needs to open Paystack's checkout for an order.
-// The charge settles by webhook (§6.3), never by the client's word.
+// Checkout is what a client needs to open a provider's checkout for an order;
+// URL is the provider's hosted page when it has one. The charge settles from
+// the provider's webhook or a verified return (§6.3), never by the client's
+// word.
 type Checkout struct {
 	Provider    string `json:"provider"`
 	Reference   string `json:"reference"`
@@ -383,6 +385,7 @@ type Checkout struct {
 	Currency    string `json:"currency"`
 	Email       string `json:"email"`
 	PublicKey   string `json:"public_key"`
+	URL         string `json:"url,omitempty"`
 }
 
 type ThreadMessage struct {

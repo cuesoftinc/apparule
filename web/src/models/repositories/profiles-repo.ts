@@ -3,6 +3,7 @@
 // mock's ahead-of-contract surface (stage-report deviation).
 import { apiFetch, type Page } from "@/lib/api";
 import type { Post } from "../entities/post";
+import type { Reel } from "../entities/reel";
 import type { PublicProfile, UserSummary } from "../entities/profile";
 
 export const profilesRepo = {
@@ -14,6 +15,18 @@ export const profilesRepo = {
   posts: (username: string, cursor?: string) =>
     apiFetch<Page<Post>>(
       `/v1/profiles/${username}/posts${cursor ? `?cursor=${cursor}` : ""}`,
+    ),
+
+  /** GET /api/v1/profiles/{username}/reels — a designer's Reels grid. */
+  reels: (username: string, cursor?: string) =>
+    apiFetch<Page<Reel>>(
+      `/v1/profiles/${username}/reels${cursor ? `?cursor=${cursor}` : ""}`,
+    ),
+
+  /** GET /api/v1/profiles/{username}/reposts — posts and Reels, newest repost first. */
+  reposts: (username: string, cursor?: string) =>
+    apiFetch<Page<Reel | Post>>(
+      `/v1/profiles/${username}/reposts${cursor ? `?cursor=${cursor}` : ""}`,
     ),
 
   /** GET /api/v1/profiles/{username}/followers — UserRow sheet (MI-7). */

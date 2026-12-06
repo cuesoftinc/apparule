@@ -19,7 +19,7 @@ class FakeReelVideoController extends ValueNotifier<ReelVideoValue>
   bool get playing => value.playing;
 
   @override
-  Future<void> initialize() async {
+  Future<void> initialize({bool audio = false}) async {
     if (failInitialize) throw StateError('cannot open $url');
     value = value.copyWith(
       initialized: true,

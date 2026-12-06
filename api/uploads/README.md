@@ -23,10 +23,15 @@ nothing without an upload ticket from `api/common`:
    A story, Reel or ad creative ticket also takes one video (MP4, MOV or WebM,
    at most 20 s, a story 15 s): it is stored in `tmp/` with its poster and handed
    to `api/media` through common for the HLS ladder.
+   A clip may carry the text parts `trim_start`, `trim_end` (seconds in the
+   source: only that stretch is kept, and the 20 s cap applies to it) and
+   `cover_at` (seconds into the kept part: the poster is that frame; `api/media`
+   keeps it as the Reel's cover).
    A clip goes through `normalise-video.ts`
    first and only its output may be sent to the gate: re-encoded by ffmpeg to
-   one video stream at 30 fps and at most 1280 px, with audio, subtitles,
-   chapters and metadata dropped, its length counted by decoding the output
+   one video stream at 30 fps and at most 1280 px, with the original audio
+   kept as one AAC stream (ruling D68) and subtitles, chapters and metadata
+   dropped, its length counted by decoding the output
    (never the header), and anything that does not decode cleanly or runs past
    120 s refused (`422 undecodable_video` or `video_too_long`); the output is
    capped at the gate's byte limit (`-fs`, 100 MiB) and a clip that reaches it is

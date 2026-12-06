@@ -7,16 +7,19 @@ import {
   currencyExponent,
   currencySymbol,
   formatAgo,
+  formatAgoLong,
   formatAgoPhrase,
   formatCm,
   formatDateTimeUtc,
   formatDateUtc,
+  formatStampUtc,
   formatMoney,
   formatTimeUtc,
   inputToMinor,
   isSameUtcDay,
   minorToInput,
   moneyOptionsFor,
+  formatEventStart,
 } from "./format";
 
 const contract = resolve(process.cwd(), "../api/common/contract/currency");
@@ -183,6 +186,10 @@ describe("format utilities", () => {
     expect(formatTimeUtc("2026-07-14T09:05:00Z")).toBe("09:05");
   });
 
+  it("formatStampUtc writes the UTC date with year and time", () => {
+    expect(formatStampUtc("2026-12-04T14:02:00Z")).toBe("4 Dec 2026, 14:02");
+  });
+
   it("formatAgo's ≥30d fallback reads the UTC calendar day", () => {
     const now = new Date("2026-07-18T12:00:00Z");
     // Near-midnight instant: local rendering would flip this to "23 May"
@@ -197,5 +204,23 @@ describe("format utilities", () => {
     expect(isSameUtcDay("2026-05-22T23:30:00Z", "2026-05-23T00:10:00Z")).toBe(
       false,
     );
+  });
+});
+
+describe("event and age phrases (Discover, post detail)", () => {
+  it("formatEventStart writes the day and the hour in 12-hour time", () => {
+    const d = new Date(2026, 11, 5, 19, 0);
+    expect(formatEventStart(d.toISOString())).toBe("Sat 5 Dec · 7 PM");
+    const half = new Date(2026, 11, 5, 19, 30);
+    expect(formatEventStart(half.toISOString())).toBe("Sat 5 Dec · 7:30 PM");
+  });
+
+  it("formatAgoLong spells the unit out", () => {
+    const now = new Date("2026-12-06T12:00:00Z");
+    const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+    expect(formatAgoLong(ago(20_000), now)).toBe("just now");
+    expect(formatAgoLong(ago(60_000), now)).toBe("1 minute ago");
+    expect(formatAgoLong(ago(19 * 3_600_000), now)).toBe("19 hours ago");
+    expect(formatAgoLong(ago(2 * 86_400_000), now)).toBe("2 days ago");
   });
 });

@@ -5,6 +5,7 @@ import type {
   Report,
   ReportReason,
   ReportSubjectKind,
+  ReviewStatus,
 } from "../entities/moderation";
 
 export const moderationRepo = {
@@ -31,7 +32,7 @@ export const moderationRepo = {
   unblock: (account: string) =>
     apiFetch<void>(`/v1/blocks/${account}`, { method: "DELETE" }),
 
-  /** GET /api/v1/moderation/queue — moderator only. */
+  /** GET /api/v1/moderation/queue — staff only; open rows first, then the answered ones. */
   queue: (cursor?: string) =>
     apiFetch<Page<Report>>(
       `/v1/moderation/queue${cursor ? `?cursor=${cursor}` : ""}`,
@@ -43,4 +44,8 @@ export const moderationRepo = {
       method: "POST",
       json: { action },
     }),
+
+  /** GET /api/v1/posts/{id}/review — the owner of a held post only. */
+  reviewStatus: (postId: string) =>
+    apiFetch<ReviewStatus>(`/v1/posts/${postId}/review`),
 };

@@ -12,10 +12,11 @@ import { useRef, type ReactNode } from "react";
 export const ICON_BUTTON =
   "grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-border/40 active:bg-border/70 motion-reduce:transition-none";
 
-export type VaultDialogSize = "sm" | "md" | "lg";
+export type VaultDialogSize = "sm" | "report" | "md" | "lg";
 
 const WIDTH: Record<VaultDialogSize, string> = {
   sm: "w-[min(480px,calc(100vw-32px))]",
+  report: "w-[min(520px,calc(100vw-32px))]",
   md: "w-[min(560px,calc(100vw-32px))]",
   lg: "w-[min(640px,calc(100vw-32px))]",
 };

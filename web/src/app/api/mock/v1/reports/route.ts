@@ -14,8 +14,12 @@ const KINDS: ReportSubjectKind[] = [
   "comment",
   "account",
   "story",
+  "reel",
+  "live",
+  "event",
   "message",
   "conversation",
+  "ad",
 ];
 const REASONS: ReportReason[] = [
   "spam",
@@ -23,6 +27,11 @@ const REASONS: ReportReason[] = [
   "counterfeit",
   "harassment",
   "other",
+  "intellectual_property",
+  "scam",
+  "minor_safety",
+  "impersonation",
+  "misleading_ad",
 ];
 
 export async function POST(request: Request) {

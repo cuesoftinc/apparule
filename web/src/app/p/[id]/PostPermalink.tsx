@@ -1,55 +1,42 @@
 "use client";
 
-// /p/{post_id} — public post permalink (pages.md B2 note): the MI-9 share
-// target; renders post detail with the request CTA for signed-in users.
+// /p/{post_id} — public post permalink (pages.md B2 note), the MI-9 share
+// target. Figma "Post Permalink": signed in it sits inside the rail shell with
+// the Post bar; signed out it sits under the landing nav with the Sign In to
+// Request block above the post. On a phone both are one column.
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
-import { AppBar } from "@/components/ui/AppBar";
-import { PostDetailView } from "@/components/dashboard/post/PostDetailView";
 import { PostOptionsSheet } from "@/components/dashboard/feed/PostOptionsSheet";
 import { RequestStepperSheet } from "@/components/dashboard/feed/RequestStepperSheet";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { PostDetailView } from "@/components/dashboard/post/PostDetailView";
 import { ToastProvider } from "@/components/dashboard/toast-context";
+import { LandingNav } from "@/components/landing/LandingNav";
+import {
+  landingBody,
+  landingDisplay,
+} from "@/components/landing/landing-fonts";
+import { Spinner } from "@/components/ui/Spinner";
 
-export function PostPermalink({ postId }: { postId: string }) {
-  const { status } = useAuth();
+function PostBody({ postId, signedIn }: { postId: string; signedIn: boolean }) {
   const router = useRouter();
   const [requestPost, setRequestPost] = useState<Post | null>(null);
   const [optionsPost, setOptionsPost] = useState<Post | null>(null);
-  const signedIn = status === "signed_in";
-
   return (
-    <ToastProvider>
-      <AppBar
-        kind="sub"
-        title="Post"
-        onBack={() => router.back()}
-        trailing={
-          signedIn ? (
-            <Link href="/dashboard" className="text-body text-link">
-              Open app
-            </Link>
-          ) : (
-            <Link href="/signin" className="text-body text-link">
-              Sign in
-            </Link>
-          )
+    <>
+      <h1 className="sr-only">Post</h1>
+      <PostDetailView
+        postId={postId}
+        variant="page"
+        signedOut={!signedIn}
+        onBack={() =>
+          window.history.length > 1 ? router.back() : router.push("/dashboard")
         }
+        onRequest={signedIn ? (post) => setRequestPost(post) : undefined}
+        onOverflow={signedIn ? (post) => setOptionsPost(post) : undefined}
       />
-      <main
-        id="main"
-        tabIndex={-1}
-        className="mx-auto w-full max-w-4xl px-4 py-6"
-      >
-        <h1 className="sr-only">Post</h1>
-        <PostDetailView
-          postId={postId}
-          onRequest={signedIn ? (post) => setRequestPost(post) : undefined}
-          onOverflow={signedIn ? (post) => setOptionsPost(post) : undefined}
-        />
-      </main>
       <RequestStepperSheet
         post={requestPost}
         onOpenChange={(open) => {
@@ -62,6 +49,52 @@ export function PostPermalink({ postId }: { postId: string }) {
           if (!open) setOptionsPost(null);
         }}
       />
+    </>
+  );
+}
+
+export function PostPermalink({ postId }: { postId: string }) {
+  const { status } = useAuth();
+
+  if (status === "loading") {
+    return (
+      <main
+        id="main"
+        tabIndex={-1}
+        aria-busy="true"
+        className="flex min-h-screen items-center justify-center"
+      >
+        <Spinner size={28} kind="gradient" />
+        <span className="sr-only">Loading…</span>
+      </main>
+    );
+  }
+
+  if (status === "signed_in") {
+    return (
+      <DashboardShell>
+        <PostBody postId={postId} signedIn />
+      </DashboardShell>
+    );
+  }
+
+  return (
+    <ToastProvider>
+      <PermalinkNav />
+      <main id="main" tabIndex={-1} className="pt-6">
+        <PostBody postId={postId} signedIn={false} />
+      </main>
     </ToastProvider>
+  );
+}
+
+/** The landing nav, scoped to its own tokens, with anchors that lead home. */
+function PermalinkNav() {
+  return (
+    <div
+      className={`landing font-ln-body ${landingDisplay.variable} ${landingBody.variable}`}
+    >
+      <LandingNav homeHref="/" solid />
+    </div>
   );
 }

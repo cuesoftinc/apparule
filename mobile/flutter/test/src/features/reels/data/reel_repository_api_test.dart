@@ -292,6 +292,93 @@ void main() {
     expect(rig.requests.last.body, contains('"media_id":"media-9"'));
   });
 
+  test('the kept part and the chosen cover go up with the clip', () async {
+    final rig = RecordingDio((o, body) {
+      if (o.path == '/api/v1/media/tickets') {
+        return jsonReply(201, {
+          'id': 'b1',
+          'upload': {'ticket': 'v1.t', 'url': 'https://u.example.com/x'},
+        });
+      }
+      if (o.path.startsWith('/api/v1/media/batches/')) {
+        return jsonReply(200, {
+          'status': 'ready',
+          'items': [
+            {'id': 'media-3'},
+          ],
+        });
+      }
+      return jsonReply(202, _reel('r-cut'));
+    });
+    final uploads = RecordingDio((o, b) => jsonReply(202, {}));
+    final clip = File('${Directory.systemTemp.path}/reel_cut.mp4')
+      ..writeAsBytesSync(<int>[0, 0, 0, 20]);
+    final cover = File('${Directory.systemTemp.path}/reel_cover.jpg')
+      ..writeAsBytesSync(<int>[1, 2, 3]);
+    addTearDown(clip.deleteSync);
+    addTearDown(cover.deleteSync);
+    final repo = ReelRepositoryApi(
+      dio: rig.dio,
+      uploader: MediaUploader(
+        rig.dio,
+        pollEvery: Duration.zero,
+        uploadDio: uploads.dio,
+      ),
+    );
+    await repo.post(
+      videoPath: clip.path,
+      duration: const Duration(seconds: 9),
+      choices: ClipChoices(
+        start: const Duration(milliseconds: 2500),
+        end: const Duration(seconds: 12),
+        coverAt: const Duration(milliseconds: 3250),
+        coverPath: cover.path,
+      ),
+    );
+    final form = uploads.requests.single.options.data! as FormData;
+    expect(
+      <String, String>{for (final f in form.fields) f.key: f.value},
+      {'trim_start': '2.500', 'trim_end': '12.000', 'cover_at': '3.250'},
+    );
+    expect(form.files.map((f) => f.key), <String>['images', 'cover']);
+  });
+
+  test('a clip with no choices sends no text parts and no cover', () async {
+    final rig = RecordingDio((o, body) {
+      if (o.path == '/api/v1/media/tickets') {
+        return jsonReply(201, {
+          'id': 'b1',
+          'upload': {'ticket': 'v1.t', 'url': 'https://u.example.com/x'},
+        });
+      }
+      if (o.path.startsWith('/api/v1/media/batches/')) {
+        return jsonReply(200, {
+          'status': 'ready',
+          'items': [
+            {'id': 'media-4'},
+          ],
+        });
+      }
+      return jsonReply(202, _reel('r-whole'));
+    });
+    final uploads = RecordingDio((o, b) => jsonReply(202, {}));
+    final clip = File('${Directory.systemTemp.path}/reel_whole.mp4')
+      ..writeAsBytesSync(<int>[0, 0, 0, 20]);
+    addTearDown(clip.deleteSync);
+    final repo = ReelRepositoryApi(
+      dio: rig.dio,
+      uploader: MediaUploader(
+        rig.dio,
+        pollEvery: Duration.zero,
+        uploadDio: uploads.dio,
+      ),
+    );
+    await repo.post(videoPath: clip.path, duration: const Duration(seconds: 9));
+    final form = uploads.requests.single.options.data! as FormData;
+    expect(form.fields, isEmpty);
+    expect(form.files.map((f) => f.key), <String>['images']);
+  });
+
   test('a refused upload throws a refusal and creates nothing', () async {
     final rig = RecordingDio((o, body) {
       if (o.path == '/api/v1/media/tickets') {

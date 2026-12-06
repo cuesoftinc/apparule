@@ -139,3 +139,39 @@ async def test_a_real_clip_goes_through_the_whole_worker(contract, store, tmp_pa
     data = sent.messages[0][2]
     contract.validate_data(topics.TRANSCODE_RESULT, data)
     assert data["state"] == "ready" and data["poster"]["key"] in store.objects
+
+
+async def test_the_chosen_cover_replaces_the_ladders_own_poster(contract, store):
+    msg = request()
+    store.objects[msg["source"]["object"]["key"]] = b"clip"
+    store.objects[msg["source"]["poster"]["key"]] = b"\xff\xd8\xffchosen"
+    sent = Sent()
+    await Worker(settings(), store, sent, ladder_of).on_request(msg, None)
+    assert store.objects[msg["output_prefix"] + "poster.jpg"] == b"\xff\xd8\xffchosen"
+    assert sent.messages[0][2]["state"] == "ready"
+
+
+@pytest.mark.parametrize(
+    "poster",
+    [
+        {"bucket": "apparule-local", "key": "apparule/local/tmp/reel/t/ticket/poster.jpg", "content_type": "image/jpeg"},
+        {"bucket": "someone-elses", "key": "apparule/local/media/video/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/upload-poster.jpg", "content_type": "image/jpeg"},
+    ],
+)
+async def test_a_cover_outside_the_jobs_own_prefix_is_never_read(contract, store, poster):
+    msg = request()
+    msg["source"]["poster"] = poster
+    store.objects[msg["source"]["object"]["key"]] = b"clip"
+    store.objects[poster["key"]] = b"\xff\xd8\xffother"
+    sent = Sent()
+    await Worker(settings(), store, sent, ladder_of).on_request(msg, None)
+    assert store.objects[msg["output_prefix"] + "poster.jpg"] == b"\xff\xd8"
+
+
+async def test_a_cover_that_is_not_a_jpeg_is_ignored(contract, store):
+    msg = request()
+    store.objects[msg["source"]["object"]["key"]] = b"clip"
+    store.objects[msg["source"]["poster"]["key"]] = b"<html>"
+    sent = Sent()
+    await Worker(settings(), store, sent, ladder_of).on_request(msg, None)
+    assert store.objects[msg["output_prefix"] + "poster.jpg"] == b"\xff\xd8"

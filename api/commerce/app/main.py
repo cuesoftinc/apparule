@@ -97,12 +97,16 @@ async def lifespan(app: FastAPI):
             topics.ADS_REFUND_REQUESTED: on_ad_refund,
         }
 
-    if paystack is not None:
-        movements = Movements(paystack, settings.platform_fee_bps)
+    if paystack is not None or stripe is not None:
+        movements = Movements(paystack, settings.platform_fee_bps, stripe)
 
         async def on_transition(msg: dict, request_id: str | None) -> None:
             start = time.monotonic()
             await send(await movements.on_transition(msg), msg["request_id"], "orders.transition", start, request_id)
+
+        handlers |= {topics.ORDERS_TRANSITION: on_transition}
+
+    if paystack is not None:
 
         async def on_recipient(msg: dict, request_id: str | None) -> None:
             start = time.monotonic()
@@ -116,7 +120,6 @@ async def lifespan(app: FastAPI):
             log.info("reconciled", extra={"step": "reconcile", "movements": len(msg["movements"]), "mismatches": len(mismatches)})
 
         handlers |= {
-            topics.ORDERS_TRANSITION: on_transition,
             topics.RECIPIENT_REQUESTED: on_recipient,
             topics.RECONCILE_REQUESTED: on_reconcile,
         }

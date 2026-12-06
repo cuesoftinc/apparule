@@ -30,14 +30,15 @@ export function OrderTimelineRow({
       data-connector={connector}
       className={clsx("flex gap-3", className)}
     >
-      <div className="flex flex-col items-center">
+      {/* Figma Timeline Step: 12 px dot, 2 px line of at least 28 px */}
+      <div className="flex flex-col items-center gap-1">
         <span
           className={clsx(
-            "mt-0.5 grid size-4 shrink-0 place-items-center rounded-pill",
+            "mt-1 size-3 shrink-0 rounded-pill",
             dot === "done" && "bg-success",
             dot === "current" &&
-              "bg-accent-gradient animate-[status-pulse_1.2s_var(--ap-ease-standard)_infinite] motion-reduce:animate-none",
-            dot === "pending" && "border-2 border-border bg-bg",
+              "bg-accent animate-[status-pulse_1.2s_var(--ap-ease-standard)_infinite] motion-reduce:animate-none",
+            dot === "pending" && "border-2 border-line-strong bg-bg",
             dot === "terminal-error" && "bg-error",
           )}
         />
@@ -45,7 +46,7 @@ export function OrderTimelineRow({
           <span
             data-testid="connector"
             className={clsx(
-              "w-0.5 flex-1 origin-top",
+              "min-h-7 w-0.5 flex-1 origin-top",
               connector === "drawn"
                 ? "bg-border animate-[draw-line_400ms_var(--ap-ease-standard)] motion-reduce:animate-none"
                 : "bg-border/40",
@@ -53,13 +54,13 @@ export function OrderTimelineRow({
           />
         ) : null}
       </div>
-      {/* Figma master (89:1075): label with the timestamp stacked beneath;
-          pending rows read "Pending" */}
-      <div className="flex flex-1 flex-col gap-0.5 pb-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 pb-2 pr-4">
         <span
           className={clsx(
             "text-body",
-            dot === "pending" ? "text-text-2" : "font-semibold text-text",
+            dot === "current" && "font-semibold text-text",
+            dot === "pending" && "text-text-2",
+            (dot === "done" || dot === "terminal-error") && "text-text",
           )}
         >
           {label}

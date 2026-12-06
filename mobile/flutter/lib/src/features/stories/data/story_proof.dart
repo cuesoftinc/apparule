@@ -46,7 +46,7 @@ class CameraServiceProof implements CameraService {
   bool get isReady => _fake.isReady;
 
   @override
-  Future<void> initialize() async {
+  Future<void> initialize({bool audio = false}) async {
     switch (storyProofState()) {
       case 'camera-denied':
         throw const CameraPermissionDeniedException();

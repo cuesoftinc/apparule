@@ -1,0 +1,215 @@
+"use client";
+
+// Under Review (Figma Web 12, flows/trust-safety.md §1): the owner of a held
+// post sees why it is hidden, where its review stands and what happens next.
+// Loading, error and no-access (anyone but the owner) have their own frames.
+import clsx from "clsx";
+import { Bell, ChevronLeft, Eye, Flag, type LucideIcon } from "lucide-react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/auth/AuthContext";
+import { useReviewStatus } from "@/controllers/use-moderation";
+import { formatAgo } from "@/lib/format";
+import type { ReviewStatus } from "@/models";
+import { DialogAction } from "../vault/DialogAction";
+import { Bone } from "../settings/PaneParts";
+import { BannerRow } from "./BannerRow";
+import { StatePanel } from "./StatePanel";
+
+const STAGES = ["Submitted", "In Review", "Decision", "Done"];
+export const GUIDELINES_HREF = "https://cuesoft.gitbook.io/apparule";
+
+const NEXT: { icon: LucideIcon; text: string }[] = [
+  {
+    icon: Eye,
+    text: "A person checks your post against the Community Guidelines.",
+  },
+  { icon: Bell, text: "You get a notification as soon as we decide." },
+  { icon: Flag, text: "If we remove it, you can appeal once." },
+];
+
+const postedLabel = (iso: string) => {
+  const age = formatAgo(iso);
+  return /^(now|\d+h)$/.test(age) ? "today" : `${age} ago`;
+};
+
+function Actions({
+  onBack,
+  loading = false,
+}: {
+  onBack: () => void;
+  loading?: boolean;
+}) {
+  return (
+    <div className="flex flex-col items-stretch gap-3 pt-8">
+      <DialogAction
+        kind={loading ? "secondary" : "primary"}
+        size="xl"
+        disabled={loading}
+        className="w-full"
+        onClick={onBack}
+      >
+        Back to Profile
+      </DialogAction>
+      <a
+        href={GUIDELINES_HREF}
+        target="_blank"
+        rel="noreferrer"
+        className="mx-auto inline-flex h-10 cursor-pointer items-center rounded-card px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none"
+      >
+        Read Community Guidelines
+      </a>
+    </div>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading"
+      className="flex flex-col pt-8"
+    >
+      <Bone className="h-[74px] w-[min(353px,100%)] rounded-card" />
+      <div className="flex items-center gap-4 pt-4">
+        <Bone className="size-14 shrink-0 rounded-pill" />
+        <div className="flex flex-col gap-2">
+          <Bone className="h-3 w-[200px] rounded-pill" />
+          <Bone className="h-3 w-[140px] rounded-pill" />
+        </div>
+      </div>
+      <div className="flex flex-col gap-3 pt-4">
+        <Bone className="h-3 w-[min(353px,100%)] rounded-pill" />
+        <Bone className="h-3 w-[min(303px,86%)] rounded-pill" />
+        <Bone className="h-3 w-[min(263px,74%)] rounded-pill" />
+      </div>
+    </div>
+  );
+}
+
+function Status({ review }: { review: ReviewStatus }) {
+  const stage = STAGES[review.step - 1] ?? STAGES[1];
+  return (
+    <>
+      <BannerRow
+        tone="warn"
+        title="Your post is under review"
+        testId="review-banner"
+        className="mt-8"
+      >
+        {review.reason}
+      </BannerRow>
+      <div className="flex items-center gap-4 pt-4">
+        <span className="relative size-14 shrink-0 overflow-hidden rounded-card bg-border/40">
+          {review.thumb_url ? (
+            <Image
+              src={review.thumb_url}
+              alt=""
+              fill
+              sizes="56px"
+              className="object-cover"
+            />
+          ) : null}
+        </span>
+        <div className="flex min-w-0 flex-col">
+          <p className="text-body font-semibold text-text">{review.caption}</p>
+          <p className="text-micro text-text-2">
+            Posted {postedLabel(review.created_at)} · Hidden until reviewed
+          </p>
+        </div>
+      </div>
+      <div
+        aria-hidden
+        className="flex gap-1.5 pt-4"
+        data-testid="review-progress"
+      >
+        {Array.from({ length: review.steps }, (_, i) => (
+          <span
+            key={i}
+            className={clsx(
+              "h-[3px] flex-1 rounded-pill",
+              i < review.step ? "bg-accent-start" : "bg-border",
+            )}
+          />
+        ))}
+      </div>
+      <p className="pt-3 text-caption text-text-2">
+        Step {review.step} of {review.steps} · {stage}
+      </p>
+      <h2 className="pt-5 text-body font-semibold text-text">
+        What Happens Next
+      </h2>
+      <ul className="flex flex-col gap-3 pt-3">
+        {NEXT.map(({ icon: Icon, text }) => (
+          <li key={text} className="flex items-center gap-3">
+            <Icon
+              size={20}
+              strokeWidth={1.5}
+              aria-hidden
+              className="shrink-0 text-text"
+            />
+            <span className="text-body text-text-2">{text}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export function UnderReviewView({ postId }: { postId: string }) {
+  const router = useRouter();
+  const { account } = useAuth();
+  const { review, loading, error, forbidden, reload } = useReviewStatus(postId);
+  const toProfile = () =>
+    router.push(account ? `/dashboard/${account.username}` : "/dashboard");
+
+  return (
+    <div
+      data-testid="under-review"
+      className="mx-auto min-h-screen w-full max-w-[640px] px-5 pb-28 min-[640px]:px-0 min-[768px]:pb-10"
+    >
+      <header className="relative flex h-[67px] items-end justify-center pb-2.5">
+        <button
+          type="button"
+          aria-label="Back to profile"
+          onClick={toProfile}
+          className="absolute left-0 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none"
+        >
+          <ChevronLeft size={24} aria-hidden />
+        </button>
+        <h1 className="text-body-lg font-semibold text-text">Under Review</h1>
+      </header>
+      {loading ? (
+        <>
+          <Skeleton />
+          <Actions onBack={toProfile} loading />
+        </>
+      ) : forbidden ? (
+        <StatePanel
+          kind="denied"
+          title="You can’t view this review"
+          body="Only the person who posted it can see its review status."
+          actionLabel="Back to Profile"
+          actionKind="tonal"
+          onAction={toProfile}
+          className="pt-[210px]"
+        />
+      ) : error || !review ? (
+        <StatePanel
+          kind="error"
+          title="Couldn’t load this review"
+          body="Check your connection and try again."
+          actionLabel="Try Again"
+          onAction={() => void reload()}
+          className="pt-[205px]"
+        />
+      ) : (
+        <>
+          <Status review={review} />
+          <Actions onBack={toProfile} />
+        </>
+      )}
+    </div>
+  );
+}
