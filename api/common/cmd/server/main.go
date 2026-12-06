@@ -95,27 +95,7 @@ func run() error {
 	}
 
 	s := a.Services
-	consumers := map[string]map[string]kafka.Handler{
-		kafka.TopicUploads: {
-			kafka.EventCaptureUploaded:   s.OnCaptureUploaded,
-			kafka.EventMediaUploaded:     s.OnMediaUploaded,
-			kafka.EventModerationDecided: s.OnModerationDecided,
-		},
-		kafka.TopicResults: {
-			kafka.EventCaptureMeasured:      s.OnCaptureMeasured,
-			kafka.EventPaymentsOutcome:      s.OnPaymentOutcome,
-			kafka.EventMediaTranscodeResult: s.OnTranscodeResult,
-			kafka.EventLiveState:            s.OnLiveState,
-			kafka.EventAdsCampaignState:     s.OnAdsCampaignState,
-		},
-	}
-	failures := map[string]kafka.Failure{
-		kafka.EventCaptureUploaded: s.OnCaptureUploadedFailed,
-		kafka.EventCaptureMeasured: s.OnCaptureMeasuredFailed,
-		kafka.EventPaymentsOutcome: s.OnPaymentOutcomeFailed,
-
-		kafka.EventMediaTranscodeResult: s.OnTranscodeResultFailed,
-	}
+	consumers, failures := a.Consumers()
 	var running []*kafka.Consumer
 	for topic, handlers := range consumers {
 		c, err := kafka.NewConsumer(cfg.Kafka, "apparule-common", topic, handlers, failures, a.Contract, a.Store)

@@ -1,0 +1,32 @@
+package app
+
+import "github.com/cuesoftinc/apparule/api/common/internal/kafka"
+
+// Consumers is the handler set common runs per topic, and the failure
+// recorders for events whose domain keeps a failed-state, shared by the
+// server's consumers and the standalone worker's.
+func (a *App) Consumers() (map[string]map[string]kafka.Handler, map[string]kafka.Failure) {
+	s := a.Services
+	consumers := map[string]map[string]kafka.Handler{
+		kafka.TopicUploads: {
+			kafka.EventCaptureUploaded:   s.OnCaptureUploaded,
+			kafka.EventMediaUploaded:     s.OnMediaUploaded,
+			kafka.EventModerationDecided: s.OnModerationDecided,
+		},
+		kafka.TopicResults: {
+			kafka.EventCaptureMeasured:      s.OnCaptureMeasured,
+			kafka.EventPaymentsOutcome:      s.OnPaymentOutcome,
+			kafka.EventMediaTranscodeResult: s.OnTranscodeResult,
+			kafka.EventLiveState:            s.OnLiveState,
+			kafka.EventAdsCampaignState:     s.OnAdsCampaignState,
+		},
+	}
+	failures := map[string]kafka.Failure{
+		kafka.EventCaptureUploaded: s.OnCaptureUploadedFailed,
+		kafka.EventCaptureMeasured: s.OnCaptureMeasuredFailed,
+		kafka.EventPaymentsOutcome: s.OnPaymentOutcomeFailed,
+
+		kafka.EventMediaTranscodeResult: s.OnTranscodeResultFailed,
+	}
+	return consumers, failures
+}
