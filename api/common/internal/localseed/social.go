@@ -1,6 +1,7 @@
 package localseed
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -26,7 +27,7 @@ type SocialCounts struct {
 
 // storyPlan is who posts how many stories. Every author is one of the six
 // designers each walker follows, so the tray shows six rings: four unseen,
-// two seen. A video story carries one of the Reel clips.
+// two seen. A video story carries one of the Reel clips, at most 15 s long.
 var storyPlan = []struct {
 	author string
 	items  int
@@ -37,43 +38,17 @@ var storyPlan = []struct {
 	look int
 }{
 	{"maisonadaora", 3, false, "reel-adaora-runway", 2},
-	{"kente.kwabena", 2, false, "reel-awa-boubou", 0},
+	{"kente.kwabena", 2, false, "reel-kwabena-turn", 0},
 	{"wanjiru.tailoring", 3, false, "", 1},
-	{"atelier.ifeoma", 2, true, "", 0},
-	{"salimata.paris", 2, false, "", 2},
-	{"noor.dubai", 2, true, "", 0},
+	{"atelier.ifeoma", 2, true, "reel-ifeoma-gown", 0},
+	{"salimata.paris", 2, false, "reel-salimata-catwalk", 2},
+	{"noor.dubai", 2, true, "reel-noor-velvet", 0},
 }
 
 var storyTexts = map[string]string{
 	"maisonadaora#0":      "Fitting day",
 	"wanjiru.tailoring#1": "New in",
 	"salimata.paris#1":    "Atelier, 9am",
-}
-
-// reelPlan is the Reels of the spec, with how they look in the app's sample
-// data: their look (a post whose price they carry), views, reposts and the
-// accounts that react. The first carries a price in naira, the second in won,
-// the third in CFA francs.
-var reelPlan = []struct {
-	key      string
-	look     string
-	ageHours float64
-	views    int
-	likers   []string
-	// repostedBy are designers; a Reel reposted by an account a walker follows
-	// shows in Following with reposted_by.
-	repostedBy []string
-	comments   []SpecComment
-}{
-	{"reel-adaora-runway", "adaora-ivory-mermaid", 6, 1840,
-		[]string{"temi.adeyemi", "chinedu.ok", "ibi.briggs", "obi.nnamdi", "akosua.b", "chloe.mr", "tobenna.ugwu"}, nil,
-		[]SpecComment{{"temi.adeyemi", "That walk with the train behind her. Booking March.", 5.2}, {"chloe.mr", "The back turn at the end!", 4.1}, {"maisonadaora", "@chloe.mr that is the whole point of the beading.", 3.9}}},
-	{"reel-jiwoo-fitting", "jiwoo-coach-jacket", 26, 960,
-		[]string{"seoyeon.park", "haruto.nk", "marcus.bellamy", "sofia.reyes.la", "ayesha.rahman"}, []string{"atelier.ifeoma", "noor.dubai"},
-		[]SpecComment{{"seoyeon.park", "Quiet and precise. This is what a fitting should feel like.", 24.5}, {"marcus.bellamy", "Do you ship the coach jacket to New York?", 22.0}}},
-	{"reel-awa-boubou", "awa-grand-boubou", 50, 412,
-		[]string{"fatou.ndiaye", "aicha.kone", "amani.said", "lerato.dlm"}, nil,
-		[]SpecComment{{"fatou.ndiaye", "Le tissu qui bouge, c'est tout.", 47.0}, {"aicha.kone", "Magnifique, ce bleu.", 44.3}, {"awa.dakar", "@aicha.kone merci, bazin riche pur.", 43.0}}},
 }
 
 // walkerViewers saw the walker's own stories: one reacted, one replied.
@@ -94,6 +69,18 @@ type clip struct {
 	durationMS int
 }
 
+// storyClip is a Reel clip a story can carry: a story video is at most 15 s.
+func (r *run) storyClip(key string) (*clip, bool) {
+	if key == "" {
+		return nil, false
+	}
+	c, ok := r.loadClip(key)
+	if !ok || c.durationMS > 15000 {
+		return nil, false
+	}
+	return c, true
+}
+
 // loadClip reads a Reel's folder as `make seed-reels` leaves it; absent
 // means the Reel or video story is left out.
 func (r *run) loadClip(key string) (*clip, bool) {
@@ -106,6 +93,16 @@ func (r *run) loadClip(key string) (*clip, bool) {
 		return nil, false
 	}
 	c := &clip{dir: dir, width: 720, hgt: 1280, durationMS: 5000}
+	if raw, err := os.ReadFile(filepath.Join(dir, "info.json")); err == nil {
+		var info struct {
+			Width      int `json:"width"`
+			Height     int `json:"height"`
+			DurationMS int `json:"duration_ms"`
+		}
+		if json.Unmarshal(raw, &info) == nil && info.Width > 0 && info.Height > 0 && info.DurationMS > 0 {
+			c.width, c.hgt, c.durationMS = info.Width, info.Height, info.DurationMS
+		}
+	}
 	have := map[string]bool{}
 	for _, e := range entries {
 		if !e.IsDir() {
@@ -151,7 +148,7 @@ func (r *run) putSocialObjects(store storage.Store) error {
 	for _, plan := range storyPlan {
 		for i, post := range r.designerPosts(plan.author, plan.items) {
 			id := storyID(plan.author, i)
-			if c, ok := r.loadClip(plan.clip); ok && i == 0 && plan.clip != "" {
+			if c, ok := r.storyClip(plan.clip); ok && i == 0 {
 				for name, key := range map[string]string{"source.mp4": "%s/media/stories/%s.mp4", "poster.jpg": "%s/media/stories/%s-poster.jpg"} {
 					data, err := os.ReadFile(filepath.Join(c.dir, name))
 					if err != nil {
@@ -173,20 +170,20 @@ func (r *run) putSocialObjects(store storage.Store) error {
 			return err
 		}
 	}
-	for _, plan := range reelPlan {
-		c, ok := r.loadClip(plan.key)
+	for _, reel := range r.spec.Reels {
+		c, ok := r.loadClip(reel.Key)
 		if !ok {
 			continue
 		}
 		for _, name := range c.files {
-			if name == "source.mp4" {
+			if name == "source.mp4" || name == "info.json" {
 				continue // the media service deletes the source a day after a Reel is ready
 			}
 			data, err := os.ReadFile(filepath.Join(c.dir, name))
 			if err != nil {
 				return err
 			}
-			if err := put(fmt.Sprintf("%s/media/video/%s/%s", r.prefix, reelPostID(plan.key), name), data, contentType(name)); err != nil {
+			if err := put(fmt.Sprintf("%s/media/video/%s/%s", r.prefix, reelPostID(reel.Key), name), data, contentType(name)); err != nil {
 				return err
 			}
 		}
@@ -256,7 +253,7 @@ func (r *run) stories(tx pgx.Tx) error {
 			kind, key, poster, w, h, dur := "photo", fmt.Sprintf("%s/media/stories/%s.jpg", r.prefix, id), (*string)(nil), 0, 0, (*int)(nil)
 			ph := r.photos[postFile(post.spec.Key)]
 			w, h = ph.width, ph.height
-			if cl, ok := r.loadClip(plan.clip); ok && i == 0 && plan.clip != "" {
+			if cl, ok := r.storyClip(plan.clip); ok && i == 0 {
 				ms := cl.durationMS
 				p := fmt.Sprintf("%s/media/stories/%s-poster.jpg", r.prefix, id)
 				kind, key, poster, w, h, dur = "video", fmt.Sprintf("%s/media/stories/%s.mp4", r.prefix, id), &p, cl.width, cl.hgt, &ms
@@ -337,7 +334,8 @@ func (r *run) putStory(tx pgx.Tx, id, author, kind, key string, poster *string, 
 		}
 	}
 	_, err := tx.Exec(r.ctx, `UPDATE story_item SET created_at = $2::timestamptz, expires_at = $2::timestamptz + interval '24 hours', deleted_at = NULL,
-			text_overlay = $3, look_post_id = $4 WHERE id = $1`, id, r.ago(ageHours), text, look)
+			text_overlay = $3, look_post_id = $4, kind = $5, object_key = $6, poster_object_key = $7, width = $8, height = $9, duration_ms = $10
+			WHERE id = $1`, id, r.ago(ageHours), text, look, kind, key, poster, w, h, dur)
 	return !exists, err
 }
 
@@ -386,23 +384,18 @@ func (r *run) storyReply(tx pgx.Tx, storyID, from, to, reaction, reply string) e
 
 func (r *run) reels(tx pgx.Tx) error {
 	c := &r.res.Social
-	for _, plan := range reelPlan {
-		cl, ok := r.loadClip(plan.key)
+	for i := range r.spec.Reels {
+		spec := &r.spec.Reels[i]
+		cl, ok := r.loadClip(spec.Key)
 		if !ok {
-			r.o.Logf("no clip for %s: the Reel is left out (make seed-reels)", plan.key)
+			r.o.Logf("no clip for %s: the Reel is left out (make seed-reels)", spec.Key)
 			continue
 		}
-		var spec *SpecReel
-		for i := range r.spec.Reels {
-			if r.spec.Reels[i].Key == plan.key {
-				spec = &r.spec.Reels[i]
-			}
-		}
-		look := r.posts[plan.look]
-		if spec == nil || look == nil {
+		look := r.posts[spec.Look]
+		if look == nil {
 			continue
 		}
-		id := reelPostID(plan.key)
+		id := reelPostID(spec.Key)
 		var exists bool
 		if err := tx.QueryRow(r.ctx, `SELECT EXISTS (SELECT 1 FROM post WHERE id = $1)`, id).Scan(&exists); err != nil {
 			return err
@@ -410,9 +403,9 @@ func (r *run) reels(tx pgx.Tx) error {
 		prefix := fmt.Sprintf("%s/media/video/%s/", r.prefix, id)
 		if !exists {
 			poster := prefix + "poster.jpg"
-			jobID := seedID("reel-job", plan.key)
+			jobID := seedID("reel-job", spec.Key)
 			if err := repository.InsertReel(r.ctx, tx, repository.NewReel{ID: id, DesignerID: r.design[spec.Designer], Caption: spec.Caption,
-				StyleTags: []string{spec.Kind}, TurnaroundDays: *look.spec.TurnaroundDays, DurationMS: cl.durationMS, Width: cl.width, Height: cl.hgt,
+				StyleTags: styleTags(spec), TurnaroundDays: *look.spec.TurnaroundDays, DurationMS: cl.durationMS, Width: cl.width, Height: cl.hgt,
 				AltText: spec.Kind + " by " + spec.Designer, SourceKey: prefix + "source.mp4", PosterKey: &poster, JobID: jobID,
 				JobRequestID: jobID, OwnerID: r.account[spec.Designer], Currency: *look.spec.Currency, BasePriceCents: look.spec.PriceMinor}); err != nil {
 				return err
@@ -430,10 +423,10 @@ func (r *run) reels(tx pgx.Tx) error {
 			c.Reels++
 		}
 		if _, err := tx.Exec(r.ctx, `UPDATE post SET created_at = $2, view_count = $3, caption = $4, base_price_cents = $5, currency = $6
-			WHERE id = $1`, id, r.ago(plan.ageHours), plan.views, spec.Caption, look.spec.PriceMinor, *look.spec.Currency); err != nil {
+			WHERE id = $1`, id, r.ago(spec.AgeHours), spec.Views, spec.Caption, look.spec.PriceMinor, *look.spec.Currency); err != nil {
 			return err
 		}
-		for _, u := range plan.likers {
+		for _, u := range spec.Likers {
 			on, err := repository.SetLike(r.ctx, tx, id, r.account[u], true)
 			if err != nil {
 				return err
@@ -442,16 +435,16 @@ func (r *run) reels(tx pgx.Tx) error {
 				c.ReelLikes++
 			}
 		}
-		for _, cm := range plan.comments {
+		for _, cm := range spec.Comments {
 			if err := r.reelComment(tx, id, cm); err != nil {
 				return err
 			}
 		}
-		for _, u := range plan.repostedBy {
+		for _, u := range spec.RepostedBy {
 			var inserted bool
 			if err := tx.QueryRow(r.ctx, `INSERT INTO repost (post_id, account_id, created_at) VALUES ($1, $2, $3)
 				ON CONFLICT (post_id, account_id) DO UPDATE SET created_at = EXCLUDED.created_at RETURNING xmax = 0`,
-				id, r.account[u], r.ago(plan.ageHours/2)).Scan(&inserted); err != nil {
+				id, r.account[u], r.ago(spec.AgeHours/2)).Scan(&inserted); err != nil {
 				return err
 			}
 			if inserted {
@@ -463,6 +456,14 @@ func (r *run) reels(tx pgx.Tx) error {
 		}
 	}
 	return nil
+}
+
+// styleTags are a Reel's look tags: its own, else its kind.
+func styleTags(v *SpecReel) []string {
+	if len(v.Tags) > 0 {
+		return v.Tags
+	}
+	return []string{v.Kind}
 }
 
 func (r *run) reelComment(tx pgx.Tx, postID string, c SpecComment) error {
@@ -486,9 +487,9 @@ func (r *run) reelComment(tx pgx.Tx, postID string, c SpecComment) error {
 // socialTotals counts what the seed holds after a run.
 func (r *run) socialTotals(tx pgx.Tx) error {
 	t := &r.res.SocialTotals
-	reels := make([]string, len(reelPlan))
-	for i, p := range reelPlan {
-		reels[i] = reelPostID(p.key)
+	reels := make([]string, len(r.spec.Reels))
+	for i, v := range r.spec.Reels {
+		reels[i] = reelPostID(v.Key)
 	}
 	ids := r.storyIDs()
 	for _, step := range []struct {

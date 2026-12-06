@@ -17,7 +17,7 @@
   "post_images": 121,
   "avatars": 40,
   "images_total": 161,
-  "reels": 3,
+  "reels": 24,
   "follows": 207,
   "likes": 1532,
   "comments": 293,
@@ -11402,7 +11402,37 @@
     "framing": "full-length 3:4 portrait, subject head to toe",
     "prompt": "Nigerian woman in her late 20s, deep brown skin, curvy hourglass build, hair in a sleek low bun, wearing an ivory crepe mermaid wedding gown with a beaded illusion back and chapel train. A Lagos runway with a mirrored floor and warm spotlights, audience silhouettes in soft focus. Warm tungsten interior light. Full-length 3:4 portrait, subject head to toe. Photorealistic, indistinguishable from a real photograph, shot on a full-frame camera with an 85mm lens, natural skin texture with visible pores, accurate fabric weave and stitching, realistic hands, no text, no logos, no watermark, no brand names, a fictional person."
    },
-   "motion_prompt": "She walks the runway toward the camera at an unhurried pace, the train following; the camera dollies back slowly, then she turns to show the beaded back before the clip ends. Photorealistic, natural fabric movement."
+   "motion_prompt": "She walks the runway toward the camera at an unhurried pace, the train following; the camera dollies back slowly, then she turns to show the beaded back before the clip ends. Photorealistic, natural fabric movement.",
+   "look": "adaora-ivory-mermaid",
+   "age_hours": 6,
+   "views": 1840,
+   "likers": [
+    "temi.adeyemi",
+    "chinedu.ok",
+    "ibi.briggs",
+    "obi.nnamdi",
+    "akosua.b",
+    "chloe.mr",
+    "tobenna.ugwu"
+   ],
+   "reposted_by": [],
+   "comments": [
+    {
+     "author": "temi.adeyemi",
+     "body": "That walk with the train behind her. Booking March.",
+     "age_hours": 5.2
+    },
+    {
+     "author": "chloe.mr",
+     "body": "The back turn at the end!",
+     "age_hours": 4.1
+    },
+    {
+     "author": "maisonadaora",
+     "body": "@chloe.mr that is the whole point of the beading.",
+     "age_hours": 3.9
+    }
+   ]
   },
   {
    "key": "reel-jiwoo-fitting",
@@ -11420,7 +11450,33 @@
     "framing": "three-quarter length 3:4 portrait",
     "prompt": "Korean man in his mid 20s, fair skin, slim build, bleached hair, wearing an oversized charcoal coach jacket being pinned at the shoulder. A small Seoul studio with white walls, a pattern table and a single lamp. Soft window light from the side. Three-quarter length 3:4 portrait. Photorealistic, indistinguishable from a real photograph, shot on a full-frame camera with an 85mm lens, natural skin texture with visible pores, accurate fabric weave and stitching, realistic hands, no text, no logos, no watermark, no brand names, a fictional person."
    },
-   "motion_prompt": "A tailor's hands pin the shoulder seam while he adjusts his stance and looks in the mirror; slow handheld push-in, shallow depth of field, natural light. Photorealistic."
+   "motion_prompt": "A tailor's hands pin the shoulder seam while he adjusts his stance and looks in the mirror; slow handheld push-in, shallow depth of field, natural light. Photorealistic.",
+   "look": "jiwoo-coach-jacket",
+   "age_hours": 26,
+   "views": 960,
+   "likers": [
+    "seoyeon.park",
+    "haruto.nk",
+    "marcus.bellamy",
+    "sofia.reyes.la",
+    "ayesha.rahman"
+   ],
+   "reposted_by": [
+    "atelier.ifeoma",
+    "noor.dubai"
+   ],
+   "comments": [
+    {
+     "author": "seoyeon.park",
+     "body": "Quiet and precise. This is what a fitting should feel like.",
+     "age_hours": 24.5
+    },
+    {
+     "author": "marcus.bellamy",
+     "body": "Do you ship the coach jacket to New York?",
+     "age_hours": 22.0
+    }
+   ]
   },
   {
    "key": "reel-awa-boubou",
@@ -11438,7 +11494,642 @@
     "framing": "full-length 3:4 portrait, subject head to toe",
     "prompt": "Senegalese woman in her late 40s, very dark skin, full figure, pale blue headwrap, wearing a pale blue bazin riche grand boubou with white embroidery. A bright Dakar courtyard with a mosaic floor and dyed cloth on a line. Warm golden-hour sunlight. Full-length 3:4 portrait, subject head to toe. Photorealistic, indistinguishable from a real photograph, shot on a full-frame camera with an 85mm lens, natural skin texture with visible pores, accurate fabric weave and stitching, realistic hands, no text, no logos, no watermark, no brand names, a fictional person."
    },
-   "motion_prompt": "She raises her arms slightly so the wide sleeves open in the breeze, then turns toward the camera and smiles; static tripod shot with a slow zoom. Photorealistic fabric movement."
+   "motion_prompt": "She raises her arms slightly so the wide sleeves open in the breeze, then turns toward the camera and smiles; static tripod shot with a slow zoom. Photorealistic fabric movement.",
+   "look": "awa-grand-boubou",
+   "age_hours": 50,
+   "views": 412,
+   "likers": [
+    "fatou.ndiaye",
+    "aicha.kone",
+    "amani.said",
+    "lerato.dlm"
+   ],
+   "reposted_by": [],
+   "comments": [
+    {
+     "author": "fatou.ndiaye",
+     "body": "Le tissu qui bouge, c'est tout.",
+     "age_hours": 47.0
+    },
+    {
+     "author": "aicha.kone",
+     "body": "Magnifique, ce bleu.",
+     "age_hours": 44.3
+    },
+    {
+     "author": "awa.dakar",
+     "body": "@aicha.kone merci, bazin riche pur.",
+     "age_hours": 43.0
+    }
+   ]
+  },
+  {
+   "key": "reel-adaora-fitting-gown",
+   "designer": "maisonadaora",
+   "kind": "fitting",
+   "caption": "Second fitting for a Victoria Island bride. Ivory crepe, the beaded back finally sitting right, and one more pin before Saturday.",
+   "tags": [
+    "bridal",
+    "fitting"
+   ],
+   "look": "adaora-blush-ballgown",
+   "age_hours": 8,
+   "views": 3091,
+   "likers": [
+    "sofia.reyes.la",
+    "giulia.fe",
+    "seoyeon.park",
+    "imani.carter",
+    "tobenna.ugwu",
+    "lerato.dlm",
+    "amani.said"
+   ],
+   "reposted_by": [
+    "thandi.studio"
+   ],
+   "comments": [
+    {
+     "author": "chloe.mr",
+     "body": "The back detail is unreal. Is the train detachable?",
+     "age_hours": 6.5
+    },
+    {
+     "author": "maisonadaora",
+     "body": "@chloe.mr yes, it unbuttons at the waist for the reception.",
+     "age_hours": 7.0
+    }
+   ]
+  },
+  {
+   "key": "reel-yaba-lookbook",
+   "designer": "yabathreadclub",
+   "kind": "styling",
+   "caption": "Drop 15 lookbook don land. Boxy cut, heavy cotton, everything made for Yaba streets. Make you check am before e finish.",
+   "tags": [
+    "streetwear",
+    "lookbook"
+   ],
+   "look": "ytc-co-ord",
+   "age_hours": 12,
+   "views": 2936,
+   "likers": [
+    "obi.nnamdi",
+    "giulia.fe",
+    "brian.otieno",
+    "akosua.b",
+    "ibi.briggs"
+   ],
+   "reposted_by": [],
+   "comments": [
+    {
+     "author": "obi.nnamdi",
+     "body": "This one hard o. When is the drop?",
+     "age_hours": 10.0
+    }
+   ]
+  },
+  {
+   "key": "reel-iyabo-loom",
+   "designer": "iyabo.asooke",
+   "kind": "fabric",
+   "caption": "On the loom in our Ibadan workshop: red weft going into a strip, thrown by hand, no shortcuts. Ẹ kú iṣẹ́ to everyone who weaves.",
+   "tags": [
+    "asooke",
+    "handwoven"
+   ],
+   "look": "iyabo-sanyan-set",
+   "age_hours": 17,
+   "views": 520,
+   "likers": [
+    "giulia.fe",
+    "khalid.mansoori",
+    "ayesha.rahman",
+    "seoyeon.park",
+    "amani.said",
+    "ananya.iyer",
+    "temi.adeyemi"
+   ],
+   "reposted_by": [],
+   "comments": [
+    {
+     "author": "tobenna.ugwu",
+     "body": "Watching this is calming. How long for one strip?",
+     "age_hours": 14.0
+    }
+   ]
+  },
+  {
+   "key": "reel-aisha-stitching",
+   "designer": "aisha.garba.atelier",
+   "kind": "bts",
+   "caption": "Seams on a light cotton kaftan, finished slowly and to your measurements in Abuja. Sannu da aiki to every tailor behind a sewing machine.",
+   "tags": [
+    "kaftan",
+    "behind-the-scenes"
+   ],
+   "look": "aisha-linen-kaftan",
+   "age_hours": 23,
+   "views": 4049,
+   "likers": [
+    "aicha.kone",
+    "ayesha.rahman",
+    "temi.adeyemi",
+    "haruto.nk",
+    "giulia.fe"
+   ],
+   "reposted_by": [
+    "jiwoo.han.studio",
+    "kente.kwabena"
+   ],
+   "comments": []
+  },
+  {
+   "key": "reel-kwabena-styling",
+   "designer": "kente.kwabena",
+   "kind": "styling",
+   "caption": "Styling day in Accra: the kente-trimmed look with a wide hat and gold chains. Akwaaba, come and see how it is cut.",
+   "tags": [
+    "kente",
+    "styling"
+   ],
+   "look": "kwabena-kente-suit",
+   "age_hours": 29,
+   "views": 3442,
+   "likers": [
+    "aicha.kone",
+    "khalid.mansoori",
+    "brian.otieno",
+    "marcus.bellamy",
+    "temi.adeyemi",
+    "ibi.briggs",
+    "giulia.fe",
+    "fatou.ndiaye"
+   ],
+   "reposted_by": [],
+   "comments": [
+    {
+     "author": "brian.otieno",
+     "body": "The hat with the kente lapel, that is the look.",
+     "age_hours": 27.0
+    },
+    {
+     "author": "kente.kwabena",
+     "body": "@brian.otieno medaase, the lapel is the hero.",
+     "age_hours": 27.8
+    }
+   ]
+  },
+  {
+   "key": "reel-kwabena-turn",
+   "designer": "kente.kwabena",
+   "kind": "styling",
+   "caption": "One turn, one smile. A slim cut should hold its line when he moves, and that is the only test I care about.",
+   "tags": [
+    "kente",
+    "tailoring"
+   ],
+   "look": "kwabena-kente-shirt",
+   "age_hours": 35,
+   "views": 1469,
+   "likers": [
+    "haruto.nk",
+    "aicha.kone",
+    "imani.carter",
+    "brian.otieno",
+    "temi.adeyemi",
+    "ibi.briggs"
+   ],
+   "reposted_by": [],
+   "comments": []
+  },
+  {
+   "key": "reel-kwabena-loom",
+   "designer": "kente.kwabena",
+   "kind": "fabric",
+   "caption": "Strips on the loom before they reach the cutting table. Every kente piece starts as a narrow band like this. Medaase to the weavers.",
+   "tags": [
+    "kente",
+    "handwoven"
+   ],
+   "look": "kwabena-kente-stole",
+   "age_hours": 41,
+   "views": 1388,
+   "likers": [
+    "jonas.vogel",
+    "ibi.briggs",
+    "temi.adeyemi",
+    "hessa.almarri",
+    "ananya.iyer",
+    "lerato.dlm"
+   ],
+   "reposted_by": [
+    "awa.dakar"
+   ],
+   "comments": []
+  },
+  {
+   "key": "reel-wanjiru-fitting",
+   "designer": "wanjiru.tailoring",
+   "kind": "fitting",
+   "caption": "Fitting ya mwisho Westlands: shoulders pinned to sit sharp, hem checked twice. Karibu for yours, kwa vipimo vyako tu.",
+   "tags": [
+    "tailoring",
+    "fitting"
+   ],
+   "look": "wanjiru-kitenge-dress",
+   "age_hours": 48,
+   "views": 228,
+   "likers": [
+    "sanne.devries",
+    "ibi.briggs",
+    "tobenna.ugwu",
+    "khalid.mansoori",
+    "lerato.dlm",
+    "fatou.ndiaye",
+    "chloe.mr"
+   ],
+   "reposted_by": [
+    "aisha.garba.atelier"
+   ],
+   "comments": [
+    {
+     "author": "amani.said",
+     "body": "Kanga on the hem is a lovely touch.",
+     "age_hours": 44.0
+    }
+   ]
+  },
+  {
+   "key": "reel-wanjiru-pinning",
+   "designer": "wanjiru.tailoring",
+   "kind": "bts",
+   "caption": "Pinning lace to a blazer panel by hand before the machine touches it. Slow now, clean later. Karibu Westlands.",
+   "tags": [
+    "tailoring",
+    "behind-the-scenes"
+   ],
+   "look": "wanjiru-blazer-kanga",
+   "age_hours": 55,
+   "views": 752,
+   "likers": [
+    "haruto.nk",
+    "obi.nnamdi",
+    "akosua.b",
+    "aicha.kone",
+    "seoyeon.park",
+    "temi.adeyemi",
+    "chinedu.ok"
+   ],
+   "reposted_by": [
+    "kente.kwabena"
+   ],
+   "comments": []
+  },
+  {
+   "key": "reel-thandi-street",
+   "designer": "thandi.studio",
+   "kind": "styling",
+   "caption": "Heita from Maboneng! Denim jacket from the street set, worn loud, with shweshwe trim inside the lining where only you know it is there.",
+   "tags": [
+    "streetwear",
+    "denim"
+   ],
+   "look": "thandi-street-set",
+   "age_hours": 62,
+   "views": 181,
+   "likers": [
+    "lerato.dlm",
+    "giulia.fe",
+    "imani.carter",
+    "haruto.nk",
+    "akosua.b",
+    "sanne.devries",
+    "jonas.vogel",
+    "obi.nnamdi"
+   ],
+   "reposted_by": [],
+   "comments": []
+  },
+  {
+   "key": "reel-awa-silk",
+   "designer": "awa.dakar",
+   "kind": "fabric",
+   "caption": "Le tissu qui danse sous la lumière. On choisit toujours l'étoffe avant de dessiner la coupe. Jërëjëf à notre atelier de Dakar.",
+   "tags": [
+    "fabric",
+    "wax"
+   ],
+   "look": "awa-wax-ensemble",
+   "age_hours": 70,
+   "views": 1601,
+   "likers": [
+    "brian.otieno",
+    "temi.adeyemi",
+    "lerato.dlm",
+    "amani.said",
+    "jonas.vogel",
+    "ayesha.rahman",
+    "tobenna.ugwu",
+    "obi.nnamdi"
+   ],
+   "reposted_by": [],
+   "comments": []
+  },
+  {
+   "key": "reel-ifeoma-gown",
+   "designer": "atelier.ifeoma",
+   "kind": "fitting",
+   "caption": "Taking the gown out of its bag in the Peckham studio before the video fitting. Lace sleeves, crepe skirt, and a very nervous bride on the call from Lagos.",
+   "tags": [
+    "bridal",
+    "fitting"
+   ],
+   "look": "ifeoma-lace-gown",
+   "age_hours": 79,
+   "views": 470,
+   "likers": [
+    "haruto.nk",
+    "ayesha.rahman",
+    "chloe.mr",
+    "brian.otieno"
+   ],
+   "reposted_by": [],
+   "comments": [
+    {
+     "author": "imani.carter",
+     "body": "Video fitting is such a good idea. Do you ship to Atlanta?",
+     "age_hours": 74.0
+    }
+   ]
+  },
+  {
+   "key": "reel-ifeoma-adjust",
+   "designer": "atelier.ifeoma",
+   "kind": "fitting",
+   "caption": "Adjusting the fit at the shoulder, fitting number two. A quarter inch on the sleeve changes the whole line of the jacket.",
+   "tags": [
+    "tailoring",
+    "fitting"
+   ],
+   "look": "ifeoma-tailored-suit",
+   "age_hours": 88,
+   "views": 617,
+   "likers": [
+    "khalid.mansoori",
+    "aicha.kone",
+    "temi.adeyemi",
+    "ayesha.rahman",
+    "ines.benali",
+    "haruto.nk",
+    "giulia.fe",
+    "akosua.b"
+   ],
+   "reposted_by": [
+    "noor.dubai",
+    "kente.kwabena"
+   ],
+   "comments": []
+  },
+  {
+   "key": "reel-salimata-runway",
+   "designer": "salimata.paris",
+   "kind": "runway",
+   "caption": "Défilé de l'atelier: une robe de soirée sous les projecteurs. Coupe parisienne, couleurs d'Afrique de l'Ouest.",
+   "tags": [
+    "evening",
+    "runway"
+   ],
+   "look": "salimata-robe-soie",
+   "age_hours": 98,
+   "views": 2560,
+   "likers": [
+    "amani.said",
+    "khalid.mansoori",
+    "akosua.b",
+    "brian.otieno",
+    "aicha.kone",
+    "ayesha.rahman",
+    "seoyeon.park"
+   ],
+   "reposted_by": [],
+   "comments": [
+    {
+     "author": "ines.benali",
+     "body": "Quelle élégance, la robe bouge parfaitement.",
+     "age_hours": 95.0
+    },
+    {
+     "author": "salimata.paris",
+     "body": "@ines.benali merci, trois essayages pour ce mouvement.",
+     "age_hours": 96.0
+    }
+   ]
+  },
+  {
+   "key": "reel-salimata-catwalk",
+   "designer": "salimata.paris",
+   "kind": "runway",
+   "caption": "Tailleur blanc, voilette rouge, un dernier regard avant de quitter le fond. Notre shooting de printemps à Paris.",
+   "tags": [
+    "evening",
+    "tailoring"
+   ],
+   "look": "salimata-veste-homme",
+   "age_hours": 109,
+   "views": 1829,
+   "likers": [
+    "lerato.dlm",
+    "hessa.almarri",
+    "jonas.vogel",
+    "marcus.bellamy",
+    "ayesha.rahman",
+    "ibi.briggs",
+    "sanne.devries",
+    "chinedu.ok"
+   ],
+   "reposted_by": [],
+   "comments": []
+  },
+  {
+   "key": "reel-marchetti-bench",
+   "designer": "sartoria.marchetti",
+   "kind": "bts",
+   "caption": "Ritocchi al banco prima della prova finale. Si controlla ogni spalla due volte, perché la giacca si ricorda tutto.",
+   "tags": [
+    "tailoring",
+    "behind-the-scenes"
+   ],
+   "look": "marchetti-navy-suit",
+   "age_hours": 121,
+   "views": 1124,
+   "likers": [
+    "aicha.kone",
+    "seoyeon.park",
+    "ananya.iyer",
+    "jonas.vogel",
+    "fatou.ndiaye",
+    "sanne.devries"
+   ],
+   "reposted_by": [
+    "wanjiru.tailoring"
+   ],
+   "comments": []
+  },
+  {
+   "key": "reel-kemi-mirror",
+   "designer": "kemi.asoebi",
+   "kind": "fitting",
+   "caption": "Bride moment at the Houston studio: she turns to the mirror and the aso-ebi lace finally clicks. Two fittings down, one to go.",
+   "tags": [
+    "bridal",
+    "aso-ebi"
+   ],
+   "look": "kemi-bridal-gown",
+   "age_hours": 134,
+   "views": 2158,
+   "likers": [
+    "seoyeon.park",
+    "ibi.briggs",
+    "akosua.b",
+    "aicha.kone",
+    "marcus.bellamy"
+   ],
+   "reposted_by": [
+    "maisonadaora",
+    "salimata.paris"
+   ],
+   "comments": [
+    {
+     "author": "sofia.reyes.la",
+     "body": "The lace on the back! Booking for June.",
+     "age_hours": 130.5
+    },
+    {
+     "author": "kemi.asoebi",
+     "body": "@sofia.reyes.la June is open, send your measurements.",
+     "age_hours": 131.5
+    }
+   ]
+  },
+  {
+   "key": "reel-noor-satin",
+   "designer": "noor.dubai",
+   "kind": "styling",
+   "caption": "ساتان أخضر بلون النعناع وأكمام واسعة، تصميم محتشم لكل مناسبة. تفصيل حسب القياس في دبي.",
+   "tags": [
+    "modest",
+    "satin"
+   ],
+   "look": "noor-evening-abaya",
+   "age_hours": 148,
+   "views": 330,
+   "likers": [
+    "lerato.dlm",
+    "haruto.nk",
+    "temi.adeyemi",
+    "ibi.briggs",
+    "fatou.ndiaye",
+    "sanne.devries"
+   ],
+   "reposted_by": [],
+   "comments": [
+    {
+     "author": "hessa.almarri",
+     "body": "اللون جميل جداً، هل يتوفر بمقاسات مختلفة؟",
+     "age_hours": 144.0
+    }
+   ]
+  },
+  {
+   "key": "reel-noor-velvet",
+   "designer": "noor.dubai",
+   "kind": "fabric",
+   "caption": "مخمل بلون الزمرد قبل أن يصبح عباءة سهرة. نختار القماش أولاً ثم نرسم القصّة.",
+   "tags": [
+    "modest",
+    "fabric"
+   ],
+   "look": "noor-linen-abaya",
+   "age_hours": 163,
+   "views": 2295,
+   "likers": [
+    "ines.benali",
+    "imani.carter",
+    "tobenna.ugwu",
+    "akosua.b",
+    "ibi.briggs",
+    "haruto.nk"
+   ],
+   "reposted_by": [
+    "atelier.ifeoma"
+   ],
+   "comments": []
+  },
+  {
+   "key": "reel-jiwoo-neon",
+   "designer": "jiwoo.han.studio",
+   "kind": "styling",
+   "caption": "밤의 네온 아래에서 입어 본 오버사이즈 재킷. 낮에는 조용하고 밤에는 빛나요.",
+   "tags": [
+    "streetwear",
+    "night"
+   ],
+   "look": "jiwoo-layered",
+   "age_hours": 179,
+   "views": 2228,
+   "likers": [
+    "tobenna.ugwu",
+    "akosua.b",
+    "haruto.nk",
+    "chinedu.ok",
+    "temi.adeyemi",
+    "marcus.bellamy",
+    "ines.benali",
+    "brian.otieno"
+   ],
+   "reposted_by": [
+    "aiko.matsuda.tokyo",
+    "yabathreadclub"
+   ],
+   "comments": [
+    {
+     "author": "seoyeon.park",
+     "body": "밤에 입으면 더 멋지네요.",
+     "age_hours": 173.0
+    }
+   ]
+  },
+  {
+   "key": "reel-aiko-silk",
+   "designer": "aiko.matsuda.tokyo",
+   "kind": "fabric",
+   "caption": "西陣の絹地が風に揺れる様子です。羽織の裏地にする青を選んでいます。",
+   "tags": [
+    "kimono",
+    "silk"
+   ],
+   "look": "aiko-silk-jacket",
+   "age_hours": 196,
+   "views": 2553,
+   "likers": [
+    "ibi.briggs",
+    "seoyeon.park",
+    "brian.otieno",
+    "chloe.mr",
+    "akosua.b",
+    "haruto.nk",
+    "ayesha.rahman"
+   ],
+   "reposted_by": [
+    "kente.kwabena"
+   ],
+   "comments": [
+    {
+     "author": "ananya.iyer",
+     "body": "This blue against the light is so calm.",
+     "age_hours": 193.5
+    }
+   ]
   }
  ],
  "currency_finding": "The database and repositories already store any ISO 4217 code: post.currency, request.currency, payment.currency, payment_attempt, payout and ledger_entry are char(3) with no whitelist, payment.provider allows paystack or stripe, and the order pay and release code takes the currency from the row. So the seed can write GHS, KES, ZAR, XOF, USD, GBP, EUR, AED, KRW, JPY directly in the designer's currency (no NGN fallback needed). Not yet multi-currency: the publish path never sets post.currency (service/social.go InsertPost, so a designer's real post defaults to NGN; the seed fixes it with an UPDATE); checkout returns Provider paystack for every currency and has no Stripe route (L22); earnings are summed with Currency NGN hardcoded (repository/money.go); the Flutter formatNaira shows a symbol only for NGN and divides by 100 (no zero-decimal handling for JPY, KRW, XOF); the seed's fmtMoney knows only NGN, USD, GBP, EUR. Stored amounts are ISO minor units (price_minor = major x 10^exponent; JPY, KRW and XOF have exponent 0).",
