@@ -35,19 +35,19 @@ void main() {
                 .widget<Text>(find.text('Step $step of 2 · Front Photo'))
                 .style!
                 .color,
-            colors.accentPressed,
+            colors.textSecondary,
           );
         });
       }
     }
 
-    testWidgets('segments are 4 px high', (tester) async {
+    testWidgets('segments are 3 px high', (tester) async {
       await pumpComponent(tester, _steps(1));
       final heights = tester
           .widgetList<Container>(find.byType(Container))
           .where((c) => c.decoration is BoxDecoration)
           .map((c) => c.constraints?.maxHeight);
-      expect(heights, everyElement(4));
+      expect(heights, everyElement(3));
     });
 
     testWidgets('announces the label and progress', (tester) async {
