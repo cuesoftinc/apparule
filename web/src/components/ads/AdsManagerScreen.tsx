@@ -176,7 +176,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
       <section
         aria-label="Campaign detail"
         className={clsx(
-          "min-w-0 flex-1 md:px-2",
+          "min-w-0 flex-1 md:px-4",
           !selectedId && "hidden md:block",
         )}
       >
