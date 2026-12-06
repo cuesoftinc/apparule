@@ -28,6 +28,7 @@ Future<void> _open(WidgetTester tester, Size size) async {
       initialSession: AuthRepositoryFake.seedSession,
     ),
     preferences: <String, Object>{'capture_guide_seen': true},
+    settle: false,
   );
   routerOf(tester).go('/reels');
   await _settle(tester);
@@ -202,10 +203,22 @@ void main() {
             find.descendant(of: sheet, matching: find.byType(ClipRRect)).first,
           );
           expect(rect.width, lessThanOrEqualTo(600));
-          expect(rect.center.dx, closeTo(size.size.width / 2, 60));
+          expect(rect.center.dx, closeTo(size.size.width / 2, 2));
           expect(rect.height, lessThanOrEqualTo(605));
-          // Tap the scrim, left of the card.
-          await tester.tapAt(Offset(size.size.width - 6, 6));
+          // Drag the title row down: a short drag springs back, a long one
+          // closes the card.
+          final title = find.text('Comments');
+          await tester.drag(title, const Offset(0, 40));
+          await _settle(tester, ms: 600);
+          expect(find.byType(ReelCommentsSheet), findsOneWidget);
+          await tester.fling(title, const Offset(0, 400), 1500);
+          await _settle(tester, ms: 900);
+          expect(find.byType(ReelCommentsSheet), findsNothing);
+          // Open again and tap the scrim over the rail's side.
+          await tester.tap(find.bySemanticsLabel('Comment').first);
+          await _settle(tester, ms: 900);
+          expect(find.byType(ReelCommentsSheet), findsOneWidget);
+          await tester.tapAt(const Offset(8, 8));
           await _settle(tester, ms: 900);
           expect(find.byType(ReelCommentsSheet), findsNothing);
         }
