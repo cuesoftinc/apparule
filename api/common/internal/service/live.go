@@ -693,19 +693,47 @@ func (s *Services) LiveComments(ctx context.Context, p *Principal, id, after str
 	return out, err
 }
 
-// paymentHosts are the off-platform payment and messaging links a live room refuses, matched as lower-case text anywhere in a comment.
+// paymentHosts are the off-platform payment and messaging links a live room refuses, matched as folded, lower-case link text.
 var paymentHosts = []string{
 	"paypal.me", "paypal.com/paypalme", "cash.app", "venmo.com", "wise.com/pay", "flutterwave.com/pay",
 	"paystack.com/pay", "pay.link", "buy.stripe.com", "bit.ly", "wa.me", "t.me",
 }
 
-// commentRefused applies the room's text filter: off-platform payment links are refused.
+// commentRefused applies the room's text filter: off-platform payment links are refused. Links are found by the
+// detector messages use (linksIn), so look-alike letters, invisible characters and other scripts' dots do not hide one.
 func commentRefused(body string) bool {
-	body = strings.ToLower(body)
-	for _, host := range paymentHosts {
-		if strings.Contains(body, host) {
+	for _, link := range linksIn(body) {
+		if paymentLink(link) {
 			return true
 		}
+	}
+	return false
+}
+
+// paymentLink reports whether a folded link, or the link behind any of its subdomains, starts with a refused host.
+func paymentLink(link string) bool {
+	if i := strings.Index(link, "://"); i >= 0 {
+		link = link[i+3:]
+	}
+	hostEnd := strings.IndexAny(link, "/?#")
+	if hostEnd < 0 {
+		hostEnd = len(link)
+	}
+	if at := strings.LastIndex(link[:hostEnd], "@"); at >= 0 {
+		link = link[at+1:]
+	}
+	for len(link) > 0 {
+		for _, host := range paymentHosts {
+			if rest, ok := strings.CutPrefix(link, host); ok && (rest == "" || strings.ContainsRune("/?#:", rune(rest[0])) || strings.Contains(host, "/")) {
+				return true
+			}
+		}
+		dot := strings.Index(link, ".")
+		slash := strings.IndexAny(link, "/?#:")
+		if dot < 0 || (slash >= 0 && slash < dot) {
+			return false
+		}
+		link = link[dot+1:]
 	}
 	return false
 }

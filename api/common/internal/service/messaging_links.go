@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -129,4 +130,13 @@ func stripLinks(s string) string {
 	}
 	b.WriteString(string(in[last:]))
 	return b.String()
+}
+
+// linksIn returns each link a reader would see in the text, folded (foldLinkText)
+// and case-folded, so a full-width, zero-width-joined or dot-lookalike address
+// reads as the ASCII one. stripLinks and the live room's payment filter share it.
+func linksIn(s string) []string {
+	folded, _, _ := foldLinkText([]rune(s))
+	text := cases.Fold().String(string(folded))
+	return linkRe.FindAllString(text, -1)
 }
