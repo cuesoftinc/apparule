@@ -15,11 +15,12 @@ function RunwayTile() {
       className="relative aspect-[361/418] overflow-hidden rounded-2xl border border-ln-line bg-ln-surface min-[744px]:aspect-auto min-[744px]:row-span-2"
     >
       <LandingImage
-        picture="runway-walk"
+        picture="look-red-carpet"
+        alt="A model in a long red gown walking down a red carpet"
         eager
         sizes="(min-width: 1024px) 312px, (min-width: 744px) 332px, 361px"
         className="size-full object-cover"
-        position="50% 30%"
+        position="50% 40%"
       />
       <Pill className="absolute bottom-[47px] left-[11px]">Runway Walk</Pill>
       <span

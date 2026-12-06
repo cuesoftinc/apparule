@@ -67,3 +67,26 @@
     --ln-badge-rim: #a6a6a6;
   }
 }
+
+/* Phone Mockup pictures: the one that matches the page theme is shown. */
+.landing .landing-phone[data-phone-theme="dark"] {
+  display: none;
+}
+[data-theme="dark"] .landing .landing-phone[data-phone-theme="light"] {
+  display: none;
+}
+[data-theme="dark"] .landing .landing-phone[data-phone-theme="dark"] {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    .landing-phone[data-phone-theme="light"] {
+    display: none;
+  }
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    .landing-phone[data-phone-theme="dark"] {
+    display: block;
+  }
+}

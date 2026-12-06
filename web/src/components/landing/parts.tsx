@@ -274,6 +274,7 @@ export function FeedPost({
       >
         <LandingImage
           picture={post.picture}
+          alt={post.alt}
           sizes={sizes}
           eager={eager}
           className="size-full object-cover"
@@ -333,6 +334,7 @@ export function LookCard({
       <div className="relative w-full shrink-0" style={{ height: imageHeight }}>
         <LandingImage
           picture={look.picture}
+          alt={look.alt}
           sizes={sizes}
           className="size-full object-cover"
           position={look.position}
@@ -372,6 +374,7 @@ export function DesignerCard({
       <div className="w-full shrink-0" style={{ height: imageHeight }}>
         <LandingImage
           picture={designer.picture}
+          alt={designer.alt}
           sizes={sizes}
           className="size-full object-cover"
           position={designer.position}

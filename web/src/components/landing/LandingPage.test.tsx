@@ -5,18 +5,29 @@ import { render, screen, within } from "@testing-library/react";
 import { LandingPage } from "./LandingPage";
 import { StoreBadge, STORE_URLS } from "./StoreBadge";
 import {
+  DESIGNER_PHONES,
   FOOTER,
-  GET_FACES,
+  GET_PHONES,
+  HERO_DESIGNER,
   HERO_POST,
+  HOW_PHONES,
   LOOKS,
+  MARKET_DESIGNER,
   MARKET_POST,
   NAV_LINKS,
   PHONE_FALLBACK,
   REDUCED_STILLS,
-  RUNWAY_STRIP,
   SCENES,
+  SPONSORED,
+  TRUST_PHONES,
 } from "./landing-content";
-import { LANDING_PICTURES, LANDING_WIDTHS } from "./landing-pictures";
+import {
+  LANDING_PICTURES,
+  LANDING_WIDTHS,
+  PHONE_SCREENS,
+  PHONE_THEMES,
+  PHONE_WIDTHS,
+} from "./landing-pictures";
 
 vi.mock("@/components/home/FashionCalendar", () => ({
   FashionCalendar: () => (
@@ -78,7 +89,7 @@ describe("LandingPage", () => {
   it("shows prices with the symbol, never a currency code (C60)", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
     expect(container.textContent).not.toMatch(/\b(NGN|GBP|USD|EUR)\b/);
-    for (const look of Object.values(LOOKS))
+    for (const look of [...Object.values(LOOKS), ...Object.values(SPONSORED)])
       expect(container.textContent).toContain(look.price);
     expect(HERO_POST.price).toMatch(/^£/);
   });
@@ -116,15 +127,62 @@ describe("landing pictures", () => {
     const named = [
       HERO_POST.picture,
       MARKET_POST.picture,
+      HERO_DESIGNER.picture,
+      MARKET_DESIGNER.picture,
       ...Object.values(LOOKS).map((l) => l.picture),
-      ...RUNWAY_STRIP.map((p) => p.picture),
+      ...Object.values(SPONSORED).map((l) => l.picture),
       ...SCENES.flatMap((s) => s.keyframes.map((k) => k.picture)),
       ...REDUCED_STILLS.map((s) => s.picture),
       ...PHONE_FALLBACK.stills.map((s) => s.picture),
-      ...GET_FACES,
     ];
     for (const picture of named)
       expect(LANDING_PICTURES).toHaveProperty(picture);
+  });
+
+  it("every phone screen has both themes at both widths on disk", () => {
+    for (const screen of PHONE_SCREENS)
+      for (const theme of PHONE_THEMES)
+        for (const width of PHONE_WIDTHS)
+          expect(
+            existsSync(join(PUBLIC, `phone-${screen}-${theme}.w${width}.webp`)),
+            `${screen} ${theme} ${width}`,
+          ).toBe(true);
+  });
+
+  it("no photograph is used twice on the page, and each phone screen appears once", () => {
+    const photos = [
+      HERO_POST.picture,
+      MARKET_POST.picture,
+      HERO_DESIGNER.picture,
+      MARKET_DESIGNER.picture,
+      "look-red-carpet",
+      ...Object.values(LOOKS).map((l) => l.picture),
+      ...Object.values(SPONSORED).map((l) => l.picture),
+    ];
+    expect(new Set(photos).size).toBe(photos.length);
+    const phones = [
+      ...HOW_PHONES,
+      ...DESIGNER_PHONES,
+      ...TRUST_PHONES,
+      ...GET_PHONES,
+    ].map((p) => p.screen);
+    expect(new Set(phones).size).toBe(phones.length);
+    for (const phone of [
+      ...HOW_PHONES,
+      ...DESIGNER_PHONES,
+      ...TRUST_PHONES,
+      ...GET_PHONES,
+    ])
+      expect(phone.alt.length).toBeGreaterThan(20);
+  });
+
+  it("the Figma pictures are in the page: no picture file is left unused", () => {
+    const { container } = render(<LandingPage today="2026-12-06" />);
+    const html = container.innerHTML;
+    // look-kaftan is the poster of the mock Reels, outside the landing
+    for (const slug of Object.keys(LANDING_PICTURES))
+      if (slug !== "look-kaftan")
+        expect(html, slug).toContain(`/landing/${slug}.w960.webp`);
   });
 
   it("the store badge artwork is on disk", () => {
