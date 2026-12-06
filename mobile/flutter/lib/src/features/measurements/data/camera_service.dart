@@ -60,6 +60,14 @@ abstract interface class VideoCamera {
   Future<RecordedClip> stopVideo();
 }
 
+extension CameraVideo on CameraService {
+  /// This camera as a recorder, or null when it only takes photos.
+  VideoCamera? get recorder {
+    final camera = this;
+    return camera is VideoCamera ? camera as VideoCamera : null;
+  }
+}
+
 /// Overridden per entrypoint (di.dart): fakes carry `CameraServiceFake`;
 /// prod swaps in `CameraServiceLive` (hardware is not env-gated the way
 /// `*Remote` repositories are — the real viewfinder ships now, the real

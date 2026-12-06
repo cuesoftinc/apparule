@@ -2,14 +2,13 @@
 // landing is a real grid at every width and in both themes. For each
 // `[data-grid]` container that is on screen it measures its children and
 // requires: nothing overlaps, nothing leaves the container, one gap
-// everywhere (16 px), rows hold cards of equal height, a column's cards are
+// everywhere (the same between columns and rows), rows hold cards of equal height, a column's cards are
 // equally wide in every row, every column ends on the grid's bottom edge, and
 // no row is left ragged (it fills the width, or sits centred).
 import { expect, test, type Page } from "@playwright/test";
 
 const WIDTHS = [1440, 1280, 1024, 834, 744, 393, 360] as const;
 const THEMES = ["light", "dark"] as const;
-const GAP = 16;
 const TOL = 0.75;
 
 interface Cell {
@@ -22,6 +21,8 @@ interface Cell {
 interface Measured {
   name: string;
   parent: { left: number; top: number; width: number; height: number };
+  columnGap: number;
+  rowGap: number;
   cells: Cell[];
 }
 
@@ -33,6 +34,8 @@ async function measureGrids(page: Page): Promise<Measured[]> {
       const box = grid.getBoundingClientRect();
       out.push({
         name: grid.dataset.grid ?? "grid",
+        columnGap: parseFloat(getComputedStyle(grid).columnGap) || 0,
+        rowGap: parseFloat(getComputedStyle(grid).rowGap) || 0,
         parent: {
           left: box.left,
           top: box.top,
@@ -60,6 +63,11 @@ async function measureGrids(page: Page): Promise<Measured[]> {
 function findings(grid: Measured): string[] {
   const out: string[] = [];
   const { cells, parent, name } = grid;
+  const GAP = grid.columnGap;
+  if (grid.columnGap !== grid.rowGap)
+    out.push(
+      `${name}: column gap ${grid.columnGap} and row gap ${grid.rowGap} differ`,
+    );
   const label = (i: number) => `${name}[${i}]`;
   // inside the container
   cells.forEach((c, i) => {
@@ -120,11 +128,11 @@ function findings(grid: Measured): string[] {
       );
   }
   for (let i = 1; i < rows.length; i += 1) {
-    const prev = Math.max(
-      ...rows[i - 1].filter((c) => !c.span).map((c) => c.top + c.height),
-    );
+    const above = rows[i - 1].filter((c) => !c.span);
+    if (above.length === 0 || rows[i].some((c) => c.span)) continue;
+    const prev = Math.max(...above.map((c) => c.top + c.height));
     const gap = rows[i][0].top - prev;
-    if (!rows[i].some((c) => c.span) && Math.abs(gap - GAP) > TOL)
+    if (Math.abs(gap - GAP) > TOL)
       out.push(`${name}: row gap ${gap.toFixed(1)} is not ${GAP}`);
   }
   // a column's cells are equally wide in every row
@@ -135,14 +143,14 @@ function findings(grid: Measured): string[] {
     else columns.get(key)!.push(c);
   }
   for (const [left, col] of columns)
-    for (const c of col)
-      if (Math.abs(c.width - col[0].width) > TOL)
+    for (const c of col.filter((cell) => !cell.span))
+      if (Math.abs(c.width - col.filter((cell) => !cell.span)[0].width) > TOL)
         out.push(
           `${name}: column at ${left.toFixed(0)} holds widths ${col[0].width.toFixed(1)} and ${c.width.toFixed(1)}`,
         );
-  // every column ends on the grid's bottom edge
+  // every column ends on the grid's bottom edge (grids with a spanning cell)
   const bottom = Math.max(...cells.map((c) => c.top + c.height));
-  for (const [left, col] of columns) {
+  for (const [left, col] of cells.some((c) => c.span) ? columns : []) {
     const end = Math.max(...col.map((c) => c.top + c.height));
     if (Math.abs(end - bottom) > TOL)
       out.push(

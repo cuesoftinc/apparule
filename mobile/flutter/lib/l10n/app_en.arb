@@ -2626,6 +2626,14 @@
   "@reelTooShort": {
     "description": "Toast when a Reel recording is under 3 s."
   },
+  "reelTooLong": "Clips can be up to 20 seconds",
+  "@reelTooLong": {
+    "description": "Toast when a picked Reel clip runs over 20 s (ruling C64)."
+  },
+  "storyClipTooLong": "Story clips can be up to 15 seconds",
+  "@storyClipTooLong": {
+    "description": "Toast when a picked story clip runs over 15 s."
+  },
   "reelTrimStart": "Start {time}",
   "@reelTrimStart": {
     "description": "Trim bar start time.",
