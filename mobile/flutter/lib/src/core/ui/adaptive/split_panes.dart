@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';

@@ -91,7 +91,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
     final card = context.windowClass.hasRail;
     final inset = keyboard > 0 || card ? 0.0 : media.padding.bottom;
     final height = card
-        ? math.min(640.0, media.size.height - keyboard - 2 * 32)
+        ? math.min(640, media.size.height - keyboard - 2 * 32)
         : math.min(
             581 + inset,
             media.size.height -
@@ -99,10 +99,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                 media.padding.top -
                 AppSpaceTokens.s12,
           );
-    final cardWidth = math.min(
-      540.0,
-      media.size.width - 2 * AppSpaceTokens.s16,
-    );
+    final cardWidth = math.min(540, media.size.width - 2 * AppSpaceTokens.s16);
     final cardLeft = card ? (media.size.width - cardWidth) / 2 : 0.0;
     final cardBottom = card
         ? keyboard + math.max(32.0, (media.size.height - keyboard - height) / 2)

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -37,9 +39,11 @@ class _MessagesSplitState extends ConsumerState<MessagesSplit> {
   void _open() {
     final id = widget.openId;
     if (id == null) return;
-    Future<void>.microtask(() {
-      if (mounted) ref.read(selectedConversationProvider.notifier).select(id);
-    });
+    unawaited(
+      Future<void>.microtask(() {
+        if (mounted) ref.read(selectedConversationProvider.notifier).select(id);
+      }),
+    );
   }
 
   @override

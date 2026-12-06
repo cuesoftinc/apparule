@@ -481,7 +481,7 @@ class _Results extends ConsumerWidget {
         head(
           filters.fitsYou ? l10n.discoverLooksForYou : l10n.discoverLooksTitle,
         ),
-        _grid(posts),
+        _grid(context, posts),
       ]);
     }
 
@@ -496,12 +496,15 @@ class _Results extends ConsumerWidget {
           ],
           if (posts.isNotEmpty) ...<Widget>[
             head(l10n.discoverLooksTitle),
-            _grid(posts),
+            _grid(context, posts),
           ],
         ]);
       case _Scope.looks:
         if (posts.isEmpty) return empty();
-        return scroll(<Widget>[head(l10n.discoverLooksTitle), _grid(posts)]);
+        return scroll(<Widget>[
+          head(l10n.discoverLooksTitle),
+          _grid(context, posts),
+        ]);
       case _Scope.designers:
         if (designers.isEmpty) return empty();
         return scroll(<Widget>[
@@ -566,7 +569,7 @@ class _Results extends ConsumerWidget {
     }
   }
 
-  Widget _grid(List<Post> posts) => SliverGrid(
+  Widget _grid(BuildContext context, List<Post> posts) => SliverGrid(
     gridDelegate: _gridDelegateOf(context),
     delegate: SliverChildBuilderDelegate(
       childCount: posts.length,

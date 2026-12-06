@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -75,9 +77,12 @@ class _SettingsSplitState extends ConsumerState<SettingsSplit> {
   void _open() {
     final page = widget.openPage;
     if (page == null) return;
-    Future<void>.microtask(() {
-      if (mounted) ref.read(selectedSettingsPageProvider.notifier).select(page);
-    });
+    unawaited(
+      Future<void>.microtask(() {
+        if (mounted)
+          ref.read(selectedSettingsPageProvider.notifier).select(page);
+      }),
+    );
   }
 
   @override
