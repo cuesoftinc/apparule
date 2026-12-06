@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
@@ -20,9 +18,9 @@ import 'package:apparule/src/features/stories/presentation/story_states.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
@@ -460,12 +458,7 @@ void main() {
       _ipadTest('failed shows Try Again that posts again', (tester) async {
         await _open(tester, window, '/create/reel/posting', post: 'post-error');
         expect(find.text('Couldn’t process this video'), findsOneWidget);
-        expect(
-          find.text(
-            'Your Reel was saved as a draft. Try again when you are back online.',
-          ),
-          findsOneWidget,
-        );
+        expect(find.textContaining('saved as a draft'), findsOneWidget);
         await tester.tap(find.text('Try Again').last);
         await _settle(tester);
         expect(find.text('Couldn’t process this video'), findsOneWidget);

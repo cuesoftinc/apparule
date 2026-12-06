@@ -9,16 +9,16 @@ import 'package:material_ui/material_ui.dart';
 /// (0 to 1); [onChanged] reports new fractions; [clip] is the clip's length.
 class TrimBar extends StatelessWidget {
   const TrimBar({
-    this.startText = _start,
-    this.endText = _end,
-    this.keptText = _kept,
-    this.startHandleLabel = 'Trim start',
-    this.endHandleLabel = 'Trim end',
     required this.start,
     required this.end,
     required this.clip,
     required this.onChanged,
     this.frames = const <ImageProvider<Object>?>[null, null, null, null, null],
+    this.startText = _start,
+    this.endText = _end,
+    this.keptText = _kept,
+    this.startHandleLabel = 'Trim start',
+    this.endHandleLabel = 'Trim end',
     super.key,
   });
 
