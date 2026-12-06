@@ -20,7 +20,7 @@ func TestReelLifecycleOverHTTP(t *testing.T) {
 	e.follow(t, kiki, ada)
 
 	// A ticket for a Reel, the gate's event, then the post: 202 and processing.
-	mediaID := e.upload(t, ada, "reel", 42_000)
+	mediaID := e.upload(t, ada, "reel", 18_000)
 	r := e.call(t, ada, "POST", "/api/v1/posts", map[string]any{"kind": "reel", "caption": "Aso oke runway", "style_tags": []string{"Aso Oke"},
 		"price": map[string]any{"amount_minor": 85_00, "currency": "GBP"}, "media": []any{map[string]any{"media_id": mediaID, "alt_text": "Runway"}}})
 	if r.Status != http.StatusAccepted {
@@ -30,7 +30,7 @@ func TestReelLifecycleOverHTTP(t *testing.T) {
 	id := reel["id"].(string)
 	pb := reel["playback"].(map[string]any)
 	price := reel["price"].(map[string]any)
-	if reel["kind"] != "reel" || reel["duration_ms"].(float64) != 42000 || pb["state"] != "processing" || pb["manifest_url"] != nil ||
+	if reel["kind"] != "reel" || reel["duration_ms"].(float64) != 18000 || pb["state"] != "processing" || pb["manifest_url"] != nil ||
 		price["amount_minor"].(float64) != 8500 || price["currency"] != "GBP" || reel["designer"].(map[string]any)["username"] != ada.Username {
 		t.Fatalf("reel: %v", reel)
 	}
@@ -74,7 +74,7 @@ func TestReelLifecycleOverHTTP(t *testing.T) {
 	if pb["state"] != "ready" || pb["manifest_url"] != "https://signed.test/apparule/test/media/video/"+id+"/master.m3u8" || pb["poster_url"] == nil {
 		t.Fatalf("playback: %v", pb)
 	}
-	if got.json(t)["duration_ms"].(float64) != 42000 {
+	if got.json(t)["duration_ms"].(float64) != 18000 {
 		t.Fatalf("duration: %v", got.json(t)["duration_ms"])
 	}
 	for _, path := range []string{"/api/v1/reels/following", "/api/v1/profiles/" + ada.Username + "/reels"} {
@@ -112,7 +112,7 @@ func TestReelLifecycleOverHTTP(t *testing.T) {
 	}
 
 	// A failed transcode shows the author the reason and nobody else anything.
-	bad := e.reel(t, ada, "Broken", 30_000)
+	bad := e.reel(t, ada, "Broken", 15_000)
 	e.transcoded(t, bad, "failed", "req-2")
 	if got := e.call(t, ada, "GET", "/api/v1/posts/"+bad, nil).json(t)["playback"].(map[string]any); got["state"] != "failed" || got["error_code"] != "unsupported_codec" {
 		t.Fatalf("failed: %v", got)
@@ -351,7 +351,7 @@ func TestReelViewsCountOncePerDay(t *testing.T) {
 	e := srSetup(t)
 	ada := e.designer(t, "ada")
 	kiki := e.user(t, "kiki")
-	id := e.reel(t, ada, "r", 60_000)
+	id := e.reel(t, ada, "r", 20_000)
 	e.transcoded(t, id, "ready", "r-"+id)
 	views := func(who *service.Principal, vs ...map[string]any) int {
 		return e.call(t, who, "POST", "/api/v1/posts/"+id+"/views", map[string]any{"views": vs}).Status
@@ -360,17 +360,17 @@ func TestReelViewsCountOncePerDay(t *testing.T) {
 	v := func(post string, watched, dur int) map[string]any {
 		return map[string]any{"post_id": post, "watched_ms": watched, "duration_ms": dur}
 	}
-	if views(kiki, v(id, 2_500, 60_000)) != 204 || count() != 0 {
+	if views(kiki, v(id, 2_500, 20_000)) != 204 || count() != 0 {
 		t.Fatalf("2.5 s of a minute is not a view: %d", count())
 	}
-	if views(kiki, v(id, 3_000, 60_000)) != 204 || count() != 1 {
+	if views(kiki, v(id, 3_000, 20_000)) != 204 || count() != 1 {
 		t.Fatalf("3 s is a view: %d", count())
 	}
-	if views(kiki, v(id, 60_000, 60_000)) != 204 || count() != 1 {
+	if views(kiki, v(id, 20_000, 20_000)) != 204 || count() != 1 {
 		t.Fatalf("a second view in 24 hours is the same view: %d", count())
 	}
 	e.exec(t, `UPDATE reel_view SET viewed_at = now() - interval '25 hours'`)
-	if views(kiki, v(id, 30_000, 60_000)) != 204 || count() != 2 {
+	if views(kiki, v(id, 10_000, 20_000)) != 204 || count() != 2 {
 		t.Fatalf("a day later counts again: %d", count())
 	}
 	short := e.reel(t, ada, "s", 4_000)
@@ -384,11 +384,11 @@ func TestReelViewsCountOncePerDay(t *testing.T) {
 	if views(third, v(id, 3_100, 1)) != 204 || count() != 3 {
 		t.Fatalf("a qualifying watch counts whatever the client says the clip lasts: %d", count())
 	}
-	if views(ada, v(id, 60_000, 60_000)) != 204 || count() != 3 {
+	if views(ada, v(id, 20_000, 20_000)) != 204 || count() != 3 {
 		t.Fatalf("the author's own view: %d", count())
 	}
 	// Batches: two Reels in one call, a repeated id once, unknown ids and bad bodies still 204.
-	if views(e.user(t, "batcher"), v(id, 50_000, 60_000), v(short, 4_000, 4_000), v(short, 4_000, 4_000), v("nope", 9, 9),
+	if views(e.user(t, "batcher"), v(id, 17_000, 20_000), v(short, 4_000, 4_000), v(short, 4_000, 4_000), v("nope", 9, 9),
 		v("00000000-0000-4000-8000-000000000000", 9_000, 9_000)) != 204 || count() != 4 || e.scalar(t, `SELECT view_count FROM post WHERE id = $1`, short) != 2 {
 		t.Fatalf("batch: %d", count())
 	}

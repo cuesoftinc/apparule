@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ShellChromeProvider } from "@/components/dashboard/shell-chrome";
 import { fixtureReel } from "./fixtures";
 import {
   ReelHeader,
@@ -216,15 +217,35 @@ describe("ReelHeader", () => {
     );
     await userEvent.click(screen.getByRole("tab", { name: "Following" }));
     expect(onTab).toHaveBeenCalledWith("following");
-    expect(screen.getByRole("link", { name: "Create" })).toHaveAttribute(
-      "href",
-      "/dashboard/create",
+    expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument();
+  });
+
+  it("the plus opens the Create chooser through the shell", async () => {
+    const openCreate = vi.fn();
+    render(
+      <ShellChromeProvider value={{ openCreate, unread: false }}>
+        <ReelHeader tab="reels" onTab={() => {}} showCreate />
+      </ShellChromeProvider>,
     );
+    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(openCreate).toHaveBeenCalledOnce();
+  });
+
+  it("arrow keys move between tabs with a roving tabindex", async () => {
+    const onTab = vi.fn();
+    render(<ReelHeader tab="reels" onTab={onTab} showCreate={false} />);
+    expect(screen.getByRole("tab", { name: "Following" })).toHaveAttribute(
+      "tabindex",
+      "-1",
+    );
+    screen.getByRole("tab", { name: "Reels" }).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(onTab).toHaveBeenCalledWith("following");
   });
 
   it("hides the plus where the rail carries Create", () => {
     render(<ReelHeader tab="reels" onTab={() => {}} showCreate={false} />);
-    expect(screen.queryByRole("link", { name: "Create" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
   });
 });
 
@@ -248,7 +269,7 @@ describe("helpers", () => {
     });
     const long = truncateCaption(fixtureReel.caption ?? "");
     expect(long.truncated).toBe(true);
-    expect(long.head.length).toBeLessThanOrEqual(56);
-    expect(long.head.endsWith(" ")).toBe(false);
+    expect(long.head.length).toBeLessThanOrEqual(52);
+    expect(long.head).toBe("Walking the Ankara look from sketch to street");
   });
 });

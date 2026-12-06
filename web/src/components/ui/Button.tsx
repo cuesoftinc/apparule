@@ -14,7 +14,12 @@ import clsx from "clsx";
 import { Spinner } from "./Spinner";
 
 export type ButtonKind =
-  "gradient-primary" | "quiet" | "destructive" | "link" | "quiet-danger";
+  | "gradient-primary"
+  | "quiet"
+  | "tonal"
+  | "destructive"
+  | "link"
+  | "quiet-danger";
 export type ButtonSize = "md" | "sm";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -49,15 +54,17 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           // whitespace-nowrap: pill/button labels never wrap — at narrow
           // widths a wrapped label overflows the fixed-height pill (the
           // 390px comparison-table CTAs were the live repro).
-          "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-card font-semibold",
+          "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-card font-bold",
           "transition-transform duration-120 ease-standard enabled:active:scale-[0.98]",
           "motion-reduce:transition-none motion-reduce:active:scale-100",
           "disabled:opacity-40 disabled:cursor-not-allowed",
-          size === "md" ? "h-11 px-4 text-body" : "h-9 px-3 text-caption",
+          size === "md" ? "h-12 px-4 text-[15px]" : "h-10 px-5 text-body",
           kind === "gradient-primary" &&
-            "bg-accent-gradient text-on-accent enabled:active:shadow-[inset_0_0_0_999px_rgba(0,0,0,0.16)]",
+            "bg-accent text-on-accent enabled:hover:bg-accent-pressed enabled:active:bg-accent-pressed",
+          kind === "tonal" &&
+            "bg-raised text-text enabled:hover:bg-hover enabled:active:bg-pressed",
           kind === "quiet" &&
-            "border border-border bg-bg-elev text-text enabled:active:bg-[rgba(128,128,128,0.18)]",
+            "border border-border bg-bg-elev text-text enabled:hover:bg-hover enabled:active:bg-pressed",
           kind === "destructive" &&
             "bg-error text-on-accent enabled:active:shadow-[inset_0_0_0_999px_rgba(0,0,0,0.16)]",
           kind === "link" &&
@@ -75,7 +82,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           <Spinner
             size={size === "md" ? 18 : 16}
             kind={
-              kind === "quiet" || kind === "link" || kind === "quiet-danger"
+              kind === "quiet" ||
+              kind === "tonal" ||
+              kind === "link" ||
+              kind === "quiet-danger"
                 ? "neutral"
                 : "on-accent"
             }

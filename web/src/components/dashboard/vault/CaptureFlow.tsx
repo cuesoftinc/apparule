@@ -1,0 +1,147 @@
+"use client";
+
+// The upload capture of Figma file A, Web pages 07, as one flow of cards:
+// Upload Two Photos, Your Height, Checking Your Photos, then either the
+// results on the page, the Fix state (back to the photos with the quality
+// rows) or the upload error. Photos stay here while the cards change.
+import { useCallback, useRef, useState } from "react";
+import type { CapturePose, useCapture } from "@/controllers/use-capture";
+import type { UnitSystem } from "@/lib/height";
+import { CheckingDialog, UploadErrorDialog } from "./CheckingDialogs";
+import { HeightStepDialog } from "./HeightDialogs";
+import { acceptableImage } from "./PoseDropzone";
+import { UploadPhotosDialog, type PickedPhoto } from "./UploadPhotosDialog";
+
+export type CaptureStage = "photos" | "height" | "checking" | "error" | null;
+
+type Photos = Record<CapturePose, PickedPhoto | null>;
+const NONE: Photos = { front: null, side: null };
+
+export function CaptureFlow({
+  stage,
+  onStageChange,
+  capture,
+  system,
+  onSystemChange,
+  initialHeightCm,
+  onHeightChosen,
+}: {
+  stage: CaptureStage;
+  onStageChange: (stage: CaptureStage) => void;
+  capture: ReturnType<typeof useCapture>;
+  system: UnitSystem;
+  onSystemChange: (system: UnitSystem) => void;
+  initialHeightCm: number | null;
+  onHeightChosen: (cm: number) => void;
+}) {
+  const [photos, setPhotos] = useState<Photos>(NONE);
+  const [rejected, setRejected] = useState<Record<CapturePose, boolean>>({
+    front: false,
+    side: false,
+  });
+  const lastHeight = useRef<number | null>(null);
+
+  const clearPhotos = useCallback(() => {
+    setPhotos((prev) => {
+      for (const p of Object.values(prev))
+        if (p) URL.revokeObjectURL(p.previewUrl);
+      return NONE;
+    });
+    setRejected({ front: false, side: false });
+  }, []);
+
+  const close = () => {
+    clearPhotos();
+    capture.dismiss();
+    onStageChange(null);
+  };
+
+  const pick = (pose: CapturePose, file: File) => {
+    if (!acceptableImage(file)) {
+      setRejected((prev) => ({ ...prev, [pose]: true }));
+      return;
+    }
+    setRejected((prev) => ({ ...prev, [pose]: false }));
+    setPhotos((prev) => {
+      if (prev[pose]) URL.revokeObjectURL(prev[pose]!.previewUrl);
+      return {
+        ...prev,
+        [pose]: { file, previewUrl: URL.createObjectURL(file) },
+      };
+    });
+    // Re-picking a failing pose clears its error: the retry re-enters that
+    // pose only and an accepted pose's file is kept (flows/vault.md §1).
+    capture.repick(pose);
+  };
+
+  const remove = (pose: CapturePose) => {
+    setPhotos((prev) => {
+      if (prev[pose]) URL.revokeObjectURL(prev[pose]!.previewUrl);
+      return { ...prev, [pose]: null };
+    });
+    setRejected((prev) => ({ ...prev, [pose]: false }));
+  };
+
+  const measure = (heightCm: number) => {
+    const { front, side } = photos;
+    if (!front || !side) return;
+    lastHeight.current = heightCm;
+    onStageChange("checking");
+    void capture.upload(front.file, side.file, heightCm).then((outcome) => {
+      if (outcome === "results") {
+        clearPhotos();
+        onStageChange(null);
+      } else if (outcome === "qc") {
+        onStageChange("photos");
+      } else {
+        onStageChange("error");
+      }
+    });
+  };
+
+  const failedPoses = capture.qcFailure?.poses ?? [];
+  const shown: Photos = {
+    front: failedPoses.includes("front") ? null : photos.front,
+    side: failedPoses.includes("side") ? null : photos.side,
+  };
+
+  return (
+    <>
+      <UploadPhotosDialog
+        open={stage === "photos"}
+        onOpenChange={(open) => (open ? undefined : close())}
+        photos={shown}
+        rejected={rejected}
+        qcFailure={capture.qcFailure}
+        onFile={pick}
+        onRemove={remove}
+        onMeasure={() => onStageChange("height")}
+      />
+      <HeightStepDialog
+        open={stage === "height"}
+        onBack={() => onStageChange("photos")}
+        onOpenChange={(open) => (open ? undefined : close())}
+        system={system}
+        onSystemChange={onSystemChange}
+        initialCm={initialHeightCm}
+        onContinue={(cm) => {
+          onHeightChosen(cm);
+          measure(cm);
+        }}
+      />
+      <CheckingDialog
+        open={stage === "checking"}
+        onOpenChange={(open) => (open ? undefined : close())}
+        previewUrl={capture.previewUrl}
+      />
+      <UploadErrorDialog
+        open={stage === "error"}
+        onOpenChange={(open) => (open ? undefined : close())}
+        onRetry={() => {
+          if (lastHeight.current !== null) measure(lastHeight.current);
+          else onStageChange("photos");
+        }}
+      />
+    </>
+  );
+}

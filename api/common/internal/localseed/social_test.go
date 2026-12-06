@@ -70,12 +70,12 @@ func TestRunSeedsStoriesAndReelsAndIsIdempotent(t *testing.T) {
 	images := writeImages(t, spec)
 	withWornPhotos(t, spec, images)
 	o := options(images, false)
-	o.ReelsDir = reelsDir(t, "reel-adaora-runway", "reel-jiwoo-fitting", "reel-awa-boubou")
+	o.ReelsDir = reelsDir(t, "reel-adaora-runway", "reel-jiwoo-fitting", "reel-awa-boubou", "reel-kwabena-turn", "reel-ifeoma-gown", "reel-salimata-catwalk", "reel-noor-velvet")
 	first, err := Run(ctx, db, store, o)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := SocialCounts{Stories: 16, StoryVideos: 2, StoryViews: 4 + 2*3, StoryReplies: 2, Reels: 3, ReelLikes: 16, ReelComments: 8, Reposts: 2}
+	want := SocialCounts{Stories: 16, StoryVideos: 5, StoryViews: 4 + 2*3, StoryReplies: 2, Reels: 7, ReelLikes: 40, ReelComments: 9, Reposts: 3}
 	if first.Social != want {
 		t.Fatalf("first run created %+v, want %+v", first.Social, want)
 	}
@@ -145,7 +145,7 @@ func TestRunSeedsStoriesAndReelsAndIsIdempotent(t *testing.T) {
 	if n := count(t, db, `SELECT count(*) FROM story_item WHERE expires_at <= now()`); n != 0 {
 		t.Fatalf("%d seeded stories are already expired", n)
 	}
-	if n := count(t, db, `SELECT count(*) FROM story_item WHERE kind = 'video' AND poster_object_key IS NOT NULL AND duration_ms = 5000`); n != 2 {
+	if n := count(t, db, `SELECT count(*) FROM story_item WHERE kind = 'video' AND poster_object_key IS NOT NULL AND duration_ms BETWEEN 1 AND 15000`); n != 5 {
 		t.Fatalf("video stories: %d", n)
 	}
 	if n := count(t, db, `SELECT count(*) FROM story_item WHERE look_post_id IS NOT NULL`); n != 3 {
@@ -187,11 +187,38 @@ func TestRunSeedsStoriesAndReelsAndIsIdempotent(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if len(ids) != 2 || by[reelPostID("reel-jiwoo-fitting")].Others != 1 {
+		if len(ids) != 6 || by[reelPostID("reel-jiwoo-fitting")].Others != 1 {
 			t.Fatalf("Following %v, reposted_by %v", ids, by)
 		}
 		return nil
 	})
+}
+
+// A seed that ran before the clips existed has photo stories; the next run with clips turns them into video stories.
+func TestRerunWithClipsTurnsPhotoStoriesIntoVideo(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	spec, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	images := writeImages(t, spec)
+	withWornPhotos(t, spec, images)
+	o := options(images, false)
+	store := newStore()
+	if _, err := Run(ctx, db, store, o); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, db, `SELECT count(*) FROM story_item WHERE kind = 'video'`); n != 0 {
+		t.Fatalf("%d video stories before any clip", n)
+	}
+	o.ReelsDir = reelsDir(t, "reel-adaora-runway", "reel-kwabena-turn", "reel-ifeoma-gown", "reel-salimata-catwalk", "reel-noor-velvet")
+	if _, err := Run(ctx, db, store, o); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, db, `SELECT count(*) FROM story_item WHERE kind = 'video' AND poster_object_key IS NOT NULL AND object_key LIKE '%.mp4' AND width = 720 AND height = 1280`); n != 5 {
+		t.Fatalf("video stories after clips: %d", n)
+	}
 }
 
 func TestRunWithoutClipsLeavesOutReelsAndVideoStories(t *testing.T) {
