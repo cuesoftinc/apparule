@@ -127,28 +127,19 @@ Future<bool> showRepostSheet(
   return chosen ?? false;
 }
 
-/// Look Sheet (Figma 539:39449): the look behind [postId] with Try On, the
-/// card of medium and expanded windows. [title] is the look's name where
-/// the caller has it; [tryOn] makes Try On the primary button.
+/// Look Sheet (Figma 539:39449): the look behind [postId] with Request This
+/// Look and Try On, a bottom sheet on phones and the card of medium and
+/// expanded windows. [title] is the look's name where the caller has it;
+/// [tryOn] makes Try On the primary button.
 Future<void> showLookSheet(
   BuildContext context, {
   required String postId,
   String? title,
   bool tryOn = false,
-}) {
-  if (context.windowClass.isCompact) {
-    return Sheet.show<void>(
-      context,
-      title: 'Look',
-      child: const SizedBox(height: 160),
-    );
-  }
-  return Sheet.showCard<void>(
-    context,
-    (_) =>
-        LookSheet(postId: postId, outer: context, title: title, tryOn: tryOn),
-  );
-}
+}) => Sheet.showBuilt<void>(
+  context,
+  (_) => LookSheet(postId: postId, outer: context, title: title, tryOn: tryOn),
+);
 
 /// Ad Menu (Figma 520:51464): the options on a sponsored post or story.
 /// [campaignId] is the serve id the engine issued with the card.

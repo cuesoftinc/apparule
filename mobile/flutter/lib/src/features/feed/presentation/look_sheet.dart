@@ -65,6 +65,13 @@ class _LookSheetState extends ConsumerState<LookSheet> {
     if (widget.outer.mounted) open();
   }
 
+  /// Request This Look needs only the post's id, so it opens the request
+  /// flow whether or not the post itself has loaded.
+  void _request() => _go(
+    () =>
+        unawaited(RequestRoute(postId: widget.postId).push<void>(widget.outer)),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -85,6 +92,8 @@ class _LookSheetState extends ConsumerState<LookSheet> {
           actionLabel: l10n.homeTryAgain,
           onAction: () =>
               ref.invalidate(postDetailViewModelProvider(widget.postId)),
+          secondaryLabel: l10n.lookSheetRequest,
+          onSecondary: _request,
         ),
         _ => const _LookLoading(),
       },
@@ -208,15 +217,7 @@ class _LookSheetState extends ConsumerState<LookSheet> {
         Row(
           spacing: AppSpaceTokens.s8,
           children: <Widget>[
-            action(
-              l10n.lookSheetRequest,
-              () => _go(
-                () => unawaited(
-                  RequestRoute(postId: post.id).push<void>(widget.outer),
-                ),
-              ),
-              main: !widget.tryOn,
-            ),
+            action(l10n.lookSheetRequest, _request, main: !widget.tryOn),
             action(
               l10n.tryOnTitle,
               () => _go(
