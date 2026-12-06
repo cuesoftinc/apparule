@@ -220,7 +220,10 @@ test.describe("desktop 1440", () => {
     await page.getByRole("tab", { name: "Following" }).click();
     await expect(page.getByRole("link", { name: /Grey Agbada/ })).toBeVisible();
     await page.getByRole("tab", { name: "Reels" }).click();
-    await page.getByRole("button", { name: "Follow", exact: true }).click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/follows/") && r.ok()),
+      page.getByRole("button", { name: "Follow", exact: true }).click(),
+    ]);
     await expect(
       page.getByRole("button", { name: "Following", exact: true }),
     ).toBeVisible();
