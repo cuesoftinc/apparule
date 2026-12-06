@@ -84,7 +84,8 @@ export function SettingsRow({
       !disabled &&
       "cursor-pointer hover:bg-text/5 active:bg-text/10",
     disabled && "cursor-not-allowed opacity-40",
-    selected && "bg-accent-start/12 hover:bg-accent-start/16",
+    selected &&
+      "min-[880px]:bg-accent-start/12 min-[880px]:hover:bg-accent-start/16",
   );
   if (href && !disabled) {
     return external ? (
