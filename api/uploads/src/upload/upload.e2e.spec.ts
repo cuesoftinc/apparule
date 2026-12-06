@@ -433,6 +433,46 @@ describe("POST /api/v1/uploads", () => {
     });
   });
 
+  it("judges a chosen cover picture as a photo and stores it as the poster", async () => {
+    jest.mocked(normaliseVideo).mockResolvedValueOnce(await clip());
+    await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("reel"))
+      .attach("cover", await photo(300, 400), "cover.jpg")
+      .attach("images", MP4, "clip.mp4")
+      .expect(202);
+    expect(asked).toEqual([
+      { kind: "video", files: 1 },
+      { kind: "post", files: 1 },
+    ]);
+    const poster = stored.find((s) => s.key.endsWith("/poster.jpg"));
+    expect(await sharp(poster?.data).metadata()).toMatchObject({
+      width: 300,
+      height: 400,
+    });
+    const media = sent.find((e) => e.topic === "apparule.media.uploaded");
+    expect(media?.data.video).toMatchObject({ width: 720, height: 1280 });
+  });
+
+  it("refuses a cover that is not a photo, and a cover with no clip", async () => {
+    jest.mocked(normaliseVideo).mockResolvedValueOnce(await clip());
+    const notPhoto = await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("reel"))
+      .attach("cover", Buffer.from("not a photo"), "cover.jpg")
+      .attach("images", MP4, "clip.mp4")
+      .expect(415);
+    expect(notPhoto.body.error.code).toBe("unsupported_type");
+    const noClip = await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("story"))
+      .attach("cover", await photo(300, 400), "cover.jpg")
+      .attach("images", await photo(), "a.jpg")
+      .expect(422);
+    expect(noClip.body.error.code).toBe("validation_failed");
+    expect(stored).toHaveLength(0);
+  });
+
   it("hands over no edit when the clip carries none", async () => {
     jest.mocked(normaliseVideo).mockResolvedValueOnce(await clip());
     await request(app.getHttpServer())
