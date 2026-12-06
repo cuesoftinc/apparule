@@ -166,6 +166,10 @@ export function ReelPlayer({
   const [manual, setManual] = useState<boolean | null>(null);
   const [progress, setProgress] = useState(0);
   const progressRef = useRef(0);
+  const watchedRef = useRef(onWatched);
+  useEffect(() => {
+    watchedRef.current = onWatched;
+  });
   const [burst, setBurst] = useState(0);
   const [playError, setPlayError] = useState(false);
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -203,12 +207,12 @@ export function ReelPlayer({
     const timer = setInterval(() => {
       const next =
         progressRef.current + TICK_MS / Math.max(reel.duration_ms, 1000);
-      onWatched(Math.min(next, 1) * reel.duration_ms);
+      watchedRef.current(Math.min(next, 1) * reel.duration_ms);
       progressRef.current = next >= 1 ? 0 : next;
       setProgress(progressRef.current);
     }, TICK_MS);
     return () => clearInterval(timer);
-  }, [useVideo, playing, reel.duration_ms, onWatched]);
+  }, [useVideo, playing, reel.duration_ms]);
 
   useEffect(() => {
     return () => {
