@@ -225,6 +225,7 @@ export function FeedPost({
   sizes,
   className,
   peek = false,
+  span = false,
 }: {
   post: FeedPostContent;
   eager?: boolean;
@@ -232,9 +233,12 @@ export function FeedPost({
   className?: string;
   /** Header and picture only, as the hero shows the post. */
   peek?: boolean;
+  /** Spans more than one grid row (checked by the grid test). */
+  span?: boolean;
 }) {
   return (
     <article
+      data-span={span || undefined}
       aria-label={`Sample post by ${post.designer}`}
       className={clsx("flex min-w-0 flex-col bg-ln-surface", className)}
     >

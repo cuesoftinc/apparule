@@ -2,13 +2,17 @@ import "@testing-library/jest-dom/vitest";
 import { vi } from "vitest";
 
 // next/font/google only resolves inside the Next build; its loaders return a class name and a variable.
-vi.mock("next/font/google", () => ({
-  Space_Grotesk: () => ({
-    className: "font-space-grotesk",
-    variable: "--font-space-grotesk",
-    style: { fontFamily: "Space Grotesk" },
-  }),
-}));
+vi.mock("next/font/google", () => {
+  const loader = (name: string) => () => ({
+    className: `font-${name}`,
+    variable: `--font-${name}`,
+    style: { fontFamily: name },
+  });
+  return {
+    Space_Grotesk: loader("space-grotesk"),
+    Plus_Jakarta_Sans: loader("plus-jakarta-sans"),
+  };
+});
 
 // Node ≥22 defines an experimental global `localStorage` (undefined unless
 // --localstorage-file is passed) that shadows jsdom's implementation under

@@ -8,7 +8,10 @@ export function GetTheApp() {
   return (
     <Section id="get-the-app" tone="tint" labelledBy="get-heading">
       <div className="flex flex-col items-center gap-10">
-        <ul className="m-0 grid w-full max-w-[560px] list-none grid-cols-3 gap-4 p-0">
+        <ul
+          data-grid="faces"
+          className="m-0 grid w-full max-w-[560px] list-none grid-cols-3 gap-4 p-0"
+        >
           {GET_FACES.map((picture) => (
             <li
               key={picture}

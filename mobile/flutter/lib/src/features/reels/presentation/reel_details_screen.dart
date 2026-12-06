@@ -7,7 +7,6 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/coming_soon_screen.dart';
 import 'package:apparule/src/core/ui/cover_picker.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
@@ -31,15 +30,13 @@ import 'package:material_ui/material_ui.dart';
 /// The Reel details form (Figma `Reel Creator · Details`): the trim bar, the
 /// cover, the caption, the tagged look with its price, and Post Reel.
 /// Loading is the form's skeleton, Error the check that failed (the button
-/// reads Try Again), No Access an account that is not a designer. Medium and
-/// expanded windows only; the phone keeps its placeholder.
+/// reads Try Again), No Access an account that is not a designer. The same
+/// screen on every window.
 class ReelDetailsScreen extends StatelessWidget {
   const ReelDetailsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => context.windowClass.isCompact
-      ? const ComingSoonScreen(title: 'New Reel')
-      : const _ReelDetails();
+  Widget build(BuildContext context) => const _ReelDetails();
 }
 
 class _ReelDetails extends ConsumerStatefulWidget {
@@ -64,7 +61,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     // A screen opened without a recording works on the sample Reel.
     unawaited(
       Future<void>.microtask(() {
-        if (mounted && notifier.draft.poster == null) {
+        if (mounted && !notifier.draft.hasMedia) {
           notifier.draft = ReelDraft.sample();
         }
       }),
@@ -157,11 +154,25 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     final draft = ref.watch(reelDraftProvider);
     final looks = ref.watch(reelLookOptionsProvider);
 
-    Widget screen(Widget body) => AppScreen(
-      title: l10n.reelCreatorTitle,
-      backLabel: l10n.storyBackLabel,
-      onBack: _back,
-      body: body,
+    // The phone pins the note and Post Reel under the form.
+    final compact = context.windowClass.isCompact;
+    Widget screen(Widget body, {List<Widget> actions = const <Widget>[]}) =>
+        AppScreen(
+          title: l10n.reelCreatorTitle,
+          backLabel: l10n.storyBackLabel,
+          onBack: _back,
+          actions: actions,
+          body: body,
+        );
+    final note = Text(
+      l10n.reelRulesNote,
+      textAlign: TextAlign.center,
+      style: type.caption.copyWith(color: colors.textSecondary),
+    );
+    final post = Button(
+      label: draft.checkFailed ? l10n.homeTryAgain : l10n.reelPostLabel,
+      expand: true,
+      onPressed: _post,
     );
 
     if (!designer) {
@@ -193,6 +204,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     final covers = <ImageProvider<Object>?>[for (var i = 0; i < 4; i++) image];
     final look = draft.look;
     return screen(
+      actions: compact ? <Widget>[note, post] : const <Widget>[],
       SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppSpaceTokens.s16,
@@ -255,27 +267,15 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
               readOnly: true,
               leading: true,
             ),
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpaceTokens.s16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpaceTokens.s12,
-                children: <Widget>[
-                  Text(
-                    l10n.reelRulesNote,
-                    textAlign: TextAlign.center,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                  Button(
-                    label: draft.checkFailed
-                        ? l10n.homeTryAgain
-                        : l10n.reelPostLabel,
-                    expand: true,
-                    onPressed: _post,
-                  ),
-                ],
+            if (!compact)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpaceTokens.s16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpaceTokens.s12,
+                  children: <Widget>[note, post],
+                ),
               ),
-            ),
           ],
         ),
       ),

@@ -7,8 +7,9 @@ import 'package:flutter/widgets.dart';
 /// The real hardware camera behind the C6 viewfinder — `camera` plugin
 /// (CameraX / AVFoundation), front lens preferred (the §10 flow stands
 /// the subject facing their propped-up phone, legacy guide copy).
-class CameraServiceLive implements CameraService {
+class CameraServiceLive implements CameraService, VideoCamera {
   CameraController? _controller;
+  final Stopwatch _recording = Stopwatch();
 
   @override
   bool get isReady => _controller?.value.isInitialized ?? false;
@@ -64,6 +65,27 @@ class CameraServiceLive implements CameraService {
     }
     final file = await controller.takePicture();
     return CapturePhoto(bytes: await file.readAsBytes());
+  }
+
+  @override
+  Future<void> startVideo() async {
+    final controller = _controller;
+    if (controller == null) {
+      throw StateError('startVideo() before initialize()');
+    }
+    await controller.startVideoRecording();
+    _recording
+      ..reset()
+      ..start();
+  }
+
+  @override
+  Future<RecordedClip> stopVideo() async {
+    final controller = _controller;
+    if (controller == null) throw StateError('stopVideo() before initialize()');
+    final file = await controller.stopVideoRecording();
+    _recording.stop();
+    return RecordedClip(path: file.path, duration: _recording.elapsed);
   }
 
   @override

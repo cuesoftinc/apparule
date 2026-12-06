@@ -10,7 +10,10 @@ import { DesignerCard, FeedPost, LandingButton, Pill, Section } from "./parts";
 // (a display-only progress pill, 0:12).
 function RunwayTile() {
   return (
-    <div className="relative aspect-[361/418] overflow-hidden rounded-2xl border border-ln-line bg-ln-surface min-[744px]:aspect-auto min-[744px]:row-span-2">
+    <div
+      data-span
+      className="relative aspect-[361/418] overflow-hidden rounded-2xl border border-ln-line bg-ln-surface min-[744px]:aspect-auto min-[744px]:row-span-2"
+    >
       <LandingImage
         picture="runway-walk"
         eager
@@ -55,7 +58,11 @@ export function Hero() {
             {HERO.secondary.label}
           </LandingButton>
         </div>
-        <div className="grid grid-cols-1 gap-4 min-[744px]:grid-cols-2">
+        <div
+          data-testid="hero-art"
+          data-grid="hero"
+          className="grid grid-cols-1 gap-4 min-[744px]:grid-cols-2"
+        >
           <RunwayTile />
           <FeedPost
             post={HERO_POST}

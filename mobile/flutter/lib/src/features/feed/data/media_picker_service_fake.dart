@@ -39,6 +39,19 @@ class MediaPickerServiceFake implements MediaPickerService {
   void enqueue(List<PickedMedia> result) => _scripted.add(result);
 
   @override
+  Future<PickedMedia?> pickMedia() async {
+    final next = await pickImages(limit: 1);
+    return next.isEmpty ? null : next.first;
+  }
+
+  @override
+  Future<PickedMedia?> pickVideo() async => const PickedMedia(
+    url: '/social/looks/iyabo-agbada-royal.jpg',
+    sizeBytes: 512 * 1024,
+    mimeType: 'image/jpeg',
+  );
+
+  @override
   Future<List<PickedMedia>> pickImages({required int limit}) async {
     if (_scripted.isNotEmpty) return _scripted.removeFirst();
     final count = limit < batchSize ? limit : batchSize;

@@ -31,10 +31,15 @@ var _ ads.Slotter = (*Services)(nil)
 // of organic items. It fails closed (an empty list and a nil error) for every
 // reason D77 names, so the feed and the tray never decide ads.
 func (s *Services) Slot(ctx context.Context, viewerID, placement string, organicCount int) ([]ads.Sponsored, error) {
+	return s.slot(ctx, viewerID, placement, adSlotPositions(organicCount))
+}
+
+// slot serves one sponsored item for each of the slots, fewer when fewer
+// campaigns are eligible.
+func (s *Services) slot(ctx context.Context, viewerID, placement string, slots []int) ([]ads.Sponsored, error) {
 	if !adPlacements[placement] || s.Ads.Counters == nil || s.Ads.Serve == nil {
 		return nil, nil
 	}
-	slots := adSlotPositions(organicCount)
 	if len(slots) == 0 {
 		return nil, nil
 	}

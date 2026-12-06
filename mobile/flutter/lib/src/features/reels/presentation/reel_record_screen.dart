@@ -3,16 +3,15 @@ import 'dart:io';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
-import 'package:apparule/src/core/ui/coming_soon_screen.dart';
 import 'package:apparule/src/core/ui/loading_state.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/video/clip_preview.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
@@ -26,17 +25,14 @@ import 'package:url_launcher/url_launcher.dart';
 enum _CameraState { starting, ready, denied, failed }
 
 /// The Reel recorder (Figma `Reel Creator · Record`): the camera in a card
-/// on the dark ground, hold the shutter to record up to 90 s. Loading is the
-/// camera starting, Error the camera that would not open, No Access an
-/// account that is not a designer. Medium and expanded windows only; the
-/// phone keeps its placeholder.
+/// on the dark ground, hold the shutter to record up to 20 s (ruling C64).
+/// Loading is the camera starting, Error the camera that would not open, No
+/// Access an account that is not a designer. The same screen on every window.
 class ReelRecordScreen extends StatelessWidget {
   const ReelRecordScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => context.windowClass.isCompact
-      ? const ComingSoonScreen(title: 'New Reel')
-      : const _ReelCamera();
+  Widget build(BuildContext context) => const _ReelCamera();
 }
 
 class _ReelCamera extends ConsumerStatefulWidget {
@@ -47,7 +43,7 @@ class _ReelCamera extends ConsumerStatefulWidget {
 }
 
 class _ReelCameraState extends ConsumerState<_ReelCamera> {
-  static const Duration _limit = Duration(seconds: 90);
+  static const Duration _limit = Duration(seconds: 20);
   static const Duration _least = Duration(seconds: 3);
 
   _CameraState _camera = _CameraState.starting;
@@ -94,6 +90,14 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
   void _hold() {
     if (_camera != _CameraState.ready || _recording) return;
     _watch = Stopwatch()..start();
+    final camera = _service.recorder;
+    if (camera != null) {
+      unawaited(
+        camera.startVideo().catchError((Object _) {
+          if (mounted) setState(() => _camera = _CameraState.failed);
+        }),
+      );
+    }
     setState(() {
       _recording = true;
       _elapsed = Duration.zero;
@@ -126,6 +130,16 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     }
     final clip = took > _limit ? _limit : took;
     try {
+      final camera = _service.recorder;
+      if (camera != null) {
+        final recorded = await camera.stopVideo();
+        if (isVideoPath(recorded.path)) {
+          _open(null, clip, video: recorded.path);
+        } else {
+          _open(recorded.path, clip);
+        }
+        return;
+      }
       final photo = await _service.takePhoto();
       final file = File(
         '${Directory.systemTemp.path}/reel-${DateTime.now().millisecondsSinceEpoch}.jpg',
@@ -138,17 +152,35 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
   }
 
   Future<void> _pick() async {
-    final picked = await ref
-        .read(mediaPickerServiceProvider)
-        .pickImages(limit: 1);
-    if (picked.isNotEmpty) _open(picked.first.url, const Duration(seconds: 30));
+    final picked = await ref.read(mediaPickerServiceProvider).pickVideo();
+    if (picked == null || !mounted) return;
+    if (!isVideoPath(picked.url)) {
+      _open(picked.url, const Duration(seconds: 30));
+      return;
+    }
+    final length = await clipLength(picked.url);
+    if (!mounted) return;
+    if (length == null) {
+      setState(() => _camera = _CameraState.failed);
+    } else if (length > _limit + const Duration(milliseconds: 500)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.reelTooLong)));
+    } else if (length < _least) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.reelTooShort)));
+    } else {
+      _open(null, length, video: picked.url);
+    }
   }
 
-  void _open(String poster, Duration clip) {
+  void _open(String? poster, Duration clip, {String? video}) {
     if (!mounted) return;
     ref.read(reelPostProvider.notifier).cancel();
     ref.read(reelDraftProvider.notifier).draft = ReelDraft(
       poster: poster,
+      video: video,
       clip: clip,
     );
     unawaited(const ReelDetailsRoute().push<void>(context));
@@ -176,10 +208,11 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
       body: StoryGround(
         child: Builder(
           builder: (context) {
-            if (card == null) return const SizedBox.shrink();
+            final m = StoryMetrics(context);
             if (!designer) {
               return _takeover(
                 card,
+                m,
                 StateMessage(
                   kind: StateMessageKind.empty,
                   icon: LucideIcons.lock,
@@ -189,6 +222,14 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                   onAction: () =>
                       const DesignerOnboardingRoute().push<void>(context),
                 ),
+                close: card == null
+                    ? MediaAction(
+                        kind: MediaActionKind.close,
+                        layout: MediaActionLayout.rail,
+                        onPressed: _close,
+                        semanticLabel: l10n.storyCloseLabel,
+                      )
+                    : null,
               );
             }
             if (_camera == _CameraState.failed ||
@@ -196,6 +237,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
               final denied = _camera == _CameraState.denied;
               return _takeover(
                 card,
+                m,
                 StateMessage(
                   kind: denied
                       ? StateMessageKind.empty
@@ -222,6 +264,14 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                 ),
               );
             }
+            if (card == null) {
+              return _stack(
+                context,
+                MediaQuery.sizeOf(context),
+                m.top,
+                bottomInset: m.ios ? 68 : 131,
+              );
+            }
             return CameraCard(portraitWidth: card.width, builder: _stack);
           },
         ),
@@ -231,26 +281,51 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
 
   /// The error and no access takeover: [message] on a State Card centred on
   /// the window, [close] where the card's close sits.
-  Widget _takeover(StoryCard card, Widget message, {Widget? close}) => Stack(
-    clipBehavior: Clip.none,
-    children: <Widget>[
-      if (close != null)
+  Widget _takeover(
+    StoryCard? card,
+    StoryMetrics m,
+    Widget message, {
+    Widget? close,
+  }) {
+    if (card == null) {
+      return Stack(
+        children: <Widget>[
+          if (close != null) Positioned(left: 8, top: m.top + 4, child: close),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: m.stateTop,
+            child: Center(child: message),
+          ),
+        ],
+      );
+    }
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        if (close != null)
+          Positioned(
+            left: (card.window.width + card.width) / 2 - 52,
+            top: card.blockTop + 18,
+            child: close,
+          ),
         Positioned(
-          left: (card.window.width + card.width) / 2 - 52,
-          top: card.blockTop + 18,
-          child: close,
+          left: (card.window.width - StoryStateCard.width) / 2,
+          top: 0,
+          bottom: 0,
+          width: StoryStateCard.width,
+          child: Center(child: StoryStateCard(child: message)),
         ),
-      Positioned(
-        left: (card.window.width - StoryStateCard.width) / 2,
-        top: 0,
-        bottom: 0,
-        width: StoryStateCard.width,
-        child: Center(child: StoryStateCard(child: message)),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
-  Widget _stack(BuildContext context, Size size, double topInset) {
+  Widget _stack(
+    BuildContext context,
+    Size size,
+    double topInset, {
+    double bottomInset = 68,
+  }) {
     final l10n = context.l10n;
     final ready = _camera == _CameraState.ready;
     return Stack(
@@ -293,6 +368,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
         CameraChrome(
           kind: CameraChromeKind.reel,
           topInset: topInset,
+          bottomInset: bottomInset,
           shutter: Listener(
             onPointerDown: (_) => _hold(),
             onPointerUp: (_) => unawaited(_release()),
