@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:flutter/services.dart';
@@ -59,7 +60,7 @@ Future<void> _copyPermalink(BuildContext context, String postId) async {
   final messenger = ScaffoldMessenger.of(context);
   final copied = context.l10n.feedShareCopied;
   await Clipboard.setData(ClipboardData(text: postPermalink(postId)));
-  messenger.showSnackBar(SnackBar(content: Text(copied)));
+  showAppToastOn(messenger, copied, kind: ToastKind.success);
 }
 
 enum _PostOption { request, boost, copyLink, report }

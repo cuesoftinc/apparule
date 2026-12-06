@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/sponsored_chip.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
@@ -82,12 +83,16 @@ Future<void> _hide(
   try {
     await container.read(adsRepositoryProvider).hide(serveId);
     onHidden?.call();
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Ad hidden. You will not see it again.')),
+    showAppToastOn(
+      messenger,
+      'Ad hidden. You will not see it again.',
+      kind: ToastKind.success,
     );
   } on Object {
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Could not hide this ad. Try again.')),
+    showAppToastOn(
+      messenger,
+      'Could not hide this ad. Try again.',
+      kind: ToastKind.error,
     );
   }
 }
@@ -128,12 +133,16 @@ Future<void> showAdReport(
     await container
         .read(adsRepositoryProvider)
         .reportAd(serveId, reason: reason);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Thanks. We will take a look.')),
+    showAppToastOn(
+      messenger,
+      'Thanks. We will take a look.',
+      kind: ToastKind.success,
     );
   } on Object {
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Could not send your report. Try again.')),
+    showAppToastOn(
+      messenger,
+      'Could not send your report. Try again.',
+      kind: ToastKind.error,
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/delete_account_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
@@ -36,8 +37,10 @@ class _AccountDataScreenState extends ConsumerState<AccountDataScreen> {
     try {
       await ref.read(settingsViewModelProvider.notifier).exportData();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.accountDataExportQueued)),
+        showAppToast(
+          context,
+          context.l10n.accountDataExportQueued,
+          kind: ToastKind.success,
         );
       }
     } finally {
@@ -50,8 +53,10 @@ class _AccountDataScreenState extends ConsumerState<AccountDataScreen> {
       MaterialPageRoute<bool>(builder: (_) => const DeleteAccountScreen()),
     );
     if ((confirmed ?? false) && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.accountDataDeletionRequested)),
+      showAppToast(
+        context,
+        context.l10n.accountDataDeletionRequested,
+        kind: ToastKind.success,
       );
     }
   }

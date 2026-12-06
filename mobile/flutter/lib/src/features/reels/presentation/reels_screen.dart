@@ -268,7 +268,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       await SharePlus.instance.share(ShareParams(text: link));
     } on Object {
       await Clipboard.setData(ClipboardData(text: link));
-      messenger.showSnackBar(SnackBar(content: Text(copied)));
+      showAppToastOn(messenger, copied, kind: ToastKind.success);
     }
   }
 

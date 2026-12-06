@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/app_bar.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
@@ -143,9 +144,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
 
     setState(() => _media.addAll(accepted));
     if (rejection != null) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(rejection)));
+      showAppToast(context, rejection, kind: ToastKind.error);
     }
   }
 

@@ -22,6 +22,7 @@ import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -214,9 +215,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     if (picked == null || !mounted) return;
     if (isVideoPath(picked.url)) {
       if (!_videoOn) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(Capability.uploadsVideo.unavailableTitle)),
-        );
+        showAppToast(context, Capability.uploadsVideo.unavailableTitle);
         return;
       }
       final length = await clipLength(picked.url);
@@ -226,9 +225,11 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         return;
       }
       if (length > _clipLimit + const Duration(milliseconds: 500)) {
-        ScaffoldMessenger.of(
+        showAppToast(
           context,
-        ).showSnackBar(SnackBar(content: Text(context.l10n.storyClipTooLong)));
+          context.l10n.storyClipTooLong,
+          kind: ToastKind.error,
+        );
         return;
       }
     }
@@ -334,17 +335,17 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         ..invalidate(ownStoryGroupProvider)
         ..invalidate(storyGroupProvider);
       if (_left || !mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(l10n.storyPostingCardTitle)),
-        );
+        showAppToastOn(messenger, l10n.storyPostingCardTitle);
       } else {
         _close();
       }
     } on Object catch (error) {
       if (_cancelled) return;
       if (_left || !mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(l10n.storyPostFailedCard)),
+        showAppToastOn(
+          messenger,
+          l10n.storyPostFailedCard,
+          kind: ToastKind.error,
         );
         return;
       }

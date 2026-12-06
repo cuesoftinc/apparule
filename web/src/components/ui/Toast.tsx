@@ -1,9 +1,9 @@
 "use client";
 
-// Toast — design.md §3/§8.2: icon + text, bottom, auto-dismiss 3s ·
+// Toast — design.md §3/§8.2: icon + text, bottom, auto-dismiss 3s (6s with an action) ·
 // variants success / error+retry / neutral. Optimistic-action failures
 // re-toast with Retry (MI-18). Entrance/exit use entrance/exit tokens.
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { Check, X } from "lucide-react";
@@ -20,10 +20,14 @@ export interface ToastProps {
   /** Trailing link action ("Saved to your looks" → View, MI-3). */
   link?: { href: string; label: string };
   onDismiss?: () => void;
-  /** Auto-dismiss delay; 0 disables (design default 3s). */
+  /** Auto-dismiss delay; 0 disables (default 3s, 6s with an action). */
   autoDismissMs?: number;
   className?: string;
 }
+
+const DEFAULT_DISMISS_MS = 3000;
+/** A toast with an action stays longer so the action can be reached. */
+const ACTION_DISMISS_MS = 6000;
 
 // Figma master (41:2207): success = check, error = x, neutral = no icon.
 const ICONS: Record<Exclude<ToastKind, "neutral">, typeof Check> = {
@@ -38,14 +42,24 @@ export function Toast({
   action,
   link,
   onDismiss,
-  autoDismissMs = 3000,
+  autoDismissMs,
   className,
 }: ToastProps) {
+  const hasAction = Boolean(action || link || (kind === "error" && onRetry));
+  const delay =
+    autoDismissMs ?? (hasAction ? ACTION_DISMISS_MS : DEFAULT_DISMISS_MS);
+  // The host passes a fresh onDismiss on every render; reading it through a
+  // ref keeps a re-render from restarting the timer.
+  const dismissRef = useRef(onDismiss);
   useEffect(() => {
-    if (!onDismiss || autoDismissMs <= 0) return;
-    const t = setTimeout(onDismiss, autoDismissMs);
+    dismissRef.current = onDismiss;
+  });
+  const dismissible = Boolean(onDismiss);
+  useEffect(() => {
+    if (!dismissible || delay <= 0) return;
+    const t = setTimeout(() => dismissRef.current?.(), delay);
     return () => clearTimeout(t);
-  }, [onDismiss, autoDismissMs]);
+  }, [dismissible, delay]);
 
   const Icon = kind === "neutral" ? null : ICONS[kind];
   return (
