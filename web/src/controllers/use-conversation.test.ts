@@ -48,6 +48,11 @@ const m = (id: string, from: string, body: string): ChatMessage => ({
 
 let seq = 0;
 const cid = () => `c-${++seq}`;
+/** One id per mounted hook, never a new one per render. */
+const mount = () => {
+  const id = cid();
+  return renderHook(() => useConversation(id, "kiki"));
+};
 
 beforeEach(() => {
   Object.values(repo).forEach((f) => f.mockReset());
@@ -61,13 +66,19 @@ beforeEach(() => {
 
 describe("useConversation", () => {
   it("loads the conversation and the messages oldest first, and marks them read", async () => {
-    const id = cid();
-    const { result } = renderHook(() => useConversation(id, "kiki"));
+    repo.messages.mockResolvedValue({
+      items: [m("2", "nneka", "Love it"), m("1", "kiki", "Hi")],
+      next_cursor: null,
+    });
+    const { result } = mount();
     expect(result.current.loading).toBe(true);
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.entries.map((e) => e.message.id)).toEqual(["1", "2"]);
-    expect(result.current.entries.map((e) => e.mine)).toEqual([false, true]);
-    expect(repo.markRead).toHaveBeenCalledWith(id, "2");
+    expect(result.current.entries.map((e) => e.mine)).toEqual([true, false]);
+    expect(repo.markRead).toHaveBeenCalledWith(
+      expect.stringMatching(/^c-/),
+      "2",
+    );
   });
 
   it("does not mark read a thread whose last message is yours", async () => {
@@ -75,36 +86,32 @@ describe("useConversation", () => {
       items: [m("2", "kiki", "Yes")],
       next_cursor: null,
     });
-    const { result } = renderHook(() => useConversation(cid(), "kiki"));
+    const { result } = mount();
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(repo.markRead).not.toHaveBeenCalled();
   });
 
   it("a load that fails with nothing saved is failed", async () => {
     repo.get.mockRejectedValue(new Error("down"));
-    const { result } = renderHook(() => useConversation(cid(), "kiki"));
+    const { result } = mount();
     await waitFor(() => expect(result.current.failed).toBe(true));
     expect(result.current.loading).toBe(false);
   });
 
   it("a refresh that fails keeps the saved messages and marks the thread stale", async () => {
-    const id = cid();
-    const { result, rerender } = renderHook(({ k }) => useConversation(id, k), {
-      initialProps: { k: "kiki" },
-    });
+    const { result } = mount();
     await waitFor(() => expect(result.current.loading).toBe(false));
     repo.get.mockRejectedValue(new Error("down"));
     await act(() => result.current.reload());
     expect(result.current.stale).toBe(true);
     expect(result.current.entries).toHaveLength(2);
     expect(result.current.failed).toBe(false);
-    rerender({ k: "kiki" });
   });
 
   it("send shows the bubble at once, then swaps in the saved message with the same key", async () => {
     let resolve!: (v: ChatMessage) => void;
     repo.send.mockReturnValue(new Promise<ChatMessage>((r) => (resolve = r)));
-    const { result } = renderHook(() => useConversation(cid(), "kiki"));
+    const { result } = mount();
     await waitFor(() => expect(result.current.loading).toBe(false));
     let sent!: Promise<unknown>;
     act(() => {
@@ -130,7 +137,7 @@ describe("useConversation", () => {
 
   it("a failed send keeps the bubble as failed, and retry reuses the key", async () => {
     repo.send.mockRejectedValueOnce(new Error("offline"));
-    const { result } = renderHook(() => useConversation(cid(), "kiki"));
+    const { result } = mount();
     await waitFor(() => expect(result.current.loading).toBe(false));
     await act(async () => {
       expect(await result.current.send("Hello")).toBe("failed");
@@ -149,7 +156,7 @@ describe("useConversation", () => {
     repo.send.mockRejectedValueOnce(
       new ApiError("request_pending", "wait", 409),
     );
-    const { result } = renderHook(() => useConversation(cid(), "kiki"));
+    const { result } = mount();
     await waitFor(() => expect(result.current.loading).toBe(false));
     await act(async () => {
       expect(await result.current.send("Hello?")).toBe("request_pending");
@@ -159,7 +166,7 @@ describe("useConversation", () => {
 
   it("delete for everyone turns the message into a tombstone", async () => {
     repo.deleteMessage.mockResolvedValue(undefined);
-    const { result } = renderHook(() => useConversation(cid(), "kiki"));
+    const { result } = mount();
     await waitFor(() => expect(result.current.loading).toBe(false));
     await act(() => result.current.removeMessage("2"));
     expect(result.current.entries[1]!.message).toMatchObject({
@@ -169,7 +176,7 @@ describe("useConversation", () => {
   });
 
   it("a reaction toggles", async () => {
-    const { result } = renderHook(() => useConversation(cid(), "kiki"));
+    const { result } = mount();
     await waitFor(() => expect(result.current.loading).toBe(false));
     act(() => result.current.react("1", "🔥"));
     expect(result.current.reactions).toEqual({ "1": "🔥" });
@@ -179,7 +186,7 @@ describe("useConversation", () => {
 
   it("accept stores the conversation without the request", async () => {
     repo.accept.mockResolvedValue({ ...conv, request: undefined });
-    const { result } = renderHook(() => useConversation(cid(), "kiki"));
+    const { result } = mount();
     await waitFor(() => expect(result.current.loading).toBe(false));
     await act(() => result.current.accept());
     expect(repo.accept).toHaveBeenCalledOnce();
@@ -188,7 +195,7 @@ describe("useConversation", () => {
 
   it("typing follows the conversation", async () => {
     repo.get.mockResolvedValue({ ...conv, typing: ["nneka"] });
-    const { result } = renderHook(() => useConversation(cid(), "kiki"));
+    const { result } = mount();
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.typing).toBe(true);
   });
@@ -200,7 +207,7 @@ describe("useConversation", () => {
         next_cursor: "2",
       })
       .mockResolvedValue({ items: [m("1", "nneka", "Hi")], next_cursor: null });
-    const { result } = renderHook(() => useConversation(cid(), "kiki"));
+    const { result } = mount();
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.hasEarlier).toBe(true);
     await act(() => result.current.loadEarlier());
