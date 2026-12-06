@@ -211,9 +211,13 @@ test.describe("Landing — states", () => {
           ...document.querySelectorAll<HTMLElement>(
             ".landing a, .landing button",
           ),
-        ].filter(
-          (el) => parseFloat(getComputedStyle(el).transitionDuration) > 0,
-        ).length,
+        ].filter((el) => {
+          const style = getComputedStyle(el);
+          return (
+            style.transitionProperty !== "none" &&
+            parseFloat(style.transitionDuration) > 0
+          );
+        }).length,
     );
     expect(transitions, "no transition runs under Reduce Motion").toBe(0);
   });
@@ -251,7 +255,13 @@ test.describe("Landing — states", () => {
           "--ln-text",
           "--ln-accent",
           "--ln-line",
-        ].map((v) => style.getPropertyValue(v).trim().toLowerCase());
+        ].map((v) => {
+          const hex = style.getPropertyValue(v).trim().toLowerCase();
+          // the stylesheet may minify #ffffff to #fff
+          return hex.length === 4
+            ? `#${[...hex.slice(1)].map((c) => c + c).join("")}`
+            : hex;
+        });
       });
       expect(read).toEqual(
         theme === "light"
