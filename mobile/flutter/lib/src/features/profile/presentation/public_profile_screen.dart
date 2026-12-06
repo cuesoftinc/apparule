@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/sample_media.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -55,11 +56,15 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
 
     return Scaffold(
       backgroundColor: context.appColors.bgSurface,
-      extendBody: AppPlatform.resolve(context).isIos,
-      bottomNavigationBar: ProfileShellBar(
-        youImage: sampleAvatar(persona.username),
-        youName: persona.person.displayName,
-      ),
+      extendBody:
+          AppPlatform.resolve(context).isIos && !context.windowClass.hasRail,
+      // From medium up the side rail replaces the bottom bar.
+      bottomNavigationBar: context.windowClass.hasRail
+          ? null
+          : ProfileShellBar(
+              youImage: sampleAvatar(persona.username),
+              youName: persona.person.displayName,
+            ),
       body: SafeArea(
         bottom: false,
         child: Column(
