@@ -216,9 +216,9 @@ function layoutClasses(variant: PostDetailVariant, signedOut: boolean): string {
     return "grid h-full min-h-0 grid-cols-1 md:grid-cols-[minmax(0,1fr)_420px] md:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
   }
   if (signedOut) {
-    return "mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-y-0 pb-10 md:max-[1263px]:grid-cols-[minmax(0,540px)_minmax(0,1fr)] md:max-[1263px]:px-8 min-[1264px]:grid-cols-[660px_420px] min-[1264px]:px-0";
+    return "mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-y-0 pb-10 md:max-[1023px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[1024px]:max-[1263px]:grid-cols-[minmax(0,540px)_minmax(0,1fr)] md:max-[1263px]:px-8 min-[1264px]:grid-cols-[660px_420px] min-[1264px]:px-0";
   }
-  return "grid min-h-[calc(100vh-6rem)] grid-cols-1 md:h-screen md:min-h-0 md:grid-cols-[579px_minmax(0,1fr)] md:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
+  return "grid min-h-[calc(100vh-6rem)] grid-cols-1 md:h-screen md:min-h-0 md:max-[1023px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[1024px]:grid-cols-[579px_minmax(0,1fr)] md:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
 }
 
 export function PostDetailView({

@@ -338,6 +338,27 @@ test.describe("permalink", () => {
   });
 });
 
+test.describe("permalink on iPad portrait", () => {
+  for (const width of [744, 768, 834]) {
+    for (const signedIn of [true, false]) {
+      test(`${width} ${signedIn ? "signed in" : "signed out"}: no horizontal overflow`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 1024 });
+        if (signedIn) await signIn(page);
+        await page.goto("/p/post-ankara-gown");
+        await expect(
+          page.getByTestId("post-detail-media").first(),
+        ).toBeVisible();
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+      });
+    }
+  }
+});
+
 test.describe("tablet 1024 and phone 390", () => {
   test("1024: the rail is compact and the grid keeps four columns", async ({
     page,
