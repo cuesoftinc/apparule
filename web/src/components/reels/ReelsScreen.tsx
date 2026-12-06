@@ -256,6 +256,7 @@ export function ReelsScreen() {
     );
     stage = (
       <ReelPlayer
+        key={current.id}
         reel={current}
         muted={muted}
         direction={direction}
