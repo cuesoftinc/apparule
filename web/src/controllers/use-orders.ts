@@ -2,7 +2,7 @@
 
 // Orders controller — B3 list + detail state, role tabs, lifecycle actions
 // (order-lifecycle.md §2 permissions matrix drives which action fires).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { CommissionRequest, DeclineReason, DisputeReason } from "@/models";
 import { ApiError } from "@/lib/api";
 import { ordersRepo } from "@/models/repositories/orders-repo";
@@ -15,22 +15,25 @@ export function useOrders(role: OrdersRole) {
   const [error, setError] = useState<string | null>(null);
 
   // Effect-safe fetch (react-hooks/set-state-in-effect): setState only in
-  // promise callbacks; reload() re-arms loading from event handlers.
-  const load = useCallback(
-    () =>
-      ordersRepo.list(role).then(
-        (page) => {
-          setOrders(page.items);
-          setError(null);
-          setLoading(false);
-        },
-        (e: unknown) => {
-          setError(e instanceof Error ? e.message : "Failed to load orders");
-          setLoading(false);
-        },
-      ),
-    [role],
-  );
+  // promise callbacks; reload() re-arms loading from event handlers. A
+  // response for a role that is no longer shown is dropped.
+  const latest = useRef(0);
+  const load = useCallback(() => {
+    const ticket = ++latest.current;
+    return ordersRepo.list(role).then(
+      (page) => {
+        if (ticket !== latest.current) return;
+        setOrders(page.items);
+        setError(null);
+        setLoading(false);
+      },
+      (e: unknown) => {
+        if (ticket !== latest.current) return;
+        setError(e instanceof Error ? e.message : "Failed to load orders");
+        setLoading(false);
+      },
+    );
+  }, [role]);
 
   useEffect(() => {
     void load();

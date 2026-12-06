@@ -2,11 +2,14 @@
 // against the mock server. Read-only journeys run on the seeded orders; the
 // ones that write open their own request on a post no other spec uses.
 import {
-  expect,
+  expect as baseExpect,
   test,
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
+
+// the dev server compiles routes on first visit, so waits are generous
+const expect = baseExpect.configure({ timeout: 15_000 });
 
 const SIZES = {
   wide: { width: 1440, height: 900 },
@@ -15,6 +18,16 @@ const SIZES = {
 };
 
 async function signIn(page: Page, actor?: string) {
+  // the dev-only Next indicator sits over the composer's Send button
+  await page.addInitScript(() => {
+    const hide = () => {
+      const style = document.createElement("style");
+      style.textContent = "nextjs-portal{display:none!important}";
+      document.head.appendChild(style);
+    };
+    if (document.head) hide();
+    else document.addEventListener("DOMContentLoaded", hide);
+  });
   if (actor) {
     await page.addInitScript((a) => {
       window.sessionStorage.setItem("apparule.testmode.actor", a);
@@ -106,8 +119,8 @@ test.describe("list and open pane", () => {
     await signIn(page);
     await page.goto("/dashboard/orders/req-apr-1042");
     await page
+      .getByRole("region", { name: "Order APR-1042" })
       .getByRole("link", { name: /Order APR-1042/ })
-      .last()
       .click();
     await page.waitForURL("**/details");
     await expect(page.getByText("Measurements", { exact: true })).toBeVisible();
