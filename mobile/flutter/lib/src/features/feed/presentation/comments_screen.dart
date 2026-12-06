@@ -469,6 +469,7 @@ class _CommentsSkeleton extends StatelessWidget {
               child: SizedBox(
                 height: 44,
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Skeleton(kind: SkeletonKind.avatar),
                     SizedBox(width: AppSpaceTokens.s12),
