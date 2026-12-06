@@ -171,6 +171,8 @@ type Attendee struct {
 	CreatedAt time.Time `json:"created_at"`
 	// Followed is true when the host reading the list follows this designer.
 	Followed bool `json:"followed"`
+	// City is where the person says they live, when they said.
+	City string `json:"city,omitempty"`
 }
 
 type FashionWeek struct {

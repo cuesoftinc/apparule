@@ -279,6 +279,7 @@ class EventAttendee {
     required this.going,
     this.isDesigner = false,
     this.following = false,
+    this.city = '',
   });
 
   final String id;
@@ -290,4 +291,7 @@ class EventAttendee {
   final bool going;
   final bool isDesigner;
   final bool following;
+
+  /// Where the person says they live; empty when they did not say.
+  final String city;
 }

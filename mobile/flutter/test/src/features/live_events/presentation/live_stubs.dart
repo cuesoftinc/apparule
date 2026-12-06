@@ -244,6 +244,7 @@ class StubEvents implements EventRepository {
     String description = '',
     String? fashionWeekId,
     String timezone = 'UTC',
+    String country = '',
   }) async {
     calls.add('create $title');
     if (createError != null) throw createError!;
@@ -253,6 +254,7 @@ class StubEvents implements EventRepository {
       'venue': venue,
       'city': city,
       'week': fashionWeekId,
+      'country': country,
     };
     return event('made');
   }

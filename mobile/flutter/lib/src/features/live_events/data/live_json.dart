@@ -157,6 +157,7 @@ EventAttendee eventAttendeeFromJson(Map<String, dynamic> json) {
     going: json['state'] == 'going',
     isDesigner: who.isDesigner,
     following: json['followed'] as bool? ?? false,
+    city: json['city'] as String? ?? '',
   );
 }
 

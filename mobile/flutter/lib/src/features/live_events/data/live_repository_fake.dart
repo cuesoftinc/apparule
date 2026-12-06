@@ -237,6 +237,7 @@ class EventRepositoryFake implements EventRepository {
     String description = '',
     String? fashionWeekId,
     String timezone = 'UTC',
+    String country = '',
   }) async {
     final host = sampleOf(viewer);
     final event = Event(

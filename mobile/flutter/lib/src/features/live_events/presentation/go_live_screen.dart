@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
@@ -170,7 +171,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
             builder: (context) {
               final looks = ref.watch(ownLooksProvider).value ?? const <Post>[];
               final chosen = looks.where((p) => p.id == _lookId).firstOrNull;
-              return AppSelectField(
+              return UnderlineSelect(
                 label: l10n.goLivePinned,
                 value: chosen == null ? null : lookLabel(chosen),
                 hintText: l10n.goLivePinnedHint,
