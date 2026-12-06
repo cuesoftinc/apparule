@@ -169,7 +169,7 @@ func TestSecurityGroupsObeyStrangerRules(t *testing.T) {
 		t.Fatalf("decline: %d %v", status, out)
 	}
 	status, out := c.do(t, adder, "POST", "/conversations", map[string]any{"members": []string{declined.AccountID, friend.AccountID}, "title": "Back door"})
-	if status != 409 || errCode(out) != "messaging_unavailable" {
+	if status != 409 || errCode(out) != "request_pending" {
 		t.Fatalf("a group with someone who muted the adder: %d %v", status, out)
 	}
 	// One message until accepted, for the person in Requests.

@@ -22,6 +22,11 @@ type LivePlayback struct {
 	ManifestURL string `json:"manifest_url"`
 }
 
+// LiveJoin is the answer to POST /live/{id}/join: the playback a viewer may watch.
+type LiveJoin struct {
+	Playback *LivePlayback `json:"playback,omitempty"`
+}
+
 // LiveStream is GET /live/{id} and the rows of GET /live.
 type LiveStream struct {
 	ID                string        `json:"id"`

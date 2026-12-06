@@ -252,7 +252,7 @@ func (s *Services) actOnUpload(ctx context.Context, p *Principal, reportID, acti
 				return err
 			}
 		case "suspend_account":
-			if err := repository.SuspendAccount(ctx, tx, d.AccountID); err != nil {
+			if err := s.SuspendAccount(ctx, tx, d.AccountID); err != nil {
 				return err
 			}
 			fallthrough

@@ -303,6 +303,16 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 		// party's orders still reference it.
 		settled := settledDeletion + ` AND a.apple_refresh_ciphertext IS NULL`
 		hasOrders := `EXISTS (SELECT 1 FROM request r WHERE r.customer_account_id = a.id OR r.designer_account_id = a.id)`
+		// A host whose account goes airs nothing: their open and scheduled streams end first.
+		leaving, err := idList(ctx, tx, `SELECT a.id::text FROM account a WHERE `+settled)
+		if err != nil {
+			return err
+		}
+		for _, id := range leaving {
+			if err := s.Services.EndHostStreams(ctx, tx, id); err != nil {
+				return fmt.Errorf("end streams of %s: %w", id, err)
+			}
+		}
 		k, err = idList(ctx, tx, `SELECT ca.object_key FROM capture_asset ca JOIN measurement_session s ON s.id = ca.session_id
 			JOIN customer c ON c.id = s.customer_id JOIN account a ON a.id = c.account_id WHERE `+settled)
 		if err != nil {

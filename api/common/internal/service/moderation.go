@@ -335,10 +335,7 @@ func (s *Services) applyStaffAction(ctx context.Context, tx pgx.Tx, r *model.Rep
 	if action == "restrict_messaging" {
 		return repository.RestrictMessaging(ctx, tx, owner, days)
 	}
-	if err := repository.SuspendAccount(ctx, tx, owner); err != nil {
-		return err
-	}
-	return s.endHostStreams(ctx, tx, owner)
+	return s.SuspendAccount(ctx, tx, owner)
 }
 
 // CutLiveStream ends an open stream for safety (D85, flows/trust-safety.md §5):

@@ -256,7 +256,9 @@ func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter
 	if f.NearMe && home != nil {
 		args = append(args, home.Country, home.State, home.City)
 		c, s, ci := "$"+itoa(len(args)-2), "$"+itoa(len(args)-1), "$"+itoa(len(args))
-		order = `CASE WHEN a.profile_location IS NULL OR a.profile_location->>'country' <> ` + c + ` THEN 3
+		// Only a designer aged 18 and over has a location to rank by: a 13 to 17 or unbanded
+		// account's place never shows in an order a viewer can steer with their own home.
+		order = `CASE WHEN a.age_band IS DISTINCT FROM '18_plus' OR a.profile_location IS NULL OR a.profile_location->>'country' <> ` + c + ` THEN 3
 			WHEN a.profile_location->>'state' = ` + s + ` AND a.profile_location->>'city' = ` + ci + ` THEN 0
 			WHEN a.profile_location->>'state' = ` + s + ` THEN 1 ELSE 2 END, ` + order
 	}
@@ -403,14 +405,21 @@ func scanComment(r pgx.Row) (*model.Comment, error) {
 	return &c, r.Scan(&c.ID, &c.PostID, &c.ParentID, &c.Author.ID, &c.Author.Username, &c.Author.AvatarURL, &c.Body, &c.LikeCount, &c.Liked, &c.CreatedAt)
 }
 
+// commentFrom joins a comment c to its author a and, for a reply, to the
+// top-level comment t it sits under and that comment's author ta.
+const commentFrom = `comment c JOIN account a ON a.id = c.author_id
+	LEFT JOIN comment t ON t.id = c.parent_id LEFT JOIN account ta ON ta.id = t.author_id`
+
 // commentVisible is the one rule for reading, replying to or liking another
 // account's comment: not hidden by moderation, its author active and not
-// blocked either way. $1 is the viewer; c is the comment and a its author.
-const commentVisible = `NOT c.hidden_by_moderation AND a.suspended_at IS NULL AND NOT app_blocked($1, a.id)`
+// blocked either way, and the same for the top-level comment a reply sits
+// under. $1 is the viewer; c is the comment, a its author, t and ta the thread top.
+const commentVisible = `NOT c.hidden_by_moderation AND a.suspended_at IS NULL AND NOT app_blocked($1, a.id)
+	AND (t.id IS NULL OR (NOT t.hidden_by_moderation AND ta.suspended_at IS NULL AND NOT app_blocked($1, ta.id)))`
 
 func ListComments(ctx context.Context, tx pgx.Tx, viewerID, postID string, offset, limit int) ([]model.Comment, error) {
 	rows, err := tx.Query(ctx, `SELECT `+commentCols+`
-		FROM comment c JOIN account a ON a.id = c.author_id
+		FROM `+commentFrom+`
 		WHERE c.post_id = $2 AND `+commentVisible+`
 		ORDER BY c.created_at, c.id OFFSET $3 LIMIT $4`, viewerID, postID, offset, limit)
 	if err != nil {
@@ -424,10 +433,8 @@ func ListComments(ctx context.Context, tx pgx.Tx, viewerID, postID string, offse
 func InsertComment(ctx context.Context, tx pgx.Tx, postID, authorID, body string, parentID *string) (*model.Comment, error) {
 	if parentID != nil {
 		var top *string
-		err := tx.QueryRow(ctx, `SELECT coalesce(c.parent_id, c.id)::text FROM comment c JOIN account a ON a.id = c.author_id
-			LEFT JOIN comment t ON t.id = c.parent_id LEFT JOIN account ta ON ta.id = t.author_id
-			WHERE c.id = $2 AND c.post_id = $3 AND `+commentVisible+`
-				AND (t.id IS NULL OR (NOT t.hidden_by_moderation AND ta.suspended_at IS NULL AND NOT app_blocked($1, ta.id)))`,
+		err := tx.QueryRow(ctx, `SELECT coalesce(c.parent_id, c.id)::text FROM `+commentFrom+`
+			WHERE c.id = $2 AND c.post_id = $3 AND `+commentVisible,
 			authorID, *parentID, postID).Scan(&top)
 		if err != nil {
 			return nil, translate(err)
@@ -448,7 +455,7 @@ func InsertComment(ctx context.Context, tx pgx.Tx, postID, authorID, body string
 // CommentPost returns the post a comment the viewer may see belongs to.
 func CommentPost(ctx context.Context, tx pgx.Tx, viewerID, commentID string) (string, error) {
 	var postID string
-	err := tx.QueryRow(ctx, `SELECT c.post_id::text FROM comment c JOIN account a ON a.id = c.author_id
+	err := tx.QueryRow(ctx, `SELECT c.post_id::text FROM `+commentFrom+`
 		WHERE c.id = $2 AND `+commentVisible, viewerID, commentID).Scan(&postID)
 	return postID, translate(err)
 }

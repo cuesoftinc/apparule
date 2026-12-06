@@ -367,6 +367,9 @@ func (s *Services) DeleteAccount(ctx context.Context, p *Principal) (*model.Acco
 		if err := repository.RequestDeletion(ctx, tx, p.AccountID); err != nil {
 			return err
 		}
+		if err := s.endHostStreams(ctx, tx, p.AccountID); err != nil {
+			return err
+		}
 		out, err = repository.GetAccount(ctx, tx, p.AccountID)
 		return err
 	})

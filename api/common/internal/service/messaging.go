@@ -222,7 +222,12 @@ func (s *Services) conversationView(ctx context.Context, tx pgx.Tx, p *Principal
 	if err != nil {
 		return nil, err
 	}
-	out := &model.Conversation{ID: c.ID, Kind: c.Kind, Title: c.Title, Members: []model.ConversationMember{}, Locked: locked, CreatedAt: c.CreatedAt}
+	title := c.Title
+	if title != nil && c.MyState == conversationStateRequest {
+		t := stripLinks(*title) // no link is live in Requests until the request is accepted (D71)
+		title = &t
+	}
+	out := &model.Conversation{ID: c.ID, Kind: c.Kind, Title: title, Members: []model.ConversationMember{}, Locked: locked, CreatedAt: c.CreatedAt}
 	if c.MyMutedUntil != nil && c.MyMutedUntil.After(s.now()) {
 		out.MutedUntil = c.MyMutedUntil
 	}
@@ -244,8 +249,8 @@ func (s *Services) conversationView(ctx context.Context, tx pgx.Tx, p *Principal
 					from = m.AccountID
 				}
 			}
-		} else if c.CreatedBy != nil {
-			from = *c.CreatedBy
+		} else {
+			from = requesterOf(c, members, p.AccountID)
 		}
 		if peer, ok := peers[from]; ok {
 			out.Request = &model.ConversationRequest{From: peer.AccountRef, State: "pending"}
@@ -433,8 +438,8 @@ func (s *Services) DeclineConversation(ctx context.Context, p *Principal, id str
 					sender = m.AccountID
 				}
 			}
-		} else if c.CreatedBy != nil {
-			sender = *c.CreatedBy
+		} else {
+			sender = s.requester(ctx, tx, c, p.AccountID)
 		}
 		if err := repository.SetMemberState(ctx, tx, c.ID, p.AccountID, conversationStateLeft); err != nil {
 			return err
@@ -447,6 +452,25 @@ func (s *Services) DeclineConversation(ctx context.Context, p *Principal, id str
 		}
 		return repository.PutMute(ctx, tx, p.AccountID, sender, s.now().Add(declineMute))
 	})
+}
+
+// requesterOf is the account that put `me` into a group's Requests: the one
+// that added them, or the creator of a group made before members were tracked.
+func requesterOf(c *repository.ConvRow, members []repository.MemberRow, me string) string {
+	for _, m := range members {
+		if m.AccountID == me && m.AddedBy != nil {
+			return *m.AddedBy
+		}
+	}
+	return deref(c.CreatedBy)
+}
+
+func (s *Services) requester(ctx context.Context, tx pgx.Tx, c *repository.ConvRow, me string) string {
+	members, err := repository.MembersOf(ctx, tx, c.ID)
+	if err != nil {
+		return deref(c.CreatedBy)
+	}
+	return requesterOf(c, members, me)
 }
 
 func (s *Services) otherMembers(ctx context.Context, tx pgx.Tx, conv, me string) ([]string, error) {
@@ -670,6 +694,9 @@ func (s *Services) conversationRow(p *Principal, c repository.InboxConv, others 
 		item.Title = "Deleted account"
 	case c.Title != nil && *c.Title != "":
 		item.Title = *c.Title
+		if requests {
+			item.Title = stripLinks(item.Title)
+		}
 	default:
 		item.Title = groupName(others)
 	}
@@ -946,10 +973,10 @@ func (s *Services) openDirect(ctx context.Context, tx pgx.Tx, p *Principal, othe
 	if err != nil {
 		return nil, false, err
 	}
-	if err := repository.PutMember(ctx, tx, id, p.AccountID, "member", conversationStateActive); err != nil {
+	if err := repository.PutMember(ctx, tx, id, p.AccountID, "member", conversationStateActive, p.AccountID); err != nil {
 		return nil, false, err
 	}
-	if err := repository.PutMember(ctx, tx, id, otherID, "member", state); err != nil {
+	if err := repository.PutMember(ctx, tx, id, otherID, "member", state, p.AccountID); err != nil {
 		return nil, false, err
 	}
 	c, err = repository.ConversationOf(ctx, tx, id, p.AccountID)
@@ -999,12 +1026,12 @@ func (s *Services) openGroup(ctx context.Context, tx pgx.Tx, p *Principal, membe
 	if err != nil {
 		return nil, err
 	}
-	if err := repository.PutMember(ctx, tx, id, p.AccountID, "owner", conversationStateActive); err != nil {
+	if err := repository.PutMember(ctx, tx, id, p.AccountID, "owner", conversationStateActive, p.AccountID); err != nil {
 		return nil, err
 	}
 	names := make([]string, 0, len(members))
 	for _, m := range members {
-		if err := repository.PutMember(ctx, tx, id, m, "member", states[m]); err != nil {
+		if err := repository.PutMember(ctx, tx, id, m, "member", states[m], p.AccountID); err != nil {
 			return nil, err
 		}
 		names = append(names, peers[m].DisplayName)
@@ -1054,22 +1081,40 @@ func (s *Services) memberStates(ctx context.Context, tx pgx.Tx, p *Principal, pe
 		if !ok || blocked[m] {
 			return nil, errMessagingUnavailable()
 		}
-		// Someone who muted the adder (a declined request) is not brought in by a group.
+		// Someone who muted the adder (a declined request) is not brought in by a
+		// group, and the adder is told what a request still waiting gets: nothing shows the mute.
 		if _, until, found, err := s.muteOf(ctx, tx, m, p.AccountID); err != nil {
 			return nil, err
 		} else if found && until.After(s.now()) {
-			return nil, errMessagingUnavailable()
+			return nil, errRequestPending()
 		}
 		state, err := groupState(me, peer, followsMe[m], shared[m], s.now())
 		if err != nil {
 			return nil, err
 		}
 		if state == conversationStateRequest {
+			// One request waiting per person: a stranger is not put into a second group or
+			// chat of the adder's while the first sits unanswered in their Requests.
+			if open, err := s.requestOpen(ctx, tx, p.AccountID, m); err != nil {
+				return nil, err
+			} else if open {
+				return nil, errRequestPending()
+			}
 			strangers++
 		}
 		out[m] = state
 	}
 	return out, s.strangerLimit(ctx, tx, p.AccountID, strangers)
+}
+
+// requestOpen reports a request from `from` that `account` has not answered,
+// read with row-level security lifted: the adder may not read the other side's rows.
+func (s *Services) requestOpen(ctx context.Context, tx pgx.Tx, from, account string) (open bool, err error) {
+	err = repository.Bypass(ctx, tx, func() (err error) {
+		open, err = repository.RequestOpenFrom(ctx, tx, from, account)
+		return err
+	})
+	return open, err
 }
 
 // strangerLimit holds the hourly cap on people who do not follow the sender:
@@ -1161,7 +1206,7 @@ func (s *Services) AddMembers(ctx context.Context, p *Principal, id string, acco
 			}
 			names := make([]string, 0, len(fresh))
 			for _, m := range fresh {
-				if err := repository.PutMember(ctx, tx, c.ID, m, "member", states[m]); err != nil {
+				if err := repository.PutMember(ctx, tx, c.ID, m, "member", states[m], p.AccountID); err != nil {
 					return err
 				}
 				names = append(names, peers[m].DisplayName)

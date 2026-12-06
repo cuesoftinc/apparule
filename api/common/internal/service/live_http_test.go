@@ -295,14 +295,15 @@ func TestLiveStartViewersAndEnd(t *testing.T) {
 
 	// Viewers: the page, the count and one join per person.
 	for _, who := range []*service.Principal{fan, stranger} {
-		if r := e.call(t, who, "POST", "/live/"+id+"/join", nil); r.Status != 204 {
+		r := e.call(t, who, "POST", "/live/"+id+"/join", nil)
+		if r.Status != 200 || r.json(t)["playback"].(map[string]any)["manifest_url"] != "http://localhost:8888/live/"+id[:8]+"/" {
 			t.Fatalf("join: %d %s", r.Status, r.Body)
 		}
 	}
 	e.call(t, fan, "POST", "/live/"+id+"/join", nil)
 	r = e.call(t, stranger, "GET", "/live/"+id, nil)
 	m := r.json(t)
-	if r.Status != 200 || m["viewers"] != float64(2) || m["followed"] != false || m["playback"].(map[string]any)["manifest_url"] != "http://localhost:8888/live/"+id[:8]+"/" {
+	if r.Status != 200 || m["viewers"] != float64(2) || m["followed"] != false || m["playback"] != nil {
 		t.Fatalf("viewer page: %d %s", r.Status, r.Body)
 	}
 	if m := e.call(t, fan, "GET", "/live/"+id, nil).json(t); m["followed"] != true {

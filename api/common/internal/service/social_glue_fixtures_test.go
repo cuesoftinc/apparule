@@ -93,7 +93,8 @@ func (g *glue) conversation(t *testing.T, kind string, members []*service.Princi
 			if i == 0 {
 				role = "owner"
 			}
-			if _, err := tx.Exec(ctx, `INSERT INTO conversation_member (conversation_id, account_id, role) VALUES ($1, $2, $3)`, conv, m.AccountID, role); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO conversation_member (conversation_id, account_id, role, joined_at) VALUES ($1, $2, $3, now() - make_interval(secs => $4))`,
+				conv, m.AccountID, role, float64((n+1)*60)); err != nil {
 				return err
 			}
 		}

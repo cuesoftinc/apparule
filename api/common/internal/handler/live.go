@@ -55,7 +55,8 @@ func (h *Handlers) LiveSummary(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) JoinLive(w http.ResponseWriter, r *http.Request) {
-	noContent(w, r, h.S.JoinLive(r.Context(), principal(r), r.PathValue("id")))
+	out, err := h.S.JoinLive(r.Context(), principal(r), r.PathValue("id"))
+	respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) LiveComments(w http.ResponseWriter, r *http.Request) {

@@ -181,26 +181,33 @@ func (s *Services) EventCalendar(ctx context.Context, p *Principal, id string) (
 	return icsOf(e, s.Now()), nil
 }
 
+// lineBreak is a character some calendar readers split a line on: a control
+// (CR, LF, NEL and the rest of C0 and C1) or a Unicode line or paragraph separator.
+func lineBreak(r rune) bool {
+	return unicode.IsControl(r) || unicode.Is(unicode.Zl, r) || unicode.Is(unicode.Zp, r)
+}
+
 // icsEscape makes a value safe inside one content line: every kind of line
-// break (CRLF, LF and a lone CR) becomes the escaped \n, so a value can never
-// start a new calendar field.
+// break (CRLF, LF, a lone CR, U+2028 and U+2029) becomes the escaped \n, so a
+// value can never start a new calendar field, and other controls are dropped.
 func icsEscape(s string) string {
-	escaped := strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\r\n", `\n`, "\n", `\n`, "\r", `\n`).Replace(s)
+	escaped := strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\r\n", `\n`, "\n", `\n`, "\r", `\n`,
+		"\u2028", `\n`, "\u2029", `\n`).Replace(s)
 	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
+		if lineBreak(r) {
 			return -1
 		}
 		return r
 	}, escaped)
 }
 
-// hasControl reports a control character; a description may carry line breaks and tabs.
+// hasControl reports a control or line-separator character; a description may carry line breaks and tabs.
 func hasControl(s string, allowBreaks bool) bool {
 	for _, r := range s {
 		if allowBreaks && (r == '\n' || r == '\r' || r == '\t') {
 			continue
 		}
-		if unicode.IsControl(r) {
+		if lineBreak(r) {
 			return true
 		}
 	}

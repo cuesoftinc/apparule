@@ -165,13 +165,17 @@ func NewConversation(ctx context.Context, tx pgx.Tx, kind string, title *string,
 }
 
 // PutMember adds an account to a conversation or brings a former member back,
-// joined now: a returning member sees nothing from before.
-func PutMember(ctx context.Context, tx pgx.Tx, conv, account, role, state string) error {
-	_, err := tx.Exec(ctx, `INSERT INTO conversation_member (conversation_id, account_id, role, state)
-		VALUES ($1::uuid, $2::uuid, $3, $4)
+// joined now: a returning member sees nothing from before. addedBy is who put
+// them in; request_started_at keeps the first time they were put in Requests,
+// so removing and re-adding someone does not start a fresh request.
+func PutMember(ctx context.Context, tx pgx.Tx, conv, account, role, state, addedBy string) error {
+	_, err := tx.Exec(ctx, `INSERT INTO conversation_member (conversation_id, account_id, role, state, added_by, request_started_at)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5::uuid, CASE WHEN $4 = 'requested' THEN now() END)
 		ON CONFLICT (conversation_id, account_id) DO UPDATE
-		SET state = EXCLUDED.state, role = EXCLUDED.role, joined_at = now(), left_at = NULL, last_read_message_id = NULL`,
-		conv, account, role, state)
+		SET state = EXCLUDED.state, role = EXCLUDED.role, joined_at = now(), left_at = NULL, last_read_message_id = NULL,
+			added_by = EXCLUDED.added_by,
+			request_started_at = coalesce(conversation_member.request_started_at, EXCLUDED.request_started_at)`,
+		conv, account, role, state, nullIfEmpty(addedBy))
 	return err
 }
 
@@ -199,23 +203,33 @@ func SetMemberMute(ctx context.Context, tx pgx.Tx, conv, account string, until *
 }
 
 type MemberRow struct {
-	AccountID  string
-	Role       string
-	State      string
-	JoinedAt   time.Time
-	MutedUntil *time.Time
+	AccountID        string
+	Role             string
+	State            string
+	JoinedAt         time.Time
+	MutedUntil       *time.Time
+	AddedBy          *string
+	RequestStartedAt *time.Time
+}
+
+// RequestSince is when the member's first request in this conversation began.
+func (m MemberRow) RequestSince() time.Time {
+	if m.RequestStartedAt != nil {
+		return *m.RequestStartedAt
+	}
+	return m.JoinedAt
 }
 
 // MembersOf lists every member row in joined order.
 func MembersOf(ctx context.Context, tx pgx.Tx, conv string) ([]MemberRow, error) {
-	rows, err := tx.Query(ctx, `SELECT account_id::text, role, state, joined_at, muted_until FROM conversation_member
+	rows, err := tx.Query(ctx, `SELECT account_id::text, role, state, joined_at, muted_until, added_by::text, request_started_at FROM conversation_member
 		WHERE conversation_id = $1::uuid ORDER BY joined_at, account_id`, conv)
 	if err != nil {
 		return nil, err
 	}
 	return collect(rows, func(r pgx.Row) (*MemberRow, error) {
 		var m MemberRow
-		return &m, r.Scan(&m.AccountID, &m.Role, &m.State, &m.JoinedAt, &m.MutedUntil)
+		return &m, r.Scan(&m.AccountID, &m.Role, &m.State, &m.JoinedAt, &m.MutedUntil, &m.AddedBy, &m.RequestStartedAt)
 	})
 }
 
@@ -418,17 +432,26 @@ func ConversationsStartedSince(ctx context.Context, tx pgx.Tx, creator string, w
 	return n, err
 }
 
-// GroupStrangersAdded counts the accounts that do not follow the owner who
-// were put into groups the owner runs within a window.
-func GroupStrangersAdded(ctx context.Context, tx pgx.Tx, owner string, window time.Duration) (int, error) {
+// GroupStrangersAdded counts the people who do not follow the adder that the
+// adder put into groups within a window: one for each group, so the same
+// stranger in ten groups counts ten times.
+func GroupStrangersAdded(ctx context.Context, tx pgx.Tx, adder string, window time.Duration) (int, error) {
 	var n int
-	err := tx.QueryRow(ctx, `SELECT count(DISTINCT o.account_id) FROM conversation_member o
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM conversation_member o
 		JOIN conversation c ON c.id = o.conversation_id AND c.kind = 'group'
-		JOIN conversation_member mine ON mine.conversation_id = c.id AND mine.account_id = $1::uuid AND mine.role = 'owner'
-		WHERE o.account_id <> $1::uuid AND o.joined_at > now() - make_interval(secs => $2)
+		WHERE o.added_by = $1::uuid AND o.account_id <> $1::uuid AND o.joined_at > now() - make_interval(secs => $2)
 			AND NOT EXISTS (SELECT 1 FROM follow f JOIN designer_profile d ON d.id = f.designer_id
-				WHERE f.follower_id = o.account_id AND d.account_id = $1::uuid)`, owner, window.Seconds()).Scan(&n)
+				WHERE f.follower_id = o.account_id AND d.account_id = $1::uuid)`, adder, window.Seconds()).Scan(&n)
 	return n, err
+}
+
+// RequestOpenFrom reports that `from` put `account` into a conversation, direct
+// or group, that `account` has neither accepted nor declined.
+func RequestOpenFrom(ctx context.Context, tx pgx.Tx, from, account string) (bool, error) {
+	var open bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM conversation_member
+		WHERE account_id = $2::uuid AND added_by = $1::uuid AND state = 'requested')`, from, account).Scan(&open)
+	return open, err
 }
 
 // SameBodyToStrangers counts the conversations a sender sent this text to
