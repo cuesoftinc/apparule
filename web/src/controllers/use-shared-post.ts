@@ -12,7 +12,9 @@ export function useSharedPost(id: string): {
   post: Post | null;
   loading: boolean;
 } {
-  const [post, setPost] = useState<Post | null | undefined>(() => posts.get(id));
+  const [post, setPost] = useState<Post | null | undefined>(() =>
+    posts.get(id),
+  );
 
   useEffect(() => {
     if (posts.has(id)) return;

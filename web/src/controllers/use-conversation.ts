@@ -80,7 +80,9 @@ export function useConversation(id: string, viewerId: string | null) {
       if (last && last.id !== readUpTo.current) {
         readUpTo.current = last.id;
         if (last.sender?.id !== viewerId) {
-          messagesRepo.markRead(id, last.id).then(refreshInbox, () => undefined);
+          messagesRepo
+            .markRead(id, last.id)
+            .then(refreshInbox, () => undefined);
         }
       }
     } catch (e) {
@@ -232,7 +234,9 @@ export function useConversation(id: string, viewerId: string | null) {
       const until = muted
         ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
         : null;
-      setConversation((prev) => (prev ? { ...prev, muted_until: until } : prev));
+      setConversation((prev) =>
+        prev ? { ...prev, muted_until: until } : prev,
+      );
       try {
         setConversation(await messagesRepo.patch(id, { muted_until: until }));
         refreshInbox();

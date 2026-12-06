@@ -28,7 +28,9 @@ export function RequestBar({
       <div className="flex items-center gap-3">
         <Face src={from.avatar_url} name={from.display_name} size={44} />
         <div className="flex flex-col gap-0.5">
-          <p className="text-body font-semibold text-text">{from.display_name}</p>
+          <p className="text-body font-semibold text-text">
+            {from.display_name}
+          </p>
           <p className="text-micro text-text-2">You do not follow each other</p>
         </div>
       </div>

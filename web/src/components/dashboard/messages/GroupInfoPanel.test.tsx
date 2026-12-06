@@ -12,7 +12,10 @@ const acc = (id: string, name: string) => ({
   avatar_url: null,
 });
 
-const group = (viewerRole: "owner" | "member", over: Partial<Conversation> = {}): Conversation => ({
+const group = (
+  viewerRole: "owner" | "member",
+  over: Partial<Conversation> = {},
+): Conversation => ({
   id: "g1",
   kind: "group",
   title: "Atelier Fans",
@@ -20,7 +23,11 @@ const group = (viewerRole: "owner" | "member", over: Partial<Conversation> = {})
   muted_until: null,
   members: [
     { account: acc("kiki", "Kiki Adeyemi"), role: viewerRole, state: "active" },
-    { account: acc("kola", "Kola Studio"), role: viewerRole === "owner" ? "member" : "owner", state: "active" },
+    {
+      account: acc("kola", "Kola Studio"),
+      role: viewerRole === "owner" ? "member" : "owner",
+      state: "active",
+    },
     { account: acc("chidi", "Chidi Okafor"), role: "member", state: "active" },
     { account: acc("old", "Left Person"), role: "member", state: "left" },
   ],
@@ -54,7 +61,9 @@ describe("GroupInfoPanel", () => {
   it("shows the name, the count of active members and who made it", () => {
     setup();
     expect(screen.getByText("Atelier Fans")).toBeInTheDocument();
-    expect(screen.getByText("3 members · Created by Kola Studio")).toBeInTheDocument();
+    expect(
+      screen.getByText("3 members · Created by Kola Studio"),
+    ).toBeInTheDocument();
   });
 
   it("lists the members besides you, the owner first, with their role", () => {
@@ -78,13 +87,19 @@ describe("GroupInfoPanel", () => {
     const fns = setup({ conversation: group("owner") });
     await userEvent.click(screen.getByRole("button", { name: "Add People" }));
     expect(fns.onAdd).toHaveBeenCalledOnce();
-    await userEvent.click(screen.getByRole("button", { name: "Member options for Kola Studio" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "Remove From Group" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Member options for Kola Studio" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Remove From Group" }),
+    );
     expect(fns.onRemove).toHaveBeenCalledWith("kola");
   });
 
   it("the mute switch reflects and changes the state", async () => {
-    const fns = setup({ conversation: group("member", { muted_until: "2099-01-01T00:00:00Z" }) });
+    const fns = setup({
+      conversation: group("member", { muted_until: "2099-01-01T00:00:00Z" }),
+    });
     const toggle = screen.getByRole("switch", { name: "Mute Notifications" });
     expect(toggle).toBeChecked();
     await userEvent.click(toggle);
@@ -96,7 +111,9 @@ describe("GroupInfoPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Leave Group" }));
     expect(fns.onLeave).not.toHaveBeenCalled();
     const dialog = screen.getByRole("dialog");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Leave Group" }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Leave Group" }),
+    );
     expect(fns.onLeave).toHaveBeenCalledOnce();
   });
 
@@ -122,7 +139,11 @@ describe("GroupInfoPanel", () => {
 
   it("No Access says you are no longer in this group", () => {
     setup({ conversation: group("member", { locked: true }) });
-    expect(screen.getByText("You’re no longer in this group")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to Messages" })).toHaveAttribute("href", "/dashboard/messages");
+    expect(
+      screen.getByText("You’re no longer in this group"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Back to Messages" }),
+    ).toHaveAttribute("href", "/dashboard/messages");
   });
 });

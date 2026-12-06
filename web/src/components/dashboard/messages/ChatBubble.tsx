@@ -29,13 +29,7 @@ export interface ChatBubbleProps {
   onRetry: (key: string) => void;
 }
 
-function Body({
-  entry,
-  replyTo,
-}: {
-  entry: ChatEntry;
-  replyTo?: ChatMessage;
-}) {
+function Body({ entry, replyTo }: { entry: ChatEntry; replyTo?: ChatMessage }) {
   const { message, mine } = entry;
   const quote = replyTo?.deleted ? null : (replyTo?.body ?? null);
   return (
@@ -45,7 +39,9 @@ function Body({
           data-testid="reply-quote"
           className={clsx(
             "mb-1 block max-w-[232px] truncate border-l-2 pl-2 text-micro",
-            mine ? "border-on-accent/60 text-on-accent/80" : "border-accent text-text-2",
+            mine
+              ? "border-on-accent/60 text-on-accent/80"
+              : "border-accent text-text-2",
           )}
         >
           {quote}
@@ -169,10 +165,7 @@ export function ChatBubble({
         }}
         onTouchEnd={() => press.current && clearTimeout(press.current)}
         onTouchMove={() => press.current && clearTimeout(press.current)}
-        className={clsx(
-          "flex items-end gap-2",
-          mine && "flex-row-reverse",
-        )}
+        className={clsx("flex items-end gap-2", mine && "flex-row-reverse")}
       >
         {!mine ? (
           <Face

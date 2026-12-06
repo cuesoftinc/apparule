@@ -5,7 +5,15 @@
 // Mute Notifications, the members with their role and options, Leave Group
 // and Report Group. Loading, Error and No Access are states of the panel.
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { Bell, ChevronLeft, CircleAlert, Ellipsis, Flag, Plus, X } from "lucide-react";
+import {
+  Bell,
+  ChevronLeft,
+  CircleAlert,
+  Ellipsis,
+  Flag,
+  Plus,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { Conversation } from "@/models";
@@ -67,7 +75,12 @@ export function GroupInfoPanel({
     return (
       <section aria-label="Group info" className={shell}>
         <PanelHeader onBack={onBack} />
-        <div role="status" aria-label="Loading group" data-testid="group-skeleton" className="flex flex-col items-center gap-3 pt-6">
+        <div
+          role="status"
+          aria-label="Loading group"
+          data-testid="group-skeleton"
+          className="flex flex-col items-center gap-3 pt-6"
+        >
           <span className="size-24 rounded-pill bg-border" />
           <span className="h-3 w-32 rounded-pill bg-border" />
           <span className="h-2.5 w-48 rounded-pill bg-border" />
@@ -85,13 +98,22 @@ export function GroupInfoPanel({
     return (
       <section aria-label="Group info" className={shell}>
         <PanelHeader onBack={onBack} />
-        <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+        <div
+          role="alert"
+          className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center"
+        >
           <span className="grid size-[60px] place-items-center rounded-pill bg-raised text-error">
             <CircleAlert size={24} aria-hidden />
           </span>
-          <p className="font-display text-body-lg font-bold text-text">Couldn’t load this group</p>
-          <p className="text-body text-text-2">Check your connection and try again.</p>
-          <Button size="sm" className="mt-2" onClick={onRetry}>Try Again</Button>
+          <p className="font-display text-body-lg font-bold text-text">
+            Couldn’t load this group
+          </p>
+          <p className="text-body text-text-2">
+            Check your connection and try again.
+          </p>
+          <Button size="sm" className="mt-2" onClick={onRetry}>
+            Try Again
+          </Button>
         </div>
       </section>
     );
@@ -100,10 +122,21 @@ export function GroupInfoPanel({
     return (
       <section aria-label="Group info" className={shell}>
         <PanelHeader onBack={onBack} />
-        <div role="status" data-testid="group-no-access" className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-          <p className="font-display text-body-lg font-bold text-text">You’re no longer in this group</p>
-          <p className="max-w-72 text-body text-text-2">You can’t see its members or messages anymore.</p>
-          <Link href="/dashboard/messages" className="mt-2 inline-flex h-10 items-center rounded-card bg-raised px-5 text-body font-bold text-text hover:bg-hover active:bg-pressed">
+        <div
+          role="status"
+          data-testid="group-no-access"
+          className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center"
+        >
+          <p className="font-display text-body-lg font-bold text-text">
+            You’re no longer in this group
+          </p>
+          <p className="max-w-72 text-body text-text-2">
+            You can’t see its members or messages anymore.
+          </p>
+          <Link
+            href="/dashboard/messages"
+            className="mt-2 inline-flex h-10 items-center rounded-card bg-raised px-5 text-body font-bold text-text hover:bg-hover active:bg-pressed"
+          >
             Back to Messages
           </Link>
         </div>
@@ -120,7 +153,8 @@ export function GroupInfoPanel({
   ];
   const viewerIsOwner = me?.role === "owner";
   const faces = active.filter((m) => m.account.id !== viewerId).slice(0, 2);
-  const title = conversation.title ?? others.map((m) => m.account.display_name).join(", ");
+  const title =
+    conversation.title ?? others.map((m) => m.account.display_name).join(", ");
 
   return (
     <section aria-label="Group info" data-testid="group-info" className={shell}>
@@ -130,18 +164,30 @@ export function GroupInfoPanel({
           <span className="relative size-24" data-lead="group">
             {faces[0] ? (
               <span className="absolute left-0 top-0">
-                <Face src={faces[0].account.avatar_url} name={faces[0].account.display_name} size={64} />
+                <Face
+                  src={faces[0].account.avatar_url}
+                  name={faces[0].account.display_name}
+                  size={64}
+                />
               </span>
             ) : null}
             {faces[1] ? (
               <span className="absolute left-8 top-8">
-                <Face src={faces[1].account.avatar_url} name={faces[1].account.display_name} size={64} ringed />
+                <Face
+                  src={faces[1].account.avatar_url}
+                  name={faces[1].account.display_name}
+                  size={64}
+                  ringed
+                />
               </span>
             ) : null}
           </span>
-          <p className="font-display text-[18px] font-medium leading-[22px] text-text">{title}</p>
+          <p className="font-display text-[18px] font-medium leading-[22px] text-text">
+            {title}
+          </p>
           <p className="text-micro text-text-2">
-            {active.length} members · Created by {owner?.account.display_name ?? "an Apparule account"}
+            {active.length} members · Created by{" "}
+            {owner?.account.display_name ?? "an Apparule account"}
           </p>
         </div>
         {viewerIsOwner ? (
@@ -161,29 +207,50 @@ export function GroupInfoPanel({
             onCheckedChange={onMute}
           />
         </div>
-        <h3 className="flex h-12 items-center px-4 font-display text-body font-bold text-text">Members</h3>
+        <h3 className="flex h-12 items-center px-4 font-display text-body font-bold text-text">
+          Members
+        </h3>
         <ul className="flex flex-col px-4">
           {others.map((m) => (
-            <li key={m.account.id} data-testid="member-row" className="flex items-center gap-3 py-2">
-              <Face src={m.account.avatar_url} name={m.account.display_name} size={44} />
+            <li
+              key={m.account.id}
+              data-testid="member-row"
+              className="flex items-center gap-3 py-2"
+            >
+              <Face
+                src={m.account.avatar_url}
+                name={m.account.display_name}
+                size={44}
+              />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate text-body font-semibold text-text">{m.account.display_name}</span>
+                <span className="truncate text-body font-semibold text-text">
+                  {m.account.display_name}
+                </span>
                 <span className="truncate text-micro text-text-2">
                   {m.role === "owner" ? "Group owner" : "Member"}
                 </span>
               </span>
               {m.role === "owner" ? (
-                <span className="shrink-0 rounded-pill bg-ground px-3 py-1 text-micro font-semibold text-text">Owner</span>
+                <span className="shrink-0 rounded-pill bg-ground px-3 py-1 text-micro font-semibold text-text">
+                  Owner
+                </span>
               ) : null}
               {viewerIsOwner && m.role !== "owner" ? (
                 <Popover
                   trigger={
-                    <RoundButton label={`Member options for ${m.account.display_name}`}>
+                    <RoundButton
+                      label={`Member options for ${m.account.display_name}`}
+                    >
                       <Ellipsis size={24} aria-hidden />
                     </RoundButton>
                   }
                 >
-                  <MenuItem label="Remove From Group" icon={X} destructive onSelect={() => onRemove(m.account.id)} />
+                  <MenuItem
+                    label="Remove From Group"
+                    icon={X}
+                    destructive
+                    onSelect={() => onRemove(m.account.id)}
+                  />
                 </Popover>
               ) : (
                 <span className="size-11 shrink-0" aria-hidden="true" />
@@ -191,11 +258,19 @@ export function GroupInfoPanel({
             </li>
           ))}
         </ul>
-        <button type="button" className={`${ITEM} text-text`} onClick={() => setConfirmLeave(true)}>
+        <button
+          type="button"
+          className={`${ITEM} text-text`}
+          onClick={() => setConfirmLeave(true)}
+        >
           <X size={20} aria-hidden />
           Leave Group
         </button>
-        <button type="button" className={`${ITEM} text-error`} onClick={onReport}>
+        <button
+          type="button"
+          className={`${ITEM} text-error`}
+          onClick={onReport}
+        >
           <Flag size={20} aria-hidden />
           Report Group
         </button>
@@ -214,7 +289,11 @@ export function GroupInfoPanel({
               You won’t get new messages from it.
             </p>
             <div className="flex gap-2">
-              <Button kind="tonal" className="h-11 flex-1" onClick={() => setConfirmLeave(false)}>
+              <Button
+                kind="tonal"
+                className="h-11 flex-1"
+                onClick={() => setConfirmLeave(false)}
+              >
                 Cancel
               </Button>
               <Button

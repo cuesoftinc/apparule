@@ -15,22 +15,25 @@ export const GROUP_LIMIT = 32;
 export function useCreateConversation() {
   const [status, setStatus] = useState<CreateStatus>("idle");
 
-  const run = useCallback(async <T,>(task: () => Promise<T>): Promise<T | null> => {
-    setStatus("working");
-    try {
-      const out = await task();
-      setStatus("idle");
-      return out;
-    } catch (e) {
-      setStatus(
-        e instanceof ApiError &&
-          (e.code === "messaging_unavailable" || e.code === "forbidden")
-          ? "limited"
-          : "failed",
-      );
-      return null;
-    }
-  }, []);
+  const run = useCallback(
+    async <T>(task: () => Promise<T>): Promise<T | null> => {
+      setStatus("working");
+      try {
+        const out = await task();
+        setStatus("idle");
+        return out;
+      } catch (e) {
+        setStatus(
+          e instanceof ApiError &&
+            (e.code === "messaging_unavailable" || e.code === "forbidden")
+            ? "limited"
+            : "failed",
+        );
+        return null;
+      }
+    },
+    [],
+  );
 
   const create = useCallback(
     (members: string[], title?: string): Promise<Conversation | null> =>

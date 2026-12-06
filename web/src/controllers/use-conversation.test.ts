@@ -21,7 +21,12 @@ vi.mock("@/models/repositories/messages-repo", () => ({ messagesRepo: repo }));
 
 import { useConversation } from "./use-conversation";
 
-const acc = (id: string) => ({ id, username: id, display_name: id, avatar_url: null });
+const acc = (id: string) => ({
+  id,
+  username: id,
+  display_name: id,
+  avatar_url: null,
+});
 const conv: Conversation = {
   id: "c1",
   kind: "direct",
@@ -47,7 +52,10 @@ const cid = () => `c-${++seq}`;
 beforeEach(() => {
   Object.values(repo).forEach((f) => f.mockReset());
   repo.get.mockResolvedValue(conv);
-  repo.messages.mockResolvedValue({ items: [m("2", "kiki", "Yes"), m("1", "nneka", "Hi")], next_cursor: null });
+  repo.messages.mockResolvedValue({
+    items: [m("2", "kiki", "Yes"), m("1", "nneka", "Hi")],
+    next_cursor: null,
+  });
   repo.markRead.mockResolvedValue(undefined);
 });
 
@@ -63,7 +71,10 @@ describe("useConversation", () => {
   });
 
   it("does not mark read a thread whose last message is yours", async () => {
-    repo.messages.mockResolvedValue({ items: [m("2", "kiki", "Yes")], next_cursor: null });
+    repo.messages.mockResolvedValue({
+      items: [m("2", "kiki", "Yes")],
+      next_cursor: null,
+    });
     const { result } = renderHook(() => useConversation(cid(), "kiki"));
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(repo.markRead).not.toHaveBeenCalled();
@@ -106,7 +117,11 @@ describe("useConversation", () => {
       resolve(m("3", "kiki", "Great"));
       await sent;
     });
-    expect(result.current.entries.map((e) => e.message.id)).toEqual(["1", "2", "3"]);
+    expect(result.current.entries.map((e) => e.message.id)).toEqual([
+      "1",
+      "2",
+      "3",
+    ]);
     expect(result.current.entries.at(-1)!.state).toBe("sent");
     const [, body, key] = repo.send.mock.calls[0]!;
     expect(body).toEqual({ kind: "text", body: "Great" });
@@ -131,7 +146,9 @@ describe("useConversation", () => {
   });
 
   it("request_pending drops the bubble and reports it", async () => {
-    repo.send.mockRejectedValueOnce(new ApiError("request_pending", "wait", 409));
+    repo.send.mockRejectedValueOnce(
+      new ApiError("request_pending", "wait", 409),
+    );
     const { result } = renderHook(() => useConversation(cid(), "kiki"));
     await waitFor(() => expect(result.current.loading).toBe(false));
     await act(async () => {
@@ -145,7 +162,10 @@ describe("useConversation", () => {
     const { result } = renderHook(() => useConversation(cid(), "kiki"));
     await waitFor(() => expect(result.current.loading).toBe(false));
     await act(() => result.current.removeMessage("2"));
-    expect(result.current.entries[1]!.message).toMatchObject({ deleted: true, body: null });
+    expect(result.current.entries[1]!.message).toMatchObject({
+      deleted: true,
+      body: null,
+    });
   });
 
   it("a reaction toggles", async () => {
@@ -175,7 +195,10 @@ describe("useConversation", () => {
 
   it("earlier messages are prepended from the before cursor", async () => {
     repo.messages
-      .mockResolvedValueOnce({ items: [m("2", "kiki", "Yes")], next_cursor: "2" })
+      .mockResolvedValueOnce({
+        items: [m("2", "kiki", "Yes")],
+        next_cursor: "2",
+      })
       .mockResolvedValue({ items: [m("1", "nneka", "Hi")], next_cursor: null });
     const { result } = renderHook(() => useConversation(cid(), "kiki"));
     await waitFor(() => expect(result.current.loading).toBe(false));

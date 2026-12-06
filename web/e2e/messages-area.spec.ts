@@ -54,26 +54,47 @@ test.describe("desktop 1440", () => {
     page,
   }) => {
     await openMessages(page);
-    await expect(page.getByTestId("messages")).toHaveAttribute("data-layout", "panes");
-    await expect(page.getByTestId("no-chat-selected")).toContainText("Your messages");
-    for (const name of ["Nneka Obi", "Atelier Fans", "Tunde Bello", "Lagos Fashion Week Crew"]) {
+    await expect(page.getByTestId("messages")).toHaveAttribute(
+      "data-layout",
+      "panes",
+    );
+    await expect(page.getByTestId("no-chat-selected")).toContainText(
+      "Your messages",
+    );
+    for (const name of [
+      "Nneka Obi",
+      "Atelier Fans",
+      "Tunde Bello",
+      "Lagos Fashion Week Crew",
+    ]) {
       await expect(inboxRow(page, new RegExp(name))).toBeVisible();
     }
     await expect(inboxRow(page, /Nneka Obi/)).toContainText("Love the colour!");
     await openChat(page, "Nneka Obi");
-    await expect(page.getByTestId("chat-pane")).toContainText("Can you make it in ivory");
+    await expect(page.getByTestId("chat-pane")).toContainText(
+      "Can you make it in ivory",
+    );
     await expect(page.getByText("Replied to a story")).toBeVisible();
     await expect(page.getByTestId("typing-bubble")).toBeVisible();
-    await expect(inboxRow(page, /Nneka Obi/)).toHaveAttribute("aria-current", "page");
+    await expect(inboxRow(page, /Nneka Obi/)).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     await expect(page.getByTestId("inbox-pane")).toBeVisible();
     await noSideScroll(page);
   });
 
   test("opening a chat clears its unread dot", async ({ page }) => {
     await openMessages(page);
-    await expect(inboxRow(page, /Nneka Obi/)).toHaveAttribute("data-unread", "true");
+    await expect(inboxRow(page, /Nneka Obi/)).toHaveAttribute(
+      "data-unread",
+      "true",
+    );
     await openChat(page, "Nneka Obi");
-    await expect(inboxRow(page, /Nneka Obi/)).not.toHaveAttribute("data-unread", "true");
+    await expect(inboxRow(page, /Nneka Obi/)).not.toHaveAttribute(
+      "data-unread",
+      "true",
+    );
   });
 
   test("a sent message shows Sending then Sent, then the other side types and answers", async ({
@@ -81,11 +102,17 @@ test.describe("desktop 1440", () => {
   }) => {
     await openMessages(page);
     await openChat(page, "Tunde Bello");
-    const received = page.locator('[data-testid="message"][data-side="received"]');
+    const received = page.locator(
+      '[data-testid="message"][data-side="received"]',
+    );
     const before = await received.count();
-    await page.getByRole("textbox", { name: "Message" }).fill("Are you free on Friday?");
+    await page
+      .getByRole("textbox", { name: "Message" })
+      .fill("Are you free on Friday?");
     await page.getByRole("button", { name: "Send" }).click();
-    const mine = page.locator('[data-testid="message"][data-side="sent"]').last();
+    const mine = page
+      .locator('[data-testid="message"][data-side="sent"]')
+      .last();
     await expect(mine).toContainText("Are you free on Friday?");
     await expect(mine).toContainText("Sent");
     await expect(page.getByTestId("typing-bubble")).toBeVisible();
@@ -94,7 +121,9 @@ test.describe("desktop 1440", () => {
     await expect(inboxRow(page, /Tunde Bello/)).toBeVisible();
   });
 
-  test("a shared look shows as a card that opens the look", async ({ page }) => {
+  test("a shared look shows as a card that opens the look", async ({
+    page,
+  }) => {
     await openMessages(page);
     await openChat(page, "Tunde Bello");
     const card = page.getByTestId("shared-look");
@@ -109,22 +138,33 @@ test.describe("desktop 1440", () => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await openMessages(page);
     await openChat(page, "Nneka Obi");
-    const mine = page.locator('[data-testid="message"][data-side="sent"]').first();
+    const mine = page
+      .locator('[data-testid="message"][data-side="sent"]')
+      .first();
     await mine.hover();
     await mine.getByRole("button", { name: "Message options" }).click();
     const dialog = page.getByTestId("message-actions");
     await expect(dialog.getByText("Message", { exact: true })).toBeVisible();
-    await expect(dialog.getByRole("group", { name: "Reactions" }).getByRole("button")).toHaveCount(8);
+    await expect(
+      dialog.getByRole("group", { name: "Reactions" }).getByRole("button"),
+    ).toHaveCount(8);
     await expect(dialog.getByRole("button", { name: "Report" })).toHaveCount(0);
 
     await dialog.getByRole("button", { name: "Copy" }).click();
     await expect(page.getByText("Copied")).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("ivory");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+      "ivory",
+    );
 
     await mine.hover();
     await mine.getByRole("button", { name: "Message options" }).click();
-    await page.getByTestId("message-actions").getByRole("button", { name: "Reply" }).click();
-    await expect(page.getByTestId("reply-chip")).toContainText("Replying to yourself");
+    await page
+      .getByTestId("message-actions")
+      .getByRole("button", { name: "Reply" })
+      .click();
+    await expect(page.getByTestId("reply-chip")).toContainText(
+      "Replying to yourself",
+    );
     await page.getByRole("button", { name: "Cancel reply" }).click();
 
     await mine.hover();
@@ -141,7 +181,9 @@ test.describe("desktop 1440", () => {
   test("a reaction sits under the message", async ({ page }) => {
     await openMessages(page);
     await openChat(page, "Nneka Obi");
-    const theirs = page.locator('[data-testid="message"][data-side="received"]').first();
+    const theirs = page
+      .locator('[data-testid="message"][data-side="received"]')
+      .first();
     await theirs.hover();
     await theirs.getByRole("button", { name: "Message options" }).click();
     await page.getByRole("button", { name: "React 🔥" }).click();
@@ -151,20 +193,29 @@ test.describe("desktop 1440", () => {
   test("report a received message", async ({ page }) => {
     await openMessages(page);
     await openChat(page, "Nneka Obi");
-    const theirs = page.locator('[data-testid="message"][data-side="received"]').first();
+    const theirs = page
+      .locator('[data-testid="message"][data-side="received"]')
+      .first();
     await theirs.hover();
     await theirs.getByRole("button", { name: "Message options" }).click();
-    await page.getByTestId("message-actions").getByRole("button", { name: "Report" }).click();
+    await page
+      .getByTestId("message-actions")
+      .getByRole("button", { name: "Report" })
+      .click();
     const report = page.getByTestId("report-dialog");
     await expect(report).toContainText("Report Message");
-    await expect(report.getByRole("button", { name: "Send Report" })).toBeDisabled();
+    await expect(
+      report.getByRole("button", { name: "Send Report" }),
+    ).toBeDisabled();
     await report.getByRole("radio", { name: "Spam" }).click();
     await report.getByRole("button", { name: "Send Report" }).click();
     await expect(page.getByText("Thanks, we’ll review it")).toBeVisible();
     await expect(report).toHaveCount(0);
   });
 
-  test("New Message: pick a person, Chat opens their thread", async ({ page }) => {
+  test("New Message: pick a person, Chat opens their thread", async ({
+    page,
+  }) => {
     await openMessages(page);
     await page.getByRole("button", { name: "New message" }).click();
     const dialog = page.getByTestId("people-dialog");
@@ -174,7 +225,9 @@ test.describe("desktop 1440", () => {
     await expect(dialog.getByTestId("person-chip")).toContainText("Emeka Eze");
     await dialog.getByRole("button", { name: "Chat" }).click();
     await page.waitForURL(/\/dashboard\/messages\/.+/);
-    await expect(page.getByTestId("chat-pane").getByRole("heading", { name: "Emeka Eze" })).toBeVisible();
+    await expect(
+      page.getByTestId("chat-pane").getByRole("heading", { name: "Emeka Eze" }),
+    ).toBeVisible();
     await expect(page.getByTestId("chat-intro")).toContainText("Say hello");
     await page.getByRole("textbox", { name: "Message" }).fill("Hello Emeka");
     await page.keyboard.press("Enter");
@@ -198,10 +251,14 @@ test.describe("desktop 1440", () => {
     await expect(page.getByTestId("waiting-pill")).toBeVisible();
     await page.getByRole("textbox", { name: "Message" }).fill("Are you there?");
     await page.keyboard.press("Enter");
-    await expect(page.getByText("Waiting for them to accept").first()).toBeVisible();
+    await expect(
+      page.getByText("Waiting for them to accept").first(),
+    ).toBeVisible();
   });
 
-  test("New Group: name it, add two people, Create opens the group", async ({ page }) => {
+  test("New Group: name it, add two people, Create opens the group", async ({
+    page,
+  }) => {
     await openMessages(page);
     await page.getByRole("button", { name: "New message" }).click();
     const dialog = page.getByTestId("people-dialog");
@@ -215,13 +272,17 @@ test.describe("desktop 1440", () => {
     await expect(dialog.getByText("Members (3 of 32)")).toBeVisible();
     await create.click();
     await page.waitForURL(/\/dashboard\/messages\/.+/);
-    const header = page.getByTestId("chat-pane").getByRole("heading", { name: "Fittings Crew" });
+    const header = page
+      .getByTestId("chat-pane")
+      .getByRole("heading", { name: "Fittings Crew" });
     await expect(header).toBeVisible();
     await expect(page.getByText("3 members").first()).toBeVisible();
     await expect(page.getByText("You created the group")).toBeVisible();
   });
 
-  test("Requests: the banner and rows, accept moves it to Primary", async ({ page }) => {
+  test("Requests: the banner and rows, accept moves it to Primary", async ({
+    page,
+  }) => {
     await openMessages(page);
     await page.getByRole("tab", { name: "Requests" }).click();
     await expect(page.getByText("Keep payments in Apparule")).toBeVisible();
@@ -243,7 +304,10 @@ test.describe("desktop 1440", () => {
     await openMessages(page);
     await page.getByRole("tab", { name: "Requests" }).click();
     await inboxRow(page, /Femi Adeyemi/).click();
-    await page.getByTestId("request-bar").getByRole("button", { name: "Decline" }).click();
+    await page
+      .getByTestId("request-bar")
+      .getByRole("button", { name: "Decline" })
+      .click();
     await page.waitForURL("**/dashboard/messages");
     await expect(inboxRow(page, /Femi Adeyemi/)).toHaveCount(0);
   });
@@ -267,20 +331,32 @@ test.describe("desktop 1440", () => {
     await page.reload();
     await page.getByRole("button", { name: "Group info" }).click();
     await expect(
-      page.getByTestId("group-info").getByRole("switch", { name: "Mute Notifications" }),
+      page
+        .getByTestId("group-info")
+        .getByRole("switch", { name: "Mute Notifications" }),
     ).toHaveAttribute("aria-checked", "true");
 
     await page.getByRole("button", { name: "Leave Group" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Leave Group" }).click();
-    await expect(page.getByTestId("group-no-access")).toContainText("You’re no longer in this group");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Leave Group" })
+      .click();
+    await expect(page.getByTestId("group-no-access")).toContainText(
+      "You’re no longer in this group",
+    );
     await page.getByRole("button", { name: "Back to chat" }).click();
     await expect(page.getByRole("textbox")).toBeDisabled();
-    await expect(page.getByRole("textbox")).toHaveAttribute("placeholder", "You’re no longer in this group");
+    await expect(page.getByRole("textbox")).toHaveAttribute(
+      "placeholder",
+      "You’re no longer in this group",
+    );
   });
 
   test("an order row opens the order", async ({ page }) => {
     await openMessages(page);
-    await inboxRow(page, /Amara Designs/).first().click();
+    await inboxRow(page, /Amara Designs/)
+      .first()
+      .click();
     await page.waitForURL(/\/dashboard\/orders\/req-apr-/);
   });
 
@@ -288,7 +364,9 @@ test.describe("desktop 1440", () => {
     page,
   }) => {
     await openMessages(page);
-    await page.getByRole("searchbox", { name: "Search messages" }).fill("tunde");
+    await page
+      .getByRole("searchbox", { name: "Search messages" })
+      .fill("tunde");
     await expect(inboxRow(page, /Tunde Bello/)).toBeVisible();
     await expect(inboxRow(page, /Nneka Obi/)).toHaveCount(0);
     await page.getByRole("searchbox", { name: "Search messages" }).fill("");
@@ -314,34 +392,55 @@ test.describe("desktop 1440", () => {
     await expect(inboxRow(page, /Nneka Obi/)).toBeVisible();
 
     // Requests error is a single centred column
-    await page.route("**/api/mock/v1/inbox?folder=requests**", (route) => route.fulfill(fail500));
+    await page.route("**/api/mock/v1/inbox?folder=requests**", (route) =>
+      route.fulfill(fail500),
+    );
     await page.getByRole("tab", { name: "Requests" }).click();
     await expect(page.getByText("Couldn’t load your requests")).toBeVisible();
-    await expect(page.getByTestId("messages")).toHaveAttribute("data-layout", "single");
+    await expect(page.getByTestId("messages")).toHaveAttribute(
+      "data-layout",
+      "single",
+    );
     await page.unroute("**/api/mock/v1/inbox?folder=requests**");
 
     // Chat loading: skeleton bubbles while the thread hangs
-    await page.route("**/api/mock/v1/conversations/conv-nneka/messages**", () => undefined);
+    await page.route(
+      "**/api/mock/v1/conversations/conv-nneka/messages**",
+      () => undefined,
+    );
     await page.goto("/dashboard/messages/conv-nneka");
     await expect(page.getByTestId("chat-skeleton")).toBeVisible();
     await page.unroute("**/api/mock/v1/conversations/conv-nneka/messages**");
 
     // Chat error with nothing saved
-    await page.route("**/api/mock/v1/conversations/conv-tunde**", (route) => route.fulfill(fail500));
+    await page.route("**/api/mock/v1/conversations/conv-tunde**", (route) =>
+      route.fulfill(fail500),
+    );
     await page.goto("/dashboard/messages/conv-tunde");
     await expect(page.getByText("Couldn’t load this chat")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Try Again" }).last()).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Try Again" }).last(),
+    ).toBeVisible();
   });
 
-  test("an empty inbox is the bare No messages yet with Find People", async ({ page }) => {
+  test("an empty inbox is the bare No messages yet with Find People", async ({
+    page,
+  }) => {
     await signIn(page);
     await page.route("**/api/mock/v1/inbox?folder=primary**", (route) =>
-      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [], next_cursor: null }) }),
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ items: [], next_cursor: null }),
+      }),
     );
     await page.goto("/dashboard/messages");
     await expect(page.getByText("No messages yet")).toBeVisible();
     await expect(page.getByRole("searchbox")).toHaveCount(0);
-    await expect(page.getByTestId("messages")).toHaveAttribute("data-layout", "single");
+    await expect(page.getByTestId("messages")).toHaveAttribute(
+      "data-layout",
+      "single",
+    );
     await page.getByRole("button", { name: "Find People" }).click();
     await page.waitForURL("**/dashboard/explore");
   });
@@ -361,7 +460,9 @@ test.describe("desktop 1440", () => {
 
     const row = inboxRow(page, /Nneka Obi/);
     await row.focus();
-    const outline = await row.evaluate((el) => getComputedStyle(el).outlineStyle);
+    const outline = await row.evaluate(
+      (el) => getComputedStyle(el).outlineStyle,
+    );
     expect(outline).toBe("solid");
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("chat-pane")).toBeVisible();
@@ -372,13 +473,18 @@ test.describe("desktop 1440", () => {
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openMessages(page);
-    const cursor = await page.getByRole("button", { name: "New message" }).evaluate(
-      (el) => getComputedStyle(el).cursor,
-    );
+    const cursor = await page
+      .getByRole("button", { name: "New message" })
+      .evaluate((el) => getComputedStyle(el).cursor);
     expect(cursor).toBe("pointer");
     await openChat(page, "Nneka Obi");
-    const dot = page.getByTestId("typing-bubble").locator("span > span").first();
-    const animation = await dot.evaluate((el) => getComputedStyle(el).animationName);
+    const dot = page
+      .getByTestId("typing-bubble")
+      .locator("span > span")
+      .first();
+    const animation = await dot.evaluate(
+      (el) => getComputedStyle(el).animationName,
+    );
     expect(animation).toBe("none");
   });
 });
@@ -386,11 +492,18 @@ test.describe("desktop 1440", () => {
 test.describe("tablet 1024", () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
-  test("two panes beside the compact rail; Group Info replaces the chat", async ({ page }) => {
+  test("two panes beside the compact rail; Group Info replaces the chat", async ({
+    page,
+  }) => {
     await openMessages(page);
-    await expect(page.getByTestId("messages")).toHaveAttribute("data-layout", "panes");
+    await expect(page.getByTestId("messages")).toHaveAttribute(
+      "data-layout",
+      "panes",
+    );
     const inbox = page.getByTestId("inbox-pane");
-    const width = await inbox.evaluate((el) => el.parentElement!.getBoundingClientRect().width);
+    const width = await inbox.evaluate(
+      (el) => el.parentElement!.getBoundingClientRect().width,
+    );
     expect(Math.round(width)).toBe(340);
     await openChat(page, "Atelier Fans");
     await expect(page.getByTestId("chat-pane").getByRole("log")).toBeVisible();
@@ -415,12 +528,18 @@ test.describe("phone 390", () => {
   }) => {
     await openMessages(page);
     await expect(page.getByTestId("no-chat-selected")).toBeHidden();
-    await expect(page.getByRole("navigation", { name: "Primary, phone" })).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Primary, phone" }),
+    ).toBeVisible();
     await noSideScroll(page);
     await inboxRow(page, /Nneka Obi/).tap();
-    await expect(page.getByTestId("chat-pane").getByRole("heading", { name: "Nneka Obi" })).toBeVisible();
+    await expect(
+      page.getByTestId("chat-pane").getByRole("heading", { name: "Nneka Obi" }),
+    ).toBeVisible();
     await expect(page.getByTestId("inbox-pane")).toBeHidden();
-    await expect(page.getByRole("navigation", { name: "Primary, phone" })).toHaveCount(0);
+    await expect(
+      page.getByRole("navigation", { name: "Primary, phone" }),
+    ).toHaveCount(0);
     await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
     await noSideScroll(page);
     await page.getByRole("button", { name: "Back" }).tap();
@@ -431,7 +550,9 @@ test.describe("phone 390", () => {
   test("a long press on a message opens the actions", async ({ page }) => {
     await openMessages(page);
     await inboxRow(page, /Nneka Obi/).tap();
-    const theirs = page.locator('[data-testid="message"][data-side="received"]').first();
+    const theirs = page
+      .locator('[data-testid="message"][data-side="received"]')
+      .first();
     const box = (await theirs.boundingBox())!;
     await theirs.evaluate((el) => {
       const holder = el.querySelector("div")!;
@@ -457,7 +578,9 @@ test.describe("phone 390", () => {
     await noSideScroll(page);
   });
 
-  test("a request chat shows the Request bar above the foot", async ({ page }) => {
+  test("a request chat shows the Request bar above the foot", async ({
+    page,
+  }) => {
     await openMessages(page);
     await page.getByRole("tab", { name: "Requests" }).tap();
     await inboxRow(page, /Tolu Adeyemi/).tap();

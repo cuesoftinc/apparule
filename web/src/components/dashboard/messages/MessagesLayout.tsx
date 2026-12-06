@@ -72,9 +72,7 @@ export function MessagesLayout({ children }: { children: ReactNode }) {
         data-layout={centred ? "single" : "panes"}
         className={clsx(
           "flex min-h-0",
-          selectedId === null
-            ? "h-[calc(100dvh-6rem)] md:h-dvh"
-            : "h-dvh",
+          selectedId === null ? "h-[calc(100dvh-6rem)] md:h-dvh" : "h-dvh",
         )}
       >
         {centred ? (

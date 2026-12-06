@@ -53,12 +53,17 @@ describe("ConversationRow", () => {
           id: "conv-2",
           title: "Atelier Fans",
           participants: [person("chidi"), person("kola")],
-          last_message: { preview: "Chidi: I can bring the fabric", at: at(14) },
+          last_message: {
+            preview: "Chidi: I can bring the fabric",
+            at: at(14),
+          },
         }}
       />,
     );
     expect(screen.getAllByTestId("face")).toHaveLength(2);
-    expect(screen.getByText("Chidi: I can bring the fabric")).toBeInTheDocument();
+    expect(
+      screen.getByText("Chidi: I can bring the fabric"),
+    ).toBeInTheDocument();
     expect(screen.getByText("14m")).toBeInTheDocument();
   });
 

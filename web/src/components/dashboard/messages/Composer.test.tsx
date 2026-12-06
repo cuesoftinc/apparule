@@ -33,10 +33,15 @@ describe("Composer", () => {
   });
 
   it("a locked chat shows its reason and takes nothing", () => {
-    render(<Composer {...props} lockedReason="You’re no longer in this group" />);
+    render(
+      <Composer {...props} lockedReason="You’re no longer in this group" />,
+    );
     const field = screen.getByRole("textbox");
     expect(field).toBeDisabled();
-    expect(field).toHaveAttribute("placeholder", "You’re no longer in this group");
+    expect(field).toHaveAttribute(
+      "placeholder",
+      "You’re no longer in this group",
+    );
     expect(screen.getByRole("button", { name: "Add a photo" })).toBeDisabled();
   });
 
@@ -56,7 +61,9 @@ describe("Composer", () => {
         onCancelReply={onCancelReply}
       />,
     );
-    expect(screen.getByTestId("reply-chip")).toHaveTextContent("Replying to Nneka Obi");
+    expect(screen.getByTestId("reply-chip")).toHaveTextContent(
+      "Replying to Nneka Obi",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Cancel reply" }));
     expect(onCancelReply).toHaveBeenCalledOnce();
   });

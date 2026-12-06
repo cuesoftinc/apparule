@@ -116,8 +116,7 @@ export function formatInboxAge(iso: string, now: Date = new Date()): string {
   });
 }
 
-const dayKey = (d: Date) =>
-  `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
 /** The day a message belongs to, as the date divider reads it. */
 export function dayLabel(iso: string, now: Date = new Date()): string {

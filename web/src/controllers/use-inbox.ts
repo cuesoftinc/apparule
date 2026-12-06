@@ -5,7 +5,10 @@
 // the unread counts for the Requests dot.
 import { useCallback, useEffect, useState } from "react";
 import type { InboxItem, UnreadCounts } from "@/models";
-import { messagesRepo, type InboxFolder } from "@/models/repositories/messages-repo";
+import {
+  messagesRepo,
+  type InboxFolder,
+} from "@/models/repositories/messages-repo";
 
 export const INBOX_POLL_MS = 15_000;
 /** A thread tells the open inbox to refresh at once (a send, an answer). */

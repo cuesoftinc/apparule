@@ -6,7 +6,15 @@
 // skeleton, empty, error. The Requests folder opens with the "Keep payments
 // in Apparule" banner row.
 import clsx from "clsx";
-import { Bell, CircleAlert, Mail, Search, Send, SlidersHorizontal, SquarePen } from "lucide-react";
+import {
+  Bell,
+  CircleAlert,
+  Mail,
+  Search,
+  Send,
+  SlidersHorizontal,
+  SquarePen,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { InboxItem } from "@/models";
 import type { InboxFolder } from "@/models/repositories/messages-repo";
@@ -173,7 +181,11 @@ export function InboxPane({
                 <SlidersHorizontal size={20} aria-hidden />
               </button>
             </div>
-            <div role="tablist" aria-label="Folder" className="flex h-11 items-center">
+            <div
+              role="tablist"
+              aria-label="Folder"
+              className="flex h-11 items-center"
+            >
               {(["primary", "requests"] as const).map((f) => (
                 <span key={f} className="flex h-11 items-center px-1">
                   <button
@@ -200,7 +212,11 @@ export function InboxPane({
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             {loading ? (
-              <div role="status" aria-label="Loading messages" className="flex flex-col">
+              <div
+                role="status"
+                aria-label="Loading messages"
+                className="flex flex-col"
+              >
                 {Array.from({ length: 8 }, (_, i) => (
                   <ConversationRowSkeleton key={i} />
                 ))}
@@ -233,7 +249,11 @@ export function InboxPane({
                 {folder === "requests" ? (
                   <div className="px-4 py-1">
                     <div className="flex items-center gap-3 border-b border-border px-4 py-2.5">
-                      <Bell size={24} aria-hidden className="shrink-0 text-accent" />
+                      <Bell
+                        size={24}
+                        aria-hidden
+                        className="shrink-0 text-accent"
+                      />
                       <div className="flex min-w-0 flex-col gap-0.5">
                         <p className="text-body font-semibold text-text">
                           Keep payments in Apparule
@@ -296,7 +316,12 @@ export function NoChatSelected({ onNew }: { onNew: () => void }) {
       <p className="text-body text-text-2">
         Pick a conversation or start a new one.
       </p>
-      <Button kind="tonal" size="sm" className="h-11 rounded-card px-5" onClick={onNew}>
+      <Button
+        kind="tonal"
+        size="sm"
+        className="h-11 rounded-card px-5"
+        onClick={onNew}
+      >
         New Message
       </Button>
     </div>

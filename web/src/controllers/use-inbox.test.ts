@@ -8,10 +8,18 @@ vi.mock("@/models/repositories/messages-repo", () => ({ messagesRepo: repo }));
 
 import { INBOX_REFRESH_EVENT, useInbox } from "./use-inbox";
 
-const row = (id: string): InboxItem => ({ kind: "direct", id, title: id, unread: 0, muted: false });
+const row = (id: string): InboxItem => ({
+  kind: "direct",
+  id,
+  title: id,
+  unread: 0,
+  muted: false,
+});
 
 beforeEach(() => {
-  repo.inbox.mockReset().mockResolvedValue({ items: [row("a")], next_cursor: null });
+  repo.inbox
+    .mockReset()
+    .mockResolvedValue({ items: [row("a")], next_cursor: null });
   repo.unread.mockReset().mockResolvedValue({ primary: 1, requests: 2 });
 });
 
@@ -30,7 +38,10 @@ describe("useInbox", () => {
       initialProps: { f: "primary" as "primary" | "requests" },
     });
     await waitFor(() => expect(result.current.loading).toBe(false));
-    repo.inbox.mockResolvedValue({ items: [row("r1"), row("r2")], next_cursor: null });
+    repo.inbox.mockResolvedValue({
+      items: [row("r1"), row("r2")],
+      next_cursor: null,
+    });
     rerender({ f: "requests" });
     expect(result.current.loading).toBe(true);
     await waitFor(() => expect(result.current.items).toHaveLength(2));
@@ -61,7 +72,10 @@ describe("useInbox", () => {
   it("a refresh event reloads at once", async () => {
     const { result } = renderHook(() => useInbox("primary"));
     await waitFor(() => expect(result.current.loading).toBe(false));
-    repo.inbox.mockResolvedValue({ items: [row("a"), row("b")], next_cursor: null });
+    repo.inbox.mockResolvedValue({
+      items: [row("a"), row("b")],
+      next_cursor: null,
+    });
     await act(async () => {
       window.dispatchEvent(new Event(INBOX_REFRESH_EVENT));
     });

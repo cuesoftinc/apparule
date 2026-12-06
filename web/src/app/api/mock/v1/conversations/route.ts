@@ -1,11 +1,6 @@
 // Mock: POST /api/v1/conversations — a direct chat (idempotent by pair: 200
 // with the existing one) or a group of 2 to 31 others (201).
-import {
-  actorUsername,
-  handle,
-  jsonResponse,
-  readJson,
-} from "@/mocks/http";
+import { actorUsername, handle, jsonResponse, readJson } from "@/mocks/http";
 import { createConversation } from "@/mocks/messages-store";
 import { getStore } from "@/mocks/store";
 import type { ConversationCreate } from "@/models";
