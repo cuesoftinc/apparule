@@ -306,12 +306,13 @@ void main() {
           find
               .ancestor(
                 of: find.text('Followers'),
-                matching: find.byType(SizedBox),
-              )
-              .where(
-                (f) =>
-                    (tester.getSize(f).width - story.width).abs() < 1 &&
-                    (tester.getSize(f).height - story.height).abs() < 1,
+                matching: find.byWidgetPredicate(
+                  (w) =>
+                      w is SizedBox &&
+                      (w.width ?? 0) > 0 &&
+                      ((w.width ?? 0) - story.width).abs() < 1 &&
+                      ((w.height ?? 0) - story.height).abs() < 1,
+                ),
               )
               .first,
         );
