@@ -25,7 +25,7 @@ const List<({Size window, double column, double tileW, double tileH})> _frames =
     <({Size window, double column, double tileW, double tileH})>[
       (window: Size(744, 1133), column: 468, tileW: 154.667, tileH: 168),
       (window: Size(834, 1194), column: 528, tileW: 174.667, tileH: 183),
-      (window: Size(1133, 744), column: 911, tileW: 226.25, tileH: 263),
+      (window: Size(1133, 744), column: 909, tileW: 225.75, tileH: 263),
     ];
 
 Future<void> _open(
@@ -71,10 +71,12 @@ void main() {
         tester,
       ) async {
         await _open(tester, frame.window);
-        final scrollable = find.descendant(
-          of: find.byType(CustomScrollView),
-          matching: find.byType(Scrollable),
-        );
+        final scrollable = find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         final position = tester.state<ScrollableState>(scrollable).position;
         await tester.drag(
           find.byType(ReelGridTile).first,
