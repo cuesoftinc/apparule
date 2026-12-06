@@ -129,7 +129,7 @@ export const LOOKS: Record<string, LookContent> = {
     city: "Lagos",
     price: "₦142,000",
     picture: "market-ankara-suit",
-    position: "50% 12%",
+    position: "50% 3%",
     alt: "A woman in a yellow and blue Ankara co-ord set on a beach",
   },
   iro: {
@@ -138,7 +138,7 @@ export const LOOKS: Record<string, LookContent> = {
     city: "Ibadan",
     price: "₦98,000",
     picture: "market-iro-buba",
-    position: "50% 22%",
+    position: "50% 8%",
     alt: "A woman in a navy iro and buba with a matching head wrap",
   },
   kaftan: {
@@ -147,7 +147,7 @@ export const LOOKS: Record<string, LookContent> = {
     city: "Abuja",
     price: "₦76,000",
     picture: "market-kaftan",
-    position: "50% 12%",
+    position: "50% 7%",
     alt: "A woman in a linen kaftan with red embroidery on the shoulders",
   },
 };
