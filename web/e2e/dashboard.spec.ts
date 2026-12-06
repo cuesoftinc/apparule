@@ -3,7 +3,9 @@
 // module singleton shared by every test in this file — journeys build on
 // the seeded narrative in order.
 import { expect, test, type Page } from "@playwright/test";
+import { holdMockStore } from "./store-lock";
 
+holdMockStore();
 test.describe.configure({ mode: "serial" });
 
 // The store is dev-persistent — reseed so journeys start from the canonical
@@ -223,7 +225,11 @@ test("entity-nav: feed author links + detail header + comment authors navigate t
   await expect(detailAuthor).toBeVisible();
   expect(await detailAuthor.getAttribute("href")).toMatch(/^\/dashboard\//);
   await expect(detailAuthor.locator("span").last()).toBeVisible(); // username inside the link
-  const commentAvatar = page.getByTestId("comment-author-avatar").first();
+  // the post page lists its comments with its own rows (Figma Comments Sheet State): the avatar is the row's first profile link
+  const commentAvatar = page
+    .getByTestId("post-comment")
+    .first()
+    .getByRole("link", { name: /'s profile$/ });
   await expect(commentAvatar).toBeVisible();
   expect(await commentAvatar.getAttribute("href")).toMatch(/^\/dashboard\//);
 });
@@ -253,35 +259,43 @@ test("B3: the seeded list covers all ten lifecycle states", async ({
   }
 });
 
-test("B2 explore: turnaround chip filters; near-me proximity-ranks without dropping posts", async ({
+test("B2 explore: Fits You and Near Me rank without dropping posts; Newest leads with the newest post", async ({
   page,
 }) => {
   await signIn(page);
   await page.goto("/dashboard/explore");
-  const tiles = page.getByLabel("Posts").locator("li");
-  const tileImgs = page.getByLabel("Posts").locator("li img");
-
-  // Default recency order leads with the newest post — the Abuja atelier.
-  await expect(tileImgs.first()).toHaveAttribute("alt", /atelier/);
+  // Discover is built from the Figma frames (0043c7e8): the Looks grid, the
+  // chip row and the Filters card replaced the turnaround chip.
+  const grid = page.getByTestId("looks-grid");
+  await expect(grid).toBeVisible();
+  const tiles = grid.locator("li");
+  const tileImgs = grid.locator("li img");
+  await expect(tiles.first()).toBeVisible();
   const total = await tiles.count();
 
-  // "Near me" (kiki is Lagos-based): every Lagos designer's post ranks
-  // above the Abuja designer's; the Abuja post still renders — proximity
-  // is a ranking, never a hard gate (pages.md B2).
-  await page.getByRole("button", { name: "Near me" }).click();
+  // Fits You is on: it ranks by the viewer's city (kiki is Lagos-based), so
+  // the Abuja designer's atelier post comes last — and still renders: ranking
+  // is never a hard gate (pages.md B2).
   await expect(tileImgs.first()).not.toHaveAttribute("alt", /atelier/);
   await expect(tileImgs.last()).toHaveAttribute("alt", /atelier/);
-  await expect(tiles).toHaveCount(total);
-  await page.getByRole("button", { name: "Near me" }).click();
 
-  // Turnaround "≤ 1 week" keeps only the 7-day posts (both tunde's).
-  await page.getByRole("button", { name: "≤ 1 week" }).click();
-  await expect(tiles).toHaveCount(2);
-  await expect(tileImgs.first()).toHaveAttribute(
-    "alt",
-    "Two men in matching African print shirts",
+  // The city chip reads Near Me once tapped; the ranking keeps every post.
+  await page.getByRole("button", { name: "Lagos", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Near Me" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
   );
-  await page.getByRole("button", { name: "≤ 1 week" }).click();
+  await expect(tiles).toHaveCount(total);
+  await expect(tileImgs.last()).toHaveAttribute("alt", /atelier/);
+  await page.getByRole("button", { name: "Near Me" }).click();
+
+  // Sort by Newest: the newest post — the Abuja atelier — leads.
+  await page.getByRole("button", { name: "Filters" }).click();
+  const card = page.getByRole("dialog", { name: "Filters" });
+  await card.getByRole("button", { name: "Newest" }).click();
+  await card.getByRole("button", { name: "Show Results" }).click();
+  await expect(card).toBeHidden();
+  await expect(tileImgs.first()).toHaveAttribute("alt", /atelier/);
   await expect(tiles).toHaveCount(total);
 });
 

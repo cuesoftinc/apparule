@@ -3,7 +3,9 @@
 // singleton. States are forced with route interception (never by product
 // switches): hang for loading, 500 for error, an empty page for empty.
 import { expect, test, type Page } from "@playwright/test";
+import { holdMockStore } from "./store-lock";
 
+holdMockStore();
 test.describe.configure({ mode: "serial" });
 
 test.beforeEach(async ({ request }) => {

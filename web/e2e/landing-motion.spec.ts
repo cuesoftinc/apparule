@@ -3,6 +3,12 @@
 // nothing, cards tilt only under a hovering mouse, shake on a tap and slide
 // out through the top, and the phones play their stories only while seen.
 import { expect, test, type Page } from "@playwright/test";
+import { noWebGL } from "./slideshow-helpers";
+
+// the scroll scenes are not under test here and render in software on a runner
+test.beforeEach(async ({ page }) => {
+  await noWebGL(page);
+});
 
 async function scrollThrough(page: Page) {
   const total = await page.evaluate(
