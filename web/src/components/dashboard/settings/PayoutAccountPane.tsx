@@ -4,6 +4,7 @@
 // resolution states (resolving, resolved name, mismatch, failed after 3
 // tries), then Confirm Account attaches it. Render-only over usePayoutAccount.
 import { useState } from "react";
+import clsx from "clsx";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Check } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
@@ -13,9 +14,8 @@ import {
 } from "@/controllers/use-payout-account";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
-import { Spinner } from "@/components/ui/Spinner";
 import { useToasts } from "../toast-context";
-import { LineField, lineInputClass, PaneHeader } from "./PaneParts";
+import { Bone, LineField, lineInputClass, PaneHeader } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 
 export const BANKS = [
@@ -25,6 +25,32 @@ export const BANKS = [
   { value: "011", label: "First Bank" },
   { value: "033", label: "United Bank for Africa" },
 ];
+
+function ResolvingSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Checking this account with Paystack"
+      className="flex flex-1 flex-col gap-4"
+    >
+      <div className="flex max-w-[361px] flex-col gap-5">
+        <div className="flex flex-col gap-2">
+          <Bone className="h-3 w-20 rounded-pill" />
+          <div className="h-[52px] rounded-xl border border-border" />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Bone className="h-3 w-32 rounded-pill" />
+          <div className="h-[52px] rounded-xl border border-border" />
+        </div>
+        <div className="flex items-center gap-3">
+          <Bone className="size-5 shrink-0 rounded-pill" />
+          <Bone className="h-3 w-[200px] rounded-pill" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function PayoutAccountPane() {
   const { account, refreshAccount } = useAuth();
@@ -85,7 +111,7 @@ export function PayoutAccountPane() {
         </div>
       ) : (
         <form
-          className="flex flex-col gap-3 px-4 pb-8 pt-2"
+          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (resolution.phase === "resolved") void confirm();
@@ -94,79 +120,77 @@ export function PayoutAccountPane() {
             }
           }}
         >
-          <p className="text-body-lg text-text-2">
-            Payouts go to a Nigerian bank account in your verified name. We
-            check it with Paystack.
-          </p>
-          <LineField label="Bank">
-            {() => (
-              <Select
-                variant="line"
-                aria-label="Bank"
-                options={BANKS}
-                value={bankCode}
-                disabled={busy}
-                onValueChange={(v) => edit(() => setBankCode(v))}
-              />
-            )}
-          </LineField>
-          <LineField
-            label="Account Number"
-            helper={digits.length === 0 ? "10 digits" : undefined}
-          >
-            {({ id, describedBy }) => (
-              <input
-                id={id}
-                aria-describedby={describedBy}
-                inputMode="numeric"
-                autoComplete="off"
-                value={digits}
-                disabled={busy}
-                onChange={(e) => edit(() => setAccountNumber(e.target.value))}
-                className={lineInputClass()}
-              />
-            )}
-          </LineField>
-
           {resolution.phase === "resolving" ? (
-            <div
-              role="status"
-              className="flex items-center gap-3 py-2 text-body text-text-2"
-            >
-              <Spinner size={20} kind="gradient" />
-              Checking this account with Paystack
-            </div>
-          ) : null}
-          {resolution.phase === "resolved" ? (
-            <div
-              role="status"
-              data-testid="resolved-name"
-              className="flex items-center gap-3 border-b border-border py-3 text-body-lg text-text"
-            >
-              <Check size={20} aria-hidden className="text-success" />
-              Account name: {resolution.resolution.account_name}
-            </div>
-          ) : null}
-          {failedMessage ? (
-            <div
-              role="alert"
-              data-testid="resolution-error"
-              className="flex items-start gap-3 border-b border-border py-3 text-body-lg text-text"
-            >
-              <AlertCircle
-                size={20}
-                aria-hidden
-                className="mt-0.5 shrink-0 text-error"
-              />
-              {failedMessage}
-            </div>
-          ) : null}
-          {payout.attachError ? (
-            <p role="alert" className="text-caption text-error">
-              {payout.attachError}
-            </p>
-          ) : null}
+            <ResolvingSkeleton />
+          ) : (
+            <>
+              <p className="text-body-lg text-text-2">
+                Payouts go to a Nigerian bank account in your verified name. We
+                check it with Paystack.
+              </p>
+              <LineField label="Bank">
+                {() => (
+                  <Select
+                    variant="line"
+                    aria-label="Bank"
+                    options={BANKS}
+                    value={bankCode}
+                    disabled={busy}
+                    onValueChange={(v) => edit(() => setBankCode(v))}
+                  />
+                )}
+              </LineField>
+              <LineField
+                label="Account Number"
+                helper={digits.length === 0 ? "10 digits" : undefined}
+              >
+                {({ id, describedBy }) => (
+                  <input
+                    id={id}
+                    aria-describedby={describedBy}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={digits}
+                    disabled={busy}
+                    onChange={(e) =>
+                      edit(() => setAccountNumber(e.target.value))
+                    }
+                    className={lineInputClass()}
+                  />
+                )}
+              </LineField>
 
+              {resolution.phase === "resolved" ? (
+                <div
+                  role="status"
+                  data-testid="resolved-name"
+                  className="flex items-center gap-3 border-b border-border py-3 text-body-lg text-text"
+                >
+                  <Check size={20} aria-hidden className="text-success" />
+                  Account name: {resolution.resolution.account_name}
+                </div>
+              ) : null}
+              {failedMessage ? (
+                <div
+                  role="alert"
+                  data-testid="resolution-error"
+                  className="flex items-start gap-3 border-b border-border py-3 text-body-lg text-text"
+                >
+                  <AlertCircle
+                    size={20}
+                    aria-hidden
+                    className="mt-0.5 shrink-0 text-error"
+                  />
+                  {failedMessage}
+                </div>
+              ) : null}
+              {payout.attachError ? (
+                <p role="alert" className="text-caption text-error">
+                  {payout.attachError}
+                </p>
+              ) : null}
+            </>
+          )}
           {resolution.phase === "failed" ? (
             <Button
               key="try-again"
@@ -194,7 +218,10 @@ export function PayoutAccountPane() {
               kind={ready ? "gradient-primary" : "quiet"}
               disabled={!ready}
               loading={resolution.phase === "resolving"}
-              className="w-full"
+              className={clsx(
+                "w-full",
+                resolution.phase === "resolving" && "mt-auto",
+              )}
             >
               Continue
             </Button>
