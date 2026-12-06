@@ -63,7 +63,7 @@ describe("BodyPanel", () => {
   it("Retake, Back and the height figure call back", () => {
     const props = setup();
     fireEvent.click(screen.getByTestId("vault-retake"));
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]!);
     fireEvent.click(screen.getByTestId("height-stat"));
     expect(props.onRetake).toHaveBeenCalled();
     expect(props.onBack).toHaveBeenCalled();

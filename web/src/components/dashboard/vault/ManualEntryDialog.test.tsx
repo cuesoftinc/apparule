@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { UnitSystem } from "@/lib/height";
+import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { manualAdvisory, ManualEntryDialog } from "./ManualEntryDialog";
 
 function Dialog({
   onSave = vi.fn().mockResolvedValue(undefined),
-  template = "women" as const,
+  template = "women" as MeasurementTemplate,
   start = "imperial" as UnitSystem,
-  values = { shoulder: 38.1, bust: 92.7 },
+  values = { shoulder: 38.1, bust: 92.7 } as Record<string, number>,
   height = 172.7 as number | null,
 }) {
   const [system, setSystem] = useState<UnitSystem>(start);
