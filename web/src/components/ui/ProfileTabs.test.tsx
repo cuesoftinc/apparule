@@ -50,13 +50,17 @@ describe("ProfileTabs (Figma Profile Tabs)", () => {
       "tabindex",
       "-1",
     );
-    screen.getByRole("tab", { name: "Looks" }).focus();
+    const looks = screen.getByRole("tab", { name: "Looks" });
+    looks.focus();
     await userEvent.keyboard("{ArrowRight}");
     expect(onSelect).toHaveBeenLastCalledWith("reels");
+    looks.focus();
     await userEvent.keyboard("{ArrowLeft}");
     expect(onSelect).toHaveBeenLastCalledWith("tagged");
+    looks.focus();
     await userEvent.keyboard("{End}");
     expect(onSelect).toHaveBeenLastCalledWith("tagged");
+    screen.getByRole("tab", { name: "Tagged" }).focus();
     await userEvent.keyboard("{Home}");
     expect(onSelect).toHaveBeenLastCalledWith("looks");
   });

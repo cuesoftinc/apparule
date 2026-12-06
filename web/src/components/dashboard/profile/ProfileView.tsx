@@ -205,7 +205,7 @@ export function ProfileView({ username }: { username: string }) {
           icon={Lock}
           title="This profile isn’t available"
           line="It may have been removed or made private."
-          ctaLabel="Back"
+          ctaLabel="Back to Home"
           onCta={() => router.push("/dashboard")}
         />
       </div>,

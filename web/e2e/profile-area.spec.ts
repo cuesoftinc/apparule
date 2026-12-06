@@ -280,7 +280,7 @@ test.describe("desktop 1440", () => {
     // Missing profile.
     await page.goto("/dashboard/ghost.user");
     await expect(page.getByText("This profile isn’t available")).toBeVisible();
-    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByRole("button", { name: "Back to Home" }).click();
     await page.waitForURL("**/dashboard");
   });
 

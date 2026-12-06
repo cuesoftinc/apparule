@@ -91,7 +91,13 @@ const shopper = (self: boolean): PublicProfile => ({
 const post = (id: string, days = 14): Post =>
   ({
     id,
-    designer: { id: "d", username: "x", display_name: "X", avatar_url: null },
+    designer: {
+      id: "d",
+      username: "x",
+      display_name: "X",
+      avatar_url: null,
+      verified: false,
+    },
     caption: `caption ${id}`,
     style_tags: [],
     base_price_cents: null,
@@ -420,7 +426,7 @@ describe("tabs and states", () => {
     expect(
       screen.getByText("This profile isn’t available"),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to Home" }));
     expect(push).toHaveBeenCalledWith("/dashboard");
   });
 

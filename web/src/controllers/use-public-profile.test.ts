@@ -153,14 +153,16 @@ describe("usePublicProfile.syncPost", () => {
 describe("usePublicProfile load states", () => {
   it("maps a 404 to not_found and any other failure to failed", async () => {
     profileGet.mockRejectedValueOnce(new ApiError("not_found", "no", 404));
-    const gone = renderHook(() => usePublicProfile("ghost"));
-    await waitFor(() => expect(gone.result.current.loading).toBe(false));
-    expect(gone.result.current.error).toBe("not_found");
+    const { result: gone } = renderHook(() => usePublicProfile("ghost"));
+    await waitFor(() => expect(gone.current.loading).toBe(false));
+    expect(gone.current.error).toBe("not_found");
 
     profileGet.mockRejectedValueOnce(new Error("offline"));
-    const down = renderHook(() => usePublicProfile("amara.designs"));
-    await waitFor(() => expect(down.result.current.loading).toBe(false));
-    expect(down.result.current.error).toBe("failed");
+    const { result: down } = renderHook(() =>
+      usePublicProfile("amara.designs"),
+    );
+    await waitFor(() => expect(down.current.loading).toBe(false));
+    expect(down.current.error).toBe("failed");
   });
 
   it("retry loads the profile again after a failure", async () => {
