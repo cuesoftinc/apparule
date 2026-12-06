@@ -108,7 +108,11 @@ class CommentRow extends StatelessWidget {
                             name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: type.name.copyWith(color: ink),
+                            style: type.name.copyWith(
+                              color: ink,
+                              fontSize: 12,
+                              height: 16 / 12,
+                            ),
                           ),
                         ),
                         const SizedBox(width: AppSpaceTokens.s6),
