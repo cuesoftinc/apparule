@@ -118,7 +118,8 @@ void main() {
     expect(find.byType(StateMessage), findsNothing);
 
     posts.release.complete();
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Couldn’t load Discover'), findsNothing);
     expect(find.text('Looks for You'), findsOneWidget);
   });
