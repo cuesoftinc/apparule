@@ -262,7 +262,7 @@ const List<SamplePerson> samplePeople = <SamplePerson>[
     role: SampleRole.designer,
     bio:
         'Robes du soir et kaftans, de Paris à Dakar. Coupe française, '
-        "couleurs d'Afrique de l'Ouest.",
+        "couleurs d’Afrique de l’Ouest.",
     verified: true,
   ),
   SamplePerson(

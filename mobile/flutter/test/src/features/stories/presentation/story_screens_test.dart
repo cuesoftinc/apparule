@@ -68,7 +68,7 @@ void main() {
       const StoryViewerScreen(username: 'sartoria.marchetti'),
       states: 'error',
     );
-    expect(find.text("Couldn't load this story"), findsOneWidget);
+    expect(find.text('Couldn’t load this story'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
 
     await _pump(
@@ -76,14 +76,14 @@ void main() {
       const StoryViewerScreen(username: 'sartoria.marchetti'),
       states: 'noaccess',
     );
-    expect(find.text("This story isn't available"), findsOneWidget);
+    expect(find.text('This story is not available'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('the viewers sheet states', (tester) async {
     for (final (states, text) in <(String, String)>[
       ('viewers-empty', 'No viewers yet'),
-      ('viewers-error', "Couldn't load viewers"),
+      ('viewers-error', 'Couldn’t load viewers'),
     ]) {
       await _pump(tester, const OwnStoryScreen(), states: states);
       await tester.tap(find.bySemanticsLabel(RegExp('Seen by')).first);

@@ -2190,7 +2190,7 @@
   "@newMessageFilterLabel": {
     "description": "New Message filter button label."
   },
-  "storyLoadErrorTitle": "Couldn't load this story",
+  "storyLoadErrorTitle": "Couldn’t load this story",
   "@storyLoadErrorTitle": {
     "description": "Story viewer, Error title."
   },
@@ -2198,11 +2198,11 @@
   "@storyLoadErrorBody": {
     "description": "Story viewer and viewers sheet, Error body."
   },
-  "storyOwnLoadErrorTitle": "Couldn't load your story",
+  "storyOwnLoadErrorTitle": "Couldn’t load your story",
   "@storyOwnLoadErrorTitle": {
     "description": "Own story viewer, Error title."
   },
-  "storyGoneTitle": "This story isn't available",
+  "storyGoneTitle": "This story is not available",
   "@storyGoneTitle": {
     "description": "Story viewer, No Access title."
   },
@@ -2247,7 +2247,7 @@
   "@storyViewersEmptyBody": {
     "description": "Viewers sheet, Empty body."
   },
-  "storyViewersErrorTitle": "Couldn't load viewers",
+  "storyViewersErrorTitle": "Couldn’t load viewers",
   "@storyViewersErrorTitle": {
     "description": "Viewers sheet, Error title."
   },
@@ -2319,7 +2319,7 @@
   "@storyCameraStarting": {
     "description": "Capture Loading label."
   },
-  "storyCameraErrorTitle": "Couldn't open the camera",
+  "storyCameraErrorTitle": "Couldn’t open the camera",
   "@storyCameraErrorTitle": {
     "description": "Capture Error title."
   },
@@ -2339,7 +2339,7 @@
   "@storyOpenSettings": {
     "description": "Capture No Access button."
   },
-  "storyPhotoErrorTitle": "Couldn't open this photo",
+  "storyPhotoErrorTitle": "Couldn’t open this photo",
   "@storyPhotoErrorTitle": {
     "description": "Edit Error title."
   },
@@ -2382,7 +2382,7 @@
   "@storyChecking": {
     "description": "Processing card checking line."
   },
-  "storyPostFailedCard": "Couldn't process this photo",
+  "storyPostFailedCard": "Couldn’t process this photo",
   "@storyPostFailedCard": {
     "description": "Processing card failed line."
   },
@@ -2410,7 +2410,7 @@
   "@storyPostingGoneBody": {
     "description": "Posting No Access body."
   },
-  "storyPostingLimitBody": "You've reached today's limit of 30 stories.",
+  "storyPostingLimitBody": "You’ve reached today’s limit of 30 stories.",
   "@storyPostingLimitBody": {
     "description": "Posting limit body."
   },

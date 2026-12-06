@@ -242,6 +242,11 @@ void main() {
         'It may have been removed or made private.',
         'Back',
       ),
+      EmptyStateKind.orderUnavailable: (
+        'You can’t view this order',
+        'Only the buyer and the designer can see an order.',
+        'Back to Orders',
+      ),
       EmptyStateKind.liked: (
         'No liked looks yet',
         'Outfits you like will collect here.',

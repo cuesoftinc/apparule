@@ -1,12 +1,15 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/payment_box.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
@@ -57,6 +60,12 @@ class OrderDetailScreen extends ConsumerWidget {
       backLabel: context.l10n.screenBackLabel,
       body: switch (state) {
         AsyncData(:final value) => _OrderDetailBody(state: value),
+        AsyncError(:final error) when isNotFound(error) || isNoAccess(error) =>
+          EmptyStateBody(
+            kind: EmptyStateKind.orderUnavailable,
+            onCta: () => const OrdersRoute().go(context),
+            padding: const EdgeInsets.only(bottom: kHomeIndicatorZone),
+          ),
         AsyncError() => AppLoadFailed(
           message: context.l10n.screenLoadFailed,
           retryLabel: context.l10n.screenRetry,
