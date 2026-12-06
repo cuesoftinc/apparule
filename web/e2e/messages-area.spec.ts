@@ -7,6 +7,23 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.describe.configure({ mode: "serial" });
 
+// `next dev` compiles each route on its first visit; open them once so the
+// journeys below measure the screens, not the compiler.
+test.beforeAll(async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL });
+  await page.goto("/signin");
+  await page.getByRole("button", { name: /continue with google/i }).click();
+  await page.waitForURL("**/dashboard");
+  for (const path of [
+    "/dashboard/messages",
+    "/dashboard/messages/conv-nneka",
+    "/dashboard/orders",
+  ]) {
+    await page.goto(path, { waitUntil: "networkidle" });
+  }
+  await page.close();
+});
+
 test.beforeEach(async ({ request }) => {
   const res = await request.post("/api/mock/v1/testing/reset");
   if (!res.ok()) throw new Error("mock store reset failed");
