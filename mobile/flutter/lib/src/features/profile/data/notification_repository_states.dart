@@ -4,29 +4,40 @@ import 'package:apparule/src/features/profile/data/notification_repository.dart'
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
 
 /// `--dart-define=SAMPLE_NOTIFICATIONS=states` draws the Notifications states
-/// on a phone, one per visit: the first read waits 12 s and then fails
-/// (Loading, then Error), the second answers empty, the third answers the
+/// on a phone, one per visit: the first visit waits 12 s and then fails
+/// (Loading, then Error), the second visit answers empty, the third answers the
 /// sample list (one row of every kind) with the order updates missing, and
 /// every read after answers the sample list.
 class NotificationRepositoryStates
-    implements NotificationRepository, NotificationOrdersStatus {
+    implements
+        NotificationRepository,
+        NotificationOrdersStatus,
+        NotificationVisits {
   NotificationRepositoryStates({DateTime Function()? now})
     : _now = now ?? DateTime.now;
 
   final DateTime Function() _now;
   final List<AppNotification> _sample = <AppNotification>[];
   bool _seeded = false;
-  int _reads = 0;
+  int _visits = 0;
+  bool _visitRead = false;
   bool _ordersFailed = false;
 
   @override
   bool get orderUpdatesFailed => _ordersFailed;
 
   @override
+  void beginVisit() {
+    _visits++;
+    _visitRead = true;
+  }
+
+  @override
   Future<List<AppNotification>> notifications() async {
-    _reads++;
-    _ordersFailed = _reads == 3;
-    switch (_reads) {
+    if (!_visitRead) return _sampleList();
+    _visitRead = false;
+    _ordersFailed = _visits == 3;
+    switch (_visits) {
       case 1:
         await Future<void>.delayed(const Duration(seconds: 12));
         throw StateError('sample notifications error');
@@ -176,13 +187,7 @@ class NotificationRepositoryStates
   }
 
   @override
-  Future<void> markAllRead() async {
-    for (var i = 0; i < _sample.length; i++) {
-      if (_sample[i].unread) {
-        _sample[i] = _sample[i].copyWith(readAt: _now());
-      }
-    }
-  }
+  Future<void> markAllRead() async {}
 
   @override
   Future<void> markOrderKindsRead() async {}

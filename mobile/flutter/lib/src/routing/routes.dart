@@ -71,16 +71,20 @@ part 'routes.g.dart';
 // Typed route classes (go_router_builder, mobile-implementation.md §5).
 // The tab shell carries the five branches; the feed/orders wave adds the
 // §5 social+commerce routes (post/{id} + comments, request/{postId},
-// orders/{id}, notifications) as full-screen top-level routes — their
-// canvases render without the tab bar (C4/C5/C8-detail/C10/C11).
+// orders/{id}) as full-screen top-level routes — their canvases render
+// without the tab bar (C4/C5/C8-detail/C11).
 
 /// The persistent tab shell: Home, Reels, Messages, Discover, You (C43).
-/// Orders is a route inside the You branch (its frames carry the tab bar).
+/// Orders is a route inside the You branch and Notifications one inside the
+/// Home branch (their frames carry the tab bar).
 /// Create is no longer a tab: the plus lives in the Home and Reels headers.
 @TypedStatefulShellRoute<AppShellRoute>(
   branches: <TypedStatefulShellBranch<StatefulShellBranchData>>[
     TypedStatefulShellBranch<HomeBranch>(
-      routes: <TypedRoute<RouteData>>[TypedGoRoute<HomeRoute>(path: '/')],
+      routes: <TypedRoute<RouteData>>[
+        TypedGoRoute<HomeRoute>(path: '/'),
+        TypedGoRoute<NotificationsRoute>(path: '/notifications'),
+      ],
     ),
     TypedStatefulShellBranch<ReelsBranch>(
       routes: <TypedRoute<RouteData>>[TypedGoRoute<ReelsRoute>(path: '/reels')],
@@ -424,7 +428,6 @@ class OrderDetailRoute extends GoRouteData with $OrderDetailRoute {
 
 /// C10 — the activity sheet (profile feature, §3: its entry points are
 /// the C2 top-bar bell and the profile tab's bell affordance).
-@TypedGoRoute<NotificationsRoute>(path: '/notifications')
 class NotificationsRoute extends GoRouteData with $NotificationsRoute {
   const NotificationsRoute();
 
