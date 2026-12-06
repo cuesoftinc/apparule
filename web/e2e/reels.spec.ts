@@ -333,7 +333,9 @@ test.describe("tablet 1024", () => {
       .getByRole("region", { name: "Comments" })
       .boundingBox();
     expect(Math.abs(panel!.width - 340)).toBeLessThan(2);
-    expect(panel!.x).toBeGreaterThan(box!.x + box!.width);
+    const after = await page.getByTestId("reel-player").boundingBox();
+    expect(Math.abs(after!.width - box!.width)).toBeLessThan(2);
+    expect(panel!.x).toBeGreaterThan(after!.x + after!.width);
     expect(panel!.x + panel!.width).toBeLessThanOrEqual(1024);
   });
 });
