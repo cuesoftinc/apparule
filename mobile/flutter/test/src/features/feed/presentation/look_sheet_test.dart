@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/feed/data/post_repository_api.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
@@ -93,6 +97,52 @@ class _Engine {
       PostRepositoryApi(dio: rig.dio, fallback: PostRepositoryFake());
 }
 
+/// The owner's iPhone showed the sheet as the grabber, the title "Look" and
+/// an empty 160 high body (build b3605bd3). None of that may come back.
+void _expectNotTheEmptyPlaceholder(WidgetTester tester) {
+  final sheet = find.byType(Sheet);
+  expect(
+    find.descendant(of: sheet, matching: find.text('Look')),
+    findsNothing,
+    reason: 'the placeholder title',
+  );
+  expect(
+    find.descendant(
+      of: sheet,
+      matching: find.byWidgetPredicate(
+        (w) => w is SizedBox && w.height == 160 && w.child == null,
+      ),
+    ),
+    findsNothing,
+    reason: 'the empty 160 high placeholder body',
+  );
+  // The placeholder sheet was 302 high on the 393 x 852 phone; the look's
+  // picture alone is 220 and the two buttons sit under it.
+  final body = find.descendant(
+    of: sheet,
+    matching: find.text('Made to Measure'),
+  );
+  expect(body, findsWidgets, reason: 'the price block is drawn');
+  expect(_cardHeight(tester), greaterThan(400));
+}
+
+/// The drawn sheet: the outer clip, as the Sheet itself fills the window.
+double _cardHeight(WidgetTester tester) => tester
+    .getSize(
+      find
+          .descendant(of: find.byType(Sheet), matching: find.byType(ClipRRect))
+          .first,
+    )
+    .height;
+
+/// A post repository whose look-up answers when the test says.
+class _SlowPosts extends PostRepositoryFake {
+  final Completer<Post> gate = Completer<Post>();
+
+  @override
+  Future<Post> post(String id) => gate.future;
+}
+
 Future<void> _frames(WidgetTester tester) async {
   for (var i = 0; i < 5; i++) {
     await tester.pump(const Duration(milliseconds: 200));
@@ -130,6 +180,7 @@ void main() {
         expect(find.text('Request This Look'), findsOneWidget);
         expect(find.text('Try On'), findsOneWidget);
         expect(find.text('Awa Sarr Couture'), findsWidgets);
+        _expectNotTheEmptyPlaceholder(tester);
         expect(
           engine.rig.requests.map((r) => r.options.path),
           contains('/api/v1/posts/$_reelId'),
@@ -178,6 +229,46 @@ void main() {
     await _frames(tester);
 
     expect(find.text('Request This Look'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('while the look loads the sheet draws the skeleton and the '
+      'title, then the look with both buttons', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final posts = _SlowPosts();
+    final reels = await ReelRepositoryFake().reels();
+    await tester.pumpApp(
+      const ReelsScreen(),
+      reelRepository: ReelRepositoryFake(),
+      postRepository: posts,
+      reducedMotion: true,
+    );
+    await _frames(tester);
+
+    await tester.tap(find.byType(LookTagChip).first);
+    await _frames(tester);
+
+    final sheet = find.byType(Sheet);
+    expect(sheet, findsOneWidget);
+    expect(
+      find.descendant(of: sheet, matching: find.byType(Skeleton)),
+      findsWidgets,
+      reason: 'a visible loading state, never an empty body',
+    );
+    expect(find.text('Request This Look'), findsNothing);
+    expect(_cardHeight(tester), greaterThan(400));
+    expect(reels.first.lookLabel, isNotNull);
+
+    posts.gate.complete(
+      await PostRepositoryFake().post(reels.first.lookPostId!),
+    );
+    await _frames(tester);
+
+    expect(find.text('Request This Look'), findsOneWidget);
+    expect(find.text('Try On'), findsOneWidget);
+    _expectNotTheEmptyPlaceholder(tester);
     expect(tester.takeException(), isNull);
   });
 }
