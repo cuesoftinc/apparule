@@ -28,32 +28,15 @@ function whenEvent(
   });
 }
 
-/**
- * The address a clip may be played from: a blob: URL this page made, or a URL
- * on this page's own origin, rebuilt from its parsed parts. Anything else (a
- * javascript: or data: URL, another origin) is refused.
- */
-export function localMediaUrl(
-  url: string,
-  base: string = window.location.href,
-): string {
-  let parsed: URL;
-  let origin: string;
-  try {
-    parsed = new URL(url, base);
-    origin = new URL(base).origin;
-  } catch {
+/** A video element over a picked or recorded clip; only a video file plays. */
+async function openVideo(
+  file: Blob,
+): Promise<{ video: HTMLVideoElement; release: () => void }> {
+  if (!file.type.startsWith("video/")) {
     throw new Error("The clip could not be read");
   }
-  if (parsed.origin !== origin) throw new Error("The clip could not be read");
-  if (parsed.protocol === "blob:") return `blob:${parsed.pathname}`;
-  if (parsed.protocol === "http:" || parsed.protocol === "https:")
-    return `${parsed.origin}${parsed.pathname}${parsed.search}`;
-  throw new Error("The clip could not be read");
-}
-
-async function openVideo(url: string): Promise<HTMLVideoElement> {
-  const source = localMediaUrl(url);
+  const source = URL.createObjectURL(file);
+  const release = () => URL.revokeObjectURL(source);
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
@@ -67,7 +50,7 @@ async function openVideo(url: string): Promise<HTMLVideoElement> {
     video.currentTime = 0;
     await whenEvent(video, "seeked");
   }
-  return video;
+  return { video, release };
 }
 
 function drawFrame(video: HTMLVideoElement, width: number): Promise<Blob> {
@@ -95,34 +78,43 @@ async function frameAt(video: HTMLVideoElement, ms: number, width: number) {
 
 /** The length and a first still of a picked clip. */
 export async function readClip(file: File): Promise<Clip> {
-  const url = URL.createObjectURL(file);
+  const { video, release } = await openVideo(file);
   try {
-    const video = await openVideo(url);
     const durationMs = Math.round(video.duration * 1000);
     const poster = await frameAt(video, Math.min(100, durationMs / 2), 720);
-    return { url, durationMs, posterUrl: URL.createObjectURL(poster) };
-  } catch (error) {
-    URL.revokeObjectURL(url);
-    throw error;
+    return {
+      url: URL.createObjectURL(file),
+      durationMs,
+      posterUrl: URL.createObjectURL(poster),
+    };
+  } finally {
+    release();
   }
 }
 
 /** `count` frames spread over the clip, as object URLs (empty when it fails). */
 export async function clipFrames(
-  url: string,
+  file: Blob,
   durationMs: number,
   count: number,
   width = 160,
 ): Promise<string[]> {
+  let opened: Awaited<ReturnType<typeof openVideo>>;
   try {
-    const video = await openVideo(url);
+    opened = await openVideo(file);
+  } catch {
+    return [];
+  }
+  try {
     const frames: string[] = [];
     for (let i = 0; i < count; i += 1) {
       const at = ((i + 0.5) / count) * durationMs;
-      frames.push(URL.createObjectURL(await frameAt(video, at, width)));
+      frames.push(URL.createObjectURL(await frameAt(opened.video, at, width)));
     }
     return frames;
   } catch {
     return [];
+  } finally {
+    opened.release();
   }
 }
