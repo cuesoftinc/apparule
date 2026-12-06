@@ -1,6 +1,5 @@
 import 'dart:async' show unawaited;
 
-import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -250,7 +249,11 @@ class _Sent extends StatelessWidget {
             ),
             child: SizedBox.square(
               dimension: 64,
-              child: Icon(AppIcons.check, size: 24, color: colors.accentPressed),
+              child: Icon(
+                AppIcons.check,
+                size: 24,
+                color: colors.accentPressed,
+              ),
             ),
           ),
         ),
@@ -377,7 +380,6 @@ class _BlockBodyState extends ConsumerState<_BlockBody> {
           children: <Widget>[
             Avatar(
               name: widget.name,
-              size: AvatarSize.s44,
               image: widget.image,
               hairline: true,
             ),

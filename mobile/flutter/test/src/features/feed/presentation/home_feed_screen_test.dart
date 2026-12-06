@@ -17,6 +17,7 @@ import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart'
 import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
+import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -55,6 +56,26 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Following').first);
       await tester.pumpAndSettle();
     }
+  }
+
+  Future<void> pumpBootedAppHelper(
+    WidgetTester tester,
+    SafetyRepositoryFake safety,
+  ) async {
+    tester.view.physicalSize = frame;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await pumpBootedApp(
+      tester,
+      reducedMotion: true,
+      authRepository: AuthRepositoryFake(
+        initialSession: AuthRepositoryFake.seedSession,
+      ),
+      safetyRepository: safety,
+    );
+    await openFullBleedFeed(tester);
+    await tester.tap(find.bySemanticsLabel('Following').first);
+    await tester.pumpAndSettle();
   }
 
   AppVideoPlate firstPlate(WidgetTester tester) =>
@@ -221,11 +242,10 @@ void main() {
     expect(find.text('You’re all caught up'), findsOneWidget);
   });
 
-  testWidgets('a long press opens the post options sheet, and the report CTA '
-      'arms only after a reason (D23 + CLASS 5)', (tester) async {
-    final repository = PostRepositoryFake();
-    await bootToFeed(tester, postRepository: repository);
-
+  testWidgets('a long press opens the post options sheet, and Submit Report '
+      'arms only after a reason', (tester) async {
+    final safety = SafetyRepositoryFake();
+    await pumpBootedAppHelper(tester, safety);
     await tester.longPressAt(const Offset(100, 300));
     await tester.pumpAndSettle();
     expect(find.text('Post Options'), findsOneWidget);
@@ -234,18 +254,18 @@ void main() {
     await tester.tap(find.text('Report Post'));
     await tester.pumpAndSettle();
 
-    final reportCta = find.widgetWithText(Button, 'Report');
-    expect(tester.widget<Button>(reportCta).onPressed, isNull);
+    final submit = find.widgetWithText(Button, 'Submit Report');
+    expect(tester.widget<Button>(submit).onPressed, isNull);
 
-    await tester.tap(find.text('Spam'));
+    await tester.tap(find.text('Spam or scam'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Button>(reportCta).onPressed, isNotNull);
+    expect(tester.widget<Button>(submit).onPressed, isNotNull);
 
-    await tester.tap(reportCta);
+    await tester.tap(submit);
     await tester.pumpAndSettle();
-    expect(find.text('Report sent — thank you'), findsOneWidget);
-    expect(repository.filedReports, hasLength(1));
-    expect(repository.filedReports.single.reason, ReportReason.spam);
+    expect(find.text('Report sent'), findsOneWidget);
+    expect(safety.filedReports, hasLength(1));
+    expect(safety.filedReports.single.reason, ReportReason.spam);
   });
 
   testWidgets('MI-5 refresh keeps the rendered look — no skeleton '
