@@ -34,14 +34,14 @@ function RowsSkeleton() {
     <ul
       aria-hidden
       data-testid="follow-list-skeleton"
-      className="flex flex-col gap-4 pt-4"
+      className="flex flex-col pb-3 pt-2"
     >
-      {Array.from({ length: 5 }, (_, index) => (
-        <li key={index} className="flex items-center gap-3">
+      {Array.from({ length: 6 }, (_, index) => (
+        <li key={index} className="flex h-[58px] items-center gap-3 px-4">
           <SkeletonBlock className="size-11 shrink-0 rounded-pill" />
-          <div className="flex flex-1 flex-col gap-2">
-            <SkeletonBlock className="h-4 w-32 rounded-card" />
-            <SkeletonBlock className="h-3 w-44 rounded-card" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <SkeletonBlock className="h-3 w-full rounded-card" />
+            <SkeletonBlock className="h-2.5 w-24 rounded-card" />
           </div>
         </li>
       ))}
@@ -111,7 +111,7 @@ export function FollowListDialog({
       <div
         role="tablist"
         aria-label="Followers and Following"
-        className="flex justify-center gap-10"
+        className="flex items-start justify-center gap-6 pt-1"
       >
         {TABS.map((tab) => {
           const selected = tab.key === active;
@@ -130,19 +130,20 @@ export function FollowListDialog({
               onClick={() => onKindChange(tab.key)}
               onKeyDown={onKeyDown}
               className={clsx(
-                "relative h-11 rounded-[4px] px-2 text-body-lg",
+                "flex h-11 flex-col items-center justify-center gap-1 rounded-card px-2.5 text-body font-semibold leading-5",
                 "transition-colors duration-120 ease-standard motion-reduce:transition-none",
                 "hover:bg-hover active:bg-pressed",
-                selected ? "font-semibold text-text" : "text-text-2",
+                selected ? "text-text" : "text-text-2",
               )}
             >
               {tab.label}
-              {selected ? (
-                <span
-                  aria-hidden
-                  className="absolute bottom-0 left-1/2 h-0.5 w-6 -translate-x-1/2 bg-accent"
-                />
-              ) : null}
+              <span
+                aria-hidden
+                className={clsx(
+                  "h-[3px] w-6 rounded-pill",
+                  selected ? "bg-accent" : "bg-transparent",
+                )}
+              />
             </button>
           );
         })}
@@ -151,13 +152,13 @@ export function FollowListDialog({
         id="follow-panel"
         role="tabpanel"
         aria-labelledby={`follow-tab-${active}`}
-        className="pt-1"
       >
         {list.loading ? (
           <RowsSkeleton />
         ) : list.failed ? (
           <ErrorState
-            title={`Couldn’t load ${active === "followers" ? "Followers" : "Following"}`}
+            master
+            title={`Couldn’t load ${active}`}
             onRetry={list.retry}
           />
         ) : list.rows.length === 0 ? (
@@ -180,10 +181,14 @@ export function FollowListDialog({
             }
           />
         ) : (
-          <ul data-testid={`${active}-list`} className="flex flex-col pt-2">
+          <ul
+            data-testid={`${active}-list`}
+            className="flex flex-col pb-3 pt-2"
+          >
             {list.rows.map((row) => (
               <li key={row.username}>
                 <UserRow
+                  className="min-h-16 px-4"
                   username={row.username}
                   name={row.display_name}
                   meta={rowMeta(row)}

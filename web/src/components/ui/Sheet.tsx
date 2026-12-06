@@ -75,7 +75,12 @@ export function Sheet({
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-30 bg-black/50 motion-reduce:animate-none" />
+        <RadixDialog.Overlay
+          className={clsx(
+            "fixed inset-0 z-30 motion-reduce:animate-none",
+            compact ? "bg-black/[0.36]" : "bg-black/50",
+          )}
+        />
         <RadixDialog.Content
           aria-modal="true"
           onOpenAutoFocus={() => {
@@ -96,12 +101,12 @@ export function Sheet({
             "fixed z-40 flex max-h-[85vh] flex-col overflow-hidden bg-bg-elev",
             card
               ? [
-                  "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-card shadow-lg",
+                  "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2",
                   compact
-                    ? "w-[calc(100vw-32px)] md:w-[408px]"
+                    ? "w-[calc(100vw-32px)] rounded-[16px] shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[420px]"
                     : size === "filters"
-                      ? "w-[calc(100vw-32px)] md:w-[520px]"
-                      : "w-[calc(100vw-48px)]",
+                      ? "w-[calc(100vw-32px)] rounded-card shadow-lg md:w-[520px]"
+                      : "w-[calc(100vw-48px)] rounded-card shadow-lg",
                   size === "narrow"
                     ? "md:w-[480px]"
                     : !compact && size !== "filters" && "md:w-[560px]",
@@ -122,9 +127,10 @@ export function Sheet({
           )}
           <header
             className={clsx(
-              "flex items-center gap-3 py-3",
+              "flex items-center",
+              compact ? "h-16 gap-2 pl-4 pr-3" : "gap-3 py-3",
               card ? "border-b border-border" : "px-4",
-              card && (compact ? "px-4" : "px-5"),
+              card && !compact && "px-5",
             )}
           >
             {onBack ? (
@@ -141,7 +147,10 @@ export function Sheet({
             )}
             <RadixDialog.Title
               className={clsx(
-                "flex-1 font-display text-body-lg font-bold text-text",
+                "flex-1 font-display font-bold text-text",
+                compact
+                  ? "truncate text-[17px] leading-[22px]"
+                  : "text-body-lg",
                 card ? "text-left" : "text-center",
               )}
             >
@@ -149,7 +158,10 @@ export function Sheet({
             </RadixDialog.Title>
             <RadixDialog.Close
               aria-label="Close"
-              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+              className={clsx(
+                "grid shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+                compact ? "size-11" : "size-9",
+              )}
             >
               <X size={24} />
             </RadixDialog.Close>
@@ -158,7 +170,7 @@ export function Sheet({
           <div
             className={clsx(
               "overflow-y-auto",
-              card ? (compact ? "px-4 pb-4" : "px-5 pb-5 pt-1") : "p-4",
+              card ? (compact ? "" : "px-5 pb-5 pt-1") : "p-4",
             )}
           >
             {children}

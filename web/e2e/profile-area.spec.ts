@@ -1,6 +1,7 @@
 // Web area 3: Profiles (Figma Web 03), run in TEST_MODE against the in-app
 // mock server: your own profile, another designer's, the four tabs, the
 // followers and following dialog, and the tab states at 1440, 1024 and 390.
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 test.describe.configure({ mode: "serial" });
@@ -198,7 +199,7 @@ test.describe("desktop 1440", () => {
     const rows = dialog.getByTestId("following-list").locator("> li");
     await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(2);
     const box = await dialog.boundingBox();
-    expect(Math.abs(box!.width - 408)).toBeLessThan(2);
+    expect(Math.abs(box!.width - 420)).toBeLessThan(2);
 
     await dialog.getByRole("tab", { name: "Followers" }).click();
     await expect(
@@ -360,6 +361,38 @@ test.describe("desktop 1440", () => {
   });
 });
 
+test.describe("accessibility, both themes", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`${theme}: the profile, its tabs and the followers dialog have no serious axe violations`, async ({
+      page,
+    }) => {
+      await page.addInitScript((mode) => {
+        window.localStorage.setItem("apparule.theme", mode);
+      }, theme);
+      await signIn(page, "amara.designs");
+      await page.goto("/dashboard/amara.designs");
+      await page.getByRole("tab", { name: "Reels" }).click();
+      await expect(page.getByTestId("views-chip").first()).toBeVisible();
+
+      const scan = async () => {
+        const results = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa"])
+          .analyze();
+        return results.violations
+          .filter((v) => v.impact === "serious" || v.impact === "critical")
+          .map((v) => `${v.id} ×${v.nodes.length}`);
+      };
+      expect(await scan()).toEqual([]);
+
+      await page.getByTestId("stat-followers").click();
+      await expect(page.getByTestId("followers-list")).toBeVisible();
+      expect(await scan()).toEqual([]);
+    });
+  }
+});
+
 test.describe("tablet 1024", () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
@@ -380,13 +413,13 @@ test.describe("tablet 1024", () => {
     await noSideScroll(page);
   });
 
-  test("the followers dialog is a centred 408px card", async ({ page }) => {
+  test("the followers dialog is a centred 420px card", async ({ page }) => {
     await signIn(page);
     await page.goto("/dashboard/amara.designs");
     await page.getByTestId("stat-followers").click();
     const dialog = page.getByRole("dialog", { name: "amara.designs" });
     const box = await dialog.boundingBox();
-    expect(Math.abs(box!.width - 408)).toBeLessThan(2);
+    expect(Math.abs(box!.width - 420)).toBeLessThan(2);
     expect(Math.abs(box!.x + box!.width / 2 - 512)).toBeLessThan(2);
   });
 });

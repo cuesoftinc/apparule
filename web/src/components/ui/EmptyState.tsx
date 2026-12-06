@@ -115,25 +115,42 @@ export function EmptyState({
   const spec = CONTEXT[context];
   const Icon = icon ?? spec.icon;
   const cta = ctaLabel ?? spec.cta;
+  // Figma "Empty State" master (284:2072): a 64px disc with a 28px glyph, an
+  // 18px medium title, a 280px body; the profile screens draw it.
+  const master = context === "profile";
   return (
     <div
       data-context={context}
       className={clsx(
-        "flex flex-col items-center gap-2 px-8 py-12 text-center",
+        "flex flex-col items-center text-center",
+        master ? "gap-3 px-6 py-8" : "gap-2 px-8 py-12",
         className,
       )}
     >
-      <span className="mb-1 grid size-[60px] place-items-center rounded-pill bg-accent-tint text-accent">
-        <Icon size={24} aria-hidden />
+      <span
+        className={clsx(
+          "grid place-items-center rounded-pill bg-accent-tint text-accent",
+          master ? "size-16" : "mb-1 size-[60px]",
+        )}
+      >
+        <Icon size={master ? 28 : 24} aria-hidden />
       </span>
       {title ? (
-        <h2 className="font-display text-body-lg font-bold text-text">
+        <h2
+          className={clsx(
+            "font-display text-text",
+            master
+              ? "text-[18px] font-medium leading-[22px]"
+              : "text-body-lg font-bold",
+          )}
+        >
           {title}
         </h2>
       ) : null}
       <p
         className={clsx(
-          "max-w-80 text-text-2",
+          "text-text-2",
+          master ? "w-[280px] max-w-full leading-[21px]" : "max-w-80",
           title ? "text-body" : "font-display text-body-lg font-bold text-text",
         )}
       >

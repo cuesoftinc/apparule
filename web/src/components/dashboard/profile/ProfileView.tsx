@@ -214,7 +214,7 @@ export function ProfileView({ username }: { username: string }) {
   if (error === "failed") {
     return shell(
       <div className="flex flex-1 items-center justify-center">
-        <ErrorState title="Couldn’t load this profile" onRetry={retry} />
+        <ErrorState master title="Couldn’t load this profile" onRetry={retry} />
       </div>,
     );
   }

@@ -174,7 +174,7 @@ describe("FollowListDialog", () => {
     open("followers");
     expect(
       screen.getByTestId("follow-list-skeleton").querySelectorAll("li"),
-    ).toHaveLength(5);
+    ).toHaveLength(6);
   });
 
   it("an empty list speaks to you on your own profile", () => {
@@ -196,7 +196,7 @@ describe("FollowListDialog", () => {
   it("an error names the list and Try Again retries it", async () => {
     lists.followers.failed = true;
     open("followers");
-    expect(screen.getByText("Couldn’t load Followers")).toBeInTheDocument();
+    expect(screen.getByText("Couldn’t load followers")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(lists.followers.retry).toHaveBeenCalled();
   });

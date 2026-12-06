@@ -55,7 +55,7 @@ export function GridTile({
     return (
       <Skeleton
         kind={portrait ? "tile" : "media"}
-        className={clsx("rounded-none", className)}
+        className={clsx(portrait ? "rounded-[4px]" : "rounded-none", className)}
       />
     );
   }
