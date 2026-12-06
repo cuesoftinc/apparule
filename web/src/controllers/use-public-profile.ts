@@ -1,19 +1,66 @@
 "use client";
 
 // Public-profile controller (B6): profile header (designer or regular
-// user), posts/saved grids, follow morph (MI-7 — optimistic), and the
-// followers/following sheets (lazy-loaded UserRow lists).
+// user), the Looks grid, the Reels, Reposts and Tagged tabs (each loaded on
+// its own so a failed tab shows its own error under a header that already
+// drew), the follow morph (MI-7, optimistic) and the followers/following
+// lists of the dialog.
 import { useCallback, useEffect, useState } from "react";
-import type { Post, PublicProfile, UserSummary } from "@/models";
+import type {
+  Post,
+  ProfileTab,
+  ProfileTileData,
+  PublicProfile,
+  Reel,
+  UserSummary,
+} from "@/models";
+import { ApiError } from "@/lib/api";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
+
+export type ProfileLoadError = "not_found" | "failed";
+
+/** A post as a tile: its first picture, a carousel mark for several. */
+export function postTile(post: Post, reposted = false): ProfileTileData {
+  const first = post.media[0];
+  return {
+    id: post.id,
+    kind: "post",
+    src: first?.url ?? null,
+    alt: first?.alt_text ?? post.caption,
+    carousel: post.media.length > 1,
+    likeCount: post.like_count,
+    commentCount: post.comment_count,
+    reposted: reposted || undefined,
+  };
+}
+
+/** A Reel as a tile: its poster and the view count chip. */
+export function reelTile(reel: Reel, reposted = false): ProfileTileData {
+  return {
+    id: reel.id,
+    kind: "reel",
+    src: reel.playback.poster_url ?? null,
+    alt: reel.caption ?? "Reel",
+    views: reel.view_count,
+    likeCount: reel.like_count,
+    commentCount: reel.comment_count,
+    reposted: reposted || undefined,
+  };
+}
+
+function isReel(item: Reel | Post): item is Reel {
+  return "playback" in item;
+}
 
 export function usePublicProfile(username: string) {
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [saved, setSaved] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ProfileLoadError | null>(null);
+  const [looksFailed, setLooksFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   // Views mount one instance per username (page keys by the route param) —
   // loading starts true; state settles only in promise callbacks.
@@ -23,6 +70,7 @@ export function usePublicProfile(username: string) {
       async (fetched) => {
         if (cancelled) return;
         setProfile(fetched);
+        setError(null);
         try {
           if (fetched.kind === "designer") {
             const page = await profilesRepo.posts(username);
@@ -32,19 +80,41 @@ export function usePublicProfile(username: string) {
             const savedPage = await profilesRepo.saved();
             if (!cancelled) setSaved(savedPage.items);
           }
+        } catch {
+          // the header drew; the Looks tab shows its own error
+          if (!cancelled) setLooksFailed(true);
         } finally {
           if (!cancelled) setLoading(false);
         }
       },
       (e: unknown) => {
         if (cancelled) return;
-        setError(e instanceof Error ? e.message : "Profile not found");
+        setError(
+          e instanceof ApiError && e.status === 404 ? "not_found" : "failed",
+        );
         setLoading(false);
       },
     );
     return () => {
       cancelled = true;
     };
+  }, [username, attempt]);
+
+  /** Try Again on a failed profile load. */
+  const retry = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    setLooksFailed(false);
+    setAttempt((n) => n + 1);
+  }, []);
+
+  /** Re-read the header counts without a loading state (after a list follow). */
+  const refresh = useCallback(async () => {
+    try {
+      setProfile(await profilesRepo.get(username));
+    } catch {
+      // keep the drawn header; the next load converges it
+    }
   }, [username]);
 
   /** Optimistic follow/unfollow with follower-count tick (MI-7 + MI-18). */
@@ -101,25 +171,95 @@ export function usePublicProfile(username: string) {
     saved,
     loading,
     error,
+    looksFailed,
+    retry,
+    refresh,
     toggleFollow,
     reloadSaved,
     syncPost,
   };
 }
 
-/** Followers/following sheet lists — fetched when the sheet opens. */
+export type ProfileTilesState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; tiles: ProfileTileData[] };
+
+/**
+ * The Reels, Reposts and Tagged tabs. Nothing tags an account yet (no
+ * endpoint), so Tagged is always the empty list.
+ */
+export function useProfileTiles(
+  username: string,
+  tab: ProfileTab,
+  enabled: boolean,
+): { state: ProfileTilesState; retry: () => void } {
+  const [attempt, setAttempt] = useState(0);
+  const key = `${username}:${tab}:${attempt}`;
+  const [settled, setSettled] = useState<{
+    key: string;
+    tiles: ProfileTileData[] | null;
+  } | null>(null);
+  const wanted = enabled && tab !== "looks";
+
+  useEffect(() => {
+    if (!wanted) return;
+    let cancelled = false;
+    const load: Promise<ProfileTileData[]> =
+      tab === "reels"
+        ? profilesRepo
+            .reels(username)
+            .then((page) => page.items.map((reel) => reelTile(reel)))
+        : tab === "reposts"
+          ? profilesRepo
+              .reposts(username)
+              .then((page) =>
+                page.items.map((item) =>
+                  isReel(item) ? reelTile(item, true) : postTile(item, true),
+                ),
+              )
+          : Promise.resolve([]);
+    load.then(
+      (tiles) => {
+        if (!cancelled) setSettled({ key, tiles });
+      },
+      () => {
+        if (!cancelled) setSettled({ key, tiles: null });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [wanted, key, username, tab]);
+
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const state: ProfileTilesState =
+    settled?.key !== key
+      ? { status: "loading" }
+      : settled.tiles === null
+        ? { status: "error" }
+        : { status: "ready", tiles: settled.tiles };
+  return { state, retry };
+}
+
+/** Followers/following lists of the dialog — fetched when it opens. */
 export function useFollowList(
   username: string,
   kind: "followers" | "following",
   open: boolean,
 ) {
+  const [attempt, setAttempt] = useState(0);
   const [rows, setRows] = useState<UserSummary[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [settled, setSettled] = useState<{
+    attempt: number;
+    failed: boolean;
+  } | null>(null);
   // Derived, not stateful — keeps setState out of the effect body.
-  const loading = open && !loaded;
+  const loading = open && settled?.attempt !== attempt;
+  const failed = settled?.attempt === attempt && settled.failed;
 
   useEffect(() => {
-    if (!open || loaded) return;
+    if (!open) return;
     let cancelled = false;
     const request =
       kind === "followers"
@@ -129,16 +269,18 @@ export function useFollowList(
       (page) => {
         if (cancelled) return;
         setRows(page.items);
-        setLoaded(true);
+        setSettled({ attempt, failed: false });
       },
       () => {
-        if (!cancelled) setLoaded(true);
+        if (!cancelled) setSettled({ attempt, failed: true });
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [open, loaded, kind, username]);
+  }, [open, attempt, kind, username]);
+
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   /** Optimistic MI-7 morph on a row. */
   const toggleFollow = useCallback(async (row: UserSummary) => {
@@ -164,5 +306,5 @@ export function useFollowList(
     }
   }, []);
 
-  return { rows, loading, toggleFollow };
+  return { rows, loading, failed, retry, toggleFollow };
 }

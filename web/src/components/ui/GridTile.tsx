@@ -2,10 +2,20 @@
 
 // GridTile — design.md §8.2b: ratio 1:1 · state default / hover-stats
 // (♥ + 💬 counts overlay, 120ms fade) / skeleton · corner badge: none /
-// carousel. Explore masonry + profile grids.
+// carousel. Explore masonry + profile grids. Profile grids use the portrait
+// tile of the Figma Reel Grid Tile (129.67 x 172): a Reel draws its view count
+// in a glass chip at the bottom left, a repost its glyph at the top right.
 import clsx from "clsx";
 import Image from "next/image";
-import { Camera, Copy, Heart, MessageCircle } from "lucide-react";
+import {
+  Camera,
+  Copy,
+  Heart,
+  MessageCircle,
+  Play,
+  Repeat2,
+} from "lucide-react";
+import { formatCount } from "@/lib/format";
 import { Skeleton } from "./Skeleton";
 
 export interface GridTileProps {
@@ -14,6 +24,12 @@ export interface GridTileProps {
   likeCount?: number;
   commentCount?: number;
   carousel?: boolean;
+  /** The profile grid's 129.67 x 172 portrait tile instead of the square. */
+  portrait?: boolean;
+  /** A Reel: the view count chip at the bottom left. */
+  views?: number;
+  /** Shown on the Reposts tab: the repost glyph at the top right. */
+  reposted?: boolean;
   skeleton?: boolean;
   onClick?: () => void;
   className?: string;
@@ -25,22 +41,30 @@ export function GridTile({
   likeCount = 0,
   commentCount = 0,
   carousel = false,
+  portrait = false,
+  views,
+  reposted = false,
   skeleton = false,
   onClick,
   className,
 }: GridTileProps) {
   if (skeleton) {
     return (
-      <Skeleton kind="media" className={clsx("rounded-none", className)} />
+      <Skeleton
+        kind={portrait ? "tile" : "media"}
+        className={clsx("rounded-none", className)}
+      />
     );
   }
   return (
     <button
       type="button"
       onClick={onClick}
+      aria-label={alt || undefined}
       data-carousel={carousel || undefined}
       className={clsx(
-        "group relative aspect-square w-full overflow-hidden bg-border/30",
+        "group relative w-full overflow-hidden bg-border/30",
+        portrait ? "aspect-[129.667/172]" : "aspect-square",
         className,
       )}
     >
@@ -58,12 +82,28 @@ export function GridTile({
           <Camera size={24} aria-hidden />
         </span>
       )}
-      {carousel ? (
+      {carousel || reposted ? (
+        <span className="absolute right-2 top-2 flex flex-col items-end gap-1.5 text-white drop-shadow">
+          {reposted ? (
+            <span data-testid="repost-badge">
+              <Repeat2 size={16} aria-hidden />
+            </span>
+          ) : null}
+          {carousel ? (
+            <span data-testid="carousel-badge">
+              <Copy size={16} className="scale-x-[-1]" aria-hidden />
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+      {views !== undefined ? (
         <span
-          data-testid="carousel-badge"
-          className="absolute right-2 top-2 text-white drop-shadow"
+          data-testid="views-chip"
+          className="absolute bottom-2 left-2 flex items-center gap-1 rounded-pill bg-media-pill px-2 py-1 text-micro font-semibold text-on-media"
         >
-          <Copy size={16} className="scale-x-[-1]" />
+          <Play size={12} aria-hidden />
+          {formatCount(views)}
+          <span className="sr-only"> views</span>
         </span>
       ) : null}
       {/* hover-stats overlay — 120ms fade */}

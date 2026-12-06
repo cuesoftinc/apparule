@@ -1,413 +1,352 @@
 "use client";
 
-// B6 — Profiles ×2: designer (story-ring avatar, counts, Follow MI-7,
-// Request CTA, bio, grid/saved tabs, self-only earnings link) and regular
-// user (private-vault indicator, saved looks, order-history link).
-// Followers/following counts open UserRow sheets. Render-only over
-// usePublicProfile.
-import { useState } from "react";
-import Link from "next/link";
+// B6 — Profiles (Figma file A, Web 03): your own profile and another
+// account's, designer or shopper. A header bar, the Profile Header (avatar,
+// Looks · Followers · Following, name, bio, designer line, two buttons), the
+// Looks · Reels · Reposts · Tagged tabs over a tile grid, the followers and
+// following dialog, and the tab states (loading, empty, error, private).
+// Render-only over usePublicProfile and useProfileTiles.
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Lock } from "lucide-react";
-import type { Post } from "@/models";
-import { formatCount } from "@/lib/format";
+import {
+  Bell,
+  Lock,
+  Package,
+  Ruler,
+  Settings,
+  Share2,
+  Shirt,
+  Wallet,
+} from "lucide-react";
+import type { Post, ProfileTab, ProfileTileData } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import {
-  useFollowList,
+  postTile,
+  useProfileTiles,
   usePublicProfile,
 } from "@/controllers/use-public-profile";
-import { Avatar } from "@/components/ui/Avatar";
-import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { GridTile } from "@/components/ui/GridTile";
+import { ErrorState } from "@/components/ui/ErrorState";
+import {
+  ProfileHeader,
+  ProfileHeaderSkeleton,
+  type ProfileAction,
+} from "@/components/ui/ProfileHeader";
+import { ProfileTabs } from "@/components/ui/ProfileTabs";
 import { Sheet } from "@/components/ui/Sheet";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { Tabs } from "@/components/ui/Tabs";
-import { UserRow } from "@/components/ui/UserRow";
 import { PostDetailView } from "../post/PostDetailView";
 import { RequestStepperSheet } from "../feed/RequestStepperSheet";
+import { useShellChrome } from "../shell-chrome";
 import {
   UnfollowConfirmSheet,
   type UnfollowTarget,
 } from "../UnfollowConfirmSheet";
 import { useToasts } from "../toast-context";
-
-function FollowListSheet({
-  username,
-  kind,
-  open,
-  onOpenChange,
-  onUnfollow,
-}: {
-  username: string;
-  kind: "followers" | "following";
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onUnfollow: (target: UnfollowTarget) => void;
-}) {
-  const list = useFollowList(username, kind, open);
-  const router = useRouter();
-  const { showToast } = useToasts();
-  return (
-    <Sheet
-      open={open}
-      onOpenChange={onOpenChange}
-      title={kind === "followers" ? "Followers" : "Following"}
-    >
-      {list.loading ? (
-        <Skeleton kind="line" />
-      ) : list.rows.length === 0 ? (
-        <p className="py-4 text-center text-body text-text-2">
-          {kind === "followers" ? "No followers yet." : "Not following anyone."}
-        </p>
-      ) : (
-        <ul data-testid={`${kind}-list`}>
-          {list.rows.map((row) => (
-            <li key={row.username}>
-              <UserRow
-                username={row.username}
-                meta={row.meta ?? undefined}
-                avatarUrl={row.avatar_url}
-                verified={row.verified}
-                trailing={
-                  row.is_designer
-                    ? row.viewer_follows
-                      ? "following"
-                      : "follow"
-                    : "none"
-                }
-                onFollow={() =>
-                  list.toggleFollow(row).catch(() =>
-                    showToast({
-                      kind: "error",
-                      message: `Couldn't follow ${row.username}`,
-                    }),
-                  )
-                }
-                onFollowingTap={() =>
-                  onUnfollow({
-                    username: row.username,
-                    unfollow: () => list.toggleFollow(row),
-                  })
-                }
-                onOpen={() => router.push(`/dashboard/${row.username}`)}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-    </Sheet>
-  );
-}
+import { FollowListDialog, type FollowListKind } from "./FollowListDialog";
+import { ProfileBar } from "./ProfileBar";
+import { ProfileGrid, type ProfileGridState } from "./ProfileGrid";
+import { ProfileMenuSheet, type ProfileMenuEntry } from "./ProfileMenuSheet";
 
 export function ProfileView({ username }: { username: string }) {
   const { account } = useAuth();
   const router = useRouter();
-  const { profile, posts, saved, loading, error, toggleFollow, syncPost } =
-    usePublicProfile(username);
+  const { openCreate } = useShellChrome();
   const { showToast } = useToasts();
-  const [tab, setTab] = useState<"first" | "second">("first");
-  const [listSheet, setListSheet] = useState<null | "followers" | "following">(
-    null,
-  );
+  const {
+    profile,
+    posts,
+    saved,
+    loading,
+    error,
+    looksFailed,
+    retry,
+    refresh,
+    toggleFollow,
+    syncPost,
+  } = usePublicProfile(username);
+  const [tab, setTab] = useState<ProfileTab>("looks");
+  const [dialog, setDialog] = useState<FollowListKind | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [openPostId, setOpenPostId] = useState<string | null>(null);
   const [requestPost, setRequestPost] = useState<Post | null>(null);
   const [unfollowTarget, setUnfollowTarget] = useState<UnfollowTarget | null>(
     null,
   );
 
-  if (loading) {
-    return (
-      <div aria-busy="true" className="mx-auto max-w-4xl px-4 py-6">
-        <Skeleton kind="card" />
-      </div>
-    );
+  const self = profile?.viewer_is_self ?? account?.username === username;
+  const isPrivate = profile?.is_private === true && !self;
+  const designer = profile?.kind === "designer" ? profile : null;
+  // A shopper's own Looks tab lists what they saved.
+  const looksAreSaved = profile?.kind === "user" && self;
+  const looks: Post[] = looksAreSaved ? saved : posts;
+  const tiles = useProfileTiles(username, tab, profile !== null && !isPrivate);
+
+  const gridState: ProfileGridState = useMemo(() => {
+    if (isPrivate) return { status: "private" };
+    if (loading) return { status: "loading" };
+    if (tab === "looks") {
+      return looksFailed
+        ? { status: "error" }
+        : { status: "ready", tiles: looks.map((post) => postTile(post)) };
+    }
+    return tiles.state;
+  }, [isPrivate, loading, tab, looks, looksFailed, tiles.state]);
+
+  function openTile(tile: ProfileTileData) {
+    if (tile.kind === "reel") {
+      router.push("/dashboard/reels");
+      return;
+    }
+    setOpenPostId(tile.id);
   }
-  if (error || !profile) {
-    return (
-      <div className="mx-auto max-w-4xl px-4 py-16 text-center">
-        <h1 className="text-title font-bold text-text">Profile not found</h1>
-        <p className="text-body text-text-2">
-          @{username} doesn&apos;t exist (or isn&apos;t visible).
-        </p>
-      </div>
-    );
+
+  async function shareProfile() {
+    const url = `${window.location.origin}/dashboard/${username}`;
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      showToast({ message: "Link copied" });
+    } catch {
+      // a dismissed share sheet is not an error
+    }
   }
 
-  // ---- regular-user profile ------------------------------------------------
-  if (profile.kind === "user") {
-    const self = profile.viewer_is_self;
-    return (
-      <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-6">
-        <header className="flex items-center gap-6">
-          {/* MI-11 [Decided 2026-07-20]: the freshness ring is a
-              vault-header affordance — profile avatars (own included)
-              render plain. */}
-          <Avatar size={96} name={profile.account.display_name} />
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="text-title-lg font-bold text-text">
-              {profile.account.username}
-            </h1>
-            <p className="text-body text-text-2">
-              {profile.account.display_name}
-            </p>
-            <p className="flex items-center gap-1 text-caption text-text-2">
-              <Lock size={12} aria-hidden /> Measurements are private — shared
-              only inside a request.
-            </p>
-            {self ? (
-              <p className="text-caption">
-                <Link href="/dashboard/vault" className="text-link">
-                  Open vault
-                </Link>{" "}
-                ·{" "}
-                <Link href="/dashboard/orders" className="text-link">
-                  Order history
-                </Link>
-              </p>
-            ) : null}
-          </div>
-        </header>
+  function followAction(): ProfileAction | undefined {
+    if (!designer || self) return undefined;
+    const tilesLoading = tab !== "looks" && tiles.state.status === "loading";
+    const following = designer.viewer_follows;
+    return {
+      label: following ? "Following" : "Follow",
+      tone: following || tilesLoading ? "soft" : "accent",
+      disabled: loading || tilesLoading,
+      onClick: () => {
+        if (following) {
+          setUnfollowTarget({ username, unfollow: toggleFollow });
+          return;
+        }
+        void toggleFollow().catch(() =>
+          showToast({ kind: "error", message: `Couldn’t follow ${username}` }),
+        );
+      },
+    };
+  }
 
-        {self ? (
-          <section aria-labelledby="saved-h" className="flex flex-col gap-2">
-            <h2 id="saved-h" className="text-body font-semibold text-text-2">
-              Saved looks
-            </h2>
-            {saved.length === 0 ? (
-              <EmptyState
-                context="explore"
-                line="Save outfits you love and they'll collect here."
-                ctaLabel="Explore outfits"
-                onCta={() => router.push("/dashboard/explore")}
-              />
-            ) : (
-              <ul
-                className="grid grid-cols-2 gap-1 md:grid-cols-3"
-                data-testid="saved-grid"
-              >
-                {saved.map((post) => (
-                  <li key={post.id}>
-                    <GridTile
-                      src={post.media[0]?.url ?? ""}
-                      alt={post.media[0]?.alt_text ?? ""}
-                      likeCount={post.like_count}
-                      commentCount={post.comment_count}
-                      carousel={post.media.length > 1}
-                      onClick={() => setOpenPostId(post.id)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        ) : null}
+  const menu: ProfileMenuEntry[] = self
+    ? [
+        {
+          label: "Measurement Vault",
+          icon: Ruler,
+          onSelect: () => router.push("/dashboard/vault"),
+        },
+        {
+          label: "Notifications",
+          icon: Bell,
+          onSelect: () => router.push("/dashboard/notifications"),
+        },
+        {
+          label: "Orders",
+          icon: Package,
+          onSelect: () => router.push("/dashboard/orders"),
+        },
+        ...(designer
+          ? [
+              {
+                label: "Earnings",
+                icon: Wallet,
+                onSelect: () => router.push("/dashboard/earnings"),
+              },
+            ]
+          : []),
+        {
+          label: "Settings",
+          icon: Settings,
+          onSelect: () => router.push("/dashboard/settings"),
+        },
+      ]
+    : [
+        {
+          label: "Share Profile",
+          icon: Share2,
+          onSelect: () => void shareProfile(),
+        },
+        ...(designer && posts.length > 0
+          ? [
+              {
+                label: "Request an Outfit",
+                icon: Shirt,
+                onSelect: () => setRequestPost(posts[0]),
+              },
+            ]
+          : []),
+      ];
 
-        <Sheet
-          open={openPostId !== null}
-          onOpenChange={(open) => {
-            if (!open) {
-              // Sync the grid tile(s) back on close — modal mutations live in
-              // the modal's own usePost (PR #103 review).
-              if (openPostId) void syncPost(openPostId);
-              setOpenPostId(null);
-            }
-          }}
-          title="Post"
-          size="wide"
-        >
-          {openPostId ? (
-            <PostDetailView
-              postId={openPostId}
-              onRequest={(post) => setRequestPost(post)}
-            />
-          ) : null}
-        </Sheet>
-        <RequestStepperSheet
-          post={requestPost}
-          onOpenChange={(open) => {
-            if (!open) setRequestPost(null);
-          }}
+  const shell = (children: React.ReactNode) => (
+    <div className="mx-auto flex min-h-[calc(100dvh-6rem)] w-full max-w-[760px] flex-col md:min-h-screen min-[1264px]:max-w-[935px]">
+      <ProfileBar
+        handle={username}
+        own={self}
+        onCreate={openCreate}
+        onBack={() =>
+          window.history.length > 1 ? router.back() : router.push("/dashboard")
+        }
+        onMore={profile ? () => setMenuOpen(true) : undefined}
+      />
+      {children}
+    </div>
+  );
+
+  if (error === "not_found") {
+    return shell(
+      <div className="flex flex-1 items-center justify-center">
+        <EmptyState
+          context="profile"
+          icon={Lock}
+          title="This profile isn’t available"
+          line="It may have been removed or made private."
+          ctaLabel="Back"
+          onCta={() => router.push("/dashboard")}
         />
-      </div>
+      </div>,
+    );
+  }
+  if (error === "failed") {
+    return shell(
+      <div className="flex flex-1 items-center justify-center">
+        <ErrorState title="Couldn’t load this profile" onRetry={retry} />
+      </div>,
     );
   }
 
-  // ---- designer profile ------------------------------------------------
-  const d = profile.designer;
-  const self = profile.viewer_is_self;
-  const gridPosts = tab === "first" ? posts : saved;
-  const isOwnAccount = account?.username === username;
+  const header = (() => {
+    if (!profile) return <ProfileHeaderSkeleton />;
+    if (profile.kind === "user") {
+      const a = profile.account;
+      return (
+        <ProfileHeader
+          name={a.display_name}
+          avatarSrc={a.avatar_url}
+          ring={self ? "own-add" : "seen"}
+          onAvatar={self ? openCreate : undefined}
+          stats={[
+            { label: "Looks", figure: looksAreSaved ? saved.length : 0 },
+            {
+              label: "Followers",
+              figure: a.followers_count ?? 0,
+              onClick: () => setDialog("followers"),
+            },
+            {
+              label: "Following",
+              figure: a.following_count ?? 0,
+              onClick: () => setDialog("following"),
+            },
+          ]}
+          bio={a.bio || undefined}
+          primary={
+            self
+              ? {
+                  label: "Edit Profile",
+                  onClick: () => router.push("/dashboard/settings/profile"),
+                }
+              : undefined
+          }
+          secondary={
+            self
+              ? { label: "Share Profile", onClick: () => void shareProfile() }
+              : {
+                  label: "Message",
+                  onClick: () =>
+                    router.push(`/dashboard/messages?with=${username}`),
+                }
+          }
+        />
+      );
+    }
+    const d = profile.designer;
+    const lead = posts.length
+      ? Math.min(...posts.map((post) => post.turnaround_days))
+      : null;
+    const meta = [
+      d.location?.city,
+      "Made to Measure",
+      lead !== null ? `Ready in ${lead} days` : null,
+    ]
+      .filter((part): part is string => Boolean(part))
+      .join(" · ");
+    return (
+      <ProfileHeader
+        name={d.display_name}
+        avatarSrc={d.avatar_url}
+        ring={self ? "own-add" : "unseen"}
+        onAvatar={self ? openCreate : undefined}
+        stats={[
+          { label: "Looks", figure: d.posts_count },
+          {
+            label: "Followers",
+            figure: d.followers_count,
+            onClick: () => setDialog("followers"),
+          },
+          {
+            label: "Following",
+            figure: d.following_count,
+            onClick: () => setDialog("following"),
+          },
+        ]}
+        bio={d.bio || undefined}
+        meta={self ? undefined : meta}
+        primary={
+          self
+            ? {
+                label: "Edit Profile",
+                onClick: () => router.push("/dashboard/settings/profile"),
+              }
+            : followAction()
+        }
+        secondary={
+          self
+            ? { label: "Share Profile", onClick: () => void shareProfile() }
+            : {
+                label: "Message",
+                onClick: () =>
+                  router.push(`/dashboard/messages?with=${username}`),
+              }
+        }
+      />
+    );
+  })();
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-6">
-      <header className="flex items-start gap-6">
-        {self ? (
-          // MI-11 [Decided 2026-07-20]: own profile renders PLAIN (the
-          // freshness ring is a vault-header affordance); others keep the
-          // B6 story-ring construction (gradient).
-          <Avatar
-            size={96}
-            name={d.display_name}
-            src={d.avatar_url}
-            verified={d.verified}
+    <>
+      {shell(
+        <>
+          {header}
+          <ProfileTabs selected={tab} onSelect={setTab} />
+          <ProfileGrid
+            tab={tab}
+            state={gridState}
+            own={self}
+            looksAreSaved={looksAreSaved}
+            onOpen={openTile}
+            onRetry={tab === "looks" ? retry : tiles.retry}
           />
-        ) : (
-          <Avatar
-            size={96}
-            name={d.display_name}
-            src={d.avatar_url}
-            ring="gradient"
-            verified={d.verified}
-          />
-        )}
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-title-lg font-bold text-text">{d.username}</h1>
-            {!self ? (
-              <>
-                <Button
-                  kind={profile.viewer_follows ? "quiet" : "gradient-primary"}
-                  size="sm"
-                  data-testid="profile-follow"
-                  onClick={() => {
-                    if (profile.viewer_follows) {
-                      setUnfollowTarget({
-                        username: d.username,
-                        unfollow: toggleFollow,
-                      });
-                    } else {
-                      void toggleFollow().catch(() =>
-                        showToast({
-                          kind: "error",
-                          message: `Couldn't follow ${d.username}`,
-                        }),
-                      );
-                    }
-                  }}
-                >
-                  {profile.viewer_follows ? "Following" : "Follow"}
-                </Button>
-                {posts.length > 0 ? (
-                  // Figma 182:969: Follow carries the gradient; Request is quiet.
-                  <Button
-                    kind="quiet"
-                    size="sm"
-                    onClick={() => setRequestPost(posts[0])}
-                  >
-                    Request an outfit
-                  </Button>
-                ) : null}
-              </>
-            ) : (
-              <Link
-                href="/dashboard/earnings"
-                className="text-body text-link"
-                data-testid="earnings-link"
-              >
-                Earnings
-              </Link>
-            )}
-          </div>
-          <ul className="flex flex-wrap gap-x-6 gap-y-1 text-body text-text">
-            <li>
-              <span className="tnum font-semibold">
-                {formatCount(d.posts_count)}
-              </span>{" "}
-              posts
-            </li>
-            <li>
-              <button
-                type="button"
-                className="hover:underline"
-                onClick={() => setListSheet("followers")}
-                data-testid="followers-count"
-              >
-                <span className="tnum font-semibold">
-                  {formatCount(d.followers_count)}
-                </span>{" "}
-                followers
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className="hover:underline"
-                onClick={() => setListSheet("following")}
-                data-testid="following-count"
-              >
-                <span className="tnum font-semibold">
-                  {formatCount(d.following_count)}
-                </span>{" "}
-                following
-              </button>
-            </li>
-          </ul>
-          <p className="text-body text-text">{d.bio}</p>
-          {d.location ? (
-            <p className="text-caption text-text-2">
-              {d.location.city}, {d.location.country}
-            </p>
-          ) : null}
-        </div>
-      </header>
-
-      {isOwnAccount ? (
-        <Tabs kind="icon" active={tab} onChange={setTab} />
-      ) : null}
-
-      <section aria-label={tab === "first" ? "Posts" : "Saved looks"}>
-        {gridPosts.length === 0 ? (
-          <EmptyState
-            context="explore"
-            line={
-              tab === "first"
-                ? self
-                  ? "Publish your first outfit to open your storefront."
-                  : "No posts yet."
-                : "Save outfits you love and they'll collect here."
-            }
-            ctaLabel={tab === "first" && self ? "Create a post" : undefined}
-            onCta={
-              tab === "first" && self
-                ? () => router.push("/dashboard/create")
-                : undefined
-            }
-          />
-        ) : (
-          <ul
-            className="grid grid-cols-2 gap-1 md:grid-cols-3"
-            data-testid="profile-grid"
-          >
-            {gridPosts.map((post) => (
-              <li key={post.id}>
-                <GridTile
-                  src={post.media[0]?.url ?? ""}
-                  alt={post.media[0]?.alt_text ?? ""}
-                  likeCount={post.like_count}
-                  commentCount={post.comment_count}
-                  carousel={post.media.length > 1}
-                  onClick={() => setOpenPostId(post.id)}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <FollowListSheet
+        </>,
+      )}
+      <FollowListDialog
         username={username}
-        kind="followers"
-        open={listSheet === "followers"}
-        onOpenChange={(open) => setListSheet(open ? "followers" : null)}
+        kind={dialog}
+        own={self}
+        onKindChange={setDialog}
+        onClose={() => setDialog(null)}
         onUnfollow={setUnfollowTarget}
+        onFollowChanged={() => void refresh()}
       />
-      <FollowListSheet
-        username={username}
-        kind="following"
-        open={listSheet === "following"}
-        onOpenChange={(open) => setListSheet(open ? "following" : null)}
-        onUnfollow={setUnfollowTarget}
+      <ProfileMenuSheet
+        open={menuOpen}
+        title={self ? "Your Profile" : `@${username}`}
+        entries={menu}
+        onClose={() => setMenuOpen(false)}
       />
       <Sheet
         open={openPostId !== null}
@@ -441,6 +380,6 @@ export function ProfileView({ username }: { username: string }) {
           if (!open) setUnfollowTarget(null);
         }}
       />
-    </div>
+    </>
   );
 }
