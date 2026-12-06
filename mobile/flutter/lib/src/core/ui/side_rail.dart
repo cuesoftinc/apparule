@@ -175,15 +175,29 @@ class _AndroidRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    // The panel runs under a left cutout or bar; its items sit right of it.
+    final inset = MediaQuery.paddingOf(context).left;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: onMedia ? colors.bgImmersive : colors.bgSurface,
         border: Border(right: BorderSide(color: colors.lineHairline)),
       ),
       child: SizedBox(
-        width: AdaptiveMetrics.railWidthAndroid,
+        width: AdaptiveMetrics.railWidthAndroid + inset,
         height: double.infinity,
-        child: SafeArea(right: false, child: Center(child: child)),
+        child: SafeArea(
+          right: false,
+          // The seven items scroll when a short window and its bars leave
+          // less than their height.
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Center(child: child),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
