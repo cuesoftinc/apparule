@@ -18,6 +18,7 @@ class ReelGridTile extends StatelessWidget {
     this.kind = ReelGridKind.reel,
     this.views,
     this.reposted = false,
+    this.fill = false,
     super.key,
   });
 
@@ -28,6 +29,10 @@ class ReelGridTile extends StatelessWidget {
   final String? views;
   final bool reposted;
 
+  /// The tile takes the whole grid cell instead of its own 4:5 shape (the
+  /// iPad grids size the cell from the frames).
+  final bool fill;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
@@ -35,9 +40,8 @@ class ReelGridTile extends StatelessWidget {
       onPressed: onPressed,
       radius: BorderRadius.zero,
       semanticLabel: semanticLabel,
-      builder: (context, state) => AspectRatio(
-        aspectRatio: 118 / 148,
-        child: Stack(
+      builder: (context, state) {
+        final stack = Stack(
           fit: StackFit.expand,
           children: <Widget>[
             AppPhoto(image: image),
@@ -70,8 +74,11 @@ class ReelGridTile extends StatelessWidget {
                 ),
               ),
           ],
-        ),
-      ),
+        );
+        return fill
+            ? SizedBox.expand(child: stack)
+            : AspectRatio(aspectRatio: 118 / 148, child: stack);
+      },
     );
   }
 }

@@ -211,7 +211,7 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
       skipLoadingOnReload: true,
       loading: () => FitScreenFrame(
         header: _header(context),
-        bottom: const FitBone(height: 52, radius: 12),
+        bottom: const _OrderBarBones(),
         children: const <Widget>[_TryOnBones()],
       ),
       error: (error, stackTrace) => FitScreenFrame(
@@ -596,23 +596,91 @@ class _TryOnBones extends StatelessWidget {
             AppSpaceTokens.s20,
             0,
           ),
-          child: FitBone(height: 28, radius: 100),
-        ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpaceTokens.s20,
-            AppSpaceTokens.s12,
-            AppSpaceTokens.s20,
-            0,
-          ),
-          child: Column(
+          child: Row(
+            spacing: AppSpaceTokens.s12,
             children: <Widget>[
-              FitBone(height: 28, radius: 100),
-              SizedBox(height: AppSpaceTokens.s8),
-              FitBone(height: 32, radius: 100),
+              FitBone(width: 147, height: 44, radius: 100),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s6,
+                  children: <Widget>[
+                    FitBone(height: 12, radius: 4),
+                    FitBone(width: 150, height: 12, radius: 4),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
+        const _OptionRowBones(
+          label: 48,
+          items: <Widget>[
+            FitBone(width: 69, height: 28, radius: 100),
+            FitBone(width: 69, height: 28, radius: 100),
+            FitBone(width: 69, height: 28, radius: 100),
+          ],
+        ),
+        const _OptionRowBones(
+          label: 48,
+          items: <Widget>[
+            FitBone(width: 32, height: 32, radius: 100),
+            FitBone(width: 32, height: 32, radius: 100),
+            FitBone(width: 32, height: 32, radius: 100),
+            FitBone(width: 32, height: 32, radius: 100),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// One fabric or colour row of the loading layout: the label line and its
+/// swatches.
+class _OptionRowBones extends StatelessWidget {
+  const _OptionRowBones({required this.label, required this.items});
+
+  final double label;
+  final List<Widget> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s20,
+        0,
+      ),
+      child: Row(
+        spacing: AppSpaceTokens.s10,
+        children: <Widget>[
+          FitBone(width: label, height: 12, radius: 4),
+          ...items,
+        ],
+      ),
+    );
+  }
+}
+
+/// The loading order bar: lead time, price and the order button.
+class _OrderBarBones extends StatelessWidget {
+  const _OrderBarBones();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      spacing: AppSpaceTokens.s16,
+      children: <Widget>[
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            FitBone(width: 92, height: 12, radius: 4),
+            FitBone(width: 84, height: 16, radius: 4),
+          ],
+        ),
+        Expanded(child: FitBone(height: 52, radius: 12)),
       ],
     );
   }

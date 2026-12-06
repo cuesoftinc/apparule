@@ -3,12 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_app.dart';
+import '../../adaptive/adaptive_helpers.dart';
 
 void main() {
   group('Sheet', () {
     testWidgets('renders the centred title and a named close control', (
       tester,
     ) async {
+      useWindow(tester, const Size(390, 844));
       var closes = 0;
       await tester.pumpApp(
         Sheet(
@@ -42,6 +44,7 @@ void main() {
     });
 
     testWidgets('Sheet.show presents and Close dismisses', (tester) async {
+      useWindow(tester, const Size(390, 844));
       await tester.pumpApp(
         Scaffold(
           body: Builder(

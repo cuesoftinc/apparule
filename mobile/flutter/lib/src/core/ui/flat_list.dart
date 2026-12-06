@@ -108,6 +108,7 @@ class AppFlatRow extends StatelessWidget {
     this.onPressed,
     this.chevron = true,
     this.destructive = false,
+    this.plainIcon = false,
     this.focusNode,
     this.open = false,
     super.key,
@@ -132,6 +133,7 @@ class AppFlatRow extends StatelessWidget {
        onPressed = null,
        chevron = false,
        destructive = false,
+       plainIcon = false,
        open = false,
        selected = false;
 
@@ -149,6 +151,7 @@ class AppFlatRow extends StatelessWidget {
        value = null,
        chevron = false,
        destructive = false,
+       plainIcon = false,
        open = false,
        toggled = false,
        onToggle = null;
@@ -162,6 +165,10 @@ class AppFlatRow extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool chevron;
   final bool destructive;
+
+  /// Keep the icon in the primary ink when [destructive] (Figma Account and
+  /// Data: only the words are red).
+  final bool plainIcon;
   final bool selected;
 
   /// The row whose page is open in the detail pane (iPad panes).
@@ -178,7 +185,7 @@ class AppFlatRow extends StatelessWidget {
     final ink = destructive ? colors.stateDanger : colors.textPrimary;
 
     Widget content(Widget? end) => DecoratedBox(
-      decoration: BoxDecoration(color: open ? colors.bgGround : null),
+      decoration: BoxDecoration(color: open ? colors.accentTint : null),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
@@ -189,7 +196,12 @@ class AppFlatRow extends StatelessWidget {
           child: Row(
             spacing: 14,
             children: <Widget>[
-              if (icon != null) Icon(icon, size: 24, color: ink),
+              if (icon != null)
+                Icon(
+                  icon,
+                  size: 24,
+                  color: plainIcon ? colors.textPrimary : ink,
+                ),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

@@ -12,6 +12,7 @@ class SplitPanes extends StatelessWidget {
     required this.primary,
     required this.secondary,
     required this.primaryWidth,
+    this.divider = true,
     this.platform,
     super.key,
   });
@@ -19,6 +20,9 @@ class SplitPanes extends StatelessWidget {
   final Widget primary;
   final Widget secondary;
   final double Function(double width) primaryWidth;
+
+  /// The hairline between the panes; the profile frames draw none.
+  final bool divider;
   final AppPlatform? platform;
 
   /// The left inset that puts the panes at [AdaptiveMetrics.splitStart].
@@ -50,15 +54,16 @@ class SplitPanes extends StatelessWidget {
                     child: primary,
                   ),
                 ),
-                ColoredBox(
-                  color: colors.lineHairline,
-                  child: const SizedBox(width: 1, height: double.infinity),
-                ),
+                if (divider)
+                  ColoredBox(
+                    color: colors.lineHairline,
+                    child: const SizedBox(width: 1, height: double.infinity),
+                  ),
                 Expanded(
                   child: MediaQuery(
                     data: inner.copyWith(
                       size: Size(
-                        constraints.maxWidth - width - 1,
+                        constraints.maxWidth - width - (divider ? 1 : 0),
                         inner.size.height,
                       ),
                     ),

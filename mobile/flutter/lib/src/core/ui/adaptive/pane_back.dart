@@ -7,6 +7,11 @@ class PaneBack extends InheritedWidget {
 
   final VoidCallback onBack;
 
+  /// Whether [context] sits inside a detail pane, which draws no Back of
+  /// its own: the list beside it is the way out.
+  static bool inPane(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<PaneBack>() != null;
+
   /// Runs the enclosing pane's close and returns true, or returns false when
   /// the screen is not inside a pane.
   static bool close(BuildContext context) {

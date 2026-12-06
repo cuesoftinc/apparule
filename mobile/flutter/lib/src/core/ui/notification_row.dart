@@ -19,6 +19,7 @@ class NotificationRow extends StatelessWidget {
     this.thumb,
     this.date,
     this.trailing,
+    this.selected = false,
     super.key,
   });
 
@@ -39,6 +40,9 @@ class NotificationRow extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onPressed;
 
+  /// The row whose post is open in the detail pane (iPad panes).
+  final bool selected;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
@@ -57,64 +61,72 @@ class NotificationRow extends StatelessWidget {
       onPressed: onPressed,
       radius: BorderRadius.circular(context.appRadii.xs),
       semanticLabel: '$name $detail${unread ? ', unread' : ''}',
-      builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 72),
-        child: Stack(
-          alignment: Alignment.centerLeft,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
-                vertical: AppSpaceTokens.s8,
-              ),
-              child: Row(
-                spacing: AppSpaceTokens.s12,
-                children: <Widget>[
-                  if (date case final date?)
-                    DateBlock(month: date.month, day: date.day)
-                  else
-                    Avatar(name: name, image: image),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: AppSpaceTokens.s2,
-                      children: <Widget>[
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.name.copyWith(color: colors.textPrimary),
-                        ),
-                        Text(
-                          detail,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.caption.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  ?end,
-                ],
-              ),
-            ),
-            if (unread)
+      builder: (context, state) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: selected ? colors.accentTint : null,
+          borderRadius: BorderRadius.circular(context.appRadii.xs),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 72),
+          child: Stack(
+            alignment: Alignment.centerLeft,
+            children: <Widget>[
               Padding(
-                padding: const EdgeInsets.only(left: AppSpaceTokens.s4),
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: colors.accentDefault,
-                    shape: BoxShape.circle,
-                  ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s16,
+                  vertical: AppSpaceTokens.s8,
+                ),
+                child: Row(
+                  spacing: AppSpaceTokens.s12,
+                  children: <Widget>[
+                    if (date case final date?)
+                      DateBlock(month: date.month, day: date.day)
+                    else
+                      Avatar(name: name, image: image),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppSpaceTokens.s2,
+                        children: <Widget>[
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.name.copyWith(
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            detail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ?end,
+                  ],
                 ),
               ),
-          ],
+              if (unread)
+                Padding(
+                  padding: const EdgeInsets.only(left: AppSpaceTokens.s4),
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: colors.accentDefault,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

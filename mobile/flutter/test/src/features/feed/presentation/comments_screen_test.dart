@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
@@ -178,6 +181,32 @@ void main() {
     await expectContentClearOfTopInsets(tester);
   });
 
+  testWidgets('the Loading lines start at the top of the avatar', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(412, 915)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      const CommentsScreen(postId: 'post-adaora-ivory-mermaid'),
+      postRepository: _Loading(),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+
+    final avatar = find.byWidgetPredicate(
+      (w) => w is Skeleton && w.kind == SkeletonKind.avatar,
+    );
+    final line = find.byWidgetPredicate(
+      (w) => w is Skeleton && w.kind == SkeletonKind.block,
+    );
+    expect(avatar, findsNWidgets(3));
+    expect(
+      tester.getTopLeft(line.first).dy,
+      tester.getTopLeft(avatar.first).dy,
+    );
+  });
+
   for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
     for (final platform in <TargetPlatform>[
       TargetPlatform.iOS,
@@ -202,11 +231,18 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Comments'), findsOneWidget);
+        expect(tester.getCenter(find.text('Comments')).dx, closeTo(393 / 2, 1));
         expect(find.text('Add a comment…'), findsWidgets);
         expect(tester.takeException(), isNull);
       });
     }
   }
+}
+
+class _Loading extends PostRepositoryFake {
+  @override
+  Future<List<PostComment>> comments(String postId) =>
+      Completer<List<PostComment>>().future;
 }
 
 class _NoComments extends PostRepositoryFake {

@@ -2,6 +2,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/features/stories/presentation/story_player.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/features/stories/presentation/story_states.dart';
+import 'package:apparule/src/features/stories/presentation/story_viewer_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +31,7 @@ class OwnStoryScreen extends ConsumerWidget {
       });
     }
     final card = StoryCard.of(context);
+    if (card != null) return const StoryViewerScreen(username: '', own: true);
     final view = switch (group) {
       AsyncValue(:final value?) when value.items.isNotEmpty => StoryPlayer(
         group: value,
@@ -50,17 +52,7 @@ class OwnStoryScreen extends ConsumerWidget {
     return Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: Colors.black,
-      body: StoryGround(
-        child: card == null
-            ? view
-            : Align(
-                alignment: Alignment.topCenter,
-                child: Padding(
-                  padding: EdgeInsets.only(top: card.blockTop),
-                  child: StoryCardFrame(card: card, child: view),
-                ),
-              ),
-      ),
+      body: StoryGround(child: view),
     );
   }
 }

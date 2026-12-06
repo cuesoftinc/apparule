@@ -21,9 +21,20 @@ import 'package:material_ui/material_ui.dart';
 /// the Figma states; an expired, followers-only or blocked story reads the
 /// same.
 class StoryViewerScreen extends ConsumerStatefulWidget {
-  const StoryViewerScreen({required this.username, super.key});
+  const StoryViewerScreen({
+    required this.username,
+    this.own = false,
+    super.key,
+  });
 
   final String username;
+
+  /// Your own story leads the pages on a medium or expanded window, the
+  /// tray's people beside it; [username] is ignored.
+  final bool own;
+
+  /// The page key of your own story among the people.
+  static const String ownKey = '';
 
   @override
   ConsumerState<StoryViewerScreen> createState() => _StoryViewerScreenState();
@@ -70,7 +81,9 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
         if (e.kind == StoryTrayKind.unseen || e.kind == StoryTrayKind.seen)
           e.username,
     ];
-    if (!people.contains(widget.username)) {
+    if (widget.own) {
+      people.insert(0, StoryViewerScreen.ownKey);
+    } else if (!people.contains(widget.username)) {
       people
         ..clear()
         ..add(widget.username);
@@ -78,7 +91,9 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
     final card = StoryCard.of(context);
     final fraction = card == null ? 1.0 : card.pitch / card.window.width;
     if (_pages == null || (_pages!.viewportFraction - fraction).abs() > 1e-6) {
-      final initial = _pages == null ? people.indexOf(widget.username) : _page;
+      final initial = _pages == null
+          ? (widget.own ? 0 : people.indexOf(widget.username))
+          : _page;
       _pages?.dispose();
       _pages = PageController(
         initialPage: initial < 0 ? 0 : initial,
@@ -160,16 +175,23 @@ class _CardPage extends ConsumerWidget {
               right: 0,
               top: top,
               height: card.blockHeight,
-              child: Transform.scale(
-                scale: scale,
-                alignment: Alignment(0, -1 + card.height / card.blockHeight),
-                child: away < 0.5
-                    ? child
-                    : _Neighbour(
-                        card: card,
-                        username: username,
-                        onOpen: onOpen,
-                      ),
+              // A page is narrower than the card in landscape (the gap
+              // and the peeks share the window), so the card keeps its own
+              // width and is centred in the page.
+              child: OverflowBox(
+                minWidth: card.width,
+                maxWidth: card.width,
+                child: Transform.scale(
+                  scale: scale,
+                  alignment: Alignment(0, -1 + card.height / card.blockHeight),
+                  child: away < 0.5
+                      ? child
+                      : _Neighbour(
+                          card: card,
+                          username: username,
+                          onOpen: onOpen,
+                        ),
+                ),
               ),
             ),
           ],
@@ -192,7 +214,11 @@ class _Neighbour extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final group = ref.watch(storyGroupProvider(username)).value;
+    final group =
+        (username == StoryViewerScreen.ownKey
+                ? ref.watch(ownStoryGroupProvider)
+                : ref.watch(storyGroupProvider(username)))
+            .value;
     final first = group != null && group.items.isNotEmpty
         ? group.items.first
         : null;
@@ -243,8 +269,32 @@ class _Person extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final group = ref.watch(storyGroupProvider(username));
+    final mine = username == StoryViewerScreen.ownKey;
+    final group = mine
+        ? ref.watch(ownStoryGroupProvider)
+        : ref.watch(storyGroupProvider(username));
     final card = StoryCard.of(context);
+    if (mine) {
+      final view = switch (group) {
+        AsyncValue(:final value?) when value.items.isNotEmpty => StoryPlayer(
+          group: value,
+          own: true,
+          active: active,
+          onClose: onClose,
+          onNextPerson: onNext,
+          onPreviousPerson: onPrevious,
+        ),
+        AsyncError() => StoryProblemView(
+          title: l10n.storyOwnLoadErrorTitle,
+          body: l10n.storyLoadErrorBody,
+          actionLabel: l10n.homeTryAgain,
+          onAction: () => ref.invalidate(ownStoryGroupProvider),
+          onClose: onClose,
+        ),
+        _ => const StoryLoadingView(),
+      };
+      return card == null ? view : _framed(card, view);
+    }
     final view = switch (group) {
       AsyncValue(:final value?) when value.items.isNotEmpty => StoryPlayer(
         key: ValueKey<String>(username),
@@ -271,7 +321,11 @@ class _Person extends ConsumerWidget {
 
   Widget _framed(StoryCard card, Widget view) => Align(
     alignment: Alignment.topCenter,
-    child: StoryCardFrame(card: card, child: view),
+    child: StoryCardFrame(
+      card: card,
+      scrim: view is! StoryProblemView,
+      child: view,
+    ),
   );
 
   Widget _gone() => Builder(

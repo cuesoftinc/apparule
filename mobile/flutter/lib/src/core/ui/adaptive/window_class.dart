@@ -111,6 +111,29 @@ abstract final class AdaptiveMetrics {
   /// 129.667 by 172).
   static const double tileAspect = 0.88;
 
+  /// A profile grid tile's width over its height: 154.67 by 179 in the
+  /// portrait column (and 174.67 by 202 in the 11 inch one), 211 by 222 in
+  /// the looks pane beside the header.
+  static double profileTileAspect({required bool pane}) =>
+      pane ? 211 / 222 : 154.667 / 179;
+
+  /// The profile pane beside the looks (expanded).
+  static const double profilePane = 369;
+
+  /// A Discover grid tile's height on the iPad frames: 168 at the 468
+  /// column growing a quarter point per column point (183 at 528), and a
+  /// 0.86 aspect on the four-column frames (263 at 226.25 wide).
+  static double discoverTileHeight(
+    double columnWidth,
+    WindowClass windowClass,
+  ) {
+    if (windowClass.isExpanded) {
+      final tile = (columnWidth - 3 * 2) / gridColumns(windowClass);
+      return (tile / 0.86).roundToDouble();
+    }
+    return (168 + (columnWidth - 468) / 4).roundToDouble();
+  }
+
   /// Discover's column: the standard column under 840, up to 960 from 840
   /// up.
   static double discoverWidth(

@@ -217,9 +217,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           ];
     final selected = searching ? <int>{_scope.index} : _filters.chipSelection;
 
+    final framed = !context.windowClass.isCompact;
+    final failed =
+        (explore.hasError && !explore.isLoading) ||
+        (rail.hasError && !rail.isLoading);
     final Widget body;
-    if (explore.hasError || rail.hasError) {
+    if (failed) {
       body = _Centered(
+        lift: framed ? _errorLift : 0,
         child: StateMessage(
           kind: StateMessageKind.error,
           icon: LucideIcons.circleAlert,
@@ -313,20 +318,23 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   ),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-              child: ChipRow.filter(
-                labels: labels,
-                selected: selected,
-                onToggle: (i) => setState(() {
-                  if (searching) {
-                    _scope = _Scope.values[i];
-                  } else {
-                    _filters = _filters.tapChip(i);
-                  }
-                }),
+            if (!(framed && failed))
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpaceTokens.s8,
+                ),
+                child: ChipRow.filter(
+                  labels: labels,
+                  selected: selected,
+                  onToggle: (i) => setState(() {
+                    if (searching) {
+                      _scope = _Scope.values[i];
+                    } else {
+                      _filters = _filters.tapChip(i);
+                    }
+                  }),
+                ),
               ),
-            ),
             Expanded(child: body),
           ],
         ),
@@ -335,14 +343,23 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   }
 }
 
+/// How far the iPad error frames sit above the middle of the area under the
+/// search field (the Figma Error State is 48 higher than centred).
+const double _errorLift = 48;
+
 class _Centered extends StatelessWidget {
-  const _Centered({required this.child});
+  const _Centered({required this.child, this.lift = 0});
 
   final Widget child;
 
+  /// Raises the content this far above the middle.
+  final double lift;
+
   @override
-  Widget build(BuildContext context) =>
-      Center(child: SingleChildScrollView(child: child));
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: 2 * lift),
+    child: Center(child: SingleChildScrollView(child: child)),
+  );
 }
 
 /// The Figma `Loading Content`: three rail skeletons over a two-row grid of
@@ -353,7 +370,14 @@ class _DiscoverSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final cell = (width - 2 * AppSpaceTokens.s2) / 3;
+    final windowClass = context.windowClass;
+    final columns = windowClass.isCompact
+        ? 3
+        : AdaptiveMetrics.gridColumns(windowClass);
+    final height = windowClass.isCompact
+        ? 172.0
+        : AdaptiveMetrics.discoverTileHeight(width, windowClass);
+    final cell = (width - (columns - 1) * AppSpaceTokens.s2) / columns;
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
@@ -383,9 +407,9 @@ class _DiscoverSkeleton extends StatelessWidget {
             padding: EdgeInsets.only(top: row == 0 ? 0 : AppSpaceTokens.s2),
             child: Row(
               children: <Widget>[
-                for (var col = 0; col < 3; col++) ...<Widget>[
+                for (var col = 0; col < columns; col++) ...<Widget>[
                   if (col > 0) const SizedBox(width: AppSpaceTokens.s2),
-                  Skeleton.block(width: cell, height: 172, radius: 0),
+                  Skeleton.block(width: cell, height: height, radius: 0),
                 ],
               ],
             ),
@@ -412,7 +436,10 @@ SliverGridDelegateWithFixedCrossAxisCount _gridDelegateOf(
     crossAxisCount: AdaptiveMetrics.gridColumns(windowClass),
     mainAxisSpacing: AppSpaceTokens.s2,
     crossAxisSpacing: AppSpaceTokens.s2,
-    childAspectRatio: AdaptiveMetrics.tileAspect,
+    mainAxisExtent: AdaptiveMetrics.discoverTileHeight(
+      MediaQuery.sizeOf(context).width,
+      windowClass,
+    ),
   );
 }
 
@@ -522,6 +549,7 @@ class _Results extends ConsumerWidget {
               delegate: SliverChildBuilderDelegate(
                 childCount: value.length,
                 (context, index) => ReelGridTile(
+                  fill: !context.windowClass.isCompact,
                   image: seedMediaImage(value[index].posterAsset),
                   semanticLabel: value[index].caption,
                   views: formatCount(value[index].views),
@@ -720,6 +748,7 @@ class _GridTileState extends State<_GridTile> {
           fit: StackFit.expand,
           children: <Widget>[
             ReelGridTile(
+              fill: !context.windowClass.isCompact,
               image: seedMediaImage(post.media.first.url),
               kind: ReelGridKind.post,
               semanticLabel: post.media.first.altText,

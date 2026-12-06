@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
@@ -38,17 +40,30 @@ Future<void> showReelCommentsSheet(
   BuildContext context, {
   required String reelId,
   required DateTime now,
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useRootNavigator: true,
-  backgroundColor: Colors.transparent,
-  barrierColor: kModalDim,
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: ReelCommentsSheet(reelId: reelId, now: now),
-  ),
-);
+}) {
+  // From medium windows up the sheet is a centred card on the window-wide
+  // host, its scrim dimming the rail too.
+  if (!context.windowClass.isCompact) {
+    return Sheet.showCard<void>(
+      context,
+      (_) => Theme(
+        data: AppTheme.dark(),
+        child: ReelCommentsSheet(reelId: reelId, now: now),
+      ),
+    );
+  }
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useRootNavigator: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: kModalDim,
+    builder: (_) => Theme(
+      data: AppTheme.dark(),
+      child: ReelCommentsSheet(reelId: reelId, now: now),
+    ),
+  );
+}
 
 /// The sheet body; see [showReelCommentsSheet].
 class ReelCommentsSheet extends ConsumerStatefulWidget {
@@ -74,6 +89,7 @@ class ReelCommentsSheet extends ConsumerStatefulWidget {
 class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
   final TextEditingController _text = TextEditingController();
   final List<CommentLine> _mine = <CommentLine>[];
+  double _drag = 0;
 
   CommentsSubject get _subject =>
       CommentsSubject(CommentsSubjectKind.reel, widget.reelId);
@@ -82,6 +98,17 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
   void dispose() {
     _text.dispose();
     super.dispose();
+  }
+
+  void _dragUpdate(DragUpdateDetails details) =>
+      setState(() => _drag = math.max(0, _drag + details.delta.dy));
+
+  void _dragEnd(DragEndDetails details) {
+    if (_drag > 120 || (details.primaryVelocity ?? 0) > 700) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _drag = 0);
+    }
   }
 
   void _send() {
@@ -116,22 +143,44 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
         ? media.size.height * 0.85
         : 605.0;
     final bottomPad = media.padding.bottom > 24 ? media.padding.bottom : 24.0;
-    // From medium windows up the sheet is a centred 540 card with every
-    // corner round; on an expanded window the panel beside the player.
+    // From medium windows up the sheet is a centred card with every corner
+    // round and no handle, its title on a 38 high head; on an expanded
+    // window the panel beside the player.
     final card = !widget.panel && context.windowClass.hasRail;
-    final radius = widget.panel || card
+    final headless = widget.panel || card;
+    final radius = widget.panel
         ? BorderRadius.circular(32)
+        : card
+        ? BorderRadius.circular(context.appRadii.xl)
         : BorderRadius.vertical(top: Radius.circular(context.appRadii.xl));
-    Widget framed(Widget child) => widget.panel
-        ? child
-        : Align(
-            alignment: card ? Alignment.center : Alignment.bottomCenter,
-            child: SizedBox(
-              height: height,
-              width: card ? 540 : null,
-              child: child,
+    Widget framed(Widget child) {
+      if (widget.panel) return child;
+      if (card) {
+        return Padding(
+          padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+          child: Center(
+            child: Transform.translate(
+              offset: Offset(0, _drag),
+              child: SizedBox(
+                height: math.min(600, media.size.height * 0.85),
+                width: sheetCardWidth(media.size),
+                child: child,
+              ),
             ),
-          );
+          ),
+        );
+      }
+      return Align(
+        alignment: Alignment.bottomCenter,
+        child: SizedBox(height: height, child: child),
+      );
+    }
+
+    final title = Text(
+      l10n.reelsCommentsTitle,
+      textAlign: TextAlign.center,
+      style: type.heading.copyWith(color: colors.textPrimary),
+    );
     return framed(
       ClipRRect(
         borderRadius: radius,
@@ -139,7 +188,14 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
           color: colors.bgImmersive,
           child: Column(
             children: <Widget>[
-              if (!widget.panel && !card)
+              if (headless)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onVerticalDragUpdate: card ? _dragUpdate : null,
+                  onVerticalDragEnd: card ? _dragEnd : null,
+                  child: SizedBox(height: 38, child: Center(child: title)),
+                )
+              else ...<Widget>[
                 SizedBox(
                   height: ios ? 28 : 48,
                   child: Center(
@@ -155,20 +211,14 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                     ),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s16,
-                  vertical: AppSpaceTokens.s8,
-                ),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Text(
-                    l10n.reelsCommentsTitle,
-                    textAlign: TextAlign.center,
-                    style: type.heading.copyWith(color: colors.textPrimary),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpaceTokens.s16,
+                    vertical: AppSpaceTokens.s8,
                   ),
+                  child: SizedBox(width: double.infinity, child: title),
                 ),
-              ),
+              ],
               Expanded(
                 child: switch (comments) {
                   AsyncValue(:final value?)
@@ -219,7 +269,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                   ),
                 ),
               _Composer(controller: _text, onSend: _send),
-              SizedBox(height: widget.panel || card ? 0 : bottomPad),
+              SizedBox(height: headless ? 0 : bottomPad),
             ],
           ),
         ),

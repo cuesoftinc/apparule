@@ -111,7 +111,10 @@ class SkeletonRow extends StatelessWidget {
         );
       case SkeletonRowKind.orderCard:
         return Padding(
-          padding: pad,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpaceTokens.s16,
+            vertical: AppSpaceTokens.s20,
+          ),
           child: Row(
             children: <Widget>[
               SizedBox.square(
@@ -247,5 +250,44 @@ class SkeletonRow extends StatelessWidget {
           ),
         );
     }
+  }
+}
+
+/// SkeletonMenuRows — [count] loading rows the shape of a `MenuItem`
+/// (52 px: a 24 px glyph, 16 px gap, one label line), for a sheet whose
+/// choices are still loading. Nothing here is announced.
+class SkeletonMenuRows extends StatelessWidget {
+  const SkeletonMenuRows({this.count = 4, super.key});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (var i = 0; i < count; i++)
+            const SizedBox(
+              height: 52,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+                child: Row(
+                  spacing: AppSpaceTokens.s16,
+                  children: <Widget>[
+                    Skeleton.block(width: 24, height: 24, radius: 6),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Skeleton.block(width: 140, height: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
