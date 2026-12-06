@@ -1,7 +1,8 @@
 "use client";
 
-// Dashboard shell (pages.md Part B chrome): left NavRail (collapsed 72 from
-// 768px, expanded 244 at ≥1264px), the floating phone tab bar below 768px,
+// Dashboard shell (pages.md Part B chrome): left NavRail (the 72px icon rail
+// from 768px that opens to 244 over the content while hovered or focused),
+// the floating phone tab bar below 768px,
 // auth guard, the Messages unread dot (MI-16 — unread order notifications,
 // clears on tab visit), the creators (the rail's Create pillar opens the
 // Create menu: Story, Look, Reel), and the single <main> landmark every
@@ -156,18 +157,15 @@ function ShellFrame({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-bg">
-      {/* Only one rail is displayed per breakpoint, but both are in the
-            DOM — landmark labels stay distinct (landmark rules,
-            2026-07-21 audit: 2× "Primary"). */}
-      <div className="sticky top-0 hidden h-screen shrink-0 md:max-[1263px]:block">
+      {/* One rail for tablet and desktop: a 72px slot in flow, the 244px
+            panel overlays the content while hovered or focused. */}
+      <div className="sticky top-0 z-40 hidden h-screen shrink-0 md:block">
         <NavRail
           activeKey={activeKey}
           items={items}
-          ariaLabel="Primary, compact"
+          hoverExpand
+          hold={creators.menuOpen}
         />
-      </div>
-      <div className="sticky top-0 hidden h-screen shrink-0 min-[1264px]:block">
-        <NavRail activeKey={activeKey} items={items} expanded />
       </div>
       {/* id + tabIndex: the SkipLink (root layout) targets #main and
             focus must land programmatically. */}
