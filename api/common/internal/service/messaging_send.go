@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
 	"strings"
 	"time"
 
@@ -32,16 +31,7 @@ type MessageInput struct {
 	ClientKey string `json:"-"`
 }
 
-var (
-	// linkRe matches what a reader would tap: a scheme, www, an address, or a bare host.tld.
-	linkRe = regexp.MustCompile(`(?i)(?:\b(?:[a-z][a-z0-9+.-]{1,15}://|(?:mailto|tel|sms|sip|javascript|data|file|intent|whatsapp):)\S+` +
-		`|\b[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+\b` +
-		`|\b(?:www\.)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}\b(?:[/?#:]\S*)?)`)
-	reactions = map[string]bool{"love": true, "fire": true, "clap": true, "laugh": true, "wow": true, "sad": true}
-)
-
-// stripLinks hides links in what a Requests folder shows (D71).
-func stripLinks(s string) string { return linkRe.ReplaceAllString(s, linkRemoved) }
+var reactions = map[string]bool{"love": true, "fire": true, "clap": true, "laugh": true, "wow": true, "sad": true}
 
 // stagedImage is an uploaded image copied to its place before the message commits.
 type stagedImage struct {
@@ -367,7 +357,7 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 				continue
 			}
 			strangerDirect = true
-			if n, err := repository.SentSince(ctx, tx, c.ID, p.AccountID, o.JoinedAt); err != nil {
+			if n, err := repository.SentSince(ctx, tx, c.ID, p.AccountID, o.RequestSince()); err != nil {
 				return nil, err
 			} else if n >= 1 {
 				return nil, errRequestPending()
@@ -767,7 +757,16 @@ func (s *Services) DeleteMessage(ctx context.Context, p *Principal, convID, mess
 		if m.MediaID != nil && m.MediaKey != nil {
 			mediaID, mediaKey = *m.MediaID, *m.MediaKey
 		}
-		if err := repository.Tombstone(ctx, tx, c.ID, m.ID); err != nil {
+		// Erasing your own earlier message is yours after you left or were removed
+		// too; the database lets only a current member write a message, so the
+		// one statement runs with the policy lifted after the sender was checked above.
+		erase := func() error { return repository.Tombstone(ctx, tx, c.ID, m.ID) }
+		if c.MyState == conversationStateLeft || c.MyState == conversationStateRemoved {
+			err = repository.Bypass(ctx, tx, erase)
+		} else {
+			err = erase()
+		}
+		if err != nil {
 			return err
 		}
 		if mediaID != "" {
