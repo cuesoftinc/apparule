@@ -9,6 +9,15 @@ import { orderAt } from "../orders/pane-test-utils";
 
 const useStepperMock = vi.fn();
 const push = vi.fn();
+vi.mock("@/auth/AuthContext", () => ({
+  useAuth: () => ({
+    status: "signed_in",
+    account: {
+      display_name: "Kiki Adeyemi",
+      profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
+    },
+  }),
+}));
 vi.mock("@/controllers/use-request-stepper", () => ({
   useRequestStepper: (...a: unknown[]) => useStepperMock(...a),
 }));
@@ -77,9 +86,18 @@ describe("RequestStepperSheet", () => {
     expect(screen.getByText("Pick a Measurement Snapshot")).toBeInTheDocument();
     expect(screen.getByText("New Request · 1 of 3")).toBeInTheDocument();
     expect(screen.getByRole("radio", { checked: true })).toBeInTheDocument();
-    expect(screen.getByText("Aging")).toBeInTheDocument();
+    expect(screen.getByText("Active")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(state.next).toHaveBeenCalledOnce();
+  });
+
+  it("step 1 marks an aging snapshot Aging", () => {
+    show(
+      stepper({
+        sessions: [{ ...fixtureSession, created_at: daysAgo(45) }],
+      }),
+    );
+    expect(screen.getByText("Aging")).toBeInTheDocument();
   });
 
   it("step 1 warns about a snapshot over 90 days old", () => {
@@ -233,6 +251,16 @@ describe("RequestStepperSheet", () => {
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "View Orders" }));
     expect(push).toHaveBeenCalledWith("/dashboard/orders");
+  });
+
+  it("the stepper starts from what the account holds", () => {
+    show();
+    expect(useStepperMock).toHaveBeenCalledWith(post, {
+      recipient_name: "Kiki Adeyemi",
+      city: "Lagos",
+      state: "Lagos",
+      country: "NG",
+    });
   });
 
   it("a sent request links to the new order", () => {

@@ -36,6 +36,9 @@ test("semantic landmarks: every dashboard screen renders one <main> and the prim
     "/dashboard/explore",
     "/dashboard/orders",
     "/dashboard/orders/req-apr-1042",
+    "/dashboard/orders/req-apr-1042/thread",
+    "/dashboard/orders/req-apr-1042/details",
+    "/dashboard/orders/req-apr-1042/dispute",
     "/dashboard/vault",
     "/dashboard/create",
     "/dashboard/kiki.adeyemi",
@@ -173,10 +176,13 @@ test("B1 journey: like/save/follow → request stepper → order → quote → p
   // Customer pays → escrow-held (MI-15).
   await page.reload();
   await page.getByRole("button", { name: /^Pay ₦/ }).click();
-  // Both the PaymentBox headline and the timeline row carry the copy.
-  await expect(page.getByText(/held in escrow/i).first()).toBeVisible();
+  await expect(page.getByTestId("order-banner")).toContainText(
+    "Payment received",
+  );
 
   // MI-17: sending a message raises the typing pulse, then the scripted reply.
+  await page.getByRole("button", { name: "Message Designer" }).click();
+  await page.waitForURL("**/thread");
   await page.getByLabel(/Message maisonbisi/).fill("Can't wait!");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByTestId("thread-typing")).toBeVisible();
@@ -232,7 +238,7 @@ test("B3: the seeded list covers all ten lifecycle states", async ({
     "Requested",
     "Quoted",
     "Paid",
-    "In progress",
+    "In Progress",
     "Shipped",
     "Delivered",
     "Refunded",

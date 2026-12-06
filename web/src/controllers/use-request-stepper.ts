@@ -51,7 +51,13 @@ function isTurnaroundTight(
   return new Date(targetDate).getTime() < minimum;
 }
 
-export function useRequestStepper(post: Post | null) {
+export function useRequestStepper(
+  post: Post | null,
+  prefill: Partial<DeliveryAddress> = {},
+) {
+  // What the account already holds fills the form when there is no earlier
+  // order to copy; read once, when the stepper mounts.
+  const [accountDelivery] = useState(prefill);
   const [step, setStep] = useState<StepperStep>(0);
   const [sessions, setSessions] = useState<MeasurementSession[]>([]);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
@@ -106,22 +112,25 @@ export function useRequestStepper(post: Post | null) {
       (page) => {
         if (cancelled) return;
         const last = page.items[0];
-        if (last) {
-          setDetails((d) =>
-            Object.keys(d.delivery).length === 0
-              ? { ...d, delivery: last.delivery }
-              : d,
-          );
-        }
+        setDetails((d) =>
+          Object.keys(d.delivery).length === 0
+            ? { ...d, delivery: last ? last.delivery : accountDelivery }
+            : d,
+        );
       },
       () => {
-        // no previous orders — delivery stays blank
+        if (cancelled) return;
+        setDetails((d) =>
+          Object.keys(d.delivery).length === 0
+            ? { ...d, delivery: accountDelivery }
+            : d,
+        );
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [active, sessionsAttempt]);
+  }, [active, sessionsAttempt, accountDelivery]);
 
   /** Read the vault again after a failed read of the snapshots. */
   const reloadSessions = useCallback(() => {
