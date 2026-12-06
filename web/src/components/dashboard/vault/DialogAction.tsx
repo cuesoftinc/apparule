@@ -19,6 +19,7 @@ export const DialogAction = forwardRef<HTMLButtonElement, DialogActionProps>(
   function DialogAction(
     {
       kind = "primary",
+      size = "md",
       loading = false,
       disabled,
       className,
