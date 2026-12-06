@@ -100,7 +100,7 @@ AdaptiveSpec adaptiveSpecFor(String path, WindowClass windowClass) {
   var kind = AdaptiveFrameKind.column;
   var column = AdaptiveColumn.standard;
   var immersive = false;
-  if (_under(path, '/reels')) {
+  if (_under(path, '/reels') || _under(path, '/stories')) {
     kind = AdaptiveFrameKind.region;
     immersive = true;
   } else if (_under(path, '/messages') && path != '/messages/new') {
