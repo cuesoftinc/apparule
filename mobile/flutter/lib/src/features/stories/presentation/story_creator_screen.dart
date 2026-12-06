@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -10,6 +9,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/loading_state.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
@@ -358,35 +358,12 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     ],
   );
 
-  /// The camera card (Figma Story Creator Capture): the Camera Chrome at its
-  /// native 852 high in a rounded card centred on the window, 568 and 603
-  /// wide in portrait; in landscape the 393 by 852 chrome rescaled to the
-  /// window's height less 24 either side.
-  Widget _captureCard(BuildContext context, StoryCard story) {
-    final window = story.window;
-    final portrait = window.height > window.width;
-    final height = math.min(852.0, window.height - 48);
-    final width = portrait ? story.width : height * 9 / 19.5;
-    final body = portrait
-        ? _captureStack(context, Size(width, height), topInset: 54)
-        : FittedBox(
-            child: SizedBox(
-              width: 393,
-              height: 852,
-              child: _captureStack(context, const Size(393, 852), topInset: 54),
-            ),
-          );
-    return Center(
-      child: SizedBox(
-        width: width,
-        height: height,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(StoryCard.radius),
-          child: ColoredBox(color: context.appColors.overlayScrim, child: body),
-        ),
-      ),
-    );
-  }
+  /// The camera card (Figma Story Creator Capture).
+  Widget _captureCard(BuildContext context, StoryCard story) => CameraCard(
+    portraitWidth: story.width,
+    builder: (context, size, topInset) =>
+        _captureStack(context, size, topInset: topInset),
+  );
 
   /// The camera preview, its fades and the Camera Chrome over [size].
   Widget _captureStack(

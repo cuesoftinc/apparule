@@ -1,12 +1,183 @@
+import 'dart:async';
+
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/coming_soon_screen.dart';
+import 'package:apparule/src/core/ui/processing_card.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Placeholder for this route until the owning area builds the screen; the
-/// route, its path and its typed parameters are already final.
+/// The Reel posting screen (Figma `Reel Creator · Posting`): the poster, a
+/// processing card that follows the file up and through the rules check, and
+/// Done, because the person may leave while it finishes. Loading is the
+/// check, Error the post that failed (Try Again). Medium and expanded
+/// windows only; the phone keeps its placeholder.
 class ReelPostingScreen extends StatelessWidget {
   const ReelPostingScreen({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      const ComingSoonScreen(title: 'Posting Reel');
+  Widget build(BuildContext context) => context.windowClass.isCompact
+      ? const ComingSoonScreen(title: 'Posting')
+      : const _ReelPosting();
+}
+
+class _ReelPosting extends ConsumerStatefulWidget {
+  const _ReelPosting();
+
+  @override
+  ConsumerState<_ReelPosting> createState() => _ReelPostingState();
+}
+
+class _ReelPostingState extends ConsumerState<_ReelPosting> {
+  @override
+  void initState() {
+    super.initState();
+    final draft = ref.read(reelDraftProvider);
+    if (draft.poster == null) {
+      ref.read(reelDraftProvider.notifier).draft = ReelDraft.sample();
+    }
+    if (ref.read(reelPostProvider).phase == ReelPostPhase.idle) {
+      Future<void>.microtask(ref.read(reelPostProvider.notifier).start);
+    }
+  }
+
+  void _back() {
+    ref.read(reelPostProvider.notifier).cancel();
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      const HomeRoute().go(context);
+    }
+  }
+
+  /// Leaves while the Reel still goes up: a toast tells how it ended.
+  void _leave() {
+    final container = ProviderScope.containerOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    final phase = ref.read(reelPostProvider).phase;
+    if (phase != ReelPostPhase.done && phase != ReelPostPhase.failed) {
+      late final ProviderSubscription<ReelPostState> sub;
+      sub = container.listen<ReelPostState>(reelPostProvider, (_, next) {
+        if (next.phase == ReelPostPhase.done) {
+          messenger.showSnackBar(SnackBar(content: Text(l10n.reelPostedToast)));
+        } else if (next.phase == ReelPostPhase.failed ||
+            next.phase == ReelPostPhase.gone) {
+          messenger.showSnackBar(
+            SnackBar(content: Text(l10n.reelPostFailedToast)),
+          );
+        } else {
+          return;
+        }
+        sub.close();
+      });
+    }
+    const HomeRoute().go(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    ref.listen<ReelPostState>(reelPostProvider, (previous, next) {
+      if (next.phase == ReelPostPhase.done && mounted) {
+        const HomeRoute().go(context);
+      }
+    });
+    final post = ref.watch(reelPostProvider);
+    final draft = ref.watch(reelDraftProvider);
+    final failed = post.phase == ReelPostPhase.failed;
+    if (post.phase == ReelPostPhase.gone) {
+      return AppScreen(
+        title: l10n.storyPostingTitle,
+        backLabel: l10n.storyBackLabel,
+        onBack: _back,
+        body: Padding(
+          padding: const EdgeInsets.only(top: 162),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: StateMessage(
+              kind: StateMessageKind.empty,
+              icon: LucideIcons.lock,
+              title: l10n.reelDesignersOnlyTitle,
+              body: l10n.reelPostingGoneBody,
+              actionLabel: l10n.storyBackHome,
+              onAction: () => const HomeRoute().go(context),
+            ),
+          ),
+        ),
+      );
+    }
+    final image = draft.poster == null ? null : seedMediaImage(draft.poster!);
+    return AppScreen(
+      title: l10n.storyPostingTitle,
+      backLabel: l10n.storyBackLabel,
+      onBack: _back,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 40, 16, 0),
+        child: Column(
+          children: <Widget>[
+            Center(
+              child: AppPhoto(
+                image: image,
+                width: 118,
+                height: 148,
+                radius: context.appRadii.sm,
+              ),
+            ),
+            const SizedBox(height: AppSpaceTokens.s24),
+            ProcessingCard(
+              stage: failed
+                  ? ProcessingStage.failed
+                  : (post.phase == ReelPostPhase.checking
+                        ? ProcessingStage.checking
+                        : ProcessingStage.uploading),
+              title: l10n.reelPostingCardTitle,
+              detail: failed
+                  ? l10n.reelPostFailedCard
+                  : (post.phase == ReelPostPhase.checking
+                        ? l10n.storyChecking
+                        : l10n.storyUploading((post.fraction * 100).round())),
+              image: image,
+              progress: post.phase == ReelPostPhase.checking
+                  ? 1
+                  : post.fraction,
+              retryLabel: l10n.homeTryAgain,
+              onRetry: () =>
+                  unawaited(ref.read(reelPostProvider.notifier).start()),
+              onCancel: failed ? null : _back,
+              cancelLabel: l10n.storyPostCancel,
+            ),
+            const SizedBox(height: AppSpaceTokens.s16),
+            Text(
+              failed ? l10n.reelPostFailedNote : l10n.storyPostNote,
+              textAlign: TextAlign.center,
+              style: type.caption.copyWith(
+                color: failed ? colors.stateDanger : colors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpaceTokens.s24),
+            Button(
+              label: failed ? l10n.homeTryAgain : l10n.storyPostDone,
+              kind: failed ? ButtonKind.primary : ButtonKind.secondary,
+              expand: true,
+              onPressed: failed
+                  ? () => unawaited(ref.read(reelPostProvider.notifier).start())
+                  : _leave,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

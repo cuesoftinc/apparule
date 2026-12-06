@@ -1,5 +1,6 @@
 import 'dart:async' show Completer;
 
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
@@ -9,6 +10,8 @@ class ReelRepositoryFake implements ReelRepository {
   ReelRepositoryFake({
     this.viewer = 'temi.adeyemi',
     this.states = false,
+    this.postStates = '',
+    this.postStateOf,
     this.followed = const <String>{
       'atelier.ifeoma',
       'sartoria.marchetti',
@@ -57,6 +60,13 @@ class ReelRepositoryFake implements ReelRepository {
   /// Phone pictures of the Loading, Error and Empty states: Reels never
   /// answers, Following fails once and then answers empty.
   final bool states;
+
+  /// Phone pictures of a Reel being posted: `post-uploading` and
+  /// `post-checking` hold the post, `post-error` and `post-noaccess` refuse it.
+  final String postStates;
+
+  /// Reads the post state on each call instead of [postStates].
+  final String Function()? postStateOf;
   bool _failed = false;
   final List<Reel> _reels = <Reel>[];
 
@@ -113,7 +123,27 @@ class ReelRepositoryFake implements ReelRepository {
     required Duration duration,
     String? caption,
     String? lookPostId,
+    void Function(ReelPostStage stage, double? fraction)? onStage,
   }) async {
+    switch (postStateOf?.call() ?? postStates) {
+      case 'post-uploading':
+        onStage?.call(ReelPostStage.uploading, 0.42);
+        return Completer<Reel>().future;
+      case 'post-checking':
+        onStage?.call(ReelPostStage.checking, null);
+        return Completer<Reel>().future;
+      case 'post-error':
+        onStage?.call(ReelPostStage.checking, null);
+        throw ApiFailure('refused', status: 422, code: 'refused');
+      case 'post-noaccess':
+        throw NoAccessError('forbidden');
+    }
+    for (final share in <double>[0.2, 0.55, 0.9]) {
+      onStage?.call(ReelPostStage.uploading, share);
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    onStage?.call(ReelPostStage.checking, null);
+    await Future<void>.delayed(const Duration(milliseconds: 600));
     final person = sampleOf(viewer);
     final reel = Reel(
       id: 'reel-own-${_reels.length + 1}',
@@ -134,6 +164,10 @@ class ReelRepositoryFake implements ReelRepository {
     _reels.add(reel);
     return reel;
   }
+
+  @override
+  Future<void> delete(String id) async =>
+      _reels.removeWhere((r) => r.id == id && r.designer == viewer);
 
   @override
   Future<List<Reel>> viewsFor(String username) async =>

@@ -121,7 +121,8 @@ AdaptiveSpec adaptiveSpecFor(
   var immersive = false;
   if (_under(path, '/reels') ||
       _under(path, '/stories') ||
-      _under(path, '/create/story')) {
+      _under(path, '/create/story') ||
+      path == '/create/reel') {
     kind = AdaptiveFrameKind.region;
     immersive = true;
   } else if (expanded && _under(path, '/messages') && path != '/messages/new') {
