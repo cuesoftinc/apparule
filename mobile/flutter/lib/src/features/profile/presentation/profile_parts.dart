@@ -20,54 +20,64 @@ class ProfileHeaderSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomScrollView(
-      physics: const NeverScrollableScrollPhysics(),
+    return const CustomScrollView(
+      physics: NeverScrollableScrollPhysics(),
       slivers: <Widget>[
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
-              AppSpaceTokens.s8,
-              AppSpaceTokens.s16,
-              AppSpaceTokens.s12,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    const Skeleton.block(width: 72, height: 72, round: true),
-                    const SizedBox(width: AppSpaceTokens.s20),
-                    Expanded(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: <Widget>[
-                          for (var i = 0; i < 3; i++)
-                            const Skeleton.block(width: 56, height: 36),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpaceTokens.s12),
-                const Skeleton.block(width: 140, height: 16),
-                const SizedBox(height: AppSpaceTokens.s8),
-                const Skeleton.block(width: 260, height: 14),
-                const SizedBox(height: AppSpaceTokens.s12),
-                const Row(
-                  children: <Widget>[
-                    Expanded(child: Skeleton.block(width: 0, height: 44)),
-                    SizedBox(width: AppSpaceTokens.s8),
-                    Expanded(child: Skeleton.block(width: 0, height: 44)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SliverToBoxAdapter(child: SizedBox(height: 48)),
-        const ProfileTilesSkeleton(),
+        SliverToBoxAdapter(child: ProfileHeaderBlockSkeleton()),
+        SliverToBoxAdapter(child: SizedBox(height: 48)),
+        ProfileTilesSkeleton(),
       ],
+    );
+  }
+}
+
+/// The header's loading drawing alone (avatar and three stats, name, bio and
+/// two buttons), for the profile pane beside the looks.
+class ProfileHeaderBlockSkeleton extends StatelessWidget {
+  const ProfileHeaderBlockSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s8,
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Skeleton.block(width: 72, height: 72, round: true),
+              SizedBox(width: AppSpaceTokens.s20),
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: <Widget>[
+                    Skeleton.block(width: 56, height: 36),
+                    Skeleton.block(width: 56, height: 36),
+                    Skeleton.block(width: 56, height: 36),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: AppSpaceTokens.s12),
+          Skeleton.block(width: 140, height: 16),
+          SizedBox(height: AppSpaceTokens.s8),
+          Skeleton.block(width: 260, height: 14),
+          SizedBox(height: AppSpaceTokens.s12),
+          Row(
+            children: <Widget>[
+              Expanded(child: Skeleton.block(width: 0, height: 44)),
+              SizedBox(width: AppSpaceTokens.s8),
+              Expanded(child: Skeleton.block(width: 0, height: 44)),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
