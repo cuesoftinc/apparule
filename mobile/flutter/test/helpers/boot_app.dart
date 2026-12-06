@@ -4,6 +4,7 @@ import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
+import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
@@ -57,6 +58,7 @@ Future<void> pumpBootedApp(
   ConversationRepository? conversationRepository,
   ReelRepository? reelRepository,
   StoryRepository? storyRepository,
+  ViewerPersona? viewerPersona,
   List<Override> overrides = const <Override>[],
   Map<String, Object> preferences = const <String, Object>{},
 }) async {
@@ -86,6 +88,7 @@ Future<void> pumpBootedApp(
           conversationRepository: conversationRepository,
           reelRepository: reelRepository,
           storyRepository: storyRepository,
+          viewerPersona: viewerPersona,
         ),
         ...overrides,
       ],

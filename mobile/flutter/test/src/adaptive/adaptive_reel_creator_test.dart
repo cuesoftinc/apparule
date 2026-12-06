@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/sample/sample_viewer.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/coming_soon_screen.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
@@ -78,12 +77,8 @@ Future<void> _open(
       postStates: post,
     ),
     cameraService: camera,
-    overrides: <Override>[
-      viewerPersonaProvider.overrideWithValue(
-        designer ? ViewerPersona.designer : ViewerPersona.shopper,
-      ),
-      ...overrides,
-    ],
+    viewerPersona: designer ? ViewerPersona.designer : ViewerPersona.shopper,
+    overrides: overrides,
     preferences: <String, Object>{'capture_guide_seen': true},
   );
   routerOf(tester).go(path);
