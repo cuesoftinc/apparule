@@ -98,7 +98,7 @@ func FinishPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID s
 // ── Posts ───────────────────────────────────────────────────────────────
 
 const postCols = `p.id, d.id, a.username, d.display_name, a.avatar_url, d.verified, p.caption, p.style_tags,
-	p.base_price_cents, p.currency, p.turnaround_days, p.like_count, p.comment_count,
+	p.base_price_cents, p.currency, p.turnaround_days, p.like_count, p.comment_count, p.share_count,
 	EXISTS (SELECT 1 FROM post_like l WHERE l.post_id = p.id AND l.account_id = $1),
 	EXISTS (SELECT 1 FROM post_save s WHERE s.post_id = p.id AND s.account_id = $1),
 	p.created_at`
@@ -115,7 +115,7 @@ func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]m
 		var p model.Post
 		d := &p.Designer
 		return &p, r.Scan(&p.ID, &d.ID, &d.Username, &d.DisplayName, &d.AvatarURL, &d.Verified, &p.Caption, &p.StyleTags,
-			&p.BasePriceCents, &p.Currency, &p.TurnaroundDays, &p.LikeCount, &p.CommentCount, &p.Liked, &p.Saved, &p.CreatedAt)
+			&p.BasePriceCents, &p.Currency, &p.TurnaroundDays, &p.LikeCount, &p.CommentCount, &p.ShareCount, &p.Liked, &p.Saved, &p.CreatedAt)
 	})
 	if err != nil || len(posts) == 0 {
 		return posts, err
@@ -395,8 +395,16 @@ func SetSave(ctx context.Context, tx pgx.Tx, postID, accountID string, on bool) 
 
 // ── Comments ────────────────────────────────────────────────────────────
 
+const commentCols = `c.id, c.post_id, c.parent_id, a.id, a.username, a.avatar_url, c.body, c.like_count,
+	EXISTS (SELECT 1 FROM comment_like l WHERE l.comment_id = c.id AND l.account_id = $1), c.created_at`
+
+func scanComment(r pgx.Row) (*model.Comment, error) {
+	var c model.Comment
+	return &c, r.Scan(&c.ID, &c.PostID, &c.ParentID, &c.Author.ID, &c.Author.Username, &c.Author.AvatarURL, &c.Body, &c.LikeCount, &c.Liked, &c.CreatedAt)
+}
+
 func ListComments(ctx context.Context, tx pgx.Tx, viewerID, postID string, offset, limit int) ([]model.Comment, error) {
-	rows, err := tx.Query(ctx, `SELECT c.id, c.post_id, a.id, a.username, a.avatar_url, c.body, c.like_count, c.created_at
+	rows, err := tx.Query(ctx, `SELECT `+commentCols+`
 		FROM comment c JOIN account a ON a.id = c.author_id
 		WHERE c.post_id = $2 AND NOT c.hidden_by_moderation AND a.suspended_at IS NULL
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
@@ -404,23 +412,69 @@ func ListComments(ctx context.Context, tx pgx.Tx, viewerID, postID string, offse
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(r pgx.Row) (*model.Comment, error) {
-		var c model.Comment
-		return &c, r.Scan(&c.ID, &c.PostID, &c.Author.ID, &c.Author.Username, &c.Author.AvatarURL, &c.Body, &c.LikeCount, &c.CreatedAt)
-	})
+	return collect(rows, scanComment)
 }
 
-func InsertComment(ctx context.Context, tx pgx.Tx, postID, authorID, body string) (*model.Comment, error) {
-	var c model.Comment
-	err := tx.QueryRow(ctx, `WITH c AS (INSERT INTO comment (post_id, author_id, body) VALUES ($1, $2, $3)
-			RETURNING id, post_id, author_id, body, like_count, created_at)
-		SELECT c.id, c.post_id, a.id, a.username, a.avatar_url, c.body, c.like_count, c.created_at FROM c JOIN account a ON a.id = c.author_id`,
-		postID, authorID, body).Scan(&c.ID, &c.PostID, &c.Author.ID, &c.Author.Username, &c.Author.AvatarURL, &c.Body, &c.LikeCount, &c.CreatedAt)
+// InsertComment adds a comment; a reply names a top-level comment of the same
+// post as parentID, and a reply to a reply is stored under its top-level parent.
+func InsertComment(ctx context.Context, tx pgx.Tx, postID, authorID, body string, parentID *string) (*model.Comment, error) {
+	if parentID != nil {
+		var top *string
+		err := tx.QueryRow(ctx, `SELECT coalesce(parent_id, id)::text FROM comment WHERE id = $1 AND post_id = $2`, *parentID, postID).Scan(&top)
+		if err != nil {
+			return nil, translate(err)
+		}
+		parentID = top
+	}
+	c, err := scanComment(tx.QueryRow(ctx, `WITH c AS (INSERT INTO comment (post_id, author_id, body, parent_id) VALUES ($1, $2, $3, $4)
+			RETURNING id, post_id, parent_id, author_id, body, like_count, created_at)
+		SELECT c.id, c.post_id, c.parent_id, a.id, a.username, a.avatar_url, c.body, c.like_count, false, c.created_at FROM c JOIN account a ON a.id = c.author_id`,
+		postID, authorID, body, parentID))
 	if err != nil {
 		return nil, err
 	}
 	_, err = tx.Exec(ctx, `UPDATE post SET comment_count = comment_count + 1 WHERE id = $1`, postID)
-	return &c, err
+	return c, err
+}
+
+// CommentPost returns the post a visible comment belongs to.
+func CommentPost(ctx context.Context, tx pgx.Tx, commentID string) (string, error) {
+	var postID string
+	err := tx.QueryRow(ctx, `SELECT post_id::text FROM comment WHERE id = $1 AND NOT hidden_by_moderation`, commentID).Scan(&postID)
+	return postID, translate(err)
+}
+
+// SetCommentLike toggles a comment like idempotently, keeping like_count in
+// the same transaction, and returns the comment as the caller now sees it.
+func SetCommentLike(ctx context.Context, tx pgx.Tx, commentID, accountID string, on bool) (*model.Comment, error) {
+	var tag interface{ RowsAffected() int64 }
+	var err error
+	if on {
+		tag, err = tx.Exec(ctx, `INSERT INTO comment_like (comment_id, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, commentID, accountID)
+	} else {
+		tag, err = tx.Exec(ctx, `DELETE FROM comment_like WHERE comment_id = $1 AND account_id = $2`, commentID, accountID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if tag.RowsAffected() > 0 {
+		delta := 1
+		if !on {
+			delta = -1
+		}
+		if _, err = tx.Exec(ctx, `UPDATE comment SET like_count = like_count + $2 WHERE id = $1`, commentID, delta); err != nil {
+			return nil, err
+		}
+	}
+	c, err := scanComment(tx.QueryRow(ctx, `SELECT `+commentCols+` FROM comment c JOIN account a ON a.id = c.author_id WHERE c.id = $2`, accountID, commentID))
+	return c, translate(err)
+}
+
+// AddShare counts one share of a post and returns the new total.
+func AddShare(ctx context.Context, tx pgx.Tx, postID string) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `UPDATE post SET share_count = share_count + 1 WHERE id = $1 RETURNING share_count`, postID).Scan(&n)
+	return n, translate(err)
 }
 
 // ── Follows, profiles, lists ────────────────────────────────────────────

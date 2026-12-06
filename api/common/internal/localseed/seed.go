@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"image"
 	_ "image/jpeg" // photographs are JPEG
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -503,12 +505,37 @@ func (r *run) post(tx pgx.Tx, st *postState, likers []string) error {
 			return err
 		}
 	}
-	for _, c := range p.Comments {
-		if err := r.comment(tx, st, c); err != nil {
-			return err
+	// Top-level comments first; a comment that opens with @name answers that person's comment.
+	for _, replies := range []bool{false, true} {
+		for _, c := range p.Comments {
+			if (replyTarget(c.Body) != "") != replies {
+				continue
+			}
+			if err := r.comment(tx, st, c); err != nil {
+				return err
+			}
 		}
 	}
-	return nil
+	if err := r.commentLikes(tx, st); err != nil {
+		return err
+	}
+	// A quarter of a look's likers repost it (shoppers only, so Following gains no "Reposted by"), and it is shared three times for every four likes.
+	n := 0
+	for _, u := range likers {
+		if n >= len(likers)/4 {
+			break
+		}
+		if r.design[u] != "" {
+			continue
+		}
+		if _, err := tx.Exec(r.ctx, `INSERT INTO repost (post_id, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, st.id, r.account[u]); err != nil {
+			return err
+		}
+		n++
+	}
+	_, err := tx.Exec(r.ctx, `UPDATE post SET repost_count = (SELECT count(*) FROM repost WHERE post_id = $1),
+			share_count = like_count * 3 / 4 WHERE id = $1`, st.id)
+	return err
 }
 
 func (r *run) like(tx pgx.Tx, st *postState, account string, own bool) error {
@@ -540,12 +567,32 @@ func (r *run) save(tx pgx.Tx, key, account string) error {
 	return nil
 }
 
+// replyTarget is the username a comment opens with ("@chloe.mr that is ..."), or "".
+func replyTarget(body string) string {
+	if !strings.HasPrefix(body, "@") {
+		return ""
+	}
+	name, _, _ := strings.Cut(body[1:], " ")
+	return strings.TrimRight(name, ",:;!")
+}
+
 func (r *run) comment(tx pgx.Tx, st *postState, c SpecComment) error {
 	var id string
 	author := r.account[c.Author]
+	var parent *string
+	if who := replyTarget(c.Body); who != "" {
+		var top string
+		err := tx.QueryRow(r.ctx, `SELECT id::text FROM comment WHERE post_id = $1 AND author_id = $2 AND parent_id IS NULL ORDER BY created_at LIMIT 1`,
+			st.id, r.account[who]).Scan(&top)
+		if err == nil {
+			parent = &top
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+	}
 	err := tx.QueryRow(r.ctx, `SELECT id FROM comment WHERE post_id = $1 AND author_id = $2 AND body = $3`, st.id, author, c.Body).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		cm, err := repository.InsertComment(r.ctx, tx, st.id, author, c.Body)
+		cm, err := repository.InsertComment(r.ctx, tx, st.id, author, c.Body, parent)
 		if err != nil {
 			return err
 		}
@@ -554,8 +601,62 @@ func (r *run) comment(tx pgx.Tx, st *postState, c SpecComment) error {
 	} else if err != nil {
 		return err
 	}
-	_, err = tx.Exec(r.ctx, `UPDATE comment SET created_at = $2 WHERE id = $1`, id, r.ago(c.AgeHours))
+	_, err = tx.Exec(r.ctx, `UPDATE comment SET created_at = $2, parent_id = $3 WHERE id = $1`, id, r.ago(c.AgeHours), parent)
 	return err
+}
+
+// commentLikes gives every comment of the post a like count drawn from its text, from the seed's own accounts.
+func (r *run) commentLikes(tx pgx.Tx, st *postState) error {
+	names := make([]string, 0, len(r.account))
+	for name := range r.account {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	rows, err := tx.Query(r.ctx, `SELECT id::text, author_id::text, body, parent_id IS NOT NULL FROM comment WHERE post_id = $1`, st.id)
+	if err != nil {
+		return err
+	}
+	type row struct {
+		id, author, body string
+		reply            bool
+	}
+	var list []row
+	for rows.Next() {
+		var c row
+		if err := rows.Scan(&c.id, &c.author, &c.body, &c.reply); err != nil {
+			rows.Close()
+			return err
+		}
+		list = append(list, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, c := range list {
+		h := fnv.New32a()
+		_, _ = h.Write([]byte(c.body))
+		want := 1 + int(h.Sum32()%24)
+		if c.reply {
+			want = 1 + int(h.Sum32()%9)
+		}
+		for _, name := range names {
+			if want == 0 {
+				break
+			}
+			if r.account[name] == c.author {
+				continue
+			}
+			if _, err := tx.Exec(r.ctx, `INSERT INTO comment_like (comment_id, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, c.id, r.account[name]); err != nil {
+				return err
+			}
+			want--
+		}
+		if _, err := tx.Exec(r.ctx, `UPDATE comment SET like_count = (SELECT count(*) FROM comment_like WHERE comment_id = $1) WHERE id = $1`, c.id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (r *run) graph(tx pgx.Tx) error {
@@ -657,13 +758,12 @@ func (r *run) vault(tx pgx.Tx, account, template string, height *float64, values
 
 type walkerAccount struct {
 	id, username string
-	synthetic    bool
 }
 
 // walkers are the test user and, when asked, every account the seed did not
 // make: the one a phone signed in with.
 func (r *run) walkers(tx pgx.Tx) ([]walkerAccount, error) {
-	out := []walkerAccount{{r.account[walker.Username], walker.Username, true}}
+	out := []walkerAccount{{r.account[walker.Username], walker.Username}}
 	if !r.o.DetectAccounts {
 		return out, nil
 	}
@@ -703,10 +803,9 @@ func (r *run) forWalker(tx pgx.Tx, w walkerAccount) error {
 			return err
 		}
 	}
-	if w.synthetic {
-		if err := r.vault(tx, w.id, "women", nil, walkerMeasures, 12*24); err != nil {
-			return err
-		}
+	// Every walker has a vault, so Fits You and Try On show on the phone of the owner's own account too.
+	if err := r.vault(tx, w.id, "women", nil, walkerMeasures, 12*24); err != nil {
+		return err
 	}
 	var picked []SpecOrder
 	for _, status := range walkerOrderStatuses {

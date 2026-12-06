@@ -314,8 +314,8 @@ func TestRunIsIdempotent(t *testing.T) {
 	exp := Counts{
 		Accounts: len(spec.Accounts) + 1, Designers: 15, Posts: 107, PostImages: 107, Comments: w.comments,
 		Likes: w.likes + walkers*len(walkerLikes), Saves: w.saves + walkers*len(walkerSaves), Follows: w.follows + walkers*len(walkerFollows),
-		Orders: w.orders + walkers*len(walkerOrderStatuses), Sessions: len(spec.Measurements) + 1,
-		Measurements: w.measurements + len(walkerMeasures),
+		Orders: w.orders + walkers*len(walkerOrderStatuses), Sessions: len(spec.Measurements) + walkers,
+		Measurements: w.measurements + walkers*len(walkerMeasures),
 		// The safety and feed glue: every account has a band, the named blocks, reposts and reports exist.
 		AgeBands: len(spec.Accounts) + 1 + 1, Blocks: len(glueBlocks), Reposts: len(glueReposts), Reports: len(glueReports) + 1,
 	}
@@ -456,6 +456,19 @@ func TestRunIsIdempotent(t *testing.T) {
 	if n := count(t, db, `SELECT count(*) FROM post p WHERE like_count <> (SELECT count(*) FROM post_like l WHERE l.post_id = p.id)
 		OR comment_count <> (SELECT count(*) FROM comment c WHERE c.post_id = p.id)`); n != 0 {
 		t.Fatalf("%d posts have counters that disagree with their rows", n)
+	}
+	// Comments carry likes that match their rows, replies sit under a top-level comment of the same post, and every look has reposts and shares.
+	if n := count(t, db, `SELECT count(*) FROM comment c WHERE like_count < 1 OR like_count <> (SELECT count(*) FROM comment_like l WHERE l.comment_id = c.id)`); n != 0 {
+		t.Fatalf("%d comments have no likes or a like count that disagrees with its rows", n)
+	}
+	if n := count(t, db, `SELECT count(*) FROM comment c JOIN comment p ON p.id = c.parent_id WHERE p.parent_id IS NOT NULL OR p.post_id <> c.post_id`); n != 0 {
+		t.Fatalf("%d replies are not under a top-level comment of their post", n)
+	}
+	if n := count(t, db, `SELECT count(*) FROM comment WHERE parent_id IS NOT NULL`); n < 40 {
+		t.Fatalf("%d replies seeded, want at least 40", n)
+	}
+	if n := count(t, db, `SELECT count(*) FROM post WHERE kind = 'image' AND like_count >= 8 AND (repost_count < 1 OR share_count < 1)`); n != 0 {
+		t.Fatalf("%d liked posts have no reposts or shares", n)
 	}
 	// Every post has one stored picture and a row that points at it.
 	if n := count(t, db, `SELECT count(*) FROM post p WHERE (SELECT count(*) FROM post_media m WHERE m.post_id = p.id) <> 1`); n != 0 {

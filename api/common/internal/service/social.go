@@ -362,7 +362,7 @@ func (s *Services) Comments(ctx context.Context, p *Principal, postID string, pg
 	return page(list, pg), err
 }
 
-func (s *Services) AddComment(ctx context.Context, p *Principal, postID, body string) (*model.Comment, error) {
+func (s *Services) AddComment(ctx context.Context, p *Principal, postID, body string, parentID *string) (*model.Comment, error) {
 	body = strings.TrimSpace(body)
 	if body == "" || len([]rune(body)) > 500 {
 		return nil, invalid("Comment body must be 1-500 characters")
@@ -379,7 +379,7 @@ func (s *Services) AddComment(ctx context.Context, p *Principal, postID, body st
 		if err != nil {
 			return err
 		}
-		if out, err = repository.InsertComment(ctx, tx, postID, p.AccountID, body); err != nil {
+		if out, err = repository.InsertComment(ctx, tx, postID, p.AccountID, body, parentID); err != nil {
 			return err
 		}
 		if author.AccountID == p.AccountID {
@@ -389,6 +389,44 @@ func (s *Services) AddComment(ctx context.Context, p *Principal, postID, body st
 			Text: p.Username + " commented on your post", Actor: s.actor(ctx, tx, p), ThumbKey: author.ThumbKey})
 	})
 	return out, err
+}
+
+// SetCommentLike is an idempotent toggle on a comment of a visible post and
+// answers the comment as the caller now sees it.
+func (s *Services) SetCommentLike(ctx context.Context, p *Principal, commentID string, on bool) (*model.Comment, error) {
+	if err := active(p); err != nil {
+		return nil, err
+	}
+	var out *model.Comment
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		postID, err := repository.CommentPost(ctx, tx, commentID)
+		if err != nil {
+			return err
+		}
+		if _, err := s.visiblePost(ctx, tx, p, postID); err != nil {
+			return err
+		}
+		out, err = repository.SetCommentLike(ctx, tx, commentID, p.AccountID, on)
+		return err
+	})
+	return out, err
+}
+
+// AddShare counts one share of a visible post and answers the new total.
+func (s *Services) AddShare(ctx context.Context, p *Principal, postID string) (int, error) {
+	if err := s.take(ctx, p, ratelimit.Rule{Name: "social", Max: int64(s.Config.Limits.SocialPerMin), Window: time.Minute}); err != nil {
+		return 0, err
+	}
+	var n int
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		if _, err := s.visiblePost(ctx, tx, p, postID); err != nil {
+			return err
+		}
+		var err error
+		n, err = repository.AddShare(ctx, tx, postID)
+		return err
+	})
+	return n, err
 }
 
 // ── Profiles and follows (pages.md B6, B2) ──────────────────────────────

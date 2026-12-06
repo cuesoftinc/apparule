@@ -198,6 +198,7 @@ type Post struct {
 	Media          []PostMedia  `json:"media"`
 	LikeCount      int          `json:"like_count"`
 	CommentCount   int          `json:"comment_count"`
+	ShareCount     int          `json:"share_count"`
 	Liked          bool         `json:"liked"`
 	Saved          bool         `json:"saved"`
 	CreatedAt      time.Time    `json:"created_at"`
@@ -212,6 +213,7 @@ type CommentAuthor struct {
 type Comment struct {
 	ID                 string        `json:"id"`
 	PostID             string        `json:"post_id"`
+	ParentID           *string       `json:"parent_id"`
 	Author             CommentAuthor `json:"author"`
 	Body               string        `json:"body"`
 	LikeCount          int           `json:"like_count"`

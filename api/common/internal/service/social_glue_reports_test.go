@@ -61,7 +61,7 @@ func TestReportValidationAndEveryReportableSubject(t *testing.T) {
 	if st, _ = g.call(t, g.person(t, "r2"), "POST", "/reports", map[string]any{"subject_kind": "reel", "subject_id": g.post(t, ada, "plain", 1), "reason": "spam"}); st != 404 {
 		t.Fatalf("reel kind on a plain look: %d", st)
 	}
-	cm, err := g.s.AddComment(context.Background(), sam, post, "love this")
+	cm, err := g.s.AddComment(context.Background(), sam, post, "love this", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

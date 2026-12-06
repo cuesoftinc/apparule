@@ -268,12 +268,27 @@ func (h *Handlers) Comments(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) AddComment(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Body string }
+	var in struct {
+		Body     string
+		ParentID *string `json:"parent_id"`
+	}
 	if !decode(w, r, &in) {
 		return
 	}
-	c, err := h.S.AddComment(r.Context(), principal(r), r.PathValue("id"), in.Body)
+	c, err := h.S.AddComment(r.Context(), principal(r), r.PathValue("id"), in.Body, in.ParentID)
 	respond(w, r, http.StatusCreated, c, err)
+}
+
+func (h *Handlers) CommentLike(on bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c, err := h.S.SetCommentLike(r.Context(), principal(r), r.PathValue("id"), on)
+		respond(w, r, http.StatusOK, c, err)
+	}
+}
+
+func (h *Handlers) Share(w http.ResponseWriter, r *http.Request) {
+	n, err := h.S.AddShare(r.Context(), principal(r), r.PathValue("id"))
+	respond(w, r, http.StatusOK, map[string]int{"share_count": n}, err)
 }
 
 func (h *Handlers) Follow(on bool) http.HandlerFunc {

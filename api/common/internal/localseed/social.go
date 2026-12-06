@@ -470,7 +470,7 @@ func (r *run) reelComment(tx pgx.Tx, postID string, c SpecComment) error {
 	author := r.account[c.Author]
 	err := tx.QueryRow(r.ctx, `SELECT id FROM comment WHERE post_id = $1 AND author_id = $2 AND body = $3`, postID, author, c.Body).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		cm, err := repository.InsertComment(r.ctx, tx, postID, author, c.Body)
+		cm, err := repository.InsertComment(r.ctx, tx, postID, author, c.Body, nil)
 		if err != nil {
 			return err
 		}

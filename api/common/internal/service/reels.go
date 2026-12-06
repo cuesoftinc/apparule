@@ -83,7 +83,18 @@ func (s *Services) PostOrReel(ctx context.Context, p *Principal, id string) (any
 		return nil, err
 	}
 	if kind == "image" {
-		return s.Post(ctx, p, id)
+		post, err := s.Post(ctx, p, id)
+		if err != nil {
+			return nil, err
+		}
+		item := model.FeedItem{Post: *post, Kind: kind}
+		err = s.as(ctx, p, func(tx pgx.Tx) error {
+			meta, err := repository.FeedMetaFor(ctx, tx, p.AccountID, []string{id})
+			m := meta[id]
+			item.ViewCount, item.RepostCount, item.Reposted = m.ViewCount, m.RepostCount, m.Reposted
+			return err
+		})
+		return &item, err
 	}
 	var reel *model.Reel
 	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
