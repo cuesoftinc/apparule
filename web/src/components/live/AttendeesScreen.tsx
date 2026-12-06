@@ -15,6 +15,7 @@ import { useAttendees, useEvent } from "@/controllers/use-events";
 import { formatCount } from "@/lib/format";
 import type { Attendee, RsvpState } from "@/models/entities/live";
 import { LiveColumn } from "./live-parts";
+import { copyText } from "@/lib/copy-text";
 
 type Role = "all" | "designers" | "shoppers";
 
@@ -100,7 +101,7 @@ export function AttendeesScreen({ id }: { id: string }) {
   const share = async () => {
     const url = `${window.location.origin}${ev?.share_url ?? `/e/${id}`}`;
     try {
-      await navigator.clipboard.writeText(url);
+      await copyText(url);
       showToast({ kind: "success", message: "Link copied" });
     } catch {
       showToast({ kind: "error", message: "Couldn't copy the link" });
