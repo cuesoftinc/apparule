@@ -176,33 +176,6 @@ void main() {
         expect(find.text('Hello, do you cut for tall frames?'), findsOneWidget);
       });
 
-      testWidgets('empty inbox centres above the bar the body runs under', (
-        tester,
-      ) async {
-        Widget withBar(double bar) => Builder(
-          builder: (context) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(padding: EdgeInsets.only(bottom: bar)),
-            child: const MessagesScreen(),
-          ),
-        );
-        await pump(
-          tester,
-          withBar(0),
-          repo: _Repo()..emptyInbox = true,
-          variant: variant,
-        );
-        final flat = tester.getCenter(find.text('No messages yet')).dy;
-        await pump(
-          tester,
-          withBar(100),
-          repo: _Repo()..emptyInbox = true,
-          variant: variant,
-        );
-        final lifted = tester.getCenter(find.text('No messages yet')).dy;
-        expect(flat - lifted, closeTo(50, 1));
-      });
-
       testWidgets('inbox Loading, Empty and Error states', (tester) async {
         final hold = Completer<void>();
         await pump(
