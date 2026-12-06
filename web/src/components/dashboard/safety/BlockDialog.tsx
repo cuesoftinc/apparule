@@ -63,13 +63,17 @@ export function BlockDialog({
       size="report"
       testId="block-dialog"
     >
-      <div className="px-4 pb-4">
+      <div className="px-4 pb-2">
         {failed ? (
-          <BannerRow tone="error" title="Couldn’t block this account">
+          <BannerRow
+            tone="error"
+            title="Couldn’t block this account"
+            className="mb-3.5"
+          >
             Check your connection and try again.
           </BannerRow>
         ) : null}
-        <div className="flex items-center gap-3 pb-3 pt-3">
+        <div className="flex items-center gap-3 pb-[15px] pt-[5px]">
           <Avatar
             size={44}
             src={target.avatarUrl}
@@ -83,7 +87,7 @@ export function BlockDialog({
             <p className="truncate text-micro text-text-2">{handle}</p>
           </div>
         </div>
-        <p className="pb-3.5 text-body text-text-2">
+        <p className="pb-3.5 text-body leading-[21px] text-text-2">
           They will not be able to message you, see your stories or find your
           profile. They will not be told that you blocked them.
         </p>

@@ -41,7 +41,7 @@ function Actions({
   loading?: boolean;
 }) {
   return (
-    <div className="flex flex-col items-stretch gap-3 pt-8">
+    <div className="flex flex-col items-stretch gap-[18px] pt-12">
       <DialogAction
         kind={loading ? "secondary" : "primary"}
         size="xl"
@@ -100,7 +100,7 @@ function Status({ review }: { review: ReviewStatus }) {
       >
         {review.reason}
       </BannerRow>
-      <div className="flex items-center gap-4 pt-4">
+      <div className="flex items-center gap-3 pt-4">
         <span className="relative size-14 shrink-0 overflow-hidden rounded-card bg-border/40">
           {review.thumb_url ? (
             <Image
@@ -134,7 +134,7 @@ function Status({ review }: { review: ReviewStatus }) {
           />
         ))}
       </div>
-      <p className="pt-3 text-caption text-text-2">
+      <p className="pt-2.5 text-caption text-text-2">
         Step {review.step} of {review.steps} · {stage}
       </p>
       <h2 className="pt-5 text-body font-semibold text-text">

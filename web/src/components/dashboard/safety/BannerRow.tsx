@@ -41,7 +41,7 @@ export function BannerRow({
           tone === "error" ? "text-error" : "text-warn-text",
         )}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="text-body font-semibold text-text">{title}</p>
         <p className="text-micro text-text-2">{children}</p>
       </div>

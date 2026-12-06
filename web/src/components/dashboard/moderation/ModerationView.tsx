@@ -29,6 +29,8 @@ export function ModerationView() {
   const { showToast } = useToasts();
   const param = useSearchParams().get("report");
   const [tab, setTab] = useState<QueueTab>("open");
+  // The report just answered stays on show until another row or tab is picked.
+  const [answeredId, setAnsweredId] = useState<string | null>(null);
 
   const open = reports.filter((r) => r.status === "open");
   const answered = reports.filter((r) => r.status !== "open");
@@ -36,13 +38,14 @@ export function ModerationView() {
   const ready = !loading && !error && !forbidden;
 
   // The report on show: the one named in the address, else the first listed.
-  const picked = reports.find((r) => r.id === param) ?? null;
+  const picked = reports.find((r) => r.id === (param ?? answeredId)) ?? null;
   const shown = ready ? (picked ?? listed[0] ?? null) : null;
 
   const onAct = async (action: ModerationAction) => {
     if (!shown) return;
     try {
       const done = await act(shown.id, action);
+      setAnsweredId(done.id);
       showToast({ kind: "success", message: actionPast(action, done) });
     } catch {
       showToast({ kind: "error", message: "Action failed — try again" });

@@ -34,7 +34,7 @@ export function QueueHeader({
         </Link>
         <h1 className="text-body-lg font-semibold text-text">Moderation</h1>
       </div>
-      <div className="hidden px-4 pt-7 min-[880px]:block">
+      <div className="hidden px-4 pt-[33px] min-[880px]:block">
         <h1 className="font-display text-title-lg font-bold text-text">
           Moderation
         </h1>
@@ -61,7 +61,7 @@ export function QueueTabs({
     { key: "actioned", label: "Actioned" },
   ];
   return (
-    <div role="tablist" aria-label="Reports" className="flex gap-2 px-4 pt-3">
+    <div role="tablist" aria-label="Reports" className="flex gap-6 px-4 pt-3">
       {items.map((item) => {
         const active = tab === item.key;
         return (
@@ -72,7 +72,7 @@ export function QueueTabs({
             aria-selected={active}
             onClick={() => onChange(item.key)}
             className={clsx(
-              "relative h-10 cursor-pointer rounded-card px-2.5 text-body font-semibold",
+              "relative h-9 cursor-pointer rounded-card px-2.5 text-body font-semibold",
               "transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",
               active ? "text-text" : "text-text-2",
             )}
@@ -82,7 +82,7 @@ export function QueueTabs({
               <span
                 aria-hidden
                 data-testid="tab-indicator"
-                className="absolute inset-x-2.5 bottom-0 h-0.5 rounded-pill bg-accent-start"
+                className="absolute bottom-0 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-pill bg-accent-start"
               />
             ) : null}
           </button>
@@ -102,7 +102,7 @@ export function QueueRows({
   return (
     <ul
       data-testid="moderation-queue"
-      className="flex flex-col gap-1 px-4 pt-3"
+      className="flex flex-col gap-1 px-4 pt-5"
     >
       {reports.map((report) => {
         const selected = report.id === selectedId;
@@ -127,7 +127,7 @@ export function QueueRows({
                 aria-hidden
                 className="shrink-0 text-text"
               />
-              <span className="flex min-w-0 flex-1 flex-col">
+              <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
                 <span className="truncate text-body text-text">
                   {rowTitle(report)}
                 </span>

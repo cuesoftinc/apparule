@@ -22,7 +22,7 @@ import {
 
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
-    <h2 className="px-4 pb-3 pt-5 text-body font-semibold text-text">
+    <h2 className="px-4 pb-2.5 pt-5 text-body font-semibold text-text">
       {children}
     </h2>
   );
@@ -30,14 +30,14 @@ function SectionTitle({ children }: { children: ReactNode }) {
 
 function ContextRow({ title, body }: { title: string; body: string }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
+    <div className="flex min-h-[68px] items-center gap-3.5 px-4">
       <User
         size={24}
         strokeWidth={1.5}
         aria-hidden
         className="shrink-0 text-text"
       />
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 flex-col gap-[3px]">
         <p className="text-body text-text">{title}</p>
         <p className="text-micro text-text-2">{body}</p>
       </div>
@@ -56,7 +56,7 @@ function Subject({ report }: { report: Report }) {
     return (
       <figure
         data-testid="report-subject"
-        className="relative mx-4 h-80 w-[180px] overflow-hidden rounded-[20px] bg-immersive text-on-media"
+        className="relative mx-4 mb-[7px] mt-[15px] h-80 w-[180px] overflow-hidden rounded-[20px] bg-immersive text-on-media"
       >
         <Image
           src={p.thumb_url}
@@ -71,7 +71,12 @@ function Subject({ report }: { report: Report }) {
         />
         <figcaption className="absolute inset-0 flex flex-col justify-between p-3">
           <span className="flex items-center gap-2 text-micro font-semibold">
-            <span className="size-6 shrink-0 overflow-hidden rounded-pill bg-brand-mark ring-1 ring-on-media" />
+            <span
+              aria-hidden
+              className="grid size-6 shrink-0 place-items-center rounded-pill bg-brand-mark text-micro font-semibold uppercase text-on-accent ring-1 ring-on-media"
+            >
+              {name.slice(0, 1)}
+            </span>
             <span className="truncate">
               {name}
               {p.author_city ? ` · ${p.author_city}` : ""}
@@ -100,7 +105,7 @@ function Subject({ report }: { report: Report }) {
   return (
     <blockquote
       data-testid="report-subject"
-      className="mx-4 max-w-[360px] rounded-card bg-raised px-4 py-3"
+      className="mx-4 mb-[7px] mt-[15px] max-w-[360px] rounded-card bg-raised px-4 py-3"
     >
       <p className="text-body text-text">{p.text}</p>
       {p.author_username ? (
@@ -157,20 +162,22 @@ export function ReportDetail({
     <article
       aria-label={`Report: ${report.subject_id}`}
       data-testid="report-detail"
-      className="mx-auto w-full max-w-[688px] px-4 pb-24 pt-2 min-[880px]:px-8 min-[880px]:pb-10"
+      className="w-full max-w-[720px] px-4 pb-24 pt-[19px] min-[880px]:px-8 min-[880px]:pb-10"
     >
       <SectionTitle>{detailHeading(report)}</SectionTitle>
       <Subject report={report} />
 
       <SectionTitle>Reporter Context</SectionTitle>
-      <ContextRow title="Reason" body={reasonLine(report)} />
-      <ContextRow title="Reported by" body={reporterLine(report)} />
-      <ContextRow title={authorLabel(report)} body={authorLine(report)} />
+      <div className="mt-2">
+        <ContextRow title="Reason" body={reasonLine(report)} />
+        <ContextRow title="Reported by" body={reporterLine(report)} />
+        <ContextRow title={authorLabel(report)} body={authorLine(report)} />
+      </div>
 
       {open ? (
         <div
           data-testid="report-actions"
-          className="grid grid-cols-2 items-center gap-3 px-0 pt-2 min-[560px]:grid-cols-3"
+          className="grid grid-cols-2 items-center gap-3 px-0 pb-[7px] pt-[7px] min-[560px]:grid-cols-3"
         >
           {hide && hideAction ? (
             <DialogAction
@@ -207,7 +214,7 @@ export function ReportDetail({
         <p
           role="status"
           data-testid="report-aftermath"
-          className="flex items-center gap-3 border-b border-border px-4 py-3 text-body font-semibold text-text"
+          className="-mt-2 mb-2 flex min-h-[74px] items-center gap-3 border-b border-border px-4 text-body font-semibold text-text"
         >
           <Check
             size={24}
@@ -220,16 +227,19 @@ export function ReportDetail({
       ) : null}
 
       <SectionTitle>Audit Trail</SectionTitle>
-      <ol data-testid="audit-trail">
+      <ol data-testid="audit-trail" className="mt-2">
         {trail.map((entry) => (
-          <li key={entry.title} className="flex items-center gap-3 px-4 py-3">
+          <li
+            key={entry.title}
+            className="flex min-h-[68px] items-center gap-3.5 px-4"
+          >
             <User
               size={24}
               strokeWidth={1.5}
               aria-hidden
               className="shrink-0 text-text"
             />
-            <div className="flex flex-col">
+            <div className="flex flex-col gap-[3px]">
               <p className="text-body text-text">{entry.title}</p>
               <p className="text-micro text-text-2">{entry.stamp}</p>
             </div>

@@ -76,15 +76,15 @@ export function ReportDialog({
         {phase === "sent" ? (
           <div
             data-testid="report-sent"
-            className="flex flex-col items-center px-4 pb-4 pt-9"
+            className="flex flex-col items-center px-4 pb-2 pt-9"
           >
             <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent-pressed">
               <Check size={24} aria-hidden />
             </span>
-            <h3 className="pt-4 text-body-lg font-semibold text-text">
+            <h3 className="pt-2.5 font-display text-[18px] font-semibold leading-6 text-text">
               Report sent
             </h3>
-            <p className="max-w-[290px] px-2 pb-10 pt-3 text-center text-body text-text-2">
+            <p className="max-w-[290px] pb-[45px] pt-3 text-center text-body leading-[21px] text-text-2">
               Thanks for helping keep Apparule safe. We will review this {noun}{" "}
               and let you know what we decide.
             </p>
@@ -108,17 +108,21 @@ export function ReportDialog({
           </div>
         ) : (
           <form
-            className="px-4 pb-4"
+            className="px-4 pb-2"
             onSubmit={(e) => {
               e.preventDefault();
               void submit();
             }}
           >
-            <p className="pb-3 pt-3 text-body text-text-2">
+            <p className="pb-[15px] pt-[7px] text-body text-text-2">
               Why are you reporting this {noun}? Your report is private.
             </p>
             {failed ? (
-              <BannerRow tone="error" title="Couldn’t send your report">
+              <BannerRow
+                tone="error"
+                title="Couldn’t send your report"
+                className="mb-3.5"
+              >
                 Check your connection and try again.
               </BannerRow>
             ) : null}
