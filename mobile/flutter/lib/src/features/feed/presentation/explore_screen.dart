@@ -218,7 +218,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final selected = searching ? <int>{_scope.index} : _filters.chipSelection;
 
     final framed = !context.windowClass.isCompact;
-    final failed = explore.hasError || rail.hasError;
+    final failed =
+        (explore.hasError && !explore.isLoading) ||
+        (rail.hasError && !rail.isLoading);
     final Widget body;
     if (failed) {
       body = _Centered(

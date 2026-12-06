@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
@@ -14,6 +18,23 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
+
+/// The first read fails and the second waits until [release] completes.
+class _WaitAfterFailPosts extends PostRepositoryFake {
+  final Completer<void> release = Completer<void>();
+  int _calls = 0;
+
+  @override
+  Future<ExploreResults> explore({
+    String query = '',
+    String? tag,
+    bool nearMe = false,
+  }) async {
+    if (_calls++ == 0) throw StateError('Explore unavailable');
+    await release.future;
+    return super.explore(query: query, tag: tag, nearMe: nearMe);
+  }
+}
 
 /// C3 over the seeded fake: browse grid, sectioned search results with
 /// the MI-7 follow morph, per-section empties. 390px canvas width.
@@ -82,6 +103,24 @@ void main() {
 
     expect(find.text('Filters'), findsNothing);
     expect(tiles.evaluate().length, lessThan(all));
+  });
+
+  testWidgets('Try Again shows Loading, not the old error, while the read '
+      'waits', (tester) async {
+    final posts = _WaitAfterFailPosts();
+    await tester.pumpApp(const ExploreScreen(), postRepository: posts);
+    await tester.pumpAndSettle();
+    expect(find.text('Couldn’t load Discover'), findsOneWidget);
+
+    await tester.tap(find.text('Try Again'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Couldn’t load Discover'), findsNothing);
+    expect(find.byType(StateMessage), findsNothing);
+
+    posts.release.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Couldn’t load Discover'), findsNothing);
+    expect(find.text('Looks for You'), findsOneWidget);
   });
 
   testWidgets('a grid tile opens C4', (tester) async {
