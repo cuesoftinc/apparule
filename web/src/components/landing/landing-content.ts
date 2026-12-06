@@ -4,6 +4,7 @@
 // show the currency symbol (C60). Fixed content: the landing makes no network
 // call.
 import type { LandingPicture, PhoneScreen } from "./landing-pictures";
+import type { SceneId } from "./scenes/scene-math";
 
 export const NAV_LINKS = [
   { label: "How It Works", href: "#how-it-works" },
@@ -36,13 +37,7 @@ export const SECTION_COPY = {
     eyebrow: "Scroll Scenes",
     title: "Three Scenes That Move as You Scroll",
     subtitle:
-      "Each scene plays as you scroll. Here each one is drawn as a storyboard of keyframes, with what you see on screen at that scroll point.",
-  },
-  reduced: {
-    eyebrow: "Reduced Motion",
-    title: "Still Frames Instead of Motion",
-    subtitle:
-      "When a person asks their device for less motion, each scene shows one still frame and nothing animates on scroll.",
+      "Each scene is drawn live in 3D from a real body model and plays as you scroll: your body from two photos, a sketch becoming a garment and a runway walk.",
   },
   designers: {
     eyebrow: "For Designers",
@@ -311,106 +306,82 @@ export const GET_PHONES: readonly PhoneContent[] = [
   },
 ];
 
-export interface Keyframe {
-  picture: LandingPicture;
-  scroll: string;
+export interface SceneStep {
+  /** Scroll progress of the scene (0 to 1) from which the caption shows. */
+  at: number;
   caption: string;
-  position?: string;
 }
 
 export interface Scene {
+  id: SceneId;
   badge: string;
   title: string;
   description: string;
-  keyframes: readonly Keyframe[];
+  steps: readonly SceneStep[];
 }
 
+// The three scenes in the order a person meets the product: a body from two
+// photos, a garment from a sketch, a runway walk. Each caption shows from its
+// `at` and changes as the scene plays.
 export const SCENES: readonly Scene[] = [
   {
+    id: "garment",
     badge: "Scene 1",
     title: "Sketch to 3D Garment",
     description:
       "A flat designer sketch lifts off the page and becomes a draped 3D garment in the colour and fabric you pick.",
-    keyframes: [
+    steps: [
+      { at: 0, caption: "Designer sketches of dresses fill the view." },
+      { at: 0.24, caption: "A tailor sews the pattern seams on the machine." },
+      { at: 0.56, caption: "Ankara print cloths are laid out to pick from." },
       {
-        picture: "sketch",
-        scroll: "Scroll 0%",
-        caption: "Designer sketches of dresses fill the view.",
-      },
-      {
-        picture: "tailor-seams",
-        scroll: "Scroll 30%",
-        caption: "A tailor sews the pattern seams on the machine.",
-      },
-      {
-        picture: "ankara-cloths",
-        scroll: "Scroll 60%",
-        caption: "Ankara print cloths are laid out to pick from.",
-      },
-      {
-        picture: "garment-3d",
-        scroll: "Scroll 100%",
+        at: 0.78,
         caption: "The finished dress turns slowly, ready to try on.",
       },
     ],
   },
   {
+    id: "body",
     badge: "Scene 2",
     title: "A Body Forming from 2 Photos",
     description:
       "Your front and side photos become a 3D body you can see from the front, side and back, with your measurements drawn on.",
-    keyframes: [
+    steps: [
+      { at: 0, caption: "Front and side photos slide into the frame." },
       {
-        picture: "body-two-photos",
-        scroll: "Scroll 0%",
-        caption: "Front and side photos slide into the frame.",
-      },
-      {
-        picture: "body-outline",
-        scroll: "Scroll 35%",
+        at: 0.17,
         caption: "A silhouette traces around the body in each photo.",
       },
       {
-        picture: "body-mesh",
-        scroll: "Scroll 70%",
+        at: 0.34,
         caption: "Points knit into a 3D body mesh that turns to face you.",
       },
       {
-        picture: "body-your-body",
-        scroll: "Scroll 100%",
+        at: 0.84,
         caption:
           "Your 3D body from the front, side and back, with your measurements drawn on.",
       },
     ],
   },
   {
+    id: "runway",
     badge: "Scene 3",
     title: "A Runway Walk",
     description:
       "One model walks a look down the runway so you see how the cloth moves.",
-    keyframes: [
+    steps: [
       {
-        picture: "runway-entrance",
-        scroll: "Scroll 0%",
+        at: 0,
         caption: "She steps onto the runway, walking toward the camera.",
       },
+      { at: 0.1, caption: "She walks on and the dress sways with each step." },
       {
-        picture: "runway-walk",
-        scroll: "Scroll 35%",
-        caption: "She walks on and the dress sways with each step.",
-        position: "50% 20%",
-      },
-      {
-        picture: "runway-turn",
-        scroll: "Scroll 70%",
+        at: 0.22,
         caption: "She turns away and the train of the dress follows.",
-        position: "50% 20%",
       },
       {
-        picture: "runway-pose",
-        scroll: "Scroll 100%",
+        at: 0.86,
         caption: "The final pose holds, hand on hip, eyes to the camera.",
-        position: "50% 20%",
       },
     ],
   },
@@ -427,7 +398,7 @@ export const SCENE_RULES = {
     {
       icon: "bookmark",
       title: "Reduced Motion",
-      body: "People who ask for less motion see still frames instead.",
+      body: "People who ask for less motion see each scene frozen on its final frame.",
     },
     {
       icon: "shirt",
@@ -436,61 +407,6 @@ export const SCENE_RULES = {
     },
   ],
 } as const;
-
-export const REDUCED_STILLS = [
-  {
-    heading: "Scene 1 · Sketch to 3D Garment",
-    picture: "garment-3d",
-    caption:
-      "The finished dress in the chosen colour and fabric, standing still.",
-  },
-  {
-    heading: "Scene 2 · A Body Forming from 2 Photos",
-    picture: "body-still",
-    caption: "The finished 3D body with measurements labelled, standing still.",
-  },
-  {
-    heading: "Scene 3 · A Runway Walk",
-    picture: "runway-pose",
-    caption: "One runway pose, no walk cycle.",
-  },
-] as const satisfies readonly {
-  heading: string;
-  picture: LandingPicture;
-  caption: string;
-}[];
-
-export const PHONE_FALLBACK = {
-  title: "Phone Fallback",
-  rules: [
-    {
-      icon: "check",
-      title: "One Scene at a Time",
-      body: "Phones load only the scene on screen and release the last one.",
-    },
-    {
-      icon: "shirt",
-      title: "Lower Detail",
-      body: "Fewer polygons and softer cloth so the page stays smooth.",
-    },
-    {
-      icon: "bookmark",
-      title: "Still on Slow Connections",
-      body: "A still frame stands in until the scene is ready.",
-    },
-  ],
-  stills: [
-    { badge: "Scene 1", picture: "sketch" },
-    { badge: "Scene 2", picture: "body-mesh" },
-    { badge: "Scene 3", picture: "runway-pose" },
-  ],
-  caption: "Still frame on phones.",
-} as const satisfies {
-  title: string;
-  rules: readonly { icon: string; title: string; body: string }[];
-  stills: readonly { badge: string; picture: LandingPicture }[];
-  caption: string;
-};
 
 export const DESIGNER_FEATURES = [
   {

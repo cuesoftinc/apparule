@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
@@ -15,8 +15,7 @@ import {
   MARKET_DESIGNER,
   MARKET_POST,
   NAV_LINKS,
-  PHONE_FALLBACK,
-  REDUCED_STILLS,
+  SCENE_RULES,
   SCENES,
   SPONSORED,
   TRUST_PHONES,
@@ -49,7 +48,6 @@ describe("LandingPage", () => {
       "marketplace",
       "how-it-works",
       "scenes",
-      "scenes-still",
       "designers",
       "fashion-weeks",
       "trust",
@@ -134,17 +132,64 @@ describe("LandingPage", () => {
     expect(clashes).toEqual([]);
   });
 
-  it("renders the storyboards and the Reduce Motion stills from the same content", () => {
-    render(<LandingPage today="2026-12-06" />);
-    expect(SCENES).toHaveLength(3);
-    for (const scene of SCENES) expect(scene.keyframes).toHaveLength(4);
-    expect(screen.getAllByText("Scroll 100%")).toHaveLength(3);
-    expect(screen.getAllByText("Still Frame")).toHaveLength(
-      REDUCED_STILLS.length,
-    );
-    expect(screen.getAllByText(PHONE_FALLBACK.caption)).toHaveLength(
-      PHONE_FALLBACK.stills.length,
-    );
+  it("renders three scroll scenes with a title and one caption each, and no stills or scroll labels", () => {
+    const { container } = render(<LandingPage today="2026-12-06" />);
+    expect(SCENES.map((scene) => scene.id)).toEqual([
+      "garment",
+      "body",
+      "runway",
+    ]);
+    const stages = container.querySelectorAll("section[data-scene]");
+    expect(stages).toHaveLength(3);
+    SCENES.forEach((scene, index) => {
+      const stage = stages[index] as HTMLElement;
+      expect(
+        within(stage).getByRole("heading", { name: scene.title }),
+      ).toBeTruthy();
+      expect(within(stage).getAllByRole("img")).toHaveLength(1);
+      expect(stage.querySelector("canvas")).not.toBeNull();
+      expect(stage.querySelector("img")).toBeNull();
+      expect(stage).toHaveTextContent(scene.steps[0].caption);
+      expect(scene.steps[0].at).toBe(0);
+      const marks = scene.steps.map((step) => step.at);
+      expect([...marks].sort((a, b) => a - b)).toEqual(marks);
+    });
+    expect(container.textContent).not.toMatch(/Scroll \d+%/);
+    expect(SCENE_RULES.rules).toHaveLength(3);
+  });
+
+  it("How It Works carries its five steps and only app screens, no scene stills", () => {
+    const { container } = render(<LandingPage today="2026-12-06" />);
+    const how = container.querySelector("#how-it-works") as HTMLElement;
+    expect(how.querySelectorAll("ol > li")).toHaveLength(5);
+    for (const img of how.querySelectorAll("img"))
+      expect(img.getAttribute("src") ?? "").toContain("/landing/phone-");
+  });
+});
+
+describe("scene assets", () => {
+  const MODELS = join(PUBLIC, "models");
+
+  it("the baked runway walk closes its loop and carries every bone", () => {
+    const walk = JSON.parse(readFileSync(join(MODELS, "walk.json"), "utf8"));
+    expect(walk.speed).toBeGreaterThan(0.3);
+    expect(walk.bones).toContain("hips");
+    const { cycle } = walk;
+    const last = cycle.times.length - 1;
+    expect(cycle.times[last]).toBeCloseTo(cycle.duration, 3);
+    for (const bone of walk.bones) {
+      expect(cycle.q[bone]).toHaveLength(cycle.times.length * 4);
+      expect(cycle.q[bone].slice(-4)).toEqual(cycle.q[bone].slice(0, 4));
+    }
+    expect(cycle.hips.slice(-3)).toEqual(cycle.hips.slice(0, 3));
+  });
+
+  it("every file in the scene models folder is listed in its licence record", () => {
+    const record = readFileSync(join(MODELS, "ASSET-LICENSES.md"), "utf8");
+    for (const file of readdirSync(MODELS).filter(
+      (f) => f !== "ASSET-LICENSES.md",
+    ))
+      expect(record, file).toContain(file);
   });
 });
 
@@ -166,9 +211,6 @@ describe("landing pictures", () => {
       MARKET_DESIGNER.picture,
       ...Object.values(LOOKS).map((l) => l.picture),
       ...Object.values(SPONSORED).map((l) => l.picture),
-      ...SCENES.flatMap((s) => s.keyframes.map((k) => k.picture)),
-      ...REDUCED_STILLS.map((s) => s.picture),
-      ...PHONE_FALLBACK.stills.map((s) => s.picture),
     ];
     for (const picture of named)
       expect(LANDING_PICTURES).toHaveProperty(picture);
