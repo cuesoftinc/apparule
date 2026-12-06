@@ -184,6 +184,19 @@ class AdsRepositoryApi implements AdsRepository {
   });
 
   @override
+  Future<Campaign> update(String id, AdDraft draft) => mapApiErrors(() async {
+    final body = draft.toJson()..remove('currency');
+    final response = await _dio.patch<Map<String, dynamic>>(
+      '$_ads/campaigns/$id',
+      data: body,
+    );
+    return campaignFromJson(response.data!);
+  });
+
+  @override
+  Future<Campaign> appeal(String id) => _act(id, 'appeal');
+
+  @override
   Future<Campaign> submit(String id) => mapApiErrors(() async {
     final json = await _post('$_ads/campaigns/$id/submit');
     final campaign = json['campaign'];

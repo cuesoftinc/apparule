@@ -245,6 +245,7 @@ Flow, states and rules: [flows/ads.md](flows/ads.md). Advertisers are designer p
 | `POST /ads/campaigns/{id}/submit` | `draft` → `in_review`; answers with the review state |
 | `POST /ads/campaigns/{id}/pay` | after `approved` only (`409 campaign_not_approved`): the same shape as `/requests/{id}/pay`: the campaign with `checkout {provider, reference, amount_minor (budget plus VAT), budget_minor, vat {rate_bps, amount_minor, reason}, currency, email, public_key, url}`; `url` is the provider's hosted page (Stripe Checkout, or Paystack's initialize page); `Idempotency-Key`; `502 provider_unavailable` when the currency's provider has no key |
 | `POST /ads/campaigns/{id}/verify-payment` | `{reference}`: as `/requests/{id}/verify-payment` |
+| `POST /ads/campaigns/{id}/appeal` | Ask for Another Look: a rejected ad the system refused goes to the staff queue unchanged (24 h) and staff decide as for an unsure ad; one a person refused answers `409 campaign_not_editable` and is edited (`PATCH`, back to a draft) and submitted again |
 | `POST /ads/campaigns/{id}/pause` · `/resume` · `/end` · `/cancel` | `end` stops now; `cancel` is for an approved campaign that has not run (a payment made is refunded); both refund the unspent remainder within 1 business day through `ads.refund_requested` |
 | `DELETE /ads/campaigns/{id}` | a draft only |
 | `GET /ads/campaigns/{id}/report?from&to&breakdown=day\|placement` | impressions, reach, clicks, CTR, spend, remaining, average frequency, from `AD_ROLLUP` |

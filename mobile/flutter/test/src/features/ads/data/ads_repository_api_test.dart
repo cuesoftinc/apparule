@@ -113,6 +113,41 @@ void main() {
     expect(e.cpmMinor, 250000);
   });
 
+  test(
+    'an edit patches the campaign without its currency; an appeal posts',
+    () async {
+      final rec = RecordingDio((o, body) {
+        if (o.method == 'PATCH') {
+          expect(o.path, '/api/v1/ads/campaigns/cmp-1');
+          final sent = jsonDecode(body) as Map<String, dynamic>;
+          expect(sent.containsKey('currency'), isFalse);
+          expect(sent['budget_minor'], 3200000);
+          expect((sent['creative'] as Map)['post_id'], 'post-1');
+          return jsonReply(200, campaignJson(status: 'draft'));
+        }
+        expect(o.path, '/api/v1/ads/campaigns/cmp-1/appeal');
+        return jsonReply(200, campaignJson(status: 'in_review'));
+      });
+      final repo = AdsRepositoryApi(dio: rec.dio);
+      final edited = await repo.update(
+        'cmp-1',
+        AdDraft(
+          name: 'Adire shirt',
+          placements: const <AdPlacement>[AdPlacement.feed],
+          audience: const AudienceDraft(),
+          currency: 'NGN',
+          budgetMinor: 3200000,
+          startsAt: DateTime.utc(2026, 12, 10, 8),
+          endsAt: DateTime.utc(2026, 12, 17, 8),
+          postId: 'post-1',
+        ),
+      );
+      expect(edited.status, CampaignStatus.draft);
+      expect(edited.audience?.kind, AdAudience.everyone);
+      expect((await repo.appeal('cmp-1')).status, CampaignStatus.inReview);
+    },
+  );
+
   test('the audience size is a rounded figure or under 1,000', () async {
     var under = false;
     final rec = RecordingDio((o, body) {

@@ -1077,6 +1077,16 @@ paths:
         "200": {"description": "Campaign", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaign"}}}}
         "409": {"description": "campaign_not_editable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/campaigns/{id}/appeal:
+    post:
+      tags: ["ads"]
+      summary: "Ask for Another Look: a rejection the system made goes to staff unchanged (24 h); one a person made is edited and submitted again"
+      x-domain: "ads"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Campaign in review", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaign"}}}}
+        "409": {"description": "campaign_not_editable (not rejected, or a person already decided)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/ads/campaigns/{id}/resume:
     post:
       tags: ["ads"]

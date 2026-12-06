@@ -53,6 +53,7 @@ func TestAdsEveryRouteRefusesTheWrongPerson(t *testing.T) {
 		{"POST", "/ads/campaigns/{id}/pay", nil},
 		{"POST", "/ads/campaigns/{id}/verify-payment", map[string]any{"reference": "adc_whatever"}},
 		{"POST", "/ads/campaigns/{id}/pause", nil},
+		{"POST", "/ads/campaigns/{id}/appeal", nil},
 		{"POST", "/ads/campaigns/{id}/resume", nil},
 		{"POST", "/ads/campaigns/{id}/end", nil},
 		{"POST", "/ads/campaigns/{id}/cancel", nil},

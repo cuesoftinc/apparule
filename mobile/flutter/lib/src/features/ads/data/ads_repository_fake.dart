@@ -159,10 +159,52 @@ class AdsRepositoryFake implements AdsRepository {
       rejectionReasons: rejected
           ? const <String>['The ad needs a headline']
           : const <String>[],
+      postId: draft.postId,
+      placements: draft.placements,
+      audience: draft.audience,
+      ctaKey: draft.cta,
+      mediaId: draft.mediaId,
     );
     _all.add(campaign);
     return campaign;
   }
+
+  @override
+  Future<Campaign> update(String id, AdDraft draft) async => _swap(
+    id,
+    (c) => Campaign(
+      id: c.id,
+      owner: c.owner,
+      name: draft.name,
+      status: CampaignStatus.draft,
+      creative: Creative(
+        mediaAsset: draft.mediaId ?? c.creative.mediaAsset,
+        cta: adCtaLabel(draft.cta),
+        headline: draft.headline,
+      ),
+      budgetMinor: draft.budgetMinor,
+      spentMinor: 0,
+      currency: c.currency,
+      paid: false,
+      vat: _vatOf(draft.budgetMinor),
+      startsAt: draft.startsAt,
+      endsAt: draft.endsAt,
+      reached: 0,
+      clicks: 0,
+      saves: 0,
+      dailyReach: c.dailyReach,
+      paidAt: c.paidAt,
+      postId: draft.postId,
+      placements: draft.placements,
+      audience: draft.audience,
+      ctaKey: draft.cta,
+      mediaId: draft.mediaId,
+    ),
+  );
+
+  @override
+  Future<Campaign> appeal(String id) async =>
+      _swap(id, (c) => c.copyWith(status: CampaignStatus.inReview));
 
   @override
   Future<Campaign> submit(String id) async => _swap(

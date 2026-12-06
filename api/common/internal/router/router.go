@@ -158,6 +158,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"POST /api/v1/ads/campaigns/{id}/pay":                h.PayAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/verify-payment":     h.VerifyAdPayment,
 		"POST /api/v1/ads/campaigns/{id}/pause":              h.PauseAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/appeal":             h.AppealAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/resume":             h.ResumeAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/end":                h.EndAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/cancel":             h.CancelAdCampaign,

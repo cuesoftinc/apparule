@@ -92,6 +92,11 @@ func (h *Handlers) PauseAdCampaign(w http.ResponseWriter, r *http.Request) {
 	respond(w, r, http.StatusOK, out, err)
 }
 
+func (h *Handlers) AppealAdCampaign(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.AppealAdCampaign(r.Context(), principal(r), r.PathValue("id"))
+	respond(w, r, http.StatusOK, out, err)
+}
+
 func (h *Handlers) ResumeAdCampaign(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.ResumeAdCampaign(r.Context(), principal(r), r.PathValue("id"))
 	respond(w, r, http.StatusOK, out, err)

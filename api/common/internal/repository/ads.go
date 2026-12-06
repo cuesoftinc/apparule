@@ -254,6 +254,17 @@ func InsertAdReview(ctx context.Context, tx pgx.Tx, creativeID, outcome string, 
 	return err
 }
 
+// AdLastReviewBy is who made the creative's latest review decision: "system"
+// or a staff account id; empty when it has none.
+func AdLastReviewBy(ctx context.Context, tx pgx.Tx, creativeID string) (string, error) {
+	var by string
+	err := tx.QueryRow(ctx, `SELECT decided_by FROM ad_review WHERE creative_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`, creativeID).Scan(&by)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return by, err
+}
+
 // OpenAdReport files the system report of an unsure ad (staff queue, 24 h).
 func OpenAdReport(ctx context.Context, tx pgx.Tx, creativeID string, preview map[string]any) error {
 	raw, _ := json.Marshal(preview)
