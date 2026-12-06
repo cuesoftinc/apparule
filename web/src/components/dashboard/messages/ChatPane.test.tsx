@@ -19,7 +19,7 @@ const showToast = vi.fn();
 vi.mock("../toast-context", () => ({ useToasts: () => ({ showToast }) }));
 vi.mock("@/controllers/use-moderation", () => ({
   useReport: () => ({ submitting: false, fileReport: vi.fn() }),
-  useBlockAccount: () => ({ working: false, block: vi.fn() }),
+  useBlock: () => ({ working: false, block: vi.fn() }),
 }));
 vi.mock("@/controllers/use-shared-post", () => ({
   useSharedPost: () => ({ post: null, loading: false }),
@@ -308,6 +308,27 @@ describe("ChatPane", () => {
     await userEvent.click(screen.getByRole("button", { name: "Report" }));
     expect(screen.getByTestId("report-dialog")).toHaveTextContent(
       "Report Message",
+    );
+  });
+
+  it("the header menu offers View Profile, Report and Block, and Block opens the confirm", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    expect(
+      screen.getByRole("menuitem", { name: "View Profile" }),
+    ).toHaveAttribute("href", "/dashboard/nneka");
+    await userEvent.click(screen.getByRole("menuitem", { name: "Block" }));
+    expect(screen.getByTestId("block-dialog")).toHaveTextContent(
+      "Block Nneka Obi?",
+    );
+  });
+
+  it("Report in the header menu reports the conversation", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Report" }));
+    expect(screen.getByTestId("report-dialog")).toHaveTextContent(
+      "Report Conversation",
     );
   });
 

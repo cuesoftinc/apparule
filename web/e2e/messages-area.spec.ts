@@ -205,11 +205,15 @@ test.describe("desktop 1440", () => {
     const report = page.getByTestId("report-dialog");
     await expect(report).toContainText("Report Message");
     await expect(
-      report.getByRole("button", { name: "Send Report" }),
+      report.getByRole("button", { name: "Submit Report" }),
     ).toBeDisabled();
-    await report.getByRole("radio", { name: "Spam" }).click();
-    await report.getByRole("button", { name: "Send Report" }).click();
-    await expect(page.getByText("Thanks, we’ll review it")).toBeVisible();
+    await report.getByRole("radio", { name: "Spam or scam" }).click();
+    await report.getByRole("button", { name: "Submit Report" }).click();
+    await expect(page.getByTestId("report-sent")).toContainText("Report sent");
+    await expect(
+      report.getByRole("button", { name: "Block Nneka Obi" }),
+    ).toBeVisible();
+    await report.getByRole("button", { name: "Done" }).click();
     await expect(report).toHaveCount(0);
   });
 
