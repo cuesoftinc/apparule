@@ -28,14 +28,21 @@ function whenEvent(
   });
 }
 
+const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
+
+/** The allow-listed video type a file declares, or nothing. */
+function videoType(file: Blob): (typeof VIDEO_TYPES)[number] | undefined {
+  const declared = file.type.split(";")[0]?.trim().toLowerCase();
+  return VIDEO_TYPES.find((type) => type === declared);
+}
+
 /** A video element over a picked or recorded clip; only a video file plays. */
 async function openVideo(
   file: Blob,
 ): Promise<{ video: HTMLVideoElement; release: () => void }> {
-  if (!file.type.startsWith("video/")) {
-    throw new Error("The clip could not be read");
-  }
-  const source = URL.createObjectURL(file);
+  const type = videoType(file);
+  if (!type) throw new Error("The clip could not be read");
+  const source = URL.createObjectURL(new Blob([file], { type }));
   const release = () => URL.revokeObjectURL(source);
   const video = document.createElement("video");
   video.muted = true;
