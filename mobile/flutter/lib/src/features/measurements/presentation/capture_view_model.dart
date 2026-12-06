@@ -14,6 +14,7 @@ import 'package:apparule/src/features/measurements/domain/measurement_exception.
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_actions.dart';
+import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -371,11 +372,14 @@ class CaptureViewModel extends _$CaptureViewModel {
     _armAutoCapture();
   }
 
-  /// The results Women and Men switch: discards the pending session and
-  /// reads the same two photos with the other field set.
+  /// The results Women and Men switch: the account's measurement set (the one
+  /// Settings edits) becomes [template], the pending session is discarded and
+  /// the same two photos are read again with that set.
   Future<void> switchTemplate(MeasurementTemplate template) async {
     final session = state.session;
     if (session == null || state.template == template || state.saving) return;
+    await ref.read(profileRepositoryProvider).setMeasurementTemplate(template);
+    ref.invalidate(manualTemplateProvider);
     await ref.read(measurementRepositoryProvider).discardSession(session.id);
     _pendingSessionId = null;
     if (!ref.mounted) return;

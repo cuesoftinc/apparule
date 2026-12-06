@@ -13,6 +13,7 @@ class AppChip extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.selected = false,
+    this.unfilled = false,
     this.platform,
     this.focusNode,
     super.key,
@@ -23,6 +24,10 @@ class AppChip extends StatelessWidget {
   /// Tap handler; `null` renders the Disabled state.
   final VoidCallback? onPressed;
   final bool selected;
+
+  /// Off draws no fill, as Figma's Chip does on the ground (the capture Timer
+  /// chip, 48:1052).
+  final bool unfilled;
   final AppPlatform? platform;
   final FocusNode? focusNode;
 
@@ -36,7 +41,7 @@ class AppChip extends StatelessWidget {
     final radius = BorderRadius.circular(radii.full);
 
     final fill = !selected
-        ? colors.bgSurface
+        ? (unfilled ? null : colors.bgSurface)
         : ios
         ? colors.accentDefault
         : colors.accentTint;
