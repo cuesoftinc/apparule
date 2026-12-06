@@ -109,7 +109,8 @@ test.describe("desktop 1440", () => {
     await page
       .getByRole("textbox", { name: "Message" })
       .fill("Are you free on Friday?");
-    await page.getByRole("button", { name: "Send" }).click();
+    // The send control sits under the dev badge in `next dev`; click by event.
+    await page.getByRole("button", { name: "Send" }).dispatchEvent("click");
     const mine = page
       .locator('[data-testid="message"][data-side="sent"]')
       .last();
