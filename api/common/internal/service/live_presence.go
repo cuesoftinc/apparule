@@ -21,6 +21,10 @@ type Presence interface {
 	// Count is the viewers seen within the window; Unique is every account that joined.
 	Count(ctx context.Context, stream string) (int, error)
 	Unique(ctx context.Context, stream string) (int, error)
+	// React adds n reactions of a kind (heart, applause, fire) to the room's running totals.
+	React(ctx context.Context, stream, kind string, n int) error
+	// Reactions is the room's running totals by kind.
+	Reactions(ctx context.Context, stream string) (map[string]int, error)
 	// Forget drops the room's counters once the stream ended and its totals were stored.
 	Forget(ctx context.Context, stream string) error
 	// Publish sends a pointer-only frame on the room's channel (`live:<stream id>`).
@@ -34,6 +38,7 @@ type MemoryPresence struct {
 	now    func() time.Time
 	seen   map[string]map[string]time.Time
 	unique map[string]map[string]bool
+	react  map[string]map[string]int
 	frames []Frame
 }
 
@@ -47,7 +52,27 @@ func NewMemoryPresence(now func() time.Time) *MemoryPresence {
 	if now == nil {
 		now = time.Now
 	}
-	return &MemoryPresence{now: now, seen: map[string]map[string]time.Time{}, unique: map[string]map[string]bool{}}
+	return &MemoryPresence{now: now, seen: map[string]map[string]time.Time{}, unique: map[string]map[string]bool{}, react: map[string]map[string]int{}}
+}
+
+func (m *MemoryPresence) React(_ context.Context, stream, kind string, n int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.react[stream] == nil {
+		m.react[stream] = map[string]int{}
+	}
+	m.react[stream][kind] += n
+	return nil
+}
+
+func (m *MemoryPresence) Reactions(_ context.Context, stream string) (map[string]int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make(map[string]int, len(m.react[stream]))
+	for k, v := range m.react[stream] {
+		out[k] = v
+	}
+	return out, nil
 }
 
 func (m *MemoryPresence) Join(_ context.Context, stream, account string) (bool, error) {
@@ -94,6 +119,7 @@ func (m *MemoryPresence) Forget(_ context.Context, stream string) error {
 	defer m.mu.Unlock()
 	delete(m.seen, stream)
 	delete(m.unique, stream)
+	delete(m.react, stream)
 	return nil
 }
 

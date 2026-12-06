@@ -1,0 +1,273 @@
+"use client";
+
+// Right column of the vault (Figma file A, Web pages 07 "Your Measurements"):
+// the confidence banner, the Women and Men sets, the in and cm switch, one
+// row per field, Save to Vault, the privacy line with Download My Data and
+// Delete All, and the Help link.
+import clsx from "clsx";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
+import type { UnitSystem } from "@/lib/height";
+import {
+  MANUAL_TEMPLATES,
+  type Measurement,
+  type MeasurementTemplate,
+} from "@/models/entities/measurement";
+import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import { DialogAction } from "./DialogAction";
+import { accuracyText, LOW_CONFIDENCE, valueText } from "./vault-data";
+
+export const HELP_HREF = "https://clients.cuesoft.io";
+export const ACCOUNT_DATA_HREF = "/dashboard/settings/account";
+
+const PILL =
+  "h-9 min-w-12 cursor-pointer rounded-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none";
+
+function Pill({
+  selected,
+  onClick,
+  children,
+  label,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  children: string;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      aria-label={label}
+      onClick={onClick}
+      className={clsx(
+        PILL,
+        selected
+          ? "bg-accent-start/14 text-text"
+          : "text-text-2 hover:bg-border/40 active:bg-border/70",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Back arrow, title and Help; the phone shows it above the summary card. */
+export function MeasurementsHeader({
+  onBack,
+  className,
+}: {
+  onBack: () => void;
+  className: string;
+}) {
+  return (
+    <header className={clsx("h-14 items-center", className)}>
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label="Back"
+        className="-ml-1 grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-border/40 active:bg-border/70 motion-reduce:transition-none"
+      >
+        <ChevronLeft size={24} aria-hidden />
+      </button>
+      <h1 className="flex-1 text-center text-body-lg font-semibold text-text">
+        Your Measurements
+      </h1>
+      <a
+        href={HELP_HREF}
+        target="_blank"
+        rel="noreferrer"
+        className="cursor-pointer text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none"
+      >
+        Help
+      </a>
+    </header>
+  );
+}
+
+export interface MeasurementsPanelProps {
+  template: MeasurementTemplate;
+  onTemplateChange: (template: MeasurementTemplate) => void;
+  system: UnitSystem;
+  onSystemChange: (system: UnitSystem) => void;
+  values: Map<string, Measurement>;
+  /** Confidence read of the scan on show, null for tape values. */
+  confidence: { lowCount: number } | null;
+  onRowClick: () => void;
+  canSave: boolean;
+  saving: boolean;
+  onSave: () => void;
+  onBack: () => void;
+}
+
+export function MeasurementsPanel({
+  template,
+  onTemplateChange,
+  system,
+  onSystemChange,
+  values,
+  confidence,
+  onRowClick,
+  canSave,
+  saving,
+  onSave,
+  onBack,
+}: MeasurementsPanelProps) {
+  const metrics = MANUAL_TEMPLATES[template];
+  return (
+    <section
+      aria-label="Your measurements"
+      className="flex min-w-0 flex-col gap-4"
+      data-testid="measurements-panel"
+    >
+      <MeasurementsHeader onBack={onBack} className="hidden min-[900px]:flex" />
+
+      {confidence ? (
+        <div
+          data-testid="confidence-summary"
+          className="flex items-center gap-3 rounded-card border border-border bg-bg-elev p-3"
+        >
+          <span
+            aria-hidden
+            className={clsx(
+              "grid size-9 shrink-0 place-items-center rounded-pill",
+              confidence.lowCount > 0
+                ? "bg-warn/14 text-warn"
+                : "bg-success/14 text-success",
+            )}
+          >
+            <Check size={18} />
+          </span>
+          <div className="flex min-w-0 flex-col">
+            <span
+              className={clsx(
+                "text-body font-semibold",
+                confidence.lowCount > 0
+                  ? "text-warn-text"
+                  : "text-success-text",
+              )}
+            >
+              {confidence.lowCount === 0
+                ? "High Confidence"
+                : confidence.lowCount === 1
+                  ? "1 Field to Verify"
+                  : `${confidence.lowCount} Fields to Verify`}
+            </span>
+            <span className="text-caption text-text-2">
+              {confidence.lowCount === 0
+                ? `Most fields are within ${accuracyText(system)}. Check the sleeve with a tape for best accuracy.`
+                : "Check these with a tape for best accuracy."}
+            </span>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="flex items-center justify-between gap-2">
+        <div role="group" aria-label="Measurement set" className="flex gap-1">
+          <Pill
+            selected={template === "women"}
+            onClick={() => onTemplateChange("women")}
+          >
+            Women
+          </Pill>
+          <Pill
+            selected={template === "men"}
+            onClick={() => onTemplateChange("men")}
+          >
+            Men
+          </Pill>
+        </div>
+        <div role="group" aria-label="Unit" className="flex gap-1">
+          <Pill
+            selected={system === "imperial"}
+            onClick={() => onSystemChange("imperial")}
+            label="Inches"
+          >
+            in
+          </Pill>
+          <Pill
+            selected={system === "metric"}
+            onClick={() => onSystemChange("metric")}
+            label="Centimetres"
+          >
+            cm
+          </Pill>
+        </div>
+      </div>
+
+      <ul
+        data-testid="vault-grid"
+        className="flex max-h-[min(460px,calc(100dvh-440px))] min-h-[220px] flex-col overflow-y-auto"
+      >
+        {metrics.map((metric) => {
+          const m = values.get(metric.name);
+          const low =
+            m?.confidence !== null &&
+            m?.confidence !== undefined &&
+            m.confidence < LOW_CONFIDENCE;
+          const name = humanizeMeasureName(metric.name);
+          const text = valueText(m?.value_cm, system);
+          return (
+            <li key={metric.name} className="border-b border-border">
+              <button
+                type="button"
+                onClick={onRowClick}
+                data-testid={`measure-row-${metric.name}`}
+                aria-label={`${name} ${text}${low ? ", verify with a tape" : ""}, view history`}
+                className="flex min-h-[46px] w-full cursor-pointer items-center gap-2 px-1 py-3 text-left transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
+              >
+                <span className="text-body text-text">{name}</span>
+                {low ? (
+                  <span
+                    aria-hidden
+                    data-testid="low-confidence"
+                    className="size-2 rounded-pill bg-warn"
+                  />
+                ) : null}
+                <span className="grow" />
+                <span className="text-body tabular-nums text-text-2">
+                  {text}
+                </span>
+                <ChevronRight
+                  size={18}
+                  aria-hidden
+                  className="shrink-0 text-text-2"
+                />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <DialogAction
+        kind="primary"
+        disabled={!canSave}
+        loading={saving}
+        onClick={onSave}
+        data-testid="save-to-vault"
+        className="w-full"
+      >
+        Save to Vault
+      </DialogAction>
+
+      <p className="text-caption text-text-2">
+        Your measurements are private. Only a designer you send a request to
+        sees a snapshot, and capture photos are deleted after processing.
+      </p>
+      <div className="flex flex-wrap items-center gap-4">
+        <Link
+          href={ACCOUNT_DATA_HREF}
+          className="cursor-pointer px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none"
+        >
+          Download My Data
+        </Link>
+        <Link
+          href={ACCOUNT_DATA_HREF}
+          className="inline-flex h-10 cursor-pointer items-center rounded-card bg-error px-5 text-body font-semibold text-on-accent transition-[filter] duration-120 ease-standard hover:brightness-95 active:brightness-90 motion-reduce:transition-none"
+        >
+          Delete All
+        </Link>
+      </div>
+    </section>
+  );
+}
