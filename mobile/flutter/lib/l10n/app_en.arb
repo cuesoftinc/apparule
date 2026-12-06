@@ -2452,5 +2452,38 @@
   "storyShutterLabel": "Take photo",
   "@storyShutterLabel": {
     "description": "Story capture shutter."
+  },
+  "lookSheetRequest": "Request This Look",
+  "@lookSheetRequest": {
+    "description": "iPad Look Sheet: the request button."
+  },
+  "lookSheetReady": "Made to Measure, ready in {days} days",
+  "@lookSheetReady": {
+    "description": "iPad Look Sheet: the made to measure terms.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "lookSheetErrorTitle": "Couldn’t load this look",
+  "@lookSheetErrorTitle": {
+    "description": "iPad Look Sheet: the error state title."
+  },
+  "repostSheetAdd": "Repost to Your Profile",
+  "@repostSheetAdd": {
+    "description": "iPad Repost Sheet: the repost row."
+  },
+  "repostSheetRemove": "Remove Repost",
+  "@repostSheetRemove": {
+    "description": "iPad Repost Sheet: the row while reposted."
+  },
+  "repostRemovedToast": "Repost removed",
+  "@repostRemovedToast": {
+    "description": "iPad toast after removing a repost."
+  },
+  "repostFailedToast": "Couldn’t repost. Try again.",
+  "@repostFailedToast": {
+    "description": "iPad toast when a repost fails."
   }
 }
