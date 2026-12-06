@@ -3,11 +3,9 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/coming_soon_screen.dart';
 import 'package:apparule/src/core/ui/cover_picker.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
@@ -31,15 +29,13 @@ import 'package:material_ui/material_ui.dart';
 /// The Reel details form (Figma `Reel Creator · Details`): the trim bar, the
 /// cover, the caption, the tagged look with its price, and Post Reel.
 /// Loading is the form's skeleton, Error the check that failed (the button
-/// reads Try Again), No Access an account that is not a designer. Medium and
-/// expanded windows only; the phone keeps its placeholder.
+/// reads Try Again), No Access an account that is not a designer. The same
+/// screen on every window.
 class ReelDetailsScreen extends StatelessWidget {
   const ReelDetailsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => context.windowClass.isCompact
-      ? const ComingSoonScreen(title: 'New Reel')
-      : const _ReelDetails();
+  Widget build(BuildContext context) => const _ReelDetails();
 }
 
 class _ReelDetails extends ConsumerStatefulWidget {
@@ -64,7 +60,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     // A screen opened without a recording works on the sample Reel.
     unawaited(
       Future<void>.microtask(() {
-        if (mounted && notifier.draft.poster == null) {
+        if (mounted && !notifier.draft.hasMedia) {
           notifier.draft = ReelDraft.sample();
         }
       }),

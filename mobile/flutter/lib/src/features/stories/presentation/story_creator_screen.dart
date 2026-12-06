@@ -19,6 +19,7 @@ import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
+import 'package:apparule/src/core/video/clip_preview.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -65,6 +66,16 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   _CameraState _camera = _CameraState.starting;
   bool _photoFailed = false;
   String? _path;
+
+  /// A still of a recorded clip, for the thumbnails; null for a photo or a
+  /// picked clip.
+  String? _poster;
+  static const Duration _clipLimit = Duration(seconds: 15);
+  static const Duration _clipLeast = Duration(seconds: 1);
+  Timer? _ticker;
+  Stopwatch? _watch;
+  bool _recording = false;
+  double _recorded = 0;
   String _text = '';
   bool _editingText = false;
   final TextEditingController _textController = TextEditingController();
@@ -87,6 +98,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
 
   @override
   void dispose() {
+    _ticker?.cancel();
     _textController.dispose();
     _textFocus.dispose();
     unawaited(_cameraService.release());
@@ -126,17 +138,85 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     }
   }
 
-  Future<void> _pick() async {
-    final picked = await ref
-        .read(mediaPickerServiceProvider)
-        .pickImages(limit: 1);
-    if (picked.isNotEmpty) _open(picked.first.url);
+  Future<void> _hold() async {
+    final camera = _cameraService;
+    if (_camera != _CameraState.ready || _recording || camera is! VideoCamera) {
+      return;
+    }
+    try {
+      await camera.startVideo();
+    } on Object {
+      if (mounted) setState(() => _camera = _CameraState.failed);
+      return;
+    }
+    _watch = Stopwatch()..start();
+    if (!mounted) return;
+    setState(() {
+      _recording = true;
+      _recorded = 0;
+    });
+    _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      final took = _watch!.elapsed;
+      if (took >= _clipLimit) {
+        unawaited(_letGo());
+      } else {
+        setState(() => _recorded = took.inMilliseconds / _clipLimit.inMilliseconds);
+      }
+    });
   }
 
-  void _open(String path) {
+  Future<void> _letGo() async {
+    final camera = _cameraService;
+    if (!_recording || camera is! VideoCamera) return;
+    _ticker?.cancel();
+    final took = _watch!.elapsed;
+    setState(() {
+      _recording = false;
+      _recorded = 0;
+    });
+    try {
+      final clip = await camera.stopVideo();
+      if (took < _clipLeast) return;
+      if (!isVideoPath(clip.path)) {
+        _open(clip.path);
+        return;
+      }
+      final photo = await _cameraService.takePhoto();
+      final still = File(
+        '${Directory.systemTemp.path}/story-${DateTime.now().millisecondsSinceEpoch}.jpg',
+      );
+      await still.writeAsBytes(photo.bytes);
+      _open(clip.path, poster: still.path);
+    } on Object {
+      if (mounted) setState(() => _camera = _CameraState.failed);
+    }
+  }
+
+  Future<void> _pick() async {
+    final picked = await ref.read(mediaPickerServiceProvider).pickMedia();
+    if (picked == null || !mounted) return;
+    if (isVideoPath(picked.url)) {
+      final length = await clipLength(picked.url);
+      if (!mounted) return;
+      if (length == null) {
+        setState(() => _camera = _CameraState.failed);
+        return;
+      }
+      if (length > _clipLimit + const Duration(milliseconds: 500)) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.storyClipTooLong)));
+        return;
+      }
+    }
+    _open(picked.url);
+  }
+
+  void _open(String path, {String? poster}) {
     if (!mounted) return;
     setState(() {
       _path = path;
+      _poster = poster;
       _photoFailed = false;
       _stage = _Stage.edit;
     });
@@ -426,10 +506,18 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
           kind: CameraChromeKind.story,
           topInset: topInset,
           bottomInset: m.ios ? 68 : 131,
-          shutter: AppShutterButton(
-            onMedia: true,
-            onPressed: ready ? () => unawaited(_shoot()) : null,
-            semanticLabel: l10n.storyShutterLabel,
+          shutter: GestureDetector(
+            onLongPressStart: (_) => unawaited(_hold()),
+            onLongPressEnd: (_) => unawaited(_letGo()),
+            onLongPressCancel: () => unawaited(_letGo()),
+            child: AppShutterButton(
+              onMedia: true,
+              kind: _recording ? ShutterKind.video : ShutterKind.photo,
+              recording: _recording,
+              progress: _recorded,
+              onPressed: ready ? () => unawaited(_shoot()) : null,
+              semanticLabel: l10n.storyShutterLabel,
+            ),
           ),
           tools: const <CreatorToolSpec>[
             CreatorToolSpec(
@@ -564,6 +652,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
             final edit = Stack(
               fit: StackFit.expand,
               children: <Widget>[
+                if (isVideoPath(_path!))
+                  ClipPreview(path: _path!)
+                else
                 Image(
                   image: seedMediaImage(_path!),
                   fit: BoxFit.cover,
@@ -751,6 +842,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     setState(() {
       _stage = _Stage.capture;
       _path = null;
+      _poster = null;
       _photoFailed = false;
     });
   }
@@ -808,7 +900,8 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         ),
       );
     }
-    final image = seedMediaImage(_path!);
+    final clipOnly = isVideoPath(_path!) && _poster == null;
+    final image = clipOnly ? null : seedMediaImage(_poster ?? _path!);
     final action = Button(
       label: failed ? l10n.homeTryAgain : l10n.storyPostDone,
       kind: failed ? ButtonKind.primary : ButtonKind.secondary,
@@ -837,6 +930,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   width: 118,
                   height: 148,
                   radius: context.appRadii.sm,
+                  child: clipOnly ? ClipPreview(path: _path!) : null,
                 ),
               ),
               const SizedBox(height: 24),

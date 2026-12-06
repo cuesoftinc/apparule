@@ -119,7 +119,8 @@ class ReelRepositoryFake implements ReelRepository {
 
   @override
   Future<Reel> post({
-    required String posterAsset,
+    String? posterAsset,
+    String? videoPath,
     required Duration duration,
     String? caption,
     String? lookPostId,

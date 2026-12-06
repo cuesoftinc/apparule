@@ -7,12 +7,12 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
-import 'package:apparule/src/core/ui/coming_soon_screen.dart';
 import 'package:apparule/src/core/ui/loading_state.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/video/clip_preview.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
@@ -26,17 +26,14 @@ import 'package:url_launcher/url_launcher.dart';
 enum _CameraState { starting, ready, denied, failed }
 
 /// The Reel recorder (Figma `Reel Creator · Record`): the camera in a card
-/// on the dark ground, hold the shutter to record up to 90 s. Loading is the
-/// camera starting, Error the camera that would not open, No Access an
-/// account that is not a designer. Medium and expanded windows only; the
-/// phone keeps its placeholder.
+/// on the dark ground, hold the shutter to record up to 20 s (ruling C64).
+/// Loading is the camera starting, Error the camera that would not open, No
+/// Access an account that is not a designer. The same screen on every window.
 class ReelRecordScreen extends StatelessWidget {
   const ReelRecordScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => context.windowClass.isCompact
-      ? const ComingSoonScreen(title: 'New Reel')
-      : const _ReelCamera();
+  Widget build(BuildContext context) => const _ReelCamera();
 }
 
 class _ReelCamera extends ConsumerStatefulWidget {
@@ -47,7 +44,7 @@ class _ReelCamera extends ConsumerStatefulWidget {
 }
 
 class _ReelCameraState extends ConsumerState<_ReelCamera> {
-  static const Duration _limit = Duration(seconds: 90);
+  static const Duration _limit = Duration(seconds: 20);
   static const Duration _least = Duration(seconds: 3);
 
   _CameraState _camera = _CameraState.starting;
@@ -94,6 +91,14 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
   void _hold() {
     if (_camera != _CameraState.ready || _recording) return;
     _watch = Stopwatch()..start();
+    final camera = _service;
+    if (camera is VideoCamera) {
+      unawaited(
+        camera.startVideo().catchError((Object _) {
+          if (mounted) setState(() => _camera = _CameraState.failed);
+        }),
+      );
+    }
     setState(() {
       _recording = true;
       _elapsed = Duration.zero;
@@ -126,6 +131,16 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     }
     final clip = took > _limit ? _limit : took;
     try {
+      final camera = _service;
+      if (camera is VideoCamera) {
+        final recorded = await camera.stopVideo();
+        if (isVideoPath(recorded.path)) {
+          _open(null, clip, video: recorded.path);
+        } else {
+          _open(recorded.path, clip);
+        }
+        return;
+      }
       final photo = await _service.takePhoto();
       final file = File(
         '${Directory.systemTemp.path}/reel-${DateTime.now().millisecondsSinceEpoch}.jpg',
@@ -138,17 +153,35 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
   }
 
   Future<void> _pick() async {
-    final picked = await ref
-        .read(mediaPickerServiceProvider)
-        .pickImages(limit: 1);
-    if (picked.isNotEmpty) _open(picked.first.url, const Duration(seconds: 30));
+    final picked = await ref.read(mediaPickerServiceProvider).pickVideo();
+    if (picked == null || !mounted) return;
+    if (!isVideoPath(picked.url)) {
+      _open(picked.url, const Duration(seconds: 30));
+      return;
+    }
+    final length = await clipLength(picked.url);
+    if (!mounted) return;
+    if (length == null) {
+      setState(() => _camera = _CameraState.failed);
+    } else if (length > _limit + const Duration(milliseconds: 500)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.reelTooLong)));
+    } else if (length < _least) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.reelTooShort)));
+    } else {
+      _open(null, length, video: picked.url);
+    }
   }
 
-  void _open(String poster, Duration clip) {
+  void _open(String? poster, Duration clip, {String? video}) {
     if (!mounted) return;
     ref.read(reelPostProvider.notifier).cancel();
     ref.read(reelDraftProvider.notifier).draft = ReelDraft(
       poster: poster,
+      video: video,
       clip: clip,
     );
     unawaited(const ReelDetailsRoute().push<void>(context));

@@ -2,10 +2,9 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/coming_soon_screen.dart';
+import 'package:apparule/src/core/video/clip_preview.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -19,15 +18,13 @@ import 'package:material_ui/material_ui.dart';
 /// The Reel posting screen (Figma `Reel Creator · Posting`): the poster, a
 /// processing card that follows the file up and through the rules check, and
 /// Done, because the person may leave while it finishes. Loading is the
-/// check, Error the post that failed (Try Again). Medium and expanded
-/// windows only; the phone keeps its placeholder.
+/// check, Error the post that failed (Try Again). The same screen on every
+/// window.
 class ReelPostingScreen extends StatelessWidget {
   const ReelPostingScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => context.windowClass.isCompact
-      ? const ComingSoonScreen(title: 'Posting')
-      : const _ReelPosting();
+  Widget build(BuildContext context) => const _ReelPosting();
 }
 
 class _ReelPosting extends ConsumerStatefulWidget {
@@ -46,7 +43,7 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
     unawaited(
       Future<void>.microtask(() async {
         if (!mounted) return;
-        if (draft.draft.poster == null) draft.draft = ReelDraft.sample();
+        if (!draft.draft.hasMedia) draft.draft = ReelDraft.sample();
         if (ref.read(reelPostProvider).phase == ReelPostPhase.idle) {
           await post.start();
         }
@@ -132,12 +129,21 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
         child: Column(
           children: <Widget>[
             Center(
-              child: AppPhoto(
-                image: image,
-                width: 118,
-                height: 148,
-                radius: context.appRadii.sm,
-              ),
+              child: draft.poster == null && draft.video != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(context.appRadii.sm),
+                      child: SizedBox(
+                        width: 118,
+                        height: 148,
+                        child: ClipPreview(path: draft.video!),
+                      ),
+                    )
+                  : AppPhoto(
+                      image: image,
+                      width: 118,
+                      height: 148,
+                      radius: context.appRadii.sm,
+                    ),
             ),
             const SizedBox(height: AppSpaceTokens.s24),
             ProcessingCard(
