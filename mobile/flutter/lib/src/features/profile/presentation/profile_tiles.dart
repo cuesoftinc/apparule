@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
@@ -91,6 +92,10 @@ profileTilesProvider = FutureProvider.autoDispose
 /// gaps (Figma `Profile · Designer Looks`).
 const double _tileAspect = 129.667 / 172;
 
+/// The phone's tile, or the squarer tile of the iPad frames.
+double _aspectOf(BuildContext context) =>
+    context.windowClass.isCompact ? _tileAspect : AdaptiveMetrics.tileAspect;
+
 /// The content sliver of the selected tab: the grid, six skeleton tiles
 /// while the list loads, the tab's empty state, its error with Try Again, or
 /// the private-account message. [looks] feeds the Looks tab.
@@ -155,11 +160,11 @@ class ProfileTabSliver extends ConsumerWidget {
     return SliverPadding(
       padding: appScrollPadding(context, EdgeInsets.zero),
       sliver: SliverGrid(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 3,
           mainAxisSpacing: AppSpaceTokens.s2,
           crossAxisSpacing: AppSpaceTokens.s2,
-          childAspectRatio: _tileAspect,
+          childAspectRatio: _aspectOf(context),
         ),
         delegate: SliverChildBuilderDelegate(childCount: tiles.length, (
           context,
@@ -223,11 +228,11 @@ class ProfileTilesSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SliverGrid(
-    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
       crossAxisCount: 3,
       mainAxisSpacing: AppSpaceTokens.s2,
       crossAxisSpacing: AppSpaceTokens.s2,
-      childAspectRatio: _tileAspect,
+      childAspectRatio: _aspectOf(context),
     ),
     delegate: SliverChildBuilderDelegate(
       childCount: 6,
