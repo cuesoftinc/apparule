@@ -33,7 +33,10 @@ type MessageInput struct {
 }
 
 var (
-	linkRe    = regexp.MustCompile(`(?i)\b(?:https?://|www\.)\S+`)
+	// linkRe matches what a reader would tap: a scheme, www, an address, or a bare host.tld.
+	linkRe = regexp.MustCompile(`(?i)(?:\b(?:[a-z][a-z0-9+.-]{1,15}://|(?:mailto|tel|sms|sip|javascript|data|file|intent|whatsapp):)\S+` +
+		`|\b[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+\b` +
+		`|\b(?:www\.)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}\b(?:[/?#:]\S*)?)`)
 	reactions = map[string]bool{"love": true, "fire": true, "clap": true, "laugh": true, "wow": true, "sad": true}
 )
 
@@ -229,6 +232,13 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 			return nil, err
 		}
 	}
+	if c.Kind == conversationKindDirect && (c.MyState == conversationStateLeft || c.MyState == conversationStateRemoved) {
+		// Someone who declined sees only their own row until they are back in.
+		if err := s.reopen(ctx, tx, p, c); err != nil {
+			return nil, err
+		}
+		c.MyState = conversationStateActive
+	}
 	members, err := repository.MembersOf(ctx, tx, c.ID)
 	if err != nil {
 		return nil, err
@@ -318,7 +328,7 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 			if err := s.startLimits(ctx, tx, p.AccountID, !followsMe[o.AccountID]); err != nil {
 				return nil, err
 			}
-			if err := repository.SetMemberState(ctx, tx, c.ID, o.AccountID, state); err != nil {
+			if err := s.setMemberState(ctx, tx, c.ID, o.AccountID, state); err != nil {
 				return nil, err
 			}
 			if found {
@@ -348,6 +358,19 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 				if o.State == conversationStateActive && !followsMe[o.AccountID] {
 					return nil, errMessagingUnavailable()
 				}
+			}
+		}
+		// A group is a request to each person in Requests who does not follow
+		// the sender: one message each until they accept (D71).
+		for _, o := range others {
+			if o.State != conversationStateRequest || followsMe[o.AccountID] {
+				continue
+			}
+			strangerDirect = true
+			if n, err := repository.SentSince(ctx, tx, c.ID, p.AccountID, o.JoinedAt); err != nil {
+				return nil, err
+			} else if n >= 1 {
+				return nil, errRequestPending()
 			}
 		}
 	}
@@ -389,7 +412,7 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 func (s *Services) reopen(ctx context.Context, tx pgx.Tx, p *Principal, c *repository.ConvRow) error {
 	switch c.MyState {
 	case conversationStateLeft, conversationStateRemoved:
-		if err := repository.SetMemberState(ctx, tx, c.ID, p.AccountID, conversationStateActive); err != nil {
+		if err := s.setMemberState(ctx, tx, c.ID, p.AccountID, conversationStateActive); err != nil {
 			return err
 		}
 	case conversationStateRequest:

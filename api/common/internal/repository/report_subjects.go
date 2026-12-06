@@ -338,12 +338,18 @@ func InsertEvidence(ctx context.Context, tx pgx.Tx, e NewEvidence) error {
 	})
 }
 
-// DeleteEvidence drops the holds on a subject (a dismissed report) and returns
-// the copied object keys to delete once the transaction commits.
+// DeleteEvidence drops the holds that belong to dismissed reports on a subject
+// and returns the copied object keys to delete once the transaction commits.
+// A hold stays while any other report on the subject is open or was actioned:
+// it is the proof for that report.
 func DeleteEvidence(ctx context.Context, tx pgx.Tx, kind, subjectID string) ([]string, error) {
 	var keys []string
 	err := Bypass(ctx, tx, func() error {
-		_, err := heldKeys(ctx, tx, &keys, `DELETE FROM evidence_hold WHERE subject_kind = $1 AND subject_id = $2 RETURNING object_keys`, kind, subjectID)
+		_, err := heldKeys(ctx, tx, &keys, `DELETE FROM evidence_hold h WHERE h.subject_kind = $1 AND h.subject_id = $2
+			AND EXISTS (SELECT 1 FROM report d WHERE d.id = h.report_id AND d.status = 'dismissed')
+			AND NOT EXISTS (SELECT 1 FROM report r WHERE r.subject_kind = h.subject_kind AND r.subject_id = h.subject_id
+				AND r.status IN ('open', 'actioned'))
+			RETURNING h.object_keys`, kind, subjectID)
 		return err
 	})
 	return keys, err

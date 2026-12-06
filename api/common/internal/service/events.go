@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata" // the runtime image has no zoneinfo
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -180,8 +181,30 @@ func (s *Services) EventCalendar(ctx context.Context, p *Principal, id string) (
 	return icsOf(e, s.Now()), nil
 }
 
+// icsEscape makes a value safe inside one content line: every kind of line
+// break (CRLF, LF and a lone CR) becomes the escaped \n, so a value can never
+// start a new calendar field.
 func icsEscape(s string) string {
-	return strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\r\n", `\n`, "\n", `\n`).Replace(s)
+	escaped := strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\r\n", `\n`, "\n", `\n`, "\r", `\n`).Replace(s)
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, escaped)
+}
+
+// hasControl reports a control character; a description may carry line breaks and tabs.
+func hasControl(s string, allowBreaks bool) bool {
+	for _, r := range s {
+		if allowBreaks && (r == '\n' || r == '\r' || r == '\t') {
+			continue
+		}
+		if unicode.IsControl(r) {
+			return true
+		}
+	}
+	return false
 }
 
 // icsFold wraps a content line at 75 octets (RFC 5545 §3.1).
@@ -339,6 +362,9 @@ func (s *Services) validateEvent(w *repository.EventWrite, creating bool) error 
 	if utf8.RuneCountInString(w.Description) > 2000 {
 		return invalid("Description is at most 2000 characters")
 	}
+	if hasControl(w.Title, false) || hasControl(w.Description, true) {
+		return invalid("Title and description can't hold control characters")
+	}
 	if !tzNameRe.MatchString(w.Timezone) {
 		return invalid("timezone must be an IANA name such as Africa/Lagos")
 	}
@@ -352,6 +378,9 @@ func (s *Services) validateEvent(w *repository.EventWrite, creating bool) error 
 		w.Venue.Name, w.Venue.City, w.Venue.Country = strings.TrimSpace(w.Venue.Name), strings.TrimSpace(w.Venue.City), strings.TrimSpace(w.Venue.Country)
 		if w.Venue.Name == "" || w.Venue.City == "" || w.Venue.Country == "" {
 			return invalid("venue needs a name, city and country")
+		}
+		if hasControl(w.Venue.Name, false) || hasControl(w.Venue.City, false) || hasControl(w.Venue.Country, false) {
+			return invalid("venue can't hold control characters")
 		}
 	}
 	if w.Venue == nil && !w.Online {

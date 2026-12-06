@@ -397,9 +397,12 @@ func (s *Services) SetCommentLike(ctx context.Context, p *Principal, commentID s
 	if err := active(p); err != nil {
 		return nil, err
 	}
+	if err := s.take(ctx, p, ratelimit.Rule{Name: "social", Max: int64(s.Config.Limits.SocialPerMin), Window: time.Minute}); err != nil {
+		return nil, err
+	}
 	var out *model.Comment
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		postID, err := repository.CommentPost(ctx, tx, commentID)
+		postID, err := repository.CommentPost(ctx, tx, p.AccountID, commentID)
 		if err != nil {
 			return err
 		}
@@ -423,7 +426,7 @@ func (s *Services) AddShare(ctx context.Context, p *Principal, postID string) (i
 			return err
 		}
 		var err error
-		n, err = repository.AddShare(ctx, tx, postID)
+		n, err = repository.AddShare(ctx, tx, postID, p.AccountID)
 		return err
 	})
 	return n, err
@@ -444,6 +447,13 @@ func (s *Services) Profile(ctx context.Context, p *Principal, username string) (
 				return err
 			}
 			profile := publicDesigner(d)
+			if d.AccountID != p.AccountID {
+				adult, err := isAdult(ctx, tx, d.AccountID)
+				if err != nil {
+					return err
+				}
+				profile.Location = publicCity(profile.Location, adult)
+			}
 			out = &model.PublicProfile{Kind: "designer", Designer: &profile, ViewerFollows: &follows, ViewerIsSelf: d.AccountID == p.AccountID}
 			return nil
 		}
@@ -457,10 +467,23 @@ func (s *Services) Profile(ctx context.Context, p *Principal, username string) (
 		if err := hidden(repository.Blocked(ctx, tx, p.AccountID, id)); err != nil {
 			return err
 		}
+		if id != p.AccountID {
+			acc.Location = nil
+		}
 		out = &model.PublicProfile{Kind: "user", Account: &acc, ViewerIsSelf: id == p.AccountID}
 		return nil
 	})
 	return out, err
+}
+
+// publicCity is all a stranger sees of a designer's location: the business
+// city of a designer aged 18 and over, and nothing for a 13 to 17 account or
+// one with no band. Only the owner reads the full location.
+func publicCity(loc *model.Location, adult bool) *model.Location {
+	if loc == nil || !adult || loc.City == "" {
+		return nil
+	}
+	return &model.Location{City: loc.City}
 }
 
 // publicDesigner hides the payout details of someone else's profile.

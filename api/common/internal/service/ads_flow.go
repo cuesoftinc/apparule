@@ -44,6 +44,7 @@ func (s *Services) SubmitAdCampaign(ctx context.Context, p *Principal, id string
 		return nil, err
 	}
 	var req AdPolicyRequest
+	var checked string
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
 		c, err := repository.GetAdCampaign(ctx, tx, id, false)
 		if err != nil {
@@ -61,6 +62,7 @@ func (s *Services) SubmitAdCampaign(ctx context.Context, p *Principal, id string
 		if req, err = s.policyRequest(ctx, tx, c); err != nil {
 			return err
 		}
+		checked = checkedContent(req, c)
 		return nil
 	}); err != nil {
 		return nil, err
@@ -78,6 +80,15 @@ func (s *Services) SubmitAdCampaign(ctx context.Context, p *Principal, id string
 		if c.Status != "draft" {
 			return adNotEditable("Only a draft can be submitted")
 		}
+		// The verdict belongs to the content that was checked: an edit made while
+		// the policy was answering must be checked again, not approved on the old answer.
+		now, err := s.policyRequest(ctx, tx, c)
+		if err != nil {
+			return err
+		}
+		if checkedContent(now, c) != checked {
+			return conflict("campaign_changed", "The ad changed while it was being checked; submit it again")
+		}
 		c.Status = "in_review"
 		if err := s.applyPolicy(ctx, tx, c, res); err != nil {
 			return err
@@ -89,6 +100,12 @@ func (s *Services) SubmitAdCampaign(ctx context.Context, p *Principal, id string
 		return nil, err
 	}
 	return s.adOut(ctx, row), nil
+}
+
+// checkedContent is what a policy verdict is bound to: the text it read and
+// the post and picture behind it.
+func checkedContent(req AdPolicyRequest, c *repository.AdCampaignRow) string {
+	return fmt.Sprintf("%v|%s|%s", req, deref(c.Creative.PostID), deref(c.Creative.MediaID))
 }
 
 func (s *Services) policyRequest(ctx context.Context, tx pgx.Tx, c *repository.AdCampaignRow) (AdPolicyRequest, error) {
@@ -141,6 +158,7 @@ func (s *Services) applyPolicy(ctx context.Context, tx pgx.Tx, c *repository.AdC
 // is away leaves it pending.
 func (s *Services) reviewCampaign(ctx context.Context, id string) error {
 	var req AdPolicyRequest
+	var checked string
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		c, err := repository.GetAdCampaign(ctx, tx, id, false)
 		if err != nil {
@@ -149,8 +167,11 @@ func (s *Services) reviewCampaign(ctx context.Context, id string) error {
 		if !awaitsReview(c) {
 			return errSkip
 		}
-		req, err = s.policyRequest(ctx, tx, c)
-		return err
+		if req, err = s.policyRequest(ctx, tx, c); err != nil {
+			return err
+		}
+		checked = checkedContent(req, c)
+		return nil
 	})
 	if errors.Is(err, errSkip) {
 		return nil
@@ -173,6 +194,13 @@ func (s *Services) reviewCampaign(ctx context.Context, id string) error {
 		}
 		if !awaitsReview(c) {
 			return nil
+		}
+		now, err := s.policyRequest(ctx, tx, c)
+		if err != nil {
+			return err
+		}
+		if checkedContent(now, c) != checked {
+			return nil // edited meanwhile: stays pending and the sweep checks the new content
 		}
 		if err := s.applyPolicy(ctx, tx, c, res); err != nil {
 			return err
