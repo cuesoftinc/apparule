@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 /// What a report is about (D81).
 enum ReportSubjectKind {
   post,
+  comment,
   reel,
   story,
   live,

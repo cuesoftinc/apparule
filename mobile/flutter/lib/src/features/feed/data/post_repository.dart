@@ -3,7 +3,6 @@ import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
-import 'package:apparule/src/features/feed/domain/report_reason.dart';
 import 'package:apparule/src/features/feed/domain/story_rail_entry.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -67,10 +66,6 @@ abstract class PostRepository {
 
   /// C11 comment heart toggle.
   Future<PostComment> toggleCommentLike(String commentId);
-
-  /// SOC-009 moderation report on a post (web store `fileReport('post',…)`
-  /// parity) — the PostCard ⋯ overflow's report flow.
-  Future<void> reportPost(String postId, ReportReason reason, {String? detail});
 
   /// The C9 `/profile/{username}` header — counts derive from the same
   /// follow graph the feed re-derives from (the web store's P1 realism
