@@ -89,7 +89,7 @@ class StoryCardFrame extends StatelessWidget {
             height: card.height,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: context.appColors.bgSurface,
+                color: context.appColors.overlayScrim,
                 borderRadius: BorderRadius.circular(StoryCard.radius),
               ),
             ),
@@ -165,15 +165,25 @@ class StoryGround extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Theme(
-    data: AppTheme.dark(),
-    child: Builder(
-      builder: (context) => AnnotatedRegion<SystemUiOverlayStyle>(
+  Widget build(BuildContext context) {
+    // A medium or expanded window keeps the app's own mode: the ground and
+    // the card follow Light and Dark as the iPad frames do.
+    if (!WindowClass.of(context.windowSize).isCompact) {
+      return AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: ColoredBox(color: context.appColors.bgImmersive, child: child),
+      );
+    }
+    return Theme(
+      data: AppTheme.dark(),
+      child: Builder(
+        builder: (context) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light,
+          child: ColoredBox(color: context.appColors.bgImmersive, child: child),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Story Viewer · Loading: skeleton media, the empty progress bar and the
