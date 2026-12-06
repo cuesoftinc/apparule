@@ -24,10 +24,7 @@ class SplitPanes extends StatelessWidget {
   /// The left inset that puts the panes at [AdaptiveMetrics.splitStart].
   static double leftInset(BuildContext context, {AppPlatform? platform}) {
     final ios = AppPlatform.resolve(context, platform).isIos;
-    final clear = ios
-        ? AdaptiveMetrics.railClearIos
-        : AdaptiveMetrics.railClearAndroid;
-    return AdaptiveMetrics.splitStart - clear;
+    return AdaptiveMetrics.splitStart - AdaptiveMetrics.railClear(ios: ios);
   }
 
   @override

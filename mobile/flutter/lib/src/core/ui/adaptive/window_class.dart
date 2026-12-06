@@ -53,37 +53,74 @@ extension WindowContext on BuildContext {
 
 /// Content measures from the iPad frames.
 abstract final class AdaptiveMetrics {
-  /// The side rail's width and its inset from the window's left edge.
-  static const double railWidth = 96;
-  static const double railInset = 12;
+  /// The iOS side rail: a floating 72 by 408 glass pill, 23 from the left
+  /// edge and centred top to bottom, holding seven 58 items 56 apart.
+  static const double railWidth = 72;
+  static const double railHeight = 408;
+  static const double railInset = 23;
+  static const double railItem = 58;
+  static const double railPitch = 56;
 
-  /// Content starts this far from the left once the rail is drawn: the
-  /// floating glass rail (inset plus width), or the docked Android rail.
+  /// The pill's glass edge (1) plus padding (6) on every side.
+  static const double railPadding = 7;
+
+  /// The docked Android rail's width.
+  static const double railWidthAndroid = 96;
+
+  /// The rail's right edge: the floating pill (inset plus width), or the
+  /// docked Android rail.
   static const double railClearIos = railWidth + railInset;
-  static const double railClearAndroid = railWidth;
+  static const double railClearAndroid = railWidthAndroid;
 
-  /// Split panes start a further gap after the rail and end this far from
-  /// the right edge.
-  static const double splitStart = 120;
+  /// The rail's right edge for the platform.
+  static double railClear({required bool ios}) =>
+      ios ? railClearIos : railClearAndroid;
+
+  /// The least gap between the rail and any content beside it.
+  static const double railGap = 16;
+
+  /// Split panes start a gap after the rail and end this far from the right
+  /// edge.
+  static const double splitStart = railClearIos + railGap;
   static const double splitEndGap = 16;
 
-  /// A centred content column: 520 under an 800 window, 560 from 800 up,
-  /// never wider than [available].
-  static double columnWidth(double windowWidth, double available) {
-    final width = windowWidth >= 800 ? 560.0 : 520.0;
-    return width < available ? width : available;
+  /// The widest a column centred on the whole window can be without going
+  /// under the rail.
+  static double columnFit(double windowWidth, double clear) =>
+      windowWidth - 2 * (clear + railGap);
+
+  /// A centred content column, never under the rail: 468 at 744 growing to
+  /// 528 at 834 (two thirds per point), 561 from 840 up.
+  static double columnWidth(double windowWidth, double clear) {
+    final target = windowWidth >= WindowClass.expandedMin
+        ? 561.0
+        : (468 + (windowWidth - 744) * 2 / 3).roundToDouble();
+    final fit = columnFit(windowWidth, clear);
+    return target < fit ? target : fit;
   }
 
   /// A grid tile's width over its height on the iPad frames (the phone's is
   /// 129.667 by 172).
   static const double tileAspect = 0.88;
 
-  /// Discover's column: 584 under an 840 window, 960 from 840 up.
-  static double discoverWidth(WindowClass windowClass) =>
-      windowClass.isExpanded ? 960 : 584;
+  /// Discover's column: the standard column under 840, up to 960 from 840
+  /// up.
+  static double discoverWidth(
+    double windowWidth,
+    WindowClass windowClass,
+    double clear,
+  ) {
+    if (!windowClass.isExpanded) return columnWidth(windowWidth, clear);
+    final fit = columnFit(windowWidth, clear);
+    return fit < 960 ? fit : 960;
+  }
 
-  /// Post detail beside its details (expanded): media 560 plus details 420.
-  static const double postWidth = 980;
+  /// Post detail beside its details (expanded): media 560 plus details 420,
+  /// scaled down to the room beside the rail.
+  static double postWidth(double windowWidth, double clear) {
+    final fit = columnFit(windowWidth, clear);
+    return fit < 980 ? fit : 980;
+  }
 
   /// Discover columns: 3 under 840, 4 from 840.
   static int gridColumns(WindowClass windowClass) =>
