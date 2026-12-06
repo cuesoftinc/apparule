@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_bar.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -238,7 +239,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         );
 
     return Scaffold(
-      backgroundColor: colors.bgGround,
+      backgroundColor: context.pageGround,
       appBar: AppTopBar(
         kind: AppTopBarKind.sub,
         title: l10n.composerTitle,

@@ -11,8 +11,8 @@ import 'package:apparule/src/features/messaging/presentation/messaging_providers
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Messages on the iPad: the inbox beside the open thread. Medium windows
-/// give the list 272, expanded ones a third. A thread opened from another
+/// Messages on an expanded window: the inbox, a third wide, beside the open
+/// thread. A thread opened from another
 /// screen ([openId]) becomes the open one.
 class MessagesSplit extends ConsumerStatefulWidget {
   const MessagesSplit({this.openId, super.key});
@@ -49,9 +49,8 @@ class _MessagesSplitState extends ConsumerState<MessagesSplit> {
   @override
   Widget build(BuildContext context) {
     final open = ref.watch(selectedConversationProvider);
-    final expanded = context.windowClass.isExpanded;
     return SplitPanes(
-      primaryWidth: (width) => expanded ? (width / 3).roundToDouble() : 272,
+      primaryWidth: (width) => (width / 3).roundToDouble(),
       primary: const MessagesScreen(inPanes: true),
       secondary: open == null
           ? const _NoThread()

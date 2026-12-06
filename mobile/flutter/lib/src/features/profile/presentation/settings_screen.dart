@@ -41,7 +41,7 @@ class SettingsScreen extends ConsumerWidget {
       return const SettingsSplit();
     }
 
-    final page = AppHeaderPage(
+    return AppHeaderPage(
       surface: true,
       heading: l10n.settingsTitle,
       backLabel: l10n.settingsBack,
@@ -73,44 +73,6 @@ class SettingsScreen extends ConsumerWidget {
           child: AppFlatSkeleton(),
         ),
       },
-    );
-    // A medium window shows Settings as one centred card on the ground.
-    if (inPanes || !context.windowClass.hasRail) return page;
-    return _SettingsCard(child: page);
-  }
-}
-
-/// The medium window's Settings: a 560 card, every corner round, centred on
-/// the ground.
-class _SettingsCard extends StatelessWidget {
-  const _SettingsCard({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final size = MediaQuery.sizeOf(context);
-    return ColoredBox(
-      color: colors.bgGround,
-      child: Center(
-        child: Container(
-          width: size.width < 592 ? size.width - 32 : 560,
-          height: size.height < 700 ? size.height - 96 : 604,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: colors.bgSurface,
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(color: colors.lineHairline),
-          ),
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            removeBottom: true,
-            child: child,
-          ),
-        ),
-      ),
     );
   }
 }

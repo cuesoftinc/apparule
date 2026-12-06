@@ -89,7 +89,7 @@ void main() {
   group('AdaptiveFrame regions start after the rail', () {
     for (final size in adaptiveSizes.where((s) => s.size.width >= 600)) {
       testWidgets(size.name, (tester) async {
-        final rect = await _contentRect(tester, size.size, '/messages');
+        final rect = await _contentRect(tester, size.size, '/reels');
         expect(rect.left, AdaptiveMetrics.railClearIos);
         expect(rect.right, size.size.width);
       });

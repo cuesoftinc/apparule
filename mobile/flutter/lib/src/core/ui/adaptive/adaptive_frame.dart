@@ -83,7 +83,9 @@ class AdaptiveFrame extends StatelessWidget {
         ? null
         : spec.immersive
         ? colors.bgImmersive
-        : colors.bgGround;
+        : spec.grey
+        ? colors.bgGround
+        : colors.bgSurface;
     return WindowInfo(
       size: size,
       child: ColoredBox(
@@ -96,17 +98,7 @@ class AdaptiveFrame extends StatelessWidget {
               top: 0,
               bottom: 0,
               width: contentWidth,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: column ? colors.bgSurface : null,
-                  border: column
-                      ? Border.symmetric(
-                          vertical: BorderSide(color: colors.lineHairline),
-                        )
-                      : null,
-                ),
-                child: MediaQuery(data: inner, child: child),
-              ),
+              child: MediaQuery(data: inner, child: child),
             ),
             rail,
             Positioned(

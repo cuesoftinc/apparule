@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/double_tap_like.dart';
@@ -165,16 +166,22 @@ class _FeedPostState extends State<FeedPost> {
           if (showMedia)
             Stack(
               children: <Widget>[
-                AspectRatio(
-                  aspectRatio: 393 / 491.25,
-                  child: DoubleTapLike(
-                    enabled:
-                        widget.doubleTapToLike &&
-                        !sponsored &&
-                        widget.onLike != null,
-                    liked: widget.liked,
-                    onLike: widget.onLike,
-                    child: widget.media,
+                ClipRRect(
+                  // The iPad frames round the media.
+                  borderRadius: context.windowClass.isCompact
+                      ? BorderRadius.zero
+                      : BorderRadius.circular(context.appRadii.lg),
+                  child: AspectRatio(
+                    aspectRatio: 393 / 491.25,
+                    child: DoubleTapLike(
+                      enabled:
+                          widget.doubleTapToLike &&
+                          !sponsored &&
+                          widget.onLike != null,
+                      liked: widget.liked,
+                      onLike: widget.onLike,
+                      child: widget.media,
+                    ),
                   ),
                 ),
                 if (widget.mediaCount > 1)

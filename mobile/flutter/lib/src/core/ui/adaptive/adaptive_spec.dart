@@ -38,6 +38,7 @@ class AdaptiveSpec {
     required this.active,
     this.column = AdaptiveColumn.standard,
     this.immersive = false,
+    this.grey = false,
   });
 
   final bool rail;
@@ -51,6 +52,10 @@ class AdaptiveSpec {
 
   /// The route sits on the dark immersive ground (Reels).
   final bool immersive;
+
+  /// The route's own ground is the app's Ground, not the white Surface
+  /// (Capture).
+  final bool grey;
 
   /// The compact frame: nothing added around the phone layout.
   static const AdaptiveSpec phone = AdaptiveSpec(
@@ -103,9 +108,9 @@ AdaptiveSpec adaptiveSpecFor(String path, WindowClass windowClass) {
   if (_under(path, '/reels') || _under(path, '/stories')) {
     kind = AdaptiveFrameKind.region;
     immersive = true;
-  } else if (_under(path, '/messages') && path != '/messages/new') {
+  } else if (expanded && _under(path, '/messages') && path != '/messages/new') {
     kind = AdaptiveFrameKind.region;
-  } else if (path == '/settings' || (expanded && _under(path, '/settings'))) {
+  } else if (expanded && _under(path, '/settings')) {
     kind = AdaptiveFrameKind.region;
   } else if (expanded &&
       (path == '/notifications' || path == '/profile' || path == '/vault')) {
@@ -123,5 +128,6 @@ AdaptiveSpec adaptiveSpecFor(String path, WindowClass windowClass) {
     active: _destinationOf(path),
     column: column,
     immersive: immersive,
+    grey: _under(path, '/capture'),
   );
 }

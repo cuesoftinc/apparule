@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The one breakpoint system, driven by the window's width (never the device
@@ -44,6 +45,13 @@ class WindowInfo extends InheritedWidget {
 }
 
 extension WindowContext on BuildContext {
+  /// The page ground: the app's Ground on a phone, and the one white (Surface)
+  /// ground the iPad frames draw every page on.
+  Color get pageGround {
+    final colors = Theme.of(this).extension<AppColors>()!;
+    return windowClass.isCompact ? colors.bgGround : colors.bgSurface;
+  }
+
   /// The window size: the provided [WindowInfo], else the media size.
   Size get windowSize =>
       WindowInfo.maybeOf(this)?.size ?? MediaQuery.sizeOf(this);
