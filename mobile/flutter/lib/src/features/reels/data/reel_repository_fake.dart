@@ -153,7 +153,7 @@ class ReelRepositoryFake implements ReelRepository {
       avatarAsset: person.avatarAsset,
       caption: caption ?? '',
       posterAsset: posterAsset ?? '',
-      durationMs: duration.inMilliseconds.clamp(3000, 90000),
+      durationMs: duration.inMilliseconds.clamp(3000, 20000),
       likes: 0,
       comments: 0,
       reposts: 0,

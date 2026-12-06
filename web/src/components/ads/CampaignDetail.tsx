@@ -1,0 +1,356 @@
+"use client";
+
+// Campaign Detail pane (AD13): the status, the Spend Bar, the stats, the
+// Daily Chart, the details and the actions of one campaign.
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Bell,
+  CircleAlert,
+  Megaphone,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/Button";
+import { useAdCampaign } from "@/controllers/use-ads";
+import { formatCount } from "@/lib/format";
+import type { AdCampaign, AdReport } from "@/models/entities/ads";
+import { AdsHeader, AdsHeaderAction } from "./AdsHeader";
+import { AdsStateMessage } from "./AdsStateMessage";
+import { CampaignDetailSkeleton } from "./AdsSkeleton";
+import { AdStats } from "./AdStats";
+import { CampaignRow } from "./CampaignRow";
+import { DailyChart } from "./DailyChart";
+import { SpendBar } from "./SpendBar";
+import { weekChart } from "./ad-report";
+import { formatReach, placementSummary } from "./ads-format";
+
+const ADS_HOME = "/dashboard/ads";
+
+function Notice({
+  icon: Icon,
+  tone,
+  title,
+  body,
+}: {
+  icon: LucideIcon;
+  tone: "warn" | "accent";
+  title: string;
+  body: string;
+}) {
+  return (
+    <div className="flex items-center gap-3 border-b border-border px-3 pb-3">
+      <Icon
+        size={22}
+        aria-hidden
+        className={tone === "warn" ? "text-warn" : "text-accent"}
+      />
+      <div className="flex flex-col">
+        <p className="text-body font-semibold text-text">{title}</p>
+        <p className="text-caption text-text-2">{body}</p>
+      </div>
+    </div>
+  );
+}
+
+function DetailRow({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+}) {
+  return (
+    <li className="flex items-center gap-3 px-3 py-1.5">
+      <span className="grid size-9 shrink-0 place-items-center rounded-pill bg-accent-tint text-accent">
+        <Icon size={18} aria-hidden />
+      </span>
+      <span className="flex flex-col">
+        <span className="text-body font-semibold text-text">{label}</span>
+        <span className="text-caption text-text-2">{value}</span>
+      </span>
+    </li>
+  );
+}
+
+function audienceSummary(c: AdCampaign): string {
+  const where = c.audience.regions?.[0]?.city;
+  switch (c.audience.kind) {
+    case "everyone":
+      return where ? `Everyone near ${where}` : "Everyone 18 and over";
+    case "followers":
+      return "People who follow you";
+    default:
+      return where
+        ? `People who like fashion near ${where}`
+        : "People who like fashion";
+  }
+}
+
+function statsFor(report: AdReport | null) {
+  const totals = report?.totals;
+  return [
+    { label: "Reached", value: formatReach(totals?.reach ?? 0) },
+    { label: "Clicks", value: formatCount(totals?.clicks ?? 0) },
+    { label: "Saves", value: formatCount(totals?.saves ?? 0) },
+  ];
+}
+
+export function CampaignDetailPane({
+  id,
+  onChange,
+}: {
+  id: string;
+  /** Called with the campaign after pause or resume, so the list follows. */
+  onChange?: (campaign: AdCampaign) => void;
+}) {
+  const router = useRouter();
+  const { state, reload, act, acting, actionError } = useAdCampaign(
+    id,
+    onChange,
+  );
+
+  const header = (action?: ReactNode) => (
+    <AdsHeader
+      title="Campaign Detail"
+      backHref={ADS_HOME}
+      backLabel="Back to campaigns"
+      action={action}
+      className="px-2"
+    />
+  );
+
+  if (state.status === "loading") {
+    return (
+      <div data-testid="campaign-detail" data-state="loading">
+        {header()}
+        <CampaignDetailSkeleton />
+      </div>
+    );
+  }
+  if (state.status === "error") {
+    return (
+      <div data-testid="campaign-detail" data-state="error">
+        {header()}
+        <AdsStateMessage
+          kind={state.offline ? "offline" : "error"}
+          title={
+            state.offline ? "You are offline" : "Couldn’t load this campaign"
+          }
+          body="Check your connection and try again."
+          actionLabel="Try Again"
+          onAction={reload}
+        />
+      </div>
+    );
+  }
+  if (state.status === "denied") {
+    return (
+      <div data-testid="campaign-detail" data-state="denied">
+        {header()}
+        <AdsStateMessage
+          kind="denied"
+          title="This campaign isn’t available"
+          body="It may have been removed, or it belongs to another account."
+          actionLabel="Back to Campaigns"
+          actionHref={ADS_HOME}
+        />
+      </div>
+    );
+  }
+
+  const { campaign, report } = state.data;
+  const chart = weekChart(report?.rows ?? []);
+  const stats = statsFor(report);
+  const canEnd =
+    campaign.status === "active" ||
+    campaign.status === "paused" ||
+    campaign.status === "scheduled" ||
+    campaign.status === "budget_used";
+  const unshown = chart.summary === null;
+
+  return (
+    <div
+      data-testid="campaign-detail"
+      data-state="ready"
+      data-status={campaign.status}
+      className="flex min-h-full flex-col"
+    >
+      {header(
+        canEnd ? (
+          <AdsHeaderAction href={`${ADS_HOME}/${campaign.id}/end`}>
+            End
+          </AdsHeaderAction>
+        ) : undefined,
+      )}
+      <div className="flex flex-1 flex-col gap-4 px-2 pb-4">
+        <CampaignRow
+          campaign={campaign}
+          href={`${ADS_HOME}/${campaign.id}/review`}
+          metaOverride={
+            campaign.status === "ended"
+              ? `Reached ${formatReach(report?.totals.reach ?? 0)} people`
+              : undefined
+          }
+        />
+        {campaign.status === "paused" ? (
+          <Notice
+            icon={CircleAlert}
+            tone="warn"
+            title="Your ad is paused"
+            body="People cannot see it until you resume."
+          />
+        ) : null}
+        {campaign.status === "budget_used" ? (
+          <Notice
+            icon={Bell}
+            tone="accent"
+            title="Your budget is used"
+            body="Add budget to keep your ad running."
+          />
+        ) : null}
+        <div className="px-3">
+          <SpendBar
+            spentMinor={campaign.spent_minor}
+            budgetMinor={campaign.budget_minor}
+            currency={campaign.currency}
+          />
+        </div>
+        <AdStats items={stats} />
+        <section aria-labelledby="reach-heading" className="px-3">
+          <h2
+            id="reach-heading"
+            className="text-body-lg font-semibold text-text"
+          >
+            Reach per Day
+          </h2>
+          <p className="text-caption text-text-2">
+            {unshown ? "Data appears once the ad runs" : chart.summary}
+          </p>
+          <div className="mt-4">
+            <DailyChart values={chart.values} dayLabels={chart.labels} />
+          </div>
+          {unshown ? (
+            <p className="mt-3 text-center text-caption text-text-2">
+              No reach yet. Numbers appear once your ad starts running.
+            </p>
+          ) : null}
+        </section>
+        <section aria-labelledby="details-heading">
+          <h2
+            id="details-heading"
+            className="px-3 text-body font-semibold text-text"
+          >
+            Details
+          </h2>
+          <ul className="mt-2 flex flex-col">
+            <DetailRow
+              icon={Megaphone}
+              label="Placement"
+              value={placementSummary(campaign.placements)}
+            />
+            {campaign.status === "ended" ? (
+              <DetailRow
+                icon={Users}
+                label="Audience"
+                value={audienceSummary(campaign)}
+              />
+            ) : null}
+          </ul>
+        </section>
+      </div>
+      <div className="sticky bottom-0 flex flex-col gap-2 bg-bg px-2 pb-4 pt-2">
+        {actionError ? (
+          <p role="alert" className="text-center text-caption text-error">
+            {actionError}
+          </p>
+        ) : null}
+        <DetailActions
+          campaign={campaign}
+          acting={acting}
+          onPause={() => void act("pause")}
+          onResume={() => void act("resume")}
+          onCopy={() => router.push(`${ADS_HOME}/new?copy=${campaign.id}`)}
+        />
+      </div>
+    </div>
+  );
+}
+
+function DetailActions({
+  campaign,
+  acting,
+  onPause,
+  onResume,
+  onCopy,
+}: {
+  campaign: AdCampaign;
+  acting: "pause" | "resume" | "end" | null;
+  onPause: () => void;
+  onResume: () => void;
+  onCopy: () => void;
+}) {
+  const addBudget = (kind: "gradient-primary" | "tonal") => (
+    <Link
+      href={`${ADS_HOME}/${campaign.id}/budget`}
+      className={
+        kind === "gradient-primary"
+          ? "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+          : "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+      }
+    >
+      Add Budget
+    </Link>
+  );
+  switch (campaign.status) {
+    case "active":
+      return (
+        <>
+          {addBudget("gradient-primary")}
+          <Button kind="tonal" loading={acting === "pause"} onClick={onPause}>
+            Pause Campaign
+          </Button>
+        </>
+      );
+    case "paused":
+      return (
+        <>
+          <Button loading={acting === "resume"} onClick={onResume}>
+            Resume Campaign
+          </Button>
+          {addBudget("tonal")}
+        </>
+      );
+    case "budget_used":
+      return addBudget("gradient-primary");
+    case "scheduled":
+      return addBudget("tonal");
+    case "ended":
+      return (
+        <Button kind="tonal" onClick={onCopy}>
+          Copy to New Campaign
+        </Button>
+      );
+    case "approved":
+      return (
+        <Link
+          href={`${ADS_HOME}/${campaign.id}/pay`}
+          className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+        >
+          Pay Now
+        </Link>
+      );
+    default:
+      return (
+        <Link
+          href={`${ADS_HOME}/${campaign.id}/review`}
+          className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+        >
+          See Review
+        </Link>
+      );
+  }
+}

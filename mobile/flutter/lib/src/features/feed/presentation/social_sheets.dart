@@ -53,7 +53,7 @@ Future<void> showCreateMenu(BuildContext context) {
           MenuItem(
             icon: AppIcons.reels,
             label: 'Reel',
-            detail: card ? null : 'Up to 90 seconds',
+            detail: card ? null : 'Up to 20 seconds',
             dense: card,
             onPressed: () => go(const ReelRecordRoute()),
           ),
