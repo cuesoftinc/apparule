@@ -3,7 +3,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// TrimBar — the Figma `Trim Bar`: a 56 px filmstrip with two drag handles
-/// that choose the part of the clip to keep (3 s up to the 90 s Reel limit),
+/// that choose the part of the clip to keep (3 s up to the 20 s Reel limit),
 /// the parts outside the window dimmed, and a row under it with the start,
 /// the kept length and the end. [start] and [end] are fractions of the clip
 /// (0 to 1); [onChanged] reports new fractions; [clip] is the clip's length.

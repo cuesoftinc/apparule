@@ -57,6 +57,19 @@ async def test_an_upload_in_tmp_of_a_clip_kind_is_a_source(contract, store):
     assert sent.messages[0][2]["state"] == "ready"
 
 
+async def test_a_replay_reads_its_live_recording_and_a_reel_may_not(contract, store):
+    msg = request()
+    msg["purpose"] = "replay"
+    msg["source"]["object"]["key"] = "apparule/local/live/00000000-0000-4000-8000-000000000009/recording.mp4"
+    store.objects[msg["source"]["object"]["key"]] = b"clip"
+    sent = Sent()
+    await Worker(settings(), store, sent, ladder_of).on_request(msg, None)
+    assert sent.messages[0][2]["state"] == "ready"
+    msg["purpose"] = "reel"
+    await Worker(settings(), store, sent, ladder_of).on_request(msg, None)
+    assert sent.messages[1][2]["state"] == "failed"
+
+
 async def test_the_output_prefix_defaults_under_the_environment(contract, store):
     msg = request()
     del msg["output_prefix"]

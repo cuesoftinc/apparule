@@ -10,7 +10,7 @@ enum ShutterKind { photo, video }
 /// AppShutterButton — the Figma `Shutter` set (18:155): a 72 px ring with a
 /// 54 px accent core. States Default / Hover / Pressed / Focus / Disabled
 /// follow the pointer, press, keyboard focus and a null [onPressed]. Video
-/// draws [progress] (0 to 1, a Story to 15 s, a Reel to 90 s) as an arc
+/// draws [progress] (0 to 1, a Story to 15 s, a Reel to 20 s) as an arc
 /// over the ring while [recording].
 class AppShutterButton extends StatelessWidget {
   const AppShutterButton({

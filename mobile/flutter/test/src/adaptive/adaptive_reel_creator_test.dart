@@ -57,6 +57,25 @@ class _BrokenCamera implements CameraService {
   Future<void> release() async {}
 }
 
+/// A recorder that, like the real one, refuses a second start before a stop.
+class _OneAtATime extends CameraServiceFake {
+  int starts = 0;
+  int stops = 0;
+
+  @override
+  Future<void> startVideo() async {
+    if (starts > stops) throw StateError('already recording');
+    starts++;
+    return super.startVideo();
+  }
+
+  @override
+  Future<RecordedClip> stopVideo() async {
+    stops++;
+    return super.stopVideo();
+  }
+}
+
 Future<void> _open(
   WidgetTester tester,
   Size size,
@@ -180,6 +199,38 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets(
+    'a hold that is too short stops the recorder and the next works',
+    (
+      tester,
+    ) async {
+      final camera = _OneAtATime();
+      await _open(tester, const Size(393, 852), '/create/reel', camera: camera);
+      final shutter = find.bySemanticsLabel('Hold to record');
+      await tester.longPressAt(
+        tester.getCenter(shutter),
+      );
+      await _settle(tester);
+      expect(camera.starts, 1);
+      expect(camera.stops, 1);
+      expect(find.byType(CameraChrome), findsOneWidget);
+      final gesture = await tester.startGesture(tester.getCenter(shutter));
+      await tester.pump(const Duration(seconds: 4));
+      expect(camera.starts, 2);
+      expect(find.text('0:04 / 0:20'), findsOneWidget);
+      await gesture.up();
+      for (var i = 0; i < 8; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 250)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(camera.stops, 2);
+      expect(find.text('New Reel'), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
 
   testWidgets('on a phone a shopper sees the designers-only state', (
     tester,
@@ -343,13 +394,13 @@ void main() {
         tester,
       ) async {
         await _open(tester, window, '/create/reel/details');
-        expect(find.text('30 s selected'), findsOneWidget);
+        expect(find.text('20 s selected'), findsOneWidget);
         await tester.drag(
           find.bySemanticsLabel('Trim start'),
           const Offset(60, 0),
         );
         await tester.pump();
-        expect(find.text('30 s selected'), findsNothing);
+        expect(find.text('20 s selected'), findsNothing);
         final start = _container(tester).read(reelDraftProvider).start;
         expect(start, greaterThan(0));
         await tester.drag(

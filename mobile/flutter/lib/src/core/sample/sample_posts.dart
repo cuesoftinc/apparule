@@ -41,7 +41,7 @@ class SamplePost {
   DateTime get createdAt => sampleAgo(postedAgo);
 }
 
-/// A Reel. [durationMs] is 3 to 90 seconds; video is bundled later, the
+/// A Reel. [durationMs] is 3 to 20 seconds; video is bundled later, the
 /// fake plays the poster.
 class SampleReel {
   const SampleReel({

@@ -35,8 +35,8 @@ class Worker:
 
     def _owned(self, msg: dict) -> str | None:
         """Why the request names something this job may not read or write, or None.
-        The source is the Reel's own copy under media/source/<post id>/ or an
-        upload in tmp/ of a clip kind; the output is exactly media/video/<post id>/."""
+        The source is the Reel's own copy under media/source/<post id>/, an
+        upload in tmp/ of a clip kind, or a replay's recording under live/; the output is exactly media/video/<post id>/."""
         try:
             post = str(uuid.UUID(str(msg["post_id"])))
         except ValueError:
@@ -47,7 +47,9 @@ class Worker:
             return "source outside this environment"
         own = f"{self._prefix}/media/source/{post}/"
         uploads = tuple(f"{self._prefix}/tmp/{kind}/" for kind in CLIP_KINDS)
-        if not (key.startswith(own) or key.startswith(uploads)):
+        # A replay's source is the live recording, written by the live provider under live/<stream id>/.
+        recordings = f"{self._prefix}/live/"
+        if not (key.startswith(own) or key.startswith(uploads) or (msg["purpose"] == "replay" and key.startswith(recordings))):
             return "source outside this environment"
         if self.output_prefix(msg) != f"{self._prefix}/media/video/{post}/":
             return "output outside media/video/<post id>/"
