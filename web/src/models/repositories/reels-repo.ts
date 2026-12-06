@@ -22,6 +22,24 @@ export const reelsRepo = {
     return apiFetch<Page<Reel>>(`${path}?${query.toString()}`);
   },
 
+  /** POST /v1/posts with `kind: "reel"`: answers 202, the Reel is processing. */
+  create: (input: {
+    media_id: string;
+    caption?: string;
+    look_post_id?: string;
+    duration_ms: number;
+  }) =>
+    apiFetch<Reel>("/v1/posts", {
+      method: "POST",
+      json: {
+        kind: "reel",
+        caption: input.caption,
+        look_post_id: input.look_post_id,
+        duration_ms: input.duration_ms,
+        media: [{ media_id: input.media_id, alt_text: input.caption ?? "" }],
+      },
+    }),
+
   like: (id: string) =>
     apiFetch<void>(`/v1/posts/${id}/like`, { method: "POST" }),
   unlike: (id: string) =>

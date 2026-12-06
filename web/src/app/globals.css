@@ -182,6 +182,16 @@
   }
 }
 
+/* The posting bar while a file is checked: a segment sweeps the track. */
+@keyframes checking {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(240%);
+  }
+}
+
 /* Toast entrance — 250ms entrance token, fade + 8px rise */
 @keyframes toast-in {
   from {

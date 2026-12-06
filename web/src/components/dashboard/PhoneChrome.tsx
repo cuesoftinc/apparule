@@ -107,7 +107,7 @@ export function PhoneHomeHeader({
   onCreate,
   unread,
 }: {
-  onCreate: () => void;
+  onCreate: (anchor: HTMLElement) => void;
   unread: boolean;
 }) {
   return (
@@ -115,8 +115,8 @@ export function PhoneHomeHeader({
       <button
         type="button"
         aria-label="Create"
-        aria-haspopup="dialog"
-        onClick={onCreate}
+        aria-haspopup="menu"
+        onClick={(event) => onCreate(event.currentTarget)}
         className="grid size-11 cursor-pointer place-items-center rounded-pill text-text hover:bg-hover active:bg-pressed"
       >
         <Plus size={24} />

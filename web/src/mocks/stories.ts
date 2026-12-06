@@ -9,6 +9,7 @@ import type {
   StoryViewer,
   StoryViewers,
 } from "@/models";
+import { lookTitle } from "@/lib/look-title";
 import { MockApiError } from "./http";
 import type { MockStore } from "./store";
 
@@ -242,6 +243,83 @@ export function accountStories(
       username === viewerUsername ||
       store.storySeen.has(`${viewer.id}:${row.id}`),
   }));
+}
+
+export const STORIES_PER_DAY = 30;
+
+/** POST /stories (api.md §2.6): one story from an uploaded item. */
+export function createStory(
+  store: MockStore,
+  username: string,
+  input: {
+    media_id?: string;
+    audience?: string;
+    text_overlay?: string;
+    look_post_id?: string;
+  },
+): StoryRow {
+  const account = store.accountByUsername(username);
+  if (!input.media_id) {
+    throw new MockApiError("validation_failed", "media_id is required", 422);
+  }
+  const audience = input.audience === "everyone" ? "everyone" : "followers";
+  const text = input.text_overlay?.trim() ?? "";
+  if (text.length > 80) {
+    throw new MockApiError(
+      "validation_failed",
+      "A story caption is at most 80 characters",
+      422,
+    );
+  }
+  if (
+    audience === "everyone" &&
+    (!account.designer.enabled || account.age_band === "13_17")
+  ) {
+    throw new MockApiError("forbidden", "Only followers can see this", 403, {
+      reason: account.designer.enabled ? "age_band" : "designer_required",
+    });
+  }
+  const dayAgo = Date.now() - 24 * HOUR;
+  const recent = store.stories.filter(
+    (s) => s.author === username && new Date(s.created_at).getTime() > dayAgo,
+  );
+  if (recent.length >= STORIES_PER_DAY) {
+    throw new MockApiError(
+      "rate_limited",
+      `You've reached today's limit of ${STORIES_PER_DAY} stories`,
+      429,
+    );
+  }
+  const media = store.getMedia(input.media_id);
+  let look: Story["look"] = null;
+  if (input.look_post_id) {
+    const post = store.posts.find(
+      (p) => p.id === input.look_post_id && p.designer.username === username,
+    );
+    if (!post) {
+      throw new MockApiError("not_found", "Look not found", 404);
+    }
+    look = {
+      post_id: post.id,
+      title: lookTitle(post.caption),
+      price_minor: post.base_price_cents,
+      currency: post.currency,
+    };
+  }
+  const now = new Date().toISOString();
+  const row: StoryRow = {
+    id: `story-${crypto.randomUUID()}`,
+    author: username,
+    media_url: `/api/mock/v1/media/${input.media_id}`,
+    media_kind: media.contentType.startsWith("video/") ? "video" : "photo",
+    text_overlay: text || null,
+    look,
+    seen: false,
+    created_at: now,
+    expires_at: new Date(Date.now() + 24 * HOUR).toISOString(),
+  };
+  store.stories.push(row);
+  return row;
 }
 
 export function markSeen(
