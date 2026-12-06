@@ -1,7 +1,6 @@
-// The dress of scenes 2 and 3: a cloth grid fitted to the real body's
+// The dress of the garment scene: a cloth grid fitted to the real body's
 // cross-sections. Its flat pattern (the sketch sheet) and its draped shape
-// share one vertex grid, so the sheet can bend onto the body, and the
-// finished dress can sway on the runway.
+// share one vertex grid, so the sheet can bend onto the body.
 import {
   BufferAttribute,
   BufferGeometry,
@@ -10,13 +9,13 @@ import {
   DoubleSide,
   Group,
   Mesh,
-  Matrix4,
   MeshPhysicalMaterial,
-  Quaternion,
   MirroredRepeatWrapping,
+  RepeatWrapping,
   SRGBColorSpace,
   Texture,
   TextureLoader,
+  Vector2,
   Vector3,
 } from "three";
 import type { Body } from "./body";
@@ -24,6 +23,7 @@ import { clamp01, lerp, segment, smooth } from "./scene-math";
 
 export const Y_TOP = 1.33;
 export const Y_HEM = 0.06;
+const KNEE_Y = 0.5;
 const HIP_Y = 0.87;
 const TILE = 0.4;
 
@@ -48,16 +48,6 @@ export interface Garment {
   seam(fraction: number): Vector3[];
   /** The sheet bends onto the body: `approach` brings it in, `wrap` closes it round. */
   wrap(approach: number, wrap: number): void;
-  /**
-   * The finished dress follows the body: `lags` map the hips frame of a moment
-   * ago (waist down to hem) into the hips frame now, and the legs push the cloth out.
-   */
-  drive(motion: {
-    lags: [Matrix4, Matrix4];
-    /** Hip, knee and ankle of each leg in the hips frame; the cloth stays outside them. */
-    legs: { hip: Vector3; knee: Vector3; ankle: Vector3 }[];
-    time: number;
-  }): void;
   dispose(): void;
 }
 
@@ -225,6 +215,45 @@ function hueTexture(source: Texture, degrees: number): CanvasTexture {
   return texture;
 }
 
+// Soft cotton weave as a normal map: a woven height field, one tile of eight threads.
+function weaveNormal(): CanvasTexture {
+  const size = 128;
+  const height = new Float32Array(size * size);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const warp = Math.sin((x / size) * Math.PI * 16);
+      const weft = Math.sin((y / size) * Math.PI * 16);
+      const over = (Math.floor(x / 8) + Math.floor(y / 8)) % 2 === 0;
+      const grain = Math.sin(((x * 7 + y * 13) % size) * 0.31) * 0.05;
+      height[y * size + x] = (over ? warp : weft) * 0.5 + grain;
+    }
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const image = ctx.createImageData(size, size);
+    const at = (x: number, y: number) =>
+      height[((y + size) % size) * size + ((x + size) % size)];
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const dx = (at(x + 1, y) - at(x - 1, y)) * 2.2;
+        const dy = (at(x, y + 1) - at(x, y - 1)) * 2.2;
+        const len = Math.hypot(dx, dy, 1);
+        const i = (y * size + x) * 4;
+        image.data[i] = Math.round(((-dx / len) * 0.5 + 0.5) * 255);
+        image.data[i + 1] = Math.round(((dy / len) * 0.5 + 0.5) * 255);
+        image.data[i + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255);
+        image.data[i + 3] = 255;
+      }
+    ctx.putImageData(image, 0, 0);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.repeat.set(12, 12);
+  texture.anisotropy = 8;
+  return texture;
+}
+
 function loadTexture(url: string): Promise<Texture> {
   return new Promise((resolve, reject) => {
     new TextureLoader().load(url, resolve, undefined, () =>
@@ -259,14 +288,15 @@ export async function createGarment(opts: GarmentOptions): Promise<Garment> {
     rzB[r] = Math.max(0.05, -b.zmin + 0.014);
   });
   const nExp = new Float32Array(rows + 1);
+  // Mermaid gown: close to the body to the knee, then a flared skirt with a train behind.
   ys.forEach((y, r) => {
-    const f = Math.pow(smoothstep(0.85, 0.06, y), 1.25);
+    const f = Math.pow(smoothstep(KNEE_Y, 0.04, y), 1.7);
     if (y < HIP_Y + 0.05) {
       rx[r] = Math.max(rx[r], lerp(0.21, 0.4, f));
-      rzF[r] = Math.max(rzF[r], lerp(0.16, 0.34, f));
-      rzB[r] = Math.max(rzB[r], lerp(0.11, 0.3, f) + 0.16 * f * f);
+      rzF[r] = Math.max(rzF[r], lerp(0.15, 0.27, f));
+      rzB[r] = Math.max(rzB[r], lerp(0.11, 0.3, f) + 0.2 * f * f);
     }
-    nExp[r] = lerp(lerp(2.5, 3.6, smoothstep(HIP_Y, HIP_Y + 0.25, y)), 2.0, f);
+    nExp[r] = lerp(lerp(2.5, 3.2, smoothstep(HIP_Y, HIP_Y + 0.25, y)), 2.1, f);
   });
   // Dilate first so the bust and hips never poke through, then smooth.
   for (const arr of [rx, rzF, rzB]) {
@@ -297,6 +327,7 @@ export async function createGarment(opts: GarmentOptions): Promise<Garment> {
   const flat = new Float32Array(count * 3);
   const uvFabric = new Float32Array(count * 2);
   const uvSketch = new Float32Array(count * 2);
+  const cutAttr = new Float32Array(count * 2);
   const rowLen = new Float32Array(rows + 1);
   const rowFront = new Float32Array(rows + 1);
   for (let r = 0; r <= rows; r++) {
@@ -332,6 +363,8 @@ export async function createGarment(opts: GarmentOptions): Promise<Garment> {
       flat[i * 3 + 2] = 0;
       uvFabric[i * 2] = (cum[c] - total / 2) / TILE;
       uvFabric[i * 2 + 1] = (Y_TOP - ys[r]) / TILE;
+      cutAttr[i * 2] = ys[r];
+      cutAttr[i * 2 + 1] = Math.abs((c / cols - 0.5) * Math.PI * 2);
       uvSketch[i * 2] = cum[c] / total;
       uvSketch[i * 2 + 1] = 1 - (Y_TOP - ys[r]) / (Y_TOP - Y_HEM);
     }
@@ -355,6 +388,7 @@ export async function createGarment(opts: GarmentOptions): Promise<Garment> {
   geometry.setAttribute("position", positionAttr);
   geometry.setAttribute("uv", new BufferAttribute(uvFabric, 2));
   geometry.setAttribute("aSketchUv", new BufferAttribute(uvSketch, 2));
+  geometry.setAttribute("aCut", new BufferAttribute(cutAttr, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
 
@@ -366,12 +400,14 @@ export async function createGarment(opts: GarmentOptions): Promise<Garment> {
   };
   const material = new MeshPhysicalMaterial({
     map: fabric,
-    roughness: 0.62,
     metalness: 0,
     side: DoubleSide,
-    sheen: 0.7,
-    sheenRoughness: 0.5,
-    sheenColor: new Color(0.9, 0.85, 0.8),
+    roughness: 0.6,
+    normalMap: weaveNormal(),
+    normalScale: new Vector2(0.45, 0.45),
+    sheen: 0.3,
+    sheenRoughness: 0.55,
+    sheenColor: new Color(0.5, 0.58, 0.9),
     envMapIntensity: 0.85,
   });
   material.onBeforeCompile = (shader) => {
@@ -382,16 +418,24 @@ export async function createGarment(opts: GarmentOptions): Promise<Garment> {
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nattribute vec2 aSketchUv;\nvarying vec2 vSketchUv;",
+        "#include <common>\nattribute vec2 aSketchUv;\nattribute vec2 aCut;\nvarying vec2 vSketchUv;\nvarying vec2 vCut;",
       )
       .replace(
         "#include <uv_vertex>",
-        "#include <uv_vertex>\nvSketchUv = aSketchUv;",
+        "#include <uv_vertex>\nvSketchUv = aSketchUv;\nvCut = aCut;",
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform sampler2D uSketchMap;\nuniform sampler2D uFabricB;\nuniform float uBlend;\nuniform float uMix;\nvarying vec2 vSketchUv;",
+        "#include <common>\nuniform sampler2D uSketchMap;\nuniform sampler2D uFabricB;\nuniform float uBlend;\nuniform float uMix;\nvarying vec2 vSketchUv;\nvarying vec2 vCut;",
+      )
+      .replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>
+	float angle = vCut.y;
+	float arch = exp( -pow( ( angle - 0.5 ) / 0.32, 2.0 ) );
+	float neckline = 1.215 + 0.085 * arch + 0.06 * smoothstep( 1.3, 2.4, angle );
+	if ( vCut.x > neckline ) discard;`,
       )
       .replace(
         "#include <map_fragment>",
@@ -501,148 +545,10 @@ export async function createGarment(opts: GarmentOptions): Promise<Garment> {
         positions[i * 3 + 2] = pz;
       });
     },
-    drive({ lags, legs, time }) {
-      const frames = lags.map((m) => {
-        const q = new Quaternion().setFromRotationMatrix(m);
-        const t = new Vector3().setFromMatrixPosition(m);
-        q.slerp(new Quaternion(), 0.2);
-        const e = new Matrix4().makeRotationFromQuaternion(q).elements;
-        return { e, t: t.multiplyScalar(0.3) };
-      });
-      const place = (
-        f: { e: number[]; t: Vector3 },
-        x: number,
-        y: number,
-        z: number,
-        out: number[],
-      ) => {
-        out[0] = f.e[0] * x + f.e[4] * y + f.e[8] * z + f.t.x;
-        out[1] = f.e[1] * x + f.e[5] * y + f.e[9] * z + f.t.y;
-        out[2] = f.e[2] * x + f.e[6] * y + f.e[10] * z + f.t.z;
-      };
-      const p1 = [0, 0, 0];
-      const p2 = [0, 0, 0];
-      const moved = new Float32Array(count * 3);
-      const pushed = new Float32Array(count * 3);
-      for (let r = 0; r <= rows; r++) {
-        for (let c = 0; c <= cols; c++) {
-          const i = r * stride + c;
-          const dx = draped[i * 3];
-          const dy = draped[i * 3 + 1];
-          const dz = draped[i * 3 + 2];
-          const h = smoothstep(HIP_Y + 0.04, Y_HEM + 0.3, dy);
-          const hy = dy - HIP_Y;
-          place(frames[0], dx, hy, dz, p1);
-          place(frames[1], dx, hy, dz, p2);
-          let x: number;
-          let y: number;
-          let z: number;
-          if (h < 0.5) {
-            const k = h * 2;
-            x = dx + (p1[0] - dx) * k;
-            y = hy + (p1[1] - hy) * k;
-            z = dz + (p1[2] - dz) * k;
-          } else {
-            const k = h * 2 - 1;
-            x = p1[0] + (p2[0] - p1[0]) * k;
-            y = p1[1] + (p2[1] - p1[1]) * k;
-            z = p1[2] + (p2[2] - p1[2]) * k;
-          }
-          const theta = (c / cols - 0.5) * Math.PI * 2;
-          const wave =
-            0.012 *
-            h *
-            Math.sin(7 * theta + 4 * time - 5 * h) *
-            (0.4 + 0.6 * h);
-          x += wave * Math.sin(theta);
-          z += wave * Math.cos(theta);
-          moved[i * 3] = x;
-          moved[i * 3 + 1] = y;
-          moved[i * 3 + 2] = z;
-          // Keep the cloth outside each leg: the thigh and shin are capsules.
-          for (const leg of legs) {
-            for (let k = 0; k < 2; k++) {
-              const a = k === 0 ? leg.hip : leg.knee;
-              const b = k === 0 ? leg.knee : leg.ankle;
-              const ra = k === 0 ? 0.14 : 0.1;
-              const rb = k === 0 ? 0.1 : 0.07;
-              const abx = b.x - a.x;
-              const aby = b.y - a.y;
-              const abz = b.z - a.z;
-              const len2 = abx * abx + aby * aby + abz * abz;
-              const u = Math.min(
-                1,
-                Math.max(
-                  0,
-                  ((x - a.x) * abx + (y - a.y) * aby + (z - a.z) * abz) / len2,
-                ),
-              );
-              const cx = a.x + abx * u;
-              const cy = a.y + aby * u;
-              const cz = a.z + abz * u;
-              const radius = ra + (rb - ra) * u + 0.03;
-              const ex = x - cx;
-              const ey = y - cy;
-              const ez = z - cz;
-              const dist2 = ex * ex + ey * ey + ez * ez;
-              if (dist2 < radius * radius) {
-                // The cloth is pushed outward from the body's axis until it clears the leg.
-                const flat = Math.hypot(x, z);
-                const rx = flat > 1e-3 ? x / flat : 0;
-                const rz = flat > 1e-3 ? z / flat : 1;
-                const along = ex * rx + ez * rz;
-                const s =
-                  -along +
-                  Math.sqrt(
-                    Math.max(0, along * along - (dist2 - radius * radius)),
-                  );
-                x += rx * s;
-                z += rz * s;
-              }
-            }
-          }
-          pushed[i * 3] = x - moved[i * 3];
-          pushed[i * 3 + 1] = y - moved[i * 3 + 1];
-          pushed[i * 3 + 2] = z - moved[i * 3 + 2];
-        }
-      }
-      // Spread each push to the neighbours so the cloth bulges instead of denting.
-      write((r, c, i) => {
-        let sx = 0;
-        let sy = 0;
-        let sz = 0;
-        let sum = 0;
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            const rr = Math.min(rows, Math.max(0, r + dr));
-            const cc = Math.min(cols, Math.max(0, c + dc));
-            const j = rr * stride + cc;
-            const w = (2 - Math.abs(dr)) * (2 - Math.abs(dc));
-            sx += pushed[j * 3] * w;
-            sy += pushed[j * 3 + 1] * w;
-            sz += pushed[j * 3 + 2] * w;
-            sum += w;
-          }
-        }
-        const own = Math.max(
-          Math.abs(pushed[i * 3]),
-          Math.abs(pushed[i * 3 + 1]),
-          Math.abs(pushed[i * 3 + 2]),
-        );
-        const blur = own > 0 ? 0 : 0.9;
-        positions[i * 3] =
-          moved[i * 3] + pushed[i * 3] * (1 - blur) + (sx / sum) * blur;
-        positions[i * 3 + 1] =
-          moved[i * 3 + 1] +
-          pushed[i * 3 + 1] * (1 - blur) +
-          (sy / sum) * blur +
-          HIP_Y;
-        positions[i * 3 + 2] =
-          moved[i * 3 + 2] + pushed[i * 3 + 2] * (1 - blur) + (sz / sum) * blur;
-      });
     },
     dispose() {
       geometry.dispose();
+      material.normalMap?.dispose();
       material.dispose();
       variants.forEach((v) => v.dispose());
       sketch.dispose();

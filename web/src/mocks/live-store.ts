@@ -103,11 +103,11 @@ const GUEST_CITY: Record<string, string> = {
 const COVER = {
   suit: "/landing/look-ankara-suit.w960.webp",
   agbada: "/demo/outfit-w17.jpg",
-  show: "/landing/runway-pose.w960.webp",
-  walk: "/landing/runway-walk.w960.webp",
+  show: "/landing/fashion-weeks/lagos-fashion-week.webp",
+  walk: "/landing/look-red-carpet.w960.webp",
   gele: "/landing/designer-red-gele.w960.webp",
   couple: "/landing/couple-agbada.w960.webp",
-  nigeria: "/landing/runway-pose.w960.webp",
+  nigeria: "/landing/fashion-weeks/nigeria-fashion-week.webp",
   edo: "/landing/fashion-weeks/edo-carnival.webp",
 };
 

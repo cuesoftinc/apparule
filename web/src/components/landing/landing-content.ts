@@ -34,10 +34,10 @@ export const SECTION_COPY = {
       "No tape measure and no guessing a size. Your phone reads your measurements and each designer cuts to your numbers.",
   },
   scenes: {
-    eyebrow: "Scroll Scenes",
-    title: "Three Scenes That Move as You Scroll",
+    eyebrow: "See It First",
+    title: "From Sketch to Runway Walk",
     subtitle:
-      "Each scene is drawn live in 3D from a real body model and plays as you scroll: your body from two photos, a sketch becoming a garment and a runway walk.",
+      "A sketch becomes a dress, two photos become your body and a look walks the runway.",
   },
   designers: {
     eyebrow: "For Designers",
@@ -306,107 +306,35 @@ export const GET_PHONES: readonly PhoneContent[] = [
   },
 ];
 
-export interface SceneStep {
-  /** Scroll progress of the scene (0 to 1) from which the caption shows. */
-  at: number;
-  caption: string;
-}
-
 export interface Scene {
   id: SceneId;
-  badge: string;
   title: string;
   description: string;
-  steps: readonly SceneStep[];
 }
 
-// The three scenes in the order a person meets the product: a body from two
-// photos, a garment from a sketch, a runway walk. Each caption shows from its
-// `at` and changes as the scene plays.
+// The three scenes in the order a person meets the product: a garment from a
+// sketch, a body from two photos, a runway walk. Each shows its title and one
+// sentence.
 export const SCENES: readonly Scene[] = [
   {
     id: "garment",
-    badge: "Scene 1",
     title: "Sketch to 3D Garment",
     description:
       "A flat designer sketch lifts off the page and becomes a draped 3D garment in the colour and fabric you pick.",
-    steps: [
-      { at: 0, caption: "Designer sketches of dresses fill the view." },
-      { at: 0.24, caption: "A tailor sews the pattern seams on the machine." },
-      { at: 0.56, caption: "Ankara print cloths are laid out to pick from." },
-      {
-        at: 0.78,
-        caption: "The finished dress turns slowly, ready to try on.",
-      },
-    ],
   },
   {
     id: "body",
-    badge: "Scene 2",
     title: "A Body Forming from 2 Photos",
     description:
       "Your front and side photos become a 3D body you can see from the front, side and back, with your measurements drawn on.",
-    steps: [
-      { at: 0, caption: "Front and side photos slide into the frame." },
-      {
-        at: 0.17,
-        caption: "A silhouette traces around the body in each photo.",
-      },
-      {
-        at: 0.34,
-        caption: "Points knit into a 3D body mesh that turns to face you.",
-      },
-      {
-        at: 0.84,
-        caption:
-          "Your 3D body from the front, side and back, with your measurements drawn on.",
-      },
-    ],
   },
   {
     id: "runway",
-    badge: "Scene 3",
     title: "A Runway Walk",
     description:
       "One model walks a look down the runway so you see how the cloth moves.",
-    steps: [
-      {
-        at: 0,
-        caption: "She steps onto the runway, walking toward the camera.",
-      },
-      { at: 0.1, caption: "She walks on and the dress sways with each step." },
-      {
-        at: 0.22,
-        caption: "She turns away and the train of the dress follows.",
-      },
-      {
-        at: 0.86,
-        caption: "The final pose holds, hand on hip, eyes to the camera.",
-      },
-    ],
   },
 ];
-
-export const SCENE_RULES = {
-  title: "Scene Rules",
-  rules: [
-    {
-      icon: "check",
-      title: "Performance Budget",
-      body: "Scenes start after the page is readable and pause when off screen.",
-    },
-    {
-      icon: "bookmark",
-      title: "Reduced Motion",
-      body: "People who ask for less motion see each scene frozen on its final frame.",
-    },
-    {
-      icon: "shirt",
-      title: "Phone Fallback",
-      body: "Phones load a lighter scene with fewer details.",
-    },
-  ],
-} as const;
 
 export const DESIGNER_FEATURES = [
   {
