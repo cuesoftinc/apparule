@@ -10,7 +10,9 @@ vi.mock("@/models/repositories/designer-repo", () => ({
 
 import { bioFor, useDesignerApplication } from "./use-designer-application";
 
-beforeEach(() => enable.mockReset());
+beforeEach(() => {
+  enable.mockReset();
+});
 
 describe("bioFor", () => {
   it("joins location and link, dropping empty parts", () => {
