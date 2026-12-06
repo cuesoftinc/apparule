@@ -43,7 +43,7 @@ class StoryCard {
   }
 
   double get blockHeight => height + replyBlock;
-  double get blockTop => (window.height - blockHeight) / 2;
+  double get blockTop => window.height > window.width ? 30 : 24;
 
   /// Beside the card the next and previous people peek in, smaller.
   double get neighbourWidth => width * neighbourScale;
