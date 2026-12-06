@@ -151,7 +151,8 @@ test("B1 journey: like/save/follow → request stepper → order → quote → p
   await page.getByTestId("stepper-submit").click();
 
   // Success: confetti + View order → the order exists in the mock store.
-  await expect(page.getByText("Request sent")).toBeVisible();
+  // The dialog title reads "Request Sent"; the body heading "Request sent".
+  await expect(page.getByText("Request sent", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "View order" }).click();
   await page.waitForURL("**/dashboard/orders/*");
   const orderId = page.url().split("/").pop()!;

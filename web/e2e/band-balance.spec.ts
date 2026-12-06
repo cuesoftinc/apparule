@@ -1,6 +1,6 @@
 // C3 — dashboard two-column band balance (cross-check pass, 2026-07-20):
-// the B1 feed band renders the frame's exact column geometry (176:72 —
-// 630px feed · 48px gutter · 320px meta rail), and the order-detail band
+// the B1 feed band renders the frame's exact column geometry (Figma Feed · Following 1440 —
+// 630px feed · 64px gutter · 320px meta rail), and the order-detail band
 // (179:536) keeps the thread panel spanning the band beside the order
 // content instead of hugging a short thread and leaving the band
 // bottom-heavy. Runs in TEST_MODE against the mock server; read-only.
@@ -14,7 +14,7 @@ async function signIn(page: Page) {
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test("B1 feed band matches the 176:72 frame: 630px feed · 48px gutter · 320px rail", async ({
+test("B1 feed band matches the Figma Feed frame: 630px feed · 64px gutter · 320px rail", async ({
   page,
 }) => {
   await signIn(page);
@@ -34,7 +34,7 @@ test("B1 feed band matches the 176:72 frame: 630px feed · 48px gutter · 320px 
     2,
   );
   const gutter = rail!.x - (feed!.x + feed!.width);
-  expect(Math.abs(gutter - 48), "gutter is 48px").toBeLessThanOrEqual(2);
+  expect(Math.abs(gutter - 64), "gutter is 64px").toBeLessThanOrEqual(2);
 });
 
 test("order-detail band: the thread panel fills the band beside the order content (no hugged short card)", async ({

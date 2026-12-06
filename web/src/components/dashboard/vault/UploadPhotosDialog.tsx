@@ -86,7 +86,7 @@ export function UploadPhotosDialog({
                   className={clsx(
                     "mt-0.5 grid size-8 shrink-0 place-items-center rounded-pill",
                     row.status === "pass"
-                      ? "bg-success/14 text-success"
+                      ? "bg-fits-tint text-success"
                       : "bg-warn/14 text-warn",
                   )}
                 >
