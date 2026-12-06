@@ -65,6 +65,8 @@ void main() {
       'App',
       'Appearance',
       'System',
+      'Height Unit',
+      'Enter and show your height',
       'Help and Support',
       'Designers',
       // Non-designer → the become-a-designer row.
@@ -75,7 +77,7 @@ void main() {
       expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(find.byType(AppSectionHead), findsNWidgets(3));
-    expect(find.byType(AppFlatRow), findsNWidgets(7));
+    expect(find.byType(AppFlatRow), findsNWidgets(8));
     // Cards, the identity block and the legal footer are gone from the root.
     expect(find.text('Privacy and Consent'), findsNothing);
     expect(find.text('Terms of service'), findsNothing);

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -12,7 +13,7 @@ import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/utils/formats.dart';
-import 'package:apparule/src/features/body/domain/body_format.dart';
+import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:apparule/src/features/body/presentation/your_body_stage.dart';
@@ -179,14 +180,15 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
 }
 
 /// Figma `Key Measurements` (29:344): height, shoulder and trouser length.
-class _KeyMeasurements extends StatelessWidget {
+class _KeyMeasurements extends ConsumerWidget {
   const _KeyMeasurements({required this.body});
 
   final BodyProfile body;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final heightUnit = ref.watch(heightUnitControllerProvider);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpaceTokens.s20,
@@ -200,7 +202,7 @@ class _KeyMeasurements extends StatelessWidget {
           Expanded(
             child: AppStat(
               label: l10n.yourBodyHeight,
-              value: formatHeight(body.heightCm),
+              value: formatHeight(body.heightCm, heightUnit),
             ),
           ),
           const SizedBox(width: AppSpaceTokens.s12),

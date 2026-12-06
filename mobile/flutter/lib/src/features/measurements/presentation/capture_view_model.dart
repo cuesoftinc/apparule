@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/countdown_ring.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
@@ -20,10 +21,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'capture_view_model.freezed.dart';
 part 'capture_view_model.g.dart';
-
-/// Height bounds (flows/vault.md §1: 100–230 cm ↔ 39–91 in).
-const double kMinHeightCm = 100;
-const double kMaxHeightCm = 230;
 
 /// The searching beat between the viewfinder going live and the 3-2-1
 /// arming (the canvas capture frames carry no
@@ -66,9 +63,10 @@ abstract class CaptureState with _$CaptureState {
     CapturePhoto? frontPhoto,
     CapturePhoto? sidePhoto,
 
-    /// Height is canonical cm; the unit is a display preference (MI-13,
-    /// inches by default — A-9). Pre-filled from the newest session —
-    /// when on file, the height step is skipped (flows/vault.md §1).
+    /// Height is canonical cm; how it is entered and read is the account's
+    /// height unit (C68). Pre-filled from the newest session — when on file,
+    /// the height step is skipped (flows/vault.md §1). [unit] is the
+    /// measurements list's unit.
     double? heightCm,
     @Default(MeasureUnit.inch) MeasureUnit unit,
     @Default(false) bool heightInvalid,
@@ -271,8 +269,7 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// entry's advisory ranges, an implausible scale input breaks every
   /// output) and submits the session.
   Future<void> continueFromHeight() async {
-    final height = state.heightCm;
-    if (height == null || height < kMinHeightCm || height > kMaxHeightCm) {
+    if (!heightInRange(state.heightCm)) {
       state = state.copyWith(heightInvalid: true);
       return;
     }
@@ -420,9 +417,7 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// The inline height field's sheet: true when the value sits in the
   /// 100–230 cm band, otherwise flags it and returns false.
   bool confirmHeight() {
-    final height = state.heightCm;
-    final valid =
-        height != null && height >= kMinHeightCm && height <= kMaxHeightCm;
+    final valid = heightInRange(state.heightCm);
     state = state.copyWith(heightInvalid: !valid);
     return valid;
   }
