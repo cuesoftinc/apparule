@@ -1016,23 +1016,15 @@ func (s *Services) startLimits(ctx context.Context, tx pgx.Tx, me string) error 
 	return nil
 }
 
-// requestRules holds what putting one account into Requests takes, for a direct
-// conversation and for a group alike: one request waiting per person, a pause
-// after the sender had them removed, and one hourly cap on strangers reached by
-// direct message or by group.
+// requestRules holds what putting one account into Requests takes in a direct
+// conversation: one request waiting per person across direct and group, and the
+// one hourly cap on strangers.
 func (s *Services) requestRules(ctx context.Context, tx pgx.Tx, from, to, state string, stranger bool) error {
 	if state == conversationStateRequest {
-		// A stranger is not put into a second group or chat of the sender's while the
-		// first sits unanswered in their Requests.
 		if open, err := s.requestOpen(ctx, tx, from, to); err != nil {
 			return err
 		} else if open {
 			return errRequestPending()
-		}
-		if gone, err := s.recentlyRemoved(ctx, tx, from, to); err != nil {
-			return err
-		} else if gone {
-			return rateLimited(readdCooldown, "Too soon to add them again; try again later")
 		}
 	}
 	if stranger {
@@ -1139,8 +1131,18 @@ func (s *Services) memberStates(ctx context.Context, tx pgx.Tx, p *Principal, pe
 			return nil, err
 		}
 		if state == conversationStateRequest {
-			if err := s.requestRules(ctx, tx, p.AccountID, m, state, false); err != nil {
+			// One request waiting per person: a stranger is not put into a second group or
+			// chat of the adder's while the first sits unanswered in their Requests, and one
+			// the adder had removed is not added again within the cooldown.
+			if open, err := s.requestOpen(ctx, tx, p.AccountID, m); err != nil {
 				return nil, err
+			} else if open {
+				return nil, errRequestPending()
+			}
+			if gone, err := s.recentlyRemoved(ctx, tx, p.AccountID, m); err != nil {
+				return nil, err
+			} else if gone {
+				return nil, rateLimited(readdCooldown, "Too soon to add them again; try again later")
 			}
 		}
 		if !followsMe[m] {

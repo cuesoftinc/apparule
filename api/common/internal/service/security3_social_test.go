@@ -92,3 +92,72 @@ func TestSecurity3CaptureUploadedTrustsOnlyTmpKeys(t *testing.T) {
 		t.Fatalf("the session after a forged upload: %v %+v", err, s)
 	}
 }
+
+func srAdults(t *testing.T, e *srEnv, designers bool, names ...string) []*service.Principal {
+	t.Helper()
+	out := make([]*service.Principal, len(names))
+	for i, n := range names {
+		if designers {
+			out[i] = e.designer(t, n)
+		} else {
+			out[i] = e.user(t, n)
+		}
+		e.adult(t, out[i])
+	}
+	return out
+}
+
+func srStrangerGroup(t *testing.T, e *srEnv, owner *service.Principal, title string, members ...*service.Principal) srReply {
+	t.Helper()
+	ids := make([]string, len(members))
+	for i, m := range members {
+		ids[i] = m.AccountID
+	}
+	return e.call(t, owner, "POST", "/api/v1/conversations", map[string]any{"members": ids, "title": title})
+}
+
+// #13, the story-reply path to a new conversation: someone already in the
+// sender's group request gets no second Requests row from a story reply.
+func TestSecurity3StoryReplyHonoursAnOpenRequest(t *testing.T) {
+	e := srSetup(t)
+	u := srAdults(t, e, true, "sender", "ada")
+	sender, ada := u[0], u[1]
+	friend := srAdults(t, e, false, "friend")[0]
+	e.follow(t, friend, sender)
+	story := e.story(t, ada, "everyone", 0)
+	if r := srStrangerGroup(t, e, sender, "G", ada, friend); r.Status != 201 {
+		t.Fatalf("group: %d %s", r.Status, r.Raw)
+	}
+	got := e.call(t, sender, "POST", "/api/v1/stories/"+story+"/reply", map[string]any{"body": "love it"})
+	if got.Status != 409 || got.errCode(t) != "request_pending" {
+		t.Fatalf("a story reply to someone already in a request of the sender's: %d %s, want 409 request_pending", got.Status, got.Raw)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM conversation_member WHERE account_id = $1 AND state = 'requested'`, ada.AccountID); n != 1 {
+		t.Fatalf("the recipient holds %d requests from one sender, want 1", n)
+	}
+}
+
+// #13: story replies to strangers share the one cap of 10 an hour with groups and direct messages.
+func TestSecurity3StoryRepliesShareTheStrangerCap(t *testing.T) {
+	e := srSetup(t)
+	sender := srAdults(t, e, true, "sender")[0]
+	crowd := srAdults(t, e, false, "c0", "c1", "c2", "c3", "c4", "c5")
+	if r := srStrangerGroup(t, e, sender, "Six", crowd...); r.Status != 201 {
+		t.Fatalf("group: %d %s", r.Status, r.Raw)
+	}
+	opened := 0
+	for _, a := range srAdults(t, e, true, "d0", "d1", "d2", "d3", "d4") {
+		story := e.story(t, a, "everyone", 0)
+		got := e.call(t, sender, "POST", "/api/v1/stories/"+story+"/reply", map[string]any{"body": "hi"})
+		switch got.Status {
+		case 201:
+			opened++
+		case 429:
+		default:
+			t.Fatalf("story reply: %d %s", got.Status, got.Raw)
+		}
+	}
+	if opened != 4 {
+		t.Fatalf("%d story replies opened after 6 group strangers, want 4 (one cap of 10 an hour)", opened)
+	}
+}

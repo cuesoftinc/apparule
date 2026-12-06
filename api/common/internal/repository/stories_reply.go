@@ -80,16 +80,32 @@ func FindDirectConversation(ctx context.Context, tx pgx.Tx, senderID, recipientI
 // side is their Requests folder when requested.
 func CreateDirectConversation(ctx context.Context, tx pgx.Tx, senderID, recipientID string, requested bool) (string, error) {
 	var id string
-	if err := tx.QueryRow(ctx, `INSERT INTO conversation (kind, created_by, direct_key) VALUES ('direct', $1, $2) RETURNING id`,
-		senderID, DirectKey(senderID, recipientID)).Scan(&id); err != nil {
-		return "", translate(err)
-	}
+	var err error
 	state := "active"
 	if requested {
 		state = "requested"
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO conversation_member (conversation_id, account_id, role, state, added_by, request_started_at) VALUES
-		($1, $2, 'owner', 'active', $2, NULL), ($1, $3, 'member', $4, $2, CASE WHEN $4 = 'requested' THEN now() END)`, id, senderID, recipientID, state); err != nil {
+	if err := tx.QueryRow(ctx, `INSERT INTO conversation (kind, created_by, direct_key) VALUES ('direct', $1, $2) RETURNING id`,
+		senderID, DirectKey(senderID, recipientID)).Scan(&id); err != nil {
+		return "", translate(err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO conversation_member (conversation_id, account_id, role, state, added_by)
+		VALUES ($1, $2, 'owner', 'active', $2)`, id, senderID); err != nil {
+		return "", err
+	}
+	// A follower's row is written Active with the policy lifted (the caller checked the
+	// follow); a stranger's is a request, which the policy lets the sender write.
+	write := func() error {
+		_, err := tx.Exec(ctx, `INSERT INTO conversation_member (conversation_id, account_id, role, state, added_by, request_started_at)
+			VALUES ($1, $2, 'member', $3, $4, CASE WHEN $3 = 'requested' THEN now() END)`, id, recipientID, state, senderID)
+		return err
+	}
+	if requested {
+		err = write()
+	} else {
+		err = Bypass(ctx, tx, write)
+	}
+	if err != nil {
 		return "", err
 	}
 	return id, nil
