@@ -83,7 +83,7 @@ async def probe(settings: Settings, source: Path) -> Probe:
     try:
         code, out, err = await _run(
             settings.ffprobe,
-            ["-v", "error", "-print_format", "json", "-show_streams", "-show_format", "-f", "mov,matroska", str(source)],
+            ["-v", "error", "-protocol_whitelist", "file", "-f", "mov", "-print_format", "json", "-show_streams", "-show_format", str(source)],
             settings.transcode_timeout_seconds,
         )
     except FileNotFoundError as exc:
@@ -108,7 +108,7 @@ def ladder_args(source: Path, out: Path, info: Probe, heights: list[int]) -> lis
     n = len(heights)
     split = "".join(f"[s{i}]" for i in range(n))
     chains = ";".join(f"[s{i}]{scale(info.width, info.height, h)}[v{i}]" for i, h in enumerate(heights))
-    args = ["-hide_banner", "-nostdin", "-v", "error", "-y", "-i", str(source), "-filter_complex", f"[0:v]split={n}{split};{chains}"]
+    args = ["-hide_banner", "-nostdin", "-v", "error", "-y", "-protocol_whitelist", "file", "-f", "mov", "-i", str(source), "-filter_complex", f"[0:v]split={n}{split};{chains}"]
     for i, h in enumerate(heights):
         rate = bitrate(h)
         args += ["-map", f"[v{i}]", f"-c:v:{i}", "libx264", f"-b:v:{i}", str(rate), f"-maxrate:v:{i}", str(round(rate * 1.07)), f"-bufsize:v:{i}", str(round(rate * 1.5))]
@@ -139,6 +139,7 @@ def ladder_args(source: Path, out: Path, info: Probe, heights: list[int]) -> lis
 def poster_args(source: Path, out: Path, info: Probe, edge: int) -> list[str]:
     return [
         "-hide_banner", "-nostdin", "-v", "error", "-y",
+        "-protocol_whitelist", "file", "-f", "mov",
         "-ss", f"{min(1.0, info.duration / 2):.3f}",
         "-i", str(source),
         "-frames:v", "1",
