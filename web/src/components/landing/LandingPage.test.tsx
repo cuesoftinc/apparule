@@ -179,9 +179,10 @@ describe("landing pictures", () => {
   it("the Figma pictures are in the page: no picture file is left unused", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
     const html = container.innerHTML;
-    // look-kaftan is the poster of the mock Reels, outside the landing
+    // the mock Reels and live screens use these two outside the landing
+    const outside = new Set(["look-kaftan", "gele-portrait"]);
     for (const slug of Object.keys(LANDING_PICTURES))
-      if (slug !== "look-kaftan")
+      if (!outside.has(slug))
         expect(html, slug).toContain(`/landing/${slug}.w960.webp`);
   });
 
