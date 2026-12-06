@@ -28,6 +28,10 @@ Future<void> _loadFonts() async {
       'assets/fonts/PlusJakartaSans-Bold.ttf',
     ],
   };
+  final lucide = FontLoader('packages/lucide_icons_flutter/Lucide')
+    ..addFont(rootBundle.load('packages/lucide_icons_flutter/assets/lucide.ttf'));
+  await lucide.load();
+  WidgetsApp.debugAllowBannerOverride = false;
   for (final MapEntry(:key, :value) in faces.entries) {
     final loader = FontLoader(key);
     for (final asset in value) {

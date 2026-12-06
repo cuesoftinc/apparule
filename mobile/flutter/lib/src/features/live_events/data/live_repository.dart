@@ -58,6 +58,7 @@ abstract class EventRepository {
     String description = '',
     String? fashionWeekId,
     String timezone = 'UTC',
+    String country = '',
   });
 
   /// Usernames going to an event.

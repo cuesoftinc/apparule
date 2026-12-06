@@ -368,7 +368,7 @@ services:
       MTX_APIADDRESS: ":9997"
       MTX_RTMPADDRESS: ":1935"
       MTX_HLSADDRESS: ":8888"
-      MTX_HLSALLOWORIGIN: "*"
+      MTX_HLSALLOWORIGINS: "*"
       MTX_HLSVARIANT: mpegts
       MTX_HLSSEGMENTDURATION: 1s
       MTX_HLSALWAYSREMUX: "yes"
@@ -380,12 +380,12 @@ services:
       MTX_AUTHHTTPADDRESS: http://liveprovider:8090/auth
       MTX_AUTHHTTPEXCLUDE: ""
       # One fMP4 file per stream (the cap is 4 hours), which liveprovider
-      # stores as the replay; MediaMTX drops its copy after an hour.
+      # stores as the replay; MediaMTX drops its copy after 6 hours.
       MTX_PATHDEFAULTS_RECORD: "yes"
-      MTX_PATHDEFAULTS_RECORDPATH: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+      MTX_PATHDEFAULTS_RECORDPATH: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f%z
       MTX_PATHDEFAULTS_RECORDFORMAT: fmp4
       MTX_PATHDEFAULTS_RECORDSEGMENTDURATION: 5h
-      MTX_PATHDEFAULTS_RECORDDELETEAFTER: 1h
+      MTX_PATHDEFAULTS_RECORDDELETEAFTER: 6h
     volumes:
       - apparule-live-recordings:/recordings
     ports:

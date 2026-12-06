@@ -12,12 +12,14 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
+import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -144,21 +146,16 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
             spacing: AppSpaceTokens.s12,
             children: <Widget>[
               Expanded(
-                child: AppSelectField(
+                child: UnderlineSelect(
                   label: l10n.eventCreateDate,
                   value: liveDayYear(_day ?? now),
-                  icon: AppIcons.chevronDown,
-                  errorText: _tried && past && !nameMissing
-                      ? l10n.eventCreateFixTime
-                      : null,
                   onPressed: () => unawaited(_pickDay(now)),
                 ),
               ),
               Expanded(
-                child: AppSelectField(
+                child: UnderlineSelect(
                   label: l10n.eventCreateTime,
                   value: AppTimeSheet.formatTime(_time),
-                  icon: AppIcons.chevronDown,
                   onPressed: () => unawaited(_pickTime()),
                 ),
               ),
@@ -172,7 +169,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
             textCapitalization: TextCapitalization.words,
           ),
           const SizedBox(height: AppSpaceTokens.s12),
-          AppSelectField(
+          UnderlineSelect(
             label: l10n.eventCreateWeek,
             value: _week?.name,
             hintText: l10n.eventCreateWeekHint,
