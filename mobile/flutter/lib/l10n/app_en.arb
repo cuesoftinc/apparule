@@ -1739,6 +1739,14 @@
   "@reelsErrorBody": {
     "description": "Reels error state body."
   },
+  "reelsVideoPlay": "Play",
+  "@reelsVideoPlay": {
+    "description": "Reels play button over the poster when motion is reduced."
+  },
+  "reelsVideoRetry": "Tap to retry",
+  "@reelsVideoRetry": {
+    "description": "Reels, feed Reel card and story video retry button when a clip fails."
+  },
   "reelsSoundOff": "Sound off",
   "@reelsSoundOff": {
     "description": "Reels sound toggle while muted."

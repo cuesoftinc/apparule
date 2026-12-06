@@ -27,6 +27,7 @@ StoryItem storyFromJson(Map<String, dynamic> json, {required String viewer}) {
     lookLabel: _lookLabel(look),
     viewCount: (json['view_count'] as num?)?.toInt(),
     video: json['kind'] == 'video',
+    videoUrl: json['kind'] == 'video' ? media['url'] as String? : null,
     duration: (media['duration_ms'] as num?)?.toInt() == null
         ? null
         : Duration(milliseconds: (media['duration_ms'] as num).toInt()),
