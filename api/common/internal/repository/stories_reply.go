@@ -88,8 +88,8 @@ func CreateDirectConversation(ctx context.Context, tx pgx.Tx, senderID, recipien
 	if requested {
 		state = "requested"
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO conversation_member (conversation_id, account_id, role, state) VALUES
-		($1, $2, 'owner', 'active'), ($1, $3, 'member', $4)`, id, senderID, recipientID, state); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO conversation_member (conversation_id, account_id, role, state, added_by, request_started_at) VALUES
+		($1, $2, 'owner', 'active', $2, NULL), ($1, $3, 'member', $4, $2, CASE WHEN $4 = 'requested' THEN now() END)`, id, senderID, recipientID, state); err != nil {
 		return "", err
 	}
 	return id, nil
