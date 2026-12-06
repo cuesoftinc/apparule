@@ -1,0 +1,304 @@
+"use client";
+
+// Inbox pane — pages.md DM1 and DM2 on the web: Messages title with the
+// compose control, search (names in the list; the filter shows unread only),
+// the Primary and Requests segments, then the rows or the state: loading
+// skeleton, empty, error. The Requests folder opens with the "Keep payments
+// in Apparule" banner row.
+import clsx from "clsx";
+import { Bell, CircleAlert, Mail, Search, Send, SlidersHorizontal, SquarePen } from "lucide-react";
+import { useRouter } from "next/navigation";
+import type { InboxItem } from "@/models";
+import type { InboxFolder } from "@/models/repositories/messages-repo";
+import { Button } from "@/components/ui/Button";
+import { ConversationRow, ConversationRowSkeleton } from "./ConversationRow";
+import { RoundButton, UnreadDot } from "./parts";
+
+export interface InboxPaneProps {
+  folder: InboxFolder;
+  onFolder: (folder: InboxFolder) => void;
+  items: InboxItem[];
+  loading: boolean;
+  error: boolean;
+  hasMore: boolean;
+  requestsUnread: boolean;
+  query: string;
+  onQuery: (q: string) => void;
+  unreadOnly: boolean;
+  onUnreadOnly: (on: boolean) => void;
+  selectedId: string | null;
+  onRetry: () => void;
+  onLoadMore: () => void;
+  onCompose: () => void;
+  /** Primary has no conversation: only the title and the empty state show. */
+  bare: boolean;
+}
+
+export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
+  return (
+    <header className="flex h-11 shrink-0 items-center justify-between px-5">
+      <span className="w-20" />
+      <h1 className="font-display text-[17px] font-bold leading-[22px] text-text">
+        Messages
+      </h1>
+      <span className="flex w-20 justify-end">
+        <RoundButton label="New message" onClick={onCompose}>
+          <SquarePen size={20} aria-hidden />
+        </RoundButton>
+      </span>
+    </header>
+  );
+}
+
+function StateBlock({
+  icon,
+  title,
+  body,
+  action,
+  tone = "accent",
+  role,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  body: string;
+  action?: React.ReactNode;
+  tone?: "accent" | "error";
+  role?: "alert";
+}) {
+  return (
+    <div
+      role={role}
+      className="flex flex-1 flex-col items-center justify-center px-4 pb-24"
+    >
+      <div className="flex w-full max-w-[361px] flex-col items-center gap-3 px-6 py-8 text-center">
+        <span
+          className={clsx(
+            "grid size-16 place-items-center rounded-pill",
+            tone === "error"
+              ? "bg-raised text-error"
+              : "bg-accent-tint text-accent",
+          )}
+        >
+          {icon}
+        </span>
+        <p className="font-display text-[18px] font-medium leading-[22px] text-text">
+          {title}
+        </p>
+        <p className="max-w-[280px] text-body text-text-2">{body}</p>
+        {action}
+      </div>
+    </div>
+  );
+}
+
+export function InboxPane({
+  folder,
+  onFolder,
+  items,
+  loading,
+  error,
+  hasMore,
+  requestsUnread,
+  query,
+  onQuery,
+  unreadOnly,
+  onUnreadOnly,
+  selectedId,
+  onRetry,
+  onLoadMore,
+  onCompose,
+  bare,
+}: InboxPaneProps) {
+  const router = useRouter();
+  const needle = query.trim().toLowerCase();
+  const shown = items.filter(
+    (i) =>
+      (!unreadOnly || i.unread > 0) &&
+      (!needle ||
+        i.title.toLowerCase().includes(needle) ||
+        (i.last_message?.preview ?? "").toLowerCase().includes(needle)),
+  );
+  const filtering = needle !== "" || unreadOnly;
+  const emptyFolder = !loading && !error && items.length === 0;
+
+  return (
+    <section
+      aria-label="Conversations"
+      data-testid="inbox-pane"
+      className="flex min-h-0 flex-1 flex-col pt-6"
+    >
+      <MessagesHeader onCompose={onCompose} />
+      {bare ? (
+        <StateBlock
+          icon={<Bell size={28} aria-hidden />}
+          title="No messages yet"
+          body="Start a conversation with a designer, or reply when a shop writes to you."
+          action={
+            <Button
+              kind="tonal"
+              size="sm"
+              className="h-11 w-40 rounded-card"
+              onClick={() => router.push("/dashboard/explore")}
+            >
+              Find People
+            </Button>
+          }
+        />
+      ) : (
+        <>
+          <div className="flex shrink-0 flex-col gap-3 px-4 py-2">
+            <div className="flex h-11 items-center gap-2 rounded-card bg-raised pl-3 pr-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+              <Search size={20} aria-hidden className="shrink-0 text-text-2" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => onQuery(e.target.value)}
+                placeholder={unreadOnly ? "Search unread messages" : "Search"}
+                aria-label="Search messages"
+                className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
+              />
+              <button
+                type="button"
+                aria-label="Show unread only"
+                aria-pressed={unreadOnly}
+                onClick={() => onUnreadOnly(!unreadOnly)}
+                className={clsx(
+                  "grid size-11 shrink-0 place-items-center rounded-pill text-text",
+                  "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                  unreadOnly
+                    ? "bg-accent-tint text-accent-text"
+                    : "hover:bg-hover active:bg-pressed",
+                )}
+              >
+                <SlidersHorizontal size={20} aria-hidden />
+              </button>
+            </div>
+            <div role="tablist" aria-label="Folder" className="flex h-11 items-center">
+              {(["primary", "requests"] as const).map((f) => (
+                <span key={f} className="flex h-11 items-center px-1">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={folder === f}
+                    onClick={() => onFolder(f)}
+                    className={clsx(
+                      "flex h-9 items-center gap-1.5 rounded-pill px-3.5 text-micro font-semibold",
+                      "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                      folder === f
+                        ? "bg-accent-tint text-text"
+                        : "text-text-2 hover:bg-hover active:bg-pressed",
+                    )}
+                  >
+                    {f === "primary" ? "Primary" : "Requests"}
+                    {f === "requests" && requestsUnread && folder !== f ? (
+                      <UnreadDot className="size-1.5" />
+                    ) : null}
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            {loading ? (
+              <div role="status" aria-label="Loading messages" className="flex flex-col">
+                {Array.from({ length: 8 }, (_, i) => (
+                  <ConversationRowSkeleton key={i} />
+                ))}
+              </div>
+            ) : error ? (
+              <StateBlock
+                role="alert"
+                tone="error"
+                icon={<CircleAlert size={24} aria-hidden />}
+                title={
+                  folder === "requests"
+                    ? "Couldn’t load your requests"
+                    : "Couldn’t load your inbox"
+                }
+                body="Check your connection and try again."
+                action={
+                  <Button size="sm" className="mt-1" onClick={onRetry}>
+                    Try Again
+                  </Button>
+                }
+              />
+            ) : emptyFolder ? (
+              <StateBlock
+                icon={<Mail size={24} aria-hidden />}
+                title="No requests"
+                body="Messages from people you do not follow will show up here."
+              />
+            ) : (
+              <>
+                {folder === "requests" ? (
+                  <div className="px-4 py-1">
+                    <div className="flex items-center gap-3 border-b border-border px-4 py-2.5">
+                      <Bell size={24} aria-hidden className="shrink-0 text-accent" />
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <p className="text-body font-semibold text-text">
+                          Keep payments in Apparule
+                        </p>
+                        <p className="text-micro text-text-2">
+                          Pay designers here so your money stays protected.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+                {shown.length === 0 && filtering ? (
+                  <StateBlock
+                    icon={<Search size={24} aria-hidden />}
+                    title="No conversations match"
+                    body="Check the spelling or try another name."
+                  />
+                ) : (
+                  <ul className="flex flex-col">
+                    {shown.map((item) => (
+                      <li key={`${item.kind}-${item.id}`}>
+                        <ConversationRow
+                          item={item}
+                          selected={item.id === selectedId}
+                          request={folder === "requests"}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {hasMore ? (
+                  <div className="flex justify-center p-3">
+                    <Button kind="tonal" size="sm" onClick={onLoadMore}>
+                      Show More
+                    </Button>
+                  </div>
+                ) : null}
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Right pane when no chat is open (DM1 "Your messages"). */
+export function NoChatSelected({ onNew }: { onNew: () => void }) {
+  return (
+    <div
+      data-testid="no-chat-selected"
+      className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center"
+    >
+      <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent">
+        <Send size={28} aria-hidden />
+      </span>
+      <h2 className="font-display text-[18px] font-medium leading-[22px] text-text">
+        Your messages
+      </h2>
+      <p className="text-body text-text-2">
+        Pick a conversation or start a new one.
+      </p>
+      <Button kind="tonal" size="sm" className="h-11 rounded-card px-5" onClick={onNew}>
+        New Message
+      </Button>
+    </div>
+  );
+}

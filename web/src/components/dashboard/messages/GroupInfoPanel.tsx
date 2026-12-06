@@ -1,0 +1,236 @@
+"use client";
+
+// Group Info — pages.md DM7 as the web's side panel (Figma 05-30 to 05-33): the
+// stacked photos, name and "12 members · Created by …", Add People (owner),
+// Mute Notifications, the members with their role and options, Leave Group
+// and Report Group. Loading, Error and No Access are states of the panel.
+import * as RadixDialog from "@radix-ui/react-dialog";
+import { Bell, ChevronLeft, CircleAlert, Ellipsis, Flag, Plus, X } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import type { Conversation } from "@/models";
+import { Button } from "@/components/ui/Button";
+import { MenuItem, Popover } from "@/components/ui/Popover";
+import { Switch } from "@/components/ui/Switch";
+import { Face, RoundButton } from "./parts";
+
+export interface GroupInfoPanelProps {
+  conversation: Conversation | null;
+  loading: boolean;
+  failed: boolean;
+  viewerId: string | null;
+  onBack: () => void;
+  onRetry: () => void;
+  onAdd: () => void;
+  onMute: (muted: boolean) => void;
+  onLeave: () => void;
+  onRemove: (accountId: string) => void;
+  onReport: () => void;
+}
+
+function PanelHeader({ onBack }: { onBack: () => void }) {
+  return (
+    <header className="flex h-11 shrink-0 items-center justify-between px-5">
+      <span className="flex w-20 items-center">
+        <RoundButton label="Back to chat" className="-ml-3" onClick={onBack}>
+          <ChevronLeft size={24} aria-hidden />
+        </RoundButton>
+      </span>
+      <h2 className="font-display text-[17px] font-bold leading-[22px] text-text">
+        Group Info
+      </h2>
+      <span className="w-20" />
+    </header>
+  );
+}
+
+const ITEM =
+  "flex h-12 w-full items-center gap-3 px-4 text-left text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+
+export function GroupInfoPanel({
+  conversation,
+  loading,
+  failed,
+  viewerId,
+  onBack,
+  onRetry,
+  onAdd,
+  onMute,
+  onLeave,
+  onRemove,
+  onReport,
+}: GroupInfoPanelProps) {
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const shell = "flex min-h-0 flex-1 flex-col pt-6";
+
+  if (loading) {
+    return (
+      <section aria-label="Group info" className={shell}>
+        <PanelHeader onBack={onBack} />
+        <div role="status" aria-label="Loading group" data-testid="group-skeleton" className="flex flex-col items-center gap-3 pt-6">
+          <span className="size-24 rounded-pill bg-border" />
+          <span className="h-3 w-32 rounded-pill bg-border" />
+          <span className="h-2.5 w-48 rounded-pill bg-border" />
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="mt-3 flex w-full items-center gap-3 px-4">
+              <span className="size-11 rounded-pill bg-border" />
+              <span className="h-2.5 w-28 rounded-pill bg-border" />
+            </span>
+          ))}
+        </div>
+      </section>
+    );
+  }
+  if (failed || !conversation) {
+    return (
+      <section aria-label="Group info" className={shell}>
+        <PanelHeader onBack={onBack} />
+        <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+          <span className="grid size-[60px] place-items-center rounded-pill bg-raised text-error">
+            <CircleAlert size={24} aria-hidden />
+          </span>
+          <p className="font-display text-body-lg font-bold text-text">Couldn’t load this group</p>
+          <p className="text-body text-text-2">Check your connection and try again.</p>
+          <Button size="sm" className="mt-2" onClick={onRetry}>Try Again</Button>
+        </div>
+      </section>
+    );
+  }
+  if (conversation.locked) {
+    return (
+      <section aria-label="Group info" className={shell}>
+        <PanelHeader onBack={onBack} />
+        <div role="status" data-testid="group-no-access" className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+          <p className="font-display text-body-lg font-bold text-text">You’re no longer in this group</p>
+          <p className="max-w-72 text-body text-text-2">You can’t see its members or messages anymore.</p>
+          <Link href="/dashboard/messages" className="mt-2 inline-flex h-10 items-center rounded-card bg-raised px-5 text-body font-bold text-text hover:bg-hover active:bg-pressed">
+            Back to Messages
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  const active = conversation.members.filter((m) => m.state === "active");
+  const me = active.find((m) => m.account.id === viewerId);
+  const owner = active.find((m) => m.role === "owner");
+  const others = [
+    ...active.filter((m) => m.role === "owner" && m.account.id !== viewerId),
+    ...active.filter((m) => m.role !== "owner" && m.account.id !== viewerId),
+  ];
+  const viewerIsOwner = me?.role === "owner";
+  const faces = active.filter((m) => m.account.id !== viewerId).slice(0, 2);
+  const title = conversation.title ?? others.map((m) => m.account.display_name).join(", ");
+
+  return (
+    <section aria-label="Group info" data-testid="group-info" className={shell}>
+      <PanelHeader onBack={onBack} />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex flex-col items-center gap-1 pb-4 pt-3">
+          <span className="relative size-24" data-lead="group">
+            {faces[0] ? (
+              <span className="absolute left-0 top-0">
+                <Face src={faces[0].account.avatar_url} name={faces[0].account.display_name} size={64} />
+              </span>
+            ) : null}
+            {faces[1] ? (
+              <span className="absolute left-8 top-8">
+                <Face src={faces[1].account.avatar_url} name={faces[1].account.display_name} size={64} ringed />
+              </span>
+            ) : null}
+          </span>
+          <p className="font-display text-[18px] font-medium leading-[22px] text-text">{title}</p>
+          <p className="text-micro text-text-2">
+            {active.length} members · Created by {owner?.account.display_name ?? "an Apparule account"}
+          </p>
+        </div>
+        {viewerIsOwner ? (
+          <button type="button" className={`${ITEM} text-text`} onClick={onAdd}>
+            <Plus size={20} aria-hidden />
+            Add People
+          </button>
+        ) : null}
+        <div className="flex items-center pr-4">
+          <span className="flex h-12 flex-1 items-center gap-3 px-4 text-body text-text">
+            <Bell size={20} aria-hidden />
+            Mute Notifications
+          </span>
+          <Switch
+            aria-label="Mute Notifications"
+            checked={Boolean(conversation.muted_until)}
+            onCheckedChange={onMute}
+          />
+        </div>
+        <h3 className="flex h-12 items-center px-4 font-display text-body font-bold text-text">Members</h3>
+        <ul className="flex flex-col px-4">
+          {others.map((m) => (
+            <li key={m.account.id} data-testid="member-row" className="flex items-center gap-3 py-2">
+              <Face src={m.account.avatar_url} name={m.account.display_name} size={44} />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="truncate text-body font-semibold text-text">{m.account.display_name}</span>
+                <span className="truncate text-micro text-text-2">
+                  {m.role === "owner" ? "Group owner" : "Member"}
+                </span>
+              </span>
+              {m.role === "owner" ? (
+                <span className="shrink-0 rounded-pill bg-ground px-3 py-1 text-micro font-semibold text-text">Owner</span>
+              ) : null}
+              {viewerIsOwner && m.role !== "owner" ? (
+                <Popover
+                  trigger={
+                    <RoundButton label={`Member options for ${m.account.display_name}`}>
+                      <Ellipsis size={24} aria-hidden />
+                    </RoundButton>
+                  }
+                >
+                  <MenuItem label="Remove From Group" icon={X} destructive onSelect={() => onRemove(m.account.id)} />
+                </Popover>
+              ) : (
+                <span className="size-11 shrink-0" aria-hidden="true" />
+              )}
+            </li>
+          ))}
+        </ul>
+        <button type="button" className={`${ITEM} text-text`} onClick={() => setConfirmLeave(true)}>
+          <X size={20} aria-hidden />
+          Leave Group
+        </button>
+        <button type="button" className={`${ITEM} text-error`} onClick={onReport}>
+          <Flag size={20} aria-hidden />
+          Report Group
+        </button>
+      </div>
+      <RadixDialog.Root open={confirmLeave} onOpenChange={setConfirmLeave}>
+        <RadixDialog.Portal>
+          <RadixDialog.Overlay className="fixed inset-0 z-30 bg-scrim/40" />
+          <RadixDialog.Content
+            aria-describedby={undefined}
+            className="fixed left-1/2 top-1/2 z-40 flex w-[min(360px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-[24px] bg-bg-elev p-6 shadow-lg"
+          >
+            <RadixDialog.Title className="font-display text-body-lg font-bold text-text">
+              Leave this group?
+            </RadixDialog.Title>
+            <p className="text-body text-text-2">
+              You won’t get new messages from it.
+            </p>
+            <div className="flex gap-2">
+              <Button kind="tonal" className="h-11 flex-1" onClick={() => setConfirmLeave(false)}>
+                Cancel
+              </Button>
+              <Button
+                kind="destructive"
+                className="h-11 flex-1"
+                onClick={() => {
+                  setConfirmLeave(false);
+                  onLeave();
+                }}
+              >
+                Leave Group
+              </Button>
+            </div>
+          </RadixDialog.Content>
+        </RadixDialog.Portal>
+      </RadixDialog.Root>
+    </section>
+  );
+}
