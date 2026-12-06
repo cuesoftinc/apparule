@@ -175,12 +175,12 @@ void main() {
     expect(find.text('Saved to your looks'), findsNothing);
   });
 
-  testWidgets('a C2 like reads back on the C9 liked-outfits grid', (
+  testWidgets('a C2 save reads back on the You tab Looks grid', (
     tester,
   ) async {
     await bootToFeed(tester);
 
-    await tester.tap(find.bySemanticsLabel('Like').first);
+    await tester.tap(find.bySemanticsLabel('Save').first);
     await tester.pumpAndSettle();
 
     // The full-bleed feed is pushed over the app: close it, then open C9.
