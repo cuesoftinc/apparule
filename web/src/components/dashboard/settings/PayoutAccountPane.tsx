@@ -174,6 +174,7 @@ export function PayoutAccountPane() {
 
           {resolution.phase === "failed" ? (
             <Button
+              key="try-again"
               type="button"
               kind="gradient-primary"
               onClick={payout.reset}
@@ -183,6 +184,7 @@ export function PayoutAccountPane() {
             </Button>
           ) : resolution.phase === "resolved" ? (
             <Button
+              key="confirm"
               type="submit"
               kind="gradient-primary"
               loading={payout.attaching}
@@ -192,6 +194,7 @@ export function PayoutAccountPane() {
             </Button>
           ) : (
             <Button
+              key="continue"
               type="submit"
               kind={ready ? "gradient-primary" : "quiet"}
               disabled={!ready}
