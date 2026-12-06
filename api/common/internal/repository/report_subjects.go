@@ -72,8 +72,8 @@ func postTarget(ctx context.Context, tx pgx.Tx, viewerID, kind, id string) (*Rep
 			(SELECT object_key FROM post_media m WHERE m.post_id = p.id ORDER BY position LIMIT 1),
 			(SELECT poster_object_key FROM post_media m WHERE m.post_id = p.id ORDER BY position LIMIT 1)
 		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE p.id = $1 AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND ($3 = 'post' OR p.kind IN ('reel', 'replay'))
-			AND a.suspended_at IS NULL AND NOT app_blocked($2, a.id)`, id, viewerID, kind).
+		WHERE p.id = $1 AND `+postReadable+` AND ($3 = 'post' OR p.kind IN ('reel', 'replay'))
+			AND NOT app_blocked($2, a.id)`, id, viewerID, kind).
 		Scan(&t.Preview.Text, &t.Preview.AuthorUsername, &t.OwnerID, &key, &poster)
 	if err != nil {
 		return nil, translate(err)
@@ -92,8 +92,8 @@ func commentTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*Report
 	t := &ReportTarget{SubjectID: strings.ToLower(id)}
 	err := tx.QueryRow(ctx, `SELECT c.body, a.username, a.id
 		FROM `+commentFrom+`
-		JOIN post p ON p.id = c.post_id JOIN designer_profile d ON d.id = p.designer_id JOIN account pa ON pa.id = d.account_id
-		WHERE c.id = $2 AND `+commentVisible+` AND p.hidden_at IS NULL AND NOT app_blocked($1, pa.id)`, viewerID, id).
+		WHERE c.id = $2 AND `+commentVisible+` AND EXISTS (SELECT 1 FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
+			WHERE p.id = c.post_id AND `+postReadable+` AND NOT app_blocked($1, a.id))`, viewerID, id).
 		Scan(&t.Preview.Text, &t.Preview.AuthorUsername, &t.OwnerID)
 	return t, translate(err)
 }
@@ -145,10 +145,9 @@ func liveTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*ReportTar
 		}
 		t := &ReportTarget{SubjectID: "live_comment:" + strings.ToLower(rest)}
 		err := tx.QueryRow(ctx, `SELECT c.body, a.username, a.id
-			FROM live_comment c JOIN account a ON a.id = c.author_id
-			JOIN live_stream l ON l.id = c.stream_id JOIN designer_profile d ON d.id = l.host_id JOIN account h ON h.id = d.account_id
-			WHERE c.id = $1 AND NOT c.hidden_by_moderation AND l.status IN ('live', 'ended')
-				AND NOT app_blocked($2, a.id) AND NOT app_blocked($2, h.id)`, rest, viewerID).
+			FROM live_comment c JOIN account a ON a.id = c.author_id JOIN live_stream l ON l.id = c.stream_id`+liveHostJoin+`
+			WHERE c.id = $2 AND NOT c.hidden_by_moderation AND l.status IN ('live', 'ended')
+				AND a.suspended_at IS NULL AND NOT app_blocked(a.id, $1)`+liveVisible, viewerID, rest).
 			Scan(&t.Preview.Text, &t.Preview.AuthorUsername, &t.OwnerID)
 		return t, translate(err)
 	}
@@ -158,9 +157,9 @@ func liveTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*ReportTar
 	t := &ReportTarget{SubjectID: strings.ToLower(id)}
 	var title string
 	var recording *string
-	err := tx.QueryRow(ctx, `SELECT l.title, a.username, a.id, l.recording_object_key
-		FROM live_stream l JOIN designer_profile d ON d.id = l.host_id JOIN account a ON a.id = d.account_id
-		WHERE l.id = $1 AND l.status IN ('live', 'ended') AND a.suspended_at IS NULL AND NOT app_blocked($2, a.id)`, id, viewerID).
+	err := tx.QueryRow(ctx, `SELECT l.title, ha.username, ha.id, l.recording_object_key
+		FROM live_stream l`+liveHostJoin+`
+		WHERE l.id = $2 AND l.status IN ('live', 'ended')`+liveVisible, viewerID, id).
 		Scan(&title, &t.Preview.AuthorUsername, &t.OwnerID, &recording)
 	if err != nil {
 		return nil, translate(err)
@@ -178,8 +177,8 @@ func eventTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*ReportTa
 	}
 	t := &ReportTarget{SubjectID: strings.ToLower(id)}
 	err := tx.QueryRow(ctx, `SELECT e.title, a.username, a.id
-		FROM event e JOIN account a ON a.id = e.created_by
-		WHERE e.id = $1 AND e.status = 'published' AND NOT e.hidden_by_moderation AND NOT app_blocked($2, a.id)`, id, viewerID).
+		FROM event e`+eventHostJoin+` JOIN account a ON a.id = e.created_by
+		WHERE e.id = $2 AND `+eventListed+` AND NOT app_blocked($1, a.id)`, viewerID, id).
 		Scan(&t.Preview.Text, &t.Preview.AuthorUsername, &t.OwnerID)
 	return t, translate(err)
 }

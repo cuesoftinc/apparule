@@ -58,7 +58,9 @@ const liveCols = `l.id, l.host_id, ha.id, ha.username, ha.display_name, ha.avata
 	l.recording_object_key, l.recording_duration_s, l.replay_post_id, l.created_at, ha.suspended_at IS NOT NULL,
 	EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = l.host_id) AS followed`
 
-const liveFrom = ` FROM live_stream l JOIN designer_profile d ON d.id = l.host_id JOIN account ha ON ha.id = d.account_id
+const liveHostJoin = ` JOIN designer_profile d ON d.id = l.host_id JOIN account ha ON ha.id = d.account_id`
+
+const liveFrom = ` FROM live_stream l` + liveHostJoin + `
 	LEFT JOIN media cm ON cm.id = l.cover_media_id`
 
 func scanLive(r pgx.Row) (*LiveRow, error) {

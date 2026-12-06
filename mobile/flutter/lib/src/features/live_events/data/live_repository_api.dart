@@ -9,11 +9,17 @@ import 'package:dio/dio.dart';
 /// Runways list, one stream (counting the viewer once on join), its comments,
 /// and a designer going live and ending.
 class LiveRepositoryApi implements LiveRepository {
-  LiveRepositoryApi({required this._dio});
+  LiveRepositoryApi({required this._dio, DateTime Function()? now})
+    : _now = now ?? DateTime.now;
+
+  /// A signed manifest lasts an hour on the server; one is reused for less.
+  static const Duration manifestMaxAge = Duration(minutes: 45);
 
   final Dio _dio;
+  final DateTime Function() _now;
   final Map<String, String> _hostIds = <String, String>{};
-  final Map<String, String> _manifests = <String, String>{};
+  final Map<String, ({String url, DateTime at})> _manifests =
+      <String, ({String url, DateTime at})>{};
 
   @override
   Future<List<LiveStream>> liveNow() => mapApiErrors(() async {
@@ -41,17 +47,18 @@ class LiveRepositoryApi implements LiveRepository {
     _hostIds[id] = AccountRef.fromJson(mapOf(json['host'])).id;
     final stream = liveStreamFromJson(json);
     if (stream.state != LiveState.live) return stream;
-    if (!_manifests.containsKey(id)) {
-      final joined = await _dio.post<Map<String, dynamic>>(
-        '/api/v1/live/$id/join',
-      );
-      _manifests[id] =
-          manifestUrlOf(joined.data ?? const <String, dynamic>{}) ?? '';
+    final kept = _manifests[id];
+    if (kept != null && _now().difference(kept.at) < manifestMaxAge) {
+      return stream.withManifest(kept.url);
     }
-    final manifest = _manifests[id];
-    return manifest == null || manifest.isEmpty
-        ? stream
-        : stream.withManifest(manifest);
+    _manifests.remove(id);
+    final joined = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/live/$id/join',
+    );
+    final url = manifestUrlOf(joined.data ?? const <String, dynamic>{});
+    if (url == null || url.isEmpty) return stream;
+    _manifests[id] = (url: url, at: _now());
+    return stream.withManifest(url);
   });
 
   Future<String> _hostId(String id) async {

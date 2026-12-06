@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -443,6 +444,25 @@ func GroupStrangersAdded(ctx context.Context, tx pgx.Tx, adder string, window ti
 			AND NOT EXISTS (SELECT 1 FROM follow f JOIN designer_profile d ON d.id = f.designer_id
 				WHERE f.follower_id = o.account_id AND d.account_id = $1::uuid)`, adder, window.Seconds()).Scan(&n)
 	return n, err
+}
+
+// LockRequests serializes what one sender writes into other people's Requests
+// until the transaction ends: first the sender's key, which the day's and the
+// hour's caps count under, then each stranger's pair key in sorted order, which
+// one request per stranger counts under.
+func LockRequests(ctx context.Context, tx pgx.Tx, sender string, strangers ...string) error {
+	keys := []string{"msg_request:" + sender}
+	pairs := make([]string, 0, len(strangers))
+	for _, s := range strangers {
+		pairs = append(pairs, "msg_request:"+sender+":"+s)
+	}
+	sort.Strings(pairs)
+	for _, k := range append(keys, pairs...) {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, k); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // RequestOpenFrom reports that `from` put `account` into a conversation, direct

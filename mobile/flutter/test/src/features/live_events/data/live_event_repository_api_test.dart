@@ -204,6 +204,36 @@ void main() {
       },
     );
 
+    test(
+      'a kept manifest is read again before its signature runs out',
+      () async {
+        var clock = DateTime.utc(2026, 12, 6, 18);
+        final timed = LiveRepositoryApi(dio: rig.dio, now: () => clock);
+        int joins() => rig.requests
+            .where((r) => r.options.path == '/api/v1/live/l1/join')
+            .length;
+        await timed.stream('l1');
+        clock = clock.add(const Duration(minutes: 44));
+        final kept = await timed.stream('l1');
+        expect(kept.manifestUrl, 'https://cdn.example.com/live/l1.m3u8');
+        expect(joins(), 1);
+        clock = clock.add(const Duration(minutes: 2));
+        final fresh = await timed.stream('l1');
+        expect(fresh.manifestUrl, 'https://cdn.example.com/live/l1.m3u8');
+        expect(joins(), 2);
+      },
+    );
+
+    test('a join that handed back no manifest is tried again', () async {
+      await repo.stream('l2');
+      final again = await repo.stream('l2');
+      final joins = rig.requests.where(
+        (r) => r.options.path == '/api/v1/live/l2/join',
+      );
+      expect(joins, hasLength(2));
+      expect(again.manifestUrl, isNull);
+    });
+
     test('an ended stream is a gone failure', () async {
       await expectLater(repo.stream('gone'), throwsA(isA<ApiFailure>()));
     });

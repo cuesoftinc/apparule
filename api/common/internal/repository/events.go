@@ -17,9 +17,11 @@ const eventCols = `e.id, e.kind, e.title, e.description, cm.object_key, e.starts
 	e.status, e.going_count, e.interested_count, r.state, r.remind,
 	e.live_stream_id, ls.status, e.created_by, e.hidden_by_moderation, ha.suspended_at IS NOT NULL`
 
-const eventFrom = ` FROM event e
+const eventHostJoin = `
 	LEFT JOIN designer_profile d ON d.id = e.host_id
-	LEFT JOIN account ha ON ha.id = d.account_id
+	LEFT JOIN account ha ON ha.id = d.account_id`
+
+const eventFrom = ` FROM event e` + eventHostJoin + `
 	LEFT JOIN fashion_week fw ON fw.id = e.fashion_week_id
 	LEFT JOIN media cm ON cm.id = e.cover_media_id
 	LEFT JOIN live_stream ls ON ls.id = e.live_stream_id

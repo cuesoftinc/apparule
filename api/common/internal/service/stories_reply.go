@@ -102,12 +102,15 @@ func (s *Services) ReplyToStory(ctx context.Context, p *Principal, storyID strin
 // sendStoryReply delivers the message under the rules of D71 and D72 and
 // tells the recipient unless it landed in their Requests folder.
 func (s *Services) sendStoryReply(ctx context.Context, tx pgx.Tx, p *Principal, recipientID, storyID string, body, reaction *string) (*model.StoryReplyMessage, error) {
+	if err := s.lockRequests(ctx, tx, p.AccountID, recipientID); err != nil {
+		return nil, err
+	}
 	facts, err := repository.LoadSenderFacts(ctx, tx, p.AccountID, recipientID)
 	if err != nil {
 		return nil, err
 	}
 	if facts.Muted {
-		return nil, messagingUnavailable()
+		return nil, errRequestPending() // a mute never shows: it answers as a request still waiting does
 	}
 	conv, err := repository.FindDirectConversation(ctx, tx, p.AccountID, recipientID)
 	if err != nil {
@@ -124,11 +127,11 @@ func (s *Services) sendStoryReply(ctx context.Context, tx pgx.Tx, p *Principal, 
 			recipientActive = true
 		case "requested":
 			if conv.SenderSent {
-				return nil, conflict("request_pending", "Your message is waiting to be accepted")
+				return nil, errRequestPending()
 			}
 			recipientActive = false
 		default:
-			return nil, messagingUnavailable()
+			return nil, errRequestPending() // the recipient declined or hid it: the sender must not learn of it
 		}
 		if facts.SenderRestricted && !facts.RecipientFollowsSender {
 			return nil, messagingUnavailable()
