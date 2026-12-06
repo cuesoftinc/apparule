@@ -10,9 +10,6 @@ import { TYPE } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { LandingButton, Section, SectionHeader } from "../parts";
 
-// The ghost button keeps its 20px side padding for the hit area and hover fill; the negative margin lines its label up with the note under it.
-export const ROADMAP_LINK_CLASS = "-ml-5";
-
 // Community: the Discord card, then the roadmap link and the CueLABS note. The member line stays neutral until a real count exists.
 export function CommunitySection() {
   const { card } = COMMUNITY;
@@ -51,7 +48,6 @@ export function CommunitySection() {
               href={GITBOOK_ROADMAP_URL}
               target="_blank"
               rel="noreferrer"
-              className={ROADMAP_LINK_CLASS}
             >
               {COMMUNITY.roadmap}
             </LandingButton>
