@@ -69,9 +69,9 @@ test.describe("desktop", () => {
     ).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "Inches" }).click();
 
-    await page.getByRole("button", { name: "Men" }).click();
+    await page.getByRole("button", { name: "Men", exact: true }).click();
     await expect(page.getByTestId("measure-row-chest")).toBeVisible();
-    await page.getByRole("button", { name: "Women" }).click();
+    await page.getByRole("button", { name: "Women", exact: true }).click();
     await expect(page.getByTestId("measure-row-bust")).toBeVisible();
   });
 

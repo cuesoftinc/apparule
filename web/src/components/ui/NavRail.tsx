@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/ThemeToggle";
 import { useTheme } from "@/design/ThemeProvider";
 import { BrandMark, BrandWordmark } from "@/components/ui/BrandWordmark";
+import { HomeFilled } from "@/components/icons/HomeFilled";
 
 export interface NavRailItemSpec {
   key: string;
@@ -117,7 +118,7 @@ export function NavRail({
       data-expanded={expanded}
       aria-label={ariaLabel}
       className={clsx(
-        "flex h-full flex-col border-r border-border bg-bg px-3 pb-4 pt-5",
+        "flex h-full flex-col gap-1 border-r border-border bg-bg px-3 pb-4 pt-5",
         expanded ? "w-[244px]" : "w-[72px]",
         className,
       )}
@@ -212,7 +213,11 @@ export function NavRailItem({
   const content = (
     <>
       <span className="relative shrink-0">
-        <Icon size={24} className={clsx(active && "fill-current")} />
+        {active && item.key === "home" ? (
+          <HomeFilled size={24} />
+        ) : (
+          <Icon size={24} />
+        )}
         {item.badge ? (
           <span
             data-testid="nav-badge"
@@ -228,7 +233,9 @@ export function NavRailItem({
           />
         ) : null}
       </span>
-      {expanded ? <span className="flex-1 truncate">{item.label}</span> : null}
+      {expanded ? (
+        <span className="flex-1 truncate text-left">{item.label}</span>
+      ) : null}
       {item.dot && expanded ? (
         <span
           data-testid="nav-dot"

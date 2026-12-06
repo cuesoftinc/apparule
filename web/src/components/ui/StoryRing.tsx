@@ -49,7 +49,7 @@ export function StoryRing({
   className,
 }: StoryRingProps) {
   const ringed = kind !== "own-add";
-  const stroke = size === 32 ? 1.5 : 2;
+  const stroke = size === 72 ? 3 : size === 56 ? 2.5 : 1.5;
   const inset = size === 72 ? 6 : size === 56 ? 5 : 4;
   const photo = ringed ? size - inset * 2 : size;
   return (

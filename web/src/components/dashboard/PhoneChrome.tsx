@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Avatar } from "@/components/ui/Avatar";
+import { HomeFilled } from "@/components/icons/HomeFilled";
 
 interface PhoneTab {
   key: string;
@@ -80,7 +81,11 @@ export function PhoneTabBar({
             )}
           >
             {Icon ? (
-              <Icon size={24} className={clsx(active && "fill-current")} />
+              active && tab.key === "home" ? (
+                <HomeFilled size={24} />
+              ) : (
+                <Icon size={24} />
+              )
             ) : (
               <Avatar size={32} name={name} src={avatarUrl} />
             )}

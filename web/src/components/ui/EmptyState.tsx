@@ -85,6 +85,8 @@ export interface EmptyStateProps {
   onSecondaryCta?: () => void;
   /** Icon override (defaults to the context's glyph). */
   icon?: LucideIcon;
+  /** Button weight override (Figma Feed empty uses the tonal button). */
+  tonal?: boolean;
   className?: string;
 }
 
@@ -98,6 +100,7 @@ export function EmptyState({
   onCta,
   onSecondaryCta,
   icon,
+  tonal = false,
   className,
 }: EmptyStateProps) {
   const spec = CONTEXT[context];
@@ -128,7 +131,9 @@ export function EmptyState({
       </p>
       <Button
         kind={
-          spec.ctaKind === "gradient-primary" ? "gradient-primary" : "tonal"
+          spec.ctaKind === "gradient-primary" && !tonal
+            ? "gradient-primary"
+            : "tonal"
         }
         size="sm"
         onClick={onCta}
