@@ -113,7 +113,7 @@ export function BodyPanel({
           Retake
         </button>
       </div>
-      <p className="text-caption text-text-2">
+      <p className="text-caption text-text-2 max-[899px]:mb-8">
         <span className="min-[900px]:hidden">
           From Your {built?.photoCount ?? 2} Photos
         </span>

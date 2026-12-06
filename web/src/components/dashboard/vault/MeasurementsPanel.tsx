@@ -133,7 +133,7 @@ export function MeasurementsPanel({
               "grid size-9 shrink-0 place-items-center rounded-pill",
               confidence.lowCount > 0
                 ? "bg-warn/14 text-warn"
-                : "bg-success/14 text-success",
+                : "bg-fits-tint text-success",
             )}
           >
             <Check size={18} />
@@ -197,7 +197,7 @@ export function MeasurementsPanel({
 
       <ul
         data-testid="vault-grid"
-        className="flex max-h-[min(460px,calc(100dvh-440px))] min-h-[220px] flex-col overflow-y-auto"
+        className="flex flex-col min-[900px]:max-h-[min(460px,calc(100dvh-440px))] min-[900px]:min-h-[220px] min-[900px]:overflow-y-auto"
       >
         {metrics.map((metric) => {
           const m = values.get(metric.name);

@@ -19,8 +19,8 @@ export type StatusPillValue = OrderStatus | Freshness;
 const TOKEN_CLASS: Record<StatusPillValue, string> = {
   quoted: "text-link bg-link/14",
   shipped: "text-link bg-link/14",
-  paid: "text-success-text bg-success/14",
-  delivered: "text-success-text bg-success/14",
+  paid: "text-success-text bg-fits-tint",
+  delivered: "text-success-text bg-fits-tint",
   in_progress: "text-warn-text bg-warn/14",
   refunded: "text-warn-text bg-warn/14",
   declined: "text-error bg-error/14",

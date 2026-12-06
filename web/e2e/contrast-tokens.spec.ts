@@ -87,6 +87,7 @@ const TOKENS = [
   "--ap-text-2",
   "--ap-accent-text",
   "--ap-success-text",
+  "--ap-fits-tint",
   "--ap-warn-text",
   "--ap-text-2-text",
 ];
@@ -115,7 +116,11 @@ test("§2 token pairs recomputed from served CSS clear WCAG AA in both themes", 
         cases.push({
           name: `${fg} on ${hue}/14 over ${surface}`,
           fg: t[fg],
-          bg: tint(t[hue], 0.14, t[surface]),
+          bg:
+            // Figma binds the success pill to its own fits-tint fill.
+            hue === "--ap-success"
+              ? t["--ap-fits-tint"]
+              : tint(t[hue], 0.14, t[surface]),
         });
       }
     }

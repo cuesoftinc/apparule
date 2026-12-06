@@ -46,7 +46,7 @@ describe("ManualEntryDialog", () => {
     expect(
       screen.getByRole("dialog", { name: "Enter Measurements" }),
     ).toBeInTheDocument();
-    expect(screen.getByTestId("manual-shoulder")).toHaveValue("15");
+    expect(screen.getByTestId("manual-shoulder")).toHaveValue("15.0");
     expect(screen.getByTestId("manual-bust")).toHaveValue("36.5");
     expect(screen.getByTestId("manual-under_bust")).toHaveValue("");
     expect(screen.getByLabelText("Shoulder to bust point")).toBeInTheDocument();

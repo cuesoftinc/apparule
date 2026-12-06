@@ -2,7 +2,7 @@
 // viewport-driven rail — collapsed 72px below 1264, expanded 244px at
 // ≥1264 — with NO user toggle and NO persisted expanded state. Two duties:
 //
-// 1. Mobile (<md): an expanded rail must NEVER squeeze the main content.
+// 1. Phone (<md): no rail at all (the tab bar takes over); an expanded rail must NEVER squeeze the main content.
 //    Apparule's shape makes that structurally impossible (the expanded
 //    rail is display-hidden below 1264 and nothing can re-enable it);
 //    this spec pins the shape so a future toggle/persistence change that
@@ -94,30 +94,48 @@ const contentColumnViolations = (page: Page) =>
     return violations;
   });
 
-test("mobile 390: only the collapsed 72px rail exists — an expanded rail cannot squeeze content", async ({
+test("phone 390: no rail, the floating tab bar takes over — content is never squeezed", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   for (const route of ["/dashboard", "/dashboard/orders", "/dashboard/vault"]) {
     await settle(page, route);
-    const rail = visibleRail(page);
-    await expect(rail, `${route}: one visible rail`).toHaveCount(1);
-    await expect(rail).toHaveAttribute("data-expanded", "false");
-    const railBox = (await rail.boundingBox())!;
-    expect(railBox.width, `${route}: collapsed rail width`).toBeLessThanOrEqual(
-      72,
-    );
-    // the expanded (244px) rail is display-hidden, not merely offscreen
+    await expect(visibleRail(page), `${route}: no rail`).toHaveCount(0);
     await expect(
-      page.locator('nav[aria-label^="Primary"][data-expanded="true"]'),
-    ).toBeHidden();
-    // main takes the rest of the viewport — content is never squeezed
+      page.getByRole("navigation", { name: "Tabs" }),
+      `${route}: tab bar`,
+    ).toBeVisible();
     const mainBox = (await page.locator("main").boundingBox())!;
     expect(
       mainBox.width,
       `${route}: content column width`,
-    ).toBeGreaterThanOrEqual(390 - 72 - 2);
+    ).toBeGreaterThanOrEqual(388);
+    expect(
+      await docOverflow(page),
+      `${route}: no side-scroll`,
+    ).toBeLessThanOrEqual(2);
+  }
+});
+
+test("tablet 768 to 1263: the collapsed 72px rail, never the expanded one", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await signIn(page);
+  for (const route of ["/dashboard", "/dashboard/orders", "/dashboard/vault"]) {
+    await settle(page, route);
+    const rail = visibleRail(page);
+    await expect(rail, `${route}: one visible rail`).toHaveCount(1);
+    await expect(rail).toHaveAttribute("data-expanded", "false");
+    expect(
+      (await rail.boundingBox())!.width,
+      `${route}: collapsed rail width`,
+    ).toBeLessThanOrEqual(72);
+    await expect(
+      page.locator('nav[aria-label^="Primary"][data-expanded="true"]'),
+    ).toBeHidden();
+    await expect(page.getByRole("navigation", { name: "Tabs" })).toBeHidden();
     expect(
       await docOverflow(page),
       `${route}: no side-scroll`,

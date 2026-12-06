@@ -115,7 +115,7 @@ export function HistoryDialog({
                         {sessionSummary(session)}
                       </span>
                     </span>
-                    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill bg-success/14 px-3 text-caption font-semibold text-success-text">
+                    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill bg-fits-tint px-3 text-caption font-semibold text-success-text">
                       <Play size={12} aria-hidden fill="currentColor" />
                       Active
                     </span>
