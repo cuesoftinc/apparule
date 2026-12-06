@@ -40,7 +40,14 @@ void main() {
               preferences: <String, Object>{'capture_guide_seen': true},
             );
             routerOf(tester).go(family.value);
-            await tester.pumpAndSettle();
+            if (family.value == '/reels') {
+              // A playing reel never settles.
+              for (var i = 0; i < 4; i++) {
+                await tester.pump(const Duration(milliseconds: 500));
+              }
+            } else {
+              await tester.pumpAndSettle();
+            }
             expect(tester.takeException(), isNull);
             final phone = size.size.width < 600 || size.size.height < 480;
             if (phone) {
