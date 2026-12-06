@@ -9,6 +9,12 @@ type Sponsored struct {
 	Advertiser AccountRef `json:"advertiser"`
 	CTA        string     `json:"cta,omitempty"`
 	ExpiresAt  time.Time  `json:"expires_at"`
+	// Kind is the creative's kind, promoted_post or story_ad; the client
+	// draws the card from it, the post id, the media and the headline.
+	Kind     string `json:"kind,omitempty"`
+	PostID   string `json:"post_id,omitempty"`
+	MediaURL string `json:"media_url,omitempty"`
+	Headline string `json:"headline,omitempty"`
 }
 
 // FeedItem is a post, a Reel or a sponsored card on a feed or a Reposts tab.
