@@ -206,7 +206,7 @@ class _Rows extends ConsumerWidget {
           padding: EdgeInsets.only(bottom: tabBarClearance(context)),
           child: StateMessage(
             kind: StateMessageKind.empty,
-            icon: empty ? LucideIcons.mail : LucideIcons.searchX,
+            icon: empty ? AppIcons.messages : LucideIcons.searchX,
             title: !empty
                 ? l10n.messagesNoMatchTitle
                 : requests
