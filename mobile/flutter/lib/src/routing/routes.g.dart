@@ -24,7 +24,6 @@ List<RouteBase> get $appRoutes => [
   $composerRoute,
   $requestRoute,
   $orderDetailRoute,
-  $notificationsRoute,
   $editProfileRoute,
   $publicProfileRoute,
   $notificationSettingsRoute,
@@ -63,6 +62,11 @@ RouteBase get $appShellRoute => StatefulShellRouteData.$route(
           path: '/',
           hasOverriddenOnExit: false,
           factory: $HomeRoute._fromState,
+        ),
+        GoRouteData.$route(
+          path: '/notifications',
+          hasOverriddenOnExit: false,
+          factory: $NotificationsRoute._fromState,
         ),
       ],
     ),
@@ -725,12 +729,6 @@ mixin $OrderDetailRoute on GoRouteData {
   @override
   void replace(BuildContext context) => context.replace(location);
 }
-
-RouteBase get $notificationsRoute => GoRouteData.$route(
-  path: '/notifications',
-  hasOverriddenOnExit: false,
-  factory: $NotificationsRoute._fromState,
-);
 
 mixin $NotificationsRoute on GoRouteData {
   static NotificationsRoute _fromState(GoRouterState state) =>

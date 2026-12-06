@@ -60,6 +60,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     }
 
     return AppHeaderPage(
+      surface: true,
       heading: l10n.notificationsTitle,
       backLabel: l10n.settingsBack,
       onBack: () {
