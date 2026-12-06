@@ -93,14 +93,21 @@ class LiveRepositoryApi implements LiveRepository {
       });
 
   @override
-  Future<LiveStream> goLive({required String title, String? lookPostId}) =>
-      mapApiErrors(() async {
-        final response = await _dio.post<Map<String, dynamic>>(
-          '/api/v1/live',
-          data: <String, Object?>{'title': title},
-        );
-        return liveStreamFromJson(response.data!);
-      });
+  Future<LiveStream> goLive({
+    required String title,
+    String? lookPostId,
+    bool allowComments = true,
+  }) => mapApiErrors(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/live',
+      data: <String, Object?>{
+        'title': title,
+        'look_post_id': ?lookPostId,
+        if (!allowComments) 'allow_comments': false,
+      },
+    );
+    return liveStreamFromJson(response.data!);
+  });
 
   @override
   Future<LiveIngest?> ingest(String id) => mapApiErrors(() async {

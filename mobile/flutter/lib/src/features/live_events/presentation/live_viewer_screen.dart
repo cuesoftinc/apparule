@@ -11,11 +11,13 @@ import 'package:apparule/src/core/ui/broadcast_parts.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/live_chat_parts.dart';
+import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
@@ -332,6 +334,8 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                       ),
                     )
                   else ...<Widget>[
+                    if (stream?.lookPostId case final look?)
+                      _LookChip(postId: look),
                     _chat(context, shown),
                     const SizedBox(height: AppSpaceTokens.s12),
                     if (_loading)
@@ -339,7 +343,10 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                     else
                       LiveComposer(
                         controller: _composer,
-                        hint: l10n.liveViewerComment,
+                        enabled: stream?.commentsEnabled ?? true,
+                        hint: (stream?.commentsEnabled ?? true)
+                            ? l10n.liveViewerComment
+                            : l10n.liveViewerCommentsOff,
                         onSend: (text) => unawaited(_send(text)),
                         onHeart: () => _react(LiveReactionKind.heart),
                       ),
@@ -533,4 +540,30 @@ class _ComposerSkeleton extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// The look the host pinned: its name and price over the stream; it opens the
+/// Look Sheet.
+class _LookChip extends ConsumerWidget {
+  const _LookChip({required this.postId});
+
+  final String postId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final look = ref.watch(lookProvider(postId)).value;
+    if (look == null) return const SizedBox.shrink();
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
+        child: LookTagChip(
+          label: lookLabel(look),
+          onPressed: () => unawaited(
+            showLookSheet(context, postId: postId, title: look.caption),
+          ),
+        ),
+      ),
+    );
+  }
 }

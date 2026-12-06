@@ -12,6 +12,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
+import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,15 +58,43 @@ class GoLiveSummaryScreen extends ConsumerStatefulWidget {
 }
 
 class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
+  /// How long the recording is waited for before the page says there is none.
+  static const Duration _recordingWait = Duration(minutes: 2);
+
   bool _posting = false;
-  bool _posted = false;
   Timer? _refresh;
+  late final DateTime _opened;
+
+  @override
+  void initState() {
+    super.initState();
+    _opened = DateTime.now();
+    final every = ref.read(liveRoomPollProvider);
+    if (every > Duration.zero) {
+      _refresh = Timer.periodic(every, (_) => _reread());
+    }
+  }
+
+  void _reread() {
+    final state = ref.read(summaryProvider(widget.id)).value?.summary.replay;
+    final waiting =
+        state == ReplayState.none &&
+        DateTime.now().difference(_opened) < _recordingWait;
+    if (waiting || state == ReplayState.processing) {
+      ref.invalidate(summaryProvider(widget.id));
+    }
+  }
 
   @override
   void dispose() {
     _refresh?.cancel();
     super.dispose();
   }
+
+  bool _waitingForRecording(LiveSummary s) =>
+      s.replay == ReplayState.none &&
+      !s.cut &&
+      DateTime.now().difference(_opened) < _recordingWait;
 
   @override
   Widget build(BuildContext context) {
@@ -107,15 +136,20 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
 
   List<Widget> _actions(BuildContext context, LiveSummary summary) {
     final l10n = context.l10n;
-    final canPost =
-        summary.replay == ReplayState.ready && !_posted && !summary.cut;
+    final canPost = summary.replay == ReplayState.ready && !_posting;
+    final showPost =
+        !summary.cut &&
+        summary.replay != ReplayState.published &&
+        (summary.replay != ReplayState.none || _waitingForRecording(summary));
     return <Widget>[
-      if (canPost || _posted)
+      if (showPost)
         Button(
-          label: _posting ? l10n.summaryPosting : l10n.summaryPost,
+          label: _posting || summary.replay == ReplayState.processing
+              ? l10n.summaryPosting
+              : l10n.summaryPost,
           expand: true,
           loading: _posting,
-          onPressed: canPost && !_posting ? () => unawaited(_post()) : null,
+          onPressed: canPost ? () => unawaited(_post()) : null,
         ),
       Button(
         label: l10n.summaryDiscard,
@@ -133,10 +167,7 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
       () => ref.read(liveRepositoryProvider).publishReplay(widget.id),
     );
     if (!mounted) return;
-    setState(() {
-      _posting = false;
-      _posted = ok;
-    });
+    setState(() => _posting = false);
     if (ok) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.summaryPosted)),
@@ -165,11 +196,15 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
         ],
       ),
     );
+    final waiting = _waitingForRecording(s);
+    final busy = s.replay == ReplayState.processing || waiting;
     final replayText = switch (s.replay) {
       ReplayState.processing => l10n.summaryProcessing,
       ReplayState.ready => l10n.summaryReplayReady,
+      ReplayState.published => l10n.summaryReplayPublished,
       ReplayState.failed => l10n.summaryReplayFailed,
-      ReplayState.none => l10n.summaryReplayNone,
+      ReplayState.none =>
+        waiting ? l10n.summaryProcessing : l10n.summaryReplayNone,
     };
     return ListView(
       padding: appScrollPadding(
@@ -235,6 +270,7 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
             stat(l10n.summaryTimeLive, liveDuration(s.durationSeconds)),
             stat(l10n.summaryComments, formatCount(s.comments)),
             stat(l10n.summaryHearts, formatCount(s.hearts)),
+            stat(l10n.summaryNewFollowers, formatCount(s.newFollowers)),
           ],
         ),
         const SizedBox(height: AppSpaceTokens.s32),
@@ -267,7 +303,7 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
                           : colors.textSecondary,
                     ),
                   ),
-                  if (s.replay == ReplayState.processing)
+                  if (busy)
                     Padding(
                       padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
                       child: ClipRRect(
