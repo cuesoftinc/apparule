@@ -547,6 +547,7 @@ class _Results extends ConsumerWidget {
               delegate: SliverChildBuilderDelegate(
                 childCount: value.length,
                 (context, index) => ReelGridTile(
+                  fill: !context.windowClass.isCompact,
                   image: seedMediaImage(value[index].posterAsset),
                   semanticLabel: value[index].caption,
                   views: formatCount(value[index].views),
@@ -745,6 +746,7 @@ class _GridTileState extends State<_GridTile> {
           fit: StackFit.expand,
           children: <Widget>[
             ReelGridTile(
+              fill: !context.windowClass.isCompact,
               image: seedMediaImage(post.media.first.url),
               kind: ReelGridKind.post,
               semanticLabel: post.media.first.altText,

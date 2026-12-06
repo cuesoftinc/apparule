@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/author_name_tap.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/double_tap_like.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
@@ -271,23 +272,32 @@ class _FeedPostState extends State<FeedPost> {
           ),
           const SizedBox(width: AppSpaceTokens.s8),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  widget.authorName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.name.copyWith(color: colors.textPrimary),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: AuthorNameTap(
+                onPressed: widget.onAuthor,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      widget.authorName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: type.name.copyWith(color: colors.textPrimary),
+                    ),
+                    if (subtitle.isNotEmpty)
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                  ],
                 ),
-                if (subtitle.isNotEmpty)
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-              ],
+              ),
             ),
           ),
           if (!widget.following && !sponsored && widget.onFollow != null)

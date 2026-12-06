@@ -32,15 +32,23 @@ Future<void> showPostOptionsSheet(
     case _PostOption.copyLink:
       await _copyPermalink(context, postId);
     case _PostOption.report:
-      await Sheet.show<void>(
-        context,
-        title: l10n.reportTitle,
-        child: _ReportForm(postId: postId),
-      );
+      await showPostReportSheet(context, postId);
     case null:
       break;
   }
 }
+
+/// The post report form in a Sheet (SOC-009).
+Future<void> showPostReportSheet(BuildContext context, String postId) =>
+    Sheet.show<void>(
+      context,
+      title: context.l10n.reportTitle,
+      child: _ReportForm(postId: postId),
+    );
+
+/// Copies the post's permalink and confirms with the snack.
+Future<void> copyPostPermalink(BuildContext context, String postId) =>
+    _copyPermalink(context, postId);
 
 /// The public permalink (web-implementation.md §4 `/p/{post_id}`).
 String postPermalink(String postId) => 'https://apparule.cuesoft.io/p/$postId';

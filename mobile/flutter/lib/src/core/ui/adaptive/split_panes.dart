@@ -12,18 +12,18 @@ class SplitPanes extends StatelessWidget {
     required this.primary,
     required this.secondary,
     required this.primaryWidth,
-    this.platform,
     this.divider = true,
+    this.platform,
     super.key,
   });
 
   final Widget primary;
   final Widget secondary;
   final double Function(double width) primaryWidth;
-  final AppPlatform? platform;
 
-  /// Whether a hairline separates the panes.
+  /// The hairline between the panes; the profile frames draw none.
   final bool divider;
+  final AppPlatform? platform;
 
   /// The left inset that puts the panes at [AdaptiveMetrics.splitStart].
   static double leftInset(BuildContext context, {AppPlatform? platform}) {
@@ -34,16 +34,15 @@ class SplitPanes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return ColoredBox(
-      color: colors.bgSurface,
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: leftInset(context, platform: platform),
-          right: AdaptiveMetrics.splitEndGap,
-        ),
+    return Padding(
+      padding: EdgeInsets.only(
+        left: leftInset(context, platform: platform),
+        right: AdaptiveMetrics.splitEndGap,
+      ),
+      child: ColoredBox(
+        color: colors.bgSurface,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final line = divider ? 1.0 : 0.0;
             final width = primaryWidth(constraints.maxWidth);
             final inner = MediaQuery.of(context);
             return Row(
@@ -58,13 +57,13 @@ class SplitPanes extends StatelessWidget {
                 if (divider)
                   ColoredBox(
                     color: colors.lineHairline,
-                    child: SizedBox(width: line, height: double.infinity),
+                    child: const SizedBox(width: 1, height: double.infinity),
                   ),
                 Expanded(
                   child: MediaQuery(
                     data: inner.copyWith(
                       size: Size(
-                        constraints.maxWidth - width - line,
+                        constraints.maxWidth - width - (divider ? 1 : 0),
                         inner.size.height,
                       ),
                     ),

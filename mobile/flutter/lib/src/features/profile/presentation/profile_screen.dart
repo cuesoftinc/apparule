@@ -97,7 +97,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ],
       ),
     );
-    if (context.windowClass.isExpanded && own != null) {
+    if (context.windowClass.isExpanded && (own != null || state.isLoading)) {
       return Scaffold(
         backgroundColor: colors.bgSurface,
         body: _OwnPanes(
@@ -181,23 +181,27 @@ class _OwnPanes extends StatelessWidget {
     required this.onTab,
   });
 
-  final OwnProfileState state;
+  /// Null while the profile loads: both panes draw their skeletons.
+  final OwnProfileState? state;
   final ProfileTab tab;
   final Widget header;
   final ValueChanged<ProfileTab> onTab;
 
   @override
   Widget build(BuildContext context) {
-    final profile = state.profile;
+    final own = state;
     return SplitPanes(
-      primaryWidth: (width) => 360,
+      primaryWidth: (width) => AdaptiveMetrics.profilePane,
+      divider: false,
       primary: SafeArea(
         bottom: false,
         child: Column(
           children: <Widget>[
             header,
             Expanded(
-              child: SingleChildScrollView(child: _ownHeader(context, state)),
+              child: own == null
+                  ? const ProfileHeaderBlockSkeleton()
+                  : SingleChildScrollView(child: _ownHeader(context, own)),
             ),
           ],
         ),
@@ -210,13 +214,17 @@ class _OwnPanes extends StatelessWidget {
             Expanded(
               child: CustomScrollView(
                 slivers: <Widget>[
-                  ProfileTabSliver(
-                    username: profile.username,
-                    tab: tab,
-                    looks: state.looks,
-                    own: true,
-                    shopperLooksAreSaved: !state.designerEnabled,
-                  ),
+                  if (own == null)
+                    const ProfileTilesSkeleton(pane: true)
+                  else
+                    ProfileTabSliver(
+                      username: own.profile.username,
+                      tab: tab,
+                      looks: own.looks,
+                      own: true,
+                      shopperLooksAreSaved: !own.designerEnabled,
+                      pane: true,
+                    ),
                 ],
               ),
             ),

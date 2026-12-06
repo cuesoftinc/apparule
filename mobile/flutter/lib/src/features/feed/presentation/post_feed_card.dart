@@ -9,6 +9,8 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/presentation/comments_screen.dart'
+    show showPostComments;
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart'
@@ -154,8 +156,8 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
               .toggleRepost(post.id),
         ),
       ),
-      onComment: () => PostCommentsRoute(id: post.id).push<void>(context),
-      onOpenComments: () => PostCommentsRoute(id: post.id).push<void>(context),
+      onComment: () => showPostComments(context, post.id),
+      onOpenComments: () => showPostComments(context, post.id),
       onShare: () => unawaited(sharePostLink(context, ref, post.id)),
     );
   }

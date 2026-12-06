@@ -1,5 +1,9 @@
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -55,6 +59,8 @@ class Sheet extends StatelessWidget {
     this.size = SheetSize.defaultSize,
     this.onClose,
     this.platform,
+    this.glass = false,
+    this.bodyPadding = const EdgeInsets.all(16),
     super.key,
   });
 
@@ -69,6 +75,13 @@ class Sheet extends StatelessWidget {
   /// Override the handle drawing: iOS a 36 x 4 grabber, Android a 32 x 4
   /// drag handle with more room above (Figma `Sheet` Platform axis).
   final AppPlatform? platform;
+
+  /// The card draws as frosted glass (the iPad Share Sheet Card): the
+  /// surface at 94% over a 24 blur with a hairline edge. Phones ignore it.
+  final bool glass;
+
+  /// The padding around [child] inside the scrolling body.
+  final EdgeInsetsGeometry bodyPadding;
 
   /// Close handler — defaults to popping the enclosing route.
   final VoidCallback? onClose;
@@ -85,15 +98,47 @@ class Sheet extends StatelessWidget {
     required Widget child,
     SheetStepper? stepper,
     SheetSize size = SheetSize.defaultSize,
+    bool glass = false,
+    EdgeInsetsGeometry bodyPadding = const EdgeInsets.all(16),
   }) {
+    // From medium windows up the sheet is a card on the window-wide host, so
+    // it centres on the whole window and its scrim dims the rail too.
+    if (!context.windowClass.isCompact) {
+      return showGeneralDialog<T>(
+        context: ModalHost.contextFor(context),
+        barrierDismissible: true,
+        barrierLabel: MaterialLocalizations.of(
+          context,
+        ).modalBarrierDismissLabel,
+        barrierColor: kModalDim,
+        transitionBuilder: (context, animation, secondaryAnimation, child) =>
+            FadeTransition(opacity: animation, child: child),
+        pageBuilder: (context, animation, secondaryAnimation) => Material(
+          type: MaterialType.transparency,
+          child: Sheet(
+            title: title,
+            stepper: stepper,
+            size: size,
+            glass: glass,
+            bodyPadding: bodyPadding,
+            child: child,
+          ),
+        ),
+      );
+    }
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
       backgroundColor: Colors.transparent,
       barrierColor: kModalDim,
-      builder: (context) =>
-          Sheet(title: title, stepper: stepper, size: size, child: child),
+      builder: (context) => Sheet(
+        title: title,
+        stepper: stepper,
+        size: size,
+        bodyPadding: bodyPadding,
+        child: child,
+      ),
     );
   }
 
@@ -110,20 +155,17 @@ class Sheet extends StatelessWidget {
     // From medium windows up the sheet is a centred card with every corner
     // round, the page dimmed behind it (the iPad frames).
     final card = context.windowClass.hasRail;
-    final cardWidth = card
-        ? (media.size.width - 2 * AppSpaceTokens.s16).clamp(0.0, 540.0)
-        : size.maxWidth;
+    if (card) return _SheetCard(sheet: this);
+    final cardWidth = size.maxWidth;
 
     // The surface runs to the screen's bottom edge; the home indicator or
     // gesture bar inset is padding inside it (Figma `Safe Area`).
     return Align(
-      alignment: card ? Alignment.center : Alignment.bottomCenter,
+      alignment: Alignment.bottomCenter,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: cardWidth, maxHeight: maxHeight),
         child: ClipRRect(
-          borderRadius: card
-              ? BorderRadius.circular(32)
-              : BorderRadius.vertical(top: Radius.circular(radii.xl)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(radii.xl)),
           child: ColoredBox(
             color: colors.bgElev,
             child: Column(
@@ -186,11 +228,11 @@ class Sheet extends StatelessWidget {
                 if (stepper != null) _StepperHeader(stepper: stepper!),
                 Flexible(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
+                    padding: bodyPadding,
                     child: child,
                   ),
                 ),
-                SizedBox(height: card ? 0 : media.padding.bottom),
+                SizedBox(height: media.padding.bottom),
               ],
             ),
           ),
@@ -198,6 +240,14 @@ class Sheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The width of an iPad sheet card: 540 in the mini's portrait and landscape
+/// windows (shortest side 744), growing to 580 at the 11 inch's 834.
+double sheetCardWidth(Size window) {
+  final shortest = math.min(window.width, window.height);
+  final grow = ((shortest - 744).clamp(0.0, 90.0)) * 40 / 90;
+  return math.min(540 + grow, window.width - 2 * AppSpaceTokens.s16);
 }
 
 class _StepperHeader extends StatelessWidget {
@@ -246,6 +296,112 @@ class _StepperHeader extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The iPad card (Figma Comments and Share Sheet cards): centred on the
+/// window, every corner 20, no handle and no close button (the scrim and a
+/// drag down on the head dismiss), the title on a 38 high head.
+class _SheetCard extends StatefulWidget {
+  const _SheetCard({required this.sheet});
+
+  final Sheet sheet;
+
+  @override
+  State<_SheetCard> createState() => _SheetCardState();
+}
+
+class _SheetCardState extends State<_SheetCard> {
+  double _drag = 0;
+
+  void _update(DragUpdateDetails details) =>
+      setState(() => _drag = math.max(0, _drag + details.delta.dy));
+
+  void _end(DragEndDetails details) {
+    if (_drag > 120 || (details.primaryVelocity ?? 0) > 700) {
+      final close = widget.sheet.onClose;
+      if (close != null) {
+        close();
+      } else {
+        Navigator.of(context).pop();
+      }
+    } else {
+      setState(() => _drag = 0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sheet = widget.sheet;
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final radii = theme.extension<AppRadii>()!;
+    final typography = theme.extension<AppTypography>()!;
+    final media = MediaQuery.of(context);
+    final radius = BorderRadius.circular(radii.xl);
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragUpdate: _update,
+          onVerticalDragEnd: _end,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: SizedBox(
+              height: 38,
+              child: Center(
+                child: Text(
+                  sheet.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: typography.heading.copyWith(color: colors.textPrimary),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (sheet.stepper != null) _StepperHeader(stepper: sheet.stepper!),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: sheet.bodyPadding,
+            child: sheet.child,
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: Center(
+        child: Transform.translate(
+          offset: Offset(0, _drag),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: sheetCardWidth(media.size),
+              maxHeight: media.size.height * 0.85,
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: sheet.glass
+                  ? BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: colors.bgSurface.withValues(alpha: 0.94),
+                          borderRadius: radius,
+                          border: Border.all(color: colors.lineHairline),
+                        ),
+                        child: body,
+                      ),
+                    )
+                  : ColoredBox(color: colors.bgSurface, child: body),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
