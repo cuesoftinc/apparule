@@ -138,7 +138,7 @@ class ProfileTabSliver extends ConsumerWidget {
       AsyncError() => _Centered(
         StateMessage(
           kind: StateMessageKind.error,
-          icon: AppIcons.alert,
+          icon: AppIcons.alertCircle,
           title: 'Couldn’t load ${_errorName(tab)}',
           body: 'Check your connection and try again.',
           actionLabel: 'Try Again',
