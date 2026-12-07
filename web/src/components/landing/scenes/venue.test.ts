@@ -9,6 +9,7 @@ import {
   VENUE,
   walkerDistance,
 } from "./venue";
+import { WALKER } from "./walkerTrack";
 
 const project = (camera: PerspectiveCamera, x: number, y: number, z: number) =>
   new Vector3(x, y, z).project(camera);
@@ -32,7 +33,7 @@ describe("venue camera", () => {
   });
 
   it("keeps the runway's edge on the same column as the render", () => {
-    expect(project(camera, 1.2, 0, -5).x).toBeCloseTo(0.7464, 3);
+    expect(project(camera, 1.2, 0, -5).x).toBeCloseTo(0.4478, 3);
   });
 
   it("is a horizon above the middle: the view looks down", () => {
@@ -61,10 +62,18 @@ describe("walker distance", () => {
   });
 });
 
+describe("clip", () => {
+  it("stops before the frames where the matte frays", () => {
+    expect(VENUE.clipFrames).toBeLessThanOrEqual(WALKER.frames - 1);
+    expect(VENUE.stillFrame).toBeLessThanOrEqual(VENUE.clipFrames);
+  });
+});
+
 describe("plate cover", () => {
   it("crops the sides for a narrow canvas and the top for a wide one", () => {
     expect(plateCover(VENUE.plateAspect)).toEqual({ x: 1, y: 1 });
     expect(plateCover(0.9).x).toBeCloseTo(0.9 / VENUE.plateAspect, 5);
+    expect(plateCover(16 / 9).x).toBeGreaterThan(0.85);
     expect(plateCover(0.9).y).toBe(1);
     expect(plateCover(2.4)).toEqual({ x: 1, y: VENUE.plateAspect / 2.4 });
   });

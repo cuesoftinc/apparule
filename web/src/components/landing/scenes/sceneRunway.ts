@@ -37,7 +37,8 @@ import {
 } from "./venue";
 
 const STILL = 0.8;
-const CLIP_SECONDS = (WALKER.frames - 1) / WALKER.fps;
+const CLIP_SECONDS = VENUE.clipFrames / WALKER.fps;
+const STILL_SECONDS = VENUE.stillFrame / WALKER.fps;
 // Her distance at the start and at the end of the walk, for the haze that fades her far away.
 const FAR = walkerDistance(0);
 const NEAR = walkerDistance(1);
@@ -176,6 +177,8 @@ export function createRunwayScene(kit: SceneKit): LandingScene {
     haze: { value: new Vector3() },
     hazeK: { value: 0 },
     sat: { value: 1 },
+    keyTop: { value: 0 },
+    keyFall: { value: 0 },
     floorV: { value: 0 },
     texel: { value: new Vector2(1 / 556, 1 / 900) },
   };
@@ -193,6 +196,8 @@ export function createRunwayScene(kit: SceneKit): LandingScene {
       uHaze: grade.haze,
       uHazeK: grade.hazeK,
       uSat: grade.sat,
+      uKeyTop: grade.keyTop,
+      uKeyFall: grade.keyFall,
       uFloorV: grade.floorV,
       uTexel: grade.texel,
     });
@@ -206,6 +211,8 @@ uniform float uRimK;
 uniform vec3 uHaze;
 uniform float uHazeK;
 uniform float uSat;
+uniform float uKeyTop;
+uniform float uKeyFall;
 uniform float uFloorV;
 uniform vec2 uTexel;
 void main() {`,
@@ -244,6 +251,7 @@ void main() {`,
           c = mix(c, inner, 0.9 * (1.0 - smoothstep(0.5, 0.98, diffuseColor.a)));
           float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
           c = mix(vec3(lum), c, uSat) * uTint;
+          c *= mix(1.0 - uKeyFall, 1.0 + uKeyTop, smoothstep(uFloorV, 0.9, vMapUv.y));
           c = uLift + c * (1.0 - uLift);
           c += (c * 0.9 + 0.012) * uRim * edge * aboveFloor * uRimK;
           c = mix(c, uHaze, uHazeK);
@@ -380,10 +388,12 @@ void main() {`,
       grade.haze.value.set(...look.haze);
       grade.hazeK.value = look.hazeStrength * far;
       grade.sat.value = look.saturation;
+      grade.keyTop.value = look.keyTop;
+      grade.keyFall.value = look.keyFall;
       echoUniforms.uStrength.value = look.reflection;
       shadowMat.opacity = look.shadow;
 
-      const seconds = clamp01(p) * CLIP_SECONDS;
+      const seconds = clip?.still ? STILL_SECONDS : clamp01(p) * CLIP_SECONDS;
       if (clip) clip.seek(seconds);
       const ready = (clip?.ready ?? false) && walkerMat.map !== null;
       walker.visible = ready;

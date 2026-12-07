@@ -10,23 +10,29 @@ own perspective.
 """
 
 import math
+import os
 import random
 import sys
 
 import bpy
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import audience  # noqa: E402
 from mathutils import Euler, Vector
 
 MODE = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else sys.argv[1]
 ARGS = sys.argv[sys.argv.index("--") + 2 :] if "--" in sys.argv else sys.argv[2:]
 OUT = ARGS[0]
 PREVIEW = "--preview" in ARGS
+NO_AUDIENCE = "--no-audience" in ARGS
+ROCKETBOX = os.environ.get("ROCKETBOX_DIR", os.path.expanduser("~/work/runway-venue/rb/repo/Assets/Avatars/Adults"))
 DARK = MODE == "dark"
 
 # Shared with scenes/venue.ts.
 CAM_HEIGHT = 1.15
 CAM_FOV = 30.0
 CAM_SHIFT_Y = -0.127
-PLATE_W, PLATE_H = (768, 640) if PREVIEW else (1536, 1280)
+PLATE_W, PLATE_H = (768, 384) if PREVIEW else (3072, 1536)
 SAMPLES = 24 if PREVIEW else 160
 
 RUNWAY_HALF = 1.2
@@ -147,8 +153,8 @@ def box(name, size, loc, mat, bevel=0.0):
 
 # ---- materials -------------------------------------------------------------
 if DARK:
-    LACQUER = (0.055, 0.05, 0.05)
-    WALL = (0.05, 0.045, 0.045)
+    LACQUER = (0.018, 0.016, 0.016)
+    WALL = (0.03, 0.027, 0.026)
     FLOOR = (0.02, 0.02, 0.022)
     CEIL = (0.01, 0.01, 0.01)
 else:
@@ -159,7 +165,7 @@ else:
 
 lacquer, lbsdf = principled("lacquer", LACQUER, 0.16, Coat_Weight=0.35, Coat_Roughness=0.08)
 noise_chain(lacquer, lbsdf, 1.3, 0.10, 0.30, 0.04)
-edge_mat = emission("edge", (1.0, 0.86, 0.7), 14 if DARK else 6)
+edge_mat = emission("edge", (1.0, 0.86, 0.7), 5 if DARK else 6)
 wall_mat, wbsdf = principled("wall", WALL, 0.55)
 noise_chain(wall_mat, wbsdf, 3.0, 0.4, 0.75, 0.02)
 slat_mat, sbsdf = principled("slat", tuple(c * 0.85 for c in WALL), 0.42)
@@ -169,7 +175,7 @@ black_mat, _ = principled("black", (0.012, 0.012, 0.012), 0.5, Metallic=0.6)
 ceil_mat, _ = principled("ceil", CEIL, 0.9)
 chair_mat, _ = principled("chair", (0.04, 0.04, 0.045), 0.35, Metallic=0.2)
 riser_mat, _ = principled("riser", FLOOR, 0.7)
-glow_mat = radial_emission("glow", (1.0, 0.88, 0.7), (0.8, 0.32, 0.12), 1.2 if DARK else 1.7)
+glow_mat = radial_emission("glow", (1.0, 0.82, 0.6), (0.7, 0.25, 0.08), 0.06 if DARK else 1.7)
 lamp_mat = emission("lamp", (1.0, 0.88, 0.72), 60)
 led_mat = emission("led", (1.0, 0.9, 0.78), 5)
 
@@ -197,7 +203,7 @@ for sign in (-1, 1):
 
 # audience floor and risers
 floor = box("floor", (60, 60, 0.05), (0, 18, -RISE - 0.025), floor_mat)
-ROWS = 7
+ROWS = 8
 ROW_PITCH = 0.95
 FIRST_X = RUNWAY_HALF + 1.15
 RISER_STEP = 0.26
@@ -237,117 +243,32 @@ def audience_mesh(name):
     for dx in (-0.19, 0.19):
         for dy in (-0.19, 0.19):
             add_box((0.03, 0.03, 0.45), (dx, dy, 0.225), 0)
-    # torso (jacket), thighs, head
-    add_box((0.24, 0.36, 0.42), (-0.07, 0, 0.7), 1)
-    sh = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=1.0)
-    for v in sh["verts"]:
-        v.co.x *= 0.13
-        v.co.y *= 0.27
-        v.co.z *= 0.16
-    bmesh.ops.translate(bm, verts=sh["verts"], vec=(-0.06, 0, 0.93))
-    for f in {f for v in sh["verts"] for f in v.link_faces}:
-        f.material_index = 1
-    add_box((0.42, 0.36, 0.15), (0.08, 0, 0.55), 1)
-    sphere = bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=0.105)
-    bmesh.ops.translate(bm, verts=sphere["verts"], vec=(-0.05, 0, 1.2))
-    for f in {f for v in sphere["verts"] for f in v.link_faces}:
-        f.material_index = 2
-    add_box((0.07, 0.07, 0.07), (-0.05, 0, 1.08), 2)
-    hair = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=0.113)
-    bmesh.ops.translate(bm, verts=hair["verts"], vec=(-0.065, 0, 1.215))
-    bmesh.ops.delete(bm, geom=[v for v in hair["verts"] if v.co.z < 1.2 or v.co.x > -0.03], context="VERTS")
-    for f in bm.faces:
-        if f.calc_center_median().z > 1.19 and f.material_index == 0 and f.calc_center_median().x < -0.03:
-            f.material_index = 3
     bm.to_mesh(mesh)
     bm.free()
     return mesh
 
 
-def audience_materials():
-    cloth = bpy.data.materials.new("cloth")
-    cloth.use_nodes = True
-    n, l = cloth.node_tree.nodes, cloth.node_tree.links
-    bsdf = n["Principled BSDF"]
-    info = n.new("ShaderNodeObjectInfo")
-    ramp = n.new("ShaderNodeValToRGB")
-    stops = [
-        (0.0, (0.012, 0.012, 0.014)),
-        (0.25, (0.03, 0.028, 0.03)),
-        (0.45, (0.07, 0.025, 0.03)),
-        (0.6, (0.05, 0.045, 0.05)),
-        (0.8, (0.025, 0.03, 0.05)),
-        (1.0, (0.07, 0.065, 0.065)),
-    ]
-    ramp.color_ramp.interpolation = "CONSTANT"
-    ramp.color_ramp.elements[0].position = stops[0][0]
-    ramp.color_ramp.elements[0].color = (*stops[0][1], 1)
-    ramp.color_ramp.elements[1].position = stops[1][0] + 0.0001
-    ramp.color_ramp.elements[1].color = (*stops[1][1], 1)
-    for pos, col in stops[2:]:
-        e = ramp.color_ramp.elements.new(pos)
-        e.color = (*col, 1)
-    l.new(info.outputs["Random"], ramp.inputs["Fac"])
-    l.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.8
-
-    skin = bpy.data.materials.new("skin")
-    skin.use_nodes = True
-    n, l = skin.node_tree.nodes, skin.node_tree.links
-    bsdf = n["Principled BSDF"]
-    info = n.new("ShaderNodeObjectInfo")
-    mix = n.new("ShaderNodeMix")
-    mix.data_type = "RGBA"
-    mix.inputs["A"].default_value = (0.03, 0.02, 0.017, 1)
-    mix.inputs["B"].default_value = (0.12, 0.08, 0.065, 1)
-    l.new(info.outputs["Random"], mix.inputs["Factor"])
-    l.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.75
-    return cloth, skin
-
-
-cloth_mat, skin_mat = audience_materials()
 seat_mesh = audience_mesh("seat")
-hair_mat, _ = principled("hair", (0.012, 0.01, 0.01), 0.45)
-for m in (chair_mat, cloth_mat, skin_mat, hair_mat):
-    seat_mesh.materials.append(m)
+seat_mesh.materials.append(chair_mat)
 
 SEAT_PITCH = 0.56
+POSE_NAMES = list(audience.POSES)
+baked = [] if NO_AUDIENCE else audience.bake(ROCKETBOX, None, POSE_NAMES, 3, rng)
 for sign in (-1, 1):
     for k in range(ROWS):
         x = sign * (FIRST_X + ROW_PITCH * k - 0.1)
         z = -RISE + RISER_STEP * k + 0.05
-        y = 6.2 - 0.2 * k
+        y = 3.4 + rng.uniform(0, SEAT_PITCH)
         while y < RUNWAY_END + 1.5:
+            yaw = (math.pi if sign > 0 else 0) + rng.uniform(-0.12, 0.12)
+            pos = (x + rng.uniform(-0.04, 0.04), y + rng.uniform(-0.03, 0.03), z)
             obj = bpy.data.objects.new("seat", seat_mesh)
-            obj.location = (x, y + rng.uniform(-0.03, 0.03), z)
-            # local +x is the seat's front: it faces the runway centre line
-            obj.rotation_euler = (0, 0, (math.pi if sign > 0 else 0) + rng.uniform(-0.1, 0.1))
-            if rng.random() > 0.2:
-                link_obj(obj)
-            else:
-                # an empty chair: still the chair, no person
-                empty = bpy.data.meshes.new("empty")
-                bm = bmesh.new()
-                bm.from_mesh(seat_mesh)
-                for f in list(bm.faces):
-                    if f.material_index != 0:
-                        bm.faces.remove(f)
-                bm.to_mesh(empty)
-                bm.free()
-                empty.materials.append(chair_mat)
-                obj.data = empty
-                link_obj(obj)
-            obj.scale = (1, 1, rng.uniform(0.93, 1.06))
-            y += SEAT_PITCH
-# a few phone screens in the dark
-phone_mat = emission("phone", (0.7, 0.85, 1.0), 14)
-for _ in range(14):
-    sign = rng.choice((-1, 1))
-    k = rng.randrange(0, ROWS)
-    x = sign * (FIRST_X + ROW_PITCH * k - 0.1) - sign * 0.28
-    z = -RISE + RISER_STEP * k + 0.05 + 1.12
-    box("phone", (0.02, 0.07, 0.14), (x, rng.uniform(7, RUNWAY_END), z), phone_mat)
+            obj.location = pos
+            obj.rotation_euler = (0, 0, yaw)
+            link_obj(obj)
+            if baked and rng.random() > 0.12:
+                audience.place(baked, pos, yaw, rng, scene.collection)
+            y += SEAT_PITCH * rng.uniform(0.98, 1.12)
 
 # ---- back wall -------------------------------------------------------------
 WALL_H = 9.5
@@ -387,7 +308,7 @@ for sign in (-1, 1):
         box("rung", (0.3, 0.025, 0.025), (sign * TRUSS_X, y, TRUSS_Z + 0.15), black_mat)
         y += 0.55
 LIGHT_YS = [3.4 + 2.9 * i for i in range(6)]
-SPOT_W = 6000 if DARK else 5200
+SPOT_W = 11000 if DARK else 5200
 for sign in (-1, 1):
     for i, y in enumerate(LIGHT_YS):
         loc = Vector((sign * TRUSS_X, y, TRUSS_Z - 0.3))
@@ -426,12 +347,12 @@ def area(name, loc, size, energy, color, rot=(0, 0, 0)):
     return obj
 
 
-area("runway_wash", (0, 8, WALL_H - 0.5), (3.0, 20), 30 if DARK else 500, (1.0, 0.92, 0.82))
+area("runway_wash", (0, 8, WALL_H - 0.5), (3.0, 20), 8 if DARK else 500, (1.0, 0.92, 0.82))
 for sign in (-1, 1):
-    area("crowd_wash", (sign * 7, 9, WALL_H - 0.5), (4, 20), 25 if DARK else 40, (0.82, 0.86, 1.0))
-area("door_wash", (0, WALL_Y - 3, 5.0), (8, 2), 120 if DARK else 700, (1.0, 0.85, 0.7), rot=(math.radians(-70), 0, 0))
+    area("crowd_wash", (sign * 7, 9, WALL_H - 0.5), (4, 20), 6 if DARK else 40, (0.82, 0.86, 1.0))
+area("door_wash", (0, WALL_Y - 3, 5.0), (8, 2), 40 if DARK else 700, (1.0, 0.85, 0.7), rot=(math.radians(-70), 0, 0))
 corridor_light = area(
-    "corridor_light", (0, WALL_Y + 2.2, 2.6), (3.2, 4.4), 1500 if DARK else 4000, (1.0, 0.84, 0.66), rot=(math.radians(90), 0, 0)
+    "corridor_light", (0, WALL_Y + 2.2, 2.6), (3.2, 4.4), 120 if DARK else 4000, (1.0, 0.84, 0.66), rot=(math.radians(90), 0, 0)
 )
 
 # ---- world: faint ambient, and haze ----------------------------------------
@@ -441,7 +362,7 @@ scene.world = world
 wn, wl = world.node_tree.nodes, world.node_tree.links
 bg = wn["Background"]
 bg.inputs["Color"].default_value = (0.5, 0.52, 0.6, 1) if DARK else (0.9, 0.85, 0.8, 1)
-bg.inputs["Strength"].default_value = 0.002 if DARK else 0.015
+bg.inputs["Strength"].default_value = 0.0004 if DARK else 0.015
 haze = wn.new("ShaderNodeVolumeScatter")
 haze.inputs["Density"].default_value = 0.0022 if DARK else 0.0014
 haze.inputs["Anisotropy"].default_value = 0.45
@@ -492,7 +413,7 @@ c.device = "GPU"
 c.use_auto_tile = True
 c.tile_size = 256
 scene.view_settings.view_transform = "AgX"
-scene.view_settings.exposure = 0.0 if DARK else 0.1
+scene.view_settings.exposure = -0.3 if DARK else 0.1
 # A shared GPU can cancel a long command buffer: small tiles, and a second try on the CPU.
 for device in ("GPU", "GPU", "CPU"):
     c.device = device

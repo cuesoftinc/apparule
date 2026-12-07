@@ -17,7 +17,11 @@ export const VENUE = {
   /** Lens shift of the render, as a fraction of the frame height (the view looks down). */
   shiftY: -0.127,
   /** Width over height of the plate. */
-  plateAspect: 1.2,
+  plateAspect: 2,
+  /** Her clip is played up to this frame: the gown's hem frays in the matte after it. */
+  clipFrames: 112,
+  /** The frame the matted still stands for. */
+  stillFrame: 110,
   /** The model's height in metres. */
   humanHeight: 1.78,
   /** Share of the frame height she fills at the start and at the end of the scroll. */
@@ -69,6 +73,9 @@ export interface Grade {
   /** Colour her far distance fades into. */
   haze: [number, number, number];
   hazeStrength: number;
+  /** Key from the spots overhead: gain at her head, and how much darker her hem is. */
+  keyTop: number;
+  keyFall: number;
   /** How strongly the lacquer shows her upside down, and how soft it is. */
   reflection: number;
   /** Opacity of her contact shadow. */
@@ -84,6 +91,8 @@ export const GRADE: Record<"light" | "dark", Grade> = {
     rimStrength: 0.5,
     haze: [0.62, 0.55, 0.5],
     hazeStrength: 0.1,
+    keyTop: 0.08,
+    keyFall: 0.2,
     reflection: 0.26,
     shadow: 0.55,
   },
@@ -95,6 +104,8 @@ export const GRADE: Record<"light" | "dark", Grade> = {
     rimStrength: 0.7,
     haze: [0.2, 0.17, 0.16],
     hazeStrength: 0.12,
+    keyTop: 0.12,
+    keyFall: 0.34,
     reflection: 0.24,
     shadow: 0.7,
   },
