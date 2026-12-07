@@ -322,7 +322,15 @@ func (h *Handlers) Follow(on bool) http.HandlerFunc {
 
 func (h *Handlers) Block(on bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		noContent(w, r, h.S.SetBlock(r.Context(), principal(r), r.PathValue("account"), on))
+		var from *service.BlockSource
+		if on {
+			var in service.BlockSource
+			// The body is optional: a block without one names no source.
+			if decodeQuiet(r, &in) {
+				from = &in
+			}
+		}
+		noContent(w, r, h.S.SetBlockFrom(r.Context(), principal(r), r.PathValue("account"), on, from))
 	}
 }
 

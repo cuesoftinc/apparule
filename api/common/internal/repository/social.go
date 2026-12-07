@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 )
@@ -653,14 +654,16 @@ func PruneSnapshots(ctx context.Context, tx pgx.Tx) (int64, error) {
 
 // ── Blocks ──────────────────────────────────────────────────────────────
 
-func SetBlock(ctx context.Context, tx pgx.Tx, blockerID, blockedID string, on bool) error {
+// SetBlock writes or removes a block and reports whether a row changed.
+func SetBlock(ctx context.Context, tx pgx.Tx, blockerID, blockedID string, on bool) (bool, error) {
+	var tag pgconn.CommandTag
 	var err error
 	if on {
-		_, err = tx.Exec(ctx, `INSERT INTO block (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, blockerID, blockedID)
+		tag, err = tx.Exec(ctx, `INSERT INTO block (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, blockerID, blockedID)
 	} else {
-		_, err = tx.Exec(ctx, `DELETE FROM block WHERE blocker_id = $1 AND blocked_id = $2`, blockerID, blockedID)
+		tag, err = tx.Exec(ctx, `DELETE FROM block WHERE blocker_id = $1 AND blocked_id = $2`, blockerID, blockedID)
 	}
-	return err
+	return err == nil && tag.RowsAffected() > 0, err
 }
 
 // Blocked reports a block in either direction.

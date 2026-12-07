@@ -101,6 +101,13 @@ func TestABlockedPairCanDoNothingToEachOther(t *testing.T) {
 			}
 		}
 	}
+	// Before the block each side's feed lists the other's look, so its absence
+	// later is the block and not a feed that never listed it.
+	for _, who := range []*service.Principal{blocker, blocked} {
+		if n := otherLooksIn(t, g, who, posts); n != 1 {
+			t.Fatalf("%s's feed lists %d of the other side's looks before the block, want 1", who.Username, n)
+		}
+	}
 
 	if st, body := g.call(t, blocker, "POST", "/blocks/"+blocked.Username, nil); st != 204 {
 		t.Fatalf("block: %d %v", st, body)
@@ -121,13 +128,8 @@ func TestABlockedPairCanDoNothingToEachOther(t *testing.T) {
 
 	// Neither side's feed carries the other.
 	for _, who := range []*service.Principal{blocker, blocked} {
-		_, feed := g.call(t, who, "GET", "/feed?tab=for_you", nil)
-		for _, id := range glueIDs(glueItems(t, feed)) {
-			for owner, post := range posts {
-				if id == post && owner != who.AccountID {
-					t.Errorf("%s's feed shows the other side's look %s", who.Username, id)
-				}
-			}
+		if n := otherLooksIn(t, g, who, posts); n != 0 {
+			t.Errorf("%s's feed shows %d of the other side's looks", who.Username, n)
 		}
 	}
 
@@ -138,5 +140,109 @@ func TestABlockedPairCanDoNothingToEachOther(t *testing.T) {
 		if st, body := g.call(t, w.actor, "GET", "/profiles/"+w.owner.Username, nil); st != 200 {
 			t.Errorf("%s, after the unblock, reads the profile: %d %v", w.name, st, body)
 		}
+	}
+}
+
+// otherLooksIn counts the looks of posts not by [who] that [who]'s For You
+// feed lists.
+func otherLooksIn(t *testing.T, g *glue, who *service.Principal, posts map[string]string) int {
+	t.Helper()
+	st, feed := g.call(t, who, "GET", "/feed?tab=for_you", nil)
+	if st != 200 {
+		t.Fatalf("%s's feed: %d %v", who.Username, st, feed)
+	}
+	n := 0
+	for _, id := range glueIDs(glueItems(t, feed)) {
+		for owner, post := range posts {
+			if id == post && owner != who.AccountID {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// blockRows reads the staff queue's blocked rows on [subject].
+func blockRows(t *testing.T, g *glue, staff *service.Principal, subject string) []map[string]any {
+	t.Helper()
+	st, q := g.call(t, staff, "GET", "/moderation/queue?subject_kind=account&limit=100", nil)
+	if st != 200 {
+		t.Fatalf("queue: %d %v", st, q)
+	}
+	var rows []map[string]any
+	for _, it := range glueItems(t, q) {
+		if it["reason"] == "blocked" && it["subject_id"] == subject {
+			rows = append(rows, it)
+		}
+	}
+	return rows
+}
+
+// TestABlockTellsStaffAndNotTheBlockedAccount: Apple 1.2 asks that a block
+// notifies the developer. A new block files one row in the staff queue (who
+// blocked whom, from which content); the blocked account is told nothing and
+// the blocker's own reads do not change.
+func TestABlockTellsStaffAndNotTheBlockedAccount(t *testing.T) {
+	g := glueSetup(t)
+	ada := g.maker(t, "ada")
+	bola := g.maker(t, "bola")
+	cara := g.maker(t, "cara")
+	staff := g.staff(t)
+	look := g.post(t, bola, "bola look", 1)
+	notes := func(who *service.Principal) int {
+		return g.count(t, `SELECT count(*) FROM notification WHERE account_id = $1`, who.AccountID)
+	}
+	before := notes(bola)
+	if n := len(blockRows(t, g, staff, bola.AccountID)); n != 0 {
+		t.Fatalf("no block yet, %d rows", n)
+	}
+
+	if st, b := g.call(t, ada, "POST", "/blocks/"+bola.Username, map[string]any{"from_kind": "post", "from_id": look}); st != 204 {
+		t.Fatalf("block: %d %v", st, b)
+	}
+	rows := blockRows(t, g, staff, bola.AccountID)
+	if len(rows) != 1 {
+		t.Fatalf("one block files one staff row, got %v", rows)
+	}
+	row := rows[0]
+	reporter, _ := row["reporter"].(map[string]any)
+	if reporter == nil || reporter["username"] != ada.Username || row["source"] != "user" || row["status"] != "open" ||
+		row["detail"] != "Blocked from post "+look {
+		t.Fatalf("the row names who blocked whom and from where: %v", row)
+	}
+	if got := notes(bola); got != before {
+		t.Fatalf("the blocked account is told nothing: %d notifications, had %d", got, before)
+	}
+	// The blocker's own list is the block alone.
+	_, list := g.call(t, ada, "GET", "/blocks", nil)
+	if items := glueItems(t, list); len(items) != 1 {
+		t.Fatalf("the blocker's list is the one block: %v", items)
+	}
+
+	// The same block again, or a re-block while the row is open, adds nothing.
+	g.call(t, ada, "POST", "/blocks/"+bola.Username, nil)
+	g.call(t, ada, "DELETE", "/blocks/"+bola.Username, nil)
+	g.call(t, ada, "POST", "/blocks/"+bola.Username, nil)
+	if n := len(blockRows(t, g, staff, bola.AccountID)); n != 1 {
+		t.Fatalf("one open row per pair, got %d", n)
+	}
+
+	// The row is not a report the blocker made: after an unblock, a report on
+	// the account is filed as its own row.
+	g.call(t, ada, "DELETE", "/blocks/"+bola.Username, nil)
+	st, rep := g.call(t, ada, "POST", "/reports", map[string]any{"subject_kind": "account", "subject_id": bola.Username, "reason": "spam"})
+	if st != 201 || rep["reason"] != "spam" {
+		t.Fatalf("a report after the block is its own: %d %v", st, rep)
+	}
+
+	// A block with no body names no source; an unknown source is left out.
+	if st, b := g.call(t, cara, "POST", "/blocks/"+bola.Username, nil); st != 204 {
+		t.Fatalf("block without a source: %d %v", st, b)
+	}
+	if st, b := g.call(t, ada, "POST", "/blocks/"+cara.Username, map[string]any{"from_kind": "nonsense", "from_id": "x"}); st != 204 {
+		t.Fatalf("block with an unknown source: %d %v", st, b)
+	}
+	if n := g.count(t, `SELECT count(*) FROM report WHERE reason = 'blocked' AND detail = 'Blocked'`); n != 2 {
+		t.Fatalf("two blocks with no source the queue can name, got %d", n)
 	}
 }

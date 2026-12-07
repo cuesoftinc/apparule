@@ -99,10 +99,11 @@ func InsertReportAt(ctx context.Context, tx pgx.Tx, n NewReport) (*model.Report,
 }
 
 // OpenReportBy is the reporter's own open report on a subject, if any: a second
-// report from the same account adds nothing (D81 counts distinct reporters).
+// report from the same account adds nothing (D81 counts distinct reporters). A
+// block's staff row is not a report the account made.
 func OpenReportBy(ctx context.Context, tx pgx.Tx, reporterID, kind, subjectID string) (*model.Report, error) {
 	r, err := scanReport(tx.QueryRow(ctx, `SELECT `+reportCols+reportFrom+`
-		WHERE r.reporter_id = $1 AND r.subject_kind = $2 AND r.subject_id = $3 AND r.status = 'open' LIMIT 1`, reporterID, kind, subjectID))
+		WHERE r.reporter_id = $1 AND r.subject_kind = $2 AND r.subject_id = $3 AND r.status = 'open' AND r.reason <> 'blocked' LIMIT 1`, reporterID, kind, subjectID))
 	if errors.Is(err, ErrNotFound) {
 		return nil, nil
 	}

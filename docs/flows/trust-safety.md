@@ -26,7 +26,7 @@ Every card, viewer and screen of the social set has a ⋯ menu with **Report**; 
 | `comment` (existing) | a comment | unchanged |
 
 Reasons: `spam`, `inappropriate`, `counterfeit`, `harassment`, `other` (existing) plus `minor_safety`, `scam`, `impersonation`,
-`misleading_ad` (ads only) and `intellectual_property`.
+`misleading_ad` (ads only) and `intellectual_property`; `blocked` is filed only by a block (§3), never by a person.
 
 - Five distinct reporters hide a story, a live chat message or an ad **pending review** (D81); the owner of the item sees it as "Under review".
 - The staff queue (`GET /moderation/queue`) sorts by the targets of D86 (`minor_safety` within 1 hour, `scam`, `impersonation` and unsafe within 4, the rest within 24) and then by report count.
@@ -56,6 +56,10 @@ What a block means, both ways, in one list (enforced in `api/common` and walked 
 | messages the other, starts a chat, adds them to a group, replies to a story | `409 messaging_unavailable` |
 | sees the other in a feed, the story tray, Reels, live, events, search, suggestions or recipients | never listed |
 | existing orders | kept; their thread locks to order-essential messages |
+
+**A block tells staff** (Apple guideline 1.2: blocking also notifies the developer): every new block files one `blocked` row in the staff queue (`GET /moderation/queue`, subject `account`), with the blocker as reporter, the blocked account as subject, and as its detail the content the block was made from (`POST /blocks/{account}` takes an optional `{from_kind, from_id}`, the Report Sheet's subject: "Blocked from post …", "Blocked from the profile"). It has the 24 hour review target, one open row per pair, never notifies the blocked account and changes nothing the blocker reads; `blocked` is not a reason a person can file. Walked in `TestABlockTellsStaffAndNotTheBlockedAccount`.
+
+**Every screen drops a block at once.** The apps run one post-block step on every block and unblock (mobile `BlockActions`, web `block-events`): every list of other people's content re-reads (Home and its tabs, the story tray, curated feeds, Explore, Reels, post and comment lists, profiles and follow lists, notifications, the inbox, runways and events), and a screen that is the blocked person's (their profile, chat, story, live room, event or post) closes, with the "You blocked @x" toast. Report then Block ends the same way as a direct Block.
 
 The blocker sees everyone they blocked in **Settings, Privacy and Consent, Blocked Accounts** (`GET /blocks`, newest first) and unblocks there (`DELETE /blocks/{account}`); an unblock restores reads at once and restores no follow. Block is reachable from a profile's more menu, a chat's menu, Group Info, and the Sent state of every report on something with an account behind it (post, Reel, story, comment, live stream, live comment, event, message).
 

@@ -623,6 +623,22 @@ func (s *Services) SetFollow(ctx context.Context, p *Principal, username string,
 // SetBlock is silent (data-model.md §6.2): no notification. Blocking also
 // drops follows in both directions.
 func (s *Services) SetBlock(ctx context.Context, p *Principal, username string, on bool) error {
+	return s.SetBlockFrom(ctx, p, username, on, nil)
+}
+
+// BlockSource is the content a block was made from, as the Report Sheet names
+// it (`subject_kind` and `subject_id`); it only dresses the staff signal.
+type BlockSource struct {
+	Kind string `json:"from_kind"`
+	ID   string `json:"from_id"`
+}
+
+// SetBlockFrom is SetBlock with where the block was made. A new block also
+// files a `blocked` row in the staff queue (Apple guideline 1.2: a block
+// notifies the developer): the blocker as reporter, the blocked account as
+// subject and [from] as detail. The blocked account is never told, and the
+// row changes nothing the blocker reads (flows/trust-safety.md §3).
+func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username string, on bool, from *BlockSource) error {
 	return s.as(ctx, p, func(tx pgx.Tx) error {
 		id, err := repository.AccountByRef(ctx, tx, username)
 		if err != nil {
@@ -631,13 +647,58 @@ func (s *Services) SetBlock(ctx context.Context, p *Principal, username string, 
 		if id == p.AccountID {
 			return invalid("You can't block yourself")
 		}
-		if err := repository.SetBlock(ctx, tx, p.AccountID, id, on); err != nil || !on {
+		var name string
+		if on {
+			if err := tx.QueryRow(ctx, `SELECT username FROM account WHERE id = $1`, id).Scan(&name); err != nil {
+				return err
+			}
+		}
+		changed, err := repository.SetBlock(ctx, tx, p.AccountID, id, on)
+		if err != nil || !on {
 			return err
 		}
-		_, err = tx.Exec(ctx, `DELETE FROM follow f USING designer_profile d WHERE f.designer_id = d.id AND
-			((f.follower_id = $1 AND d.account_id = $2) OR (f.follower_id = $2 AND d.account_id = $1))`, p.AccountID, id)
-		return err
+		if _, err = tx.Exec(ctx, `DELETE FROM follow f USING designer_profile d WHERE f.designer_id = d.id AND
+			((f.follower_id = $1 AND d.account_id = $2) OR (f.follower_id = $2 AND d.account_id = $1))`, p.AccountID, id); err != nil {
+			return err
+		}
+		if !changed {
+			return nil
+		}
+		return s.blockSignal(ctx, tx, p, id, name, from)
 	})
+}
+
+// blockSignal files the staff row for a new block, once while one is open.
+func (s *Services) blockSignal(ctx context.Context, tx pgx.Tx, p *Principal, blockedID, blockedName string, from *BlockSource) error {
+	var open bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM report WHERE reporter_id = $1 AND subject_kind = 'account'
+		AND subject_id = $2 AND reason = 'blocked' AND status = 'open')`, p.AccountID, blockedID).Scan(&open); err != nil || open {
+		return err
+	}
+	detail := blockDetail(from)
+	_, err := repository.InsertReportAt(ctx, tx, repository.NewReport{ReporterID: p.AccountID, Kind: "account", SubjectID: blockedID,
+		Reason: "blocked", Detail: &detail, Preview: model.ReportPreview{Text: blockedName, AuthorUsername: &blockedName},
+		DueAt: repository.DueAt("blocked", s.Now())})
+	return err
+}
+
+// blockDetail names where a block was made; a source the queue cannot name is
+// left out rather than refusing the block.
+func blockDetail(from *BlockSource) string {
+	if from == nil {
+		return "Blocked"
+	}
+	kind, id := strings.TrimSpace(from.Kind), strings.TrimSpace(from.ID)
+	if !reportKinds[kind] || id == "" || len([]rune(id)) > 200 {
+		return "Blocked"
+	}
+	if kind == "account" {
+		return "Blocked from the profile"
+	}
+	if kind == "live" && strings.HasPrefix(id, "live_comment:") {
+		return "Blocked from live comment " + strings.TrimPrefix(id, "live_comment:")
+	}
+	return "Blocked from " + kind + " " + id
 }
 
 func (s *Services) actor(ctx context.Context, tx pgx.Tx, p *Principal) *model.Actor {
