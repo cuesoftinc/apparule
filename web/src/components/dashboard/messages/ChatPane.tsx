@@ -158,14 +158,25 @@ export function ChatPane({ id }: { id: string }) {
   if (chat.loading) {
     body = (
       <>
-        <header
-          className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4"
-          aria-hidden="true"
-        >
-          <span className="size-8 rounded-pill bg-border" />
-          <span className="flex flex-col gap-1.5">
-            <span className="h-2.5 w-24 rounded-pill bg-border" />
-            <span className="h-2 w-16 rounded-pill bg-border" />
+        {/* the way back stays while the thread loads; the rest is skeleton */}
+        <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border pl-1 pr-2 min-[880px]:gap-2 min-[880px]:pl-4">
+          <RoundButton
+            label="Back"
+            className={MESSAGES_FRAME.backToInbox}
+            onClick={back}
+          >
+            <ChevronLeft size={24} aria-hidden />
+          </RoundButton>
+          <span
+            aria-hidden="true"
+            data-skeleton=""
+            className="flex items-center gap-3"
+          >
+            <span className="size-8 rounded-pill bg-border" />
+            <span className="flex flex-col gap-1.5">
+              <span className="h-2.5 w-24 rounded-pill bg-border" />
+              <span className="h-2 w-16 rounded-pill bg-border" />
+            </span>
           </span>
         </header>
         <ChatSkeleton />
@@ -179,12 +190,14 @@ export function ChatPane({ id }: { id: string }) {
   } else if (chat.failed || !conversation) {
     body = (
       <>
-        <header className="flex h-14 shrink-0 items-center border-b border-border pl-1">
-          <RoundButton
-            label="Back"
-            className={MESSAGES_FRAME.backToInbox}
-            onClick={back}
-          >
+        {/* the bar holds only the way back, so it goes where the arrow goes */}
+        <header
+          className={clsx(
+            "flex h-14 shrink-0 items-center border-b border-border pl-1",
+            MESSAGES_FRAME.backToInbox,
+          )}
+        >
+          <RoundButton label="Back" onClick={back}>
             <ChevronLeft size={24} aria-hidden />
           </RoundButton>
         </header>
