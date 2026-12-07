@@ -41,17 +41,18 @@ export const serverEnv = () => ({
   apiUrl: process.env.API_URL ?? localDefault("http://localhost:8080"),
   uploadsUrl: process.env.UPLOADS_URL ?? localDefault("http://localhost:8082"),
   /**
-   * How many proxies sit in front of this server, so the caller's address is
-   * read that many entries from the right of X-Forwarded-For. 0 (unset) reads
-   * none and the proxy forwards no address.
+   * How many proxies sit in front of this server: on a stamped request without
+   * CF-Connecting-IP the visitor is that many entries from the right of
+   * X-Forwarded-For, believed only when the entry after it is the platform's
+   * own. 0 (unset) stops the start on Cloud Run.
    */
   trustedProxyHops:
     Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "", 10) || 0,
   /**
    * The secret header value Cloudflare's edge rule stamps (X-Origin-Proof,
    * cuesoft-iac originProof). Only a request carrying it is believed about
-   * the visitor's address; without it every request is counted by the address
-   * the platform saw.
+   * the visitor's address; without it a request is counted by the address the
+   * platform saw, and one from a Cloudflare edge is not vouched for at all.
    */
   originProofSecret: process.env.ORIGIN_PROOF_SECRET?.trim() ?? "",
   /** Shared with api/common (CLIENT_ADDRESS_SECRET): signs the address forwarded. */
@@ -62,10 +63,8 @@ export const serverEnv = () => ({
 const MIN_CLIENT_ADDRESS_SECRET = 32;
 
 /**
- * What is wrong with the settings that let common tell web callers apart. With
- * either wrong, every caller shares this server's own source and the
- * per-source sign-in limits become one limit for the whole site. Common
- * refuses to start on Cloud Run without its half of these; this is the web half.
+ * What is wrong with the settings that let common tell web callers apart; the
+ * web half of what common requires on Cloud Run.
  */
 export const addressSigningProblems = (
   settings: ReturnType<typeof serverEnv> = serverEnv(),
@@ -73,7 +72,7 @@ export const addressSigningProblems = (
   const problems: string[] = [];
   if (settings.trustedProxyHops < 1)
     problems.push(
-      "TRUSTED_PROXY_HOPS is unset or 0: the caller's address cannot be read, so every web caller shares one sign-in source",
+      "TRUSTED_PROXY_HOPS is unset or 0: a stamped request without CF-Connecting-IP cannot be read, so it shares this server's one sign-in source",
     );
   if (settings.clientAddressSecret.length < MIN_CLIENT_ADDRESS_SECRET)
     problems.push(
