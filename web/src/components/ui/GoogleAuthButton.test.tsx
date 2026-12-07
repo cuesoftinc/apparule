@@ -94,4 +94,16 @@ describe("GoogleAuthButton", () => {
       expect(push).toHaveBeenCalledWith("/dashboard/settings/account/delete"),
     );
   });
+
+  it("lands on the dashboard, and keeps it, when given another site", async () => {
+    signInWithGoogle.mockImplementation(async () => {
+      expect(window.sessionStorage.getItem("apparule_return_to")).toBe(
+        "/dashboard",
+      );
+      return { ok: true, session: { account: { username: "kiki" } as never } };
+    });
+    render(<GoogleAuthButton redirectTo="//evil.example/steal" />);
+    await userEvent.click(screen.getByRole("button"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
+  });
 });
