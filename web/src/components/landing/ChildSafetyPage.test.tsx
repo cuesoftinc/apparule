@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { SUPPORT_EMAIL } from "@/lib/support";
 import { ChildSafetyPage } from "./ChildSafetyPage";
+import { DeleteAccountPage } from "./DeleteAccountPage";
 import { CHILD_SAFETY_PAGE } from "./public-pages-content";
+import { SupportPage } from "./SupportPage";
 
 const REPO = resolve(__dirname, "../../../..");
 const read = (path: string) => readFileSync(join(REPO, path), "utf8");
@@ -234,6 +236,92 @@ describe("Apparule Child Safety Standards", () => {
     ])
       expect(moderation).toContain(action);
     expect(moderation).toContain("Messages: target.Messages");
+  });
+
+  it("keeps only what report_subjects.go keeps and says so", () => {
+    const subjects = read("api/common/internal/repository/report_subjects.go");
+    const post = subjects.match(/func postTarget[\s\S]*?\n\}/)?.[0] ?? "";
+    expect(post).toContain("ORDER BY position LIMIT 1");
+    expect(post).toContain("t.MediaKeys = []string{*t.Preview.ThumbKey}");
+    const story = subjects.match(/func storyTarget[\s\S]*?\n\}/)?.[0] ?? "";
+    expect(story).toContain("t.MediaKeys = append(t.MediaKeys, *key)");
+    expect(subjects).toContain("t.MediaKeys = []string{*recording}");
+    expect(subjects).toContain("const EvidenceHoldDays = 30");
+    const kept = CHILD_SAFETY_PAGE.reports.facts.find(
+      (fact) => fact.title === "What you report is kept",
+    )?.body;
+    expect(kept).toContain("the first picture of a post or Reel");
+    expect(kept).toContain("a story’s photo or video");
+    expect(kept).not.toMatch(/reported photo or video/);
+  });
+
+  it("claims no search protection the designer and Explore search lack", () => {
+    const social = read("api/common/internal/repository/social.go");
+    const search = social.match(/func SearchDesigners[\s\S]*?\n\}/)?.[0] ?? "";
+    const explore = social.match(/func ExploreIDs[\s\S]*?\n\}/)?.[0] ?? "";
+    expect(search).not.toBe("");
+    expect(explore).toContain("a.username ILIKE ?");
+    if (!search.includes("age_band") || !explore.includes("age_band")) {
+      for (const fact of CHILD_SAFETY_PAGE.who.protections.facts) {
+        const text = `${fact.title} ${fact.body}`;
+        expect(text).not.toMatch(/hard (for adults )?to find|can’t be found/i);
+        if (/\bfind\b/.test(text)) expect(text).toContain("starting a message");
+      }
+    }
+  });
+
+  it("says the age step is asked on a device's first sign-in only", () => {
+    const router = read("mobile/flutter/lib/src/routing/router.dart");
+    expect(router).toContain("if (firstActionSeen) return homeLocation;");
+    const facts = CHILD_SAFETY_PAGE.who.ages.facts.map(
+      (fact) => `${fact.title} ${fact.body}`,
+    );
+    expect(facts.join(" ")).not.toMatch(/asks your age/);
+    expect(facts.join(" ")).toContain(
+      "such as a second account signed in later on the same phone, is treated as under 18",
+    );
+  });
+
+  it.each([
+    ["child safety", ChildSafetyPage],
+    ["support", SupportPage],
+    ["delete account", DeleteAccountPage],
+  ])("gives each card on the %s page its own icon", (_name, Page) => {
+    const { container } = render(<Page />);
+    const icons = [...container.querySelectorAll("article")].map((card) =>
+      card.querySelector("svg[data-glyph]")?.getAttribute("data-glyph"),
+    );
+    expect(icons.length).toBeGreaterThan(1);
+    expect(new Set(icons).size).toBe(icons.length);
+  });
+
+  it("shows email cards with the mail icon on every public page", () => {
+    for (const Page of [ChildSafetyPage, SupportPage, DeleteAccountPage]) {
+      const { container, unmount } = render(<Page />);
+      const email = [...container.querySelectorAll("article")].filter((card) =>
+        /\b(Email Us|By Email|Point of Contact)\b/.test(
+          card.querySelector("h2, h3")?.textContent ?? "",
+        ),
+      );
+      expect(email.length).toBe(1);
+      expect(
+        email[0].querySelector("svg[data-glyph]")?.getAttribute("data-glyph"),
+      ).toBe("mail");
+      unmount();
+    }
+  });
+
+  it("wraps every step, fact and link line so no word sits alone", () => {
+    const { container } = render(<ChildSafetyPage />);
+    const lines = [
+      ...container.querySelectorAll("ol li > span:last-child"),
+      ...container.querySelectorAll("ul li span.flex-col > span"),
+      ...container.querySelectorAll("article > p"),
+      ...container.querySelectorAll("[data-words] + p"),
+    ];
+    expect(lines.length).toBeGreaterThan(35);
+    for (const line of lines)
+      expect(line.className, line.textContent ?? "").toContain("text-pretty");
   });
 
   it("names no country, nationality or currency", () => {

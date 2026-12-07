@@ -60,7 +60,7 @@ export const DELETE_PAGE = {
       action: "Open Delete Account",
     },
     {
-      icon: "send",
+      icon: "mail",
       title: "By Email",
       body: `No longer have the app, or can’t sign in? Email ${SUPPORT_EMAIL} from the address you sign in with and ask us to delete your account. We answer within one month.`,
       steps: [],
@@ -200,11 +200,14 @@ export const SUPPORT_PAGE = {
 
 // Copy of the child safety standards page (Google Play Child Safety
 // Standards). Every statement about the product follows the code: the age step
-// (mobile/flutter/lib/l10n/app_en.arb ageSubtitle, glue_agebands.go), the
+// (mobile/flutter/lib/l10n/app_en.arb ageSubtitle, glue_agebands.go, asked
+// only on a device's first sign-in in router.dart), the
 // 13 to 17 rules (messaging.go directState and groupState, stories.go
 // storyAudience, social.go SuggestedDesigners, ads_slots.go, live.go
 // liveHostRefusal, events.go checkEventWrite), the report sheets
-// (safety_sheets.dart), the upload gate (api/uploads gate-kind.ts,
+// (safety_sheets.dart), what a report keeps (report_subjects.go: one picture
+// of a post or Reel, a story's media, a live recording, the message window),
+// the upload gate (api/uploads gate-kind.ts,
 // moderation.client.ts) and the staff actions (service/moderation.go).
 // Each report way names the subject kinds it sends; every kind must have a
 // staff action beyond dismiss in moderation.go staffActions.
@@ -289,8 +292,8 @@ export const CHILD_SAFETY_PAGE = {
       title: "Ages",
       facts: [
         {
-          title: "The app asks your age",
-          body: "The first sign-in to the app on a phone or tablet asks your age: 18 or older, or 13 to 17. An account that hasn’t answered is treated as under 18.",
+          title: "No answer means under 18",
+          body: "The first sign-in to the app on a phone or tablet asks for an age: 18 or older, or 13 to 17. Any account that hasn’t answered, such as a second account signed in later on the same phone, is treated as under 18 and has every protection for under 18s.",
         },
         {
           title: "Not for anyone under 13",
@@ -319,7 +322,7 @@ export const CHILD_SAFETY_PAGE = {
           body: "No one they don’t follow or share an order with can add them to a group chat.",
         },
         {
-          title: "Hard for adults to find",
+          title: "Left out of message search and suggestions",
           body: "Adults can’t find them by name when starting a message, and they never appear in suggested designers.",
         },
         {
@@ -385,7 +388,7 @@ export const CHILD_SAFETY_PAGE = {
         kinds: ["message", "account"],
       },
       {
-        icon: "user",
+        icon: "block",
         title: "Block Someone",
         body: "A blocked account can’t message you, see your stories or find your profile, and isn’t told.",
         steps: [
@@ -416,7 +419,7 @@ export const CHILD_SAFETY_PAGE = {
       },
       {
         title: "What you report is kept",
-        body: "A report keeps a copy of the reported photo or video, or of the reported message and the ones around it, for 30 days, so it can be reviewed even if it is deleted.",
+        body: "For 30 days, a report keeps a copy of what staff need to review it, even if it is deleted: the reported message and the ones around it, a story’s photo or video, a live stream’s recording when there is one, and the first picture of a post or Reel.",
       },
       {
         title: "Every report is reviewed",
