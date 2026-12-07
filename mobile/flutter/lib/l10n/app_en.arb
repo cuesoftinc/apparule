@@ -1247,6 +1247,12 @@
   "helpGuideSection": "Help",
   "helpGuideRow": "How to Take Measurements",
   "helpGuideRowMeta": "Photo and tape measure tips",
+  "helpSupportSection": "Support",
+  "helpContactRow": "Contact Support",
+  "helpContactRowMeta": "Email and phone",
+  "@helpContactRow": {
+    "description": "Help and Support: the row that opens the support page (kSupportUrl)."
+  },
   "helpLegalSection": "Legal",
   "helpTermsRow": "Terms of Service",
   "helpPrivacyRow": "Privacy Policy",

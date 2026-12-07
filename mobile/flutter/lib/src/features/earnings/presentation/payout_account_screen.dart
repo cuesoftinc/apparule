@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -160,7 +161,7 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
                 kind: ButtonKind.ghost,
                 size: ButtonSize.sm,
                 onPressed: () => launchUrl(
-                  Uri.parse('https://cuesoft.io/support'),
+                  Uri.parse(kSupportUrl),
                   mode: LaunchMode.externalApplication,
                 ),
               ),

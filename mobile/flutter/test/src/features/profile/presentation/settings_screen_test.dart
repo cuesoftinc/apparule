@@ -267,7 +267,7 @@ void main() {
     }
   });
 
-  testWidgets('Help and Support lists the guide and the legal pages', (
+  testWidgets('Help and Support lists the guide, support and the legal pages', (
     tester,
   ) async {
     await pump(tester, screen: const HelpSupportScreen());
@@ -275,13 +275,16 @@ void main() {
     for (final text in <String>[
       'Help',
       'How to Take Measurements',
+      'Support',
+      'Contact Support',
+      'Email and phone',
       'Legal',
       'Terms of Service',
       'Privacy Policy',
     ]) {
       expect(find.text(text), findsWidgets, reason: text);
     }
-    expect(find.byType(AppFlatRow), findsNWidgets(3));
+    expect(find.byType(AppFlatRow), findsNWidgets(4));
   });
 }
 
