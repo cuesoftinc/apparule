@@ -23,8 +23,8 @@
 // one child on both axes; skeleton loads mirror the loaded layout in
 // <PageBody> instead. Split pages (a list beside an open pane) split from
 // 880 px, as Orders, Settings and Moderation do; `fill` makes the page
-// exactly the viewport tall from there so both panes scroll inside
-// themselves.
+// exactly the viewport tall from there, 24 px clear of the bottom, so both
+// panes scroll inside themselves and a pane's actions sit at its foot.
 // Lock tests: e2e/desktop-scaffold.spec.ts (PAGES lists every converted
 // route and its states) and e2e/nav-rail-centre.spec.ts.
 import type { ReactNode } from "react";
@@ -47,7 +47,7 @@ export function AppPage({
       className={clsx(
         "flex w-full flex-col",
         "min-h-[calc(100dvh-6rem)] md:min-h-dvh md:px-8 md:pb-12 md:pt-6 lg:px-10 lg:pt-8 xl:px-12",
-        fill && "min-[880px]:h-dvh min-[880px]:min-h-0",
+        fill && "min-[880px]:h-dvh min-[880px]:min-h-0 min-[880px]:pb-6",
         className,
       )}
     >

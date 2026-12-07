@@ -50,9 +50,13 @@ describe("the tablet edge is 744", () => {
     expect(files.length).toBeGreaterThan(300);
   });
 
-  it("md is 744 px in the theme", () => {
+  it("md is 744 px and every breakpoint is in px", () => {
     const css = readFileSync(join(SRC, "app/globals.css"), "utf8");
-    expect(css).toMatch(/--breakpoint-md:\s*46\.5rem;/);
+    expect(css).toMatch(/--breakpoint-md:\s*744px;/);
+    const points = [...css.matchAll(/--breakpoint-([a-z0-9]+):\s*([^;]+);/g)];
+    expect(points.map((p) => p[1])).toEqual(["sm", "md", "lg", "xl", "2xl"]);
+    // one unit with min-[880px] and the rest, so variants order by width
+    for (const p of points) expect(p[2]).toMatch(/^\d+px$/);
   });
 
   it("no source splits the band at 767 or 768", () => {
