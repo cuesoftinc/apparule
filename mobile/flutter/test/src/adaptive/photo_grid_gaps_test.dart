@@ -339,6 +339,8 @@ void main() {
   for (final size in _windows) {
     final name = _name(size);
     final columns = size.width >= WindowClass.expandedMin ? 4 : 3;
+    final phone = size.width < WindowClass.mediumMin;
+    // A phone grid spans the window: Discover and profile tiles are one size.
     final cell = (size.width - (columns - 1) * photoGridGap) / columns;
     group('the picture grid standard at $name', () {
       testWidgets('Discover browse grid', (tester) async {
@@ -348,6 +350,9 @@ void main() {
           where: 'Discover $name',
         );
         expect(grid.columns, columns, reason: 'Discover $name columns');
+        if (phone) {
+          expect(grid.width, closeTo(cell, _tolerance), reason: 'full width');
+        }
         expect(tester.takeException(), isNull);
       }, variant: TargetPlatformVariant.mobile());
 
@@ -395,6 +400,9 @@ void main() {
             where: 'Profile ${tab.name} $name',
           );
           expect(grid.columns, 3);
+          if (phone) {
+            expect(grid.width, closeTo(cell, _tolerance), reason: 'full width');
+          }
           expect(tester.takeException(), isNull);
         });
       }
@@ -421,25 +429,6 @@ void main() {
         final loaded = _tiles(tester);
         expect(skeleton.width, closeTo(loaded[0].picture.width, _tolerance));
       });
-
-      if (size.width < WindowClass.mediumMin) {
-        testWidgets('a phone tile is the same size on Discover and profile', (
-          tester,
-        ) async {
-          await _openDiscover(tester, size);
-          final discover = _tiles(tester).first.picture;
-          await _pumpProfileGrid(
-            tester,
-            size,
-            tab: ProfileTab.looks,
-            loading: false,
-          );
-          final profile = _tiles(tester).first.picture;
-          expect(discover.width, closeTo(cell, _tolerance));
-          expect(profile.width, closeTo(discover.width, _tolerance));
-          expect(profile.height, closeTo(discover.height, _tolerance));
-        });
-      }
     });
   }
 
@@ -536,7 +525,7 @@ void main() {
       final offenders = <String>[];
       final pattern = RegExp(
         r'discoverTileHeight|profileTileAspect|tileAspect\b|photoGridCellWidth'
-        r'|tileHeight:',
+        '|tileHeight:',
       );
       for (final file in dartFiles) {
         final text = file.readAsStringSync();

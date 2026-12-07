@@ -369,7 +369,7 @@ class _DiscoverSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final columns = AdaptiveMetrics.gridColumns(context.windowClass);
+    final columns = _columnsOf(context);
     return CustomScrollView(
       physics: const NeverScrollableScrollPhysics(),
       slivers: <Widget>[
@@ -414,11 +414,10 @@ class _DiscoverSkeleton extends StatelessWidget {
   }
 }
 
-/// Discover's picture grid: 3 columns on phones and iPad portrait, 4 from
+/// Discover's picture grid columns: 3 on phones and iPad portrait, 4 from
 /// 840, on the one tile and gap.
-SliverGridDelegate _gridDelegateOf(BuildContext context) => photoGridDelegate(
-  columns: AdaptiveMetrics.gridColumns(context.windowClass),
-);
+int _columnsOf(BuildContext context) =>
+    AdaptiveMetrics.gridColumns(context.windowClass);
 
 class _Results extends ConsumerWidget {
   const _Results({
@@ -522,7 +521,7 @@ class _Results extends ConsumerWidget {
           AsyncValue(:final value?) => scroll(<Widget>[
             head(l10n.discoverReelsTitle),
             SliverGrid(
-              gridDelegate: _gridDelegateOf(context),
+              gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
               delegate: SliverChildBuilderDelegate(
                 childCount: value.length,
                 (context, index) => ReelGridTile(
@@ -574,7 +573,7 @@ class _Results extends ConsumerWidget {
   }
 
   Widget _grid(BuildContext context, List<Post> posts) => SliverGrid(
-    gridDelegate: _gridDelegateOf(context),
+    gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
     delegate: SliverChildBuilderDelegate(
       childCount: posts.length,
       (context, index) => _GridTile(post: posts[index]),
