@@ -33,11 +33,31 @@ for i in range(N):
     a *= cv2.dilate(keep[lab], np.ones((5,5),np.uint8)).astype(np.float32)
     a = cv2.erode(a, np.ones((3,3),np.uint8))
     a = cv2.GaussianBlur(a, (0,0), 1.1)
-    # the frame cuts the train at both sides: fade it out there
-    xs = np.linspace(0,1,W)
-    edge = np.minimum(xs, 1-xs)/0.07
-    a *= smooth(np.clip(edge,0,1))[None,:]
     alphas.append(a)
+# The red gown trails over a red carpet, so below the knees the matte frays into smears and
+# holes. There it is rebuilt from its own silhouette: holes filled, thin smears opened away, the
+# outline smoothed, a five-frame vote against flicker, then the same soft edge as above.
+HEM_TOP, HEM_BLEND = 0.6, 0.06
+def silhouette(a):
+    m = (a > 0.45).astype(np.uint8)
+    outside = m.copy()
+    cv2.floodFill(outside, np.zeros((H + 2, W + 2), np.uint8), (0, 0), 2)
+    m[outside == 0] = 1
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+    m = (cv2.GaussianBlur(m.astype(np.float32), (0, 0), 4.0) > 0.5).astype(np.uint8)
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+    big = np.zeros(n, np.uint8)
+    big[1:] = stats[1:, cv2.CC_STAT_AREA] >= 6000
+    return big[lab].astype(np.float32)
+shapes = [silhouette(a) for a in alphas]
+hem_w = smooth(np.clip((np.arange(H) / H - HEM_TOP) / HEM_BLEND, 0, 1))[:, None]
+xs = np.linspace(0, 1, W)
+side_fade = smooth(np.clip(np.minimum(xs, 1 - xs) / 0.07, 0, 1))[None, :]
+for i in range(N):
+    votes = np.mean(shapes[max(0, i - 2):i + 3], axis=0)
+    hem = cv2.GaussianBlur((votes > 0.5).astype(np.float32), (0, 0), 1.4)
+    # the frame cuts the train at both sides: fade it out there
+    alphas[i] = (alphas[i] * (1 - hem_w) + hem * hem_w) * side_fade
 # union bbox
 ys=[];xs_=[]
 for a in alphas:
