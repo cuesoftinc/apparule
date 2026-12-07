@@ -49,6 +49,12 @@ import {
 
 type Card = null | "options" | "manual" | "history" | "edit-height";
 
+/**
+ * The empty line never leaves a word alone on its last line, and from 744,
+ * where the content area is wide, it reads on one line.
+ */
+const VAULT_EMPTY_LINE = "[&>p]:text-balance md:[&>p]:max-w-none";
+
 export interface VaultViewProps {
   /** M-11: the Create chooser hands off with the options card open. */
   initialSheet?: "options" | null;
@@ -202,6 +208,8 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
         onOpenChange={(open) => setCard(open ? "history" : null)}
         sessions={complete}
         loading={vault.refreshing}
+        system={units.system}
+        activeId={complete[0]?.id ?? null}
         selectedId={viewId ?? complete[0]?.id ?? null}
         onSelect={(id) => setViewId(id === complete[0]?.id ? null : id)}
         onDelete={(session) =>
@@ -271,6 +279,7 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
               context="vault"
               ctaLabel="Get Measured"
               onCta={() => setCard("options")}
+              className={VAULT_EMPTY_LINE}
             />
           )}
         </PageState>

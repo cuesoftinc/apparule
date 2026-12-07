@@ -1,14 +1,20 @@
 "use client";
 
 // Figma file A, Web pages 07 "Measurement History": one radio row per
-// session (date, method, count, two headline values in cm, an Active pill),
-// Delete This Session under the list, and a skeleton while the list loads.
+// session (date, method, count, two headline values in the page's unit), an
+// Active pill on the one session the vault uses (the newest), Delete This
+// Session under the list, and a skeleton while the list loads.
 import clsx from "clsx";
 import { Play, Trash2 } from "lucide-react";
+import type { UnitSystem } from "@/lib/height";
 import type { MeasurementSession } from "@/models";
+import { valueText } from "./vault-data";
 import { VaultDialog } from "./VaultDialog";
 
-function sessionSummary(session: MeasurementSession): string {
+export function sessionSummary(
+  session: MeasurementSession,
+  system: UnitSystem,
+): string {
   const value = (name: string) =>
     session.measurements.find((m) => m.name === name)?.value_cm;
   const bust = value("bust") ?? value("chest");
@@ -17,8 +23,9 @@ function sessionSummary(session: MeasurementSession): string {
     `${session.measurements.length} measurements`,
   ];
   const shoulder = value("shoulder");
-  if (shoulder !== undefined) parts.push(`shoulder ${shoulder.toFixed(1)}`);
-  if (bust !== undefined) parts.push(`bust ${bust.toFixed(1)}`);
+  if (shoulder !== undefined)
+    parts.push(`shoulder ${valueText(shoulder, system)}`);
+  if (bust !== undefined) parts.push(`bust ${valueText(bust, system)}`);
   return parts.join(" · ");
 }
 
@@ -27,6 +34,10 @@ export interface HistoryDialogProps {
   onOpenChange: (open: boolean) => void;
   sessions: MeasurementSession[];
   loading: boolean;
+  /** The unit the page shows. */
+  system: UnitSystem;
+  /** The session the vault uses (the newest complete one). */
+  activeId: string | null;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onDelete: (session: MeasurementSession) => void;
@@ -41,6 +52,8 @@ export function HistoryDialog({
   onOpenChange,
   sessions,
   loading,
+  system,
+  activeId,
   selectedId,
   onSelect,
   onDelete,
@@ -111,14 +124,19 @@ export function HistoryDialog({
                       <span className="text-body font-semibold text-text">
                         {formatSessionDate(session.created_at)}
                       </span>
-                      <span className="truncate text-caption text-text-2">
-                        {sessionSummary(session)}
+                      <span className="line-clamp-2 text-caption text-text-2">
+                        {sessionSummary(session, system)}
                       </span>
                     </span>
-                    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill bg-fits-tint px-3 text-caption font-semibold text-success-text">
-                      <Play size={12} aria-hidden fill="currentColor" />
-                      Active
-                    </span>
+                    {session.id === activeId ? (
+                      <span
+                        data-testid="history-active"
+                        className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill bg-fits-tint px-3 text-caption font-semibold text-success-text"
+                      >
+                        <Play size={12} aria-hidden fill="currentColor" />
+                        Active
+                      </span>
+                    ) : null}
                   </button>
                 </li>
               );

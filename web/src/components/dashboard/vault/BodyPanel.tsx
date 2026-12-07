@@ -50,7 +50,7 @@ export interface BodyPanelProps {
 export const PREVIEW_ROW =
   "hidden flex-col gap-4 md:flex md:max-[899px]:grid md:max-[899px]:grid-cols-[353px_minmax(0,1fr)] md:max-[899px]:items-start md:max-[899px]:gap-x-8";
 export const FIGURES =
-  "grid grid-cols-3 gap-2 px-1 md:max-[899px]:mt-6 md:max-[899px]:grid-cols-1 md:max-[899px]:gap-5";
+  "grid grid-cols-3 gap-2 md:max-[899px]:mt-6 md:max-[899px]:grid-cols-1 md:max-[899px]:gap-5";
 
 const BUTTON_TEXT =
   "cursor-pointer text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none";
@@ -85,7 +85,11 @@ export function BodyPanel({
       className="flex min-w-0 flex-col gap-2"
       data-testid="body-panel"
     >
-      <SectionTitle className="hidden md:flex">Your 3D Body</SectionTitle>
+      {/* 16 to the card, as the Measurements column's title to its banner,
+          so both columns start on one line. */}
+      <SectionTitle className="hidden md:mb-2 md:flex">
+        Your 3D Body
+      </SectionTitle>
 
       <div
         data-summary-card=""

@@ -2,23 +2,37 @@
 
 // Figma file A, Web pages 07 "Take Measurements": upload two photos or type
 // the values; guided capture stays in the app (M-12, upload-only on the web).
-import { Bell, ChevronRight, User } from "lucide-react";
+import {
+  ChevronRight,
+  ImageUp,
+  Info,
+  Ruler,
+  type LucideIcon,
+} from "lucide-react";
 import { VaultDialog } from "./VaultDialog";
 
-const OPTIONS = [
+export type CaptureMode = "photo-upload" | "manual-entry";
+
+/** Each way in has its own glyph: photos to upload, a tape to measure. */
+const OPTIONS: {
+  mode: CaptureMode;
+  title: string;
+  detail: string;
+  icon: LucideIcon;
+}[] = [
   {
     mode: "photo-upload",
     title: "Upload Two Photos",
     detail: "A front and a side photo, checked before we measure",
+    icon: ImageUp,
   },
   {
     mode: "manual-entry",
     title: "Enter Manually",
     detail: "Type your measurements with a tape measure",
+    icon: Ruler,
   },
-] as const;
-
-export type CaptureMode = (typeof OPTIONS)[number]["mode"];
+];
 
 export function CaptureOptionsDialog({
   open,
@@ -45,7 +59,11 @@ export function CaptureOptionsDialog({
               data-testid={`capture-option-${option.mode}`}
               className="flex w-full cursor-pointer items-center gap-4 rounded-card px-2 py-3 text-left transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
             >
-              <User size={24} aria-hidden className="shrink-0 text-text" />
+              <option.icon
+                size={24}
+                aria-hidden
+                className="shrink-0 text-text"
+              />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-body font-medium text-text">
                   {option.title}
@@ -63,8 +81,11 @@ export function CaptureOptionsDialog({
           </li>
         ))}
       </ul>
-      <div className="mx-4 mb-4 flex items-center gap-3 border-b border-border px-2 pb-4 pt-2">
-        <Bell size={22} aria-hidden className="shrink-0 text-accent-start" />
+      <div
+        data-testid="capture-options-note"
+        className="mx-4 mb-4 flex items-center gap-3 px-2 pb-2 pt-2"
+      >
+        <Info size={22} aria-hidden className="shrink-0 text-accent-start" />
         <p className="text-body font-semibold text-text">
           For the best fit, use guided capture in the Apparule app.
         </p>
