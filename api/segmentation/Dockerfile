@@ -34,6 +34,8 @@ USER appuser
 # Anny builds its model data on first use and caches it in ANNY_CACHE_DIR: built here, a cold start reads it instead of building it into
 # Cloud Run's in-memory disk.
 RUN if [ "$WITH_ANNY" = "true" ]; then python -c "from anny_fit.estimate import AnnyFit; f = AnnyFit(); f.builder, f.refine_config"; fi
+# mediapipe imports matplotlib, which builds its font cache in ~/.cache/matplotlib on first import: built here, not at every cold start.
+RUN python -c "import matplotlib.font_manager"
 
 ENV PORT=8081
 EXPOSE 8081
